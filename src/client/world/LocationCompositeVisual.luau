@@ -7,19 +7,33 @@ local Workspace = game:GetService("Workspace")
 local Adapter = {}
 local Job = require(script.Parent:WaitForChild("LodAssemblyJob"))
 
-local function rootFor(path: {string}): Model?
-    local current: Instance = Workspace
-    for _, segment in ipairs(path) do
-        local child = current:FindFirstChild(segment)
-        if not child then return nil end
-        current = child
+function Adapter.Register(record: any, paths: any, changed: any)
+    local names = {}
+    for _, spec in ipairs(record.components) do names[spec.name]=true end
+    local connections = {}
+    local function invalidate()
+        record.bindingInvalid=true
+        record.prototypeDirty=true
+        record.prototypeEpoch=(record.prototypeEpoch or 0)+1
+        changed(record)
     end
-    if current:IsA("Model") then return current end
-    return nil
+    paths:Add(record.modelPath,function(instance)
+        for _, connection in ipairs(connections) do connection:Disconnect() end
+        table.clear(connections)
+        local root = if instance and instance:IsA("Model") then instance else nil
+        record.liveRoot=root
+        invalidate()
+        if not root then return end
+        local function onProxyChanged(obj)
+            if record.liveRoot==root and obj:IsA("Part") and names[obj.Name] then invalidate() end
+        end
+        connections[1]=root.DescendantAdded:Connect(onProxyChanged)
+        connections[2]=root.DescendantRemoving:Connect(onProxyChanged)
+    end)
 end
 
 function Adapter.Prepare(prototype: Model, record: any, paint: any, asset: any, metadata: any): (any?, string?)
-    local root = rootFor(record.modelPath)
+    local root = record.liveRoot
     if not root then return nil, "root unavailable" end
     local job = Job.new(function(work)
         local bundle = work:Own(Instance.new("Folder"))
@@ -64,7 +78,7 @@ function Adapter.Prepare(prototype: Model, record: any, paint: any, asset: any, 
 end
 
 function Adapter.RootAlive(job: any, record: any): boolean
-    return rootFor(record.modelPath) == job.root
+    return record.liveRoot == job.root and job.root:IsDescendantOf(Workspace)
 end
 
 -- Validate every link before mutating anything. This is an explicitly reserved

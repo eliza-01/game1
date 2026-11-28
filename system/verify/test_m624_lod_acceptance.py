@@ -23,7 +23,7 @@ class LodAcceptanceM624(unittest.TestCase):
         self.assertEqual(streamer.count('RunService.Heartbeat:Connect'), 1)
         for token in ('diagnostics = LodDiagnostics.new()', 'runtimeWork.diagnostics = diagnostics',
                       'queue.diagnostics = diagnostics', 'houseAdapter.requests.diagnostics = diagnostics',
-                      'diagnostics:Add("distanceResolves")', 'diagnostics:Add("workDistanceChecks")',
+                      'diagnostics:Add("distanceResolves")', 'diagnostics:Add("movementSkips")',
                       'diagnostics:Frame(dt, stats, os.clock()-captureStart)',
                       'if not active or not active.manifest then return false'):
             self.assertIn(token, streamer)

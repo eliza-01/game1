@@ -75,7 +75,8 @@ tele:Retain(moved); assert(#tele:Collect(v(10000,0,0))==1)
 -- One queue record, stationary no sort, replacement/cancel, exact priority
 -- after motion, unload first, aging FIFO, and failed attempt gives up aging.
 local sorts=0
-local q=Queue.new(function(t) sorts=sorts+1; Candidates.SortTransitions(t) end)
+local now=0
+local q=Queue.new(function(t) sorts=sorts+1; Candidates.SortTransitions(t) end,function() return now end)
 local a,b=record(1,v(5,0,0),'full',0),record(2,v(10,0,0),'full',0)
 a.desired='FULL'; b.desired='FULL'
 local p1,p2={},{}
@@ -88,7 +89,7 @@ q:Begin(v(11,0,0)); assert(q:Ordered(Cache.Distance)[1].record==b)
 q:Set(b,'FULL',p2); assert(q:Ordered(Cache.Distance)[1].prototype==p2)
 q:Remove(b); assert(#q:Ordered(Cache.Distance)==1)
 -- Aging within load class, then failure retry releases priority.
-for i=1,8 do q:Begin(v(11,0,0)); q:Ordered(Cache.Distance) end
+now=now+2.1; q:Begin(v(11,0,0)); q:Ordered(Cache.Distance)
 q:Set(b,'FULL',p1); o=q:Ordered(Cache.Distance); assert(o[1].record==a and o[1].aged)
 q:Attempted(o[1]); assert(q:Ordered(Cache.Distance)[1].record==b)
 a.actual='FULL'; a.desired='UNLOADED'; q:Set(a,'UNLOADED',nil)

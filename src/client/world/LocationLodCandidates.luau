@@ -3,18 +3,27 @@
 local Candidates = {}
 Candidates.__index = Candidates
 
-function Candidates.new(index)
-    return setmetatable({index=index, retained={}, sampled=false}, Candidates)
+function Candidates.new(index, padding)
+    return setmetatable({index=index, padding=padding or 16, retained={}, sampled=false}, Candidates)
 end
 
 function Candidates:Collect(position, force)
-    if not force and self.position == position and self.localRecords then return self.localRecords end
-    local records = self.index:Query(position)
-    local seen = {}
-    for _, record in ipairs(records) do seen[record] = true end
-    self.indexed = seen
+    local anchor = self.position
+    local reused = not force and anchor and self.indexedRecords
+        and math.abs(position.X-anchor.X) <= self.padding
+        and math.abs(position.Y-anchor.Y) <= self.padding
+        and math.abs(position.Z-anchor.Z) <= self.padding
+    if reused and not self.mergedDirty and self.localRecords then return self.localRecords,true end
+    if not reused then
+        self.position = position
+        self.indexedRecords = self.index:Query(position, self.padding)
+        self.indexed = {}
+        for _, record in ipairs(self.indexedRecords) do self.indexed[record] = true end
+    end
+    local records = {}
+    for _, record in ipairs(self.indexedRecords) do records[#records+1] = record end
     for record in pairs(self.retained) do
-        if not seen[record] then records[#records+1] = record end
+        if not self.indexed[record] then records[#records+1] = record end
     end
     if self.sampled then
         for _, record in ipairs(records) do
@@ -22,26 +31,20 @@ function Candidates:Collect(position, force)
         end
     end
     self.sampled = true
-    self.position, self.localRecords = position, records
-    return records
+    self.mergedDirty=false
+    self.localRecords = records
+    return records, reused == true
+end
+
+function Candidates:Update(record)
+    local retain=(record.desired ~= nil and record.desired ~= "UNLOADED") or record.actual ~= "UNLOADED" or record.part ~= nil
+    if retain == (self.retained[record]==true) then return end
+    self.retained[record]=retain and true or nil
+    if not self.indexed or not self.indexed[record] then self.mergedDirty=true end
 end
 
 function Candidates:Retain(records)
-    local retained = {}
-    local count = 0
-    for _, record in ipairs(records) do
-        if record.desired ~= "UNLOADED" or record.actual ~= "UNLOADED" or record.part then
-            retained[record] = true
-        end
-        -- A cached stationary sample must not keep the previous teleport
-        -- region forever after its last pending unload has completed.
-        if self.indexed[record] or retained[record] then
-            count = count + 1
-            records[count] = record
-        end
-    end
-    for i = #records, count + 1, -1 do records[i] = nil end
-    self.retained = retained
+    for _, record in ipairs(records) do self:Update(record) end
 end
 
 -- Unloads remain independent. Nearest band and missing geometry precede

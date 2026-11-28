@@ -62,19 +62,19 @@ class M386HouseMeshDistance(unittest.TestCase):
         self.assertEqual(self.client.count('RunService.Heartbeat:Connect'), 1)
         self.assertEqual(self.client.count('RunService.RenderStepped:Connect'), 0)
         self.assertEqual(self.client.count('CollectionService:GetTagged(VISUAL_TAG)'), 1)
-        self.assertIn('local VISUAL_INTERVAL = 1', self.client)
-        self.assertIn('sampleVisuals(cameraPosition, preview)', self.client)
+        self.assertIn('local visualDirty = {}', self.client)
+        self.assertIn('sampleVisuals(position, preview, diagnostics, full)', self.client)
         self.assertIn('if not manifest then return end', self.client)
         self.assertIn('Policy.VisualWithin(', self.client)
         self.assertIn('part.LocalTransparencyModifier = if visible then record.original else 1', self.client)
-        self.assertIn('part.CFrame:PointToObjectSpace(cameraPosition)', self.client)
+        self.assertIn('part.CFrame:PointToObjectSpace(position)', self.client)
         self.assertIn('function Policy.VisualWithin(distance, previous, range)', self.policy)
         self.assertIn('return Policy.WithinRange(distance, previous, range, 10)', self.policy)
         self.assertIn('if previous then return distance < range + band end', self.policy)
         self.assertIn('if not part:IsA("MeshPart") or not part:IsDescendantOf(Workspace) then return end', self.client)
         self.assertNotIn('Workspace:GetDescendants()', self.client)
         self.assertNotIn('task.wait(', self.client)
-        self.assertNotIn('part:Destroy()', self.client.split('local function sampleVisuals(cameraPosition, preview)')[1].split('end\n\nlocal function transform', 1)[0])
+        self.assertNotIn('part:Destroy()', self.client.split('local function sampleVisuals(position, preview, diagnostics, full)')[1].split('end\n\nlocal function transform', 1)[0])
 
 
 if __name__ == '__main__':

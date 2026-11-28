@@ -47,7 +47,7 @@ end
 
 function Adapter.new(originalTransparency, paint)
     if not RunService:IsStudio() then return nil end
-    local self = setmetatable({inventory={}, records={}, managed={}, dirty=true, digest=nil}, Adapter)
+    local self = setmetatable({inventory={}, records={}, managed={}, pending={}, movingDirty={}, dirty=true, digest=nil}, Adapter)
     self.originalTransparency = originalTransparency
     self.paint = paint
     self.folder = Instance.new("Folder")
@@ -67,27 +67,47 @@ function Adapter.new(originalTransparency, paint)
         if self.inventory[part] then self.inventory[part] = nil; self.dirty = true end
     end)
     for _, part in ipairs(Workspace:GetDescendants()) do add(part) end
+    local function bindMarker()
+        local marker=ReplicatedStorage:FindFirstChild(Contract.Marker)
+        if marker==self.marker then return end
+        if self.markerValueConnection then self.markerValueConnection:Disconnect(); self.markerValueConnection=nil end
+        self.marker=marker
+        self.markerDirty=true
+        if marker and marker:IsA("StringValue") then
+            self.markerValueConnection=marker:GetPropertyChangedSignal("Value"):Connect(function()
+                if self.marker==marker then self.markerDirty=true end
+            end)
+        end
+    end
+    local function markerChanged(child) if child.Name==Contract.Marker then bindMarker() end end
+    self.markerAddedConnection=ReplicatedStorage.ChildAdded:Connect(markerChanged)
+    self.markerRemovedConnection=ReplicatedStorage.ChildRemoved:Connect(markerChanged)
+    bindMarker()
     return self
 end
 
 function Adapter:Owns(part) return self.managed[part] == true end
 
-function Adapter:_refresh()
-    local marker = ReplicatedStorage:FindFirstChild(Contract.Marker)
-    local raw = if marker and marker:IsA("StringValue") then marker.Value else nil
-    if raw ~= self.raw then
-        self.raw = raw
-        self.candidate = Contract.Read(marker)
-        self.dirty = true
+function Adapter:Refresh()
+    if self.markerDirty then
+        self.markerDirty=false
+        local marker=self.marker
+        local raw=if marker and marker:IsA("StringValue") then marker.Value else nil
+        if raw ~= self.raw then
+            self.raw=raw
+            self.candidate=Contract.Read(marker)
+            self.dirty=true
+        end
     end
     local data = self.candidate
     local digest = data and data.digest or nil
     if digest ~= self.digest then self.dirty = true end
-    if not self.dirty then return end
+    if not self.dirty then return false end
     self.dirty = false
     self.digest = digest
     self.data = data
     -- Reconcile ownership by exact live Instance, never by name alone.
+    self.pending={}
     local nextRecords = {}
     local nextManaged = {}
     for part, entry in pairs(self.inventory) do
@@ -111,6 +131,7 @@ function Adapter:_refresh()
         nextManaged[part] = true
     end
     for key, old in pairs(self.records) do
+        self:_unwatch(old)
         local nextRecord = nextRecords[key]
         if not nextRecord then restore(old) else
             for part, original in pairs(old.parts) do
@@ -123,10 +144,10 @@ function Adapter:_refresh()
     end
     self.records = nextRecords
     self.managed = nextManaged
+    return true
 end
 
-function Adapter:Resolve(cameraPosition)
-    self:_refresh()
+function Adapter:Resolve(position)
     if not self.data then return end
     for _, record in pairs(self.records) do
         local part, count = nil, 0
@@ -142,18 +163,22 @@ function Adapter:Resolve(cameraPosition)
             record.distance = 0
             record.desired = "FULL"
         elseif record.house then
-            record.distance = Policy.SurfaceDistance(cameraPosition, part.CFrame, part.Size)
+            record.distance = Policy.SurfaceDistance(position, part.CFrame, part.Size)
             local spec = record.spec
             local mode = if record.mode == "lod1" and spec.assetId ~= "" then "lod1" else "full"
             record.desired = Policy.ResolveHouse(record.distance, record.desired, {
                 mode=mode, lod1=spec.lod1, hide=spec.hide, hysteresis=self.data.hysteresis})
         else
-            record.distance = (cameraPosition - record.root:GetPivot().Position).Magnitude
+            record.distance = (position - record.root:GetPivot().Position).Magnitude
             local mode = record.mode
             if record.spec.lod1 == "" then mode = "full"
             elseif mode == "lod2" and record.spec.lod2 == "" then mode = "lod1" end
             record.desired = Policy.Resolve(record.distance, record.desired, Policy.WithHysteresis(record.spec.distances, self.data.hysteresis), mode)
         end
+        local id = if record.desired == "LOD1" then (if record.house then record.spec.assetId else record.spec.lod1)
+            elseif record.desired == "LOD2" then record.spec.lod2 else nil
+        if record.actual ~= record.desired or record.assetId ~= id then self.pending[record]=true else self.pending[record]=nil end
+        if record.clone and not record.visualConnections then self:_watch(record) end
     end
 end
 
@@ -176,9 +201,10 @@ local function copyAppearance(clone, source)
 end
 
 function Adapter:Step(budget)
+    if next(self.pending)==nil then return 0 end
     local cache = ReplicatedStorage:FindFirstChild(Contract.Cache)
     local ordered = {}
-    for _, record in pairs(self.records) do table.insert(ordered, record) end
+    for record in pairs(self.pending) do table.insert(ordered, record) end
     table.sort(ordered, function(a,b)
         local aUnload = a.desired == "UNLOADED" and a.actual ~= "UNLOADED"
         local bUnload = b.desired == "UNLOADED" and b.actual ~= "UNLOADED"
@@ -194,7 +220,7 @@ function Adapter:Step(budget)
         cost = math.min(budget, math.max(1, cost, record.visualCost or 1))
         local id = if desired == "LOD1" then (if record.house then record.spec.assetId else record.spec.lod1)
             elseif desired == "LOD2" then record.spec.lod2 else nil
-        if desired == record.actual and id == record.assetId then continue end
+        if desired == record.actual and id == record.assetId then self.pending[record]=nil; continue end
         local replacement = nil
         local assembly = false
         if id then
@@ -251,6 +277,7 @@ function Adapter:Step(budget)
             end
         end
         if changes + cost > budget then continue end
+        self:_unwatch(record)
         if record.clone then record.clone:Destroy() end
         record.clone = replacement
         record.assembly = assembly
@@ -262,13 +289,35 @@ function Adapter:Step(budget)
         end
         record.actual = desired
         record.assetId = id
+        if desired == record.desired then self.pending[record]=nil end
+        if replacement then self:_watch(record) end
         changes += cost
     end
     return changes
 end
 
+function Adapter:_unwatch(record)
+    for _,connection in ipairs(record.visualConnections or {}) do connection:Disconnect() end
+    record.visualConnections=nil
+    self.movingDirty[record]=nil
+end
+function Adapter:_watch(record)
+    self:_unwatch(record)
+    local connections={}
+    record.visualConnections=connections
+    local function dirty()
+        if record.visualConnections==connections then self.movingDirty[record]=true end
+    end
+    for source in pairs(record.parts) do
+        for _,property in ipairs({"CFrame","Size","Color","Material"}) do
+            connections[#connections+1]=source:GetPropertyChangedSignal(property):Connect(dirty)
+        end
+    end
+    dirty()
+end
 function Adapter:FollowMoving()
-    for _, record in pairs(self.records) do
+    for record in pairs(self.movingDirty) do
+        self.movingDirty[record]=nil
         if record.clone and record.assembly and record.root:IsDescendantOf(Workspace) then
             record.clone:PivotTo(record.root:GetPivot())
         elseif record.clone and record.source and record.source:IsDescendantOf(Workspace) then
@@ -280,10 +329,12 @@ function Adapter:FollowMoving()
     end
 end
 function Adapter:Destroy()
+    for _,connection in ipairs({self.markerAddedConnection,self.markerRemovedConnection,self.markerValueConnection}) do connection:Disconnect() end
     if self.addedConnection then self.addedConnection:Disconnect(); self.addedConnection = nil end
     if self.removingConnection then self.removingConnection:Disconnect(); self.removingConnection = nil end
-    for _, record in pairs(self.records) do restore(record) end
+    for _, record in pairs(self.records) do self:_unwatch(record); restore(record) end
     self.records, self.inventory, self.managed = {}, {}, {}
+    self.pending,self.movingDirty={},{}
     self.folder:Destroy()
 end
 return table.freeze(Adapter)

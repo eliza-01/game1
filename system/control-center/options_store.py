@@ -215,6 +215,21 @@ def normalize_world_streaming(change, base=None):
     return result
 
 
+# M660: independent static world observation, not native Workspace streaming.
+def normalize_static_world_lod(change, base=None):
+    import math
+    defaults = {'intervalMs': 500, 'movementStuds': 2.0}
+    if not isinstance(change, dict) or set(change) - set(defaults):
+        raise ValueError('staticWorldLod accepts intervalMs/movementStuds only')
+    result = {**defaults, **(base or {}), **change}
+    interval, movement = result['intervalMs'], result['movementStuds']
+    if type(interval) is not int or not 50 <= interval <= 5000:
+        raise ValueError('staticWorldLod.intervalMs must be an integer 50..5000')
+    if type(movement) not in (int, float) or not math.isfinite(movement) or not 0 <= movement <= 100:
+        raise ValueError('staticWorldLod.movementStuds must be finite 0..100')
+    return {'intervalMs': interval, 'movementStuds': float(movement)}
+
+
 # Shared server MNPC rig demand, independent of visual LOD and AI cadence.
 def normalize_mnpc_demand(change, base=None):
     if not isinstance(change, dict) or set(change) - {'enabled'}:
@@ -398,6 +413,7 @@ DEFAULT_PAYLOAD = {
     "npcOverhead": deepcopy(NPC_OVERHEAD_DEFAULTS),
     "monsterAi": normalize_monster_ai({}),
     "mnpcDemand": normalize_mnpc_demand({}),
+    "staticWorldLod": normalize_static_world_lod({}),
     "worldStreaming": {"targetRadiusStuds": 150},
     "playerJump": {"heightMultiplier": 2.0, "descentTimeMultiplier": 2.0},
     "debugUi": {"showPublishedControls": False, "startInHub": False, "startedLanguage": False, "startLocale": "auto"},
@@ -456,6 +472,7 @@ class OptionsStore:
         normalize_npc_overhead(payload.get('npcOverhead', NPC_OVERHEAD_DEFAULTS))
         normalize_monster_ai(payload.get('monsterAi', DEFAULT_PAYLOAD['monsterAi']))
         normalize_mnpc_demand(payload.get('mnpcDemand', DEFAULT_PAYLOAD['mnpcDemand']))
+        normalize_static_world_lod(payload.get('staticWorldLod', DEFAULT_PAYLOAD['staticWorldLod']))
         normalize_world_streaming(payload.get('worldStreaming', DEFAULT_PAYLOAD['worldStreaming']))
         normalize_player_jump(payload.get('playerJump', DEFAULT_PAYLOAD['playerJump']))
         normalize_debug_ui(payload.get('debugUi', DEFAULT_PAYLOAD['debugUi']))
@@ -490,6 +507,7 @@ class OptionsStore:
             "\tnpcOverhead = " + lua_literal(normalize_npc_overhead(payload.get('npcOverhead', NPC_OVERHEAD_DEFAULTS))) + ",",
             "\tmonsterAi = " + lua_literal(normalize_monster_ai(payload.get('monsterAi', DEFAULT_PAYLOAD['monsterAi']))) + ",",
             "\tmnpcDemand = " + lua_literal(normalize_mnpc_demand(payload.get('mnpcDemand', DEFAULT_PAYLOAD['mnpcDemand']))) + ",",
+            "\tstaticWorldLod = " + lua_literal(normalize_static_world_lod(payload.get('staticWorldLod', DEFAULT_PAYLOAD['staticWorldLod']))) + ",",
             "\tplayerJump = " + lua_literal(normalize_player_jump(payload.get('playerJump', DEFAULT_PAYLOAD['playerJump']))) + ",",
             "\tdebugUi = " + lua_literal(normalize_debug_ui(payload.get('debugUi', DEFAULT_PAYLOAD['debugUi']))) + ",",
             "\tcharacterAnimations = table.freeze({",
@@ -544,7 +562,7 @@ class OptionsStore:
                     print(f'[options] M449 campfire range migration skipped: {error}')
             payload['socketRanges'] = normalize_socket_ranges(initial)
             changed = True
-        for field in ('healthUi', 'npcOverhead', 'monsterAi', 'mnpcDemand', 'debugUi', 'worldStreaming', 'playerJump', 'uiPresentation', 'socketRuntime', 'socketRanges', 'rotations', 'flora', 'characterCreation'):
+        for field in ('healthUi', 'npcOverhead', 'monsterAi', 'mnpcDemand', 'staticWorldLod', 'debugUi', 'worldStreaming', 'playerJump', 'uiPresentation', 'socketRuntime', 'socketRanges', 'rotations', 'flora', 'characterCreation'):
             if field not in payload:
                 payload[field] = deepcopy(DEFAULT_PAYLOAD[field])
                 changed = True
@@ -555,6 +573,10 @@ class OptionsStore:
         normalized_demand = normalize_mnpc_demand(payload['mnpcDemand'])
         if normalized_demand != payload['mnpcDemand']:
             payload['mnpcDemand'] = normalized_demand
+            changed = True
+        normalized_static_lod = normalize_static_world_lod(payload['staticWorldLod'])
+        if normalized_static_lod != payload['staticWorldLod']:
+            payload['staticWorldLod'] = normalized_static_lod
             changed = True
         normalized_debug = migrate_debug_ui(payload['debugUi'])
         if normalized_debug != payload['debugUi']:
@@ -669,6 +691,8 @@ class OptionsStore:
             payload['npcOverhead'] = normalize_npc_overhead(request['npcOverhead'], payload.get('npcOverhead', NPC_OVERHEAD_DEFAULTS))
         if 'monsterAi' in request:
             payload['monsterAi'] = normalize_monster_ai(request['monsterAi'], payload.get('monsterAi', DEFAULT_PAYLOAD['monsterAi']))
+        if 'staticWorldLod' in request:
+            payload['staticWorldLod'] = normalize_static_world_lod(request['staticWorldLod'], payload.get('staticWorldLod'))
         if 'mnpcDemand' in request:
             payload['mnpcDemand'] = normalize_mnpc_demand(request['mnpcDemand'], payload.get('mnpcDemand', DEFAULT_PAYLOAD['mnpcDemand']))
         if 'flora' in request:

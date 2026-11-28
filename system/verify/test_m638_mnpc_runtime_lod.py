@@ -59,14 +59,14 @@ class RuntimeProjection(unittest.TestCase):
             self.assertIn('WaitForChild("CharacterSpatialRoot")',source)
             self.assertIn('SpatialRoot.Get(player)',source)
         self.assertNotIn('rootOf(player.Character, "HumanoidRootPart")',controller)
-        anchor=streamer.split('local function priorityAnchor(cameraPosition)',1)[1].split('local callbacks',1)[0]
+        anchor=streamer.split('local function priorityAnchor()',1)[1].split('local callbacks',1)[0]
         self.assertNotIn('FindFirstChild("HumanoidRootPart")',anchor)
         self.assertIn('waiting for player root',controller)
 
     def test_common_scheduler_and_existing_combat(self):
         source=(ROOT/'src/client/world/LocationWorldStreamer.luau').read_text()
         controller=(ROOT/'src/client/actor/MnpcLodController.luau').read_text()
-        self.assertIn('pcall(mnpc.Step, mnpc, dt)',source)
+        self.assertIn('pcall(stepMnpc, mnpc, dt)',source)
         self.assertNotIn('Heartbeat:Connect',controller)
         self.assertNotIn('RemoteEvent',controller)
         self.assertIn('TRANSITIONS = 4',controller)

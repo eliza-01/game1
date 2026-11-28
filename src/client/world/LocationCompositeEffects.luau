@@ -1,6 +1,7 @@
 -- Client visibility of authored effects in compiled Location composite roots.
 -- One path-prefix subscription per resident parent; no Workspace descendant
 -- listener, distance policy, timer or effect reconstruction.
+local Paths = require(script.Parent:WaitForChild("LodPathBindings"))
 local Effects = {}
 Effects.__index = Effects
 
@@ -110,58 +111,17 @@ local function bindRoot(self, state, root)
     end
 end
 
-local bindNode
-local function unbindNode(self, node)
-    if not node.instance then return end
-    if node.added then node.added:Disconnect(); node.added = nil end
-    if node.removed then node.removed:Disconnect(); node.removed = nil end
-    node.instance = nil
-    for _, child in pairs(node.children) do unbindNode(self, child) end
-    for _, state in ipairs(node.states) do bindRoot(self, state, nil) end
-end
-
-bindNode = function(self, node, instance)
-    if node.instance == instance then return end
-    unbindNode(self, node)
-    if not instance then return end
-    node.instance = instance
-    for _, state in ipairs(node.states) do
-        if instance:IsA("Model") then bindRoot(self, state, instance) end
-    end
-    if next(node.children) == nil then return end
-    -- Manifest paths use immutable compiled names. Filter direct child events
-    -- by the shared prefix trie: unrelated objects do not resolve any path.
-    local function changed(child)
-        if node.instance ~= instance then return end
-        local branch = node.children[child.Name]
-        if not branch then return end
-        count(self, "compositePathEvents")
-        bindNode(self, branch, instance:FindFirstChild(child.Name))
-    end
-    node.added = instance.ChildAdded:Connect(changed)
-    node.removed = instance.ChildRemoved:Connect(changed)
-    for name, branch in pairs(node.children) do
-        bindNode(self, branch, instance:FindFirstChild(name))
-    end
-end
-
-local function newNode()
-    return {children={}, states={}}
-end
-
-function Effects.new(workspace, records, diagnostics)
-    local self = setmetatable({tree=newNode(), states={}, diagnostics=diagnostics}, Effects)
+function Effects.new(workspace, records, diagnostics, paths)
+    local self = setmetatable({states={}, diagnostics=diagnostics, ownsPaths=not paths}, Effects)
+    self.paths=paths or Paths.new(function() count(self,"compositePathEvents") end)
     for _, record in ipairs(records) do
-        local node = self.tree
-        for _, name in ipairs(record.modelPath) do
-            if not node.children[name] then node.children[name] = newNode() end
-            node = node.children[name]
-        end
         local state = {record=record, entries={}, active=false}
         self.states[record] = state
-        node.states[#node.states+1] = state
+        self.paths:Add(record.modelPath,function(instance)
+            bindRoot(self,state,instance and instance:IsA("Model") and instance or nil)
+        end)
     end
-    bindNode(self, self.tree, workspace)
+    if self.ownsPaths then self.paths:Start(workspace) end
     return self
 end
 
@@ -178,9 +138,9 @@ function Effects:ActualChanged(record)
 end
 
 function Effects:Destroy()
-    unbindNode(self, self.tree)
+    if self.ownsPaths then self.paths:Destroy() end
+    for _, state in pairs(self.states) do unbindRoot(self,state) end
     self.states = {}
-    self.tree = newNode()
 end
 
 return Effects

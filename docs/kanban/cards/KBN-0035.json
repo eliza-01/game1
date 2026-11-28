@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": true,
   "specPath": "docs/kanban/specs/KBN-0035.md",
-  "specSha256": "eab8fc4ac51f586287a7f424c5b2e3cd09b0d122ab9bc630b5849e660f9fe33c",
+  "specSha256": "1f023cad6ef800a8b385cb5fced67e405adb250c015be149c39a5f3d1ac0d7d5",
   "dependsOn": [],
-  "revision": 9,
-  "updatedAt": "2026-11-28T17:31:00+00:00",
+  "revision": 11,
+  "updatedAt": "2026-11-28T18:44:50+00:00",
   "tasks": [
     {
       "id": "KBN-0035-T01",
@@ -46,6 +46,16 @@
     {
       "id": "KBN-0035-T07",
       "title": "M658 Socket A/B + Options UX — CODE_COMPLETE; сравнить ON/OFF в DEV, затем Spatial Interaction Index и LOD Runtime Optimization",
+      "done": false
+    },
+    {
+      "id": "KBN-0035-T08",
+      "title": "M659/M660: сопоставимая мобильная приёмка ON, LD socket counters и LOD scopes",
+      "done": false
+    },
+    {
+      "id": "KBN-0035-T09",
+      "title": "M660: native stationary/movement/warp/proxy/queue acceptance + Q1/Q10 LD/MicroProfiler",
       "done": false
     }
   ],

@@ -558,6 +558,21 @@ function Cache:Resolve(name, variant, components, contractKey)
 end
 
 
+-- Only unresolved dependencies with a remaining retry budget need timed visits.
+-- Ready/changed events still invalidate all dependent records.
+function Cache:NeedsRetry(name,variant,components,contractKey,status)
+    if status=="missing" then return self.folder~=nil and self.folderReady~=true and self.folderRetryCount<MAX_RETRIES end
+    if status~="incomplete" then return false end
+    local prototype=self.byName[name]
+    local entry=prototype and self.prototypeEntries[prototype]
+    if not entry then return true end
+    if variant=="FULL" and components then
+        local cached=entry.contracts["FULL\31" .. tostring(contractKey or componentSignature(components))]
+        return not cached or cached.retries<MAX_RETRIES
+    end
+    return entry.retries<MAX_RETRIES
+end
+
 function Cache:Folder()
     return self.folder
 end

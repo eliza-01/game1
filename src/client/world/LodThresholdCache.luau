@@ -32,7 +32,7 @@ function Cache.ResolveAt(record, distance, policy, previous)
     return policy.Resolve(distance, previous, record.distances, record.mode)
 end
 
-function Cache.Resolve(record, position, policy, force)
+function Cache.Resolve(record, position, policy, force, displacements)
     local sample = record.thresholdSample
     if sample and not force and sample.result == record.desired then
         -- At an exact boundary with zero hysteresis, the first nil-state
@@ -41,7 +41,12 @@ function Cache.Resolve(record, position, policy, force)
         if sample.position == position then
             if sample.fixed or sample.gap > 0 then return false end
         else
-            local displacement = (position - sample.position).Magnitude
+            -- Thousands of records can share the same last observation origin.
+            local displacement = displacements and displacements[sample.position]
+            if not displacement then
+                displacement=(position - sample.position).Magnitude
+                if displacements then displacements[sample.position]=displacement end
+            end
             -- Conservative guard for Vector3 single precision arithmetic.
             local guard = 0.05 + (sample.distance + displacement) * 0.000001
             if sample.gap > displacement + guard then return false end

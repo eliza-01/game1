@@ -44,3 +44,7 @@ Workspace Streaming, изменение состава Place и реальная
    сохранённый авторский Place не должен получить preview-объекты.
 6. Отдельно проверить Runtime Draft: никаких запросов live preview, манифест
    и production template cache прежние.
+
+## M660 · актуальный контракт
+
+**M660 · LOD Runtime Optimization — CODE_COMPLETE, native acceptance NOT_RUN.** Location/Studio/tagged distance LOD uses CharacterSpatialRoot (custom root or HRP), no camera. Options → Static World LOD: `intervalMs` 500 (50–5000), `movementStuds` 2 (0–100, zero still skips exactly stationary). Gate accumulates 3D movement from last accepted sample. Initial/root swap/replicated warp and large discontinuity force observation. Static BVH 16-stud conservative envelope; cached threshold proof; dirty readiness/retry/cold sets and pending budget independent of gate. One shared path trie, cached house proxies, CFrame/appearance/door-motion events and bounded settling; no idle resident sweep. Queue ages by elapsed seconds (2 s), distance validity at accepted observation origin. MNPC and native Roblox streaming/render unchanged. See `docs/workflows/M659_M660_SPATIAL_RUNTIME_SPEC_RU.md`.

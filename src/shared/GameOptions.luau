@@ -104,6 +104,15 @@ function GameOptions.WorldSocketsEnabled(): boolean
     return (Registry.socketRuntime or {}).enabled ~= false
 end
 
+-- Generated Options is the runtime authority. Defaults are only for old registries.
+function GameOptions.StaticWorldLodSettings()
+    local source = Registry.staticWorldLod or {}
+    return table.freeze({
+        intervalSeconds = math.clamp(finite(source.intervalMs, 500), 50, 5000) / 1000,
+        movementStuds = math.clamp(finite(source.movementStuds, 2), 0, 100),
+    })
+end
+
 function GameOptions.MnpcDemandEnabled(): boolean
     return (Registry.mnpcDemand or {}).enabled == true
 end

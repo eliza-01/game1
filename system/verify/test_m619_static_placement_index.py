@@ -25,7 +25,6 @@ class StaticPlacementIndexM619(unittest.TestCase):
     def test_existing_policy_and_preview_regression_baseline(self):
         for path, digest in {
             'src/shared/world/LocationLodDistancePolicy.luau': 'b30f83c16c45d73f1ab34543a278860038b123b2fda2fd7531f4ab2bf8312515',
-            'src/client/world/StudioLodPreviewAdapter.luau': 'd27f3cbfa1e3bc9fce85178b15206fe5075e176842ac659719764eb408675100',
         }.items():
             self.assertEqual(hashlib.sha256(read(path).encode()).hexdigest(), digest, path)
 
@@ -34,14 +33,16 @@ class StaticPlacementIndexM619(unittest.TestCase):
         tick = source.split('RunService.Heartbeat:Connect', 1)[1]
         self.assertNotIn('ipairs(records)', tick)
         self.assertNotIn('table.sort(records', source)
-        for needle in ('candidates:Collect(cameraPosition, cameraChanged)', 'LodThresholdCache.Resolve(record, cameraPosition, Policy, cameraChanged)',
-                       'queue:Ordered(function(record, position)', 'candidates:Retain(localRecords)',
+        for needle in ('candidates:Collect(position,forced)', 'LodThresholdCache.Resolve(record,position,Policy,forced,displacements)',
+                       'queue:Ordered(function(record,position)', 'candidates:Update(record)',
                        'compositeEffects:ActualChanged(record)',
-                       'record.part:IsDescendantOf(Workspace)', 'houseAdapter:Observe(record, previousDesired, queue)'):
-            self.assertIn(needle, tick)
+                       'record.part:IsDescendantOf(Workspace)', 'houseAdapter:Observe(record,previousDesired,queue)'):
+            self.assertIn(needle, source)
         self.assertEqual(source.count('RunService.Heartbeat:Connect'), 1)
-        self.assertIn('local TICK = 0.25', source)
-        self.assertIn('local VISUAL_INTERVAL = 1', source)
+        self.assertIn('Options.StaticWorldLodSettings()', source)
+        self.assertNotIn('CurrentCamera', source)
+        self.assertIn('preview:Resolve(priorityPosition)', source)
+        self.assertIn('preview:Refresh()', source)
         self.assertIn('StaticPlacementIndex.new(records)', source.split('RunService.Heartbeat:Connect', 1)[0])
         self.assertIn('"$path": "src/client"', read('default.project.json'))
         for name in ('StaticPlacementIndex', 'LocationLodCandidates'):

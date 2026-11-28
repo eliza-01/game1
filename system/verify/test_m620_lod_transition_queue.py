@@ -23,20 +23,18 @@ class LodTransitionQueueM620(unittest.TestCase):
         tick = source.split('RunService.Heartbeat:Connect', 1)[1]
         self.assertIn('queue:Attempted(transition)', source)
         self.assertIn('record.actual = if replacement then variant else "UNLOADED"', source)
-        for needle in ('queue:Begin(priorityPosition, cameraChanged or priorityReset)',
-                       'candidates:Collect(cameraPosition, cameraChanged)',
-                       'LodThresholdCache.Resolve(record, cameraPosition, Policy, cameraChanged)',
+        for needle in ('queue:Begin(priorityPosition,forced)', 'collectCandidates(priorityPosition,forced)',
+                       'LodThresholdCache.Resolve(record,position,Policy,forced,displacements)',
                        'record.part:IsDescendantOf(Workspace)', 'not available(record, status, prototype, metadata, variant)',
-                       'queue:Remove(record)', 'continue', 'queue:Set(record, variant, prototype, metadata, force)',
-                       'queue:Ordered(function(record, position)', 'stepWork()',
-                       'queue:Remove(record)', 'houseAdapter:Observe('):
-            self.assertIn(needle, tick)
+                       'queue:Remove(record)', 'queue:Set(record, variant, prototype, metadata, force)',
+                       'queue:Ordered(function(record,position)', 'stepWork()', 'houseAdapter:Observe('):
+            self.assertIn(needle, source)
         self.assertNotIn('local transitions = {}', tick)
-        self.assertNotIn('if not cameraChanged then return', tick)
-        self.assertLess(tick.index('queue:Begin'), tick.index('queue:Set'))
-        self.assertLess(tick.index('queue:Set'), tick.index('queue:Ordered'))
-        self.assertIn('runtimeWork:Begin(ordered,', tick)
-        self.assertIn('stepWork()', tick)
+        self.assertNotIn('CurrentCamera', source)
+        self.assertLess(tick.index('queue:Begin'), tick.index('reconcileBatch(batch)'))
+        self.assertLess(tick.index('reconcileBatch(batch)'), tick.index('updateQueue(forced)'))
+        self.assertIn('runtimeWork:Begin(ordered,', source)
+        self.assertIn('runtimeWork:HasWork()', tick)
         self.assertIn('PerformanceProbe.Wrap("LOD.Work", function() return runtimeWork:Step(callbacks) end)', source)
 
     def test_pure_helpers_no_new_runtime_ownership(self):

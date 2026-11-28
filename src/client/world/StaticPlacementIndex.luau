@@ -42,23 +42,23 @@ local function build(entries)
     return node
 end
 
-local function query(node, position, out)
+local function query(node, position, out, padding)
     if not node then return end
     for i, axis in ipairs(AXES) do
         local c = position[axis]
-        if c < node.lo[i] or c > node.hi[i] then return end
+        if c < node.lo[i]-padding or c > node.hi[i]+padding then return end
     end
     if node.entries then
         for _, entry in ipairs(node.entries) do
-            local p, r = entry.pivot, entry.radius
+            local p, r = entry.pivot, entry.radius+padding
             if math.abs(position.X-p.X) <= r and math.abs(position.Y-p.Y) <= r
                 and math.abs(position.Z-p.Z) <= r then
                 out[#out+1] = entry.record
             end
         end
     else
-        query(node.left, position, out)
-        query(node.right, position, out)
+        query(node.left, position, out, padding)
+        query(node.right, position, out, padding)
     end
 end
 
@@ -76,9 +76,9 @@ function Index.new(records)
     return setmetatable({root=build(entries)}, Index)
 end
 
-function Index:Query(position)
+function Index:Query(position, padding)
     local out = {}
-    query(self.root, position, out)
+    query(self.root, position, out, padding or 0)
     return out
 end
 

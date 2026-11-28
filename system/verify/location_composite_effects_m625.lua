@@ -1,6 +1,11 @@
 -- Exercise the production event owner against a small Instance/signal model.
 -- Not a claim about Roblox engine replication or deferred signal timing.
+local Paths=dofile('src/client/world/LodPathBindings.luau')
+local originalRequire=require
+script={Parent={WaitForChild=function(_,name) return name end}}
+require=function(name) assert(name=='LodPathBindings'); return Paths end
 local Effects = dofile('src/client/world/LocationCompositeEffects.luau')
+require=originalRequire
 local Capture = dofile('src/client/world/LodDiagnostics.luau')
 local connections, deferred, pending = 0, false, {}
 local function flush()

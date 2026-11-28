@@ -46,7 +46,9 @@ class HouseSocketCustomCharacterM150(unittest.TestCase):
     def test_prompt_selection_scans_cache_only_and_has_radius(self):
         client = text("src/client/world/HouseSocketPromptController.luau")
         method = client.split('local function nearestCustomPrompt', 1)[1].split('local function updateCustomPrompt', 1)[0]
-        self.assertIn('for prompt in prompts do', method)
+        self.assertIn('Registry.Query(root.Position, "interaction")', method)
+        self.assertIn('for prompt, definition in pairs(entry.prompts) do', method)
+        self.assertNotIn('for prompt in prompts do', method)
         self.assertIn('distance > maxDistance', method)
         self.assertIn('camera:WorldToViewportPoint', method)
         self.assertNotIn('Workspace:GetDescendants()', method)

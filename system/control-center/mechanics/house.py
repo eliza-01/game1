@@ -22,6 +22,7 @@ ITEMS = [
                  'Дом определяется по Game1RealEstateSlug; в Studio разрешён авторский HouseRig с реальными известными сокетами. Шаблонные модели в Runtime не обслуживаются.',
                  'HouseSocketService один раз индексирует распознанные Bone/Attachment по точным именам HouseSocketContract. При изменении структуры выполняет адресное обновление, без покадрового обхода Workspace.',
                  'Для интерактивных сокетов сервер создаёт ProximityPrompt и принимает HouseSocketInteract. Клиент передаёт сокет и E/F, а сервер заново проверяет принадлежность дому, разрешённое действие, дистанцию и cooldown 0.45 с.',
+                 'M659: общий SocketSpatialRegistry индексирует реальные сокеты по событиям; E/F используют одну запись. Клиент проверяет только локальные группы и точные USE/AIM, без глобального периодического обхода.',
                  'На мобильном клиенте выбранный вариант вызывается касанием; отдельной клиентской логики исполнения действий нет.',
              ]},
              {'title': 'Стабильность', 'lines': [
@@ -29,7 +30,7 @@ ITEMS = [
                  'Неизвестные имена, дубликаты и отсутствующие необходимые сокеты не подменяются вымышленными координатами. Отсутствующие имена записываются в Game1RuntimeMissingSockets.',
                  'Studio Debug HS теперь включает House + Campfire sockets. Для fireplace_01_socket доступны раздельные USE 8 и AIM 4 studs; для костра — fire_socket (USE/AIM), cooking_pot_01_socket (только маркер HEAD). Диагностика M658: Options → Sockets → !DEBUG Switch OFF / ON All Sockets (default ON); OFF отключает запуск всей системы мировых взаимодействий и её runtime-эффекты до следующего запуска. Studio-радиусы временные; постоянные USE/AIM-радиусы настраиваются в Options → Sockets, сохраняются в GameOptionsRegistry и применяются после Rojo Sync и нового Play.',
              ]},
-         ], ['socket-contract', 'socket-service', 'socket-discovery', 'socket-prompt', 'socket-aim', 'socket-occlusion', 'socket-authoring-doc']),
+         ], ['socket-contract', 'socket-service', 'socket-discovery', 'socket-prompt', 'socket-aim', 'socket-occlusion', 'socket-authoring-doc', 'socket-spatial-registry', 'spatial-envelope-grid', 'socket-lod-architecture-spec']),
     card('door', 'Дверь · ручки и шарнир', 'Взаимодействие',
          'E открывает/закрывает; сторона ручки не меняет серверную механику двери.',
          ['door_01_hinge_socket', 'door_01_handle_inside_socket', 'door_01_handle_outside_socket'], [
@@ -92,7 +93,7 @@ ITEMS = [
          ['chimney_01_socket'], [
              {'title': 'Поведение', 'lines': [
                  'HouseSocketEffects.StartSmoke создаёт ParticleEmitter с Rate=12, Lifetime=2.7–4.3 и Speed=2–4.5; HouseFireplaceService.BindChimney выключает его без топлива.',
-                 'Эффект привязан к chimney_01_socket и удаляется при unregister дома. Взаимодействие с дымом не предусмотрено.',
+                 'Эффект привязан к chimney_01_socket и удаляется при unregister дома. Взаимодействие с дымом не предусмотрено. M659: дым не входит в интерактивный индекс; связь с топливом и общий OFF M658 сохраняются.',
              ]},
          ], ['socket-contract', 'socket-service', 'socket-effects']),
     card('fireplace', 'Камин · огонь, угли и готовка', 'Взаимодействие',
@@ -109,6 +110,7 @@ ITEMS = [
                  'Информативное окно огня/готовки появляется при наведении центрального прицела на AIM-сферу и нахождении игрока в USE-радиусе, без преграды на луче. Настраиваемые 50 studs — дополнительный потолок видимости, не замена USE. Общий контейнер InformativeWindowDock: шеврон вниз сворачивает, нейтральная «Инфо» разворачивает; при отворачивании панель скрывается без сброса сворачивания, а выход за радиус сбрасывает это состояние. Серверные таймеры не меняются.',
                  'Визуальные модели загружаются из Location Registry с индивидуальными Material / Color / Atlas. Как спавн персонажа, монтаж использует HouseSpawnOrientation.Upright (Bone Tail → Head, мировой +Y), но с clearance=0. Точка grip у авторского rig_carrier или единственного MeshPart совмещается с HEAD fireplace_01_socket через BoneModelMount.Place. При ошибке загрузки расход не происходит.',
                  'Встроенный cooking_pot_socket принадлежит модели cooking_pot_01, а не реестру сокетов House. Пар запускается только когда котёл стоит на активном источнике тепла. Эмиттер всегда работает вверх по мировому +Y.',
+                 'M659: HUD использует тот же локальный реестр, что E/F. При выходе за USE состояние сворачивания сбрасывается; удалённые огни не перебираются.',
                  'Все состояния реплицируются через атрибуты fireplace socket; клиент только рисует HUD и визуализацию расхода ресурсов.',
              ]},
              {'title': 'Общий движок для костров', 'lines': [
@@ -119,7 +121,7 @@ ITEMS = [
                  'Дымоход дома испускает дым только при наличии дров или углей; костёр дымохода не имеет.',
              ]},
          ], ['socket-contract', 'socket-service', 'fireplace-service', 'fireplace-mount',
-             'campfire-service', 'campfire-socket-contract', 'socket-debug-server', 'socket-debug-client', 'fireplace-config', 'fireplace-status', 'informative-window-dock']),
+             'campfire-service', 'campfire-socket-contract', 'socket-debug-server', 'socket-debug-client', 'fireplace-config', 'fireplace-status', 'informative-window-dock', 'socket-spatial-registry']),
     card('houseplant', 'Растения · точки декора', 'Опора',
          '15 опциональных маркеров в авторской модели, без интерактивности.',
          ['houseplant_01 … houseplant_09', 'houseplant_010 … houseplant_015'], [

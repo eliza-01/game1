@@ -39,7 +39,9 @@ class HouseSharedLodM623(unittest.TestCase):
         self.assertEqual(streamer.count('RunService.Heartbeat:Connect'), 1)
         for forbidden in ('table.sort', 'RunService', 'RenderStepped', 'GetDescendants'):
             self.assertNotIn(forbidden, house)
-        self.assertIn('for visual in pairs(self.moving)', house)
+        self.assertIn('self.bindings:Flush(self._refresh,self)', house)
+        self.assertIn('for record in pairs(self.moving)', read('HouseProxyBindings.luau'))
+        self.assertNotIn('resolvePath', house)
 
     def test_acquisition_never_publishes_and_unbind_is_identity_guarded(self):
         requests = read('HouseMeshRequests.luau')

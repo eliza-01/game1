@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "a4073eb2a28f9f4972be844999710389d37e58b39d1f2386d711ff667b43b16b",
+  "specSha256": "271b71bcf29eb7242bb35fccca0e878211c2c3c656d29d8491c0bc395d2be2d6",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 38,
-  "updatedAt": "2026-11-28T14:20:00+00:00",
+  "revision": 40,
+  "updatedAt": "2026-11-28T18:44:50+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",
@@ -54,6 +54,16 @@
     {
       "id": "KBN-0037-T08",
       "title": "MNPC Visual LOD: одиночная функциональная приёмка M645 выполнена (A08); оставшаяся полная матрица A07, настоящие LOD1 и строгая изоляция нескольких клиентов открыты (не блокируют M646)",
+      "done": false
+    },
+    {
+      "id": "KBN-0037-T09",
+      "title": "M659 local sockets / M660 player-centered LOD: функциональная и профильная приёмка",
+      "done": false
+    },
+    {
+      "id": "KBN-0037-T10",
+      "title": "M660: native stationary/movement/warp/proxy/queue acceptance + Q1/Q10 LD/MicroProfiler",
       "done": false
     }
   ],

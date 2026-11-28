@@ -6,9 +6,9 @@ local MAX_PENDING = 4
 local RETRY_SECONDS = 15
 Requests.RetrySeconds = RETRY_SECONDS
 
-function Requests.new(clock, spawn, load, dispose, report)
+function Requests.new(clock, spawn, load, dispose, report, changed)
     return setmetatable({clock=clock, spawn=spawn, load=load, dispose=dispose,
-        report=report, slots={}, count=0, destroyed=false}, Requests)
+        report=report, changed=changed, slots={}, count=0, destroyed=false}, Requests)
 end
 
 function Requests:_release(record, slot)
@@ -71,6 +71,7 @@ function Requests:TakeOrStart(record, current)
             self.report(record, result)
             self:_release(record, slot)
         end
+        if not self.destroyed and self.changed then self.changed(record) end
     end)
     return nil
 end

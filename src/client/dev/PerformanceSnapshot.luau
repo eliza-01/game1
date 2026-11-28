@@ -45,7 +45,11 @@ function Snapshot.Read()
     if ok and type(memory)=="number" and memory==memory and math.abs(memory)<math.huge then stats.memoryMb=memory end
     local camera = Workspace.CurrentCamera
     local viewport = camera and camera.ViewportSize
-    return {runtimeVersion=RuntimeVersion.Version, placeVersion=game.PlaceVersion,
+    local sockets = nil
+    if Options.WorldSocketsEnabled() then
+        sockets = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("SocketSpatialRegistry")).Stats()
+    end
+    return {runtimeVersion=RuntimeVersion.Version, placeVersion=game.PlaceVersion, sockets=sockets,
         worldSocketsEnabled=Options.WorldSocketsEnabled(),
         counts=counts, stats=stats, viewport=viewport and {x=viewport.X,y=viewport.Y} or nil}
 end

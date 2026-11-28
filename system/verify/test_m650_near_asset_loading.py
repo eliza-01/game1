@@ -18,7 +18,7 @@ class NearAssetLoadingM650(unittest.TestCase):
         loader = read('src/client/AssetMeshPreloader.luau')
         service = read('src/server/world/LocationLodTemplateService.luau')
         self.assertIn('LodAssetReadiness.new(AssetMeshPreloader.PreloadVisual', streamer)
-        self.assertIn('loadInProgress, function(record)', streamer)
+        self.assertIn('loadInProgress,function(record)', streamer)
         self.assertIn('table.insert(objects, model)', loader)
         self.assertIn('return preload(collect(bundle), current, nil, true)', loader)
         self.assertEqual(loader.count('ContentProvider:PreloadAsync('), 1)

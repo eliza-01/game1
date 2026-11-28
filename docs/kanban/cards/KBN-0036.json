@@ -8,12 +8,12 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0036.md",
-  "specSha256": "601ad856adbefbb450c05300bf334ba142b637cf464e2e1f5ffd315342d1b225",
+  "specSha256": "d0f9aad06a53c3cd7cc378d006dc1097972c152bfb2787c7d20c9d8f55643145",
   "dependsOn": [
     "KBN-0035"
   ],
-  "revision": 3,
-  "updatedAt": "2026-11-27T20:35:00+00:00",
+  "revision": 5,
+  "updatedAt": "2026-11-28T18:44:50+00:00",
   "tasks": [
     {
       "id": "KBN-0036-T01",
@@ -33,6 +33,16 @@
     {
       "id": "KBN-0036-T04",
       "title": "Подготовить интеграционные адаптеры для боя, AI, сокетов и LOD без параллельной legacy-реализации в релизе",
+      "done": false
+    },
+    {
+      "id": "KBN-0036-T05",
+      "title": "M659 SpatialEnvelopeGrid + SocketSpatialRegistry: нативная проверка границ, дверей, streaming и масштабирования",
+      "done": false
+    },
+    {
+      "id": "KBN-0036-T06",
+      "title": "M660: native stationary/movement/warp/proxy/queue acceptance + Q1/Q10 LD/MicroProfiler",
       "done": false
     }
   ],

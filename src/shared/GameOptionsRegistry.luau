@@ -322,6 +322,10 @@ return table.freeze({
 	mnpcDemand = table.freeze({
 		enabled = true,
 	}),
+	staticWorldLod = table.freeze({
+		intervalMs = 500,
+		movementStuds = 17,
+	}),
 	playerJump = table.freeze({
 		heightMultiplier = 2,
 		descentTimeMultiplier = 2,

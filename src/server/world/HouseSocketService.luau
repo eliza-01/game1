@@ -9,6 +9,7 @@ local PublishedDebugAccess = require(game:GetService("ReplicatedStorage"):WaitFo
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
+local WorldWarp = require(Shared:WaitForChild("character"):WaitForChild("CharacterWorldWarp"))
 local Contract = require(Shared:WaitForChild("world"):WaitForChild("HouseSocketContract"))
 local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 local SpawnOrientation = require(Shared:WaitForChild("world"):WaitForChild("HouseSpawnOrientation"))
@@ -414,6 +415,7 @@ function Service.TeleportDebug(player: Player, name: any): any
         return {ok = false, error = "Spawn socket has no horizontal forward direction: " .. name}
     end
     character:PivotTo(targetFrame)
+    WorldWarp.Mark(character)
     PlayerSpatialIndex.Invalidate()
     local controller = character:FindFirstChildOfClass("ControllerManager")
     if controller then

@@ -28,6 +28,6 @@ class LodDistancePhase1(unittest.TestCase):
         streamer = (ROOT/'src/client/world/LocationWorldStreamer.luau').read_text()
         self.assertNotIn('Game1RuntimeLodStatus', streamer)
         self.assertNotIn('preview:Stats()', streamer)
-        self.assertIn('preview:Resolve(cameraPosition)', streamer)
+        self.assertIn('preview:Resolve(priorityPosition)', streamer)
 
 if __name__ == '__main__': unittest.main()

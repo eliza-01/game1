@@ -504,6 +504,15 @@
 <label>Legacy/NPC concurrent paths<input id="option-ai-nav-concurrent" type="number" min="1" max="8" step="1" value="2"></label>
 <label>Legacy/NPC path starts · /sec<input id="option-ai-nav-rate" type="number" min="1" max="30" step="1" value="8"></label>
 </div><div class="actions"><button id="option-ai-lod-save" class="primary" type="button">Save AI performance</button></div></div></details>
+<details class="game1-option-section" data-option-section="static-world-lod"><summary><span class="game1-section-icon" aria-hidden="true">🗺️</span><span><strong>Static World LOD</strong><small>Радиус от персонажа · частота пересчёта</small></span></summary>
+<div class="panel character-card">
+<div class="section-title"><div><span>client · static world</span><h3>Distance observation</h3></div></div>
+<div class="game1-option-warning"><strong>⚠ Задержка смены LOD</strong><p>Большие значения снижают частоту расчёта, но задерживают появление и смену детализации. Не меняют радиусы, MNPC или Workspace Streaming. Камера не участвует.</p></div>
+<div class="character-grid"><label>Update interval · ms<input id="option-static-lod-interval" type="number" min="50" max="5000" step="1" value="500"></label>
+<label>Movement threshold · studs<input id="option-static-lod-movement" type="number" min="0" max="100" step="any" value="2"></label></div>
+<small class="hint">0 studs: пересчёт при любом фактическом перемещении. В покое очередь, события и MNPC продолжают работать. Save → Rojo Sync → новый Play / публикация.</small>
+<div class="actions"><button id="option-static-lod-save" class="primary" type="button">Save static world LOD</button></div>
+</div></details>
 <details class="game1-option-section" data-option-section="mnpc-lod"><summary><span class="game1-section-icon" aria-hidden="true">👥</span><span><strong>MNPC LOD</strong></span></summary>
 <div class="panel character-card">
 <div class="game1-option-warning"><strong>⚠ Серверный жизненный цикл</strong><p>Изменяется загрузка и выгрузка ригов NPC и монстров. Не переключай без отдельной проверки.</p></div><div class="character-grid"><label>Server rig demand (Monster + NPC) <input id="option-mnpc-demand-enabled" type="checkbox"></label></div>
@@ -961,7 +970,7 @@
     <div class="lm-toolbar"><div><span class="eyebrow">03 · Streaming settings</span><h3>Visual LOD · Workspace</h3></div>
       <div class="actions"><button id="lod-preset-default" type="button">Default · Roblox recommended</button>
         <button id="lod-save-settings" class="primary" type="button">Save settings</button></div></div>
-    <p class="lm-note">Visual LOD создаётся локально по расстоянию от камеры; Roblox Workspace Streaming доставляет серверную геометрию относительно персонажа. Это независимые механизмы.</p>
+    <p class="lm-note">Visual LOD создаётся локально по расстоянию от персонажа; Roblox Workspace Streaming доставляет серверную геометрию относительно персонажа. Это независимые механизмы.</p>
     <h4 class="lm-settings-title">Общий гистерезис · Location Assets + Real Estate</h4>
     <div class="lm-setting-grid">
       <label>Гистерезис ± <span class="lm-help" tabindex="0" role="button" title="Запас в studs вокруг перехода. Предотвращает мигание при колебании камеры около границы.">?</span><input id="lod-distance-hysteresis" type="number" min="0" max="100" step="1"></label>
@@ -1334,7 +1343,7 @@
 <script src="skill-editor.js?v=557"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=435"></script>
-<script src="options.js?v=658"></script>
+<script src="options.js?v=660"></script>
 <script src="character-creation-options.js?v=505"></script>
 <script src="languages-options.js?v=455"></script>
 <script src="weapon-atlas-picker.js?v=309"></script>

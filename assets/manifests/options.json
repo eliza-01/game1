@@ -493,6 +493,10 @@
       }
     }
   },
+  "staticWorldLod": {
+    "intervalMs": 500,
+    "movementStuds": 17.0
+  },
   "mnpcDemand": {
     "enabled": true
   }

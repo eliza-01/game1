@@ -29,7 +29,7 @@ local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("Chara
 local player = Players.LocalPlayer
 local Controller = {}
 local started = false
-local prompts: {[ProximityPrompt]: RBXScriptConnection} = {}
+local Registry = require(script.Parent:WaitForChild("SocketSpatialRegistry"))
 -- One panel per selected socket: screen-right desktop dock / mobile thumb dock.
 local visible: {[Attachment]: LayerCollector} = {}
 local visibleSignature: {[Attachment]: string} = {}
@@ -100,35 +100,26 @@ local function clientNativeDistance(name: string): number
     return if definition and definition.hoverRadius then 0 else radius(name)
 end
 
-local function listen(instance: Instance)
-    if not instance:IsA("ProximityPrompt") or (instance.Name ~= "Game1HouseInteraction"
-        and instance.Name ~= "Game1HouseInteractionAlternate") or prompts[instance] then return end
-    local definition = definitionFor(instance)
-    if not definition then return end
+local function configurePrompt(prompt: ProximityPrompt): any?
+    local definition = definitionFor(prompt)
+    if not definition then return nil end
     local name = definition.name
-    local prompt: ProximityPrompt = instance
     prompt.MaxActivationDistance = if isDoorAim(prompt) then 0 else if definition == CAMPFIRE_DEFINITION then 0 else clientNativeDistance(name)
-    prompts[prompt] = prompt.AncestryChanged:Connect(function()
-        if not prompt:IsDescendantOf(Workspace) then
-            local connection = prompts[prompt]
-            if connection then connection:Disconnect() end
-            prompts[prompt] = nil
-            local socket = prompt.Parent
-            if socket and socket:IsA("Attachment") then
-                local gui = visible[socket]
-                if gui then gui:Destroy(); visible[socket] = nil; visibleSignature[socket] = nil end
-            end
-        end
-    end)
+    return definition
+end
+
+local function removePromptView(_prompt: ProximityPrompt, socket: Attachment)
+    local gui = visible[socket]
+    if gui then gui:Destroy(); visible[socket] = nil; visibleSignature[socket] = nil end
 end
 
 function Controller.SetRadius(name: string, value: number)
-    for prompt in prompts do
+    Registry.ForEachPrompt(function(prompt)
         if prompt:GetAttribute("Game1HouseSocketName") == name then
             local definition = Contract.Get(name)
             prompt.MaxActivationDistance = if isDoorAim(prompt) then 0 else if definition and definition.hoverRadius then 0 else value
         end
-    end
+    end)
 end
 
 local function rounded(parent: Instance, radiusPixels: number)
@@ -216,6 +207,8 @@ end
 -- Both custom and standard characters use this path for AIM sockets. Others
 -- retain the existing proximity behavior on custom characters.
 local function nearestCustomPrompt(root: BasePart, aimedOnly: boolean): ProximityPrompt?
+    local candidates = Registry.Query(root.Position, "interaction")
+    if #candidates == 0 then return nil end
     local camera = Workspace.CurrentCamera
     if not camera then return nil end
     local cursor = CameraController.CursorPoint()
@@ -229,46 +222,47 @@ local function nearestCustomPrompt(root: BasePart, aimedOnly: boolean): Proximit
     local doorPrompts: {[Model]: ProximityPrompt} = {}
     local doorDistances: {[Model]: number} = {}
     local rayDistance = 0
-    for prompt in prompts do
-        if not prompt.Enabled or not prompt:IsDescendantOf(Workspace)
-            or not ElevatorFloor.AllowsPrompt(prompt, root) then continue end
-        local socket = prompt.Parent
-        if not socket or not socket:IsA("Attachment") then continue end
-        local definition = definitionFor(prompt)
-        if not definition or not definition.interact then continue end
-        local name = definition.name
-        local frame = if socket:IsA("Bone") then socket.TransformedWorldCFrame else socket.WorldCFrame
+    for _, entry in ipairs(candidates) do
+        local socket = entry.socket
+        local frame = Registry.Frame(entry)
+        if not frame then continue end
         local distance = (frame.Position - root.Position).Magnitude
-        -- USE always uses the character root, not the camera.
-        local maxDistance = if definition == CAMPFIRE_DEFINITION then campfireRadius()
-            else if definition == WINDMILL_DEFINITION then WINDMILL_DEFINITION.radius else radius(name)
-        if distance > maxDistance then continue end
-        if isDoorAim(prompt) then
-            local door = DoorRaycast.DoorOf(socket)
-            if door then
-                doors[door] = true
-                if not doorDistances[door] or distance < doorDistances[door] then
-                    doorDistances[door] = distance
-                    doorPrompts[door] = prompt
+        for prompt, definition in pairs(entry.prompts) do
+            if not definition.interact then continue end
+            local name = definition.name
+            -- USE always uses the character root, not the camera.
+            local maxDistance = if definition == CAMPFIRE_DEFINITION then campfireRadius()
+                else if definition == WINDMILL_DEFINITION then WINDMILL_DEFINITION.radius else radius(name)
+            if distance > maxDistance then continue end
+            if not prompt.Enabled or prompt.Parent ~= socket or not prompt:IsDescendantOf(Workspace)
+                or not ElevatorFloor.AllowsPrompt(prompt, root) then continue end
+            if definition.role == "door" and prompt.KeyboardKeyCode == Enum.KeyCode.E then
+                local door = DoorRaycast.DoorOf(socket)
+                if door then
+                    doors[door] = true
+                    if not doorDistances[door] or distance < doorDistances[door] then
+                        doorDistances[door] = distance
+                        doorPrompts[door] = prompt
+                    end
+                    rayDistance = math.max(rayDistance, (frame.Position - ray.Origin).Magnitude + maxDistance)
                 end
-                rayDistance = math.max(rayDistance, (frame.Position - ray.Origin).Magnitude + maxDistance)
-            end
-        elseif definition.hoverRadius then
-            local aimRadius = if definition == CAMPFIRE_DEFINITION then campfireHoverRadius() else hoverRadius(name)
-            local hit = Aim.RaySphereEntry(ray.Origin, ray.Direction, frame.Position, aimRadius)
-            if hit == nil then continue end
-            if hit < aimEntry - 0.001 or (math.abs(hit - aimEntry) <= 0.001
-                and prompt.KeyboardKeyCode == Enum.KeyCode.E
-                and (not selectedAim or selectedAim.KeyboardKeyCode ~= Enum.KeyCode.E)) then
-                selectedAim, aimEntry = prompt, hit
-            end
-        elseif not aimedOnly then
-            local projected, onScreen = camera:WorldToViewportPoint(frame.Position)
-            if not onScreen or projected.Z <= 0 then continue end
-            if distance < otherDistance - 0.01 or (math.abs(distance - otherDistance) <= 0.01
-                and prompt.KeyboardKeyCode == Enum.KeyCode.E
-                and (not selectedOther or selectedOther.KeyboardKeyCode ~= Enum.KeyCode.E)) then
-                selectedOther, otherDistance = prompt, distance
+            elseif definition.hoverRadius then
+                local aimRadius = if definition == CAMPFIRE_DEFINITION then campfireHoverRadius() else hoverRadius(name)
+                local hit = Aim.RaySphereEntry(ray.Origin, ray.Direction, frame.Position, aimRadius)
+                if hit == nil then continue end
+                if hit < aimEntry - 0.001 or (math.abs(hit - aimEntry) <= 0.001
+                    and prompt.KeyboardKeyCode == Enum.KeyCode.E
+                    and (not selectedAim or selectedAim.KeyboardKeyCode ~= Enum.KeyCode.E)) then
+                    selectedAim, aimEntry = prompt, hit
+                end
+            elseif not aimedOnly then
+                local projected, onScreen = camera:WorldToViewportPoint(frame.Position)
+                if not onScreen or projected.Z <= 0 then continue end
+                if distance < otherDistance - 0.01 or (math.abs(distance - otherDistance) <= 0.01
+                    and prompt.KeyboardKeyCode == Enum.KeyCode.E
+                    and (not selectedOther or selectedOther.KeyboardKeyCode ~= Enum.KeyCode.E)) then
+                    selectedOther, otherDistance = prompt, distance
+                end
             end
         end
     end
@@ -382,6 +376,7 @@ local function updateCustomPrompt()
     local root = SpatialRoot.Get(player)
     local alive = not custom or (player.Character and player.Character:GetAttribute("LifeState") == "Alive")
     local nextPrompt = if root and alive and not UiInputGuard.IsWorldSuspended() then nearestCustomPrompt(root, false) else nil
+    if not root or not alive or UiInputGuard.IsWorldSuspended() then Registry.Query(nil, "interaction") end
     local anchor = if nextPrompt then nextPrompt.Parent else nil
     local selectedSocket = if anchor and anchor:IsA("Attachment") then anchor :: Attachment else nil
     for socket in pairs(visible) do
@@ -402,8 +397,7 @@ function Controller.Start()
             hideSocket(socket)
         end
     end)
-    for _, instance in Workspace:GetDescendants() do listen(instance) end
-    Workspace.DescendantAdded:Connect(listen)
+    Registry.Start(configurePrompt, removePromptView)
     for _, definition in Contract.Definitions do
         player:GetAttributeChangedSignal(Contract.RadiusAttribute(definition.name)):Connect(function()
             Controller.SetRadius(definition.name, radius(definition.name))
@@ -503,16 +497,17 @@ function Controller.Start()
         if not selected or not selected:IsDescendantOf(Workspace) then return end
         local definition = definitionFor(selected)
         if not definition or (not SpatialRoot.IsCustom(player) and not definition.hoverRadius and not isDoorAim(selected)) then return end
+        local socket = selected.Parent
+        if not socket or not socket:IsA("Attachment") then return end
         local matching: ProximityPrompt? = nil
-        for prompt in prompts do
-            if prompt.Parent == selected.Parent and prompt.Enabled and prompt.KeyboardKeyCode == input.KeyCode then
-                matching = prompt
-                break
+        for _, name in {"Game1HouseInteraction", "Game1HouseInteractionAlternate"} do
+            local prompt = socket:FindFirstChild(name)
+            if prompt and prompt:IsA("ProximityPrompt") and prompt.Parent == selected.Parent
+                and prompt.Enabled and prompt.KeyboardKeyCode == input.KeyCode then
+                matching = prompt; break
             end
         end
-        if not matching then return end
-        local socket = selected.Parent
-        if not socket or not socket:IsA("Attachment") or not table.find(availableActions(socket, selected), matching) then return end
+        if not matching or not table.find(availableActions(socket, selected), matching) then return end
         requestAction(matching)
     end)
     -- Native keyboard ProximityPrompt.Triggered remains connected on the

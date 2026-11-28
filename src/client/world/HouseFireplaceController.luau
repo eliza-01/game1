@@ -23,7 +23,7 @@ local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitF
 local player = Players.LocalPlayer
 local Controller = {}
 local started = false
-local tracked: {[Attachment]: boolean} = {}
+local Registry = require(script.Parent:WaitForChild("SocketSpatialRegistry"))
 
 local function rounded(parent: GuiObject, pixels: number)
     local corner = Instance.new("UICorner")
@@ -73,16 +73,6 @@ local function barRow(parent: Frame, name: string, title: string): Frame
     remaining.TextSize = 11
     remaining.Parent = bar
     return entry
-end
-
-local function listen(instance: Instance)
-    if not instance:IsA("Attachment") then return end
-    if instance.Name ~= "fireplace_01_socket" and instance.Name ~= "fire_socket" then return end
-    tracked[instance] = true
-end
-
-local function socketPosition(socket: Attachment): Vector3
-    return if socket:IsA("Bone") then (socket :: Bone).TransformedWorldCFrame.Position else socket.WorldPosition
 end
 
 local function registered(socket: Attachment): boolean
@@ -190,8 +180,7 @@ function Controller.Start()
                 else Language.Translate("action.fireplace"), true)
     end
 
-    for _, descendant in ipairs(Workspace:GetDescendants()) do listen(descendant) end
-    Workspace.DescendantAdded:Connect(listen)
+    local previous: {[Attachment]: boolean} = {}
     local elapsed = 0
     RunService.Heartbeat:Connect(PerformanceProbe.Wrap("World.FireplaceHUD", function(dt)
         elapsed += dt
@@ -205,26 +194,28 @@ function Controller.Start()
         -- ProgressVisibleRadius is an additional visibility ceiling, not a
         -- replacement for interaction range. A disabled action (e.g. while
         -- cooking) does not hide the read-only information.
+        local candidates = Registry.Query(root and root.Position, "fireplace")
         local camera = Workspace.CurrentCamera
         local ray: Ray? = nil
-        if camera and root then
+        if camera and root and #candidates > 0 then
             local cursor = CameraController.CursorPoint()
             local viewport = camera.ViewportSize
             ray = camera:ViewportPointToRay(viewport.X * cursor.X, viewport.Y * cursor.Y)
         end
-        for socket in pairs(tracked) do
-            if not socket:IsDescendantOf(Workspace) then
-                tracked[socket] = nil
-                dock:Forget(socket)
-            elseif root then
-                local useRadius, hoverRadius = useAndHover(socket)
-                local visibleRadius = tonumber(socket:GetAttribute("Game1FireplaceVisibleRadius")) or Config.ProgressVisibleRadius
-                local distance = (socketPosition(socket) - root.Position).Magnitude
-                if distance > math.min(visibleRadius, useRadius) then
-                    dock:Forget(socket)
-                elseif registered(socket) and ray and hoverRadius > 0 then
-                    local entry = Aim.RaySphereEntry(ray.Origin, ray.Direction,
-                        socketPosition(socket), hoverRadius)
+        local current: {[Attachment]: boolean} = {}
+        for _, record in ipairs(candidates) do
+            local socket = record.socket
+            local frame = Registry.Frame(record)
+            if not root or not frame then continue end
+            local useRadius, hoverRadius = useAndHover(socket)
+            local visibleRadius = tonumber(socket:GetAttribute("Game1FireplaceVisibleRadius")) or Config.ProgressVisibleRadius
+            local distance = (frame.Position - root.Position).Magnitude
+            if distance > math.min(visibleRadius, useRadius) then
+                continue
+            elseif registered(socket) then
+                current[socket] = true
+                if ray and hoverRadius > 0 then
+                    local entry = Aim.RaySphereEntry(ray.Origin, ray.Direction, frame.Position, hoverRadius)
                     if entry and entry < firstHit then
                         firstHit = entry
                         closest = socket
@@ -232,6 +223,12 @@ function Controller.Start()
                 end
             end
         end
+        -- Only previously local sources can have collapsed UI state. Clear
+        -- their state on range exit or stream-out without scanning the world.
+        for socket in pairs(previous) do
+            if not current[socket] then dock:Forget(socket) end
+        end
+        previous = current
         if closest and ray and not Occlusion.IsClear(ray.Origin, ray.Direction, firstHit, player.Character) then
             closest = nil
         end

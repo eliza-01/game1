@@ -15,10 +15,11 @@ ITEMS = [
                 'windmill_door_socket — авторский деформирующий hinge Bone для door.',
                 'windmill_door_handle_socket — обязательный отдельный Attachment/Bone для F prompt и проверки расстояния.',
                 'Сервер меняет состояние двери, клиент анимирует Bone.Transform; скиннинг двери сохраняется.',
+                'M659: индекс учитывает консервативную область вращения ручки; точная позиция вычисляется только для локальных кандидатов.',
                 'Если нет одного из сокетов или они неоднозначны, взаимодействие не создаётся.',
             ]},
         ],
         'sources': ['windmill-rotation-client','windmill-door-client','windmill-observer-client',
-                    'windmill-door-server','windmill-options','windmill-doc'],
+                    'windmill-door-server','windmill-options','windmill-doc','socket-spatial-registry','spatial-envelope-grid'],
     },
 ]

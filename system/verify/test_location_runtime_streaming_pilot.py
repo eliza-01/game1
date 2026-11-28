@@ -21,7 +21,7 @@ class RuntimeStreamingPilot(unittest.TestCase):
         threshold = (ROOT / 'src/client/world/LodThresholdCache.luau').read_text(encoding='utf-8')
         self.assertIn('policy.Resolve(distance, previous, record.distances, record.mode)', threshold)
         self.assertIn('(position - record.pivot).Magnitude', threshold)
-        for expected in ('LodThresholdCache.Resolve(record, cameraPosition, Policy, cameraChanged)',
+        for expected in ('LodThresholdCache.Resolve(record,position,Policy,forced,displacements)',
                          'MAX_CHANGES_PER_TICK = 8', 'LodAssembly.PrepareSingle',
                          'runtimeWork:Step(callbacks)', 'work:Retire(record.part)',
                          'record.fullBounds', 'record.size',

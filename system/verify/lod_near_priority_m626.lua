@@ -26,7 +26,7 @@ local unload=record(6,500,1,false); unload.actual='FULL'; unload.desired='UNLOAD
 local missing=record(7,10,2,false) -- no queue entry until dependency appears
 local records={distant,house,second,fence,upgrade,unload,missing}
 local priority=Priority.new(function() return now end)
-local q=Queue.new(Candidates.SortTransitions)
+local q=Queue.new(Candidates.SortTransitions,function() return now end)
 local work=Work.new()
 local function sample(reset)
     q:Begin(pos,reset)
@@ -42,7 +42,7 @@ assert(priority.frontier==0 and fence.loadDistance==5 and #work.builds==3 and #w
 assert(not priority:Allows(house) and not priority:Allows(distant))
 local count=calls; sample(); assert(calls==count,'stationary surface distances recomputed')
 -- Distant aging may not jump the near band.
-for _=1,9 do q:Attempted(q.entries[fence]); sample() end
+now=2.1; q:Attempted(q.entries[fence]); sample()
 assert(q:Ordered(function() end)[2].record==second)
 assert(#work.builds==3)
 local callbacks={}
@@ -57,12 +57,12 @@ for _=1,8 do work:Step(callbacks) end
 assert(second.actual=='FULL' and upgrade.actual=='FULL' and unload.actual=='UNLOADED')
 assert(fence.actual=='UNLOADED' and house.actual=='UNLOADED' and distant.actual=='UNLOADED')
 -- Progress renews the current band's grace. Missing (not queued) still gates.
-now=3.9; sample(); assert(priority.frontier==0)
-now=7.8; sample(); assert(priority.frontier==0)
-now=8; sample(); assert(priority.frontier==2 and priority:Allows(house) and not priority:Allows(distant))
+now=6; sample(); assert(priority.frontier==0)
+now=9.9; sample(); assert(priority.frontier==0)
+now=10.1; sample(); assert(priority.frontier==2 and priority:Allows(house) and not priority:Allows(distant))
 for _=1,8 do work:Step(callbacks) end
 assert(house.actual=='FULL' and distant.actual=='UNLOADED')
-now=8.1; sample(); assert(priority.frontier==5)
+now=10.2; sample(); assert(priority.frontier==5)
 for _=1,8 do work:Step(callbacks) end
 assert(distant.actual=='FULL')
 -- A delayed prototype still gets priority when it appears, without reblocking.

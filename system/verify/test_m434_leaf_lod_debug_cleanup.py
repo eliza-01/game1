@@ -62,10 +62,10 @@ class LeafAndLodDebugM434(TestCase):
                      'src/client/world/HouseVisualAdapter.luau'):
             self.assertNotIn('function Adapter:Stats(', source(path))
         self.assertEqual(streamer.count('RunService.Heartbeat:Connect'), 1)
-        self.assertIn('preview:Resolve(cameraPosition)', streamer)
+        self.assertIn('preview:Resolve(priorityPosition)', streamer)
         self.assertIn('preview:Step(MAX_CHANGES_PER_TICK)', streamer)
-        self.assertIn('houseAdapter:Observe(record, previousDesired, queue)', streamer)
+        self.assertIn('houseAdapter:Observe(record,previousDesired,queue)', streamer)
         self.assertNotIn('houseAdapter:Step(', streamer)
-        self.assertIn('LodThresholdCache.Resolve(record, cameraPosition, Policy, cameraChanged)', streamer)
+        self.assertIn('LodThresholdCache.Resolve(record,position,Policy,forced,displacements)', streamer)
         self.assertIn('warn("[game1][LOD] template staging incomplete;', streamer)
         self.assertIn('Policy.ResolveHouse(', source('src/client/world/StudioLodPreviewAdapter.luau'))

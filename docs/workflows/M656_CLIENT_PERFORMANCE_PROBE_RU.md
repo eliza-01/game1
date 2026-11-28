@@ -22,3 +22,11 @@
 
 - Verify all scopes balance on early return/error, OFF returns callback identity, capture reset, bounded storage, nil/multiple return preservation.
 - Studio/DEV physical phone: compare idle and spike HTML; ensure Game1/ labels available, LD works both manifest variants, no behavior regression; compare debug OFF/ON overhead; native NOT_RUN. GPU root cause remains open, and all further optimizations require evidence.
+
+## M659 · socket local broadphase
+
+Сохранены World.HouseSockets / World.FireplaceHUD, добавлен вложенный World.SocketSpatialQuery. LD boundary counts: registered groups/sockets/prompts и локальные groups/candidates обоих consumers; delta: queries, emptyQueries, checkedEnvelopes, candidates, reindexes, bucketChanges, activations/deactivations. OFF не запускает реестр; диагностика не сканирует мир дополнительно. Counts broadphase, не число доступных действий. Native performance NOT_RUN. `docs/workflows/M659_M660_SPATIAL_RUNTIME_SPEC_RU.md`.
+
+## M660 · актуальный контракт
+
+**M660 · LOD Runtime Optimization — CODE_COMPLETE, native acceptance NOT_RUN.** Location/Studio/tagged distance LOD uses CharacterSpatialRoot (custom root or HRP), no camera. Options → Static World LOD: `intervalMs` 500 (50–5000), `movementStuds` 2 (0–100, zero still skips exactly stationary). Gate accumulates 3D movement from last accepted sample. Initial/root swap/replicated warp and large discontinuity force observation. Static BVH 16-stud conservative envelope; cached threshold proof; dirty readiness/retry/cold sets and pending budget independent of gate. One shared path trie, cached house proxies, CFrame/appearance/door-motion events and bounded settling; no idle resident sweep. Queue ages by elapsed seconds (2 s), distance validity at accepted observation origin. MNPC and native Roblox streaming/render unchanged. See `docs/workflows/M659_M660_SPATIAL_RUNTIME_SPEC_RU.md`.

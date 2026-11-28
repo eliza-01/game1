@@ -2,10 +2,10 @@
 -- Desired and Actual remain on the placement; a fallback can differ from Desired.
 local Queue = {}
 Queue.__index = Queue
-local AGE_TICKS = 8 -- two seconds at the existing 0.25 s observation interval
+local AGE_SECONDS = 2 -- wall-clock age, independent of observations
 
-function Queue.new(sortTransitions)
-    return setmetatable({entries={}, ordered={}, tick=0, dirty=false, sort=sortTransitions}, Queue)
+function Queue.new(sortTransitions, clock)
+    return setmetatable({entries={}, ordered={}, tick=0, dirty=false, sort=sortTransitions, clock=clock or os.clock}, Queue)
 end
 
 function Queue:Begin(position, force)
@@ -30,7 +30,7 @@ function Queue:Set(record, variant, prototype, metadata, force)
         and entry.actual == record.actual and entry.force == force then return end
     self.entries[record] = {record=record, desired=record.desired, actual=record.actual,
         variant=variant, prototype=prototype, metadata=metadata, force=force,
-        queuedAt=self.tick, aged=false, createdAt=self.diagnostics and self.diagnostics.enabled and self.diagnostics.clock() or nil}
+        queuedAt=self.clock(), aged=false, createdAt=self.diagnostics and self.diagnostics.enabled and self.diagnostics.clock() or nil}
     self.dirty = true
 end
 
@@ -41,7 +41,7 @@ function Queue:Ordered(distance)
             count = count + 1
             if entry.createdAt and entry.createdAt >= self.diagnostics.startedAt then maxAge = math.max(maxAge, self.diagnostics.clock()-entry.createdAt) end
         end
-        local aged = self.tick - entry.queuedAt >= AGE_TICKS
+        local aged = self.clock() - entry.queuedAt >= AGE_SECONDS
         if entry.aged ~= aged then entry.aged = aged; self.dirty = true end
     end
     if self.diagnostics and self.diagnostics.enabled then
@@ -67,7 +67,7 @@ function Queue:Attempted(entry)
     -- reservation or prevent other requests from receiving a turn.
     if self.entries[entry.record] ~= entry then return end
     if entry.aged then self.dirty = true end
-    entry.queuedAt = self.tick
+    entry.queuedAt = self.clock()
     entry.aged = false
 end
 

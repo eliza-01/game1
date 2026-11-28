@@ -3,6 +3,7 @@
 local PlayerSpatialIndex = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("PlayerSpatialIndex"))
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
+local WorldWarp = require(Shared:WaitForChild("character"):WaitForChild("CharacterWorldWarp"))
 local Balance = require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
 local CharacterConfig = require(Shared:WaitForChild("character"):WaitForChild("CharacterConfig"))
 local AttackConfig = require(Shared:WaitForChild("combat"):WaitForChild("AttackConfig"))
@@ -149,6 +150,7 @@ end
 function Arena.Warp(character: Model, frame: CFrame, preserveBuffs: boolean?)
     SkillEffects.Clear(character,preserveBuffs)
     character:PivotTo(frame)
+    WorldWarp.Mark(character)
     PlayerSpatialIndex.Invalidate()
     local manager = character:FindFirstChildWhichIsA("ControllerManager", true)
     if manager then manager.FacingDirection = frame.LookVector end

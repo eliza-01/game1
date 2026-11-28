@@ -13,9 +13,11 @@ function Work.new()
 end
 
 -- Rebuild iteration cursors only at the distance observation, not per frame.
-function Work:Begin(entries, allowBuild)
-    self.unloads, self.builds = {}, {}
+function Work:Begin(entries, allowBuild, admissionKey)
     self.unloadIndex, self.buildIndex = 1, 1
+    if admissionKey ~= nil and self.ordered == entries and self.admissionKey == admissionKey then return end
+    self.ordered,self.admissionKey=entries,admissionKey
+    self.unloads, self.builds = {}, {}
     for _, entry in ipairs(entries) do
         if entry.variant == "UNLOADED" then
             self.unloads[#self.unloads+1] = entry
@@ -88,6 +90,10 @@ function Work:_failed(entry, reason, retryable, callbacks)
     local d = self.diagnostics
     if d and d.enabled then d:Add(retryable and "retryableAttempts" or "failedAttempts") end
     callbacks.failed(entry, reason, retryable)
+end
+
+function Work:HasWork()
+    return self.active ~= nil or #self.retired>0 or self.unloadIndex<=#self.unloads or self.buildIndex<=#self.builds
 end
 
 function Work:Step(callbacks)

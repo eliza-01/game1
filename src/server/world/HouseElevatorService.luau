@@ -4,6 +4,7 @@
 local PlayerSpatialIndex = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("PlayerSpatialIndex"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
+local WorldWarp = require(Shared:WaitForChild("character"):WaitForChild("CharacterWorldWarp"))
 local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 local Orientation = require(Shared:WaitForChild("world"):WaitForChild("HouseSpawnOrientation"))
 local Policy = require(Shared:WaitForChild("world"):WaitForChild("HouseElevatorPolicy"))
@@ -47,6 +48,7 @@ function Elevator.Move(player: Player, sockets: {[string]: Attachment}, name: st
         else target.WorldCFrame, target:IsA("Bone"), Policy.SpawnClearance)
     if not targetFrame then return false, "Не удалось определить направление персонажа" end
     character:PivotTo(targetFrame)
+    WorldWarp.Mark(character)
     PlayerSpatialIndex.Invalidate()
     local controller = character:FindFirstChildOfClass("ControllerManager")
     if controller then

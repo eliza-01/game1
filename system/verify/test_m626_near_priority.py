@@ -17,12 +17,12 @@ class NearPriorityM626(unittest.TestCase):
     def test_runtime_anchor_and_existing_policy(self):
         source = (ROOT/'src/client/world/LocationWorldStreamer.luau').read_text()
         for needle in ('Players.LocalPlayer', 'return root.Position, root', 'stage == "world"',
-                       'loadPriority:Observe(localRecords, priorityPosition, Policy.SurfaceDistance',
-                       'loadPriority:Sample(record, position, Policy.SurfaceDistance)',
-                       'houseAdapter:YieldReadyOutside(ordered, loadPriority)',
+                       'loadPriority:Observe(localState:ColdRecords(),priorityPosition,Policy.SurfaceDistance',
+                       'loadPriority:Sample(record,position,Policy.SurfaceDistance)',
+                       'houseAdapter:YieldReadyOutside(ordered,loadPriority)',
                        'transition.variant ~= "UNLOADED" and not loadPriority:Allows(record)',
-                       'runtimeWork:Begin(ordered, function(entry) return loadPriority:Allows(entry.record) end)',
-                       'LodThresholdCache.Resolve(record, cameraPosition, Policy, cameraChanged)'):
+                       'runtimeWork:Begin(ordered,function(entry) return loadPriority:Allows(entry.record) end,loadPriority.frontier or false)',
+                       'LodThresholdCache.Resolve(record,position,Policy,forced,displacements)'):
             self.assertIn(needle, source)
         self.assertEqual(source.count('RunService.Heartbeat:Connect'), 1)
         priority = (ROOT/'src/client/world/LodLoadPriority.luau').read_text()

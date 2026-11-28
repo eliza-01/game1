@@ -8,22 +8,28 @@ local Appearance = require(game:GetService("ReplicatedStorage"):WaitForChild("Ga
 local DoorRaycast = require(script.Parent:WaitForChild("DoorInteractionRaycast"))
 local Job = require(script.Parent:WaitForChild("LodAssemblyJob"))
 local Requests = require(script.Parent:WaitForChild("HouseMeshRequests"))
+local Paths = require(script.Parent:WaitForChild("LodPathBindings"))
+local Bindings = require(script.Parent:WaitForChild("HouseProxyBindings"))
 
 local Adapter = {}
 Adapter.__index = Adapter
 
-local function resolvePath(start, path)
-    local node = start
-    for _, key in ipairs(path) do
-        if not node then return nil end
-        node = node:FindFirstChild(key)
-    end
-    return node
-end
-
-function Adapter.new(houses, prototypeCache, hysteresis, records)
-    local self = setmetatable({prototypeCache=prototypeCache, records={}, moving={},
+function Adapter.new(houses, prototypeCache, hysteresis, records, paths, markDirty)
+    local self = setmetatable({prototypeCache=prototypeCache, records={},
         templateDependents={}, destroyed=false, errors=0}, Adapter)
+    self.paths=paths or Paths.new()
+    self.ownsPaths=not paths
+    self.markDirty=markDirty or function() end
+    self.bindings=Bindings.new(self.paths,function(visual)
+        if self.destroyed then return end
+        if visual.spec.moving then
+            visual.generation += 1
+            self.requests:Invalidate(visual)
+        end
+        visual.prototypeDirty=true
+        self.markDirty(visual)
+        if visual.part then self:_refresh(visual) end
+    end)
     self.folder = Instance.new("Folder")
     self.folder.Name = "Game1HouseClientVisuals"
     self.folder.Parent = Workspace
@@ -36,7 +42,7 @@ function Adapter.new(houses, prototypeCache, hysteresis, records)
         error("FULL acquisition did not return MeshPart")
     end, function(part) part:Destroy() end, function(visual, reason)
         self:_warn(visual, reason)
-    end)
+    end, self.markDirty)
     for _, row in ipairs(houses.placements) do
         local config = houses.types[row.slug]
         local pivot = CFrame.new(table.unpack(row.pivot))
@@ -52,6 +58,7 @@ function Adapter.new(houses, prototypeCache, hysteresis, records)
                 templateName="__HOUSE_PART_LOD1__" .. tostring(spec.lod1ModelAssetId), distance=math.huge}
             records[#records+1] = visual
             self.records[#self.records+1] = visual
+            self.bindings:Register(visual)
             if mode == "lod1" then
                 local dependents = self.templateDependents[visual.templateName] or {}
                 self.templateDependents[visual.templateName] = dependents
@@ -63,8 +70,10 @@ function Adapter.new(houses, prototypeCache, hysteresis, records)
         for _, visual in ipairs(self.templateDependents[name] or {}) do
             visual.prototypeDirty = true
             visual.prototypeEpoch = (visual.prototypeEpoch or 0) + 1
+            self.markDirty(visual)
         end
     end)
+    if self.ownsPaths then self.paths:Start(Workspace) end
     return self
 end
 
@@ -74,9 +83,8 @@ function Adapter:_warn(visual, reason)
 end
 
 function Adapter:_proxy(visual)
-    local root = resolvePath(Workspace, visual.path)
-    local proxy = root and root:IsA("Model") and resolvePath(root, visual.spec.path)
-    if proxy and proxy:IsA("Part") and proxy:IsDescendantOf(Workspace) then return proxy end
+    local proxy=self.bindings:Get(visual)
+    if proxy and proxy:IsDescendantOf(Workspace) then return proxy end
     return nil
 end
 
@@ -99,7 +107,10 @@ function Adapter:_refresh(visual)
     if not part then return end
     local proxy = self:_proxy(visual)
     customAppearance(visual, part, proxy)
-    if not visual.spec.moving then return end
+    if not visual.spec.moving then
+        if proxy and visual.actual == "FULL" and part.CFrame ~= proxy.CFrame then part.CFrame=proxy.CFrame end
+        return
+    end
     if proxy ~= visual.boundProxy then self:_unbind(visual) end
     if not proxy then
         if part.Parent then part.Parent = nil end
@@ -121,18 +132,19 @@ function Adapter:Observe(visual, previousDesired, queue)
         visual.prototypeDirty = true
     end
     self.requests:Prune(visual)
-    if visual.part and not visual.spec.moving then self:_refresh(visual) end
     if visual.desired == "UNLOADED" then
+        visual.prototypeDirty=false
         queue:Set(visual, "UNLOADED", nil, nil, false)
         return
     end
     if visual.desired == "FULL" then
+        visual.prototypeDirty=false
         queue:Set(visual, "FULL", nil, nil, false)
         return
     end
     if not visual.prototypeDirty then return end
     local status, prototype, metadata = self.prototypeCache:Resolve(visual.templateName, "LOD1")
-    visual.prototypeDirty = status == "incomplete" or (status == "missing" and self.prototypeCache:FolderReady() == false)
+    visual.prototypeDirty = self.prototypeCache:NeedsRetry(visual.templateName,"LOD1",nil,nil,status)
     if status ~= "ready" or not prototype or not prototype:IsA("MeshPart") then
         -- A missing LOD must never remove an existing representation. On a
         -- cold entry fall back to FULL until the prototype becomes available.
@@ -229,18 +241,18 @@ function Adapter:Commit(transition, job, work)
         if not ok then return false, reason, false end
         job:Release()
     end
+    self.bindings:Unwatch(visual)
     self:_unbind(visual)
     if visual.part then work:Retire(visual.part) end
     visual.part = part
     visual.actual = if part then transition.variant else "UNLOADED"
     visual.actualPrototype = if part then transition.prototype else nil
     visual.actualPrototypeGeneration = if part and transition.metadata then transition.metadata.generation else nil
-    self.moving[visual] = nil
     if part and visual.spec.moving then
         DoorRaycast.Bind(proxy, part)
         visual.boundProxy = proxy
-        self.moving[visual] = true
     end
+    if part then self.bindings:Watch(visual) end
     -- A fallback FULL may complete while desired is LOD1; retry readiness
     -- on the next observation, not by dropping the usable fallback.
     if visual.actual ~= visual.desired then visual.prototypeDirty = true end
@@ -249,7 +261,7 @@ end
 
 function Adapter:FollowMoving()
     if self.destroyed then return end
-    for visual in pairs(self.moving) do self:_refresh(visual) end
+    self.bindings:Flush(self._refresh,self)
 end
 
 function Adapter:Destroy()
@@ -257,11 +269,12 @@ function Adapter:Destroy()
     self.destroyed = true
     self.cacheChangedConnection:Disconnect()
     self.requests:Destroy()
+    if self.ownsPaths then self.paths:Destroy() end
+    self.bindings:Destroy()
     for _, visual in ipairs(self.records) do
         self:_unbind(visual)
         if visual.part then visual.part:Destroy(); visual.part = nil end
     end
-    self.moving = {}
     self.folder:Destroy()
 end
 

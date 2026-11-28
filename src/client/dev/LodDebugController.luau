@@ -153,6 +153,18 @@ function Controller.Start()
                 local row = report.scopes[key]
                 lines[#lines+1] = string.format("%s: max %.2f / avg %.2f (%d)",key,row.maxMs,row.totalMs/row.calls,row.calls)
             end
+            local beforeSockets, afterSockets = report.before.sockets, report.after.sockets
+            if beforeSockets and afterSockets then
+                lines[#lines+1] = "\nSocket spatial registry (start → end)"
+                for _, key in ipairs({"registeredGroups", "registeredSockets", "registeredPrompts",
+                    "interactionGroups", "interactionCandidates", "fireplaceGroups", "fireplaceCandidates"}) do
+                    lines[#lines+1] = string.format("%s: %d → %d", key,beforeSockets[key],afterSockets[key])
+                end
+                for _, key in ipairs({"queries", "emptyQueries", "checkedEnvelopes", "candidates",
+                    "reindexes", "bucketChanges", "activations", "deactivations"}) do
+                    lines[#lines+1] = string.format("%s: %d", key,afterSockets[key]-beforeSockets[key])
+                end
+            end
             lines[#lines+1] = "\nScene counts (start → end)"
             local countKeys = {}
             for key in pairs(report.after.counts) do countKeys[#countKeys+1] = key end

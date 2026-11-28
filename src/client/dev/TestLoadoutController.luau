@@ -10,7 +10,7 @@ local CombatShared = Shared:WaitForChild("combat")
 local MeleeArcGeometry = require(CombatShared:WaitForChild("MeleeArcGeometry"))
 
 local StudioDebugDock = require(script.Parent:WaitForChild("StudioDebugDock"))
-local HouseSocketDebugController = require(script.Parent:WaitForChild("HouseSocketDebugController"))
+local socketsEnabled = require(Shared:WaitForChild("GameOptions")).WorldSocketsEnabled()
 local MeleeArcPreview = require(script.Parent:WaitForChild("MeleeArcPreview"))
 local DebugRangeCylinder = require(script.Parent:WaitForChild("DebugRangeCylinder"))
 
@@ -570,7 +570,10 @@ local function createGui()
     apply.TextSize = 10
     apply.Active = false
 
-    HouseSocketDebugController.AttachLauncher(body, 540)
+    if socketsEnabled then
+        local HouseSocketDebugController = require(script.Parent:WaitForChild("HouseSocketDebugController"))
+        HouseSocketDebugController.AttachLauncher(body, 540)
+    end
     local runtimeStats = textLabel(body, "", 10, false)
     runtimeStats.Name = "ActualRuntimeStats"
     runtimeStats.Position = UDim2.fromOffset(1, 582)

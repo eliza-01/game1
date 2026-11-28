@@ -147,6 +147,9 @@ return table.freeze({
 			}),
 		}),
 	}),
+	socketRuntime = table.freeze({
+		enabled = false,
+	}),
 	socketRanges = table.freeze({
 		house = table.freeze({
 			door_01_handle_outside_socket = table.freeze({

@@ -7,7 +7,7 @@
 <title>Characters</title>
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
 <link rel="stylesheet" href="asset-manager.css?v=657">
-<link rel="stylesheet" href="m337-options.css?v=657">
+<link rel="stylesheet" href="m337-options.css?v=658">
 <link rel="stylesheet" href="database-history.css?v=570">
 <link rel="stylesheet" href="atlas-library.css?v=435">
 <link rel="stylesheet" href="asset-section-order.css?v=1">
@@ -459,6 +459,7 @@
 <div class="panel hero">
 <div><span class="eyebrow">common runtime settings · shared gameplay</span><h2>options</h2><p>project-wide settings that are not owned by one character, monster, weapon or animation clip.</p></div>
 </div>
+<div id="option-sockets-global-warning" class="game1-option-warning" role="status" hidden><strong>⚠ World sockets OFF · сохранено</strong><p>Все мировые взаимодействия выключены в следующем запуске / опубликованном DEV. Верни ON в Sockets перед релизом.</p></div>
 <details class="game1-option-section" data-option-section="combat"><summary><span class="game1-section-icon" aria-hidden="true">⚔️</span><span><strong>Combat & AI</strong><small>Состояния, атаки, возврат</small></span></summary>
 <div class="panel character-card">
 <div class="section-title"><div><span>combat</span><h3>combat state</h3></div><button id="refresh-options" type="button">refresh</button></div>
@@ -479,7 +480,7 @@
 </div>
 </details>
 <details class="game1-option-section" data-option-section="monster-navigation"><summary><span class="game1-section-icon" aria-hidden="true">🧭</span><span><strong>Monster Navigation · Experimental</strong></span></summary>
-<div class="panel character-card"><small class="hint">Studio A/B · published Runtime requires a separate opt-in. Terrain is excluded from obstacle casts. Place override applies only in Studio; compiled Draft uses Runtime options unless overridden.</small>
+<div class="panel character-card"><div class="game1-option-warning"><strong>⚠ Experimental · влияет на AI</strong><p>Включай опубликованный Runtime только после проверки в Studio.</p></div><small class="hint">Studio A/B · published Runtime requires a separate opt-in. Terrain is excluded from obstacle casts. Place override applies only in Studio; compiled Draft uses Runtime options unless overridden.</small>
 <div class="character-grid">
 <label>Experimental navigation <input id="option-nav-enabled" type="checkbox" checked></label>
 <label>Enable in published Runtime <input id="option-nav-runtime-enabled" type="checkbox" title="Opt in only after Studio and load acceptance; requires Experimental navigation ON, Rojo Sync and new Runtime build"></label>
@@ -496,7 +497,7 @@
 <label>Direct recheck · sec<input id="option-nav-recheckSeconds" type="number" min="0.5" max="3" step="0.1" value="1"></label>
 </div><div class="actions"><button id="option-nav-save" class="primary" type="button">Save navigation options</button></div></div></details>
 <details class="game1-option-section" data-option-section="ai-performance"><summary><span class="game1-section-icon" aria-hidden="true">⚙</span><span><strong>AI Performance</strong></span></summary>
-<div class="panel character-card"><small class="hint">Active AI: 0.1 sec · aggressive idle: existing 0.3 sec scan deadline · dormant: passive monsters and anchored NPCs at home. Opt in after Studio acceptance.</small>
+<div class="panel character-card"><div class="game1-option-warning"><strong>⚠ Серверный AI</strong><p>Изменения влияют на поведение и нагрузку всех NPC и монстров.</p></div><small class="hint">Active AI: 0.1 sec · aggressive idle: existing 0.3 sec scan deadline · dormant: passive monsters and anchored NPCs at home. Opt in after Studio acceptance.</small>
 <div class="character-grid">
 <label>Adaptive AI LOD <input id="option-ai-lod-enabled" type="checkbox"></label>
 <label>Dormant safety check · sec<input id="option-ai-lod-seconds" type="number" min="0.3" max="2" step="0.1" value="2"></label>
@@ -505,7 +506,7 @@
 </div><div class="actions"><button id="option-ai-lod-save" class="primary" type="button">Save AI performance</button></div></div></details>
 <details class="game1-option-section" data-option-section="mnpc-lod"><summary><span class="game1-section-icon" aria-hidden="true">👥</span><span><strong>MNPC LOD</strong></span></summary>
 <div class="panel character-card">
-<div class="character-grid"><label>Server rig demand (Monster + NPC) <input id="option-mnpc-demand-enabled" type="checkbox"></label></div>
+<div class="game1-option-warning"><strong>⚠ Серверный жизненный цикл</strong><p>Изменяется загрузка и выгрузка ригов NPC и монстров. Не переключай без отдельной проверки.</p></div><div class="character-grid"><label>Server rig demand (Monster + NPC) <input id="option-mnpc-demand-enabled" type="checkbox"></label></div>
 <small class="hint">Releases distant server rigs when no player needs them. Default OFF. Save, Rojo Sync, restart Play; publish for new live servers. Visual LOD remains active independently.</small>
 <div class="actions"><button id="option-mnpc-demand-save" class="primary" type="button">Save MNPC LOD</button></div>
 </div></details>
@@ -629,9 +630,20 @@
   <small class="hint">В resident list разрешены только опубликованные Location Asset с одним MeshPart (до 8). Загружаются один раз сервером и прогреваются клиентом. Применение — Save → Rojo Sync → Studio Play.</small>
   <div class="actions"><button id="option-flora-save" class="primary" type="button">Save Flora</button></div>
 </div></details>
-<details class="game1-option-section" data-option-section="sockets"><summary><span class="game1-section-icon" aria-hidden="true">🎯</span><span><strong>Sockets · USE / AIM</strong><small>House, Campfire &amp; Windmill · интерактивные зоны</small></span></summary>
+<details class="game1-option-section" data-option-section="sockets"><summary><span class="game1-section-icon" aria-hidden="true">🎯</span><span><strong>Sockets · USE / AIM</strong><span id="option-sockets-runtime-state" class="game1-option-state" role="status" data-state="unknown">Загрузка…</span><small>House, Campfire &amp; Windmill · интерактивные зоны</small></span></summary>
 <div class="panel character-card game1-socket-range-options">
   <div class="section-title"><div><span>authoritative socket reach · studs</span><h3>House, Campfire &amp; Windmill</h3></div></div>
+  <section class="game1-option-risk" aria-labelledby="option-sockets-runtime-title">
+    <div class="game1-risk-heading"><span class="game1-risk-label">!DEBUG · DEV A/B</span><h4 id="option-sockets-runtime-title">Switch OFF / ON All Sockets</h4></div>
+    <p>Глобальное отключение системы мировых сокетов на сервере и клиенте.</p>
+    <fieldset class="game1-option-segments"><legend>World sockets runtime</legend>
+      <label><input id="option-sockets-runtime-on" name="socket-runtime" type="radio" value="on" disabled><span><strong>ON</strong><small>Normal gameplay</small></span></label>
+      <label><input id="option-sockets-runtime-off" name="socket-runtime" type="radio" value="off" disabled><span><strong>OFF</strong><small>Performance test</small></span></label>
+    </fieldset>
+    <div id="option-sockets-runtime-impact" class="game1-option-warning" data-state="on"><strong>⚠ OFF меняет игру для всех игроков</strong><p>Нет взаимодействий, дверей, лифтов, замков, костров и создаваемых системой эффектов. Не использовать в публичном релизе. LOD, оружие и персонажи не отключаются.</p></div>
+    <div class="actions"><button id="option-sockets-runtime-save" class="primary" type="button" disabled>Save socket runtime</button><span id="option-sockets-runtime-draft" role="status"></span></div>
+    <small class="hint">Save → Rojo Sync → новый Play / новая публикация DEV. Текущий сервер не переключается. Для compiled Runtime нужен новый Build.</small>
+  </section>
   <small class="hint">USE — дистанция персонажа до сокета; AIM — радиус сферы наведения центральным прицелом. «—» означает, что AIM не используется. Точки HEAD / spawn / дым не интерактивны и не имеют редактируемых зон. Studio HS Debug меняет зоны временно; Save здесь сохраняет значения для опубликованной игры после Rojo Sync и нового Play.</small>
   <div id="option-sockets-fields" class="game1-socket-range-fields" aria-label="Socket interaction radius settings"></div>
   <div class="actions"><button id="option-sockets-save" class="primary" type="button">Save Socket Ranges</button></div>
@@ -698,6 +710,7 @@
 <details class="game1-option-section" data-option-section="debug"><summary><span class="game1-section-icon" aria-hidden="true">🛠️</span><span><strong>Debug / TestPlace</strong><small>Права и видимость кнопок</small></span></summary>
 <div class="panel character-card">
   <div class="section-title"><div><span>published TestPlace</span><h3>Debug and test controls</h3></div></div>
+  <div class="game1-option-warning"><strong>⚠ Права всех игроков</strong><p>ON открывает тестовые полномочия всем игрокам опубликованного Place. Выключи перед релизом.</p></div>
   <small class="hint">Applies to all players and devices in published Places (including Runtime). Disable before public release. Hub remains Studio-only.</small>
   <label class="game1-published-debug-toggle"><input type="checkbox" id="option-published-debug-buttons">Enable debug / test buttons</label>
   <label class="game1-published-debug-toggle"><input type="checkbox" id="option-start-in-hub">Start in Hub <small>· Studio Gameplay Test / opt-in in Runtime Draft</small></label>
@@ -1321,7 +1334,7 @@
 <script src="skill-editor.js?v=557"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=435"></script>
-<script src="options.js?v=655"></script>
+<script src="options.js?v=658"></script>
 <script src="character-creation-options.js?v=505"></script>
 <script src="languages-options.js?v=455"></script>
 <script src="weapon-atlas-picker.js?v=309"></script>

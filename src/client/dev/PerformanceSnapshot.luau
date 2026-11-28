@@ -4,6 +4,7 @@ local Workspace = game:GetService("Workspace")
 local Stats = game:GetService("Stats")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RuntimeVersion = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("RuntimeVersion"))
+local Options = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("GameOptions"))
 local Snapshot = {}
 function Snapshot.Read()
     local counts = {meshParts=0, meshPartsNotFullyTransparent=0, bones=0, animators=0,
@@ -45,6 +46,7 @@ function Snapshot.Read()
     local camera = Workspace.CurrentCamera
     local viewport = camera and camera.ViewportSize
     return {runtimeVersion=RuntimeVersion.Version, placeVersion=game.PlaceVersion,
+        worldSocketsEnabled=Options.WorldSocketsEnabled(),
         counts=counts, stats=stats, viewport=viewport and {x=viewport.X,y=viewport.Y} or nil}
 end
 return table.freeze(Snapshot)

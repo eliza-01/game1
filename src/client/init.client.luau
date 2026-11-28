@@ -28,7 +28,7 @@ local AimPoseController = require(CombatRoot:WaitForChild("AimPoseController"))
 local WeaponRoot = script:WaitForChild("weapon")
 local WeaponSelectionController = require(WeaponRoot:WaitForChild("WeaponSelectionController"))
 local NpcWeaponVisibilityController = require(WeaponRoot:WaitForChild("NpcWeaponVisibilityController"))
-local HouseSocketPromptController = require(script:WaitForChild("world"):WaitForChild("HouseSocketPromptController"))
+local socketsEnabled = require(Shared:WaitForChild("GameOptions")).WorldSocketsEnabled()
 local MonsterRoot = script:WaitForChild("monster")
 local MonsterAttackLocomotionController = require(MonsterRoot:WaitForChild("MonsterAttackLocomotionController"))
 local NpcAttackLocomotionController = require(script:WaitForChild("actor"):WaitForChild("NpcAttackLocomotionController"))
@@ -62,14 +62,19 @@ MnpcOverheadController.Start()
 PlayerHealthHudController.Start()
 require(CombatRoot:WaitForChild("WalletHud")).Start()
 DeathRespawnController.Start()
-HouseSocketPromptController.Start()
--- Presentation is optional. A HUD error must not cancel startup of
--- subsequent world visuals or the entire Studio development toolbar.
-local fireplaceOk, fireplaceError = pcall(function()
-    require(script:WaitForChild("world"):WaitForChild("HouseFireplaceController", 5)).Start()
-end)
-if not fireplaceOk then
-    warn("[game1][client] fireplace information UI failed; other modules remain available: " .. tostring(fireplaceError))
+if socketsEnabled then
+    local HouseSocketPromptController = require(script:WaitForChild("world"):WaitForChild("HouseSocketPromptController"))
+    HouseSocketPromptController.Start()
+    -- Presentation is optional. A HUD error must not cancel startup of
+    -- subsequent world visuals or the entire Studio development toolbar.
+    local fireplaceOk, fireplaceError = pcall(function()
+        require(script:WaitForChild("world"):WaitForChild("HouseFireplaceController", 5)).Start()
+    end)
+    if not fireplaceOk then
+        warn("[game1][client] fireplace information UI failed; other modules remain available: " .. tostring(fireplaceError))
+    end
+else
+    warn("[game1][sockets] OFF · world socket controllers disabled for A/B")
 end
 -- Windmill bone skinning is evaluated independently on every client.
 local windmillOk, windmillError = pcall(function()
@@ -104,7 +109,7 @@ if DebugAccess.ClientAllowed() then
         end
         task.spawn(function() require(DevRoot:WaitForChild("GameplayBufferController")).Start() end)
     end
-    if profile.slots.HS ~= nil then
+    if socketsEnabled and profile.slots.HS ~= nil then
         local HouseSocketDebugController = require(DevRoot:WaitForChild("HouseSocketDebugController"))
         HouseSocketDebugController.Start()
     end

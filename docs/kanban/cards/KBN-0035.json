@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": true,
   "specPath": "docs/kanban/specs/KBN-0035.md",
-  "specSha256": "e8762558ec0838f9b20b4e14b0b993bb0c6051163940df37bf3018b9205a8ee8",
+  "specSha256": "eab8fc4ac51f586287a7f424c5b2e3cd09b0d122ab9bc630b5849e660f9fe33c",
   "dependsOn": [],
-  "revision": 8,
-  "updatedAt": "2026-11-28T16:35:00+00:00",
+  "revision": 9,
+  "updatedAt": "2026-11-28T17:31:00+00:00",
   "tasks": [
     {
       "id": "KBN-0035-T01",
@@ -41,6 +41,11 @@
     {
       "id": "KBN-0035-T06",
       "title": "M656 Client Performance Probe — CODE_COMPLETE; native markers/LD both manifest variants, debug overhead, compare idle/spike",
+      "done": false
+    },
+    {
+      "id": "KBN-0035-T07",
+      "title": "M658 Socket A/B + Options UX — CODE_COMPLETE; сравнить ON/OFF в DEV, затем Spatial Interaction Index и LOD Runtime Optimization",
       "done": false
     }
   ],

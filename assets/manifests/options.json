@@ -226,6 +226,9 @@
       }
     }
   },
+  "socketRuntime": {
+    "enabled": false
+  },
   "socketRanges": {
     "house": {
       "door_01_handle_outside_socket": {

@@ -1,12 +1,12 @@
 /* M337: compact Options accordion; native <details> preserves keyboard support. */
-#options-view .game1-option-section { border: 1px solid var(--line, #33404b); border-radius: 14px; margin: 10px 0; overflow: hidden; background: rgba(20,26,33,.72); }
-#options-view .game1-option-section > summary { display:flex; align-items:center; gap:12px; cursor:pointer; padding:12px 16px; list-style:none; }
+#options-view .game1-option-section { border: 1px solid var(--line, #33404b); border-radius: 14px; margin: 10px 0; overflow: hidden; background: var(--panel); }
+#options-view .game1-option-section > summary { display:flex; align-items:center; gap:12px; cursor:pointer; padding:16px 18px; list-style:none; min-height:64px; }
 #options-view .game1-option-section > summary::-webkit-details-marker {display:none}
-#options-view .game1-option-section > summary strong {display:block; font-size:15px}
-#options-view .game1-option-section > summary small {display:block; font-size:11px; opacity:.65; margin-top:2px}
+#options-view .game1-option-section > summary strong {display:block; font-size:17px}
+#options-view .game1-option-section > summary small {display:block; font-size:13px; color:var(--muted); margin-top:4px}
 #options-view .game1-option-section > .panel {margin:0;border:0;border-top:1px solid var(--line,#33404b);border-radius:0;background:transparent;box-shadow:none}
-#options-view .game1-option-section label {font-size:12px}
-#options-view .game1-option-section .hint {font-size:11px;line-height:1.35;max-width:78ch}
+#options-view .game1-option-section label {font-size:14px}
+#options-view .game1-option-section .hint {display:block;font-size:13px;line-height:1.55;max-width:86ch;color:var(--muted);margin:10px 0}
 @media (max-width:750px){#options-view .game1-option-section > summary {padding:11px 12px}#options-view .game1-section-icon{width:32px;height:32px}}
 
 /* M443: dense, per-surface UI profile form. */
@@ -48,3 +48,41 @@
 #options-view .game1-option-dragging .game1-option-drag{cursor:grabbing}
 #options-view .game1-option-drop-before{box-shadow:0 -3px 0 #79b6ad}
 #options-view .game1-option-drop-after{box-shadow:0 3px 0 #79b6ad}
+
+/* M658 · readable settings, explicit risk and persisted/draft separation. */
+#options-view .game1-option-section > summary:hover{background:var(--panel2)}
+#options-view .game1-option-section > summary:focus-visible,
+#options-view :is(button,input,select):focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+#options-view .game1-option-section > summary::after{content:"⌄";font-size:22px;flex-shrink:0;color:var(--muted)}
+#options-view .game1-option-section[open] > summary::after{transform:rotate(180deg)}
+#options-view .game1-option-section > summary > span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+#options-view .game1-option-section > .panel{padding:20px}
+#options-view .game1-option-section :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range])){min-height:42px;font-size:14px}
+#options-view .game1-option-section button.primary{padding:10px 18px}
+#options-view .game1-option-section .actions{gap:10px;align-items:center;margin-top:14px}
+#options-view .game1-option-section .character-grid{gap:12px 18px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+#options-view .game1-option-section label:has(>input[type=checkbox]){display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer;color:var(--text)}
+#options-view .game1-option-section input[type=checkbox],#options-view .game1-option-section input[type=radio]{width:22px!important;height:22px;flex:0 0 22px;margin:0!important;accent-color:var(--mint)}
+#options-view .game1-option-section label:has(>input[type=checkbox]) small{font-size:12px;color:var(--muted)}
+#options-view .game1-option-section .game1-option-drag{font-size:22px;min-height:44px;min-width:44px}
+#options-view .game1-ui-group h4,#options-view .game1-socket-range-group h4{font-size:15px}
+#options-view .game1-socket-range-head,#options-view .game1-socket-range-row small{font-size:12px}
+#options-view .game1-socket-range-fields{grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr))}
+#options-view .game1-option-warning{border:1px solid #bb8437;border-left:4px solid #bb8437;background:color-mix(in srgb,var(--panel2),#c68b26 9%);border-radius:10px;padding:12px 15px;margin:12px 0;color:var(--text);font-size:14px;line-height:1.5}
+#options-view .game1-option-warning p{margin:4px 0 0;color:var(--text)}
+#options-view .game1-option-warning[data-state=off],#options-view #option-sockets-global-warning{border-color:#c14e57;background:color-mix(in srgb,var(--panel2),#c14e57 12%)}
+#options-view .game1-option-state{display:inline-block;font-size:12px;font-weight:700;margin-top:4px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);color:var(--text)}
+#options-view .game1-option-state[data-state=off]{color:var(--text);border-color:#c14e57;background:color-mix(in srgb,var(--panel2),#c14e57 15%)}
+#options-view .game1-option-risk{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--panel2);margin-bottom:20px}
+#options-view .game1-risk-heading h4{font-size:18px;margin:7px 0}
+#options-view .game1-risk-label{font-size:12px;letter-spacing:.07em;font-weight:800;color:var(--text)}
+#options-view .game1-option-risk p{font-size:14px;line-height:1.5}
+#options-view .game1-option-segments{padding:0;border:0;margin:16px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+#options-view .game1-option-segments legend{font-size:13px;color:var(--muted);margin-bottom:8px}
+#options-view .game1-option-segments label{display:flex;align-items:center;gap:12px;min-height:60px;border:1px solid var(--line);padding:12px;border-radius:10px;margin:0;cursor:pointer;background:var(--panel);color:var(--text)}
+#options-view .game1-option-segments label:has(input:checked){border-color:var(--mint);box-shadow:inset 0 0 0 1px var(--mint)}
+#options-view .game1-option-segments label:has(input[value=off]:checked){border-color:#c14e57;box-shadow:inset 0 0 0 1px #c14e57}
+#options-view .game1-option-segments strong,#options-view .game1-option-segments small{display:block}
+#options-view .game1-option-segments small{font-size:13px;color:var(--muted);margin-top:4px}
+#options-view #option-sockets-runtime-draft{font-size:14px;color:var(--text);font-weight:600}
+@media(max-width:650px){#options-view .game1-option-section > .panel{padding:12px}#options-view .game1-option-risk{padding:12px}#options-view .game1-option-section > summary{padding:12px;gap:8px}}

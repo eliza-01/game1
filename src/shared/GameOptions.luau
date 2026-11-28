@@ -98,6 +98,12 @@ function GameOptions.HostileNoDamageReturnSeconds(): number
 end
 
 -- One persisted authoring option for both MNPC domains; read at server startup.
+-- Startup-only A/B switch for all world socket gameplay domains.
+-- Missing setting keeps the normal game enabled; not a per-player debug flag.
+function GameOptions.WorldSocketsEnabled(): boolean
+    return (Registry.socketRuntime or {}).enabled ~= false
+end
+
 function GameOptions.MnpcDemandEnabled(): boolean
     return (Registry.mnpcDemand or {}).enabled == true
 end

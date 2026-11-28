@@ -225,6 +225,16 @@ def normalize_mnpc_demand(change, base=None):
     return {'enabled': value}
 
 
+# Diagnostic master switch for world socket services. Absent on old saves = ON.
+def normalize_socket_runtime(change, base=None):
+    if not isinstance(change, dict) or set(change) - {'enabled'}:
+        raise ValueError('socketRuntime accepts enabled only')
+    value = change.get('enabled', (base or {}).get('enabled', True))
+    if type(value) is not bool:
+        raise ValueError('socketRuntime.enabled must be boolean')
+    return {'enabled': value}
+
+
 # Player movement physics (shared on PC and mobile; does not modify Workspace.Gravity).
 def normalize_player_jump(change, base=None):
     import math
@@ -380,6 +390,7 @@ DEFAULT_PAYLOAD = {
     "camera": DEFAULT_CAMERA.copy(),
     "healthUi": deepcopy(HEALTH_UI_DEFAULTS),
     "uiPresentation": deepcopy(UI_PROFILE_DEFAULTS),
+    "socketRuntime": {"enabled": True},
     "socketRanges": deepcopy(SOCKET_RANGE_DEFAULTS),
     "rotations": deepcopy(ROTATION_DEFAULTS),
     "flora": deepcopy(FLORA_DEFAULTS),
@@ -437,6 +448,7 @@ class OptionsStore:
             normalize_camera(row.get('settings') or {})
         normalize_health_ui(payload.get('healthUi', HEALTH_UI_DEFAULTS))
         normalize_ui_presentation(payload.get('uiPresentation', UI_PROFILE_DEFAULTS))
+        normalize_socket_runtime(payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))
         normalize_socket_ranges(payload.get('socketRanges', SOCKET_RANGE_DEFAULTS))
         normalize_rotations(payload.get('rotations', ROTATION_DEFAULTS))
         validate_residents(self.root, normalize_flora(payload.get('flora', FLORA_DEFAULTS)))
@@ -470,6 +482,7 @@ class OptionsStore:
             "\t}),",
             "\thealthUi = " + lua_literal(normalize_health_ui(payload.get('healthUi', HEALTH_UI_DEFAULTS))) + ",",
             "\tuiPresentation = " + lua_literal(normalize_ui_presentation(payload.get('uiPresentation', UI_PROFILE_DEFAULTS))) + ",",
+            "\tsocketRuntime = " + lua_literal(normalize_socket_runtime(payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))) + ",",
             "\tsocketRanges = " + lua_literal(normalize_socket_ranges(payload.get('socketRanges', SOCKET_RANGE_DEFAULTS))) + ",",
             "\trotations = " + lua_literal(normalize_rotations(payload.get('rotations', ROTATION_DEFAULTS))) + ",",
             "\tflora = " + lua_literal(normalize_flora(payload.get('flora', FLORA_DEFAULTS))) + ",",
@@ -531,7 +544,7 @@ class OptionsStore:
                     print(f'[options] M449 campfire range migration skipped: {error}')
             payload['socketRanges'] = normalize_socket_ranges(initial)
             changed = True
-        for field in ('healthUi', 'npcOverhead', 'monsterAi', 'mnpcDemand', 'debugUi', 'worldStreaming', 'playerJump', 'uiPresentation', 'socketRanges', 'rotations', 'flora', 'characterCreation'):
+        for field in ('healthUi', 'npcOverhead', 'monsterAi', 'mnpcDemand', 'debugUi', 'worldStreaming', 'playerJump', 'uiPresentation', 'socketRuntime', 'socketRanges', 'rotations', 'flora', 'characterCreation'):
             if field not in payload:
                 payload[field] = deepcopy(DEFAULT_PAYLOAD[field])
                 changed = True
@@ -575,6 +588,10 @@ class OptionsStore:
             backup.write_bytes(self.manifest_path.read_bytes())
         if normalized_creation != payload['characterCreation']:
             payload['characterCreation'] = normalized_creation
+            changed = True
+        normalized_socket_runtime = normalize_socket_runtime(payload['socketRuntime'])
+        if normalized_socket_runtime != payload['socketRuntime']:
+            payload['socketRuntime'] = normalized_socket_runtime
             changed = True
         normalized_ranges = normalize_socket_ranges({}, payload['socketRanges'])
         if normalized_ranges != payload['socketRanges']:
@@ -664,6 +681,8 @@ class OptionsStore:
         if 'rotations' in request:
             payload['rotations'] = normalize_rotations(request['rotations'],
                 payload.get('rotations', ROTATION_DEFAULTS))
+        if 'socketRuntime' in request:
+            payload['socketRuntime'] = normalize_socket_runtime(request['socketRuntime'], payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))
         if 'socketRanges' in request:
             payload['socketRanges'] = normalize_socket_ranges(request['socketRanges'],
                 payload.get('socketRanges', SOCKET_RANGE_DEFAULTS))

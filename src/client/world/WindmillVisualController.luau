@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Options = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("GameOptionsRegistry"))
 local Rotor = require(script.Parent:WaitForChild("WindmillRotorVisual"))
 local Door = require(script.Parent:WaitForChild("WindmillDoorVisual"))
+local socketsEnabled = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("GameOptions")).WorldSocketsEnabled()
 
 local Controller = {}
 local SLUG_ATTR = "Game1DecoAssetSlug"
@@ -39,7 +40,7 @@ local function rebind(model: Model)
     if entry.rotor then Rotor.Reset(entry.rotor) end
     if entry.door then Door.Reset(entry.door) end
     entry.rotor = Rotor.Bind(model)
-    entry.door = Door.Bind(model)
+    entry.door = if socketsEnabled then Door.Bind(model) else nil
 end
 
 local function scheduleRebind(model: Model)
@@ -64,12 +65,12 @@ local function discover(model: Model)
         if model:GetAttribute(SLUG_ATTR) ~= SLUG then dispose(model) end
     end))
     table.insert(entry.connections, model.DescendantAdded:Connect(function(child)
-        if child.Name == "blades" or child.Name == "fabric" or child.Name == "windmill_door_socket" then
+        if child.Name == "blades" or child.Name == "fabric" or (socketsEnabled and child.Name == "windmill_door_socket") then
             scheduleRebind(model)
         end
     end))
     table.insert(entry.connections, model.DescendantRemoving:Connect(function(child)
-        if child.Name == "blades" or child.Name == "fabric" or child.Name == "windmill_door_socket" then
+        if child.Name == "blades" or child.Name == "fabric" or (socketsEnabled and child.Name == "windmill_door_socket") then
             scheduleRebind(model)
         end
     end))

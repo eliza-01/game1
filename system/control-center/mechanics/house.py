@@ -27,7 +27,7 @@ ITEMS = [
              {'title': 'Стабильность', 'lines': [
                  'Выгрузка или удаление модели очищает созданные prompts, эффекты и соединения.',
                  'Неизвестные имена, дубликаты и отсутствующие необходимые сокеты не подменяются вымышленными координатами. Отсутствующие имена записываются в Game1RuntimeMissingSockets.',
-                 'Studio Debug HS теперь включает House + Campfire sockets. Для fireplace_01_socket доступны раздельные USE 8 и AIM 4 studs; для костра — fire_socket (USE/AIM), cooking_pot_01_socket (только маркер HEAD). Studio-радиусы временные; постоянные USE/AIM-радиусы настраиваются в Options → Sockets, сохраняются в GameOptionsRegistry и применяются после Rojo Sync и нового Play.',
+                 'Studio Debug HS теперь включает House + Campfire sockets. Для fireplace_01_socket доступны раздельные USE 8 и AIM 4 studs; для костра — fire_socket (USE/AIM), cooking_pot_01_socket (только маркер HEAD). Диагностика M658: Options → Sockets → !DEBUG Switch OFF / ON All Sockets (default ON); OFF отключает запуск всей системы мировых взаимодействий и её runtime-эффекты до следующего запуска. Studio-радиусы временные; постоянные USE/AIM-радиусы настраиваются в Options → Sockets, сохраняются в GameOptionsRegistry и применяются после Rojo Sync и нового Play.',
              ]},
          ], ['socket-contract', 'socket-service', 'socket-discovery', 'socket-prompt', 'socket-aim', 'socket-occlusion', 'socket-authoring-doc']),
     card('door', 'Дверь · ручки и шарнир', 'Взаимодействие',

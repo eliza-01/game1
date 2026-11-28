@@ -69,6 +69,7 @@ function game1OptionsRender(){
   game1HealthDraftStatus(data);
   game1UiRender();
   game1UiDraftStatus(data);
+  game1SocketRuntimeRender();
   game1SocketRangesRender();
   game1FloraRender();
   if(typeof game1CreationOptionsRender === "function")game1CreationOptionsRender(data.characterCreation);
@@ -79,14 +80,33 @@ function game1OptionsRender(){
   $('option-npc-overhead-save').disabled=game1OptionsState.saving;
   $('save-character-life-options').disabled=game1OptionsState.saving;
   $('save-player-jump-options').disabled=game1OptionsState.saving;
-  for(const id of ['option-camera-save','option-camera-preset-save','option-camera-preset-apply','option-camera-preset-delete','health-ui-save','option-published-debug-save','option-world-streaming-save','option-ui-save','option-sockets-save','option-rotation-save','option-flora-save','option-creation-save','option-mnpc-demand-save']){
+  for(const id of ['option-camera-save','option-camera-preset-save','option-camera-preset-apply','option-camera-preset-delete','health-ui-save','option-published-debug-save','option-world-streaming-save','option-ui-save','option-sockets-save','option-sockets-runtime-save','option-rotation-save','option-flora-save','option-creation-save','option-mnpc-demand-save']){
     $(id).disabled=game1OptionsState.saving;
   }
+  game1SocketRuntimeDraft();
 }
 async function game1OptionsLoad(){
   try{game1OptionsState.data=await request('/api/options');game1OptionsState.hpDrafts=null;game1OptionsState.uiDrafts=null;game1OptionsRender()}catch(error){toast(error.message,true)}
 }
+// Explicit confirmation for changes with game-wide consequences, never for ordinary tuning.
+function game1CriticalOptionWarning(payload, data){
+  const warnings=[];
+  const changed=(next,old,label)=>{if(next!==undefined&&next!==old)warnings.push(label);};
+  changed(payload.socketRuntime?.enabled,data.socketRuntime?.enabled!==false,
+    payload.socketRuntime?.enabled===false?'OFF: все мировые взаимодействия, двери, лифты, замки, костры и их runtime-эффекты будут отключены у всех игроков. Только для DEV A/B.':'ON: восстановить мировые сокеты.');
+  changed(payload.debugUi?.showPublishedControls,data.debugUi?.showPublishedControls===true,'Debug controls: меняются тестовые полномочия ВСЕХ игроков опубликованного Place.');
+  changed(payload.debugUi?.startInHub,data.debugUi?.startInHub===true,'Start in Hub: меняется сценарий входа в игру.');
+  changed(payload.mnpcDemand?.enabled,data.mnpcDemand?.enabled===true,'MNPC rig demand: меняется серверный жизненный цикл NPC и монстров.');
+  changed(payload.monsterAi?.adaptiveLod?.enabled,data.monsterAi?.adaptiveLod?.enabled===true,'Adaptive AI: меняется частота работы AI.');
+  changed(payload.monsterAi?.experimentalNavigation?.runtimeEnabled,data.monsterAi?.experimentalNavigation?.runtimeEnabled===true,'Experimental navigation: меняется опубликованный Runtime.');
+  changed(payload.monsterAi?.experimentalNavigation?.enabled,data.monsterAi?.experimentalNavigation?.enabled!==false,'Experimental navigation: меняется режим навигации.');
+  changed(payload.characterCreation?.enabled,data.characterCreation?.enabled===true,'Character Creation: меняется экран входа в игру.');
+  return warnings.join('\n\n');
+}
 async function game1OptionsSave(payload,message){
+  if(game1OptionsState.saving||!game1OptionsState.data)return;
+  const warning=game1CriticalOptionWarning(payload,game1OptionsState.data);
+  if(warning&&!confirm(warning+'\n\nСохранить изменение? Save → Rojo Sync → новый Play / публикация.'))return;
   game1HealthCapture();
   game1OptionsState.saving=true;game1OptionsRender();
   try{game1OptionsState.data=await request('/api/options',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});game1OptionsRender();toast(message)}
@@ -215,6 +235,29 @@ $('option-rotation-save').onclick=()=>{
 
 // M449 · persisted interaction reach; preview-only Studio HS overrides remain
 // separate player attributes. Do not expose non-interactive Bone anchors.
+function game1SocketRuntimeRender(){
+  const loaded=!!game1OptionsState.data;
+  const enabled=game1OptionsState.data?.socketRuntime?.enabled!==false;
+  $('option-sockets-runtime-on').checked=loaded&&enabled;
+  $('option-sockets-runtime-off').checked=loaded&&!enabled;
+  for(const id of ['option-sockets-runtime-on','option-sockets-runtime-off'])$(id).disabled=!loaded||game1OptionsState.saving;
+  const status=$('option-sockets-runtime-state');
+  status.textContent=loaded?(enabled?'ON · сохранено':'OFF · сохранено'):'Загрузка…';
+  status.dataset.state=loaded?(enabled?'on':'off'):'unknown';
+  const banner=$('option-sockets-global-warning');
+  banner.hidden=!loaded||enabled;
+  game1SocketRuntimeDraft();
+}
+function game1SocketRuntimeDraft(){
+  const loaded=!!game1OptionsState.data;
+  const off=$('option-sockets-runtime-off').checked;
+  const changed=loaded&&(off===(game1OptionsState.data.socketRuntime?.enabled!==false));
+  $('option-sockets-runtime-draft').textContent=changed?'Не сохранено · '+(off?'OFF':'ON'):'';
+  $('option-sockets-runtime-save').disabled=!changed||game1OptionsState.saving;
+  $('option-sockets-runtime-impact').dataset.state=off?'off':'on';
+}
+for(const id of ['option-sockets-runtime-on','option-sockets-runtime-off'])$(id).onchange=game1SocketRuntimeDraft;
+$('option-sockets-runtime-save').onclick=()=>game1OptionsSave({socketRuntime:{enabled:$('option-sockets-runtime-on').checked}},'World sockets saved · sync Rojo and start new server / publish DEV');
 const GAME1_SOCKET_GROUPS = [
   ['house','House sockets',[
     ['door_01_handle_outside_socket','Door · outside'],

@@ -3,9 +3,11 @@ local Workspace = game:GetService("Workspace")
 local Physics = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
     :WaitForChild("world"):WaitForChild("MeshPhysicsCore"))
 local Raycast = {}
+local socketsEnabled = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
+    :WaitForChild("GameOptions")).WorldSocketsEnabled()
 local visuals: {[BasePart]: MeshPart} = setmetatable({}, {__mode = "kv"}) :: any
 function Raycast.Bind(proxy: BasePart, mesh: MeshPart)
-    visuals[proxy] = mesh
+    if socketsEnabled then visuals[proxy] = mesh end
 end
 function Raycast.Unbind(proxy: BasePart, mesh: MeshPart)
     if visuals[proxy] == mesh then visuals[proxy] = nil end

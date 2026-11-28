@@ -22,6 +22,9 @@ function ServiceCatalog.Build(root: Instance)
     local monster = root:WaitForChild("monster")
     local npc = root:WaitForChild("npc")
     local world = root:WaitForChild("world")
+    local socketsEnabled = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
+        :WaitForChild("GameOptions")).WorldSocketsEnabled()
+    if not socketsEnabled then warn("[game1][sockets] OFF · world socket services disabled for A/B") end
 
     return {
         {name = "PlayerLanguageService", critical = false, start = function()
@@ -44,14 +47,14 @@ function ServiceCatalog.Build(root: Instance)
             require(world:WaitForChild("PlotMarkerVisibilityService")).Start()
         end},
         {name = "HouseSocketService", critical = false, start = function()
-            require(world:WaitForChild("HouseSocketService")).Start()
+            if socketsEnabled then require(world:WaitForChild("HouseSocketService")).Start() end
         end},
         {name = "LocationCampfireService", critical = false,
             dependsOn = {"EnvironmentAssetService", "HouseSocketService"}, start = function()
-            require(world:WaitForChild("LocationCampfireService")).Start()
+            if socketsEnabled then require(world:WaitForChild("LocationCampfireService")).Start() end
         end},
         {name = "WindmillDoorService", critical = false, dependsOn = {"EnvironmentAssetService"}, start = function()
-            require(world:WaitForChild("WindmillDoorService")).Start()
+            if socketsEnabled then require(world:WaitForChild("WindmillDoorService")).Start() end
         end},
         {name = "EntityHitboxService", critical = true, start = function()
             local EntityHitboxService = require(combat:WaitForChild("EntityHitboxService"))
@@ -111,7 +114,7 @@ function ServiceCatalog.Build(root: Instance)
             if gameplayTestEnabled() then require(dev:WaitForChild("GameplayAggroService")).Start() end
         end},
         {name = "HouseSocketDebugService", critical = false, dependsOn = {"HouseSocketService"}, start = function()
-            if publishedDebugEnabled() then require(dev:WaitForChild("HouseSocketDebugService")).Start() end
+            if socketsEnabled and publishedDebugEnabled() then require(dev:WaitForChild("HouseSocketDebugService")).Start() end
         end},
         {name = "NetworkMotionDiagnosticService", critical = false, dependsOn = {"PublishedDebugAccessService"}, start = function()
             if publishedDebugEnabled() then require(dev:WaitForChild("NetworkMotionDiagnosticService")).Start() end

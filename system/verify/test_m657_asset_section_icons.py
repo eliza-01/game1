@@ -31,7 +31,7 @@ class AssetSectionIconsM657(unittest.TestCase):
         self.assertIn('.game1-section-icon{display:grid;place-items:center;', css)
         self.assertIn('.asset-sections .game1-section-icon{width:28px;height:28px;', css)
         self.assertIn('asset-manager.css?v=657', self.html)
-        self.assertIn('m337-options.css?v=657', self.html)
+        self.assertIn('m337-options.css?v=658', self.html)
 
     def test_existing_section_order_and_navigation_contract(self):
         order = (STATIC / 'asset-section-order.js').read_text(encoding='utf-8')

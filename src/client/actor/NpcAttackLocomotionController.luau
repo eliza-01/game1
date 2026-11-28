@@ -1,6 +1,7 @@
 -- NPC client compositor: same lower-body attack locomotion as monsters,
 -- but with the weapon-type movement policy supplied by the server.
 -- No hit, pathfinding or animation-state authority on the client.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local Config = require(script.Parent:WaitForChild("ActorAnimationCompositionConfig"))
@@ -166,6 +167,7 @@ function Controller.Start()
     Workspace.ChildAdded:Connect(function(child)
         if child:IsA("Folder") and child.Name == "NPCs" then bindFolder(child) end
     end)
+    step = PerformanceProbe.Wrap("Animation.NpcAttack", step)
     RunService.PreSimulation:Connect(step)
 end
 

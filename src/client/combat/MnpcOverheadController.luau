@@ -1,4 +1,5 @@
 -- One local presentation owner for both moving actor kinds. Combat is read-only.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -180,13 +181,13 @@ function Controller.Start()
         if child:IsA("PlayerGui") then syncGui() end
     end))
     local elapsed = 0
-    table.insert(connections, RunService.Heartbeat:Connect(function(dt)
+    table.insert(connections, RunService.Heartbeat:Connect(PerformanceProbe.Wrap("UI.MnpcOverhead", function(dt)
         if not started or epoch ~= token then return end
         elapsed += dt
         if elapsed < ELAPSED_STEP then return end
         elapsed = 0
         refresh()
-    end))
+    end)))
     refresh()
 end
 function Controller.Stop()

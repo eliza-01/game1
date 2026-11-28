@@ -1,4 +1,5 @@
 -- Roblox Studio: StarterPlayer.StarterPlayerScripts.Game1Client.MovementController (ModuleScript)
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -804,7 +805,7 @@ function MovementController.Start()
 		task.spawn(bindCharacter, localPlayer.Character)
 	end
 
-	RunService.PreSimulation:Connect(updateMovement)
+	RunService.PreSimulation:Connect(PerformanceProbe.Wrap("Character.Movement", updateMovement))
 end
 
 return MovementController

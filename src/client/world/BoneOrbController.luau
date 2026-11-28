@@ -1,5 +1,6 @@
 -- Cosmetic levitating Bone orbs. Fire Tuner authors a tagged Attachment directly
 -- under ANY Bone; no bone name, server physics, damage, or heartbeat per orb.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -134,13 +135,15 @@ end
 function Controller.Start()
     if started then return end
     started = true
+    local scanOrbs = PerformanceProbe.Wrap("World.BoneOrbScan", rescan)
+    local animateOrbs = PerformanceProbe.Wrap("World.BoneOrbAnimate", animate)
     local acc, scan = 0, RESCAN
-    RunService.Heartbeat:Connect(function(dt)
+    RunService.Heartbeat:Connect(PerformanceProbe.Wrap("World.BoneOrb", function(dt)
         acc += dt
         scan += dt
-        if scan >= RESCAN then scan = 0; rescan() end
-        if acc >= TICK then acc %= TICK; animate() end
-    end)
+        if scan >= RESCAN then scan = 0; scanOrbs() end
+        if acc >= TICK then acc %= TICK; animateOrbs() end
+    end))
 end
 
 return table.freeze(Controller)

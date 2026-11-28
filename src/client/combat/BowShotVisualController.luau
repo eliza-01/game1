@@ -1,6 +1,7 @@
 -- Client-only visual arrows. Game1's authoritative Head/Body result was already
 -- decided at Release; no per-frame raycasts, physics or hit remotes are used.
 -- Bone-local sticking follows the proven RobloxLineage presentation principle.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -222,7 +223,7 @@ local function accept(payload: any)
             if previous then previous.visual:Destroy() end
         end
     end
-    if not renderConnection then renderConnection = RunService.RenderStepped:Connect(step) end
+    if not renderConnection then renderConnection = RunService.RenderStepped:Connect(PerformanceProbe.Wrap("Combat.BowVisual", step)) end
 end
 
 function Controller.Start()

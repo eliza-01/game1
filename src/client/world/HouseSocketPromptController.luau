@@ -1,6 +1,7 @@
 --!strict
 -- One compact, consistent prompt for every authored house interaction.
 -- The server owns prompt/action state; client groups E/F into one badge.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -484,12 +485,12 @@ function Controller.Start()
     -- Ten hertz is sufficient for range/visibility UI. The server still
     -- authoritatively validates E/F actions and player life state.
     local elapsed = 0
-    RunService.Heartbeat:Connect(function(dt)
+    RunService.Heartbeat:Connect(PerformanceProbe.Wrap("World.HouseSockets", function(dt)
         elapsed += dt
         if elapsed < 0.1 then return end
         elapsed = 0
         updateCustomPrompt()
-    end)
+    end))
     UserInputService.InputBegan:Connect(function(input, processed)
         if processed or UiInputGuard.IsWorldSuspended() or UserInputService:GetFocusedTextBox() then return end
         local key = input.KeyCode.Name

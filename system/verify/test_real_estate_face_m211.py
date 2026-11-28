@@ -88,5 +88,5 @@ assert.match($('real-estate-publish-status').textContent,/register a house first
         face = (ROOT/'src/client/character/animation/FaceAnimationController.luau').read_text()
         attack = (ROOT/'src/client/character/animation/AttackUpperBodyComposer.luau').read_text()
         self.assertIn('RunService.PreSimulation:Connect(step)', attack)
-        self.assertIn('RunService.PostSimulation:Connect(function(delta)', face)
+        self.assertIn('RunService.PostSimulation:Connect(PerformanceProbe.Wrap("Animation.FacePost", function(delta)', face)
         self.assertNotIn('RunService.PreSimulation:Connect(function(delta)', face)

@@ -1,6 +1,7 @@
 -- Client-only anchored pendulum presentation. The rig and its authored pivot
 -- remain intact; the model rotates around its stored mount point. No joints,
 -- unanchored parts, continuous server physics or per-frame remotes.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -150,7 +151,7 @@ end
 
 local function ensureRunning()
     if not connection and next(active) then
-        connection = RunService.RenderStepped:Connect(tickSway)
+        connection = RunService.RenderStepped:Connect(PerformanceProbe.Wrap("World.SwayRender", tickSway))
     end
 end
 
@@ -187,6 +188,8 @@ local function scanNearby()
     end
     ensureRunning()
 end
+
+scanNearby = PerformanceProbe.Wrap("World.SwayScan", scanNearby)
 
 local function impact(model: Model, direction: Vector3)
     if not near(model, viewerPosition()) then return end

@@ -1,3 +1,4 @@
+local PerformanceProbe = require(script.Parent.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -452,6 +453,8 @@ refreshLoop = function()
 		end)
 	end
 end
+refreshLoop = PerformanceProbe.Wrap("Animation.CharacterLoop", refreshLoop)
+
 local function notifyDeathTerminalReached(boundCharacter: Model)
 	if deathTerminalReported or character ~= boundCharacter or not boundCharacter.Parent then return end
 	local remotes = ReplicatedStorage:FindFirstChild("Game1Remotes")
@@ -925,6 +928,7 @@ function CharacterAnimationController.Start()
 	if localPlayer.Character then
 		task.spawn(bindCharacter, localPlayer.Character)
 	end
+	maintainDeathPose = PerformanceProbe.Wrap("Animation.CharacterLife", maintainDeathPose)
 	RunService.PreAnimation:Connect(maintainDeathPose)
 end
 

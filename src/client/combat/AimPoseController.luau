@@ -1,3 +1,4 @@
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -340,7 +341,7 @@ function AimPoseController.Start()
     end
 
     RunService.PreAnimation:Connect(restorePreviousProcedural)
-    RunService.PreSimulation:Connect(applyPose)
+    RunService.PreSimulation:Connect(PerformanceProbe.Wrap("Animation.AimPose", applyPose))
 end
 
 return AimPoseController

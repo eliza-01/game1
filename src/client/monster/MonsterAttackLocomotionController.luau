@@ -1,6 +1,7 @@
 -- Roblox Studio: StarterPlayer.StarterPlayerScripts.game1Client.MonsterAnimation.MonsterAttackLocomotionController (ModuleScript)
 -- Keeps monster legs in authored Run while the server-owned attack continues on the upper body.
 -- The shared actor pool enforces one resident budget across NPCs and monsters.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -264,6 +265,7 @@ function Controller.Start()
 			bindFolder(child)
 		end
 	end)
+	step = PerformanceProbe.Wrap("Animation.MonsterAttack", step)
 	RunService.PreSimulation:Connect(step)
 	print(("[game1][MONSTER_ANIM] attack locomotion composition ready · max %d · radius %d"):format(
 		Config.MaxComposedActors,

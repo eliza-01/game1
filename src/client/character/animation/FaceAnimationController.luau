@@ -1,5 +1,6 @@
 --!strict
 -- Player presentation only. No gameplay timing is driven by cosmetic clip events.
+local PerformanceProbe = require(script.Parent.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players=game:GetService("Players")
 local RunService=game:GetService("RunService")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("character")
@@ -179,14 +180,14 @@ function Controller.Start()
         links[player]=nil
     end)
     for _,player in Players:GetPlayers() do watchPlayer(player) end
-    RunService.PreAnimation:Connect(function()
+    RunService.PreAnimation:Connect(PerformanceProbe.Wrap("Animation.FacePre", function()
         for _,session in sessions do session.presenter:BeforeAnimation() end
-    end)
+    end))
     -- AttackUpperBodyComposer writes the final head/upper-body pose in PreSimulation.
     -- Face display meshes are world-space anchored copies: render their CFrames
     -- after that pose, otherwise eyes can trail the head during an attack.
-    RunService.PostSimulation:Connect(function(delta)
+    RunService.PostSimulation:Connect(PerformanceProbe.Wrap("Animation.FacePost", function(delta)
         for _,session in sessions do Controller.StepSession(session,delta) end
-    end)
+    end))
 end
 return Controller

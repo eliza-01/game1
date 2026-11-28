@@ -1,3 +1,4 @@
+local PerformanceProbe = require(script.Parent.Parent.Parent:WaitForChild("PerformanceProbe"))
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,7 +21,9 @@ end
 local function startScheduler()
     if started then return end
     started = true
+    holdSourceTerminalPose = PerformanceProbe.Wrap("Animation.UpperBodyHold", holdSourceTerminalPose)
     RunService.PreAnimation:Connect(holdSourceTerminalPose)
+    step = PerformanceProbe.Wrap("Animation.UpperBody", step)
     RunService.PreSimulation:Connect(step)
 end
 

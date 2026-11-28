@@ -458,3 +458,11 @@ main > .content{padding-top:14px}
 .game1-creation-animation-grid input{margin-top:3px}
 
 .game1-creation-points .game1-creation-view-fields{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+
+/* M657: shared section icon tile (Options and Asset Sections). */
+.game1-section-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;background:rgba(130,150,175,.12);font-size:21px;line-height:1}
+.asset-sections .asset-section{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:8px;padding:7px 9px}
+.asset-sections .game1-section-icon{width:28px;height:28px;border-radius:8px;font-size:17px}
+.asset-section-label{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.asset-sections .database-subnav-item{display:flex;align-items:center;gap:7px;padding:6px 9px}
+.asset-sections .database-subnav-item .game1-section-icon{width:22px;height:22px;border-radius:6px;font-size:14px}

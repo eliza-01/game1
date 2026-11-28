@@ -16,7 +16,8 @@ ITEMS = [
              'M623: каждая часть дома — самостоятельная запись общего BVH/queue/work budget. Surface distance до scaled bounds, без LOD1 — FULL до собственного hide. FULL async: четыре in-flight/ready слота, retry 15 сек, generation/proxy guard, detached job и atomic commit. При пропаже proxy движущийся visual отсоединяется и снимается DoorRaycast binding; при возврате proxy обновляются CFrame и цвет. FollowMoving обходит только активные движущиеся части.',
              'M625: эффекты составных объектов реагируют на actual commit/detach и появление root/descendants по compiled path. Общие префиксы пути подписаны один раз; глобального периодического обхода больше нет. Сохранение Enabled, поздний stream-in и Stop restore; отдельный authoritative state для динамического выключения скрытых эффектов не добавлен. Серверная навигация не зависит от клиентского LOD.',
          ]},
-         {'title': 'Диагностика M624', 'lines': [
+         {'title': 'Диагностика M624 / M656', 'lines': [
+             'M656: Game1/ MicroProfiler markers при Studio / published debug ON, общий LD capture даже без Runtime manifest, bounded elapsed aggregates + histogram + boundary scene counts; GPU/CPU root cause пока открыта. OFF сохраняет исходные callbacks. Не суммировать nested scopes, не считать resident counts draw calls. Native NOT_RUN.',
              'DEV debug dock → LOD diagnostics → Start capture / Stop capture. По умолчанию выключена; один существующий Heartbeat, без remotes. Heartbeat/callback elapsed, queue/desired latency, cache/async/work counters, peaks, client memory; не CPU всего клиента.',
              'Отчёт локальный, читается на PC и телефоне; JSON в client Output. Studio Preview teardown освобождает connections и возвращает FULL, сборка preview остаётся синхронной.',
          ]},
@@ -42,5 +43,5 @@ ITEMS = [
                     'lod-threshold-cache', 'lod-transition-queue', 'lod-load-priority', 'lod-prototype-cache',
                     'lod-asset-readiness', 'asset-mesh-preloader', 'location-template-stage-plan',
                     'location-lod-assembly', 'lod-assembly-job', 'lod-runtime-work', 'location-lod-policy', 'house-visual-adapter',
-                    'house-mesh-requests', 'location-composite-visual', 'location-composite-effects', 'runtime-lod-spec', 'lod-diagnostics', 'lod-debug-controller', 'lod-acceptance', 'mnpc-lod-spec', 'mnpc-pose-pilot', 'mnpc-entity-foundation', 'mnpc-ai-pose-binding', 'mnpc-shell-geometry', 'mnpc-presentation-lifecycle', 'mnpc-demand-lifecycle', 'mnpc-lod-authoring', 'mnpc-lod-capture', 'mnpc-lod-bake', 'mnpc-lod-alignment', 'mnpc-lod-runtime', 'mnpc-demand-runtime', 'mnpc-runtime-demand-m639', 'mnpc-pose-binding', 'npc-motion-intent']},
+                    'house-mesh-requests', 'location-composite-visual', 'location-composite-effects', 'runtime-lod-spec', 'performance-probe', 'performance-snapshot', 'performance-probe-guide', 'lod-diagnostics', 'lod-debug-controller', 'lod-acceptance', 'mnpc-lod-spec', 'mnpc-pose-pilot', 'mnpc-entity-foundation', 'mnpc-ai-pose-binding', 'mnpc-shell-geometry', 'mnpc-presentation-lifecycle', 'mnpc-demand-lifecycle', 'mnpc-lod-authoring', 'mnpc-lod-capture', 'mnpc-lod-bake', 'mnpc-lod-alignment', 'mnpc-lod-runtime', 'mnpc-demand-runtime', 'mnpc-runtime-demand-m639', 'mnpc-pose-binding', 'npc-motion-intent']},
 ]

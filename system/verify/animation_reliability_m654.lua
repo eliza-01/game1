@@ -32,6 +32,7 @@ for _,name in ipairs({'DeathTerminalReached','ReviveAnimationFinished'}) do
 end
 function remotes:FindFirstChild(n)return self[n] end
 local env=setmetatable({DeathAnimationPolicy=DeathAnimationPolicy,
+    PerformanceProbe={Wrap=function(_,callback)return callback end},
     ReplicatedStorage={FindFirstChild=function()return remotes end},
     AnimationResolver={Resolve=function(_,_,_,slot)return descriptor[slot] end,ResolveLocomotion=function(_,slot)return descriptor[slot] end,ListForCharacter=function()return {} end},
     animationPlaybackScale=function()return 1 end,publishPlaybackPercent=function()end,

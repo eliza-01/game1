@@ -28,7 +28,7 @@ class LodTransitionQueueM620(unittest.TestCase):
                        'LodThresholdCache.Resolve(record, cameraPosition, Policy, cameraChanged)',
                        'record.part:IsDescendantOf(Workspace)', 'not available(record, status, prototype, metadata, variant)',
                        'queue:Remove(record)', 'continue', 'queue:Set(record, variant, prototype, metadata, force)',
-                       'queue:Ordered(function(record, position)', 'runtimeWork:Step(callbacks)',
+                       'queue:Ordered(function(record, position)', 'stepWork()',
                        'queue:Remove(record)', 'houseAdapter:Observe('):
             self.assertIn(needle, tick)
         self.assertNotIn('local transitions = {}', tick)
@@ -36,7 +36,8 @@ class LodTransitionQueueM620(unittest.TestCase):
         self.assertLess(tick.index('queue:Begin'), tick.index('queue:Set'))
         self.assertLess(tick.index('queue:Set'), tick.index('queue:Ordered'))
         self.assertIn('runtimeWork:Begin(ordered,', tick)
-        self.assertIn('runtimeWork:Step(callbacks)', tick)
+        self.assertIn('stepWork()', tick)
+        self.assertIn('PerformanceProbe.Wrap("LOD.Work", function() return runtimeWork:Step(callbacks) end)', source)
 
     def test_pure_helpers_no_new_runtime_ownership(self):
         for name in ('LodThresholdCache', 'LodTransitionQueue'):

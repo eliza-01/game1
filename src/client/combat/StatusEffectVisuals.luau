@@ -1,5 +1,6 @@
 --!strict
 -- Local presentation of server-owned effects. No damage, movement or collision authority.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players=game:GetService("Players")
 local RunService=game:GetService("RunService")
 local TweenService=game:GetService("TweenService")
@@ -43,7 +44,7 @@ function Visuals.Start()
     end
     player.CharacterRemoving:Connect(function(character) if model==character then clear() end end)
     local elapsed=0
-    RunService.Heartbeat:Connect(function(dt)
+    RunService.Heartbeat:Connect(PerformanceProbe.Wrap("Effects.Status", function(dt)
         elapsed+=dt; if elapsed<.08 then return end; elapsed=0
         local character=player.Character
         if not character or character:GetAttribute("LifeState")~="Alive" then if model then clear() end; return end
@@ -117,6 +118,6 @@ function Visuals.Start()
             assert(stun).Position=if effects.Silence then UDim2.fromScale(0,.7) else UDim2.fromScale(0,.15)
             assert(stun).Size=if effects.Silence then UDim2.fromScale(1,.3) else UDim2.fromScale(1,.7)
         elseif billboard then billboard:Destroy(); billboard=nil; eyes=nil; mouth=nil; stun=nil end
-    end)
+    end))
 end
 return table.freeze(Visuals)

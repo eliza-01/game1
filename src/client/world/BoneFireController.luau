@@ -1,6 +1,7 @@
 -- M365 · Bone-authored Fire is rooted at the Bone head and emits toward world +Y.
 -- Only presentation is changed. Authoring Fire instances/presets are not cloned,
 -- published or mutated on the server. Existing untagged Fire also works.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -61,14 +62,14 @@ local accumulator = 0
 local function ensureLoop()
     if connection then return end
     accumulator = 0
-    connection = RunService.Heartbeat:Connect(function(dt)
+    connection = RunService.Heartbeat:Connect(PerformanceProbe.Wrap("World.BoneFire", function(dt)
         accumulator += dt
         if accumulator < STEP then return end
         accumulator %= STEP
         for fire, state in pairs(tracked) do
             update(fire, state)
         end
-    end)
+    end))
 end
 
 local function track(fire: Fire)

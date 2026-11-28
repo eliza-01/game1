@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": true,
   "specPath": "docs/kanban/specs/KBN-0035.md",
-  "specSha256": "e65a2308a09ff9eb8f3886b9bae1521da05da02b020cde8f52d9429452ea3918",
+  "specSha256": "e8762558ec0838f9b20b4e14b0b993bb0c6051163940df37bf3018b9205a8ee8",
   "dependsOn": [],
-  "revision": 7,
-  "updatedAt": "2026-11-28T15:55:00+00:00",
+  "revision": 8,
+  "updatedAt": "2026-11-28T16:35:00+00:00",
   "tasks": [
     {
       "id": "KBN-0035-T01",
@@ -37,6 +37,11 @@
       "id": "KBN-0035-T05",
       "title": "M655 Global Published Debug — CODE_COMPLETE; проверить ON/OFF, LD и снять профиль скачков GPU/CPU",
       "done": false
+    },
+    {
+      "id": "KBN-0035-T06",
+      "title": "M656 Client Performance Probe — CODE_COMPLETE; native markers/LD both manifest variants, debug overhead, compare idle/spike",
+      "done": false
     }
   ],
   "acceptance": [
@@ -44,19 +49,19 @@
       "id": "KBN-0035-A01",
       "title": "OFF не создаёт диагностические циклы, сетевые события или постоянные аллокации; Debug авторизован",
       "status": "NOT_RUN",
-      "evidence": " M655: global flag migration + server/client policy Lua doubles; published native NOT_RUN."
+      "evidence": " M655: global flag migration + server/client policy Lua doubles; published native NOT_RUN. M656: OFF identity, no new loop; local native overhead NOT_RUN."
     },
     {
       "id": "KBN-0035-A02",
       "title": "Счётчики и длительности проверены на известных сценариях; ограничен объём хранения и вывода",
       "status": "NOT_RUN",
-      "evidence": "M610 screenshot: 57 Hz observer Position/Render 16.1 [13.0–19.0], Velocity 16.0 [16.0–16.0]; server 60 Hz Position 16.0 [14.5–17.7], Velocity 16.0 [16.0–16.0]. M611: target local capture + monotonic dt; field comparison pending; full profiler NOT_RUN."
+      "evidence": "M610 screenshot: 57 Hz observer Position/Render 16.1 [13.0–19.0], Velocity 16.0 [16.0–16.0]; server 60 Hz Position 16.0 [14.5–17.7], Velocity 16.0 [16.0–16.0]. M611: target local capture + monotonic dt; field comparison pending; full profiler NOT_RUN. M656: fixed aggregates and boundary inventory, Lua doubles; native NOT_RUN."
     },
     {
       "id": "KBN-0035-A03",
       "title": "Есть воспроизводимый baseline реального DEV и телефона с версиями, сценой и настройками; CPU/GPU/память/сеть не смешаны",
       "status": "NOT_RUN",
-      "evidence": " Owner reported GPU 25 → 125 ms stationary, automatic graphics remains low; capture and root cause pending."
+      "evidence": " Owner reported GPU 25 → 125 ms stationary, automatic graphics remains low; capture and root cause pending. First Android capture: Galaxy A30, manual 1, 128 frames, mean 23.59 ms, max 199.53 ms; cause not attributed."
     }
   ]
 }

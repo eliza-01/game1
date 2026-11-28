@@ -1,3 +1,4 @@
+local PerformanceProbe = require(script.Parent.Parent.Parent:WaitForChild("PerformanceProbe"))
 local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 
@@ -71,6 +72,8 @@ local function loadTrack(self, descriptor, key: string, nameSuffix: string): Ani
 	entry[key] = { animation = animation, track = track }
 	return track
 end
+
+loadTrack = PerformanceProbe.Wrap("Animation.TrackLoad", loadTrack)
 
 function AnimationTrackCache:Get(descriptor)
 	if self.destroyed or not descriptor then

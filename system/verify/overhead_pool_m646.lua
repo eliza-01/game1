@@ -174,7 +174,8 @@ if arg[2] then
  RaycastParams={new=function()return {}end};Enum={RaycastFilterType={Exclude='Exclude'}};math.clamp=function(x,a,b)return math.max(a,math.min(x,b)) end
  local modules={GameOptions={NpcOverheadSettings=function()return profile end},CharacterSpatialRoot={Get=function()return rootPart end},
   HealthBarView={Create=create},HealthUiSettings=settings,CameraController={GetAimRay=function()return vec(0,0,0),vec(1,0,0)end,AutoAimTarget=function()return nil end},
-  MnpcOverheadRegistry=R,OverheadVisibilityPolicy=Policy,OverheadViewPool=Pool}
+  MnpcOverheadRegistry=R,OverheadVisibilityPolicy=Policy,OverheadViewPool=Pool,
+  PerformanceProbe={Wrap=function(_,callback)return callback end}}
  local scriptNode={};scriptNode.Parent=scriptNode;function scriptNode:WaitForChild(k)if k=='character' then return self end;return k end
  script={Parent=scriptNode};require=function(k)return assert(modules[k],k) end
  modules.SelfOverhead=dofile(root..'SelfOverhead.luau')

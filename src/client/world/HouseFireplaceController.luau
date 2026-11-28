@@ -2,6 +2,7 @@
 -- Fireplace/Campfire information presenter. The shared InformativeWindowDock
 -- alone owns open/collapsed visibility; this module only selects a registered
 -- source in range and fills its two status rows from server-owned attributes.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -192,7 +193,7 @@ function Controller.Start()
     for _, descendant in ipairs(Workspace:GetDescendants()) do listen(descendant) end
     Workspace.DescendantAdded:Connect(listen)
     local elapsed = 0
-    RunService.Heartbeat:Connect(function(dt)
+    RunService.Heartbeat:Connect(PerformanceProbe.Wrap("World.FireplaceHUD", function(dt)
         elapsed += dt
         if elapsed < 0.1 then return end
         elapsed = 0
@@ -239,7 +240,7 @@ function Controller.Start()
         else
             dock:Present("fireplace", nil, "", false)
         end
-    end)
+    end))
 end
 
 return table.freeze(Controller)

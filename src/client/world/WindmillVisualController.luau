@@ -1,6 +1,7 @@
 --!strict
 -- Local visualization of registered Windmill 02 placements; no remote spam,
 -- no server-side Bone.Transform (not network replicated), no per-frame scans.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -94,7 +95,7 @@ function Controller.Start()
         warn("[game1][windmill] rotations config missing; motion disabled")
         return
     end
-    RunService.RenderStepped:Connect(function()
+    RunService.RenderStepped:Connect(PerformanceProbe.Wrap("World.Windmill", function()
         local camera = Workspace.CurrentCamera
         if not camera then return end
         local now = Workspace:GetServerTimeNow()
@@ -108,7 +109,7 @@ function Controller.Start()
             end
             if door then Door.Update(model, door, now) end
         end
-    end)
+    end))
 end
 
 return table.freeze(Controller)

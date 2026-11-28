@@ -1,5 +1,6 @@
 --!strict
 -- ContentProvider needs typed instances: a bare mesh URI is treated as an image.
+local PerformanceProbe = require(script.Parent:WaitForChild("PerformanceProbe"))
 local ContentProvider = game:GetService("ContentProvider")
 
 type Item = {key: string, id: string, geometry: boolean, source: Instance?}
@@ -43,6 +44,8 @@ local function collect(model: Instance): {Item}
     return items
 end
 
+collect = PerformanceProbe.Wrap("Assets.Collect", collect)
+
 -- Isolate geometry from texture failure, and own the instance until the async
 -- request finishes (the requesting preview may be cancelled/destroyed meanwhile).
 local function typedRequest(item: Item): Instance
@@ -66,6 +69,8 @@ local function typedRequest(item: Item): Instance
     mesh.MeshId = item.id
     return mesh
 end
+
+typedRequest = PerformanceProbe.Wrap("Assets.TypedRequest", typedRequest)
 
 -- Shared typed cache and bounded pool across prewarm, previews and world LOD.
 local function fetch(item: Item, background: boolean?): any?

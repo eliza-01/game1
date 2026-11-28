@@ -1,5 +1,6 @@
 -- Client-only visual ownership. Server-owned placement roots/collision Parts are NEVER modified.
 -- Uses immutable compiler snapshot positions; no per-placement server visual clones.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -365,10 +366,17 @@ function Streamer.Start()
         diagnostics:Peak("stagingInstances", runtimeWork.active and #runtimeWork.active.job.owned or 0)
         diagnostics:Peak("retiredBundles", #runtimeWork.retired)
     end
+    callbacks.prepare = PerformanceProbe.Wrap("LOD.Prepare", callbacks.prepare)
+    callbacks.commit = PerformanceProbe.Wrap("LOD.Commit", callbacks.commit)
+    local stepWork = PerformanceProbe.Wrap("LOD.Work", function() return runtimeWork:Step(callbacks) end)
+    local followMoving = PerformanceProbe.Wrap("LOD.HouseMoving", function() houseAdapter:FollowMoving() end)
+    local sampleDistanceVisuals = PerformanceProbe.Wrap("LOD.DistanceVisuals", sampleVisuals)
     local mnpc = MnpcLodController.new()
-    local heartbeatConnection = RunService.Heartbeat:Connect(function(dt)
+    local stepMnpc = PerformanceProbe.Wrap("LOD.Mnpc", function(controller, dt) controller:Step(dt) end)
+    local heartbeatConnection = RunService.Heartbeat:Connect(PerformanceProbe.Wrap("LOD.Heartbeat", function(dt)
+        PerformanceProbe.Frame(dt)
         if mnpc then
-            local ok, reason = pcall(mnpc.Step, mnpc, dt)
+            local ok, reason = pcall(stepMnpc, mnpc, dt)
             if not ok then
                 warn("[game1][MNPC LOD] disabled after presentation error: " .. tostring(reason))
                 pcall(mnpc.Destroy, mnpc)
@@ -377,7 +385,7 @@ function Streamer.Start()
             end
         end
         local captureStart = diagnostics.enabled and os.clock() or nil
-        if houseAdapter then houseAdapter:FollowMoving() end
+        if houseAdapter then followMoving() end
         elapsed += dt
         visualElapsed += dt
         local camera = Workspace.CurrentCamera
@@ -397,10 +405,10 @@ function Streamer.Start()
         if visualElapsed >= VISUAL_INTERVAL then
             visualElapsed = 0
             if preview then preview:Resolve(cameraPosition) end
-            sampleVisuals(cameraPosition, preview, diagnostics)
+            sampleDistanceVisuals(cameraPosition, preview, diagnostics)
         end
         if elapsed < TICK and not (manifest and priorityReset) then
-            if manifest then sampleWork(dt, runtimeWork:Step(callbacks), captureStart) end
+            if manifest then sampleWork(dt, stepWork(), captureStart) end
             return
         end
         elapsed = 0
@@ -517,14 +525,14 @@ function Streamer.Start()
         end)
         if houseAdapter then houseAdapter:YieldReadyOutside(ordered, loadPriority) end
         runtimeWork:Begin(ordered, function(entry) return loadPriority:Allows(entry.record) end)
-        local workStats = runtimeWork:Step(callbacks)
+        local workStats = stepWork()
         candidates:Retain(localRecords)
         if prototypeCache:FolderReady() ~= true and os.clock() - lastWarning > 15 then
             lastWarning = os.clock()
             warn("[game1][LOD] template staging incomplete; never publish this build before visual validation")
         end
         sampleWork(dt, workStats, captureStart)
-    end)
+    end))
     active = {mnpc = mnpc, heartbeatConnection = heartbeatConnection, visualAddedConnection = visualAddedConnection,
         visualRemovedConnection = visualRemovedConnection, prototypeCache = prototypeCache,
         prototypeChangedConnection = prototypeChangedConnection, houseAdapter = houseAdapter,
@@ -548,6 +556,27 @@ end
 local function memoryMb()
     local ok, result = pcall(function() return Stats:GetTotalMemoryUsageMb() end)
     return if ok then result else nil
+end
+
+function Streamer.PerformanceState()
+    local state = active
+    if not state then return {started=false} end
+    local result = {started=true, runtimeManifest=state.manifest ~= nil,
+        placements=#state.records, actual={}, mnpc={}, mnpcServer={}}
+    if state.manifest then result.snapshot=tostring(state.manifest.snapshotRevision) end
+    for _, record in ipairs(state.records) do
+        local stage = record.actual or "UNTRACKED"
+        result.actual[stage] = (result.actual[stage] or 0) + 1
+    end
+    if state.mnpc then
+        for model, record in pairs(state.mnpc.records) do
+            local stage = record.actual or "UNTRACKED"
+            result.mnpc[stage] = (result.mnpc[stage] or 0) + 1
+            local server = model:GetAttribute("Game1MnpcDemandStage") or "unregistered"
+            result.mnpcServer[server] = (result.mnpcServer[server] or 0) + 1
+        end
+    end
+    return result
 end
 
 function Streamer.StartDiagnostics()

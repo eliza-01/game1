@@ -7,6 +7,8 @@ local Access = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAc
 local Dock = require(script.Parent:WaitForChild("StudioDebugDock"))
 local Streamer = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("LocationWorldStreamer"))
 local MnpcView = require(script.Parent:WaitForChild("MnpcStatusView"))
+local Probe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
+local Snapshot = require(script.Parent:WaitForChild("PerformanceSnapshot"))
 local Controller = {}
 local started = false
 
@@ -61,7 +63,7 @@ function Controller.Start()
     local text = make(scroll,"TextLabel",{Size=UDim2.new(1,-8,0,0),AutomaticSize=Enum.AutomaticSize.Y,
         BackgroundTransparency=1,TextColor3=Color3.fromRGB(240,247,250),Font=Enum.Font.Code,TextSize=13,
         TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,
-        Text="Runtime LOD · start, close panel, run scenario, reopen and stop. Results are local; JSON in client Output."})
+        Text="Performance + Runtime LOD · start, close panel, run scenario, reopen and stop. Results are local; JSON in client Output."})
     -- MNPC uses explicit row heights and CanvasSize; unlike a single autosizing
     -- TextLabel, the last row is reachable even on a small touch viewport.
     local mnpcScroll = make(panel,"ScrollingFrame",{Visible=false, Active=true, ScrollingEnabled=true,
@@ -107,6 +109,9 @@ function Controller.Start()
         scroll.Visible = true
     end
     local recording = false
+    local lodRecording = false
+    local initial = nil
+    local lodReason = nil
     local function syncPanel()
         panel.Visible = playerGui:GetAttribute("Game1DebugPanelOpen") == "LD"
     end
@@ -124,16 +129,50 @@ function Controller.Start()
         if recording then
             recording = false
             toggle.Text = "Start capture"
-            local report = Streamer.FinishDiagnostics()
+            local report = Probe.Finish()
+            local lod = lodRecording and Streamer.FinishDiagnostics() or nil
+            lodRecording = false
             if not report then text.Text = "Capture no longer active"; return end
-            text.Text = reportText(report)
-            print("[game1][LOD][capture] " .. HttpService:JSONEncode(report))
+            -- Boundary inventory runs after both captures stop, never during sampling.
+            report.before = initial
+            initial = nil
+            report.after = Snapshot.Read()
+            report.after.lod = Streamer.PerformanceState()
+            report.lod = lod
+            report.lodUnavailable = lodReason
+            local h = report.heartbeat
+            local lines = {string.format("Performance %.1f s | frames %d", report.seconds,h.count),
+                string.format("Heartbeat mean %.2f | max %.2f ms",h.meanMs,h.maxMs),
+                string.format("Runtime manifest: %s", tostring(report.after.lod.runtimeManifest)),
+                "Scopes (inclusive elapsed, not CPU):"}
+            local keys = {}
+            for key in pairs(report.scopes) do keys[#keys+1] = key end
+            table.sort(keys,function(a,b) return report.scopes[a].maxMs > report.scopes[b].maxMs end)
+            for _, key in ipairs(keys) do
+                local row = report.scopes[key]
+                lines[#lines+1] = string.format("%s: max %.2f / avg %.2f (%d)",key,row.maxMs,row.totalMs/row.calls,row.calls)
+            end
+            lines[#lines+1] = "\nScene counts (start → end)"
+            local countKeys = {}
+            for key in pairs(report.after.counts) do countKeys[#countKeys+1] = key end
+            table.sort(countKeys)
+            for _, key in ipairs(countKeys) do
+                lines[#lines+1] = string.format("%s: %d → %d",key,report.before.counts[key],report.after.counts[key])
+            end
+            if lod then lines[#lines+1] = "\n" .. reportText(lod)
+            else lines[#lines+1] = "\nWorld LOD capture: " .. tostring(lodReason) end
+            text.Text = table.concat(lines,"\n")
+            print("[game1][PERF][capture] " .. HttpService:JSONEncode(report))
+            if lod then print("[game1][LOD][capture] " .. HttpService:JSONEncode(lod)) end
         else
-            local ok, reason = Streamer.StartDiagnostics()
-            if not ok then text.Text = tostring(reason); return end
+            -- The one-time inventory may be expensive: do it before enabling either capture.
+            initial = Snapshot.Read()
+            initial.lod = Streamer.PerformanceState()
+            if not Probe.Start() then initial = nil; text.Text = "Performance capture unavailable"; return end
+            lodRecording, lodReason = Streamer.StartDiagnostics()
             recording = true
             toggle.Text = "Stop capture"
-            text.Text = "Recording. Close this panel to run the scenario. Reopen and stop to view results."
+            text.Text = "Recording performance. Close the panel. Stop after a spike. JSON in client Output."
         end
     end)
     Dock.Bind("LD",launcher,panel,350,true,390)

@@ -1,6 +1,7 @@
 --!strict
 -- No physical collisions needed: moving local player + indexed tree/bush bounds.
 -- Local-only, bounded, recycled MeshParts; no per-leaf network replication.
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -134,10 +135,10 @@ function Controller.Start()
             warn("[game1][flora] VFX disabled: contact index unavailable")
             return
         end
-        RunService.Heartbeat:Connect(function(dt)
+        RunService.Heartbeat:Connect(PerformanceProbe.Wrap("World.Flora", function(dt)
             sample(dt)
             render(dt)
-        end)
+        end))
         print("[game1][flora] local leaf pool ready: " .. slug)
     end)
 end

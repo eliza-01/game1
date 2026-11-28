@@ -1,4 +1,5 @@
 -- Roblox Studio: StarterPlayer.StarterPlayerScripts.Game1Client.CameraController (ModuleScript)
+local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -453,13 +454,13 @@ function CameraController.Start()
 	RunService:BindToRenderStep(
 		"game1CameraInput",
 		Enum.RenderPriority.Input.Value + 1,
-		updateCameraInput
+		PerformanceProbe.Wrap("Camera.Input", updateCameraInput)
 	)
 
 	RunService:BindToRenderStep(
 		"game1CustomCamera",
 		Enum.RenderPriority.Camera.Value + 1,
-		updateCamera
+		PerformanceProbe.Wrap("Camera.Render", updateCamera)
 	)
 end
 

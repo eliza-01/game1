@@ -29,7 +29,8 @@ for name,paths in pairs(art) do
     local key=table.concat(signature,',')
     assert(not seen[key],name); seen[key]=true
 end
-assert(art.LockClosed and art.LockOpen and art.Attack and art.Aim and art.Jump and art.Settings and art.AP)
+assert(art.Aim and art.Settings and not art.AP)
+assert(not art.LockClosed and not art.Attack and not art.Jump) -- authored atlas owns these since M672
 
 local vmt={}
 local function v(x,y,z) return setmetatable({X=x,Y=y or 0,Z=z or 0},vmt) end

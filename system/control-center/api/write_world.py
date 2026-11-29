@@ -180,6 +180,8 @@ def route(path, body, deps):
                 exports.append(('Characters', deps['character_components'].export))
             if 'character_assemblies' in deps:
                 exports.append(('Character assemblies', deps['character_assemblies'].characters.export))
+            from services.gameplay_icon_runtime import export as export_gameplay_icons
+            exports.append(('Gameplay icons', lambda: export_gameplay_icons(location_assets.atlases)))
             warnings = []
             for label, export in exports:
                 try:

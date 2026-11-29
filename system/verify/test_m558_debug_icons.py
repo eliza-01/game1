@@ -28,10 +28,11 @@ class DebugIconsM558(unittest.TestCase):
         self.assertIn('count = 10',profile)
         art=read('src/client/HudIconArt.luau')
         for key in expected:
-            self.assertRegex(art,rf'\b{key} = ')
-            self.assertRegex(icons,rf'\b{key} = "[^"]+"')
-        self.assertIn('HudIcons.Apply(launcher, id',icons)
-        self.assertIn('canvas.Active = false',read('src/client/HudIcons.luau'))
+            self.assertNotRegex(art,rf'\b{key} = ')
+            self.assertRegex(icons,rf'\b{key} = \{{ label = "[^"]+", rows = \{{')
+        self.assertNotIn('WaitForChild("HudIcons")',icons)
+        self.assertIn('canvas.Active = false',icons)
+        self.assertIn('UDim2.fromOffset(24, 24)',icons)
         self.assertIn('paintIcon(if open then ACCENT else TEXT)',dock)
         self.assertNotIn('toggle.Text = "CS"',read('src/client/dev/CustomScalingDebugController.luau'))
 

@@ -1800,6 +1800,39 @@
       ]
     },
     {
+      "atlasKey": "interface_gameplay_01",
+      "baseKey": "interface_gameplay",
+      "version": "01",
+      "variants": [
+        {
+          "id": 88,
+          "family_id": 63,
+          "width": 640,
+          "height": 512,
+          "filename": "interface_gameplay_01_640x512_atlas.png",
+          "original_filename": "interface_gameplay_01_640x512_atlas.png",
+          "source_path": "assets/source/texture-atlases/interface_gameplay_01/640x512/interface_gameplay_01_640x512_atlas.png",
+          "source_sha256": "c33dbc4f0f9e3cd58bdade99631664279c9c60f455c0a0aaa16eb974806bc04b",
+          "uses_alpha": true,
+          "published_id": "128023808304158",
+          "published_sha256": "c33dbc4f0f9e3cd58bdade99631664279c9c60f455c0a0aaa16eb974806bc04b",
+          "moderation_state": "Reviewing",
+          "published_at": 1795980898.8448248,
+          "created_at": 1795980895.1584392,
+          "retired_at": null,
+          "atlas_key": "interface_gameplay_01",
+          "replacement_sha256": null,
+          "favorite": false,
+          "retired": false,
+          "current": true,
+          "replacementPending": false,
+          "resolution": "640x512",
+          "baseKey": "interface_gameplay",
+          "version": "01"
+        }
+      ]
+    },
+    {
       "atlasKey": "lantern_01",
       "baseKey": "lantern",
       "version": "01",

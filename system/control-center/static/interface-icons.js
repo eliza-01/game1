@@ -1,5 +1,5 @@
 (() => {
-  const panels = ['monsters', 'buffs'];
+  const panels = ['gameplay', 'monsters', 'buffs'];
   const key = 'game1.interface.section.v1';
   const loaded = new Set();
   const cardFor = (name, icon) => {
@@ -35,7 +35,62 @@
     icon.append(canvas);
     return cardFor(`${tile.name} · ${tile.grade}`, icon);
   };
+  const node = id => document.getElementById(`gameplay-atlas-${id}`);
+  let gameplayBusy = false;
+  let gameplayData = null;
+  const controls = () => {
+    node('publish').disabled = gameplayBusy || !gameplayData || gameplayData.conflict || gameplayData.review.replacementRequired || Boolean(gameplayData.publication?.current);
+    node('refresh').disabled = gameplayBusy;
+  };
+  const drawGameplay = (data) => {
+    gameplayData = data;
+    const {atlas, review, publication} = data;
+    node('filename').textContent = review.filename;
+    node('meta').textContent = `${atlas.width} × ${atlas.height} px · ${Object.keys(atlas.sprites).length} icons · ${atlas.cell} px / cell`;
+    node('id').value = publication?.assetId || '';
+    node('moderation').textContent = publication?.assetId ? `Moderation: ${publication.moderationState || 'not reported'}` : '';
+    node('state').textContent = data.conflict ? 'Source conflict' : publication?.current ? 'Published ID recorded' : 'Not published';
+    node('preview').src = data.preview;
+    node('preview').hidden = false;
+    node('tiles').style.setProperty('--gameplay-atlas-image', `url("${data.preview}")`);
+    node('tiles').replaceChildren(...Object.entries(atlas.sprites).map(([name, rect]) => {
+      const icon = document.createElement('span');
+      const [x,y] = rect.offset, [w,h] = rect.size;
+      const scale = 64 / Math.max(w,h);
+      icon.style.cssText = `display:block;width:${w*scale}px;height:${h*scale}px;background-size:${atlas.width*scale}px ${atlas.height*scale}px;background-position:-${x*scale}px -${y*scale}px;background-repeat:no-repeat`;
+      icon.style.backgroundImage = 'var(--gameplay-atlas-image)';
+      return cardFor(name, icon);
+    }));
+    controls();
+  };
+  async function refreshGameplay(message = '') {
+    drawGameplay(await request('/api/interface-icons/gameplay', {cache:'no-store'}));
+    node('status').textContent = message || (gameplayData.conflict ? 'Source differs from the registered variant. Use a new atlas version; no automatic replacement.' : '');
+  }
+  async function runGameplay(task) {
+    if (gameplayBusy) return;
+    gameplayBusy = true; controls();
+    try { await task(); }
+    catch (error) { gameplayData = null; node('status').textContent = error.message + ' · Refresh to check the recorded publication before retrying.'; }
+    finally { gameplayBusy = false; controls(); }
+  }
+  node('refresh').onclick = () => runGameplay(() => refreshGameplay());
+  node('publish').onclick = () => runGameplay(async () => {
+    const plan = gameplayData?.review;
+    if (!plan || gameplayData.conflict || plan.replacementRequired || gameplayData.publication?.current) return;
+    node('status').textContent = 'Publishing via Atlas Registry…';
+    const result = await request('/api/texture-atlases/publish-reviewed', {
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        sourcePath:plan.sourcePath,sha256:plan.sha256,
+        expectedVariantId:plan.existing?.id || 0,expectedPublishedId:plan.existing?.publishedId || '',
+        approveReplacement:false,
+      }),
+    });
+    node('id').value = result.publishedAssetId || '';
+    await refreshGameplay([result.exportWarnings?.length ? 'Image ID recorded. Check export warnings.' : 'Image ID recorded. Runtime registry exported; sync Rojo and restart Play.', ...(result.exportWarnings || [])].join(' · '));
+  });
   const load = (section) => {
+    if (section === 'gameplay') { runGameplay(() => refreshGameplay()); return; }
     if (loaded.has(section)) return;
     const monsters = section === 'monsters';
     const host = document.getElementById(monsters ? 'monster-icon-atlas-preview' : 'buff-icon-preview');
@@ -59,7 +114,7 @@
   };
   if (!document.getElementById('interface-nav-monsters')) return;
   for (const id of panels) document.getElementById(`interface-nav-${id}`).addEventListener('click', () => open(id));
-  let initial = 'monsters';
+  let initial = 'gameplay';
   try { const saved = localStorage.getItem(key); if (panels.includes(saved)) initial = saved; } catch {}
   open(initial);
 })();

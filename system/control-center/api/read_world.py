@@ -5,6 +5,12 @@ from services.shared_asset_retirement import SharedAssetRetirement
 
 def route(parsed, sources, info):
     path = parsed.path
+    if path == '/api/interface-icons/gameplay':
+        try:
+            from services.interface_icon_catalog import gameplay_catalog
+            return 200, gameplay_catalog(sources['location_assets'].atlases)
+        except (ValueError, OSError, KeyError, TypeError) as error:
+            return 400, {'error': str(error)}
     if path == "/api/socket-volumes":
         return 200, sources["socket_volumes"].overview()
     if path == '/api/lod-manager/mnpc' or path.startswith('/api/lod-manager/mnpc/'):

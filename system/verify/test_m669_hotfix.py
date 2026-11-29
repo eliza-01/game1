@@ -53,13 +53,14 @@ class M669(unittest.TestCase):
         self.assertIn('local walkActive = walkModifierActive or backwardActive',move)
         self.assertIn('local nextDirectionMode = backwardActive and "Backward" or "Forward"',move)
 
-    def test_shared_asset_free_art_consumers(self):
+    def test_shared_authored_art_consumers(self):
         renderer=read('src/client/HudIcons.luau')
-        for token in ('CreateEditableImage(', 'ImageLabel', 'rbxassetid://','AssetService'):
+        for token in ('CreateEditableImage(', 'AssetService'):
             self.assertNotIn(token,renderer)
+        self.assertNotRegex(renderer, r'rbxassetid://[0-9]+')  # generated registry owns actual ID
         self.assertIn('canvas.Active = false',renderer)
         self.assertIn('UIAspectRatioConstraint',renderer)
-        for file in ('character/mobile/MobileControlsView','world/HouseSocketPromptController','dev/StudioDebugIcons','weapon/MobileWeaponSlots','weapon/WeaponSelectionController','localization/SettingsLauncherView','character/CharacterCreationAppearanceView','character/CharacterCreationColorPalette','world/FloatingResourceFeedback'):
+        for file in ('character/mobile/MobileControlsView','world/HouseSocketPromptController','weapon/MobileWeaponSlots','weapon/WeaponSelectionController','localization/SettingsLauncherView','character/CharacterCreationAppearanceView','character/CharacterCreationColorPalette','world/FloatingResourceFeedback'):
             self.assertIn('WaitForChild("HudIcons")',read('src/client/'+file+'.luau'),file)
         for path in ('HudSvgIcons','world/HouseInteractionIconData','character/mobile/MobileActionIconData'):
             self.assertFalse((ROOT/'src/client'/(path+'.luau')).exists())

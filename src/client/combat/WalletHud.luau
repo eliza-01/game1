@@ -5,6 +5,7 @@ local Input=game:GetService("UserInputService")
 local TextService=game:GetService("TextService")
 local Layout=require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileLayout"))
 local Theme=require(script.Parent.Parent:WaitForChild("HudButtonTheme"))
+local Icons=require(script.Parent.Parent:WaitForChild("HudIcons"))
 local View={}
 function View.Start()
     local player=Players.LocalPlayer
@@ -14,10 +15,8 @@ function View.Start()
     Theme.Apply(plate); plate.Active=false
     plate:SetAttribute("WorldInputPassthrough",true); plate.Parent=gui
     local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,8); corner.Parent=plate
-    local coin=Instance.new("Frame"); coin.Size=UDim2.fromOffset(20,20); coin.Position=UDim2.fromOffset(8,6); coin.BackgroundColor3=Color3.fromRGB(230,168,48); coin.BorderSizePixel=0; coin.Parent=plate
-    local round=Instance.new("UICorner"); round.CornerRadius=UDim.new(1,0); round.Parent=coin
-    local ring=Instance.new("UIStroke"); ring.Color=Color3.fromRGB(255,219,119); ring.Thickness=2; ring.Parent=coin
-    local inner=Instance.new("Frame"); inner.Size=UDim2.fromOffset(8,12); inner.Position=UDim2.fromOffset(6,4); inner.BackgroundColor3=Color3.fromRGB(255,221,129); inner.BorderSizePixel=0; inner.Parent=coin
+    local coin=Instance.new("Frame"); coin.Size=UDim2.fromOffset(28,28); coin.Position=UDim2.fromOffset(4,2); coin.BackgroundTransparency=1; coin.Active=false; coin.Parent=plate
+    Icons.Mount(coin,"Coins",nil,1)
     local number=Instance.new("TextLabel"); number.BackgroundTransparency=1; number.Position=UDim2.fromOffset(36,0); number.Size=UDim2.new(1,-42,1,0); number.Font=Enum.Font.GothamBold; number.TextSize=17; number.TextXAlignment=Enum.TextXAlignment.Left; number.TextColor3=Color3.fromRGB(255,222,135); number.TextTruncate=Enum.TextTruncate.AtEnd; number.Parent=plate
     local function resize()
         local bounds=Layout.Resolve(gui.AbsoluteSize.X,gui.AbsoluteSize.Y)

@@ -1,0 +1,209 @@
+{
+  "image": "interface_gameplay_01_640x512_atlas.png",
+  "width": 640,
+  "height": 512,
+  "cell": 128,
+  "padding": 4,
+  "sprites": {
+    "badge.run": {
+      "offset": [
+        0,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.coins": {
+      "offset": [
+        128,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.sword": {
+      "offset": [
+        256,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.bow": {
+      "offset": [
+        384,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.dagger": {
+      "offset": [
+        512,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.bigsword": {
+      "offset": [
+        0,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.door_open": {
+      "offset": [
+        128,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.door_closed": {
+      "offset": [
+        256,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.lock_closed": {
+      "offset": [
+        384,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.lock_open": {
+      "offset": [
+        512,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.run": {
+      "offset": [
+        0,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.coins": {
+      "offset": [
+        128,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.sword": {
+      "offset": [
+        256,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.bow": {
+      "offset": [
+        384,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.dagger": {
+      "offset": [
+        512,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.bigsword": {
+      "offset": [
+        0,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.door_open": {
+      "offset": [
+        128,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.door_closed": {
+      "offset": [
+        256,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.lock_closed": {
+      "offset": [
+        384,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.lock_open": {
+      "offset": [
+        512,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    }
+  }
+}

@@ -443,10 +443,16 @@
 
 <div id="interface-view" hidden>
 <div class="actions" aria-label="Interface sections">
-<button id="interface-nav-monsters" type="button" class="primary" aria-pressed="true">Icons / Monsters</button>
+<button id="interface-nav-gameplay" type="button" class="primary" aria-pressed="true">Icons / Gameplay</button>
+<button id="interface-nav-monsters" type="button" aria-pressed="false">Icons / Monsters</button>
 <button id="interface-nav-buffs" type="button" aria-pressed="false">Skills / Buffs</button>
 </div>
-<section id="interface-monsters-panel" class="panel" style="padding:20px"><span class="eyebrow">Interface / Icons</span><h3>Monsters</h3>
+<section id="interface-gameplay-panel" class="panel character-card">
+<div class="section-title"><div><span>Interface / Icons</span><h3>Gameplay atlas</h3></div><span id="gameplay-atlas-state" class="pill">Loading…</span></div>
+<div class="character-grid"><div><b id="gameplay-atlas-filename"></b><p id="gameplay-atlas-meta" class="muted"></p><label>Roblox Image ID<input id="gameplay-atlas-id" readonly placeholder="Not published"></label><p id="gameplay-atlas-moderation" class="muted"></p><div class="actions"><button id="gameplay-atlas-publish" class="primary" type="button" disabled>Publish atlas</button><button id="gameplay-atlas-refresh" type="button">Refresh</button></div><p id="gameplay-atlas-status" role="status" aria-live="polite"></p></div><img id="gameplay-atlas-preview" alt="Gameplay atlas preview" style="width:100%;max-width:640px;height:auto;align-self:start" hidden></div>
+<div id="gameplay-atlas-tiles" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px"></div>
+</section>
+<section id="interface-monsters-panel" class="panel" style="padding:20px" hidden><span class="eyebrow">Interface / Icons</span><h3>Monsters</h3>
 <p class="muted">Pixel atlas · 16 × 16 px per tile · local source · gameplay preview</p>
 <div id="monster-icon-atlas-preview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px"></div>
 <p><a href="monster-icons/atlas.png" download="monster-icons.png">Download PNG atlas</a> · <a href="monster-icons/catalog.json" download>Tile index</a></p>
@@ -1302,7 +1308,7 @@
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
 <script src="character-assets.js?v=661"></script>
-<script src="interface-icons.js?v=560"></script>
+<script src="interface-icons.js?v=672"></script>
 <script src="asset-section-order.js?v=1"></script>
 <script src="character-animation-ui.js?v=474"></script>
 <script src="animation-publish-queue-core.js?v=474"></script>

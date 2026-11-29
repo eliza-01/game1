@@ -1,0 +1,7 @@
+# M670 · UI atlas authoring / debug icon restoration
+
+Offline; native NOT_RUN. M669 gameplay changes untouched. StudioDebugIcons is restored byte-for-byte to M668, including AP and state tint; the collapsed DBG dock from M668 remains. Debug glyphs are no longer included in HudIconArt. No Asset Manager or runtime asset ID changes.
+
+Source: `assets/authoring/ui/interface_gameplay_01_640x512_atlas.png` (RGBA, 640 × 512, 20 sprites in 5 × 4 cells of 128 × 128 with 4 px transparent padding). `interface_gameplay_01_640x512_atlas.json` is the authored pixel rect map, offsets from top left, Roblox `ImageRectOffset` / `ImageRectSize`. Badge and slot variants; original eight images in each style retained from owner source, closed door and open lock added. Empty white source cell intentionally omitted. Two new square states use the original slot frame and cropped new paintings.
+
+Publication pending: upload the single PNG as an Image under the experience owner, wait for moderation, record actual usable image asset ID. Next patch binds the atlas centrally to ImageLabels/ImageButtons, preserving original RGB, sizing, input, state highlights and role distinctions. No invented IDs or empty-image rollout. Aim, settings, save, resource icons and other artwork not present in supplied sheet remain outside this atlas; do not mislabel the running figure as a jump without owner agreement. M669 gameplay HUD stays unchanged in M670 until publication. Verify exact decoded atlas size/rects and DEV PC/mobile when connected.

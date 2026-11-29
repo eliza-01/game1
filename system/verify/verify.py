@@ -53,6 +53,15 @@ except (OSError, ValueError, KeyError) as exc:
 finally:
     sys.path.pop(0)
 
+# M673: a generated gameplay atlas must be present in the shared Rojo source tree.
+try:
+    shared_path = json.loads((ROOT / 'default.project.json').read_text(encoding='utf-8'))['tree']['ReplicatedStorage']['Game1Shared']['$path']
+    registry_path = ROOT / shared_path / 'interface/GameplayIconRegistry.luau'
+    if not registry_path.is_file():
+        err('GameplayIconRegistry missing from Rojo source; restart Control Center to regenerate')
+except (OSError, ValueError, KeyError, TypeError) as exc:
+    err(f'Gameplay atlas Rojo mapping verification failed: {exc}')
+
 # M667: permit Edit capture even if an identity is missing; compiled Runtime blocks it.
 sys.path.insert(0, str(ROOT / 'system/control-center'))
 try:

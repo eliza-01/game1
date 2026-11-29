@@ -32,11 +32,12 @@ class M605(unittest.TestCase):
             step=read('src/client/'+filename).split('local function step(')[1]
             self.assertLess(step.index(gate),step.index('targetBone.Transform ='))
             self.assertIn('entry.weight = 0',step)
-    def test_mobile_uses_shared_asset_free_icon_art(self):
+    def test_mobile_uses_shared_icon_renderer(self):
         art=read('src/client/HudIconArt.luau')
-        for name in ('Attack','Jump','Aim'):
-            self.assertRegex(art, rf'\b{name} = ')
+        self.assertRegex(art, r'\bAim = ')
         icons=read('src/client/HudIcons.luau')
+        self.assertIn('Attack = "badge.sword"',icons)
+        self.assertIn('Jump = "badge.run"',icons)
         self.assertIn('UIAspectRatioConstraint',icons)
         self.assertNotIn('CreateEditableImage(',icons)
         self.assertFalse((ROOT/'src/client/character/mobile/MobileActionIconData.luau').exists())

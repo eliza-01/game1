@@ -124,6 +124,18 @@
       "StudioLodPreviewBridge": {
         "$path": "modules/StudioLodPreviewBridge.luau"
       },
+      "StudioSocketVolumeAuthoring": {
+        "$path": "modules/StudioSocketVolumeAuthoring.luau"
+      },
+      "PlotVolumeContract": {
+        "$path": "../../src/shared/world/PlotVolumeContract.luau"
+      },
+      "SocketVolumeFrames": {
+        "$path": "../../src/shared/world/SocketVolumeFrames.luau"
+      },
+      "SocketVolumeGeometry": {
+        "$path": "../../src/shared/world/SocketVolumeGeometry.luau"
+      },
       "StudioOptionsDraftBridge": {
         "$path": "modules/StudioOptionsDraftBridge.luau"
       },

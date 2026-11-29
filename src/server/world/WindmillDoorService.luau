@@ -4,15 +4,12 @@
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Environment = require(script.Parent:WaitForChild("EnvironmentAssetService"))
-local Options = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("GameOptionsRegistry"))
+local Volumes = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("world"):WaitForChild("SocketVolumeBindings"))
 local SpatialRoot = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
     :WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 
 local Service = {}
 local SLUG = "windmill_02"
-local USE_RADIUS = if Options.socketRanges and Options.socketRanges.windmill
-    and Options.socketRanges.windmill.windmill_door_handle_socket
-    then Options.socketRanges.windmill.windmill_door_handle_socket.useRadius else 8
 local DURATION = 0.55
 
 type Entry = {
@@ -24,7 +21,7 @@ type Entry = {
     connections: {RBXScriptConnection},
     bindConnections: {RBXScriptConnection},
     pending: boolean,
-    interact: ((Player) -> ())?,
+    interact: ((Player, any, any) -> ())?,
 }
 local entries: {[Model]: Entry} = {}
 local cooldowns: {[Player]: number} = {}
@@ -63,10 +60,6 @@ local function clear(model: Model)
     for _, connection in entry.connections do connection:Disconnect() end
 end
 
-local function socketPosition(socket: Attachment): Vector3
-    return if socket:IsA("Bone") then (socket :: Bone).TransformedWorldCFrame.Position else socket.WorldPosition
-end
-
 local function bind(model: Model, entry: Entry)
     clearBinding(entry)
     if not model:IsDescendantOf(Workspace) then return end
@@ -96,6 +89,8 @@ local function bind(model: Model, entry: Entry)
         local doorPart = door :: MeshPart
         doorPart.CanCollide = false
     end
+    local authored = Volumes.Definition(model)
+    if not authored or not authored.sockets.windmill_door_handle_socket then return end
     local prompt = Instance.new("ProximityPrompt")
     prompt.Name = "Game1HouseInteraction"
     prompt:SetAttribute("Game1SocketDomain", "windmill")
@@ -104,17 +99,17 @@ local function bind(model: Model, entry: Entry)
     prompt.ActionText = "Открыть дверь"
     prompt.ObjectText = "Мельница"
     prompt.KeyboardKeyCode = Enum.KeyCode.F
-    prompt.MaxActivationDistance = USE_RADIUS
+    prompt.MaxActivationDistance = 0
     prompt.HoldDuration = 0
     prompt.RequiresLineOfSight = false
     prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
     prompt.Parent = handle
     entry.prompt = prompt
-    local function interact(player: Player)
+    local function interact(player: Player, origin: any, direction: any)
         if entries[model] ~= entry or entry.handle ~= handle or entry.prompt ~= prompt
             or not prompt.Enabled or not handle:IsDescendantOf(model) then return end
         local root = SpatialRoot.Get(player)
-        if not root or (root.Position - socketPosition(handle :: Attachment)).Magnitude > USE_RADIUS then return end
+        if not root or not Volumes.Allows(model,"windmill_door_handle_socket",root.Position,origin,direction) then return end
         local current = os.clock()
         if current - (cooldowns[player] or 0) < DURATION + 0.15 then return end
         cooldowns[player] = current
@@ -137,7 +132,6 @@ local function bind(model: Model, entry: Entry)
         end
     end
     entry.interact = interact
-    table.insert(entry.bindConnections, prompt.Triggered:Connect(interact))
     table.insert(entry.bindConnections, handle.AncestryChanged:Connect(function()
         if handle:IsDescendantOf(model) then return end
         task.defer(function()
@@ -191,11 +185,11 @@ function Service.Start()
         remote.Parent = remotes
     end
     if remote:IsA("RemoteEvent") then
-        remote.OnServerEvent:Connect(function(player: Player, socket: any, key: any)
+        remote.OnServerEvent:Connect(function(player: Player, socket: any, key: any, origin: any, direction: any)
             if key ~= "F" or typeof(socket) ~= "Instance" or not socket:IsA("Attachment") then return end
             local model = byHandle[socket]
             local entry = model and entries[model]
-            if entry and entry.handle == socket and entry.interact then entry.interact(player) end
+            if entry and entry.handle == socket and entry.interact then entry.interact(player, origin, direction) end
         end)
     end
     Environment.Observe(observe)

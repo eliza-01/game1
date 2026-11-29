@@ -157,7 +157,8 @@ function Controller.Start()
             if beforeSockets and afterSockets then
                 lines[#lines+1] = "\nSocket spatial registry (start → end)"
                 for _, key in ipairs({"registeredGroups", "registeredSockets", "registeredPrompts",
-                    "interactionGroups", "interactionCandidates", "fireplaceGroups", "fireplaceCandidates"}) do
+                    "interactionGroups", "interactionCandidates", "fireplaceGroups", "fireplaceCandidates",
+                    "plotGroups", "missingPlotVolumes", "missingPlotOwners"}) do
                     lines[#lines+1] = string.format("%s: %d → %d", key,beforeSockets[key],afterSockets[key])
                 end
                 for _, key in ipairs({"queries", "emptyQueries", "checkedEnvelopes", "candidates",

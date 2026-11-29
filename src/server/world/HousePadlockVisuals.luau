@@ -13,6 +13,9 @@ function Visuals.Clear(house: Model)
     local state = states[house]
     states[house] = nil
     if state and state.folder then state.folder:Destroy() end
+    if house:GetAttribute("Game1PadlockVisualStatus") ~= nil then
+        house:SetAttribute("Game1PadlockVisualStatus", nil)
+    end
 end
 
 function Visuals.SetAttached(house: Model, sockets: {[string]: Attachment}, attached: boolean)

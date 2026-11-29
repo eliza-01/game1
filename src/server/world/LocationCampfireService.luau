@@ -9,7 +9,7 @@ local Environment = require(script.Parent:WaitForChild("EnvironmentAssetService"
 local Fireplace = require(script.Parent:WaitForChild("HouseFireplaceService"))
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local CampfireContract = require(Shared:WaitForChild("world"):WaitForChild("CampfireSocketContract"))
-local HouseContract = require(Shared:WaitForChild("world"):WaitForChild("HouseSocketContract"))
+local Volumes = require(Shared:WaitForChild("world"):WaitForChild("SocketVolumeBindings"))
 local PublishedDebugAccess = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 
@@ -27,26 +27,6 @@ local bySocket: {[Attachment]: Model} = {}
 local cooldown: {[Player]: number} = {}
 local started = false
 
-local function useRadius(player: Player): number
-    if RunService:IsStudio() then
-        local override = player:GetAttribute(CampfireContract.RadiusAttribute("fire_socket"))
-        if typeof(override) == "number" then
-            return math.clamp(override, HouseContract.MinDebugRadius, HouseContract.MaxDebugRadius)
-        end
-    end
-    return CampfireContract.Fire.radius
-end
-
-local function aimRadius(player: Player): number
-    if RunService:IsStudio() then
-        local override = player:GetAttribute(CampfireContract.HoverRadiusAttribute("fire_socket"))
-        if typeof(override) == "number" then
-            return math.clamp(override, HouseContract.MinHoverRadius, HouseContract.MaxHoverRadius)
-        end
-    end
-    return CampfireContract.Fire.hoverRadius
-end
-
 local function socketFrame(socket: Attachment): CFrame
     return if socket:IsA("Bone") then (socket :: Bone).TransformedWorldCFrame else socket.WorldCFrame
 end
@@ -63,7 +43,7 @@ local function clear(model: Model)
     if entry.alternate then entry.alternate:Destroy() end
 end
 
-local function handle(player: Player, socket: Attachment, key: string)
+local function handle(player: Player, socket: Attachment, key: string, origin: any, direction: any)
     if key ~= "E" and key ~= "F" then return end
     local model = bySocket[socket]
     local entry = model and registered[model]
@@ -72,7 +52,7 @@ local function handle(player: Player, socket: Attachment, key: string)
     local prompt = if key == "F" then entry.alternate else entry.primary
     if not prompt or not prompt.Enabled or prompt.Parent ~= socket then return end
     local root = SpatialRoot.Get(player)
-    if not root or (root.Position - socketFrame(socket).Position).Magnitude > useRadius(player) then return end
+    if not root or not Volumes.Allows(model,"fire_socket",root.Position,origin,direction) then return end
     local moment = os.clock()
     if moment - (cooldown[player] or 0) < 0.45 then return end
     cooldown[player] = moment
@@ -90,8 +70,8 @@ local function prompt(socket: Attachment, key: string): ProximityPrompt
     item.HoldDuration = 0
     item.Style = Enum.ProximityPromptStyle.Custom
     item.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
-    item.MaxActivationDistance = CampfireContract.Fire.radius
-    item.RequiresLineOfSight = true
+    item.MaxActivationDistance = 0
+    item.RequiresLineOfSight = false
     item.Parent = socket
     return item
 end
@@ -118,15 +98,12 @@ local function tryBind(model: Model, entry: Entry)
     entry.cookingSocket = cooking
     bySocket[fire] = model
     Fireplace.RegisterCampfire(model, fire, cooking)
-    local first = prompt(fire, "E")
-    local second = prompt(fire, "F")
-    entry.primary = first
-    entry.alternate = second
-    Fireplace.BindPrompts(model, fire, first, second)
-    for _, p in {first, second} do
-        table.insert(entry.promptConnections, p.Triggered:Connect(function(player)
-            handle(player, fire :: Attachment, p.KeyboardKeyCode.Name)
-        end))
+    local authored = Volumes.Definition(model)
+    if authored and authored.sockets.fire_socket then
+        local first = prompt(fire, "E")
+        local second = prompt(fire, "F")
+        entry.primary,entry.alternate=first,second
+        Fireplace.BindPrompts(model,fire,first,second)
     end
     -- Studio replacement can swap the authored rig without changing the
     -- Location slug. Drop only this binding, then re-resolve real Bones.
@@ -197,35 +174,12 @@ function Service.GetDebugStatus(player: Player): any
             else (if nearestEntry then nearestEntry.cookingSocket else nil)
         table.insert(rows, {
             name = definition.name, role = definition.role, domain = "campfire",
-            radius = if definition.interact then useRadius(player) else 0,
-            hoverRadius = if definition.hoverRadius then aimRadius(player) else nil,
+            registered = nearest ~= nil and Volumes.Resolve(nearest,definition.name) ~= nil,
             found = socket ~= nil and socket:IsDescendantOf(Workspace),
             house = if nearest then nearest.Name else "", action = definition.action,
         })
     end
     return {sockets = rows, total = total, bound = bound}
-end
-
-function Service.SetDebugRadius(player: Player, name: any, value: any): any
-    if not RunService:IsStudio() or not PublishedDebugAccess.ServerAllowed(player)
-        or name ~= "fire_socket" or typeof(value) ~= "number" or value ~= value
-        or value == math.huge or value == -math.huge then
-        return {ok = false, error = "Studio only: invalid campfire USE radius"}
-    end
-    local radius = math.clamp(value, HouseContract.MinDebugRadius, HouseContract.MaxDebugRadius)
-    player:SetAttribute(CampfireContract.RadiusAttribute("fire_socket"), radius)
-    return {ok = true, radius = radius}
-end
-
-function Service.SetDebugHoverRadius(player: Player, name: any, value: any): any
-    if not RunService:IsStudio() or not PublishedDebugAccess.ServerAllowed(player)
-        or name ~= "fire_socket" or typeof(value) ~= "number" or value ~= value
-        or value == math.huge or value == -math.huge then
-        return {ok = false, error = "Studio only: invalid campfire AIM radius"}
-    end
-    local radius = math.clamp(value, HouseContract.MinHoverRadius, HouseContract.MaxHoverRadius)
-    player:SetAttribute(CampfireContract.HoverRadiusAttribute("fire_socket"), radius)
-    return {ok = true, hoverRadius = radius}
 end
 
 function Service.Start()
@@ -239,10 +193,10 @@ function Service.Start()
         remote.Parent = remotes
     end
     if remote:IsA("RemoteEvent") then
-        remote.OnServerEvent:Connect(function(player, socket: any, key: any)
+        remote.OnServerEvent:Connect(function(player, socket: any, key: any, origin: any, direction: any)
             if typeof(socket) ~= "Instance" or not socket:IsA("Attachment")
                 or typeof(key) ~= "string" then return end
-            handle(player, socket, key)
+            handle(player, socket, key, origin, direction)
         end)
     end
     Environment.Observe(observe)

@@ -25,7 +25,7 @@ class SpatialSocketsM659(unittest.TestCase):
         self.assertEqual(registry.count('Workspace:GetDescendants()'), 1)
         self.assertNotIn('Heartbeat:Connect', registry)
         self.assertIn('Workspace.DescendantAdded:Connect', registry)
-        self.assertIn('Workspace.DescendantRemoving:Connect', registry)
+        self.assertIn('owner.DescendantRemoving:Connect', registry)
         self.assertIn('PerformanceProbe.Wrap("World.SocketSpatialQuery", query)', registry)
         for name, kind in [('HouseSocketPromptController', 'interaction'), ('HouseFireplaceController', 'fireplace')]:
             source = read(f'src/client/world/{name}.luau')
@@ -33,7 +33,8 @@ class SpatialSocketsM659(unittest.TestCase):
             self.assertIn('Registry.Query(', source)
             self.assertIn(f'"{kind}"', source)
             self.assertNotIn('Workspace:GetDescendants()', source)
-            self.assertIn('Registry.Frame(', source)
+            self.assertIn('Registry.Use(', source)
+            self.assertIn('Registry.Aim(', source)
 
     def test_diagnostics_and_technical_catalog(self):
         snapshot = read('src/client/dev/PerformanceSnapshot.luau')

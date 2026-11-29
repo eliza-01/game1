@@ -10,13 +10,14 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local WorldWarp = require(Shared:WaitForChild("character"):WaitForChild("CharacterWorldWarp"))
+local Volumes = require(Shared:WaitForChild("world"):WaitForChild("SocketVolumeBindings"))
 local Contract = require(Shared:WaitForChild("world"):WaitForChild("HouseSocketContract"))
 local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 local SpawnOrientation = require(Shared:WaitForChild("world"):WaitForChild("HouseSpawnOrientation"))
 local Door = require(script.Parent:WaitForChild("HouseDoorService"))
+local DoorActions = require(script.Parent:WaitForChild("HouseDoorActions"))
 local Padlock = require(script.Parent:WaitForChild("HousePadlockService"))
 local PadlockVisuals = require(script.Parent:WaitForChild("HousePadlockVisuals"))
-local ElevatorFloor = require(Shared:WaitForChild("world"):WaitForChild("HouseElevatorFloor"))
 local Elevator = require(script.Parent:WaitForChild("HouseElevatorService"))
 local CameraSync = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CharacterCameraSync"))
 local Effects = require(script.Parent:WaitForChild("HouseSocketEffects"))
@@ -45,79 +46,61 @@ local function getFrame(socket: Attachment): CFrame
     return socket.WorldCFrame
 end
 
-local function hoverRadiusFor(player: Player, name: string): number?
-    local definition = Contract.Get(name)
-    if not definition or not definition.hoverRadius then return nil end
-    if RunService:IsStudio() then
-        local override = player:GetAttribute(Contract.HoverRadiusAttribute(name))
-        if typeof(override) == "number" then
-            return math.clamp(override, Contract.MinHoverRadius, Contract.MaxHoverRadius)
-        end
-    end
-    return definition.hoverRadius
+-- Door is the only authored interaction. The physical mounts merely enable
+-- the lock state/visual; they never acquire their own USE/AIM or remote action.
+local function hasDoorLock(house: Model, entry: Entry): boolean
+    local authored = Volumes.Definition(house)
+    return authored ~= nil and authored.sockets["door_01_handle_inside_socket"] ~= nil
+        and entry.sockets["door_01_handle_inside_socket"] ~= nil
+        and Contract.HasPadlock(entry.sockets)
 end
 
-local function radiusFor(player: Player, name: string): number
-    local definition = Contract.Get(name)
-    if not definition then return 0 end
-    if RunService:IsStudio() then
-        local override = player:GetAttribute(Contract.RadiusAttribute(name))
-        if typeof(override) == "number" then
-            return math.clamp(override, Contract.MinDebugRadius, Contract.MaxDebugRadius)
-        end
-    end
-    return definition.radius
-end
-
--- A lock belongs to a house, not to either door handle. All prompt states
--- are server-replicated; the client never decides whether a door is unlocked.
-local function updateDoorPrompts(entry: Entry, house: Model)
+local function doorActions(entry: Entry, house: Model)
     local door = house:FindFirstChild("DoorAssembly")
-    local open = door ~= nil and door:GetAttribute("Game1DoorOpen") == true
-    local moving = Door.IsMoving(house)
-    local hasPadlock = Contract.HasPadlock(entry.sockets)
-    local locked = Padlock.IsAttached(house, hasPadlock)
-    local canAttach = door ~= nil and door:IsA("Model")
-        and Padlock.CanAttach(house, hasPadlock, open, moving)
-    local action = if open then "Закрыть дверь" else "Открыть дверь"
-    -- Both handles share the same two-action panel when the door is shut and
-    -- unlocked. F must never be enabled during opening/closing animation.
-    for _, name in {"door_01_handle_inside_socket", "door_01_handle_outside_socket"} do
-        local socket = entry.sockets[name]
-        local primary = socket and socket:FindFirstChild("Game1HouseInteraction")
-        if primary and primary:IsA("ProximityPrompt") then
-            primary.ActionText = action
-            primary:SetAttribute("Game1InteractionIcon", if open then "DoorOpen" else "DoorClosed")
-            primary.Enabled = not locked
-        end
-        local alternate = socket and socket:FindFirstChild("Game1HouseInteractionAlternate")
-        if alternate and alternate:IsA("ProximityPrompt") then
-            alternate.ActionText = "Навесить замок · ключ"
-            alternate:SetAttribute("Game1InteractionIcon", "LockOpen")
-            alternate.Enabled = canAttach
-        end
-    end
-    for _, padlockName in Contract.PadlockSockets do
-        local socket = entry.sockets[padlockName]
-        local prompt = socket and socket:FindFirstChild("Game1HouseInteraction")
-        if prompt and prompt:IsA("ProximityPrompt") then
-            prompt.ActionText = "Снять замок · ключ"
-            prompt:SetAttribute("Game1InteractionIcon", "LockClosed")
-            prompt.Enabled = locked
-        end
-    end
-    PadlockVisuals.SetAttached(house, entry.sockets, locked)
+    local authored = Volumes.Definition(house)
+    if not door or not door:IsA("Model") or door:GetAttribute("Game1DoorPivotMode") ~= "rigid_model"
+        or not authored or not authored.sockets["door_01_handle_inside_socket"] then return nil, nil end
+    local hasLock = hasDoorLock(house, entry)
+    return DoorActions.Resolve(door:GetAttribute("Game1DoorOpen") == true, Door.IsMoving(house),
+        hasLock, Padlock.IsAttached(house, hasLock))
 end
 
-local function handleInteraction(house: Model, name: string, player: Player, key: string)
+local function applyDoorAction(prompt: Instance?, action: any)
+    if not prompt or not prompt:IsA("ProximityPrompt") then return end
+    if action then
+        prompt.ActionText = action.text
+        prompt:SetAttribute("Game1InteractionIcon", action.icon)
+    end
+    prompt.Enabled = action ~= nil
+end
+
+-- The same state policy drives both descriptors on the ONE registered door.
+local function updateDoorPrompts(entry: Entry, house: Model)
+    local primary, alternate = doorActions(entry, house)
+    local socket = entry.sockets["door_01_handle_inside_socket"]
+    if socket then
+        applyDoorAction(socket:FindFirstChild("Game1HouseInteraction"), primary)
+        applyDoorAction(socket:FindFirstChild("Game1HouseInteractionAlternate"), alternate)
+    end
+    local hasLock = hasDoorLock(house, entry)
+    if hasLock then
+        local locked = Padlock.IsAttached(house, hasLock)
+        PadlockVisuals.SetAttached(house, entry.sockets, locked)
+    else
+        PadlockVisuals.Clear(house)
+    end
+end
+
+local function handleInteraction(house: Model, name: string, player: Player, key: string, origin: any, direction: any)
     local entry = registered[house]
     local socket = entry and entry.sockets[name]
     local definition = Contract.Get(name)
     if not entry or not socket or not socket:IsDescendantOf(house) or not definition or not definition.interact then return end
     if key ~= "E" and key ~= "F" then return end
     if definition.role ~= "elevator" and definition.role ~= "door" and definition.role ~= "fireplace" and key ~= "E" then return end
-    -- Check that the requested key is actually offered for this socket.
-    -- Includes F only on offered elevator routes or unlocked door handles.
+    -- Resolve the current server-owned action, not the client label or a
+    -- separate lock socket. Reuse the exact policy that produces the HUD.
+    local doorAction: any = nil
     if definition.role == "elevator" then
         local offered = false
         for _, option in Elevator.Options(entry.sockets, name) do
@@ -125,47 +108,32 @@ local function handleInteraction(house: Model, name: string, player: Player, key
         end
         if not offered then return end
     elseif definition.role == "door" then
-        local hasPadlock = Contract.HasPadlock(entry.sockets)
-        if Padlock.IsAttached(house, hasPadlock) then return end
-        if key == "F" then
-            local door = house:FindFirstChild("DoorAssembly")
-            if not door or not Padlock.CanAttach(house, hasPadlock,
-                door:GetAttribute("Game1DoorOpen") == true, Door.IsMoving(house)) then return end
-        end
-    elseif definition.role == "padlock" then
-        local door = house:FindFirstChild("DoorAssembly")
-        if not Padlock.IsAttached(house, true) and (not door
-            or door:GetAttribute("Game1DoorOpen") == true
-            or Door.IsMoving(house)) then return end
+        local primary, alternate = doorActions(entry, house)
+        doorAction = if key == "E" then primary else alternate
+        if not doorAction then return end
     end
     local pos = rootPosition(player)
-    -- AIM actions use the exact USE radius; the proximity lock keeps its legacy tolerance.
-    local allowedDistance = radiusFor(player, name) + (if definition.hoverRadius then 0 else 2)
-    if definition.role == "door" and key == "E" then allowedDistance = radiusFor(player, name) end
-    if not pos or (pos - getFrame(socket).Position).Magnitude > allowedDistance then return end
+    local prompt = socket:FindFirstChild(if key=="E" then "Game1HouseInteraction" else "Game1HouseInteractionAlternate")
+    if not prompt or not prompt:IsA("ProximityPrompt") or not prompt.Enabled then return end
+    if not pos or not Volumes.Allows(house,name,pos,origin,direction) then return end
     local now = os.clock()
     if now - (cooldown[player] or 0) < 0.45 then return end
     cooldown[player] = now
-    if definition.role == "door" and key == "F" then
-        local door = house:FindFirstChild("DoorAssembly")
-        local open = door ~= nil and door:GetAttribute("Game1DoorOpen") == true
-        local _ok, reason = Padlock.Toggle(house, player, true, open, Door.IsMoving(house))
-        if not _ok and feedback then feedback:FireClient(player, reason) end
-        updateDoorPrompts(entry, house)
-    elseif definition.role == "door" then
-        local ok, reason = Door.Toggle(house)
-        if not ok then
-            warn("[game1][house-socket] " .. reason)
-            if feedback then
-                feedback:FireClient(player, if RunService:IsStudio() then "Дверь недоступна: " .. reason else "Дверь недоступна")
+    if definition.role == "door" then
+        if doorAction.kind == "lock" then
+            local door = house:FindFirstChild("DoorAssembly")
+            local open = door ~= nil and door:GetAttribute("Game1DoorOpen") == true
+            local ok, reason = Padlock.Toggle(house, player, hasDoorLock(house, entry), open, Door.IsMoving(house))
+            if not ok and feedback then feedback:FireClient(player, reason) end
+        elseif doorAction.kind == "door" then
+            local ok, reason = Door.Toggle(house)
+            if not ok then
+                warn("[game1][house-socket] " .. reason)
+                if feedback then
+                    feedback:FireClient(player, if RunService:IsStudio() then "Дверь недоступна: " .. reason else "Дверь недоступна")
+                end
             end
         end
-        updateDoorPrompts(entry, house)
-    elseif definition.role == "padlock" then
-        local door = house:FindFirstChild("DoorAssembly")
-        local doorOpen = door ~= nil and door:GetAttribute("Game1DoorOpen") == true
-        local _ok, reason = Padlock.Toggle(house, player, true, doorOpen, Door.IsMoving(house))
-        if not _ok and feedback then feedback:FireClient(player, reason) end
         updateDoorPrompts(entry, house)
     elseif definition.role == "elevator" then
         local _ok, message = Elevator.Move(player, entry.sockets, name, key)
@@ -222,43 +190,37 @@ local function register(house: Model)
         entry.sockets[definition.name] = found :: Attachment
         foundCount += 1
     end
-    Padlock.Ensure(house, Contract.HasPadlock(entry.sockets))
+    local doorAssembly = house:FindFirstChild("DoorAssembly")
+    Padlock.Ensure(house, hasDoorLock(house, entry), doorAssembly ~= nil and doorAssembly:GetAttribute("Game1DoorOpen") == true)
 
     local function createPrompt(socket: Attachment, definition: Contract.SocketDefinition, key: string, action: string)
         local prompt = Instance.new("ProximityPrompt")
         prompt.Name = if key == "F" then "Game1HouseInteractionAlternate" else "Game1HouseInteraction"
         prompt:SetAttribute("Game1HouseSocketName", definition.name)
-        prompt:SetAttribute("Game1HouseSocketRadius", definition.radius)
         prompt.ActionText = action
         prompt.ObjectText = ""
         prompt.KeyboardKeyCode = if key == "F" then Enum.KeyCode.F else Enum.KeyCode.E
         prompt.HoldDuration = 0
-        prompt.MaxActivationDistance = if definition.role == "door" and key == "E" then 0 else Contract.MaxDebugRadius
-        prompt.RequiresLineOfSight = true
-        if RunService:IsStudio() then prompt.RequiresLineOfSight = false end
+        prompt.MaxActivationDistance = 0
+        prompt.RequiresLineOfSight = false
         prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
         prompt.Style = Enum.ProximityPromptStyle.Custom
-        if definition.role == "elevator" then ElevatorFloor.BindPrompt(prompt, entry.sockets) end
         prompt.Parent = socket
         table.insert(entry.generated, prompt)
-        table.insert(entry.connections, prompt.Triggered:Connect(function(player)
-            -- Native activation cannot bypass the client door reticle.
-            if definition.role == "door" and key == "E" then return end
-            handleInteraction(house, definition.name, player, key)
-        end))
     end
 
+    local authored = Volumes.Definition(house)
     for _, definition in Contract.Definitions do
         local socket = entry.sockets[definition.name]
         if not socket then continue end
-        if definition.interact then
+        if definition.interact and authored and authored.sockets[definition.name] then
             if definition.role == "elevator" then
                 for _, option in Elevator.Options(entry.sockets, definition.name) do
                     createPrompt(socket, definition, option.key, option.action)
                 end
             else
                 createPrompt(socket, definition, "E", definition.action)
-                if definition.role == "door" and Contract.HasPadlock(entry.sockets) then
+                if definition.role == "door" and hasDoorLock(house, entry) then
                     createPrompt(socket, definition, "F", "Навесить замок · ключ")
                 elseif definition.role == "fireplace" then
                     createPrompt(socket, definition, "F", "Убрать котел")
@@ -347,8 +309,7 @@ function Service.GetDebugStatus(player: Player): {any}
     for _, definition in Contract.Definitions do
         local house, socket = Service.FindNearest(player, definition.name)
         table.insert(rows, {name = definition.name, role = definition.role,
-            radius = radiusFor(player, definition.name),
-            hoverRadius = hoverRadiusFor(player, definition.name), found = socket ~= nil,
+            registered = house ~= nil and Volumes.Resolve(house,definition.name) ~= nil, found = socket ~= nil,
             house = if house then house.Name else "", action = definition.action})
     end
     return rows
@@ -364,31 +325,6 @@ function Service.SetDebugKey(player: Player, owned: any): any
     end
     Padlock.SetTestKey(player, owned)
     return {ok = true, owned = Padlock.HasKey(player)}
-end
-
-function Service.SetDebugRadius(player: Player, name: any, value: any): any
-    if not PublishedDebugAccess.ServerAllowed(player) or typeof(name) ~= "string" or not Contract.Get(name) then
-        return {ok = false, error = "Unknown socket or not Studio"}
-    end
-    local radius = tonumber(value)
-    if not radius or radius ~= radius then return {ok = false, error = "Radius must be numeric"} end
-    radius = math.clamp(radius, Contract.MinDebugRadius, Contract.MaxDebugRadius)
-    player:SetAttribute(Contract.RadiusAttribute(name), radius)
-    return {ok = true, name = name, radius = radius}
-end
-
-function Service.SetDebugHoverRadius(player: Player, name: any, value: any): any
-    local definition = if typeof(name) == "string" then Contract.Get(name) else nil
-    if not PublishedDebugAccess.ServerAllowed(player) or not definition or not definition.hoverRadius then
-        return {ok = false, error = "Aim range is Studio-only and requires an AIM socket"}
-    end
-    local hoverRadius = tonumber(value)
-    if not hoverRadius or hoverRadius ~= hoverRadius or hoverRadius == math.huge or hoverRadius == -math.huge then
-        return {ok = false, error = "Aim radius must be finite"}
-    end
-    hoverRadius = math.clamp(hoverRadius, Contract.MinHoverRadius, Contract.MaxHoverRadius)
-    player:SetAttribute(Contract.HoverRadiusAttribute(name), hoverRadius)
-    return {ok = true, name = name, hoverRadius = hoverRadius}
 end
 
 function Service.TeleportDebug(player: Player, name: any): any
@@ -444,10 +380,8 @@ function Service.Start()
         remote.Parent = folder
     end
     if remote:IsA("RemoteEvent") then feedback = remote; Fireplace.SetFeedbackRemote(remote) end
-    -- Custom characters do not use Roblox Humanoid proximity activation.
-    -- Their client selects from server-authored prompts, then supplies only
-    -- the replicated socket Instance. Ownership, reach and cooldown remain
-    -- validated by handleInteraction on the server.
+    -- Prompts are replicated presentation metadata only. Both character types
+    -- use the same remote; server checks exact registered volumes and action state.
     local interactionRemote = folder:FindFirstChild("HouseSocketInteract")
     if not interactionRemote then
         interactionRemote = Instance.new("RemoteEvent")
@@ -455,14 +389,14 @@ function Service.Start()
         interactionRemote.Parent = folder
     end
     if interactionRemote:IsA("RemoteEvent") then
-        interactionRemote.OnServerEvent:Connect(function(player, socket: any, key: any)
+        interactionRemote.OnServerEvent:Connect(function(player, socket: any, key: any, origin: any, direction: any)
             if typeof(socket) ~= "Instance" or not socket:IsA("Attachment")
                 or (key ~= "E" and key ~= "F") then return end
             local house = Discovery.OwnerOf(socket)
             if not house then return end
             local entry = registered[house]
             if not entry or entry.sockets[socket.Name] ~= socket then return end
-            handleInteraction(house, socket.Name, player, key)
+            handleInteraction(house, socket.Name, player, key, origin, direction)
         end)
     end
     local function safeRegister(house: Model)
@@ -513,11 +447,11 @@ function Service.Start()
             if descendant:IsA("Attachment") and Contract.Get(descendant.Name) then
                 if entry.sockets[descendant.Name] ~= descendant then return true end
                 local definition = Contract.Get(descendant.Name)
-                if definition and definition.interact then
+                local authored = Volumes.Definition(house)
+                if definition and definition.interact and authored and authored.sockets[descendant.Name] then
                     local options = if definition.role == "elevator" then Elevator.Options(entry.sockets, descendant.Name) else {}
                     local hasE = definition.role ~= "elevator"
-                    local hasF = definition.role == "door"
-                        and Contract.HasPadlock(entry.sockets)
+                    local hasF = (definition.role == "door" and hasDoorLock(house, entry)) or definition.role == "fireplace"
                     for _, option in options do
                         if option.key == "E" then hasE = true end
                         if option.key == "F" then hasF = true end
@@ -611,8 +545,8 @@ function Service.Start()
         end
     end)
     Players.PlayerRemoving:Connect(function(player) cooldown[player] = nil end)
-    print(("[game1][house-socket] ready · %d house(s) · %d socket(s) · %d prompt(s)")
-        :format(startup.houses, startup.sockets, startup.prompts))
+    print(("[game1][house-socket] M666 · manifest r%d · %d house(s) · %d socket(s) · %d prompt(s)")
+        :format(Volumes.Revision(), startup.houses, startup.sockets, startup.prompts))
 end
 
 return table.freeze(Service)

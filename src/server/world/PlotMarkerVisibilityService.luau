@@ -6,28 +6,14 @@ local Workspace = game:GetService("Workspace")
 local Service = {}
 local started = false
 
-local function plotIndex(folder: Instance?): number?
-    if not folder or not folder:IsA("Folder") then return nil end
-    local plots = folder.Parent
-    if not plots or plots.Name ~= "Plots" or plots.Parent ~= Workspace then return nil end
-    local index = tonumber(folder.Name)
-    if not index or index < 1 or index > 50 or math.floor(index) ~= index then return nil end
-    return index
-end
-
-local function authoredVolume(part: Instance): boolean
-    if not part:IsA("BasePart") then return false end
-    local index = plotIndex(part.Parent)
-    if not index then return false end
-    return part.Name == ("plot_%02d_volume"):format(index)
-        or part.Name == ("plot_%d_volume"):format(index)
-end
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
+local Plot = require(Shared:WaitForChild("world"):WaitForChild("PlotVolumeContract"))
 
 local function isMarker(instance: Instance): boolean
     -- A volume (and its numbered child model) is explicitly editor-only.
     local current: Instance? = instance
     while current and current ~= Workspace do
-        if authoredVolume(current) then return true end
+        if Plot.IsVolume(current,Workspace) then return true end
         current = current.Parent
     end
     -- Compatibility with the original unparented Numbers_1_50 folder.
@@ -49,6 +35,7 @@ end
 local function hide(instance: Instance)
     if not isMarker(instance) then return end
     if instance:IsA("BasePart") then
+        if Plot.IsVolume(instance,Workspace) then instance.Anchored = true end
         instance.Transparency = 1
         instance.LocalTransparencyModifier = 1
         instance.CanCollide = false

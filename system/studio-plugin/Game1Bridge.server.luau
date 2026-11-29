@@ -42,6 +42,10 @@ local AGENT_URL = AGENT_BASE_URL .. "/api/agent/info"
 local AGENT_TOKEN = "Game1LocalControlV1"
 local BRIDGE_URL = "http://127.0.0.1:43137"
 local BRIDGE_TOKEN = "Game1StudioBridgeV1"
+require(script.Parent.modules.StudioSocketVolumeAuthoring)({
+    plugin=plugin, toolbar=toolbar, Selection=Selection, Workspace=Workspace, RunService=RunService,
+    HttpService=HttpService, agentBaseUrl=AGENT_BASE_URL, agentToken=AGENT_TOKEN,
+})
 
 -- One-time destructive M342 cleanup of owned source templates and placed world models.
 -- Unmanaged characters/objects are never scanned as migration targets.

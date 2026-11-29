@@ -65,7 +65,6 @@
     CampfireDurationSeconds: ['Костёр · сек', 'Campfire'],
     CookingSecondsOnFire: ['Готовка на огне · сек', 'Cooking'],
     CookingSecondsOnEmbers: ['Готовка на углях · сек', 'Cooking'],
-    ProgressVisibleRadius: ['Индикаторы · studs', 'UI'],
   };
   async function loadSettings(item, body) {
     if (state.fireplaceSettings || state.fireplaceBusy) return;

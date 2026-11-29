@@ -226,7 +226,6 @@ local function syncAttributes(state: State)
     socket:SetAttribute("Game1FireplaceCookState", state.potState)
     socket:SetAttribute("Game1FireplaceCookEndsAt", state.cookEndsAt)
     socket:SetAttribute("Game1FireplaceCookDuration", state.cookDuration)
-    socket:SetAttribute("Game1FireplaceVisibleRadius", Config.ProgressVisibleRadius)
     syncPromptState(state)
     ensureSteam(state, state.potInstance ~= nil and state.fuelStage ~= "empty")
     if state.chimney then state.chimney.Enabled = state.fuelStage ~= "empty" end
@@ -419,7 +418,7 @@ function Service.Unregister(house: Model)
     if state.fireAnchor then state.fireAnchor:Destroy() end
     if state.runtimeFolder then state.runtimeFolder:Destroy() end
     local socket = state.socket
-    for _, name in {"Game1FireplaceFuelState", "Game1FireplaceFuelEndsAt", "Game1FireplaceFuelDuration", "Game1FireplacePotPresent", "Game1FireplaceCookState", "Game1FireplaceCookEndsAt", "Game1FireplaceCookDuration", "Game1FireplaceVisibleRadius"} do
+    for _, name in {"Game1FireplaceFuelState", "Game1FireplaceFuelEndsAt", "Game1FireplaceFuelDuration", "Game1FireplacePotPresent", "Game1FireplaceCookState", "Game1FireplaceCookEndsAt", "Game1FireplaceCookDuration"} do
         socket:SetAttribute(name, nil)
     end
 end

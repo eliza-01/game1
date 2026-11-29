@@ -32,7 +32,7 @@ class StaticWorldLod(unittest.TestCase):
         html=read('system/control-center/static/index.html'); js=read('system/control-center/static/options.js')
         for key in ('option-static-lod-interval','option-static-lod-movement','option-static-lod-save'):
             self.assertEqual(html.count(f'id="{key}"'),1); self.assertIn(key,js)
-        self.assertIn('staticWorldLod',js); self.assertIn('options.js?v=660',html)
+        self.assertIn('staticWorldLod',js); self.assertIn('options.js?v=661',html)
         stream=read('src/client/world/LocationWorldStreamer.luau')
         self.assertNotIn('CurrentCamera',stream); self.assertIn('Options.StaticWorldLodSettings()',stream)
         self.assertLess(stream.index('pcall(stepMnpc'),stream.index('checkMovement(root,position,now,warp)'))

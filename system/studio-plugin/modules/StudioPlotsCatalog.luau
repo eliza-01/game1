@@ -1,5 +1,6 @@
 -- Read-only discovery contract for authored Workspace.Plots/01..50.
 -- Neither folder creation nor volume/number reparenting belongs to the preview.
+local Plot = require(script.Parent:WaitForChild("PlotVolumeContract"))
 local Catalog = {}
 
 function Catalog.Collect(workspace: Workspace): ({any}, number, number)
@@ -17,10 +18,7 @@ function Catalog.Collect(workspace: Workspace): ({any}, number, number)
     for index = 1, 50 do
         local folderName = string.format("%02d", index)
         local folder = plots:FindFirstChild(folderName)
-        local volume = if folder and folder:IsA("Folder")
-            then folder:FindFirstChild("plot_" .. folderName .. "_volume")
-                or folder:FindFirstChild("plot_" .. tostring(index) .. "_volume")
-            else nil
+        local volume = Plot.Volume(folder,workspace)
         if not volume or not volume:IsA("BasePart") then
             missingVolumes += 1
             missingNumbers += 1

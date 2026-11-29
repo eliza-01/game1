@@ -6,7 +6,4 @@ return table.freeze({
     CampfireDurationSeconds = 120,
     CookingSecondsOnFire = 30,
     CookingSecondsOnEmbers = 60,
-    ProgressVisibleRadius = 50,
-    CampfireInteractionRadius = 8,
-    CampfireAimRadius = 4,
 })

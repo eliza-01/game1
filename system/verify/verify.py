@@ -39,6 +39,20 @@ def err(message: str) -> None:
     errors.append(message)
 
 
+# Socket registry must be the exact projection of the saved authoring manifest.
+# Checking this before Rojo starts catches stale generated source on disk.
+import json
+sys.path.insert(0, str(ROOT / 'system/control-center'))
+try:
+    from socket_volume_store import SocketVolumeStore, read_document
+    socket_data = read_document(ROOT / 'assets/manifests/socket-volumes.json')
+    if (ROOT / 'src/shared/world/SocketVolumeRegistry.luau').read_text(encoding='utf-8') != SocketVolumeStore._compiled(socket_data):
+        err('SocketVolumeRegistry does not match socket-volumes.json; restart Control Center to regenerate')
+except (OSError, ValueError, KeyError) as exc:
+    err(f'Socket volume registry verification failed: {exc}')
+finally:
+    sys.path.pop(0)
+
 # M165: project identity is checked before archetype data for stable diagnostics.
 check_project_identity(ROOT, err)
 

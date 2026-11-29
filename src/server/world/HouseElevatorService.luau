@@ -8,7 +8,6 @@ local WorldWarp = require(Shared:WaitForChild("character"):WaitForChild("Charact
 local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 local Orientation = require(Shared:WaitForChild("world"):WaitForChild("HouseSpawnOrientation"))
 local Policy = require(Shared:WaitForChild("world"):WaitForChild("HouseElevatorPolicy"))
-local Floor = require(Shared:WaitForChild("world"):WaitForChild("HouseElevatorFloor"))
 local CameraSync = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CharacterCameraSync"))
 
 local Elevator = {}
@@ -39,9 +38,8 @@ function Elevator.Move(player: Player, sockets: {[string]: Attachment}, name: st
     local character = player.Character
     local root = SpatialRoot.Get(player)
     if not character or not root then return false, "Персонаж не готов" end
-    if Floor.FromSockets(root, sockets) ~= floor then
-        return false, "Это направление лифта недоступно"
-    end
+    -- Source eligibility was already validated against the authored USE/AIM
+    -- in HouseSocketService. This service owns only the actual floor route.
     -- The destination spawn socket owns position and heading on every floor.
     -- The elevator control socket itself is not an orientation frame.
     local targetFrame = Orientation.Upright(if target:IsA("Bone") then target.TransformedWorldCFrame

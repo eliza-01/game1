@@ -39,11 +39,13 @@ function Doors.Toggle(house: Model): (boolean, string)
     -- Keep a stable closed pivot even during repeated actions. The original
     -- pivot is captured once for each placed instance; rotations accumulate
     -- from this reference, not from successive live transforms.
-    local closed = door:GetAttribute("Game1DoorClosedWorldPivot")
-    if typeof(closed) ~= "CFrame" then
-        closed = door:GetPivot()
-        door:SetAttribute("Game1DoorClosedWorldPivot", closed)
+    local reference = door:GetAttribute("Game1DoorClosedLocalPivot")
+    if typeof(reference) ~= "CFrame" then
+        if open then return false, "Closed door reference is unavailable" end
+        reference = house:GetPivot():ToObjectSpace(door:GetPivot())
+        door:SetAttribute("Game1DoorClosedLocalPivot", reference)
     end
+    local closed = house:GetPivot() * reference
     local target = if open then closed else closed * CFrame.Angles(0, ANGLE, 0)
     clearAnimation(door)
     local value = Instance.new("CFrameValue")

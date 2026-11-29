@@ -124,57 +124,6 @@ def normalize_ui_presentation(change, base=None):
             for device in ('desktop', 'mobile')}
 
 
-# M449: one persisted per-socket reach/reticle contract for House and Campfire.
-# Noninteractive authoring/HEAD sockets are deliberately excluded from editing.
-# The defaults mirror existing Luau contracts; save only changes via Options.
-SOCKET_RANGE_DEFAULTS = {
-    'house': {
-        'door_01_handle_outside_socket': {'useRadius': 8},
-        'door_01_handle_inside_socket': {'useRadius': 8},
-        'door_01_padlock_01_outside_socket': {'useRadius': 6},
-        'door_01_padlock_01_inside_socket': {'useRadius': 6},
-        'chest_01_socket': {'useRadius': 8, 'aimRadius': 4},
-        'elevator_01_socket': {'useRadius': 10, 'aimRadius': 5},
-        'elevator_02_socket': {'useRadius': 10, 'aimRadius': 5},
-        'elevator_03_socket': {'useRadius': 10, 'aimRadius': 5},
-        'fireplace_01_socket': {'useRadius': 8, 'aimRadius': 4},
-    },
-    'campfire': {'fire_socket': {'useRadius': 8, 'aimRadius': 4}},
-    'windmill': {'windmill_door_handle_socket': {'useRadius': 8}},
-}
-
-
-def normalize_socket_ranges(change, base=None):
-    """Whitelist only actionable authored sockets. USE and AIM are server limits."""
-    import math
-    if not isinstance(change, dict) or set(change) - set(SOCKET_RANGE_DEFAULTS):
-        raise ValueError('socketRanges: unknown domain')
-    base = base or SOCKET_RANGE_DEFAULTS
-    result = deepcopy(base)
-    for domain, sockets in SOCKET_RANGE_DEFAULTS.items():
-        result.setdefault(domain, {})
-        for name, fields in sockets.items():
-            result[domain].setdefault(name, deepcopy(fields))
-    for domain, sockets in change.items():
-        if not isinstance(sockets, dict) or set(sockets) - set(SOCKET_RANGE_DEFAULTS[domain]):
-            raise ValueError(f'socketRanges.{domain}: unknown socket')
-        for name, fields in sockets.items():
-            template = SOCKET_RANGE_DEFAULTS[domain][name]
-            if not isinstance(fields, dict) or set(fields) - set(template):
-                raise ValueError(f'socketRanges.{domain}.{name}: unknown field')
-            for field, value in fields.items():
-                if type(value) not in (int, float) or not math.isfinite(value):
-                    raise ValueError(f'{name}.{field} must be a finite number')
-                low, high = (2, 30) if field == 'useRadius' else (1, 16)
-                if not low <= value <= high:
-                    raise ValueError(f'{name}.{field} must be {low}..{high} studs')
-                result[domain][name][field] = float(value)
-            row = result[domain][name]
-            if row.get('aimRadius', 0) > row['useRadius']:
-                raise ValueError(f'{name}: AIM must not exceed USE')
-    return result
-
-
 # M452: per-asset mechanical rotations. Rendering uses one source of truth
 # published into GameOptionsRegistry, not a client-side hard-coded period.
 ROTATION_DEFAULTS = {
@@ -406,7 +355,6 @@ DEFAULT_PAYLOAD = {
     "healthUi": deepcopy(HEALTH_UI_DEFAULTS),
     "uiPresentation": deepcopy(UI_PROFILE_DEFAULTS),
     "socketRuntime": {"enabled": True},
-    "socketRanges": deepcopy(SOCKET_RANGE_DEFAULTS),
     "rotations": deepcopy(ROTATION_DEFAULTS),
     "flora": deepcopy(FLORA_DEFAULTS),
     "characterCreation": deepcopy(CREATION_DEFAULTS),
@@ -465,7 +413,6 @@ class OptionsStore:
         normalize_health_ui(payload.get('healthUi', HEALTH_UI_DEFAULTS))
         normalize_ui_presentation(payload.get('uiPresentation', UI_PROFILE_DEFAULTS))
         normalize_socket_runtime(payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))
-        normalize_socket_ranges(payload.get('socketRanges', SOCKET_RANGE_DEFAULTS))
         normalize_rotations(payload.get('rotations', ROTATION_DEFAULTS))
         validate_residents(self.root, normalize_flora(payload.get('flora', FLORA_DEFAULTS)))
         normalize_character_creation(payload.get('characterCreation', CREATION_DEFAULTS))
@@ -500,7 +447,6 @@ class OptionsStore:
             "\thealthUi = " + lua_literal(normalize_health_ui(payload.get('healthUi', HEALTH_UI_DEFAULTS))) + ",",
             "\tuiPresentation = " + lua_literal(normalize_ui_presentation(payload.get('uiPresentation', UI_PROFILE_DEFAULTS))) + ",",
             "\tsocketRuntime = " + lua_literal(normalize_socket_runtime(payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))) + ",",
-            "\tsocketRanges = " + lua_literal(normalize_socket_ranges(payload.get('socketRanges', SOCKET_RANGE_DEFAULTS))) + ",",
             "\trotations = " + lua_literal(normalize_rotations(payload.get('rotations', ROTATION_DEFAULTS))) + ",",
             "\tflora = " + lua_literal(normalize_flora(payload.get('flora', FLORA_DEFAULTS))) + ",",
             "\tcharacterCreation = " + lua_literal(normalize_character_creation(payload.get('characterCreation', CREATION_DEFAULTS))) + ",",
@@ -540,29 +486,11 @@ class OptionsStore:
                 if key not in payload[group]:
                     payload[group][key] = value
                     changed = True
-        # One-time M449 migration: honor an already-authored campfire USE/AIM
-        # profile from Mechanics, then make Options the only runtime authority.
-        if 'socketRanges' not in payload:
-            initial = deepcopy(SOCKET_RANGE_DEFAULTS)
-            legacy_path = self.root / 'config/mechanics/fireplace.json'
-            if legacy_path.is_file():
-                try:
-                    legacy = json.loads(legacy_path.read_text(encoding='utf-8'))
-                    if not isinstance(legacy, dict):
-                        raise ValueError('expected an object')
-                    if 'CampfireInteractionRadius' in legacy and 'CampfireAimRadius' in legacy:
-                        imported = {'campfire': {'fire_socket': {
-                            'useRadius': legacy['CampfireInteractionRadius'],
-                            'aimRadius': legacy['CampfireAimRadius'],
-                        }}}
-                        initial = normalize_socket_ranges(imported, initial)
-                except (OSError, ValueError, TypeError) as error:
-                    # An unrelated, damaged Mechanics file must not prevent
-                    # Options and the rest of Control Center from starting.
-                    print(f'[options] M449 campfire range migration skipped: {error}')
-            payload['socketRanges'] = normalize_socket_ranges(initial)
+        # M661: no spherical geometry is read or migrated.
+        if 'socketRanges' in payload:
+            del payload['socketRanges']
             changed = True
-        for field in ('healthUi', 'npcOverhead', 'monsterAi', 'mnpcDemand', 'staticWorldLod', 'debugUi', 'worldStreaming', 'playerJump', 'uiPresentation', 'socketRuntime', 'socketRanges', 'rotations', 'flora', 'characterCreation'):
+        for field in ('healthUi', 'npcOverhead', 'monsterAi', 'mnpcDemand', 'staticWorldLod', 'debugUi', 'worldStreaming', 'playerJump', 'uiPresentation', 'socketRuntime', 'rotations', 'flora', 'characterCreation'):
             if field not in payload:
                 payload[field] = deepcopy(DEFAULT_PAYLOAD[field])
                 changed = True
@@ -614,10 +542,6 @@ class OptionsStore:
         normalized_socket_runtime = normalize_socket_runtime(payload['socketRuntime'])
         if normalized_socket_runtime != payload['socketRuntime']:
             payload['socketRuntime'] = normalized_socket_runtime
-            changed = True
-        normalized_ranges = normalize_socket_ranges({}, payload['socketRanges'])
-        if normalized_ranges != payload['socketRanges']:
-            payload['socketRanges'] = normalized_ranges
             changed = True
         if changed:
             payload["schemaVersion"] = 1
@@ -708,8 +632,7 @@ class OptionsStore:
         if 'socketRuntime' in request:
             payload['socketRuntime'] = normalize_socket_runtime(request['socketRuntime'], payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))
         if 'socketRanges' in request:
-            payload['socketRanges'] = normalize_socket_ranges(request['socketRanges'],
-                payload.get('socketRanges', SOCKET_RANGE_DEFAULTS))
+            raise ValueError('Socket radii retired; author Activation, USE and AIM in Studio')
         if 'uiPresentation' in request:
             payload['uiPresentation'] = normalize_ui_presentation(request['uiPresentation'],
                 payload.get('uiPresentation', UI_PROFILE_DEFAULTS))

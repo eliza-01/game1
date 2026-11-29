@@ -21,21 +21,18 @@ class M600(unittest.TestCase):
         for state in states:
             self.assertEqual(ET.parse(ROOT / f'assets/ui/house-interaction/{state}.svg').getroot().tag, '{http://www.w3.org/2000/svg}svg')
             self.assertEqual((ROOT / f'assets/ui/house-interaction/{state}.png').read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
-    def test_range_gated_door_mesh_and_activation(self):
+    def test_volume_gated_door_and_activation(self):
         hud = read('src/client/world/HouseSocketPromptController.luau')
-        self.assertLess(hud.index('if distance > maxDistance then continue end'), hud.index('doors[door] = true'))
-        self.assertIn('table.find(availableActions(socket, selected), matching)', hud)
-        ray = read('src/client/world/DoorInteractionRaycast.luau')
-        self.assertLess(ray.index('if next(doors) == nil'), ray.index('Workspace:Raycast('))
-        self.assertEqual(ray.count('Workspace:Raycast('),1)
-        self.assertIn('for _, part in changed do part.CanQuery = false end', ray)
-        self.assertIn('DoorRaycast.Bind(proxy, part)', read('src/client/world/HouseVisualAdapter.luau'))
+        self.assertLess(hud.index('Registry.Use(entry,root.Position)'),hud.index('Registry.Aim(entry,ray.Origin,ray.Direction)'))
+        self.assertIn('selected.Parent ~= socket',hud)
+        self.assertFalse((ROOT/'src/client/world/DoorInteractionRaycast.luau').exists())
+        self.assertNotIn('DoorRaycast',read('src/client/world/HouseVisualAdapter.luau'))
     def test_authority_and_icons(self):
         server = read('src/server/world/HouseSocketService.luau')
         for state in ['LockClosed', 'LockOpen', 'DoorOpen', 'DoorClosed']:
             self.assertIn(f'"{state}"', server)
-        self.assertIn('if definition.role == "door" and key == "E" then return end', server)
-        self.assertIn('if definition.role == "door" and key == "E" then allowedDistance = radiusFor(player, name) end', server)
+        self.assertIn('if Padlock.IsAttached(house, hasPadlock) then return end', server)
+        self.assertIn('Volumes.Allows(house,name,pos,origin,direction)', server)
         self.assertIn('cooldown[player] = now', server)
     def test_npc_format_only(self):
         hud = read('src/client/combat/HealthBarView.luau')

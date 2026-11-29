@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'system/control-center'))
-from options_store import OptionsStore, normalize_socket_ranges, normalize_rotations
+from options_store import OptionsStore, normalize_rotations
 from migrations.m452_buildings_keep_two import KEEP, RETIRE, migrate
 from mechanics.catalog import snapshot, permitted_source
 
@@ -26,38 +26,21 @@ class WindmillOptionsM452(unittest.TestCase):
             with self.subTest(update=update), self.assertRaises(ValueError):
                 normalize_rotations(update)
 
-    def test_socket_range_upgrade_preserves_house_and_campfire(self):
-        old = normalize_socket_ranges({'house': {'chest_01_socket': {'useRadius': 10}}})
-        del old['windmill']
-        new = normalize_socket_ranges({}, old)
-        self.assertEqual(new['windmill']['windmill_door_handle_socket'], {'useRadius': 8})
-        self.assertEqual(new['house']['chest_01_socket']['useRadius'], 10)
-        self.assertEqual(new['campfire'], old['campfire'])
-        self.assertEqual(normalize_socket_ranges({'windmill': {'windmill_door_handle_socket': {'useRadius': 11}}})
-                         ['windmill']['windmill_door_handle_socket']['useRadius'], 11)
-        for payload in ({'windmill': {'windmill_door_socket': {'useRadius': 8}}},
-                        {'windmill': {'windmill_door_handle_socket': {'aimRadius': 4}}}):
-            with self.assertRaises(ValueError): normalize_socket_ranges(payload)
-
     def test_options_persist_regenerate_and_upgrade(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             store = OptionsStore(root)
             old = store.snapshot()
-            old['socketRanges'].pop('windmill')
+            old['socketRanges'] = {'windmill': {'windmill_door_handle_socket': {'useRadius': 12}}}
             old.pop('rotations')
             store.manifest_path.write_text(json.dumps(old), encoding='utf-8')
             store = OptionsStore(root)
-            self.assertEqual(store.snapshot()['socketRanges']['windmill']['windmill_door_handle_socket'],
-                             {'useRadius': 8})
-            saved = store.update({'rotations': {'windmill_02': {'secondsPerRevolution': 4.5}},
-                                  'socketRanges': {'windmill': {'windmill_door_handle_socket': {'useRadius': 12}}}})
+            self.assertNotIn('socketRanges',store.snapshot())
+            saved = store.update({'rotations': {'windmill_02': {'secondsPerRevolution': 4.5}}})
             self.assertEqual(saved['rotations']['windmill_02']['secondsPerRevolution'], 4.5)
             registry = store.registry_path.read_text(encoding='utf-8')
-            self.assertIn('windmill_door_handle_socket', registry)
+            self.assertNotIn('socketRanges',registry)
             self.assertIn('secondsPerRevolution = 4.5', registry)
-            self.assertIn('useRadius = 12', registry)
-            self.assertEqual(OptionsStore(root).snapshot()['socketRanges']['house'], saved['socketRanges']['house'])
 
     def test_mechanics_catalog_has_real_source_paths(self):
         domains = {row['id']: row for row in snapshot()['domains']}

@@ -1,5 +1,10 @@
 # M442 · House Fireplace / Location Campfire — общий контракт
 
+**M663 · Plot Activation Ownership (offline; native NOT_RUN).** Plot Volume принадлежит конкретному участку, не типу дома: `group="$plot"` ссылается на существующий `Workspace.Plots/NN/plot_NN_volume`. Для дома принадлежность определяется каноническим `Plots/NN/Houses/<model>`, для Location Asset — явным предком Plot. Существующий Part задаёт мировые CFrame/Size без масштаба дома. Один Plot group на участок, локальные House/Custom группы остаются на корне/кости ассета. USE/AIM, визуал и механики M662 не меняются. AM/RS различают existing Plot и Local; нет nearest/fallback или копирования Plot geometry. Если ранее был создан локальный Plot, явно переназначить сокеты и удалить ненужную группу, автоматических догадок нет. Native Edit/Play/DEV и авторская настройка открыты. См. `docs/workflows/M661_M662_SOCKET_VOLUMES_SPEC_RU.md` §9.
+
+
+**Сверка 29.11.2026:** этот документ описывает реализованный контракт до M660. Целевая переработка сокетов M661/M662 согласована, но не реализована: `docs/workflows/M661_M662_SOCKET_VOLUMES_SPEC_RU.md`. Старые радиусы/наведение действуют до миграции, механические состояния и технические опоры сохраняются.
+
 **Текущий источник истины:** `src/server/world/HouseFireplaceService.luau` (состояние и таймеры), `src/server/world/LocationCampfireService.luau` (размещённые костры), `src/server/world/HouseSocketService.luau` (дома), `src/shared/world/FireplaceMechanicsConfig.luau` (эффекты, события и настройки), `src/client/world/HouseFireplaceController.luau` (данные HUD), `src/client/world/InformativeWindowDock.luau` (общая оболочка информативных окон).
 
 ## 1 · Авторские сокеты

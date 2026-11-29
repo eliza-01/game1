@@ -21,9 +21,6 @@ FIELD_LIMITS = {
     'CampfireDurationSeconds': (5, 7200),
     'CookingSecondsOnFire': (1, 3600),
     'CookingSecondsOnEmbers': (1, 3600),
-    'ProgressVisibleRadius': (8, 200),
-    'CampfireInteractionRadius': (2, 20),
-    'CampfireAimRadius': (1, 10),
 }
 LOCK = RLock()
 
@@ -39,8 +36,6 @@ def validate(data: dict) -> dict[str, int]:
         if not math.isfinite(value) or int(value) != value or not minimum <= value <= maximum:
             raise ValueError(f'{field} must be an integer between {minimum} and {maximum}')
         result[field] = int(value)
-    if result['CampfireAimRadius'] > result['CampfireInteractionRadius']:
-        raise ValueError('CampfireAimRadius cannot exceed interaction radius')
     return result
 
 

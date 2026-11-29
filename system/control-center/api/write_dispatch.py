@@ -13,6 +13,11 @@ def _requires_asset_audit(path):
 
 
 def dispatch_post(path, body, deps):
+    if path == "/api/socket-volumes":
+        try:
+            return 200, deps["socket_volumes"].save(body())
+        except (ValueError, TypeError, KeyError, OSError) as error:
+            return 400, {"error": str(error)}
     audit = deps.get('asset_replacement_audit')
     requires_audit = audit is not None and _requires_asset_audit(path)
     if requires_audit:

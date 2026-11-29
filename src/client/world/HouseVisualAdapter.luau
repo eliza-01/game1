@@ -5,7 +5,6 @@ local InsertService = game:GetService("InsertService")
 local Workspace = game:GetService("Workspace")
 local Appearance = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
     :WaitForChild("world"):WaitForChild("RuntimeVisualAppearance"))
-local DoorRaycast = require(script.Parent:WaitForChild("DoorInteractionRaycast"))
 local Job = require(script.Parent:WaitForChild("LodAssemblyJob"))
 local Requests = require(script.Parent:WaitForChild("HouseMeshRequests"))
 local Paths = require(script.Parent:WaitForChild("LodPathBindings"))
@@ -96,7 +95,6 @@ local function customAppearance(visual, part, proxy)
 end
 
 function Adapter:_unbind(visual)
-    if visual.boundProxy and visual.part then DoorRaycast.Unbind(visual.boundProxy, visual.part) end
     visual.boundProxy = nil
 end
 
@@ -119,7 +117,6 @@ function Adapter:_refresh(visual)
     if part.CFrame ~= proxy.CFrame then part.CFrame = proxy.CFrame end
     if part.Parent ~= self.folder then part.Parent = self.folder end
     if visual.boundProxy ~= proxy then
-        DoorRaycast.Bind(proxy, part)
         visual.boundProxy = proxy
     end
 end
@@ -249,7 +246,6 @@ function Adapter:Commit(transition, job, work)
     visual.actualPrototype = if part then transition.prototype else nil
     visual.actualPrototypeGeneration = if part and transition.metadata then transition.metadata.generation else nil
     if part and visual.spec.moving then
-        DoorRaycast.Bind(proxy, part)
         visual.boundProxy = proxy
     end
     if part then self.bindings:Watch(visual) end

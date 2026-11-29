@@ -6,7 +6,7 @@
 <link rel="icon" href="data:,">
 <title>Characters</title>
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
-<link rel="stylesheet" href="asset-manager.css?v=657">
+<link rel="stylesheet" href="asset-manager.css?v=664">
 <link rel="stylesheet" href="m337-options.css?v=658">
 <link rel="stylesheet" href="database-history.css?v=570">
 <link rel="stylesheet" href="atlas-library.css?v=435">
@@ -53,6 +53,7 @@
 <button id="nav-real-estate" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🏠</span><span class="asset-section-label"><b>real estate</b><small>houses · any mesh rigs · textures</small></span></button>
 <button id="nav-mechanics" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⚙️</span><span class="asset-section-label"><b>mechanics</b><small>tech cards · sockets · scripts</small></span></button>
 <button id="nav-timelines" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">📈</span><span class="asset-section-label"><b>timelines</b><small>attack animation events</small></span></button>
+<button id="nav-sockets" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🎯</span><span class="asset-section-label"><b>Sockets</b><small>activation · interaction volumes</small></span></button>
 <button id="nav-options" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🎛️</span><span class="asset-section-label"><b>options</b><small>common runtime settings</small></span></button>
 <button id="nav-test" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🧪</span><span class="asset-section-label"><b>test</b><small>gameplay · arena · equipment</small></span></button>
 <button id="nav-kanban" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">📋</span><span class="asset-section-label"><b>development kanban</b><small>tasks · contracts · evidence</small></span></button>
@@ -455,11 +456,31 @@
 <p class="muted">Player buff icons · runtime HUD preview</p>
 <div id="buff-icon-preview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px"></div>
 </section></div>
+<div id="sockets-view" hidden>
+<div class="panel hero"><div><span class="eyebrow">world interaction</span><h2>Sockets</h2><p>Настройка геометрии в Roblox Studio · Game1 Bridge · Sockets (Edit Mode).</p></div></div>
+<div class="actions"><button id="socket-nav-settings" type="button">Settings</button><button id="socket-nav-real_estate" type="button">Real Estate</button><button id="socket-nav-location_assets" type="button">Location Assets</button><button id="socket-refresh" type="button">Refresh</button></div>
+<div id="socket-settings-panel" class="panel character-card"><div id="option-sockets-global-warning" class="game1-option-warning" role="status" hidden><strong>⚠ World sockets OFF · сохранено</strong><p>Все мировые взаимодействия выключены в следующем запуске / опубликованном DEV. Верни ON в Sockets перед релизом.</p></div><span id="option-sockets-runtime-state" class="game1-option-state" role="status">Загрузка…</span>  <section class="game1-option-risk" aria-labelledby="option-sockets-runtime-title">
+    <div class="game1-risk-heading"><span class="game1-risk-label">!DEBUG · DEV A/B</span><h4 id="option-sockets-runtime-title">Switch OFF / ON All Sockets</h4></div>
+    <p>Глобальное отключение системы мировых сокетов на сервере и клиенте.</p>
+    <fieldset class="game1-option-segments"><legend>World sockets runtime</legend>
+      <label><input id="option-sockets-runtime-on" name="socket-runtime" type="radio" value="on" disabled><span><strong>ON</strong><small>Normal gameplay</small></span></label>
+      <label><input id="option-sockets-runtime-off" name="socket-runtime" type="radio" value="off" disabled><span><strong>OFF</strong><small>Performance test</small></span></label>
+    </fieldset>
+    <div id="option-sockets-runtime-impact" class="game1-option-warning" data-state="on"><strong>⚠ OFF меняет игру для всех игроков</strong><p>Нет взаимодействий, дверей, лифтов, замков, костров и создаваемых системой эффектов. Не использовать в публичном релизе. LOD, оружие и персонажи не отключаются.</p></div>
+    <div class="actions"><button id="option-sockets-runtime-save" class="primary" type="button" disabled>Save socket runtime</button><span id="option-sockets-runtime-draft" role="status"></span></div>
+    <small class="hint">Save → Rojo Sync → новый Play / новая публикация DEV. Текущий сервер не переключается. Для compiled Runtime нужен новый Build.</small>
+  </section></div>
+<div id="socket-assets-panel" class="panel character-card" hidden>
+<label>Registered asset<select id="socket-asset-select"></select></label>
+<div id="socket-asset-status" class="muted" role="status"></div>
+<div id="socket-asset-records"></div>
+</div>
+</div>
 <div id="options-view" hidden>
 <div class="panel hero">
 <div><span class="eyebrow">common runtime settings · shared gameplay</span><h2>options</h2><p>project-wide settings that are not owned by one character, monster, weapon or animation clip.</p></div>
 </div>
-<div id="option-sockets-global-warning" class="game1-option-warning" role="status" hidden><strong>⚠ World sockets OFF · сохранено</strong><p>Все мировые взаимодействия выключены в следующем запуске / опубликованном DEV. Верни ON в Sockets перед релизом.</p></div>
+
 <details class="game1-option-section" data-option-section="combat"><summary><span class="game1-section-icon" aria-hidden="true">⚔️</span><span><strong>Combat & AI</strong><small>Состояния, атаки, возврат</small></span></summary>
 <div class="panel character-card">
 <div class="section-title"><div><span>combat</span><h3>combat state</h3></div><button id="refresh-options" type="button">refresh</button></div>
@@ -638,24 +659,6 @@
   </div>
   <small class="hint">В resident list разрешены только опубликованные Location Asset с одним MeshPart (до 8). Загружаются один раз сервером и прогреваются клиентом. Применение — Save → Rojo Sync → Studio Play.</small>
   <div class="actions"><button id="option-flora-save" class="primary" type="button">Save Flora</button></div>
-</div></details>
-<details class="game1-option-section" data-option-section="sockets"><summary><span class="game1-section-icon" aria-hidden="true">🎯</span><span><strong>Sockets · USE / AIM</strong><span id="option-sockets-runtime-state" class="game1-option-state" role="status" data-state="unknown">Загрузка…</span><small>House, Campfire &amp; Windmill · интерактивные зоны</small></span></summary>
-<div class="panel character-card game1-socket-range-options">
-  <div class="section-title"><div><span>authoritative socket reach · studs</span><h3>House, Campfire &amp; Windmill</h3></div></div>
-  <section class="game1-option-risk" aria-labelledby="option-sockets-runtime-title">
-    <div class="game1-risk-heading"><span class="game1-risk-label">!DEBUG · DEV A/B</span><h4 id="option-sockets-runtime-title">Switch OFF / ON All Sockets</h4></div>
-    <p>Глобальное отключение системы мировых сокетов на сервере и клиенте.</p>
-    <fieldset class="game1-option-segments"><legend>World sockets runtime</legend>
-      <label><input id="option-sockets-runtime-on" name="socket-runtime" type="radio" value="on" disabled><span><strong>ON</strong><small>Normal gameplay</small></span></label>
-      <label><input id="option-sockets-runtime-off" name="socket-runtime" type="radio" value="off" disabled><span><strong>OFF</strong><small>Performance test</small></span></label>
-    </fieldset>
-    <div id="option-sockets-runtime-impact" class="game1-option-warning" data-state="on"><strong>⚠ OFF меняет игру для всех игроков</strong><p>Нет взаимодействий, дверей, лифтов, замков, костров и создаваемых системой эффектов. Не использовать в публичном релизе. LOD, оружие и персонажи не отключаются.</p></div>
-    <div class="actions"><button id="option-sockets-runtime-save" class="primary" type="button" disabled>Save socket runtime</button><span id="option-sockets-runtime-draft" role="status"></span></div>
-    <small class="hint">Save → Rojo Sync → новый Play / новая публикация DEV. Текущий сервер не переключается. Для compiled Runtime нужен новый Build.</small>
-  </section>
-  <small class="hint">USE — дистанция персонажа до сокета; AIM — радиус сферы наведения центральным прицелом. «—» означает, что AIM не используется. Точки HEAD / spawn / дым не интерактивны и не имеют редактируемых зон. Studio HS Debug меняет зоны временно; Save здесь сохраняет значения для опубликованной игры после Rojo Sync и нового Play.</small>
-  <div id="option-sockets-fields" class="game1-socket-range-fields" aria-label="Socket interaction radius settings"></div>
-  <div class="actions"><button id="option-sockets-save" class="primary" type="button">Save Socket Ranges</button></div>
 </div></details>
 <details class="game1-option-section" data-option-section="languages" id="game1-language-options">
   <summary><span class="game1-section-icon" aria-hidden="true">🌐</span><span><strong>Languages</strong><small>Игровой интерфейс · каталог · переводы всех языков</small></span></summary>
@@ -1298,7 +1301,7 @@
 <div id="app-busy-overlay" class="app-busy-overlay" hidden><div class="app-busy-card"><div class="app-busy-spinner" aria-hidden="true"></div><div id="app-busy-text">Processing…</div></div></div>
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
-<script src="character-assets.js?v=555"></script>
+<script src="character-assets.js?v=661"></script>
 <script src="interface-icons.js?v=560"></script>
 <script src="asset-section-order.js?v=1"></script>
 <script src="character-animation-ui.js?v=474"></script>
@@ -1343,7 +1346,8 @@
 <script src="skill-editor.js?v=557"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=435"></script>
-<script src="options.js?v=660"></script>
+<script src="options.js?v=661"></script>
+<script src="socket-volumes.js?v=664"></script>
 <script src="character-creation-options.js?v=505"></script>
 <script src="languages-options.js?v=455"></script>
 <script src="weapon-atlas-picker.js?v=309"></script>

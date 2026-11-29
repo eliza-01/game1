@@ -21,42 +21,42 @@ ITEMS = [
              {'title': 'Подключение', 'lines': [
                  'Дом определяется по Game1RealEstateSlug; в Studio разрешён авторский HouseRig с реальными известными сокетами. Шаблонные модели в Runtime не обслуживаются.',
                  'HouseSocketService один раз индексирует распознанные Bone/Attachment по точным именам HouseSocketContract. При изменении структуры выполняет адресное обновление, без покадрового обхода Workspace.',
-                 'Для интерактивных сокетов сервер создаёт ProximityPrompt и принимает HouseSocketInteract. Клиент передаёт сокет и E/F, а сервер заново проверяет принадлежность дому, разрешённое действие, дистанцию и cooldown 0.45 с.',
-                 'M659: общий SocketSpatialRegistry индексирует реальные сокеты по событиям; E/F используют одну запись. Клиент проверяет только локальные группы и точные USE/AIM, без глобального периодического обхода.',
+                 'Для интерактивных сокетов сервер создаёт ProximityPrompt и принимает HouseSocketInteract. Клиент передаёт сокет и E/F, а сервер заново проверяет принадлежность дому, разрешённое действие, Activation/USE/AIM и cooldown 0.45 с.',
+                 'M663: общий SocketSpatialRegistry индексирует XZ bounds Activation OBB по событиям; existing Plot индексируется один раз на участок, все его подписанные сокеты используют общую группу; E/F используют одну запись. Клиент проверяет только локальные группы и точные USE/AIM, без глобального периодического обхода.',
                  'На мобильном клиенте выбранный вариант вызывается касанием; отдельной клиентской логики исполнения действий нет.',
              ]},
              {'title': 'Стабильность', 'lines': [
                  'Выгрузка или удаление модели очищает созданные prompts, эффекты и соединения.',
                  'Неизвестные имена, дубликаты и отсутствующие необходимые сокеты не подменяются вымышленными координатами. Отсутствующие имена записываются в Game1RuntimeMissingSockets.',
-                 'Studio Debug HS теперь включает House + Campfire sockets. Для fireplace_01_socket доступны раздельные USE 8 и AIM 4 studs; для костра — fire_socket (USE/AIM), cooking_pot_01_socket (только маркер HEAD). Диагностика M658: Options → Sockets → !DEBUG Switch OFF / ON All Sockets (default ON); OFF отключает запуск всей системы мировых взаимодействий и её runtime-эффекты до следующего запуска. Studio-радиусы временные; постоянные USE/AIM-радиусы настраиваются в Options → Sockets, сохраняются в GameOptionsRegistry и применяются после Rojo Sync и нового Play.',
+                 'HS показывает Activation/USE/AIM и Active/Sleeping. Sockets → Settings содержит общий OFF/ON. Геометрия регистрируется в Studio Edit Mode; незарегистрированные взаимодействия отключены.',
              ]},
-         ], ['socket-contract', 'socket-service', 'socket-discovery', 'socket-prompt', 'socket-aim', 'socket-occlusion', 'socket-authoring-doc', 'socket-spatial-registry', 'spatial-envelope-grid', 'socket-lod-architecture-spec']),
+         ], ['socket-contract', 'socket-service', 'socket-discovery', 'socket-prompt', 'socket-volume-geometry', 'socket-volume-bindings', 'socket-volume-authoring', 'socket-volume-store', 'socket-authoring-doc', 'socket-spatial-registry', 'spatial-envelope-grid', 'socket-lod-architecture-spec']),
     card('door', 'Дверь · ручки и шарнир', 'Взаимодействие',
-         'E открывает/закрывает; сторона ручки не меняет серверную механику двери.',
+         'Единственная регистрация Door: E открыть/закрыть/снять замок, F навесить; общие Activation/USE/AIM проёма.',
          ['door_01_hinge_socket', 'door_01_handle_inside_socket', 'door_01_handle_outside_socket'], [
              {'title': 'Последовательность', 'lines': [
                  'Обе ручки принадлежат DoorAssembly, привязанной к авторскому hinge; для реального поворота DoorAssembly должен иметь Game1DoorPivotMode = rigid_model.',
                  'Сервер запрещает повторный запуск во время движения, сохраняет закрытый pivot и поворачивает дверь на 90° за 0.42 с через TweenService и Model:PivotTo.',
                  'При ОТКРЫВАНИИ все BasePart внутри DoorAssembly временно становятся CanCollide=false, чтобы полотно не толкало персонажа. После завершения анимации или cleanup возвращаются индивидуальные исходные значения CanCollide; визуальные части, изначально неколлизионные, остаются такими.',
                  'При ЗАКРЫВАНИИ CanCollide не выключается: полотно остаётся коллизионным и во время движения. Коллизии прочих частей дома не затрагиваются.',
-                 'Состояние полотна показано SVG-иконкой открытой/закрытой двери без текста. При установленном замке открыть нельзя.',
+                 'Состояние полотна показано SVG-иконкой открытой/закрытой двери без текста. При установленном замке E сначала снимает замок через тот же проём. Во время движения E/F недоступны.',
              ]},
              {'title': 'Защита', 'lines': [
-                 'E доступно после Raycast по мешу двери внутри USE-радиуса ручки (Options). В Runtime используются клиентские меши, а не невидимые proxy. Сервер проверяет сокет, дистанцию и действие; камера остаётся клиентской.',
+                 'E доступно при попадании root в Activation и USE и пересечении AIM проёма; сервер повторяет геометрию и проверки состояния.',
                  'Движение двери, коллизии дома и socket-регистр — отдельные ответственности.',
              ]},
-         ], ['socket-contract', 'socket-service', 'door-service', 'door-mesh-aim', 'house-state-icons', 'socket-authoring-doc']),
-    card('padlock', 'Навесной замок', 'Взаимодействие',
-         'E снять замок, F на закрытой двери навесить его при наличии ключа.',
+         ], ['socket-contract', 'socket-service', 'door-service', 'door-actions', 'padlock-service', 'padlock-visuals', 'socket-volume-frames', 'house-state-icons', 'socket-authoring-doc']),
+    card('padlock', 'Дверь · навесной замок', 'Состояние двери',
+         'Состояние Door, без отдельной регистрации или объёмов. E снять замок, F навесить на закрытую дверь при наличии ключа.',
          ['door_01_padlock_01_inside_socket', 'door_01_padlock_01_outside_socket'], [
              {'title': 'Состояние', 'lines': [
-                 'При наличии хотя бы одного padlock-сокета начальное состояние Game1PadlockAttached=true. Обе стороны управляют одним состоянием дома.',
+                 'Только зарегистрированная Door с реальной опорой замка получает состояние Game1PadlockAttached; прежнее начальное состояние закрытой двери true. Кости замков — только визуальные опоры. Обе стороны управляют одним состоянием дома через тот же проём.',
                  'Закрытый замок отображается жёлтой иконкой с серой дужкой. После снятия при закрытой двери отображается открытый замок (F). Навесить замок на открытую или движущуюся дверь нельзя.',
                  'Серверная проверка ключа сейчас заглушка: вне Studio она пропускает игрока, в Studio используется Game1HouseTestKeyOwned; это ещё не инвентарь MMORPG.',
                  'M605: при двух доступных действиях замок расположен над дверью; touch-кнопки используют фон Wallet.',
                  'Опубликованный padlock_02 устанавливается на оба доступных сокета за padlock_01_hole_socket; оба замка снимаются одновременно, без коллизий.',
              ]},
-         ], ['socket-contract', 'socket-service', 'padlock-service', 'padlock-visuals', 'house-state-icons', 'fireplace-mount']),
+         ], ['socket-contract', 'socket-service', 'door-actions', 'padlock-service', 'padlock-visuals', 'house-state-icons', 'fireplace-mount']),
     card('elevator', 'Лифт · переходы между этажами', 'Взаимодействие',
          'E/F выбирают доступный этаж; координаты назначения берутся только из spawn-сокета.',
          ['elevator_01_socket', 'elevator_02_socket', 'elevator_03_socket'], [
@@ -67,7 +67,7 @@ ITEMS = [
                  'После успешного перехода CharacterCameraSync отправляет направление только владельцу персонажа; наклон и zoom камеры сохраняются.',
              ]},
              {'title': 'Проверки', 'lines': [
-                 'Радиус взаимодействия — 10 studs, область наведения — 5 studs, серверный cooldown — 0.45 с.',
+                 'Для каждого этажа зарегистрированные Activation/USE/AIM; серверный cooldown — 0.45 с.',
                  'Если нет нужного этажа, кнопка действия не предлагается; клиент не может создать новое направление через RemoteEvent.',
              ]},
          ], ['socket-contract', 'socket-service', 'elevator-service', 'elevator-policy', 'spawn-orientation', 'camera-sync', 'teleport-camera-doc']),
@@ -85,7 +85,7 @@ ITEMS = [
          ['chest_01_socket'], [
              {'title': 'Текущее поведение', 'lines': [
                  'Сервер создаёт временную геометрию, привязанную WeldConstraint к MeshPart, и предлагает E «Открыть сундук».',
-                 'После проверки расстояния (8 studs) и cooldown игрок видит «Сундук пока недоступен». Никаких предметов не выдаётся и состояния инвентаря нет.',
+                 'После проверки зарегистрированных объёмов и cooldown игрок видит «Сундук пока недоступен». Никаких предметов не выдаётся и состояния инвентаря нет.',
              ]},
          ], ['socket-contract', 'socket-service', 'socket-effects']),
     card('chimney', 'Дымоход · дым', 'Эффект',
@@ -107,7 +107,7 @@ ITEMS = [
                  'Если котёл пустой, F убирает его. Во время готовки убрать котёл нельзя; при готовом блюде E заменяется на «Забрать блюдо».',
              ]},
              {'title': 'UI и индикация', 'lines': [
-                 'Информативное окно огня/готовки появляется при наведении центрального прицела на AIM-сферу и нахождении игрока в USE-радиусе, без преграды на луче. Настраиваемые 50 studs — дополнительный потолок видимости, не замена USE. Общий контейнер InformativeWindowDock: шеврон вниз сворачивает, нейтральная «Инфо» разворачивает; при отворачивании панель скрывается без сброса сворачивания, а выход за радиус сбрасывает это состояние. Серверные таймеры не меняются.',
+                 'Окно огня/готовки использует общие Activation, USE, AIM объёмы. Сворачивание InformativeWindowDock и серверные таймеры сохранены.',
                  'Визуальные модели загружаются из Location Registry с индивидуальными Material / Color / Atlas. Как спавн персонажа, монтаж использует HouseSpawnOrientation.Upright (Bone Tail → Head, мировой +Y), но с clearance=0. Точка grip у авторского rig_carrier или единственного MeshPart совмещается с HEAD fireplace_01_socket через BoneModelMount.Place. При ошибке загрузки расход не происходит.',
                  'Встроенный cooking_pot_socket принадлежит модели cooking_pot_01, а не реестру сокетов House. Пар запускается только когда котёл стоит на активном источнике тепла. Эмиттер всегда работает вверх по мировому +Y.',
                  'M659: HUD использует тот же локальный реестр, что E/F. При выходе за USE состояние сворачивания сбрасывается; удалённые огни не перебираются.',
@@ -190,6 +190,27 @@ OPEN_ISSUES_M447 = {
         'Нужно проверить Runtime Build, replacement/LOD и сохранность pivot/сокетов после перепубликации; до этого не считать authoring SQLite игровой persistence.',
     ],
 }
+
+# Current OBB authoring/runtime; native acceptance tracked separately.
+SOCKET_VOLUME_PLAN = {
+    'socket-registry': ['M661: единый AM Sockets → Settings / Real Estate / Location Assets; RS Edit → стандартные Parts Move/Rotate/Scale → Register через Bridge. Activation OBB, SpatialEnvelopeGrid query ячейки, сон групп без игроков.', 'M664: RS список областей и сокетов → Install/Edit одного сокета → Register; AM компактный список статусов и раскрываемая диагностика.', 'M661: USE/AIM OBB на костях; математическое наведение, без сфер, occlusion и mesh raycast. Server recheck Activation/USE/AIM и механических прав.'],
+    'door': ['M663: Activation = existing Plot по явному участку размещения, не локальная геометрия дома. M662: одна интеракция на проём, USE по обе стороны, тонкий AIM на основании петли. Закрытый pivot хранится относительно корня дома; полотно не определяет aim.', 'M664: единственная каноническая hinge-кость определяется через уникальный inside handle и его родителя внутри rigid DoorAssembly; копии hinge на независимых движущихся мешах не являются отдельными интеракциями.'],
+    'padlock': ['M666: замок — состояние единственной Door, отдельный Install Padlock удалён. Activation/USE/AIM принадлежат Door. HouseDoorActions формирует E/F для сервера и HUD; mount bones сохранены.'],
+    'elevator': ['M662: USE/AIM отдельно на этаж, House Activation; старое определение этажа по высоте удалено. Destination spawn и E/F сохраняются.'],
+    'floor-spawn': ['Не интерактивный сокет; сохраняется как опора назначения, без USE/AIM.'],
+    'chest': ['House Activation, USE/AIM на кости перемещаемого сундука; существующая заглушка без инвентаря сохраняется.'],
+    'chimney': ['Не входит в интерактивную активацию. Дым связан с fuel state и виден независимо от присутствия игроков в House Volume; глобальный OFF M658 сохраняется.'],
+    'fireplace': ['House Activation для камина, собственная для campfire; один реестр для USE/AIM, E/F и HUD. При sleep топливо, готовка, пар и дым продолжают жить по прежним правилам.'],
+    'houseplant': ['M663: existing Plot Activation принадлежит участку, не дому. Для будущих интерактивных растений; не добавлять игровую механику посадки/сбора в рамках M661/M662.'],
+    'plot-pivot': ['M663: `$plot` — ссылка на существующий Plot Part. Принадлежность дома определяется каноническим Plots/NN/Houses; CFrame/Size не зависят от дома. House/Custom — локальные OBB. Отсутствие/неоднозначность Plot отключает его интеракции, без fallback. Это не права владения.'],
+}
+
+for _item in ITEMS:
+    _item['sections'].append({'title': 'M661–M663 · OBB authoring/runtime; native NOT_RUN',
+                              'lines': SOCKET_VOLUME_PLAN[_item['id']]})
+    _item['sources'].append('socket-volume-plan')
+    if _item['id'] in ('socket-registry','door','plot-pivot','houseplant'):
+        _item['sources'].extend(['plot-volume-contract','plot-activation-groups'])
 
 for _item in ITEMS:
     _item['sections'].append({

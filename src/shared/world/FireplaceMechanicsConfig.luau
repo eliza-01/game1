@@ -5,12 +5,9 @@ local Tuning = require(script.Parent:WaitForChild("FireplaceMechanicsTuning"))
 local Config = {
     FuelDurationSeconds = Tuning.FuelDurationSeconds,
     CampfireDurationSeconds = Tuning.CampfireDurationSeconds,
-    CampfireInteractionRadius = Tuning.CampfireInteractionRadius,
-    CampfireAimRadius = Tuning.CampfireAimRadius,
     EmbersDurationSeconds = Tuning.EmbersDurationSeconds,
     CookingSecondsOnFire = Tuning.CookingSecondsOnFire,
     CookingSecondsOnEmbers = Tuning.CookingSecondsOnEmbers,
-    ProgressVisibleRadius = Tuning.ProgressVisibleRadius,
     ResourceSpend = table.freeze({
         Wood = table.freeze({icon = "wood", amount = 5, label = "Дерево"}),
         Carrot = table.freeze({icon = "carrot", amount = 1, label = "Морковка"}),

@@ -5,6 +5,8 @@ from services.shared_asset_retirement import SharedAssetRetirement
 
 def route(parsed, sources, info):
     path = parsed.path
+    if path == "/api/socket-volumes":
+        return 200, sources["socket_volumes"].overview()
     if path == '/api/lod-manager/mnpc' or path.startswith('/api/lod-manager/mnpc/'):
         try:
             owner = sources['mnpc_lod']

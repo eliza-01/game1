@@ -7,10 +7,10 @@ local Padlock = {}
 Padlock.TestKeyAttribute = "Game1HouseTestKeyOwned"
 local ATTRIBUTE = "Game1PadlockAttached"
 
-function Padlock.Ensure(house: Model, hasSocket: boolean)
+function Padlock.Ensure(house: Model, hasSocket: boolean, doorOpen: boolean)
     if not hasSocket then return end
     if typeof(house:GetAttribute(ATTRIBUTE)) ~= "boolean" then
-        house:SetAttribute(ATTRIBUTE, true)
+        house:SetAttribute(ATTRIBUTE, not doorOpen)
     end
 end
 

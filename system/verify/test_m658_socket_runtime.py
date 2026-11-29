@@ -14,11 +14,11 @@ class WorldSocketRuntime(unittest.TestCase):
             store=OptionsStore(Path(temp)); self.assertEqual(store.snapshot()['socketRuntime'],{'enabled':True})
             for value in (False,True):
                 saved=store.update({'socketRuntime':{'enabled':value}})
-                self.assertEqual(saved['socketRanges'],data['socketRanges'])
+                self.assertNotIn('socketRanges',saved)
                 self.assertEqual(saved['debugUi'],data['debugUi'])
                 self.assertEqual(OptionsStore(Path(temp)).snapshot()['socketRuntime'],{'enabled':value})
                 self.assertIn('socketRuntime = table.freeze({\n\t\tenabled = '+str(value).lower(),store.registry_path.read_text())
-                store.update({'socketRanges':{'house':{'chest_01_socket':{'useRadius':9}}}})
+                with self.assertRaises(ValueError): store.update({'socketRanges':{'house':{'chest_01_socket':{'useRadius':9}}}})
                 self.assertEqual(store.snapshot()['socketRuntime'],{'enabled':value})
                 data=store.snapshot()
     def test_strict_validation(self):
@@ -37,7 +37,7 @@ class WorldSocketRuntime(unittest.TestCase):
         wind=read('src/client/world/WindmillVisualController.luau')
         self.assertIn('if socketsEnabled then Door.Bind(model) else nil',wind)
         self.assertIn('Rotor.Update(rotor, now, settings.secondsPerRevolution)',wind)
-        self.assertIn('if socketsEnabled then visuals[proxy] = mesh end',read('src/client/world/DoorInteractionRaycast.luau'))
+        self.assertFalse((ROOT/'src/client/world/DoorInteractionRaycast.luau').exists())
         self.assertIn('if socketsEnabled then\n        local HouseSocketDebugController',read('src/client/dev/TestLoadoutController.luau'))
         self.assertIn('worldSocketsEnabled=Options.WorldSocketsEnabled()',read('src/client/dev/PerformanceSnapshot.luau'))
         self.assertIn('World sockets: %s',read('src/client/dev/LodDebugController.luau'))
@@ -46,5 +46,5 @@ class WorldSocketRuntime(unittest.TestCase):
         for item in ('option-sockets-runtime-on','option-sockets-runtime-off','option-sockets-runtime-save','option-sockets-runtime-state','option-sockets-global-warning'):
             self.assertEqual(html.count('id="'+item+'"'),1);self.assertIn(item,js)
         self.assertIn('name="socket-runtime"',html); self.assertIn('if(warning&&!confirm(',js)
-        self.assertIn('game1OptionsSave({socketRanges:change}',js)
+        self.assertNotIn('game1OptionsSave({socketRanges:change}',js)
         self.assertIn('game1OptionsSave({socketRuntime:',js)

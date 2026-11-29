@@ -8,12 +8,12 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0036.md",
-  "specSha256": "d0f9aad06a53c3cd7cc378d006dc1097972c152bfb2787c7d20c9d8f55643145",
+  "specSha256": "930d875d7ced5d19a0cfb95c70e134aa945c8cbfc27a0f5a39401408d172c363",
   "dependsOn": [
     "KBN-0035"
   ],
-  "revision": 5,
-  "updatedAt": "2026-11-28T18:44:50+00:00",
+  "revision": 9,
+  "updatedAt": "2026-11-29T03:30:00+00:00",
   "tasks": [
     {
       "id": "KBN-0036-T01",
@@ -44,6 +44,16 @@
       "id": "KBN-0036-T06",
       "title": "M660: native stationary/movement/warp/proxy/queue acceptance + Q1/Q10 LD/MicroProfiler",
       "done": false
+    },
+    {
+      "id": "KBN-0036-T07",
+      "title": "M661/M662: exact XZ bounds + 3D containment and offline oracle; native lifecycle open",
+      "done": false
+    },
+    {
+      "id": "KBN-0036-T08",
+      "title": "M663 · общий Plot group (offline code); проверить one index entry, streaming/reparent/cleanup в Studio и DEV",
+      "done": false
     }
   ],
   "acceptance": [
@@ -51,7 +61,7 @@
       "id": "KBN-0036-A01",
       "title": "Нет пропущенных кандидатов относительно эталонного полного обхода; нет дублей и устаревших записей",
       "status": "NOT_RUN",
-      "evidence": "M614: 300 сравнений broadphase с полным перебором (Lua mock), lifecycle/teleport/large bounds. Native Studio/DEV и полная эквивалентность NOT_RUN. M616: 1200 Lua XZ target-equivalence queries; batch/warp/respawn/ties; Studio/DEV NOT_RUN."
+      "evidence": "M614: 300 сравнений broadphase с полным перебором (Lua mock), lifecycle/teleport/large bounds. Native Studio/DEV и полная эквивалентность NOT_RUN. M616: 1200 Lua XZ target-equivalence queries; batch/warp/respawn/ties; Studio/DEV NOT_RUN. M663: actual PlotVolumeContract and PlotActivationGroups on Instance doubles, two owners per group, move/rebind/duplicate/cleanup, native NOT_RUN."
     },
     {
       "id": "KBN-0036-A02",

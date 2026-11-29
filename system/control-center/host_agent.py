@@ -136,6 +136,8 @@ place_registry = LocationPlaceRegistry(location_assets, PlaceRevisionStore(ROOT)
 location_instance_manager = LocationInstanceManager(location_assets, run_location_instance_bridge)
 lod_manager = LocationLodManager(location_assets, place_registry)
 real_estate = RealEstateStore(ROOT, location_assets=location_assets)
+from socket_volume_store import SocketVolumeStore
+socket_volumes = SocketVolumeStore(ROOT, {"real_estate": real_estate, "location_assets": location_assets})
 house_collision_authoring = LocationCollisionAuthoring(real_estate, run_location_collision_bridge, domain='house')
 npc_atlas_sources = NpcAtlasSources(npcs, monsters, weapons, location_assets, real_estate)
 real_estate_placements = RealEstatePlacementStore(ROOT, real_estate)
@@ -210,6 +212,7 @@ READ_SOURCES = MappingProxyType({
     "options": options_store, "timelines": timelines, "locations": locations,
     "publication_config": publication_config,
     "kanban": kanban_store,
+    "socket_volumes": socket_volumes,
 })
 
 
@@ -219,6 +222,7 @@ READ_SOURCES = MappingProxyType({
 WRITE_SOURCES = MappingProxyType({
     "animation_speed_scaling": animation_speed_scaling,
     "kanban": kanban_store,
+    "socket_volumes": socket_volumes,
     "animations": animations,
     "character_identity": character_identity,
     "character_components": character_components,

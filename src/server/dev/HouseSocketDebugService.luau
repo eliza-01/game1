@@ -45,30 +45,14 @@ function Debug.Start()
         local result = campfire.GetDebugStatus(player)
         return {ok = true, sockets = result.sockets, total = result.total, bound = result.bound}
     end
-    remote(folder, "SetTestCampfireSocketRadius").OnServerInvoke = function(player, name, radius)
-        if not PublishedDebugAccess.ServerAllowed(player) then return {ok=false, error="Developer debug access denied"} end
-        local campfire = campfireService()
-        return if campfire then campfire.SetDebugRadius(player, name, radius)
-            else {ok = false, error = "Campfire debug service unavailable"}
-    end
-    remote(folder, "SetTestCampfireSocketHoverRadius").OnServerInvoke = function(player, name, radius)
-        if not PublishedDebugAccess.ServerAllowed(player) then return {ok=false, error="Developer debug access denied"} end
-        local campfire = campfireService()
-        return if campfire then campfire.SetDebugHoverRadius(player, name, radius)
-            else {ok = false, error = "Campfire debug service unavailable"}
-    end
+
+
     remote(folder, "SetTestHouseKeyOwned").OnServerInvoke = function(player, owned)
         if not PublishedDebugAccess.ServerAllowed(player) then return {ok=false, error="Developer debug access denied"} end
         return Service.SetDebugKey(player, owned)
     end
-    remote(folder, "SetTestHouseSocketRadius").OnServerInvoke = function(player, name, radius)
-        if not PublishedDebugAccess.ServerAllowed(player) then return {ok=false, error="Developer debug access denied"} end
-        return Service.SetDebugRadius(player, name, radius)
-    end
-    remote(folder, "SetTestHouseSocketHoverRadius").OnServerInvoke = function(player, name, radius)
-        if not PublishedDebugAccess.ServerAllowed(player) then return {ok=false, error="Developer debug access denied"} end
-        return Service.SetDebugHoverRadius(player, name, radius)
-    end
+
+
     remote(folder, "TeleportTestHouseSpawn").OnServerInvoke = function(player, name)
         if not PublishedDebugAccess.ServerAllowed(player) then return {ok=false, error="Developer debug access denied"} end
         return Service.TeleportDebug(player, name)

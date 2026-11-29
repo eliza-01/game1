@@ -19,10 +19,6 @@ local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitF
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local Contract = require(Shared:WaitForChild("world"):WaitForChild("HouseSocketContract"))
 local CampfireContract = require(Shared:WaitForChild("world"):WaitForChild("CampfireSocketContract"))
-local ElevatorFloor = require(Shared:WaitForChild("world"):WaitForChild("HouseElevatorFloor"))
-local Aim = require(Shared:WaitForChild("world"):WaitForChild("HouseSocketAimPolicy"))
-local Occlusion = require(script.Parent:WaitForChild("HouseSocketAimOcclusion"))
-local DoorRaycast = require(script.Parent:WaitForChild("DoorInteractionRaycast"))
 local Theme = require(script.Parent.Parent:WaitForChild("HudButtonTheme"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudSvgIcons"))
 local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
@@ -37,12 +33,8 @@ local visibleSignature: {[Attachment]: string} = {}
 -- Campfire interaction is a separate Location-domain contract; the House
 -- registry must never treat fire_socket as a House socket.
 local CAMPFIRE_DEFINITION = CampfireContract.Fire
-local Options = require(Shared:WaitForChild("GameOptionsRegistry"))
-local windmillReach = Options.socketRanges and Options.socketRanges.windmill
-    and Options.socketRanges.windmill.windmill_door_handle_socket
 local WINDMILL_DEFINITION = table.freeze({
     name = "windmill_door_handle_socket", role = "windmill_door", interact = true,
-    radius = if windmillReach then windmillReach.useRadius else 8,
 })
 local function definitionFor(prompt: ProximityPrompt): any?
     if prompt:GetAttribute("Game1SocketDomain") == "campfire" then
@@ -56,70 +48,16 @@ local function definitionFor(prompt: ProximityPrompt): any?
     return if typeof(name) == "string" then Contract.Get(name) else nil
 end
 
-local function campfireRadius(): number
-    local override = player:GetAttribute(CampfireContract.RadiusAttribute("fire_socket"))
-    return if typeof(override) == "number" then math.clamp(override, Contract.MinDebugRadius, Contract.MaxDebugRadius)
-        else CAMPFIRE_DEFINITION.radius
-end
-
-local function campfireHoverRadius(): number
-    local override = player:GetAttribute(CampfireContract.HoverRadiusAttribute("fire_socket"))
-    return if typeof(override) == "number" then math.clamp(override, Contract.MinHoverRadius, Contract.MaxHoverRadius)
-        else CAMPFIRE_DEFINITION.hoverRadius
-end
-
-local function radius(name: string): number
-    local definition = Contract.Get(name)
-    if not definition then return 0 end
-    local attr = player:GetAttribute(Contract.RadiusAttribute(name))
-    if typeof(attr) == "number" then
-        return math.clamp(attr, Contract.MinDebugRadius, Contract.MaxDebugRadius)
-    end
-    return definition.radius
-end
-
-local function hoverRadius(name: string): number
-    local definition = Contract.Get(name)
-    if not definition or not definition.hoverRadius then return 0 end
-    local override = player:GetAttribute(Contract.HoverRadiusAttribute(name))
-    return if typeof(override) == "number"
-        then math.clamp(override, Contract.MinHoverRadius, Contract.MaxHoverRadius)
-        else definition.hoverRadius
-end
-
--- AIM sockets (elevator + chest) use the same client reticle path for both
--- character types; native prompts cannot bypass AIM visibility.
-local function isDoorAim(prompt: ProximityPrompt): boolean
-    local definition = definitionFor(prompt)
-    return definition ~= nil and definition.role == "door" and prompt.KeyboardKeyCode == Enum.KeyCode.E
-end
-
-local function clientNativeDistance(name: string): number
-    local definition = Contract.Get(name)
-    if name == WINDMILL_DEFINITION.name then return WINDMILL_DEFINITION.radius end
-    return if definition and definition.hoverRadius then 0 else radius(name)
-end
-
 local function configurePrompt(prompt: ProximityPrompt): any?
     local definition = definitionFor(prompt)
     if not definition then return nil end
-    local name = definition.name
-    prompt.MaxActivationDistance = if isDoorAim(prompt) then 0 else if definition == CAMPFIRE_DEFINITION then 0 else clientNativeDistance(name)
+    prompt.MaxActivationDistance = 0
     return definition
 end
 
 local function removePromptView(_prompt: ProximityPrompt, socket: Attachment)
     local gui = visible[socket]
     if gui then gui:Destroy(); visible[socket] = nil; visibleSignature[socket] = nil end
-end
-
-function Controller.SetRadius(name: string, value: number)
-    Registry.ForEachPrompt(function(prompt)
-        if prompt:GetAttribute("Game1HouseSocketName") == name then
-            local definition = Contract.Get(name)
-            prompt.MaxActivationDistance = if isDoorAim(prompt) then 0 else if definition and definition.hoverRadius then 0 else value
-        end
-    end)
 end
 
 local function rounded(parent: Instance, radiusPixels: number)
@@ -129,16 +67,14 @@ local function rounded(parent: Instance, radiusPixels: number)
 end
 
 -- E and F at the same socket are represented as ONE panel. Both actions
--- remain individual server-authored ProximityPrompts for native activation.
+-- remain individual server-authored action descriptors.
 local function availableActions(socket: Attachment, selected: ProximityPrompt): {ProximityPrompt}
     local actions: {ProximityPrompt} = {}
     local root = SpatialRoot.Get(player)
     if not root then return actions end
     for _, name in {"Game1HouseInteraction", "Game1HouseInteractionAlternate"} do
         local prompt = socket:FindFirstChild(name)
-        if prompt and prompt:IsA("ProximityPrompt") and prompt.Enabled
-            and (not isDoorAim(prompt) or prompt == selected)
-            and ElevatorFloor.AllowsPrompt(prompt, root) then
+        if prompt and prompt:IsA("ProximityPrompt") and prompt.Enabled then
             table.insert(actions, prompt)
         end
     end
@@ -181,13 +117,20 @@ end
 
 -- Both keyboard shortcuts and mobile action buttons use the same server-owned
 -- socket contract. The server checks distance, offered action and cooldown.
+local nearestCustomPrompt
 local function requestAction(prompt: ProximityPrompt)
     if UiInputGuard.IsWorldSuspended() then return end
     if not prompt.Enabled or not prompt:IsDescendantOf(Workspace) then return end
     local root = SpatialRoot.Get(player)
-    if not root or not ElevatorFloor.AllowsPrompt(prompt, root) then return end
+    if not root then return end
     local socket = prompt.Parent
     if not socket or not socket:IsA("Attachment") then return end
+    local selected = nearestCustomPrompt(root)
+    if not selected or selected.Parent ~= socket then return end
+    local camera = Workspace.CurrentCamera
+    if not camera then return end
+    local cursor, viewport = CameraController.CursorPoint(), camera.ViewportSize
+    local ray = camera:ViewportPointToRay(viewport.X * cursor.X, viewport.Y * cursor.Y)
     local key = prompt.KeyboardKeyCode.Name
     if key ~= "E" and key ~= "F" then return end
     local folder = ReplicatedStorage:FindFirstChild("Game1Remotes")
@@ -196,83 +139,32 @@ local function requestAction(prompt: ProximityPrompt)
         else if domain == "windmill" then "WindmillSocketInteract" else "HouseSocketInteract"
     local remote = folder and folder:FindFirstChild(remoteName)
     if remote and remote:IsA("RemoteEvent") then
-        remote:FireServer(socket, key)
+        remote:FireServer(socket, key, ray.Origin, ray.Direction)
     end
 end
 
--- The same reticle ray as headshot aim (viewport center) selects AIM-enabled
--- sockets. Do not raycast the camera/mouse cursor or spawn queryable aim Parts:
--- queryable proxies would interfere with combat rays. After the mathematical
--- ray/sphere contact, a real Workspace raycast rejects occluded targets.
--- Both custom and standard characters use this path for AIM sockets. Others
--- retain the existing proximity behavior on custom characters.
-local function nearestCustomPrompt(root: BasePart, aimedOnly: boolean): ProximityPrompt?
+-- One exact USE/AIM path for both character types. No world occlusion ray.
+nearestCustomPrompt = function(root: BasePart): ProximityPrompt?
     local candidates = Registry.Query(root.Position, "interaction")
-    if #candidates == 0 then return nil end
     local camera = Workspace.CurrentCamera
-    if not camera then return nil end
-    local cursor = CameraController.CursorPoint()
-    local viewport = camera.ViewportSize
+    if not camera or #candidates == 0 then return nil end
+    local cursor, viewport = CameraController.CursorPoint(), camera.ViewportSize
     local ray = camera:ViewportPointToRay(viewport.X * cursor.X, viewport.Y * cursor.Y)
-    local selectedAim: ProximityPrompt? = nil
-    local aimEntry = math.huge
-    local selectedOther: ProximityPrompt? = nil
-    local otherDistance = math.huge
-    local doors: {[Model]: boolean} = {}
-    local doorPrompts: {[Model]: ProximityPrompt} = {}
-    local doorDistances: {[Model]: number} = {}
-    local rayDistance = 0
+    local selected, best = nil, math.huge
     for _, entry in ipairs(candidates) do
-        local socket = entry.socket
-        local frame = Registry.Frame(entry)
-        if not frame then continue end
-        local distance = (frame.Position - root.Position).Magnitude
+        if not Registry.Use(entry,root.Position) then continue end
+        local hit=Registry.Aim(entry,ray.Origin,ray.Direction)
+        if hit == nil then continue end
         for prompt, definition in pairs(entry.prompts) do
-            if not definition.interact then continue end
-            local name = definition.name
-            -- USE always uses the character root, not the camera.
-            local maxDistance = if definition == CAMPFIRE_DEFINITION then campfireRadius()
-                else if definition == WINDMILL_DEFINITION then WINDMILL_DEFINITION.radius else radius(name)
-            if distance > maxDistance then continue end
-            if not prompt.Enabled or prompt.Parent ~= socket or not prompt:IsDescendantOf(Workspace)
-                or not ElevatorFloor.AllowsPrompt(prompt, root) then continue end
-            if definition.role == "door" and prompt.KeyboardKeyCode == Enum.KeyCode.E then
-                local door = DoorRaycast.DoorOf(socket)
-                if door then
-                    doors[door] = true
-                    if not doorDistances[door] or distance < doorDistances[door] then
-                        doorDistances[door] = distance
-                        doorPrompts[door] = prompt
-                    end
-                    rayDistance = math.max(rayDistance, (frame.Position - ray.Origin).Magnitude + maxDistance)
-                end
-            elseif definition.hoverRadius then
-                local aimRadius = if definition == CAMPFIRE_DEFINITION then campfireHoverRadius() else hoverRadius(name)
-                local hit = Aim.RaySphereEntry(ray.Origin, ray.Direction, frame.Position, aimRadius)
-                if hit == nil then continue end
-                if hit < aimEntry - 0.001 or (math.abs(hit - aimEntry) <= 0.001
-                    and prompt.KeyboardKeyCode == Enum.KeyCode.E
-                    and (not selectedAim or selectedAim.KeyboardKeyCode ~= Enum.KeyCode.E)) then
-                    selectedAim, aimEntry = prompt, hit
-                end
-            elseif not aimedOnly then
-                local projected, onScreen = camera:WorldToViewportPoint(frame.Position)
-                if not onScreen or projected.Z <= 0 then continue end
-                if distance < otherDistance - 0.01 or (math.abs(distance - otherDistance) <= 0.01
-                    and prompt.KeyboardKeyCode == Enum.KeyCode.E
-                    and (not selectedOther or selectedOther.KeyboardKeyCode ~= Enum.KeyCode.E)) then
-                    selectedOther, otherDistance = prompt, distance
+            if definition.interact and prompt.Enabled and prompt.Parent==entry.socket then
+                if hit < best or (hit==best and selected and prompt.KeyboardKeyCode==Enum.KeyCode.E
+                    and selected.KeyboardKeyCode~=Enum.KeyCode.E) then
+                    selected,best=prompt,hit
                 end
             end
         end
     end
-    local hitDoor, hitDistance = DoorRaycast.Hit(ray.Origin, ray.Direction, rayDistance, doors, player.Character)
-    if hitDoor and hitDistance <= aimEntry then return doorPrompts[hitDoor] end
-    if selectedAim and Occlusion.IsClear(ray.Origin, ray.Direction, aimEntry, player.Character) then
-        return selectedAim
-    end
-    if hitDoor then return doorPrompts[hitDoor] end
-    return selectedOther
+    return selected
 end
 
 local function makeGui(socket: Attachment, actions: {ProximityPrompt}): LayerCollector
@@ -346,7 +238,7 @@ local function makeGui(socket: Attachment, actions: {ProximityPrompt}): LayerCol
         action.Activated:Connect(function()
             if not prompt.Enabled or not prompt:IsDescendantOf(Workspace) then return end
             local root = SpatialRoot.Get(player)
-            local selected = if root then nearestCustomPrompt(root, false) else nil
+            local selected = if root then nearestCustomPrompt(root) else nil
             if not selected or selected.Parent ~= socket then return end
             if not table.find(availableActions(socket, selected), prompt) then return end
             requestAction(prompt)
@@ -375,8 +267,8 @@ local function updateCustomPrompt()
     local custom = SpatialRoot.IsCustom(player)
     local root = SpatialRoot.Get(player)
     local alive = not custom or (player.Character and player.Character:GetAttribute("LifeState") == "Alive")
-    local nextPrompt = if root and alive and not UiInputGuard.IsWorldSuspended() then nearestCustomPrompt(root, false) else nil
-    if not root or not alive or UiInputGuard.IsWorldSuspended() then Registry.Query(nil, "interaction") end
+    local nextPrompt = if root and alive and not UiInputGuard.IsWorldSuspended() then nearestCustomPrompt(root) else nil
+    if not root or not alive then Registry.Query(nil, "interaction") end
     local anchor = if nextPrompt then nextPrompt.Parent else nil
     local selectedSocket = if anchor and anchor:IsA("Attachment") then anchor :: Attachment else nil
     for socket in pairs(visible) do
@@ -398,11 +290,6 @@ function Controller.Start()
         end
     end)
     Registry.Start(configurePrompt, removePromptView)
-    for _, definition in Contract.Definitions do
-        player:GetAttributeChangedSignal(Contract.RadiusAttribute(definition.name)):Connect(function()
-            Controller.SetRadius(definition.name, radius(definition.name))
-        end)
-    end
     task.spawn(function()
         local remotes = ReplicatedStorage:WaitForChild("Game1Remotes", 15)
         local feedbackRemote = remotes and remotes:WaitForChild("HouseSocketFeedback", 15)
@@ -492,11 +379,11 @@ function Controller.Start()
         local root = SpatialRoot.Get(player)
         if not root then return end
         -- Re-evaluate AIM at key press: a stale 10 Hz badge must not activate
-        -- an interaction after the camera turns away or an obstacle appears.
-        local selected = nearestCustomPrompt(root, not SpatialRoot.IsCustom(player))
+        -- an interaction after the camera turns away.
+        local selected = nearestCustomPrompt(root)
         if not selected or not selected:IsDescendantOf(Workspace) then return end
         local definition = definitionFor(selected)
-        if not definition or (not SpatialRoot.IsCustom(player) and not definition.hoverRadius and not isDoorAim(selected)) then return end
+        if not definition then return end
         local socket = selected.Parent
         if not socket or not socket:IsA("Attachment") then return end
         local matching: ProximityPrompt? = nil
@@ -510,8 +397,7 @@ function Controller.Start()
         if not matching or not table.find(availableActions(socket, selected), matching) then return end
         requestAction(matching)
     end)
-    -- Native keyboard ProximityPrompt.Triggered remains connected on the
-    -- server; the custom dock owns only presentation and direct-click actions.
+    -- Both keyboard and touch use the same validated custom action path.
 
 end
 

@@ -28,9 +28,16 @@ end
 function Grid:Set(value, x, z, radius)
     assert(math.abs(x) < math.huge and math.abs(z) < math.huge
         and radius >= 0 and radius < math.huge, "invalid spatial envelope")
+    return self:SetBounds(value,x-radius,z-radius,x+radius,z+radius)
+end
+
+function Grid:SetBounds(value, minX, minZ, maxX, maxZ)
+    assert(math.abs(minX)<math.huge and math.abs(minZ)<math.huge
+        and math.abs(maxX)<math.huge and math.abs(maxZ)<math.huge
+        and minX<=maxX and minZ<=maxZ,"invalid spatial bounds")
     local size = self.size
-    local x0, x1 = math.floor((x-radius)/size), math.floor((x+radius)/size)
-    local z0, z1 = math.floor((z-radius)/size), math.floor((z+radius)/size)
+    local x0, x1 = math.floor(minX/size), math.floor(maxX/size)
+    local z0, z1 = math.floor(minZ/size), math.floor(maxZ/size)
     local old = self.entries[value]
     if old and old.x0 == x0 and old.x1 == x1 and old.z0 == z0 and old.z1 == z1 then return false end
     self:Remove(value)

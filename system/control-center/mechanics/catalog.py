@@ -19,6 +19,11 @@ DOMAINS = (
 # actor-specific scripts belong to a distinct item's sources list, never an
 # arbitrary file path supplied by the browser.
 SOURCES = {
+    'plot-volume-contract': ('src/shared/world/PlotVolumeContract.luau', 'Plot · canonical ownership and authored volume'),
+    'plot-activation-groups': ('src/client/world/PlotActivationGroups.luau', 'Plot · shared group lifecycle'),
+    'socket-volume-store': ('system/control-center/socket_volume_store.py', 'Sockets · canonical storage and coverage'),
+    'socket-volume-authoring': ('system/studio-plugin/modules/StudioSocketVolumeAuthoring.luau', 'Sockets · Studio Edit authoring'),
+    'socket-volume-plan': ('docs/workflows/M661_M662_SOCKET_VOLUMES_SPEC_RU.md', 'M661–M663 · OBB implementation / native acceptance'),
     'character-hitbox-components': ('docs/workflows/M653_CHARACTER_HITBOX_COMPONENTS_RU.md', 'Character · M653 component hitboxes'),
     'hitbox-cache-compatibility': ('docs/workflows/M652_HITBOX_CACHE_COMPATIBILITY_RU.md', 'Hitbox · M652 совместимость кэша'),
     'hitbox-asset-authoring': ('docs/workflows/M651_HITBOX_ASSET_PIPELINE_RU.md', 'Hitbox · MNPC authoring и coverage'),
@@ -85,7 +90,7 @@ SOURCES = {
     'npc-equipment': ('src/server/npc/NpcEquipmentService.luau', 'NPC · экипировка'),
     'npc-animation-registry': ('src/shared/npc/NpcAnimationRegistry.luau', 'NPC · клипы'),
     'npc-display-name': ('src/client/combat/NpcDisplayNameFormatter.luau', 'NPC · форматирование имени'),
-    'door-mesh-aim': ('src/client/world/DoorInteractionRaycast.luau', 'House · наведение на меш двери'),
+    'socket-volume-frames': ('src/shared/world/SocketVolumeFrames.luau', 'House · стабильный frame проёма'),
     'house-state-icons': ('src/client/HudSvgIcons.luau', 'House · SVG-иконки состояний'),
     'overhead-policy': ('src/client/combat/OverheadVisibilityPolicy.luau', 'MNPC · правила видимости'),
     'overhead-pool': ('src/client/combat/OverheadViewPool.luau', 'MNPC · общий пул GUI'),
@@ -185,9 +190,10 @@ SOURCES = {
     'spatial-envelope-grid': ('src/shared/world/SpatialEnvelopeGrid.luau', 'Общий пространственный broadphase'),
     'socket-lod-architecture-spec': ('docs/workflows/M659_M660_SPATIAL_RUNTIME_SPEC_RU.md', 'Архитектура M659/M660'),
     'socket-prompt': ('src/client/world/HouseSocketPromptController.luau', 'Клиентский UI'),
-    'socket-aim': ('src/shared/world/HouseSocketAimPolicy.luau', 'Наведение'),
-    'socket-occlusion': ('src/client/world/HouseSocketAimOcclusion.luau', 'Проверка видимости'),
+    'socket-volume-geometry': ('src/shared/world/SocketVolumeGeometry.luau', 'Наведение'),
+    'socket-volume-bindings': ('src/shared/world/SocketVolumeBindings.luau', 'Авторитетные OBB bindings'),
     'door-service': ('src/server/world/HouseDoorService.luau', 'Дверь'),
+    'door-actions': ('src/server/world/HouseDoorActions.luau', 'Дверь · единая политика состояний E/F'),
     'padlock-service': ('src/server/world/HousePadlockService.luau', 'Замок'),
     'padlock-visuals': ('src/server/world/HousePadlockVisuals.luau', 'Замок · две стороны'),
     'elevator-service': ('src/server/world/HouseElevatorService.luau', 'Лифт'),

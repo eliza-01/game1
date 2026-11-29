@@ -74,8 +74,9 @@ class PlaytestWeaponMobilePlotsM290(unittest.TestCase):
 
     def test_plot_marker_visibility_scoped_to_authoring_volume_or_numbers(self):
         hide = read('src/server/world/PlotMarkerVisibilityService.luau')
-        self.assertIn('plotIndex(part.Parent)', hide)
-        self.assertIn('plot_%02d_volume', hide)
+        self.assertIn('Plot.IsVolume(current,Workspace)', hide)
+        self.assertIn('instance.Anchored = true', hide)
+        self.assertIn('plot_%02d_volume', read('src/shared/world/PlotVolumeContract.luau'))
         self.assertIn('Numbers_1-50', hide)
         self.assertIn('instance.CanCollide = false', hide)
         self.assertIn('instance.Transparency = 1', hide)

@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "271b71bcf29eb7242bb35fccca0e878211c2c3c656d29d8491c0bc395d2be2d6",
+  "specSha256": "d893f9b0e71e252a793fa7c5812368b3d07b4be4e083de96cf02be22f899baf3",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 40,
-  "updatedAt": "2026-11-28T18:44:50+00:00",
+  "revision": 47,
+  "updatedAt": "2026-11-29T02:02:38+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",
@@ -33,7 +33,7 @@
     },
     {
       "id": "KBN-0037-T04",
-      "title": "Перепроектировать взаимодействия сокетов/дверей с учётом этажей; затем уточнить индекс и raycast (отложено владельцем)",
+      "title": "M661–M663: взаимодействия Activation/USE/AIM OBB, Plot ownership; общий результат T11/T12/T13",
       "done": false
     },
     {
@@ -65,6 +65,31 @@
       "id": "KBN-0037-T10",
       "title": "M660: native stationary/movement/warp/proxy/queue acceptance + Q1/Q10 LD/MicroProfiler",
       "done": false
+    },
+    {
+      "id": "KBN-0037-T11",
+      "title": "M661 · OBB cutover — CODE_COMPLETE (offline); native A04 open",
+      "done": true
+    },
+    {
+      "id": "KBN-0037-T12",
+      "title": "M662 · editor completion and coverage — offline code; real asset authoring / native acceptance open",
+      "done": false
+    },
+    {
+      "id": "KBN-0037-T13",
+      "title": "M663 · Plot Activation Ownership — offline code complete; проверить existing Plot, две копии, перенос, streaming, HS / DEV",
+      "done": false
+    },
+    {
+      "id": "KBN-0037-T14",
+      "title": "M664 · проверить упрощённый RS/AM workflow и canonical hinge на house_level5_01 в Edit/Play",
+      "done": false
+    },
+    {
+      "id": "KBN-0037-T15",
+      "title": "M666 · проверить единственную Door registration: снять/навесить замок, открыть/закрыть с обеих сторон, ключ, движение; Studio Play / PC / Mobile",
+      "done": false
     }
   ],
   "acceptance": [
@@ -88,9 +113,9 @@
     },
     {
       "id": "KBN-0037-A04",
-      "title": "После перепроектирования сокетов корректный выбор этажа/двери/замка и серверная валидация; PC/Mobile; точные критерии нового контракта уточнить",
+      "title": "M661–M663: Activation/USE/AIM, корректные этажи и проёмы, PC/Mobile, server validation, миграция и отсутствие legacy",
       "status": "NOT_RUN",
-      "evidence": "Отложено владельцем: текущие сферичные зоны пересекают этажи; сначала новое ТЗ системы взаимодействий."
+      "evidence": "M661 cutover: новый реестр пуст, обязательный Studio authoring, сферы/occlusion удалены; native NOT_RUN. M662 coverage и приёмка открыты. M662: root/anchor/rebind, precise XZ OBB bounds, local closed door reference, removed floor-height geometry, source inventory coverage. Geometry oracle 1600 rotated OBB / 6400 interior samples. Registry remains unauthored in dump; native NOT_RUN. M663: exact existing Plot Part, explicit ownership, shared group lifecycle, server validation and persistence roundtrip tested with doubles; actual Plot height, two instances, stream and DEV native NOT_RUN. M664: жалоба владельца на перегруженный интерфейс и ошибка hinge; staged authoring, compact AM rows, canonical anchor oracle, native NOT_RUN. M665: owner reports door-only registration, first Play all actions, next Play none. Confirmed default unregistered padlock blocked Door. Fix registered-only lock, late identity subscription, revision and HS diagnostics; native NOT_RUN. M666: по уточнению владельца только Door регистрируется; lock mounts noninteractive, общая server E/F policy и USE/AIM, авторская геометрия сохранена. Offline regression; native NOT_RUN."
     },
     {
       "id": "KBN-0037-A05",

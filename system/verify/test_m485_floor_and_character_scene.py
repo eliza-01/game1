@@ -20,18 +20,17 @@ class FloorAndCharacterSceneM485(unittest.TestCase):
             self.skipTest('Luau CLI unavailable; run standalone test on a Luau installation')
         subprocess.run([cli, 'system/verify/house_elevator_floor_m485.luau'], cwd=ROOT, check=True, timeout=20)
 
-    def test_floor_refs_and_both_validation_paths(self):
-        floor = source('src/shared/world/HouseElevatorFloor.luau')
+    def test_volume_only_source_and_route_authority(self):
+        self.assertFalse((ROOT/'src/shared/world/HouseElevatorFloor.luau').exists())
         registry = source('src/server/world/HouseSocketService.luau')
         server = source('src/server/world/HouseElevatorService.luau')
         client = source('src/client/world/HouseSocketPromptController.luau')
-        self.assertIn('reference.Value = socket', floor)
-        self.assertIn('count ~= folder:GetAttribute("FloorCount")', floor)
-        self.assertEqual(floor.count('Policy.CurrentFloor(root.Position.Y, heights, root.Size.Y * 0.5)'), 2)
-        self.assertIn('ElevatorFloor.BindPrompt(prompt, entry.sockets)', registry)
-        self.assertLess(server.index('Floor.FromSockets(root, sockets) ~= floor'), server.index('character:PivotTo(targetFrame)'))
-        self.assertEqual(client.count('ElevatorFloor.AllowsPrompt(prompt, root)'), 3)
-        self.assertIn('ElevatorFloor.FromPrompt(prompt, root)', source('src/client/dev/HouseSocketDebugController.luau'))
+        self.assertLess(registry.index('Volumes.Allows(house,name,pos,origin,direction)'),registry.index('Elevator.Move(player'))
+        self.assertIn('Policy.Resolve(floor, key, presentFloors(sockets))',server)
+        self.assertIn('Policy.DestinationSocket(floor, option.destination)',server)
+        self.assertIn('Registry.Use(entry,root.Position)',client)
+        self.assertIn('Registry.Aim(entry,ray.Origin,ray.Direction)',client)
+        self.assertNotIn('AllowsPrompt',client)
 
     def test_selection_camera_and_preview_share_server_declared_scene(self):
         scene = source('src/shared/character/CharacterSelectionScene.luau')

@@ -25,20 +25,16 @@ class HouseSocketM159(unittest.TestCase):
         self.assertIn('target:IsA("Bone"), Policy.SpawnClearance)', mover)
         self.assertIn('root.AssemblyAngularVelocity = Vector3.zero', mover)
 
-    def test_both_handles_offer_e_open_and_f_lock_only_when_closed(self):
+    def test_one_door_offers_current_state_actions(self):
         server = src('src/server/world/HouseSocketService.luau')
-        self.assertIn('for _, name in {"door_01_handle_inside_socket", "door_01_handle_outside_socket"}', server)
-        self.assertIn('primary.Enabled = not locked', server)
-        self.assertIn('alternate.Enabled = canAttach', server)
-        self.assertIn('Padlock.CanAttach(house, hasPadlock, open, moving)', server)
-        self.assertIn('createPrompt(socket, definition, "F", "Навесить замок · ключ")', server)
-        self.assertIn('if definition.role == "door" and Contract.HasPadlock(entry.sockets) then', server)
-        self.assertIn('if definition.role == "door" and key == "F" then', server)
-        self.assertIn('Padlock.Toggle(house, player, true, open, Door.IsMoving(house))', server)
-        self.assertIn('Padlock.IsAttached(house, hasPadlock) then return end', server)
-        self.assertIn('radiusFor(player, name) + (if definition.hoverRadius then 0 else 2)', server)
+        self.assertIn('DoorActions.Resolve(', server)
+        self.assertIn('doorAction = if key == "E" then primary else alternate', server)
+        self.assertIn('if not doorAction then return end', server)
+        self.assertIn('prompt.Enabled = action ~= nil', server)
+        self.assertIn('Padlock.Toggle(house, player, hasDoorLock(house, entry), open, Door.IsMoving(house))', server)
+        self.assertIn('Volumes.Allows(house,name,pos,origin,direction)', server)
         self.assertIn('cooldown[player]', server)
-        self.assertIn('prompt.Enabled = locked', server)
+        self.assertNotIn('definition.role == "padlock"', server)
 
     def test_f_not_offered_while_door_moves_and_reenabled_on_completion(self):
         door = src('src/server/world/HouseDoorService.luau')

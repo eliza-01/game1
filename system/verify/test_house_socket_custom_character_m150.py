@@ -24,10 +24,10 @@ class HouseSocketCustomCharacterM150(unittest.TestCase):
         self.assertIn('local SpatialRoot = require(', body)
         self.assertIn('local root = SpatialRoot.Get(player)', body)
         self.assertIn('local pos = rootPosition(player)', body)
-        self.assertIn('radiusFor(player, name) + (if definition.hoverRadius then 0 else 2)', body)
-        self.assertIn('character:PivotTo(targetFrame)', body)
-        self.assertIn('root.AssemblyLinearVelocity = Vector3.zero', body)
-        self.assertIn('root.AssemblyAngularVelocity = Vector3.zero', body)
+        self.assertIn('Volumes.Allows(house,name,pos,origin,direction)', body)
+        self.assertIn('character:PivotTo(targetFrame)', text('src/server/world/HouseElevatorService.luau'))
+        self.assertIn('root.AssemblyLinearVelocity = Vector3.zero', text('src/server/world/HouseElevatorService.luau'))
+        self.assertIn('root.AssemblyAngularVelocity = Vector3.zero', text('src/server/world/HouseElevatorService.luau'))
         self.assertNotIn('not humanoid or humanoid.Health', body)
 
     def test_custom_f_remote_still_has_server_authority(self):
@@ -36,21 +36,21 @@ class HouseSocketCustomCharacterM150(unittest.TestCase):
         self.assertIn('interactionRemote.OnServerEvent:Connect', server)
         self.assertIn('typeof(socket) ~= "Instance"', server)
         self.assertIn('entry.sockets[socket.Name] ~= socket', server)
-        self.assertIn('handleInteraction(house, socket.Name, player, key)', server)
+        self.assertIn('handleInteraction(house, socket.Name, player, key, origin, direction)', server)
         self.assertIn('cooldown[player]', server)
-        self.assertIn('nearestCustomPrompt(root, false)', client)
-        self.assertIn('remote:FireServer(socket, key)', client)
+        self.assertIn('nearestCustomPrompt(root)', client)
+        self.assertIn('remote:FireServer(socket, key, ray.Origin, ray.Direction)', client)
         self.assertNotIn('remote:FireServer(frame.Position)', client)
         self.assertIn('UserInputService.InputBegan:Connect', client)
 
-    def test_prompt_selection_scans_cache_only_and_has_radius(self):
+    def test_prompt_selection_scans_active_groups_and_obb(self):
         client = text("src/client/world/HouseSocketPromptController.luau")
-        method = client.split('local function nearestCustomPrompt', 1)[1].split('local function updateCustomPrompt', 1)[0]
+        method = client.split('nearestCustomPrompt = function', 1)[1].split('local function makeGui', 1)[0]
         self.assertIn('Registry.Query(root.Position, "interaction")', method)
         self.assertIn('for prompt, definition in pairs(entry.prompts) do', method)
         self.assertNotIn('for prompt in prompts do', method)
-        self.assertIn('distance > maxDistance', method)
-        self.assertIn('camera:WorldToViewportPoint', method)
+        self.assertIn('Registry.Use(entry,root.Position)', method)
+        self.assertIn('Registry.Aim(entry,ray.Origin,ray.Direction)', method)
         self.assertNotIn('Workspace:GetDescendants()', method)
         self.assertIn('elapsed < 0.1', client)
 

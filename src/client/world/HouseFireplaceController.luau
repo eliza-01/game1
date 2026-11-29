@@ -13,9 +13,7 @@ local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("Chara
 local Config = require(Shared:WaitForChild("world"):WaitForChild("FireplaceMechanicsConfig"))
 local HouseContract = require(Shared:WaitForChild("world"):WaitForChild("HouseSocketContract"))
 local CampfireContract = require(Shared:WaitForChild("world"):WaitForChild("CampfireSocketContract"))
-local Aim = require(Shared:WaitForChild("world"):WaitForChild("HouseSocketAimPolicy"))
 local CameraController = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CameraController"))
-local Occlusion = require(script.Parent:WaitForChild("HouseSocketAimOcclusion"))
 local UiSettings = require(script.Parent:WaitForChild("UiPresentationSettings"))
 local InfoDock = require(script.Parent:WaitForChild("InformativeWindowDock"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
@@ -79,31 +77,6 @@ local function registered(socket: Attachment): boolean
     -- Unmanaged authoring Bones/Attachments must not create empty status HUDs.
     -- A recognized server source writes this attribute on registration.
     return typeof(socket:GetAttribute("Game1FireplaceFuelState")) == "string"
-end
-
-local function useAndHover(socket: Attachment): (number, number)
-    if socket.Name == "fire_socket" then
-        local use = player:GetAttribute(CampfireContract.RadiusAttribute("fire_socket"))
-        local hover = player:GetAttribute(CampfireContract.HoverRadiusAttribute("fire_socket"))
-        local useRadius = if typeof(use) == "number"
-            then math.clamp(use, HouseContract.MinDebugRadius, HouseContract.MaxDebugRadius)
-            else CampfireContract.Fire.radius
-        local aimRadius = if typeof(hover) == "number"
-            then math.clamp(hover, HouseContract.MinHoverRadius, HouseContract.MaxHoverRadius)
-            else CampfireContract.Fire.hoverRadius
-        return useRadius, aimRadius
-    end
-    local definition = HouseContract.Get(socket.Name)
-    if not definition then return 0, 0 end
-    local use = player:GetAttribute(HouseContract.RadiusAttribute(socket.Name))
-    local hover = player:GetAttribute(HouseContract.HoverRadiusAttribute(socket.Name))
-    local useRadius = if typeof(use) == "number"
-        then math.clamp(use, HouseContract.MinDebugRadius, HouseContract.MaxDebugRadius)
-        else definition.radius
-    local aimRadius = if typeof(hover) == "number"
-        then math.clamp(hover, HouseContract.MinHoverRadius, HouseContract.MaxHoverRadius)
-        else (definition.hoverRadius or 0)
-    return useRadius, aimRadius
 end
 
 local function setBar(entry: Frame, ratio: number, caption: string, color: Color3)
@@ -189,11 +162,6 @@ function Controller.Start()
         local root = SpatialRoot.Get(player)
         local closest: Attachment? = nil
         local firstHit = math.huge
-        -- Information is displayed by the same center-reticle AIM sphere as
-        -- interaction, AND while the player is inside USE reach. The wider
-        -- ProgressVisibleRadius is an additional visibility ceiling, not a
-        -- replacement for interaction range. A disabled action (e.g. while
-        -- cooking) does not hide the read-only information.
         local candidates = Registry.Query(root and root.Position, "fireplace")
         local camera = Workspace.CurrentCamera
         local ray: Ray? = nil
@@ -205,23 +173,10 @@ function Controller.Start()
         local current: {[Attachment]: boolean} = {}
         for _, record in ipairs(candidates) do
             local socket = record.socket
-            local frame = Registry.Frame(record)
-            if not root or not frame then continue end
-            local useRadius, hoverRadius = useAndHover(socket)
-            local visibleRadius = tonumber(socket:GetAttribute("Game1FireplaceVisibleRadius")) or Config.ProgressVisibleRadius
-            local distance = (frame.Position - root.Position).Magnitude
-            if distance > math.min(visibleRadius, useRadius) then
-                continue
-            elseif registered(socket) then
-                current[socket] = true
-                if ray and hoverRadius > 0 then
-                    local entry = Aim.RaySphereEntry(ray.Origin, ray.Direction, frame.Position, hoverRadius)
-                    if entry and entry < firstHit then
-                        firstHit = entry
-                        closest = socket
-                    end
-                end
-            end
+            if not root or not Registry.Use(record,root.Position) or not registered(socket) then continue end
+            current[socket] = true
+            local hit = ray and Registry.Aim(record,ray.Origin,ray.Direction)
+            if hit and hit < firstHit then firstHit,closest=hit,socket end
         end
         -- Only previously local sources can have collapsed UI state. Clear
         -- their state on range exit or stream-out without scanning the world.
@@ -229,9 +184,6 @@ function Controller.Start()
             if not current[socket] then dock:Forget(socket) end
         end
         previous = current
-        if closest and ray and not Occlusion.IsClear(ray.Origin, ray.Direction, firstHit, player.Character) then
-            closest = nil
-        end
         if closest then
             render(closest, Workspace:GetServerTimeNow())
         else

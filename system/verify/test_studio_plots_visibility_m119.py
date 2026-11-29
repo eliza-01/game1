@@ -36,8 +36,10 @@ class StudioPlotsPreviewM119(unittest.TestCase):
     def test_catalog_only_selects_exact_plot_and_number_objects(self):
         self.assertIn('workspace:FindFirstChild("Plots")', CATALOG)
         self.assertIn('string.format("%02d", index)', CATALOG)
-        self.assertIn('"plot_" .. folderName .. "_volume"', CATALOG)
-        self.assertIn('"plot_" .. tostring(index) .. "_volume"', CATALOG)
+        self.assertIn('Plot.Volume(folder,workspace)', CATALOG)
+        contract = (ROOT/'src/shared/world/PlotVolumeContract.luau').read_text(encoding='utf-8')
+        self.assertIn('"plot_%02d_volume"', contract)
+        self.assertIn('"plot_%d_volume"', contract)
         self.assertIn('volume:FindFirstChild(tostring(index))', CATALOG)
         self.assertIn('numbersRoot:FindFirstChild(tostring(index))', CATALOG)
         self.assertIn('if instance:IsA("BasePart") then', CATALOG)

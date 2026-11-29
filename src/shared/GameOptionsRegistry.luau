@@ -148,54 +148,7 @@ return table.freeze({
 		}),
 	}),
 	socketRuntime = table.freeze({
-		enabled = false,
-	}),
-	socketRanges = table.freeze({
-		house = table.freeze({
-			door_01_handle_outside_socket = table.freeze({
-				useRadius = 8,
-			}),
-			door_01_handle_inside_socket = table.freeze({
-				useRadius = 8,
-			}),
-			door_01_padlock_01_outside_socket = table.freeze({
-				useRadius = 6,
-			}),
-			door_01_padlock_01_inside_socket = table.freeze({
-				useRadius = 6,
-			}),
-			chest_01_socket = table.freeze({
-				useRadius = 11,
-				aimRadius = 6,
-			}),
-			elevator_01_socket = table.freeze({
-				useRadius = 12,
-				aimRadius = 6,
-			}),
-			elevator_02_socket = table.freeze({
-				useRadius = 12,
-				aimRadius = 6,
-			}),
-			elevator_03_socket = table.freeze({
-				useRadius = 12,
-				aimRadius = 6,
-			}),
-			fireplace_01_socket = table.freeze({
-				useRadius = 13,
-				aimRadius = 7,
-			}),
-		}),
-		campfire = table.freeze({
-			fire_socket = table.freeze({
-				useRadius = 14,
-				aimRadius = 8,
-			}),
-		}),
-		windmill = table.freeze({
-			windmill_door_handle_socket = table.freeze({
-				useRadius = 8,
-			}),
-		}),
+		enabled = true,
 	}),
 	rotations = table.freeze({
 		windmill_02 = table.freeze({
@@ -216,7 +169,7 @@ return table.freeze({
 		maxActiveLeaves = 32,
 	}),
 	characterCreation = table.freeze({
-		enabled = true,
+		enabled = false,
 		useStudioAnchors = true,
 		transitionSeconds = 0.9,
 		faceTransitionSeconds = 0.65,

@@ -114,6 +114,18 @@ def validate_report(report: dict, catalog: dict) -> list[dict]:
         # Validate strictly when present, while allowing read-only historical scans.
         if 'needsCollision' in row and type(row['needsCollision']) is not bool:
             raise ValueError('invalid scan flag: needsCollision')
+        if 'needsTransform' in row and type(row['needsTransform']) is not bool:
+            raise ValueError('invalid scan flag: needsTransform')
+        if row.get('needsTransform'):
+            ratios = row.get('transformRatios')
+            if (not row['canSync'] or not row.get('needsCollision') or row['ambiguous']
+                    or row['duplicateId'] or row.get('needsMesh') or row.get('needsRig')
+                    or not isinstance(ratios, list) or len(ratios) != 3
+                    or any(type(v) not in (int, float) or not 0.001 <= v <= 1000 for v in ratios)):
+                raise ValueError('unsafe Transform Sync evidence')
+        for diagnostic in ('collisionError', 'transformWarning'):
+            if diagnostic in row and (not isinstance(row[diagnostic], str) or len(row[diagnostic]) > 250):
+                raise ValueError('invalid collision diagnostic')
         if 'needsRecapture' in row and type(row['needsRecapture']) is not bool:
             raise ValueError('invalid scan flag: needsRecapture')
         if 'needsMaterial' in row and type(row['needsMaterial']) is not bool:

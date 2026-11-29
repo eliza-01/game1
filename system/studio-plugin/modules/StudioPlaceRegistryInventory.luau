@@ -10,6 +10,7 @@ local Visual = require(script.Parent.StudioLocationVisualAppearance)
 local CarrierRig = require(script.Parent.StudioLocationRigCarrier)
 local PainterIntegrity = require(script.Parent.StudioLocationPainterIntegrity)
 local collisionModuleOk, Collision = pcall(require, script.Parent.StudioLocationCollisionParts)
+local TransformSync = require(script.Parent.StudioPlaceRegistryTransform)
 local Inventory = {}
 
 local function id(uri: any): string
@@ -638,6 +639,31 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
                 size={part.Size.X,part.Size.Y,part.Size.Z},position=positionOf(part),
                 anchored=part.Anchored,canCollide=part.CanCollide},
         }
+        local transformPlan = nil
+        if row.canSync and not row.ambiguous and not needsMesh and not needsRig
+            and structuralState == "current" and needsCollision and not needsRecapture
+            and entry.collisionRevision > 0 and claimed==entry.slug then
+            local geometryOk, reason = pcall(Collision.ValidateGeometry,root,entry.collisionBlueprint)
+            if not geometryOk then
+                row.collisionError = tostring(reason):sub(1,250)
+                row.canSync = false
+            else
+                if #reason > 0 then
+                    row.collisionError = "Warning: приближённая коллизия; Sync запросит подтверждение ("..tostring(#reason).." Parts)"
+                end
+                local transformReason
+                if #visualParts == 1 then
+                    transformPlan, transformReason = TransformSync.Inspect(root,visualParts[1],entry)
+                end
+                if transformReason then
+                    row.transformWarning = transformReason
+                elseif transformPlan then
+                    local ratio = transformPlan.ratios
+                    row.needsTransform = true
+                    row.transformRatios = {ratio.X,ratio.Y,ratio.Z}
+                end
+            end
+        end
         table.insert(rows,row)
         refs[key]={part=part,root=root,placement=placement,visuals=visualParts,
             visualStates=visualStates,meshStates=meshStates,
@@ -645,7 +671,7 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
             rootPivot=if root then root:GetPivot() else nil,
             rootPrimary=if root then root.PrimaryPart else nil,
             row=row,entry=if eligible then entry else nil,structuralState=structuralState,
-            oldVersion=oldId,hasImporterRoot=hasImporterRoot,
+            oldVersion=oldId,hasImporterRoot=hasImporterRoot,transformPlan=transformPlan,
             collisionCurrent=if root and eligible then Collision.Current(root,entry.collisionBlueprint,entry.collisionRevision,entry.collisionSha) else false,
             currentVisual=eligible and Published.VisualCurrent(entry,id(part.MeshId))}
     end
@@ -655,6 +681,8 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
                 rows[idx].duplicateId=true
                 rows[idx].needsStructure=true
                 rows[idx].canSync=false
+                rows[idx].needsTransform=false
+                rows[idx].transformRatios=nil
                 rows[idx].status="pending"
                 table.insert(rows[idx].issues,"Повторяющийся Placement ID")
             end

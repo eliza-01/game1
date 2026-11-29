@@ -39,7 +39,7 @@ return function(config: any)
                 session=nil
                 return {result={changed=0,undone=true}}
             end
-            if phase~="repair" and phase~="sync" and phase~="select" then
+            if phase~="repair" and phase~="sync" and phase~="transform-sync" and phase~="select" then
                 error("unknown Place Registry phase")
             end
             if not session or command.scanToken~=session.token
@@ -79,9 +79,20 @@ return function(config: any)
                     if ref.external then error("LandscapePainter authoring cannot be repaired by Place Registry") end
                 end
             end
-            local ctx={http=config.HttpService,history=config.ChangeHistoryService,
+            local pending=session.pendingApproval
+            session.pendingApproval=nil -- single use; any new operation invalidates the offer
+            local approval=command.approvalToken
+            if approval~=nil and approval~="" then
+                if not pending or approval~=pending.token or phase~=pending.phase
+                    or table.concat(command.keys,",")~=pending.keys then
+                    error("Collision approval expired or selection changed; Scan again")
+                end
+            else
+                pending=nil
+            end
+            local ctx={validate=Inventory.Validate,approvedSignature=if pending then pending.signature else nil,http=config.HttpService,history=config.ChangeHistoryService,
                 loader=config.decoManager.loader,
-                recordingName="G1PlaceRegistry:"..command.operationId}
+                recordingName="G1PlaceRegistry:"..command.operationId,transformSync=phase=="transform-sync"}
             local actionReport
             if phase=="repair" then
                 -- The scan session also contains x... LandscapePainter
@@ -96,6 +107,13 @@ return function(config: any)
                 actionReport=Repair.Apply(chosen,ctx)
             else
                 actionReport=Sync.Apply(chosen,ctx)
+            end
+            if actionReport.approvalRequired==true then
+                local token=config.HttpService:GenerateGUID(false)
+                session.pendingApproval={token=token,phase=phase,keys=table.concat(command.keys,","),
+                    signature=ctx.warningSignature}
+                actionReport.approvalToken=token
+                return {result=actionReport}
             end
             session=nil -- Mutations always invalidate the read-only snapshot.
             return {result=actionReport}

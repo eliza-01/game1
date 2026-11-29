@@ -91,6 +91,9 @@
       "StudioPlaceRegistryRepair": {
         "$path": "modules/StudioPlaceRegistryRepair.luau"
       },
+      "StudioPlaceRegistryTransform": {
+        "$path": "modules/StudioPlaceRegistryTransform.luau"
+      },
       "StudioPlaceRegistrySync": {
         "$path": "modules/StudioPlaceRegistrySync.luau"
       },

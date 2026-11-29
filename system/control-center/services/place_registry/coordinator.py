@@ -32,13 +32,13 @@ class LocationPlaceRegistry:
     def action_journal(self, limit=40):
         return self.journal.page(limit)
 
-    def operate(self, phase, *, scan_token='', keys=None, action_id=None):
+    def operate(self, phase, *, scan_token='', keys=None, action_id=None, approval_token=''):
         # Serialized Studio operations prevent a second request from stealing
         # the one-shot Studio Bridge or racing a different scan token.
         with self._lock:
-            return self._operate(phase, scan_token=scan_token, keys=keys, action_id=action_id)
+            return self._operate(phase, scan_token=scan_token, keys=keys, action_id=action_id, approval_token=approval_token)
 
-    def _operate(self, phase, *, scan_token='', keys=None, action_id=None):
+    def _operate(self, phase, *, scan_token='', keys=None, action_id=None, approval_token=''):
         catalog = build_catalog(self.assets)
         if phase == 'undo':
             candidate = self.journal.undo_candidate(action_id)
@@ -83,16 +83,30 @@ class LocationPlaceRegistry:
                       'placeId': report.get('placeId', 0)}
             self._last_scan = (result['scanToken'], catalog['digest'], revision['revisionId'], incomplete, result['placeId'], records, result['protected'])
             return result
-        if phase not in ('repair', 'sync', 'select'):
+        if phase not in ('repair', 'sync', 'transform-sync', 'select'):
             raise ValueError('unsupported Place Registry operation')
         if not self._last_scan or (scan_token, catalog['digest']) != self._last_scan[:2]:
             raise ValueError('Scan again: registry or Studio inventory has changed')
         if phase != 'select' and self._last_scan[3]:
             raise ValueError('Place Registry scan incomplete: some published Mesh histories are unavailable; Repair/Sync refused')
-        bridge = self.studio(catalog=catalog, phase=phase, scan_token=scan_token, keys=keys)
+        if phase == 'transform-sync':
+            eligible = {r['key'] for r in self._last_scan[5] if r.get('needsTransform') is True and r['canSync']}
+            if (not isinstance(keys, list) or not keys
+                    or any(not isinstance(key, str) or key not in eligible for key in keys)):
+                raise ValueError('Transform Sync requires explicit verified placements from the current Scan')
+        if approval_token and phase not in ('sync', 'transform-sync'):
+            raise ValueError('Collision approval is valid only for Sync')
+        bridge = self.studio(catalog=catalog, phase=phase, scan_token=scan_token, keys=keys,
+                             **({'approval_token': approval_token} if approval_token else {}))
         result = bridge.get('result')
         if not isinstance(result, dict) or type(result.get('changed')) is not int:
             raise ValueError('invalid Studio mutation result')
+        if result.get('approvalRequired') is True:
+            if (phase not in ('sync', 'transform-sync') or result['changed'] != 0
+                    or not isinstance(result.get('approvalToken'), str)
+                    or not isinstance(result.get('warningDetails'), list) or not result['warningDetails']):
+                raise ValueError('invalid Studio collision approval request')
+            return result  # No mutation, journal entry or invalidation of the scan.
         if phase != 'select':
             scan = self._last_scan
             self._last_scan = None  # Even if audit persistence fails: Place may have changed.

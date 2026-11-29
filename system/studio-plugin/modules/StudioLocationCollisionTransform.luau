@@ -105,8 +105,36 @@ function Transform.Part(anchor: any, recipe: any, allowExcessive: boolean?): (CF
             error("Non-uniform collision Part Size outside Roblox authoring bounds")
         end
         local centre = anchor.mesh.CFrame:PointToWorldSpace(offset)
-        local frame = CFrame.fromMatrix(centre, scaledRight.Unit, scaledUp.Unit, scaledBack.Unit)
+        local frame = CFrame.fromMatrix(centre,
+            anchor.mesh.CFrame:VectorToWorldSpace(scaledRight.Unit),
+            anchor.mesh.CFrame:VectorToWorldSpace(scaledUp.Unit),
+            anchor.mesh.CFrame:VectorToWorldSpace(scaledBack.Unit))
         return frame, axisLengths
+    end
+
+    -- Imported Wedges can be a few thousandths of a radian off-axis. For
+    -- near-orthogonal cases only, bound the displacement of EVERY point in
+    -- the original box (and thus the Wedge) before normalizing the axes.
+    -- This is not approval of arbitrary shear. Large discrepancies still
+    -- require the existing Instance Manager inspection.
+    local nearOrthogonal = math.abs(scaledRight.Unit:Dot(scaledUp.Unit)) <= 0.01
+        and math.abs(scaledRight.Unit:Dot(scaledBack.Unit)) <= 0.01
+        and math.abs(scaledUp.Unit:Dot(scaledBack.Unit)) <= 0.01
+    if wedge and not orthogonal and nearOrthogonal and inBounds(axisLengths) then
+        local r = scaledRight.Unit
+        local projectedUp = scaledUp - r * r:Dot(scaledUp)
+        if projectedUp.Magnitude > 0.000001 then
+            local u = projectedUp.Unit
+            local b = r:Cross(u)
+            local errorBound = ((scaledRight - r * scaledRight.Magnitude).Magnitude * baseSize.X
+                + (scaledUp - u * scaledUp.Magnitude).Magnitude * baseSize.Y
+                + (scaledBack - b * scaledBack.Magnitude).Magnitude * baseSize.Z) * 0.5
+            if errorBound <= 0.02 then
+                return CFrame.fromMatrix(anchor.mesh.CFrame:PointToWorldSpace(offset),
+                    anchor.mesh.CFrame:VectorToWorldSpace(r), anchor.mesh.CFrame:VectorToWorldSpace(u),
+                    anchor.mesh.CFrame:VectorToWorldSpace(b)), axisLengths
+            end
+        end
     end
 
     -- The transformed primitive may be sheared. Project its full bounding

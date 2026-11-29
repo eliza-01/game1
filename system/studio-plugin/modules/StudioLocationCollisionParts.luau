@@ -135,6 +135,16 @@ function Collision.Current(root: Model, blueprint: any, revision: any, sha: any)
     return true
 end
 
+function Collision.ValidateGeometry(root: Model, blueprint: any)
+    local anchor = Transform.Resolve(root, blueprint)
+    local warnings = {}
+    for _, recipe in ipairs(recipes(blueprint)) do
+        local _, _, warning = Transform.Part(anchor, recipe, true)
+        if warning then table.insert(warnings, warning) end
+    end
+    return warnings
+end
+
 function Collision.Prepare(root: Model, blueprint: any, revision: any, sha: any, incoming: Model?, allowExcessive: boolean?): any
     if not root:IsA("Model") or type(revision) ~= "number" or revision < 1
         or type(sha) ~= "string" or #sha ~= 64 then

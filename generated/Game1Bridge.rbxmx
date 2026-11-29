@@ -6511,6 +6511,16 @@ function Collision.Current(root: Model, blueprint: any, revision: any, sha: any)
     return true
 end
 
+function Collision.ValidateGeometry(root: Model, blueprint: any)
+    local anchor = Transform.Resolve(root, blueprint)
+    local warnings = {}
+    for _, recipe in ipairs(recipes(blueprint)) do
+        local _, _, warning = Transform.Part(anchor, recipe, true)
+        if warning then table.insert(warnings, warning) end
+    end
+    return warnings
+end
+
 function Collision.Prepare(root: Model, blueprint: any, revision: any, sha: any, incoming: Model?, allowExcessive: boolean?): any
     if not root:IsA("Model") or type(revision) ~= "number" or revision < 1
         or type(sha) ~= "string" or #sha ~= 64 then
@@ -6711,8 +6721,36 @@ function Transform.Part(anchor: any, recipe: any, allowExcessive: boolean?): (CF
             error("Non-uniform collision Part Size outside Roblox authoring bounds")
         end
         local centre = anchor.mesh.CFrame:PointToWorldSpace(offset)
-        local frame = CFrame.fromMatrix(centre, scaledRight.Unit, scaledUp.Unit, scaledBack.Unit)
+        local frame = CFrame.fromMatrix(centre,
+            anchor.mesh.CFrame:VectorToWorldSpace(scaledRight.Unit),
+            anchor.mesh.CFrame:VectorToWorldSpace(scaledUp.Unit),
+            anchor.mesh.CFrame:VectorToWorldSpace(scaledBack.Unit))
         return frame, axisLengths
+    end
+
+    -- Imported Wedges can be a few thousandths of a radian off-axis. For
+    -- near-orthogonal cases only, bound the displacement of EVERY point in
+    -- the original box (and thus the Wedge) before normalizing the axes.
+    -- This is not approval of arbitrary shear. Large discrepancies still
+    -- require the existing Instance Manager inspection.
+    local nearOrthogonal = math.abs(scaledRight.Unit:Dot(scaledUp.Unit)) <= 0.01
+        and math.abs(scaledRight.Unit:Dot(scaledBack.Unit)) <= 0.01
+        and math.abs(scaledUp.Unit:Dot(scaledBack.Unit)) <= 0.01
+    if wedge and not orthogonal and nearOrthogonal and inBounds(axisLengths) then
+        local r = scaledRight.Unit
+        local projectedUp = scaledUp - r * r:Dot(scaledUp)
+        if projectedUp.Magnitude > 0.000001 then
+            local u = projectedUp.Unit
+            local b = r:Cross(u)
+            local errorBound = ((scaledRight - r * scaledRight.Magnitude).Magnitude * baseSize.X
+                + (scaledUp - u * scaledUp.Magnitude).Magnitude * baseSize.Y
+                + (scaledBack - b * scaledBack.Magnitude).Magnitude * baseSize.Z) * 0.5
+            if errorBound <= 0.02 then
+                return CFrame.fromMatrix(anchor.mesh.CFrame:PointToWorldSpace(offset),
+                    anchor.mesh.CFrame:VectorToWorldSpace(r), anchor.mesh.CFrame:VectorToWorldSpace(u),
+                    anchor.mesh.CFrame:VectorToWorldSpace(b)), axisLengths
+            end
+        end
     end
 
     -- The transformed primitive may be sheared. Project its full bounding
@@ -11060,7 +11098,7 @@ return function(config: any)
                 session=nil
                 return {result={changed=0,undone=true}}
             end
-            if phase~="repair" and phase~="sync" and phase~="select" then
+            if phase~="repair" and phase~="sync" and phase~="transform-sync" and phase~="select" then
                 error("unknown Place Registry phase")
             end
             if not session or command.scanToken~=session.token
@@ -11100,9 +11138,20 @@ return function(config: any)
                     if ref.external then error("LandscapePainter authoring cannot be repaired by Place Registry") end
                 end
             end
-            local ctx={http=config.HttpService,history=config.ChangeHistoryService,
+            local pending=session.pendingApproval
+            session.pendingApproval=nil -- single use; any new operation invalidates the offer
+            local approval=command.approvalToken
+            if approval~=nil and approval~="" then
+                if not pending or approval~=pending.token or phase~=pending.phase
+                    or table.concat(command.keys,",")~=pending.keys then
+                    error("Collision approval expired or selection changed; Scan again")
+                end
+            else
+                pending=nil
+            end
+            local ctx={validate=Inventory.Validate,approvedSignature=if pending then pending.signature else nil,http=config.HttpService,history=config.ChangeHistoryService,
                 loader=config.decoManager.loader,
-                recordingName="G1PlaceRegistry:"..command.operationId}
+                recordingName="G1PlaceRegistry:"..command.operationId,transformSync=phase=="transform-sync"}
             local actionReport
             if phase=="repair" then
                 -- The scan session also contains x... LandscapePainter
@@ -11117,6 +11166,13 @@ return function(config: any)
                 actionReport=Repair.Apply(chosen,ctx)
             else
                 actionReport=Sync.Apply(chosen,ctx)
+            end
+            if actionReport.approvalRequired==true then
+                local token=config.HttpService:GenerateGUID(false)
+                session.pendingApproval={token=token,phase=phase,keys=table.concat(command.keys,","),
+                    signature=ctx.warningSignature}
+                actionReport.approvalToken=token
+                return {result=actionReport}
             end
             session=nil -- Mutations always invalidate the read-only snapshot.
             return {result=actionReport}
@@ -11204,6 +11260,7 @@ local Visual = require(script.Parent.StudioLocationVisualAppearance)
 local CarrierRig = require(script.Parent.StudioLocationRigCarrier)
 local PainterIntegrity = require(script.Parent.StudioLocationPainterIntegrity)
 local collisionModuleOk, Collision = pcall(require, script.Parent.StudioLocationCollisionParts)
+local TransformSync = require(script.Parent.StudioPlaceRegistryTransform)
 local Inventory = {}
 
 local function id(uri: any): string
@@ -11832,6 +11889,31 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
                 size={part.Size.X,part.Size.Y,part.Size.Z},position=positionOf(part),
                 anchored=part.Anchored,canCollide=part.CanCollide},
         }
+        local transformPlan = nil
+        if row.canSync and not row.ambiguous and not needsMesh and not needsRig
+            and structuralState == "current" and needsCollision and not needsRecapture
+            and entry.collisionRevision > 0 and claimed==entry.slug then
+            local geometryOk, reason = pcall(Collision.ValidateGeometry,root,entry.collisionBlueprint)
+            if not geometryOk then
+                row.collisionError = tostring(reason):sub(1,250)
+                row.canSync = false
+            else
+                if #reason > 0 then
+                    row.collisionError = "Warning: приближённая коллизия; Sync запросит подтверждение ("..tostring(#reason).." Parts)"
+                end
+                local transformReason
+                if #visualParts == 1 then
+                    transformPlan, transformReason = TransformSync.Inspect(root,visualParts[1],entry)
+                end
+                if transformReason then
+                    row.transformWarning = transformReason
+                elseif transformPlan then
+                    local ratio = transformPlan.ratios
+                    row.needsTransform = true
+                    row.transformRatios = {ratio.X,ratio.Y,ratio.Z}
+                end
+            end
+        end
         table.insert(rows,row)
         refs[key]={part=part,root=root,placement=placement,visuals=visualParts,
             visualStates=visualStates,meshStates=meshStates,
@@ -11839,7 +11921,7 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
             rootPivot=if root then root:GetPivot() else nil,
             rootPrimary=if root then root.PrimaryPart else nil,
             row=row,entry=if eligible then entry else nil,structuralState=structuralState,
-            oldVersion=oldId,hasImporterRoot=hasImporterRoot,
+            oldVersion=oldId,hasImporterRoot=hasImporterRoot,transformPlan=transformPlan,
             collisionCurrent=if root and eligible then Collision.Current(root,entry.collisionBlueprint,entry.collisionRevision,entry.collisionSha) else false,
             currentVisual=eligible and Published.VisualCurrent(entry,id(part.MeshId))}
     end
@@ -11849,6 +11931,8 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
                 rows[idx].duplicateId=true
                 rows[idx].needsStructure=true
                 rows[idx].canSync=false
+                rows[idx].needsTransform=false
+                rows[idx].transformRatios=nil
                 rows[idx].status="pending"
                 table.insert(rows[idx].issues,"Повторяющийся Placement ID")
             end
@@ -12114,6 +12198,7 @@ local Physics=require(script.Parent.StudioMeshPhysicsCore)
 local Geometry=require(script.Parent.StudioLocationPlacedGeometry)
 local PlacementHistory=require(script.Parent.StudioLocationPlacementHistory)
 local collisionModuleOk, Collision = pcall(require, script.Parent.StudioLocationCollisionParts)
+local TransformSync=require(script.Parent.StudioPlaceRegistryTransform)
 local Sync={}
 
 local function visuals(root: Instance): {MeshPart}
@@ -12187,6 +12272,15 @@ function Sync.Apply(refs: {any}, ctx: any): any
         error("Collision generator unavailable; Place unchanged: " .. tostring(Collision))
     end
     local plan,blocked,stages={},{},{}
+    -- Adopt only on an explicit Transform Sync command. Ordinary Sync never
+    -- changes an authored pivot as a side effect of rebuilding collision.
+    local transforms={}
+    if ctx.transformSync then
+        for _,ref in ipairs(refs) do
+            if ref.external then error("Transform Sync cannot modify external owners") end
+            transforms[ref]=TransformSync.Prepare(ref)
+        end
+    end
     -- Prepare EVERY geometry transaction before touching any placed object.
     for _,ref in ipairs(refs) do
         if ref.external then
@@ -12207,7 +12301,7 @@ function Sync.Apply(refs: {any}, ctx: any): any
             continue
         end
         if not ref.row.canSync or not ref.root then
-            table.insert(blocked,ref.row.key..": требуется Repair или проверка происхождения")
+            table.insert(blocked,ref.row.key..": "..(ref.row.collisionError or "требуется Repair или проверка происхождения"))
             continue
         end
         if ref.row.needsMesh or ref.row.needsRig then
@@ -12224,7 +12318,7 @@ function Sync.Apply(refs: {any}, ctx: any): any
             for _,part in ipairs(ref.visuals) do
                 table.insert(changes,Visual.Capture(part))
             end
-            table.insert(plan,{ref=ref,appearance=changes,
+            table.insert(plan,{ref=ref,appearance=changes,transform=transforms[ref],
                 priorSurface=Physics.CaptureLocationSurfaceMaterial(ref.root),
                 priorPhysics=if ref.row.needsPhysics then Physics.CaptureLocationModel(ref.root,namedVisuals(ref)) else nil,
                 priorHistory=ref.root:GetAttribute("Game1DecoSyncHistory")})
@@ -12241,7 +12335,7 @@ function Sync.Apply(refs: {any}, ctx: any): any
             else
                 ok, transaction=pcall(Collision.Prepare, ref.root,
                     ref.entry.collisionBlueprint,ref.entry.collisionRevision,ref.entry.collisionSha,
-                    item.stage)
+                    item.stage,true)
             end
             if not ok then
                 for _, previous in ipairs(plan) do
@@ -12253,9 +12347,59 @@ function Sync.Apply(refs: {any}, ctx: any): any
             item.collision = transaction
         end
     end
+    -- Inspect only detached staged geometry. Approval is scoped to this exact
+    -- scan, action, selection and geometry, not a global bypass.
+    local warnings, evidence = {}, {}
+    for _,item in ipairs(plan) do
+        local tx=item.collision
+        if tx and #tx.warnings>0 then
+            local ref=item.ref
+            table.insert(evidence,ref.row.key..":"..tostring(tx.sha))
+            for _,warning in ipairs(tx.warnings) do
+                table.insert(warnings,{key=ref.row.key,name=ref.root.Name,
+                    partId=warning.partId,shape=warning.shape,reason=warning.reason,
+                    approximate=warning.approximate,excessStuds=warning.excessStuds,
+                    addedPercent=warning.addedPercent})
+                table.insert(evidence,warning.partId)
+            end
+            for _,part in ipairs(tx.stage) do
+                local numbers={part.CFrame:GetComponents()}
+                table.insert(numbers,part.Size.X)
+                table.insert(numbers,part.Size.Y)
+                table.insert(numbers,part.Size.Z)
+                for _,number in ipairs(numbers) do table.insert(evidence,string.format("%.6f",number)) end
+            end
+        end
+    end
+    local signature=table.concat(evidence,"|")
+    if (#warnings>0 and ctx.approvedSignature~=signature)
+        or (ctx.approvedSignature~=nil and ctx.approvedSignature~=signature) then
+        for _,item in ipairs(plan) do
+            if item.collision then Collision.Rollback(item.collision) end
+        end
+        for _,item in ipairs(stages) do item.stage:Destroy() end
+        if ctx.approvedSignature~=nil then
+            error("Collision geometry changed after warning; Place unchanged; Scan again")
+        end
+        ctx.warningSignature=signature
+        return {changed=0,approvalRequired=true,warningDetails=warnings}
+    end
     if #plan==0 then return {changed=0,skipped=blocked,
         note=if #blocked>0 then "Sync не изменил Place: проверьте причины пропуска"
             else "Нет устаревших ресурсов для Sync"} end
+    -- Rig staging can yield while loading published assets. Revalidate the
+    -- original scanned placement before the approved write.
+    if ctx.validate then
+        for _,item in ipairs(plan) do
+            if not ctx.validate(item.ref) then
+                for _,previous in ipairs(plan) do
+                    if previous.collision then Collision.Rollback(previous.collision) end
+                end
+                for _,stage in ipairs(stages) do stage.stage:Destroy() end
+                error("Place changed during Sync staging; Place unchanged; Scan again")
+            end
+        end
+    end
     local recording=ctx.history:TryBeginRecording(ctx.recordingName,"Sync Location Place Registry")
     if not recording then
         for _,item in ipairs(stages) do item.stage:Destroy() end
@@ -12341,7 +12485,19 @@ function Sync.Apply(refs: {any}, ctx: any): any
                     end
                 end
             end
+            if item.transform then
+                TransformSync.Commit(item.transform)
+                -- Collision staging already uses the unchanged edited visual.
+                -- Update only the transaction's expected Model pivot metadata.
+                item.collision.pivot=root:GetPivot()
+            end
             if item.collision then Collision.Commit(item.collision) end
+            if item.transform then
+                TransformSync.AssertCurrent(item.transform)
+                if not Collision.Current(root,ref.entry.collisionBlueprint,ref.entry.collisionRevision,ref.entry.collisionSha) then
+                    error("Transform Sync collision verification failed")
+                end
+            end
             if item.external then
                 PainterIntegrity.AssertUnchanged(ref.integrity,
                     if ref.row.needsPhysics then item.physicsAllowed else nil)
@@ -12350,6 +12506,9 @@ function Sync.Apply(refs: {any}, ctx: any): any
                 Physics.ApplyLocationSurfaceMaterial(root,ref.entry.material,nil)
             end
             local events={}
+            if item.transform then
+                table.insert(events,{kind="transform",oldId="placed pivot",newId="visual anchor",count=1})
+            end
             if item.swap then
                 table.insert(events,{kind="model",oldId=ref.oldVersion,newId=ref.entry.model,count=1})
             end
@@ -12417,6 +12576,7 @@ function Sync.Apply(refs: {any}, ctx: any): any
                     end
                 end
                 if item.collision then Collision.Rollback(item.collision) end
+                if item.transform then TransformSync.Rollback(item.transform) end
                 if not item.external then
                     item.ref.root:SetAttribute("Game1DecoSyncHistory",item.priorHistory)
                 end
@@ -12446,6 +12606,123 @@ return Sync
         </Properties>
       </Item>
       <Item class="ModuleScript" referent="66">
+        <Properties>
+          <string name="Name">StudioPlaceRegistryTransform</string>
+          <string name="Source"><![CDATA[-- Explicit per-placement transform adoption. The edited MeshPart is the source
+-- of truth. Roblox Model:GetScale() is uniform: never call ScaleTo here.
+local Geometry = require(script.Parent.StudioLocationCollisionTransform)
+local Adopt = {}
+
+local function close(a: CFrame, b: CFrame): boolean
+    return (a.Position-b.Position).Magnitude <= 0.003
+        and a.LookVector:Dot(b.LookVector) >= 0.99999
+        and a.UpVector:Dot(b.UpVector) >= 0.99999
+end
+
+function Adopt.Inspect(root: Model, mesh: MeshPart, entry: any): (any?, string?)
+    if not root or not mesh or not entry.collisionBlueprint
+        or entry.collisionBlueprint.schemaVersion ~= 2 then return nil end
+    if entry.rigManifest and entry.rigManifest.rigKind ~= "static" then return nil end
+    local resolved, anchor = pcall(Geometry.Resolve, root, entry.collisionBlueprint)
+    if not resolved or anchor.mesh ~= mesh then return nil end
+    local localPivot = anchor.anchorFrame:Inverse()
+    local offset = localPivot.Position
+    local ratio = anchor.ratios
+    local desired = mesh.CFrame * CFrame.new(offset.X*ratio.X,offset.Y*ratio.Y,offset.Z*ratio.Z)
+        * localPivot.Rotation
+    local oldPivot = root:GetPivot()
+    local scale = root:GetScale()
+    local manualSize = (ratio - Vector3.new(scale,scale,scale)).Magnitude > math.max(0.003,scale*0.003)
+    if not manualSize and close(oldPivot,desired) then return nil end
+    if mesh.Parent ~= root or (root.PrimaryPart ~= nil and root.PrimaryPart ~= mesh) then
+        return nil,"Transform Sync: требуется однозначный MeshPart / Model pivot"
+    end
+    local collisionParts = {}
+    for _, obj in ipairs(root:GetDescendants()) do
+        if obj == mesh then continue end
+        if obj.Parent == root and obj:GetAttribute("Game1LocationCollisionOwned") == true
+            and obj:IsA("BasePart") and not obj:IsA("MeshPart") and #obj:GetChildren() == 0 then
+            collisionParts[obj]={frame=obj.CFrame,size=obj.Size,id=obj:GetAttribute("Game1LocationCollisionPartId")}
+            continue
+        end
+        if obj.Parent == mesh and (obj:IsA("SurfaceAppearance") or obj:IsA("Texture")
+            or obj:IsA("Decal")) then continue end
+        return nil,"Transform Sync: дополнительные Parts, сокеты или rig требуют ручной проверки"
+    end
+    return {root=root,mesh=mesh,primary=root.PrimaryPart,oldPivot=oldPivot,collisionParts=collisionParts,
+        oldWorldPivot=root.WorldPivot,oldOffset=mesh.PivotOffset,scale=scale,
+        frame=mesh.CFrame,size=mesh.Size,desired=desired,ratios=ratio,committed=false}
+end
+
+function Adopt.Prepare(ref: any): any
+    local previous = ref.transformPlan
+    if not previous or not ref.row.needsTransform or not ref.row.canSync then
+        error("Transform Sync requires a verified static single-MeshPart placement; Scan again")
+    end
+    local plan = Adopt.Inspect(ref.root,ref.part,ref.entry)
+    if not plan or plan.mesh ~= previous.mesh or plan.primary ~= previous.primary
+        or plan.oldPivot ~= previous.oldPivot or plan.oldWorldPivot ~= previous.oldWorldPivot
+        or plan.oldOffset ~= previous.oldOffset or plan.scale ~= previous.scale
+        or plan.frame ~= previous.frame or plan.size ~= previous.size
+        or not close(plan.desired,previous.desired) then
+        error("Transform Sync evidence changed since Scan; Place unchanged")
+    end
+    if ref.root:GetAttribute("Game1DecoInstanceId") ~= ref.row.placementId
+        or ref.root:GetAttribute("Game1DecoAssetSlug") ~= ref.entry.slug then
+        error("Transform Sync placement identity changed since Scan")
+    end
+    for part,old in pairs(previous.collisionParts) do
+        local now = plan.collisionParts[part]
+        if not now or now.frame ~= old.frame or now.size ~= old.size or now.id ~= old.id then
+            error("Transform Sync collision changed since Scan")
+        end
+    end
+    for part in pairs(plan.collisionParts) do
+        if not previous.collisionParts[part] then error("Transform Sync collision changed since Scan") end
+    end
+    return plan
+end
+
+function Adopt.Commit(plan: any)
+    local root,mesh = plan.root,plan.mesh
+    if mesh.CFrame ~= plan.frame or mesh.Size ~= plan.size or root:GetPivot() ~= plan.oldPivot
+        or root.PrimaryPart ~= plan.primary or root:GetScale() ~= plan.scale then
+        error("Transform Sync placement changed before commit")
+    end
+    plan.committed = true
+    -- Change only pivot metadata, not world geometry. Explicit WorldPivot also
+    -- prevents a previously implicit bounding-box pivot from moving when a
+    -- missing generated collision Part is added back.
+    if plan.primary == mesh then
+        mesh.PivotOffset = mesh.CFrame:ToObjectSpace(plan.desired)
+    else
+        root.WorldPivot = plan.desired
+    end
+    Adopt.AssertCurrent(plan)
+end
+
+function Adopt.AssertCurrent(plan: any)
+    if plan.mesh.Size ~= plan.size or plan.mesh.CFrame ~= plan.frame
+        or plan.root.PrimaryPart ~= plan.primary or plan.root:GetScale() ~= plan.scale
+        or not close(plan.root:GetPivot(),plan.desired) then
+        error("Transform Sync changed visual geometry or failed pivot adoption")
+    end
+end
+
+function Adopt.Rollback(plan: any)
+    if not plan.committed then return end
+    if plan.primary == plan.mesh then
+        plan.mesh.PivotOffset = plan.oldOffset
+    else
+        plan.root.WorldPivot = plan.oldPivot
+    end
+end
+
+return table.freeze(Adopt)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="67">
         <Properties>
           <string name="Name">StudioPlacedRigBoneEffects</string>
           <string name="Source"><![CDATA[-- Placement-owned visual decorations attached to authored Bones. Accept either
@@ -12585,7 +12862,7 @@ return table.freeze(BoneEffects)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="67">
+      <Item class="ModuleScript" referent="68">
         <Properties>
           <string name="Name">StudioPlotsCatalog</string>
           <string name="Source"><![CDATA[-- Read-only discovery contract for authored Workspace.Plots/01..50.
@@ -12645,7 +12922,7 @@ return table.freeze(Catalog)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="68">
+      <Item class="ModuleScript" referent="69">
         <Properties>
           <string name="Name">StudioPlotsPartPolicy</string>
           <string name="Source"><![CDATA[-- Reversible, Studio-only properties for Plots visibility and playtest preview.
@@ -12730,7 +13007,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="69">
+      <Item class="ModuleScript" referent="70">
         <Properties>
           <string name="Name">StudioPlotsSelectionFilter</string>
           <string name="Source"><![CDATA[-- Studio viewport hit-test filter for hidden Plots authoring geometry.
@@ -12820,7 +13097,7 @@ return table.freeze(Filter)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="70">
+      <Item class="ModuleScript" referent="71">
         <Properties>
           <string name="Name">StudioPlotsVisibility</string>
           <string name="Source"><![CDATA[-- Studio-only Plots preview: hidden -> volumes -> volumes + numbers -> hidden.
@@ -13114,7 +13391,7 @@ return table.freeze(PlotsVisibility)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="71">
+      <Item class="ModuleScript" referent="72">
         <Properties>
           <string name="Name">StudioPublishedMeshHistory</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -13612,7 +13889,7 @@ return table.freeze(Inventory)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="72">
+      <Item class="ModuleScript" referent="73">
         <Properties>
           <string name="Name">StudioRealEstateAppearance</string>
           <string name="Source"><![CDATA[-- Per-MeshPart visual authoring. No atlas and no SurfaceAppearance by default.
@@ -13635,7 +13912,7 @@ return table.freeze(Appearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="73">
+      <Item class="ModuleScript" referent="74">
         <Properties>
           <string name="Name">StudioRealEstateCollisionPolicy</string>
           <string name="Source"><![CDATA[-- M342: Real Estate visual-mesh authoring. Collision Blueprint Parts are separate.
@@ -13669,7 +13946,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="74">
+      <Item class="ModuleScript" referent="75">
         <Properties>
           <string name="Name">StudioRealEstateHouseFrame</string>
           <string name="Source"><![CDATA[-- Authored house pivot is always the original Model pivot, never a visual
@@ -13694,7 +13971,7 @@ return table.freeze(HouseFrame)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="75">
+      <Item class="ModuleScript" referent="76">
         <Properties>
           <string name="Name">StudioRealEstateModel</string>
           <string name="Source"><![CDATA[-- Studio assembly for any number of independent Real Estate MeshPart rigs.
@@ -14094,7 +14371,7 @@ return table.freeze(StudioRealEstateModel)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="76">
+      <Item class="ModuleScript" referent="77">
         <Properties>
           <string name="Name">StudioRealEstatePartPlacement</string>
           <string name="Source"><![CDATA[-- Restore source-FBX mesh centres after independent Model Asset import.
@@ -14293,7 +14570,7 @@ return table.freeze(Placement)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="77">
+      <Item class="ModuleScript" referent="78">
         <Properties>
           <string name="Name">StudioRealEstatePartSync</string>
           <string name="Source"><![CDATA[-- Atomic, single-rig refresh of a managed Real Estate template.
@@ -14550,7 +14827,7 @@ return table.freeze(PartSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="78">
+      <Item class="ModuleScript" referent="79">
         <Properties>
           <string name="Name">StudioRealEstatePlacedPhysicsGuard</string>
           <string name="Source"><![CDATA[-- M342: remove retired COL geometry from pasted/placed managed Real Estates.
@@ -14612,7 +14889,7 @@ return table.freeze(Guard)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="79">
+      <Item class="ModuleScript" referent="80">
         <Properties>
           <string name="Name">StudioRealEstatePlacedTargets</string>
           <string name="Source"><![CDATA[-- One authoritative definition of a placed Real Estate instance.
@@ -14657,7 +14934,7 @@ return table.freeze(Targets)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="80">
+      <Item class="ModuleScript" referent="81">
         <Properties>
           <string name="Name">StudioRealEstatePlacedVisualSync</string>
           <string name="Source"><![CDATA[-- Full Real Estate sync for a NEW publication of the same stable house type.
@@ -14803,7 +15080,7 @@ return table.freeze(VisualSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="81">
+      <Item class="ModuleScript" referent="82">
         <Properties>
           <string name="Name">StudioRealEstateRigValidation</string>
           <string name="Source"><![CDATA[-- Validate an already-published Real Estate Model Asset as actually loaded by Roblox.
@@ -14962,7 +15239,7 @@ return table.freeze(Validation)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="82">
+      <Item class="ModuleScript" referent="83">
         <Properties>
           <string name="Name">StudioRescueRoutes</string>
           <string name="Source"><![CDATA[-- Edit-mode authoring. Selection belongs to this dock, never to Explorer.
@@ -15255,7 +15532,7 @@ return Routes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="83">
+      <Item class="ModuleScript" referent="84">
         <Properties>
           <string name="Name">StudioRetiredColMeshCleanup</string>
           <string name="Source"><![CDATA[-- M342: remove retired dedicated COL meshes from managed templates and placements.
@@ -15392,7 +15669,7 @@ return table.freeze(Cleanup)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="84">
+      <Item class="ModuleScript" referent="85">
         <Properties>
           <string name="Name">StudioSkinnedMeshConnection</string>
           <string name="Source"><![CDATA[--!strict
@@ -15462,7 +15739,7 @@ return table.freeze(Connection)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="85">
+      <Item class="ModuleScript" referent="86">
         <Properties>
           <string name="Name">StudioSocketVolumeAuthoring</string>
           <string name="Source"><![CDATA[-- Native Edit Mode Parts only; persistence through the authenticated agent.
@@ -15880,7 +16157,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="86">
+      <Item class="ModuleScript" referent="87">
         <Properties>
           <string name="Name">StudioTextureAppearance</string>
           <string name="Source"><![CDATA[-- Shared Studio-side material binding for all authored MeshParts.
@@ -16143,7 +16420,7 @@ return table.freeze(StudioTextureAppearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="87">
+      <Item class="ModuleScript" referent="88">
         <Properties>
           <string name="Name">StudioTimelineEditorCommands</string>
           <string name="Source"><![CDATA[-- Timeline authoring session: validates requests, binds UI events and reports results.
@@ -16456,7 +16733,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="88">
+      <Item class="ModuleScript" referent="89">
         <Properties>
           <string name="Name">StudioTimelinePoseSampler</string>
           <string name="Source"><![CDATA[-- Offline pose extraction and interpolation for a preview rig. No UI or HTTP dependencies.
@@ -16635,7 +16912,7 @@ return table.freeze(StudioTimelinePoseSampler)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="89">
+      <Item class="ModuleScript" referent="90">
         <Properties>
           <string name="Name">StudioTimelinePreview</string>
           <string name="Source"><![CDATA[-- Owns the isolated ViewportFrame rig, camera interaction and animation-asset retrieval.
@@ -16939,7 +17216,7 @@ return table.freeze(StudioTimelinePreview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="90">
+      <Item class="ModuleScript" referent="91">
         <Properties>
           <string name="Name">StudioTimelineTransport</string>
           <string name="Source"><![CDATA[-- HTTP boundary for the Timeline editor. No UI, animation or Studio model access.
@@ -16997,7 +17274,7 @@ return table.freeze(StudioTimelineTransport)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="91">
+      <Item class="ModuleScript" referent="92">
         <Properties>
           <string name="Name">StudioTimelineWidget</string>
           <string name="Source"><![CDATA[-- Timeline editor view. Builds the dock widget and exposes only its controls.

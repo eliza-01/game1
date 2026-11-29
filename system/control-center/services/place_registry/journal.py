@@ -53,7 +53,7 @@ class PlaceOperationJournal:
 
     def record(self, *, revision_id: int, place_id: int, operation_id: str,
                action: str, selected: list[dict], result: dict) -> int:
-        if action not in ('repair', 'sync') or not isinstance(operation_id, str) or not _OPERATION_ID.fullmatch(operation_id):
+        if action not in ('repair', 'sync', 'transform-sync') or not isinstance(operation_id, str) or not _OPERATION_ID.fullmatch(operation_id):
             raise ValueError('Invalid Studio operation identity; journal refused')
         if type(result.get('changed')) is not int or result['changed'] < 0:
             raise ValueError('Invalid Studio mutation result')

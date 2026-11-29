@@ -12,6 +12,7 @@ local Physics=require(script.Parent.StudioMeshPhysicsCore)
 local Geometry=require(script.Parent.StudioLocationPlacedGeometry)
 local PlacementHistory=require(script.Parent.StudioLocationPlacementHistory)
 local collisionModuleOk, Collision = pcall(require, script.Parent.StudioLocationCollisionParts)
+local TransformSync=require(script.Parent.StudioPlaceRegistryTransform)
 local Sync={}
 
 local function visuals(root: Instance): {MeshPart}
@@ -85,6 +86,15 @@ function Sync.Apply(refs: {any}, ctx: any): any
         error("Collision generator unavailable; Place unchanged: " .. tostring(Collision))
     end
     local plan,blocked,stages={},{},{}
+    -- Adopt only on an explicit Transform Sync command. Ordinary Sync never
+    -- changes an authored pivot as a side effect of rebuilding collision.
+    local transforms={}
+    if ctx.transformSync then
+        for _,ref in ipairs(refs) do
+            if ref.external then error("Transform Sync cannot modify external owners") end
+            transforms[ref]=TransformSync.Prepare(ref)
+        end
+    end
     -- Prepare EVERY geometry transaction before touching any placed object.
     for _,ref in ipairs(refs) do
         if ref.external then
@@ -105,7 +115,7 @@ function Sync.Apply(refs: {any}, ctx: any): any
             continue
         end
         if not ref.row.canSync or not ref.root then
-            table.insert(blocked,ref.row.key..": требуется Repair или проверка происхождения")
+            table.insert(blocked,ref.row.key..": "..(ref.row.collisionError or "требуется Repair или проверка происхождения"))
             continue
         end
         if ref.row.needsMesh or ref.row.needsRig then
@@ -122,7 +132,7 @@ function Sync.Apply(refs: {any}, ctx: any): any
             for _,part in ipairs(ref.visuals) do
                 table.insert(changes,Visual.Capture(part))
             end
-            table.insert(plan,{ref=ref,appearance=changes,
+            table.insert(plan,{ref=ref,appearance=changes,transform=transforms[ref],
                 priorSurface=Physics.CaptureLocationSurfaceMaterial(ref.root),
                 priorPhysics=if ref.row.needsPhysics then Physics.CaptureLocationModel(ref.root,namedVisuals(ref)) else nil,
                 priorHistory=ref.root:GetAttribute("Game1DecoSyncHistory")})
@@ -139,7 +149,7 @@ function Sync.Apply(refs: {any}, ctx: any): any
             else
                 ok, transaction=pcall(Collision.Prepare, ref.root,
                     ref.entry.collisionBlueprint,ref.entry.collisionRevision,ref.entry.collisionSha,
-                    item.stage)
+                    item.stage,true)
             end
             if not ok then
                 for _, previous in ipairs(plan) do
@@ -151,9 +161,59 @@ function Sync.Apply(refs: {any}, ctx: any): any
             item.collision = transaction
         end
     end
+    -- Inspect only detached staged geometry. Approval is scoped to this exact
+    -- scan, action, selection and geometry, not a global bypass.
+    local warnings, evidence = {}, {}
+    for _,item in ipairs(plan) do
+        local tx=item.collision
+        if tx and #tx.warnings>0 then
+            local ref=item.ref
+            table.insert(evidence,ref.row.key..":"..tostring(tx.sha))
+            for _,warning in ipairs(tx.warnings) do
+                table.insert(warnings,{key=ref.row.key,name=ref.root.Name,
+                    partId=warning.partId,shape=warning.shape,reason=warning.reason,
+                    approximate=warning.approximate,excessStuds=warning.excessStuds,
+                    addedPercent=warning.addedPercent})
+                table.insert(evidence,warning.partId)
+            end
+            for _,part in ipairs(tx.stage) do
+                local numbers={part.CFrame:GetComponents()}
+                table.insert(numbers,part.Size.X)
+                table.insert(numbers,part.Size.Y)
+                table.insert(numbers,part.Size.Z)
+                for _,number in ipairs(numbers) do table.insert(evidence,string.format("%.6f",number)) end
+            end
+        end
+    end
+    local signature=table.concat(evidence,"|")
+    if (#warnings>0 and ctx.approvedSignature~=signature)
+        or (ctx.approvedSignature~=nil and ctx.approvedSignature~=signature) then
+        for _,item in ipairs(plan) do
+            if item.collision then Collision.Rollback(item.collision) end
+        end
+        for _,item in ipairs(stages) do item.stage:Destroy() end
+        if ctx.approvedSignature~=nil then
+            error("Collision geometry changed after warning; Place unchanged; Scan again")
+        end
+        ctx.warningSignature=signature
+        return {changed=0,approvalRequired=true,warningDetails=warnings}
+    end
     if #plan==0 then return {changed=0,skipped=blocked,
         note=if #blocked>0 then "Sync не изменил Place: проверьте причины пропуска"
             else "Нет устаревших ресурсов для Sync"} end
+    -- Rig staging can yield while loading published assets. Revalidate the
+    -- original scanned placement before the approved write.
+    if ctx.validate then
+        for _,item in ipairs(plan) do
+            if not ctx.validate(item.ref) then
+                for _,previous in ipairs(plan) do
+                    if previous.collision then Collision.Rollback(previous.collision) end
+                end
+                for _,stage in ipairs(stages) do stage.stage:Destroy() end
+                error("Place changed during Sync staging; Place unchanged; Scan again")
+            end
+        end
+    end
     local recording=ctx.history:TryBeginRecording(ctx.recordingName,"Sync Location Place Registry")
     if not recording then
         for _,item in ipairs(stages) do item.stage:Destroy() end
@@ -239,7 +299,19 @@ function Sync.Apply(refs: {any}, ctx: any): any
                     end
                 end
             end
+            if item.transform then
+                TransformSync.Commit(item.transform)
+                -- Collision staging already uses the unchanged edited visual.
+                -- Update only the transaction's expected Model pivot metadata.
+                item.collision.pivot=root:GetPivot()
+            end
             if item.collision then Collision.Commit(item.collision) end
+            if item.transform then
+                TransformSync.AssertCurrent(item.transform)
+                if not Collision.Current(root,ref.entry.collisionBlueprint,ref.entry.collisionRevision,ref.entry.collisionSha) then
+                    error("Transform Sync collision verification failed")
+                end
+            end
             if item.external then
                 PainterIntegrity.AssertUnchanged(ref.integrity,
                     if ref.row.needsPhysics then item.physicsAllowed else nil)
@@ -248,6 +320,9 @@ function Sync.Apply(refs: {any}, ctx: any): any
                 Physics.ApplyLocationSurfaceMaterial(root,ref.entry.material,nil)
             end
             local events={}
+            if item.transform then
+                table.insert(events,{kind="transform",oldId="placed pivot",newId="visual anchor",count=1})
+            end
             if item.swap then
                 table.insert(events,{kind="model",oldId=ref.oldVersion,newId=ref.entry.model,count=1})
             end
@@ -315,6 +390,7 @@ function Sync.Apply(refs: {any}, ctx: any): any
                     end
                 end
                 if item.collision then Collision.Rollback(item.collision) end
+                if item.transform then TransformSync.Rollback(item.transform) end
                 if not item.external then
                     item.ref.root:SetAttribute("Game1DecoSyncHistory",item.priorHistory)
                 end

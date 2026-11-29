@@ -102,7 +102,8 @@ def route(path, body, deps):
             keys = payload.get('keys')
             return 200, {'studio': deps['place_registry'].operate(
                 phase, scan_token=token, keys=keys,
-                **({'action_id': payload.get('actionId')} if phase == 'undo' else {}))}
+                **({'action_id': payload.get('actionId')} if phase == 'undo' else {}),
+                **({'approval_token': payload['approvalToken']} if payload.get('approvalToken') else {}))}
         except (ValueError, OSError, RuntimeError, KeyError) as error:
             return 400, {'error': str(error)}
 

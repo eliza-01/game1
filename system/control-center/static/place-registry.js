@@ -11,7 +11,8 @@
     (acc[row.slug] ||= []).push(row);return acc;
   }, {});
   const needsRepair = row => row.canRepair === true && !row.requiresRepublish && !row.ambiguous && (row.needsStructure || row.duplicateId);
-  const needsSync = row => row.canSync && (row.needsMesh || row.needsRig || row.needsTexture || row.needsMaterial || row.needsAlpha || row.needsCollision || row.needsPhysics);
+  const needsTransform = row => row.canSync && row.needsTransform === true;
+  const needsSync = row => row.canSync && !needsTransform(row) && (row.needsMesh || row.needsRig || row.needsTexture || row.needsMaterial || row.needsAlpha || row.needsCollision || row.needsPhysics);
 
   function buttons() {
     for (const name of ['pr-scan','pr-select-all','pr-repair-all','pr-sync-all']) {
@@ -46,12 +47,31 @@
     });
   }
 
+  // Include blocked defects (manual review, republish, recapture), not just executable writes.
+  const hasProblem = row => needsRepair(row) || needsSync(row) || !!(
+    row.needsStructure || row.duplicateId || row.ambiguous || row.needsMesh || row.needsRig ||
+    row.needsTexture || row.needsMaterial || row.needsAlpha || row.needsCollision || row.needsPhysics ||
+    row.needsTransform || row.collisionError || row.transformWarning || row.needsRecapture || row.requiresRepublish || row.needsFbxInspection || row.needsCanonicalReplacement ||
+    row.issues?.length);
+  const warning = problem => problem ? '<span class="pr-group-warning">⚠ Warning</span>' : '';
+
+  function jumpToFirstProblem() {
+    requestAnimationFrame(()=>{
+      if(state.view!=='place-registry' || document.hidden) return;
+      const first=byId('pr-groups').querySelectorAll('[data-pr-problem]')[0];
+      if(!first) return;
+      const group=first.closest('details');
+      if(group) {source.expanded.add(group.dataset.group);group.open=true;}
+      first.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+    });
+  }
+
   function item(row) {
     const issues=(row.issues || []).map(v=>`<span class="pr-warning">${html(v)}</span>`).join('');
-    const repair=needsRepair(row),sync=needsSync(row);
+    const repair=needsRepair(row),sync=needsSync(row),transform=needsTransform(row);
     const position=row.duplicateId && Array.isArray(row.transform?.position) && row.transform.position.length===3
       ? ` · Position ${row.transform.position.map(v=>Number(v).toFixed(2)).join(', ')}` : '';
-    return `<div class="pr-item${row.ambiguous?' pr-ambiguous':''}">
+    return `<div class="pr-item${row.ambiguous?' pr-ambiguous':''}" ${hasProblem(row)?'data-pr-problem':''}>
       <div class="pr-item-heading"><strong>${html(row.name)}</strong>
         <code>${html(row.key)} · ${html(row.placementId || 'нет Placement ID')}</code></div>
       <div class="pr-path" title="${html(row.path)}">${html(row.path)}${html(position)}</div>
@@ -63,10 +83,10 @@
         ${row.needsPhysics?'<span class="pr-old">Physics ✕ требует Sync</span>':''}
         ${row.needsRecapture?'<span class="pr-old">Collision ✕ повторить Capture (старый формат)</span>':row.needsCollision?`<span class="pr-old">Collision ✕ требует Sync: отсутствует / повреждена (r${html(row.collisionRevision||0)})</span>`:row.collisionRevision>0?'<span class="pr-ok">Collision ✓ актуальна</span>':''}
         <small>Mesh ID ${html(row.meshId)} · Texture ID ${html(row.textureId||'—')}</small></div>
-      ${issues?`<div class="pr-issues">${issues}</div>`:''}
+      ${issues||row.collisionError||row.transformWarning||transform?`<div class="pr-issues">${issues}${row.collisionError?`<span class="pr-warning">${html(row.collisionError)}</span>`:''}${row.transformWarning?`<span class="pr-warning">${html(row.transformWarning)}</span>`:''}${transform?`<span class="pr-warning">Transform Sync · XYZ × ${row.transformRatios.map(v=>Number(v).toFixed(3)).join(' / ')}</span>`:''}</div>`:''}
       <div class="actions"><button type="button" data-pr-action="select" data-key="${html(row.key)}">Select in Studio</button>
         <button type="button" data-pr-action="repair" data-key="${html(row.key)}" data-pr-blocked="${!repair}">Repair</button>
-        <button type="button" data-pr-action="sync" data-key="${html(row.key)}" data-pr-blocked="${!sync}">Sync</button></div></div>`;
+        ${transform?`<button type="button" data-pr-action="transform-sync" data-key="${html(row.key)}">Transform Sync</button>`:''}<button type="button" data-pr-action="sync" data-key="${html(row.key)}" data-pr-blocked="${!sync&&!transform}">${transform?'Sync without pivot':'Sync'}</button></div></div>`;
   }
 
   const eligibleExternal = () => (source.scan?.protected || []).filter(row =>
@@ -88,21 +108,25 @@
     box.innerHTML=entries.map(([slug,rows])=>{
       const repairs=rows.filter(needsRepair).length;
       const syncs=rows.filter(needsSync).length;
-      return `<details data-group="${html(slug)}" ${source.expanded.has(slug)?'open':''}>
-        <summary><b>${html(slug)}</b><span>${rows.length} размещений · Repair ${repairs} · Sync ${syncs}</span></summary>
+      const transforms=rows.filter(needsTransform).length;
+      const problem=rows.some(hasProblem);
+      return `<details data-group="${html(slug)}" ${problem?'class="pr-group-problem"':''} ${source.expanded.has(slug)?'open':''}>
+        <summary><b>${html(slug)}</b><span class="pr-group-summary"><span>${rows.length} размещений · Repair ${repairs} · Sync ${syncs}${transforms?` · Transform ${transforms}`:''}</span>${warning(problem)}</span></summary>
         <div class="pr-group-content"><div class="pr-group-actions">
           <button type="button" data-pr-action="repair-group" data-group="${html(slug)}"
             data-pr-blocked="${repairs===0}">Repair group (${repairs})</button>
           <button type="button" data-pr-action="sync-group" data-group="${html(slug)}"
             data-pr-blocked="${syncs===0}">Sync group (${syncs})</button>
+          ${transforms?`<button type="button" data-pr-action="transform-group" data-group="${html(slug)}">Transform Sync group (${transforms})</button>`:''}
           <small>Только ${html(slug)} · Repair исправляет Placement ID и метаданные, Sync обновляет ресурсы</small></div>
           <div class="pr-rows">${rows.map(item).join('')}</div></div></details>`;
     }).join('');
     const protectedRows=(data.protected || []).filter(r=>r.kind==='landscape_attachment');
-    if(protectedRows.length)box.innerHTML += `<details data-group="landscape-attachments">
-      <summary><b>LandscapePainter attachments</b><span>${protectedRows.length} · Sync ${eligibleExternal().length}</span></summary>
+    const externalKeys=new Set(eligibleExternal().map(row=>row.key));
+    if(protectedRows.length)box.innerHTML += `<details data-group="landscape-attachments" ${externalKeys.size?'class="pr-group-problem"':''} ${source.expanded.has('landscape-attachments')?'open':''}>
+      <summary><b>LandscapePainter attachments</b><span class="pr-group-summary"><span>${protectedRows.length} · Sync ${externalKeys.size}</span>${warning(externalKeys.size>0)}</span></summary>
       <div class="pr-group-content"><div class="pr-rows">${protectedRows.map(r=>`
-        <div class="pr-item"><strong>${html(r.name)}</strong><div class="pr-path">${html(r.path)}</div>
+        <div class="pr-item" ${externalKeys.has(r.key)?'data-pr-problem':''}><strong>${html(r.name)}</strong><div class="pr-path">${html(r.path)}</div>
         <small>${html(r.reason)} · ${r.canSync?'Требует Sync':'Protected (read-only)'}</small>
         ${r.canSync?`<div class="actions"><button type="button" data-pr-action="sync" data-key="${html(r.key)}">Sync</button></div>`:''}
         </div>`).join('')}</div></div></details>`;
@@ -128,7 +152,7 @@
       const data=await request(endpoint+'/actions?limit=40');
       const rows=data.actions || [];
       byId('pr-action-log').innerHTML=rows.length?rows.map(r=>{
-        const title=r.action==='repair'?'Repair':'Sync';
+        const title=r.action==='repair'?'Repair':r.action==='transform-sync'?'Transform Sync':'Sync';
         const selected=r.selected||[];
         const slugs=[...new Set(selected.map(x=>x.slug))];
         const scope=selected.length?`${selected.length} размещений · ${slugs.join(', ')}`:'Запись старого формата';
@@ -158,28 +182,57 @@
     if(!data || !Array.isArray(data.placements)) throw new Error('Некорректный ответ сканирования Studio');
     source.scan=data;source.stale=false;
     render();restoreViewport(position);
+    if(!automatic) jumpToFirstProblem();
     $status(`Ревизия #${data.revision?.revisionId}: ${data.summary.placements} размещений.`+
       (data.revision?.unchanged?' Без изменений.':' Снимок сохранён.'));
     if(data.warnings?.length) $action('Скан неполный: '+data.warnings.join('; ')+'. Repair/Sync заблокированы.');
     await Promise.all([loadRevisions(),loadActions()]);
   }
 
-  async function run(phase,keys=[],actionId=null) {
+  function collisionWarning(details) {
+    // Separate actionable toast: ordinary background notices cannot dismiss it.
+    return new Promise(resolve=>{
+      const notice=document.createElement('div');
+      notice.className='toast show pr-collision-confirm';
+      notice.setAttribute('role','alertdialog');
+      notice.setAttribute('aria-label','Warning · Collision Sync');
+      notice.innerHTML=`<strong>⚠ Warning · Collision Sync</strong>
+        <div>Неравномерный масштаб: коллизия может выходить за геометрию меша или отличаться формой. Применить приближённую коллизию?</div>
+        <div class="pr-collision-details">${details.map(row=>`<div><b>${html(row.name)} · ${html(row.key)}</b><br>${html(row.shape)} · ${html(row.reason)}<br>Увеличение XYZ: ${html((row.excessStuds||[]).map(v=>Number(v).toFixed(3)).join(' / '))} studs</div>`).join('')}</div>
+        <div class="actions"><button type="button" data-pr-decline>Отклонить</button><button type="button" data-pr-accept>Принять</button></div>`;
+      const finish=value=>{notice.remove();resolve(value);};
+      notice.querySelector('[data-pr-decline]').onclick=()=>finish(false);
+      notice.querySelector('[data-pr-accept]').onclick=()=>finish(true);
+      notice.addEventListener('keydown',event=>{if(event.key==='Escape')finish(false);});
+      document.body.append(notice);
+      notice.querySelector('[data-pr-decline]').focus();
+    });
+  }
+
+  async function run(phase,keys=[],actionId=null,{background=false}={}) {
     if(source.busy) return;
     source.busy=true;buttons();
     if(phase!=='scan') $action(phase==='select'?'Выделение в Studio…':
       phase==='undo'?'Отмена последней операции Studio…':`${phase.toUpperCase()} в Studio…`);
     try {
-      if(phase==='scan') await scan();
+      if(phase==='scan') await scan({automatic:background});
       else {
-        const reply=await request(endpoint,{method:'POST',body:JSON.stringify({
-          phase,scanToken:source.scan?.scanToken || '',keys,
-          ...(phase==='undo'?{actionId}:{})})});
-        const data=reply.studio;
+        const payload={phase,scanToken:source.scan?.scanToken || '',keys,
+          ...(phase==='undo'?{actionId}:{})};
+        let data=(await request(endpoint,{method:'POST',body:JSON.stringify(payload)})).studio;
+        if(data.approvalRequired===true) {
+          $action('Warning · требуется подтверждение приближённой коллизии.');
+          if(!await collisionWarning(data.warningDetails)) {
+            $action('Sync отклонён. Place не изменён.');
+            return;
+          }
+          data=(await request(endpoint,{method:'POST',body:JSON.stringify({...payload,approvalToken:data.approvalToken})})).studio;
+          if(data.approvalRequired===true) throw new Error('Подтверждение устарело. Выполни Scan Place.');
+        }
         $action(phase==='undo'?'Undo выполнен в Studio.':
           `Готово: ${data.changed ?? data.selected ?? 0} · ${data.note || ''}`+
           (data.skipped?.length?` · Пропущено: ${data.skipped.join('; ')}`:''));
-        if(phase==='repair'||phase==='sync'||phase==='undo') {
+        if(phase==='repair'||phase==='sync'||phase==='transform-sync'||phase==='undo') {
           // On a committed mutation the old Studio scan token is invalid.
           // Rescan transparently; keep the currently visible rows and viewport.
           source.stale=true;
@@ -201,7 +254,8 @@
     if(keys.length===0) return $action(phase==='repair'?'Нет нарушений структуры для Repair.':'Все подходящие ресурсы актуальны.');
     if(source.scan.incomplete) return $action('Неполное сканирование: изменения заблокированы.');
     const details=phase==='repair'?'Исправление Placement ID и метаданных Model, без изменения геометрии и CFrame':
-      'Замена только однозначно распознанных опубликованных ресурсов';
+      phase==='transform-sync'?'Сохранить текущие Size/CFrame MeshPart, перенести его трансформацию на pivot модели и заново создать Collision Blueprint. Проверяется однозначность статической геометрии.':
+      'Замена только однозначно распознанных опубликованных ресурсов; существующий pivot не меняется';
     if(!confirm(`${phase.toUpperCase()} · ${description || keys.length+' размещений'}\n${details}.\n\nПродолжить?`)) return;
     run(phase,keys);
   }
@@ -221,7 +275,10 @@
     const button=event.target.closest('button[data-pr-action]');
     if(!button||!active())return;
     const {prAction:phase,key,group}=button.dataset;
-    if(phase==='repair-group'||phase==='sync-group') {
+    if(phase==='transform-group') {
+      const keys=(groups()[group]||[]).filter(needsTransform).map(r=>r.key);
+      mutate('transform-sync',keys,`${group} · ${keys.length} размещений`);
+    } else if(phase==='repair-group'||phase==='sync-group') {
       const isRepair=phase==='repair-group';
       const keys=(groups()[group]||[]).filter(isRepair?needsRepair:needsSync).map(r=>r.key);
       mutate(isRepair?'repair':'sync',keys,`${group} · ${keys.length} размещений`);
@@ -265,7 +322,7 @@
   byId('pr-auto-scan').checked=(()=>{try{return localStorage.getItem('game1.placeRegistry.autoScan')==='1'}catch{return false}})();
   byId('pr-auto-scan').onchange=()=>{try{localStorage.setItem('game1.placeRegistry.autoScan',byId('pr-auto-scan').checked?'1':'0')}catch{}};
   setInterval(()=>{
-    if(byId('pr-auto-scan').checked&&!source.busy&&!document.hidden&&state.view==='place-registry')run('scan');
+    if(byId('pr-auto-scan').checked&&!source.busy&&!document.hidden&&state.view==='place-registry')run('scan',[],null,{background:true});
   },600000);
   window.game1PlaceRegistryLoad=()=>{
     if(!source.loaded){source.loaded=true;Promise.all([loadRevisions(),loadActions()]);}

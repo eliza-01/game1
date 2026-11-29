@@ -129,7 +129,8 @@ class AnchorM348(unittest.TestCase):
         self.assertIn('Collision Blueprint требует Sync', inventory)
         self.assertIn('Collision ✕ требует Sync', ui)
         self.assertIn('Collision ✕ повторить Capture', ui)
-        self.assertIn('item.stage)', sync)
+        self.assertIn('item.stage,true)', sync)
+        self.assertLess(sync.index('approvalRequired=true'), sync.index('TryBeginRecording'))
         self.assertNotIn('for _, part in ipairs(transaction.prior) do part:Destroy()', collision)
 
 

@@ -52,7 +52,10 @@ class WedgeApproxM354(unittest.TestCase):
         self.assertIn('if approximate and allowExcessive ~= true then', t)
         self.assertIn('slope/curvature may differ', t)
         self.assertIn('wedge or (cylinder and matchingRadii)', t)
-        self.assertIn('CFrame.fromMatrix(centre, scaledRight.Unit, scaledUp.Unit, scaledBack.Unit)', t)
+        self.assertIn('CFrame.fromMatrix(centre,', t)
+        self.assertIn('anchor.mesh.CFrame:VectorToWorldSpace(scaledRight.Unit)', t)
+        self.assertIn('anchor.mesh.CFrame:VectorToWorldSpace(scaledUp.Unit)', t)
+        self.assertIn('anchor.mesh.CFrame:VectorToWorldSpace(scaledBack.Unit)', t)
 
     def test_approx_still_uses_wedge_not_replacement_block(self):
         s = COLLISION.read_text(encoding='utf8')

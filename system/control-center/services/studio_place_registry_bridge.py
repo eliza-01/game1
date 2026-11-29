@@ -14,9 +14,9 @@ from studio_bridge import PORT, PROJECT, TOKEN, StudioBridgeError
 
 
 def run_place_registry_bridge(*, catalog: dict, phase: str, scan_token: str = '',
-                              keys: list[str] | None = None, undo_operation_id: str = '',
+                              keys: list[str] | None = None, undo_operation_id: str = '', approval_token: str = '',
                               timeout_seconds: float = 240) -> dict:
-    if phase not in ('scan', 'repair', 'sync', 'select', 'undo'):
+    if phase not in ('scan', 'repair', 'sync', 'transform-sync', 'select', 'undo'):
         raise ValueError('unknown Place Registry operation')
     if not isinstance(catalog, dict) or catalog.get('domain') != 'location_assets':
         raise ValueError('Place Registry requires Location Assets allowlist')
@@ -40,11 +40,15 @@ def run_place_registry_bridge(*, catalog: dict, phase: str, scan_token: str = ''
             raise ValueError('select explicit scanned placement keys')
     if phase == 'undo' and not re.fullmatch(r'[0-9a-f]{32}', undo_operation_id):
         raise ValueError('Unknown Studio recording for Undo')
+    if approval_token and (not isinstance(approval_token, str) or phase not in ('sync', 'transform-sync')
+                           or not re.fullmatch(r'[0-9a-fA-F-]{32,36}', approval_token)):
+        raise ValueError('invalid collision approval token')
     operation_id = uuid.uuid4().hex
     command = {'project': PROJECT, 'command': 'location-place-registry',
                'schemaVersion': 1, 'operationId': operation_id, 'phase': phase,
                'catalog': catalog, 'scanToken': scan_token, 'keys': keys or [],
-               'undoOperationId': undo_operation_id if phase == 'undo' else ''}
+               'undoOperationId': undo_operation_id if phase == 'undo' else '',
+               'approvalToken': approval_token}
     state = {'claimed': False, 'result': None}
 
     class Handler(BaseHTTPRequestHandler):

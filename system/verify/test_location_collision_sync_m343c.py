@@ -42,6 +42,10 @@ class CollisionSyncM343C(unittest.TestCase):
                 db.execute('UPDATE location_assets SET model_asset_id=?, '
                            'model_published_sha256=model_sha256 WHERE slug=?',
                            ('84002732967561', 'stone_fence_02'))
+            # M348+ requires a captured anchor to exist in the verified current
+            # publication inventory. Simulate that part of publication too.
+            store.record_mesh_id_inventory('stone_fence_02', [{'modelAssetId':'84002732967561',
+                'meshes':[{'meshId':'139744616815788','count':1,'visualNames':['stone_fence_02']}]}])
             empty = build_catalog(store)
             self.assertEqual(len(empty['items']), 1)
             self.assertEqual(empty['items'][0]['collisionBlueprintRevision'], 0)

@@ -29,6 +29,12 @@
 #place-registry-view .pr-groups summary{cursor:pointer;display:flex;justify-content:space-between;
     align-items:center;gap:12px;flex-wrap:wrap;padding:13px 16px;font-size:14px;list-style-position:inside}
 #place-registry-view .pr-groups summary span{color:var(--muted);font-size:12px}
+#place-registry-view .pr-group-summary{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+#place-registry-view .pr-groups details.pr-group-problem{border-color:color-mix(in srgb,var(--orange) 55%,var(--line))}
+#place-registry-view .pr-groups summary .pr-group-warning{color:var(--orange);font-weight:700;
+    padding:4px 8px;border:1px solid currentColor;border-radius:6px;white-space:nowrap}
+body.light #place-registry-view .pr-groups summary .pr-group-warning{color:#92500c}
+#place-registry-view .pr-item[data-pr-problem]{scroll-margin-top:96px;scroll-margin-bottom:12px}
 #place-registry-view .pr-group-content{padding:0 14px 14px;min-width:0}
 #place-registry-view .pr-group-actions{padding:10px 0 12px;display:flex;gap:8px;flex-wrap:wrap;
     align-items:center;border-top:1px solid var(--line)}
@@ -70,3 +76,12 @@
   #place-registry-view .pr-group-content{padding:0 9px 9px}
   #place-registry-view .pr-item{padding:12px 10px}
 }
+
+/* M676: persistent actionable collision warning; independent of transient notices. */
+.toast.show.pr-collision-confirm{z-index:90;border-color:var(--orange);display:grid;gap:12px;white-space:normal;max-height:calc(100vh - 48px);overflow:auto}
+.pr-collision-confirm>strong{color:var(--orange);font-size:16px}
+.pr-collision-details{max-height:240px;overflow:auto;display:grid;gap:8px;font-size:12px}
+.pr-collision-details>div{padding:9px;border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}
+.pr-collision-confirm .actions{display:flex;justify-content:flex-end;gap:8px}
+.pr-collision-confirm button{min-height:40px}
+.pr-collision-confirm [data-pr-accept]{border-color:var(--orange)}

@@ -15,7 +15,7 @@ local Icons = require(script.Parent:WaitForChild("StudioDebugIcons"))
 local BUTTON_SIZE = 44
 local BUTTON_GAP = 8
 local LEFT = HudCornerLayout.DebugLeft
-local TOP = 8
+local TOP = 8 + BUTTON_SIZE -- reserve one launcher height for Roblox Performance Stats
 local WINDOW_TOP = TOP + BUTTON_SIZE + BUTTON_GAP
 local function profile()
     return Profile.Resolve(Input.TouchEnabled, Access.GameplayTestEnabled())

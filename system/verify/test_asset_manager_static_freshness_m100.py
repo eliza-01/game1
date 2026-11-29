@@ -37,11 +37,18 @@ class TestAssetManagerStaticFreshness(unittest.TestCase):
                         handler.do_GET()
                         self.assertEqual(headers["Cache-Control"], "no-store")
                         self.assertTrue(handler.wfile.getvalue())
+                # A running web handler must see file edits without restarting.
+                (root / "monster-assets.js").write_text("const fresh=2;", encoding="utf-8")
+                handler.path = "/monster-assets.js?v=6"
+                handler.wfile = io.BytesIO()
+                handler.do_GET()
+                self.assertEqual(handler.wfile.getvalue(), b"const fresh=2;")
 
     def test_client_urls_and_favicon_are_explicit(self):
         html = (SERVER_DIR / "static" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("monster-assets.js?v=338", html)
-        self.assertIn("npc-assets.js?v=5", html)
+        for filename in ("monster-assets.js", "npc-assets.js"):
+            self.assertRegex(html, rf'src="{filename.replace(".", "[.]")}\?v=\d+(?:&[^"\s]+)?"')
+            self.assertTrue((SERVER_DIR / "static" / filename).is_file())
         self.assertIn('<link rel="icon" href="data:,">', html)
 
     def test_old_global_current_leak_does_not_return(self):

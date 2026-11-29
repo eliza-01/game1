@@ -45,10 +45,10 @@ class DebugDock(unittest.TestCase):
         self.assertIn('screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)', dock)
         for width in (280, 320, 375, 480, 600, 1024, 1920):
             columns = min(11, max(1, (width - 60 - 8 + 8) // 52))
-            points = {(60 + i % columns * 52, 8 + i // columns * 52) for i in range(11)}
+            points = {(60 + i % columns * 52, 52 + i // columns * 52) for i in range(11)}
             self.assertEqual(len(points), 11)
             self.assertTrue(all(x + 44 <= width - 8 for x, y in points))
-            panel_top = 60 + ((11 + columns - 1) // columns - 1) * 52
+            panel_top = 104 + ((11 + columns - 1) // columns - 1) * 52
             self.assertTrue(all(y + 44 < panel_top for x, y in points))
 
 if __name__ == '__main__':

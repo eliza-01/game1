@@ -34,6 +34,8 @@ services:
       CONTROL_TOKEN: Game1LocalControlV1
     ports:
       - "127.0.0.1:43820:8080"
+    volumes:
+      - ./static:/app/static:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks: [game1-control-net]

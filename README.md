@@ -42,6 +42,8 @@ rokit install
 .\sync.ps1
 ```
 
+После M677 `sync.ps1` обеспечивает работающий Rojo без остановки здорового процесса (`-status` для проверки). `control-center.ps1 -nobrowser` обеспечивает работающий AM; `-restartagent` / `-buildweb` только для соответствующих изменений. Статические JS/CSS/HTML доступны после обновления страницы. Полное выключение — `control-center-stop.ps1`. Подробнее: [M677](docs/workflows/M677_LOCAL_DEV_LIFECYCLE_RU.md).
+
 | Локальный сервис | Default address |
 | --- | --- |
 | Control Center | `http://127.0.0.1:43820` |

@@ -19,6 +19,8 @@ try {
     Write-Host '=== game1 bootstrap ==='
     rokit install
     Need rojo
+    & python -m pip install -r (Join-Path $Root 'system\tools\requirements-rojo.txt')
+    if ($LASTEXITCODE -ne 0) { throw 'Rojo status dependency installation failed' }
     rojo plugin install
     & (Join-Path $Root 'system\studio-plugin\install.ps1')
     if($ForcePlaceBuild){
@@ -32,5 +34,5 @@ try {
     if(-not $SkipDocker){ & (Join-Path $Root 'control-center.ps1') -NoBrowser }
     Write-Host ''
     Write-Host 'BOOTSTRAP OK'
-    Write-Host 'Open place\game1.rbxl in Studio. In the Rojo plugin connect to 127.0.0.1:34882, then run .\sync.ps1 in a separate PowerShell window.'
+    Write-Host 'Open place\game1.rbxl in Studio. In the Rojo plugin connect to 127.0.0.1:34882, then run .\sync.ps1 (managed background server; -status checks readiness).'
 } finally { Pop-Location }

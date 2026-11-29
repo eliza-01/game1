@@ -1,6 +1,6 @@
 -- Input intent only. The attack timeline and server still own attack acceptance.
 local Repeat = {}
-function Repeat.New()
+function Repeat.New(onAutomaticChanged)
     local sources = {}
     local automatic = false
     local nextAttempt = 0
@@ -10,14 +10,17 @@ function Repeat.New()
         if held then nextAttempt = 0 end
     end
     function state.SetAutomatic(enabled)
+        if automatic == enabled then return end
         automatic = enabled
         if enabled then nextAttempt = 0 end
+        if onAutomaticChanged then onAutomaticChanged(automatic) end
     end
     function state.Clear()
         table.clear(sources)
-        automatic = false
+        state.SetAutomatic(false)
         nextAttempt = 0
     end
+    function state.IsAutomatic() return automatic end
     function state.IsActive() return automatic or next(sources) ~= nil end
     function state.NoteAttempt(now) nextAttempt = now + 0.1 end
     function state.ShouldAttempt(now, busy)

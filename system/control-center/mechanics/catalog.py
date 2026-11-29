@@ -92,7 +92,7 @@ SOURCES = {
     'npc-animation-registry': ('src/shared/npc/NpcAnimationRegistry.luau', 'NPC · клипы'),
     'npc-display-name': ('src/client/combat/NpcDisplayNameFormatter.luau', 'NPC · форматирование имени'),
     'socket-volume-frames': ('src/shared/world/SocketVolumeFrames.luau', 'House · стабильный frame проёма'),
-    'house-state-icons': ('src/client/HudSvgIcons.luau', 'House · SVG-иконки состояний'),
+    'house-state-icons': ('src/client/HudIcons.luau', 'HUD · единые векторные иконки'),
     'overhead-policy': ('src/client/combat/OverheadVisibilityPolicy.luau', 'MNPC · правила видимости'),
     'overhead-pool': ('src/client/combat/OverheadViewPool.luau', 'MNPC · общий пул GUI'),
     'overhead-registry': ('src/client/combat/MnpcOverheadRegistry.luau', 'MNPC · readiness'),

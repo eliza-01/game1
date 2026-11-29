@@ -10,9 +10,9 @@ MOVEMENT = (ROOT / 'src/client/character/MovementController.luau').read_text(enc
 
 
 class CameraBackpedal(unittest.TestCase):
-    def test_backward_mode_has_no_device_or_attack_gate(self):
+    def test_backward_mode_uses_attack_gate_without_device_gate(self):
         mode = MOVEMENT.split('local function backwardLocomotion(', 1)[1].split('\nend', 1)[0]
-        self.assertIn('return axis.Y < -0.001', mode)
+        self.assertIn('return attackMovementRunning() and axis.Y < -0.001', mode)
         for forbidden in ('touchMovementActive', 'aimFacing', 'root', 'rightMouseDown'):
             self.assertNotIn(forbidden, mode)
         self.assertNotIn('backwardRelativeDirection', MOVEMENT)
@@ -24,7 +24,7 @@ class CameraBackpedal(unittest.TestCase):
         self.assertIn('forwardFlat * axis.Y + rightFlat * axis.X', direction)
         self.assertNotIn('root', direction)
         update = MOVEMENT.split('local function updateMovement(', 1)[1].split('function MovementController.SetTouchMovement', 1)[0]
-        self.assertIn('if backwardActive and not touchMovementActive and not liveAttackAim then\n\t\t\taxis = Vector2.new(0, -1)', update)
+        self.assertNotIn('axis = Vector2.new(0, -1)', update)
         self.assertEqual(update.count('moveDirection = cameraRelativeDirection(axis)'), 1)
         self.assertIn('if not movementLocked then', update)
         self.assertIn('controllerManager.MovingDirection = moveDirection', update)

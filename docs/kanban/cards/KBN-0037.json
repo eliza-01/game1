@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "87f049d3973107cf3ffe2d2f96702dac12b957f12b017aca4e79e881f498929f",
+  "specSha256": "d0e6fc44a29874bb00ae0f0f1cbb9e42e8cd60f7e510141959523e573ed34d65",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 48,
-  "updatedAt": "2026-11-29T12:38:00+00:00",
+  "revision": 50,
+  "updatedAt": "2026-11-29T18:57:17+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",
@@ -94,6 +94,11 @@
     {
       "id": "KBN-0037-T16",
       "title": "M668 · Runtime Appearance A/B: DBG spoiler, native DEV PC/Mobile group/model restore, streaming и двухклиентная изоляция",
+      "done": false
+    },
+    {
+      "id": "KBN-0037-T17",
+      "title": "M669 · PC / Mobile DEV: одинаковые HUD icons; retarget после смерти, autoattack range OFF без сброса aim; обычный бег назад вне атаки",
       "done": false
     }
   ],

@@ -12,15 +12,9 @@ local SpatialRoot = require(ReplicatedStorage:WaitForChild("Game1Shared")
 local UiSettings = require(script.Parent:WaitForChild("UiPresentationSettings"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 
+local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local player = Players.LocalPlayer
 local Feedback = {}
-local ICONS = table.freeze({
-    wood = "🪵",
-    carrot = "🥕",
-    onion = "🧅",
-    potato = "🥔",
-    meal = "🍲",
-})
 local MAX_TEXT_WIDTH = 420
 
 local function anchorForPlayer(): (Instance?, number)
@@ -53,13 +47,14 @@ local function rounded(parent: GuiObject, radiusPx: number)
 end
 
 local function showLine(anchor: Instance, headOffset: number, text: string, positive: boolean,
-    index: number, config: {[string]: any}, animated: boolean): BillboardGui
+    index: number, config: {[string]: any}, animated: boolean, icon: string?): BillboardGui
     local fontPx = tonumber(config.fontPx) or 18
     local padding = tonumber(config.paddingPx) or 5
-    local maxTextWidth = MAX_TEXT_WIDTH - padding * 2
+    local iconWidth = if icon and Icons.Has(icon) then fontPx + padding else 0
+    local maxTextWidth = MAX_TEXT_WIDTH - padding * 2 - iconWidth
     local measured = TextService:GetTextSize(text, fontPx, Enum.Font.GothamBold,
         Vector2.new(maxTextWidth, 200))
-    local width = measured.X + padding * 2
+    local width = measured.X + padding * 2 + iconWidth
     local height = measured.Y + padding * 2
 
     local billboard = Instance.new("BillboardGui")
@@ -91,7 +86,7 @@ local function showLine(anchor: Instance, headOffset: number, text: string, posi
     local label = Instance.new("TextLabel")
     label.Name = "ResourceText"
     label.BackgroundTransparency = 1
-    label.Position = UDim2.fromOffset(padding, padding)
+    label.Position = UDim2.fromOffset(padding + iconWidth, padding)
     label.Size = UDim2.fromOffset(measured.X, measured.Y)
     label.Font = Enum.Font.GothamBold
     label.TextSize = fontPx
@@ -102,6 +97,13 @@ local function showLine(anchor: Instance, headOffset: number, text: string, posi
     label.TextXAlignment = Enum.TextXAlignment.Center
     label.Parent = box
 
+    local iconCanvas: Frame? = nil
+    if icon and iconWidth > 0 then
+        local _, canvas = Icons.Mount(box, icon, label.TextColor3)
+        canvas.Size = UDim2.fromOffset(fontPx, fontPx)
+        canvas.Position = UDim2.new(0, padding + fontPx/2, .5, 0)
+        iconCanvas = canvas
+    end
     if animated then
         local duration = tonumber(config.durationSeconds) or 0.9
         local rise = tonumber(config.risePx) or 34
@@ -111,6 +113,11 @@ local function showLine(anchor: Instance, headOffset: number, text: string, posi
             BackgroundTransparency = 1,
         }):Play()
         TweenService:Create(label, tween, {TextTransparency = 1}):Play()
+        if iconCanvas then
+            for _, piece in ipairs(iconCanvas:GetChildren()) do
+                if piece:IsA("Frame") then TweenService:Create(piece, tween, {BackgroundTransparency = 1}):Play() end
+            end
+        end
         task.delay(duration + 0.1, function() billboard:Destroy() end)
     end
     return billboard
@@ -127,12 +134,12 @@ function Feedback.Show(items: {any})
         local amount = tonumber(item.amount)
         if not amount or amount ~= amount or amount == math.huge or amount == -math.huge
             or amount == 0 then continue end
-        local icon = ICONS[tostring(item.icon or "")] or "•"
+        local icon = tostring(item.icon or "")
         local count = math.max(1, math.floor(math.abs(amount) + 0.5))
-        local text = string.format("%s  %s%d  %s", icon, if amount > 0 then "+" else "−",
+        local text = string.format("%s%d  %s", if amount > 0 then "+" else "−",
             count, Language.FromSource(tostring(item.label or "")))
         index += 1
-        showLine(anchor, offset, text, amount > 0, index, cfg, true)
+        showLine(anchor, offset, text, amount > 0, index, cfg, true, icon)
         if index >= 8 then break end
     end
 end
@@ -142,7 +149,7 @@ end
 function Feedback.Preview(config: {[string]: any}): BillboardGui?
     local anchor, offset = anchorForPlayer()
     if not anchor then return nil end
-    local sample = showLine(anchor, offset, "🪵  −5  Дерево", false, 1, config, false)
+    local sample = showLine(anchor, offset, "−5  Дерево", false, 1, config, false, "wood")
     sample.Name = "Game1ResourcePreview"
     return sample
 end

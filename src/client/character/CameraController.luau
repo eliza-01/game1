@@ -29,7 +29,7 @@ local creationView: any? = nil
 local targetPitch = math.rad(cameraSettings.pitchDegrees)
 local distance = cameraSettings.distance
 local discardNextMouseDelta = false
-local autoAimMonster: Model? = nil
+local autoAimModel: Model? = nil
 local autoAimBone: Bone? = nil
 local autoAimNeedsSnap = false
 local autoAimChanged = Instance.new("BindableEvent")
@@ -39,12 +39,32 @@ raycastParameters.FilterType = Enum.RaycastFilterType.Exclude
 raycastParameters.IgnoreWater = false
 
 local function clearAutoAim()
-    if autoAimMonster then
-        autoAimMonster = nil
+    if autoAimModel then
+        autoAimModel = nil
         autoAimBone = nil
         autoAimNeedsSnap = false
         autoAimChanged:Fire(nil)
     end
+end
+
+
+local function autoAimRadius(): number
+    local profile = GameOptions.HealthUiSettings(
+        if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "mobile" else "desktop")
+    return math.clamp(tonumber((profile.monster or {}).maxDistanceStuds) or 100, 20, 800)
+end
+
+local function acquireAutoAim(): boolean
+    if not character or not root or character:GetAttribute("LifeState") ~= "Alive" then
+        clearAutoAim()
+        return false
+    end
+    local selected, bone = AutoAimTargeting.Acquire(character, autoAimRadius())
+    if not selected or not bone then clearAutoAim(); return false end
+    autoAimModel, autoAimBone = selected, bone
+    autoAimNeedsSnap = true
+    autoAimChanged:Fire(selected)
+    return true
 end
 
 
@@ -167,15 +187,22 @@ local function updateCamera(_deltaTime: number)
     local camera = Workspace.CurrentCamera
     if not currentRoot or not currentRoot.Parent or not camera then return end
 
-    local focusPoint = if autoAimMonster and autoAimBone
-        then AutoAimTargeting.Point(autoAimMonster, autoAimBone) else nil
-    if autoAimMonster and not focusPoint then clearAutoAim() end
+    local focusPoint = if autoAimModel and autoAimBone
+        then AutoAimTargeting.Point(autoAimModel, autoAimBone) else nil
+    if autoAimModel and not focusPoint then
+        local life = autoAimModel:GetAttribute("LifeState")
+        -- Reacquire once at the death edge, independent of automatic attack.
+        -- No scan if aim is manually cleared, out of range, or rig streams out.
+        if (life == "Dying" or life == "DeathIdle" or life == "Dead") and acquireAutoAim() then
+            focusPoint = AutoAimTargeting.Point(autoAimModel, autoAimBone)
+        else
+            clearAutoAim()
+        end
+    end
 
     if focusPoint then
         local delta = focusPoint - currentRoot.Position
-        local radius = math.clamp(tonumber((GameOptions.HealthUiSettings(
-            if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-            then "mobile" else "desktop").monster or {}).maxDistanceStuds) or 100, 20, 800)
+        local radius = autoAimRadius()
         if delta.Magnitude > radius then
             clearAutoAim()
             focusPoint = nil
@@ -328,7 +355,7 @@ function CameraController.CursorPoint(): Vector2
 end
 
 function CameraController.AutoAimTarget(): Model?
-    return autoAimMonster
+    return autoAimModel
 end
 
 function CameraController.AutoAimChanged(callback: (Model?) -> ()): RBXScriptConnection
@@ -336,20 +363,12 @@ function CameraController.AutoAimChanged(callback: (Model?) -> ()): RBXScriptCon
 end
 
 function CameraController.ToggleAutoAim(): boolean
-    if autoAimMonster then
+    if autoAimModel then
         clearAutoAim()
         return false
     end
     if not UserInputService.TouchEnabled or not character or not root then return false end
-    local profile = GameOptions.HealthUiSettings(
-        if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "mobile" else "desktop")
-    local radius = math.clamp(tonumber((profile.monster or {}).maxDistanceStuds) or 100, 20, 800)
-    local selected, bone = AutoAimTargeting.Acquire(character, radius)
-    if not selected or not bone then return false end
-    autoAimMonster, autoAimBone = selected, bone
-    autoAimNeedsSnap = true
-    autoAimChanged:Fire(selected)
-    return true
+    return acquireAutoAim()
 end
 
 function CameraController.GetAimRay(): (Vector3?, Vector3?)

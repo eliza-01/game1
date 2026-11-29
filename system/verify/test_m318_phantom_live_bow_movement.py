@@ -31,8 +31,8 @@ def step_root_yaw(current: float, aim: float, dt: float, moving=False,
     return wrap(current + overflow * blend)
 
 
-def backward_mode(y: float, is_touch: bool, live_bow: bool) -> bool:
-    return y < -0.001
+def backward_mode(y: float, is_touch: bool, attacking: bool) -> bool:
+    return attacking and y < -0.001
 
 
 class MonsterPhantom(unittest.TestCase):
@@ -108,10 +108,11 @@ class LiveBowAim(unittest.TestCase):
             slow = step_root_yaw(slow, math.radians(160), 1/30)
         self.assertAlmostEqual(fast, slow, delta=0.02)
 
-    def test_down_stick_backpedals_with_or_without_live_bow(self):
+    def test_down_stick_backpedals_only_during_attack(self):
         for y in (-1, -0.8, -0.3):
-            self.assertTrue(backward_mode(y, False, False))  # keyboard S
-            self.assertTrue(backward_mode(y, True, False))   # touch outside combat
+            self.assertFalse(backward_mode(y, False, False))  # keyboard S outside attack
+            self.assertTrue(backward_mode(y, False, True))   # keyboard S during attack
+            self.assertFalse(backward_mode(y, True, False))  # touch outside combat
             self.assertTrue(backward_mode(y, True, True))   # touch bow attack
         for y in (0, 0.6, 1):
             self.assertFalse(backward_mode(y, True, True))

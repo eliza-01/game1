@@ -26,16 +26,12 @@ class DebugIconsM558(unittest.TestCase):
         expected=['TL','CS','HS','CD','HP','UI','GP','AG','LD','AP']
         self.assertEqual(slots,list(zip(expected,map(str,range(len(expected))))))
         self.assertIn('count = 10',profile)
-        masks=re.findall(r'(\w+) = \{ label = "([^"]+)", rows = \{(.*?)\n    \} \}',icons,re.S)
-        self.assertEqual([m[0] for m in masks],expected)
-        for _,_,rows in masks:
-            pixels=re.findall(r'"([.#]+)"',rows)
-            self.assertEqual(len(pixels),24)
-            self.assertTrue(all(len(row)==24 for row in pixels))
-            self.assertGreater(sum(row.count('#') for row in pixels),40)
-        self.assertEqual(len({m[2] for m in masks}),len(expected))
-        self.assertIn('launcher.Text = ""',icons)
-        self.assertIn('canvas.Active = false',icons)
+        art=read('src/client/HudIconArt.luau')
+        for key in expected:
+            self.assertRegex(art,rf'\b{key} = ')
+            self.assertRegex(icons,rf'\b{key} = "[^"]+"')
+        self.assertIn('HudIcons.Apply(launcher, id',icons)
+        self.assertIn('canvas.Active = false',read('src/client/HudIcons.luau'))
         self.assertIn('paintIcon(if open then ACCENT else TEXT)',dock)
         self.assertNotIn('toggle.Text = "CS"',read('src/client/dev/CustomScalingDebugController.luau'))
 

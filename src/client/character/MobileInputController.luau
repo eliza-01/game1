@@ -49,14 +49,18 @@ function MobileInputController.Start(movementController: any, cameraController: 
     end
 
     local function setAutomatic(enabled: boolean)
-        automatic = enabled
-        attackController.SetAutomaticAttack(enabled)
-        view.SetAutomatic(enabled)
-        -- Preserve the existing mobile target assist without making it an attack gate.
+        -- User tap may start/stop both. Automatic range-stop changes only
+        -- repeat intent, never clears the independently owned camera target.
         if enabled ~= (cameraController.AutoAimTarget() ~= nil) then
             cameraController.ToggleAutoAim()
         end
+        automatic = attackController.SetAutomaticAttack(enabled)
+        view.SetAutomatic(automatic)
     end
+    attackController.AutomaticAttackChanged(function(enabled)
+        automatic = enabled
+        view.SetAutomatic(enabled)
+    end)
 
     local function resetTouch()
         for input, connection in cancellation do

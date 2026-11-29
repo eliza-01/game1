@@ -11,6 +11,7 @@ local GameOptions = require(Shared:WaitForChild("GameOptions"))
 local PublishedDebugAccess = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
+local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local Controller = {}
 local started = false
 local DARK = Color3.fromRGB(18, 22, 29)
@@ -80,11 +81,12 @@ function Controller.Start()
             return -- no mobile WeaponMenuPanel or catalog UI
         end
 
-        local launcher = makeButton(gui, "⚔  ОРУЖИЕ", 42)
+        local launcher = makeButton(gui, "", 42)
         launcher.Name = "WeaponMenuToggle"
         launcher.AnchorPoint = Vector2.zero
         launcher.Position = UDim2.fromOffset(14, 58)
-        launcher.Size = UDim2.fromOffset(132, 42)
+        launcher.Size = UDim2.fromOffset(42, 42)
+        Icons.Apply(launcher, "Attack")
         launcher.BackgroundColor3 = DARK
         launcher.BackgroundTransparency = 0.15
 

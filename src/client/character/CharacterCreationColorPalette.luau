@@ -3,6 +3,7 @@
 local UserInputService = game:GetService("UserInputService")
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local SavedRow = require(script.Parent:WaitForChild("CharacterCreationSavedColorRow"))
+local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local Picker = {}
 Picker.__index = Picker
 
@@ -178,7 +179,7 @@ function Picker.new(parent: Frame)
     local save = button(overlay, "SaveCustomColor")
     save.Position = UDim2.new(1, -77, 0, 460)
     save.Size = UDim2.fromOffset(57, 43)
-    save.Text = "💾"
+    Icons.Apply(save, "Save", save.TextColor3)
     save.TextSize = 23
     local saveStatus = Instance.new("TextLabel")
     saveStatus.Name = "SavedColorStatus"

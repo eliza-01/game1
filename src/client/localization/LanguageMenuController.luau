@@ -20,9 +20,7 @@ local started = false
 
 local ORDER = {"ru-ru", "en-us", "de-de", "zh-cn", "it-it", "es-es",
     "fr-fr", "pt-br", "ja-jp", "ko-kr"}
-local FLAGS = table.freeze({["ru-ru"] = "🇷🇺", ["en-us"] = "🇺🇸", ["de-de"] = "🇩🇪",
-    ["zh-cn"] = "🇨🇳", ["it-it"] = "🇮🇹", ["es-es"] = "🇪🇸", ["fr-fr"] = "🇫🇷",
-    ["pt-br"] = "🇧🇷", ["ja-jp"] = "🇯🇵", ["ko-kr"] = "🇰🇷"})
+
 
 local function corner(parent: Instance, radius: number)
     local value = Instance.new("UICorner")
@@ -175,7 +173,7 @@ function Controller.Start()
         button.Font = Enum.Font.GothamBold
         button.TextSize = 15
         button.TextColor3 = Color3.fromRGB(238, 245, 249)
-        button.Text = FLAGS[locale] .. "  " .. Catalog.locales[locale]
+        button.Text = string.upper(string.sub(locale,1,2)) .. "  " .. Catalog.locales[locale]
         button.TextTruncate = Enum.TextTruncate.AtEnd
         button.Parent = list
         corner(button, 8)

@@ -2,7 +2,7 @@
 local Layout = require(script.Parent:WaitForChild("MobileLayout"))
 local GuiService = game:GetService("GuiService")
 local Theme = require(script.Parent.Parent.Parent:WaitForChild("HudButtonTheme"))
-local Icons = require(script.Parent.Parent.Parent:WaitForChild("HudSvgIcons"))
+local Icons = require(script.Parent.Parent.Parent:WaitForChild("HudIcons"))
 local View = {}
 local function resolve()
     local area = GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
@@ -106,13 +106,16 @@ function View.Create(playerGui: PlayerGui)
     local automatic = false
     local target: Model? = nil
     stroke(aim, ACTION_COLORS.Aim, 0.65, 2)
+    stroke(attack, ACTION_COLORS.Aim, 1, 3)
     local function paintAim()
-        local outline = aim:FindFirstChildOfClass("UIStroke")
-        if outline then
-            outline.Transparency = if automatic then 0 else 0.65
-            outline.Thickness = if automatic then 3 else 2
-            outline.Color = if target then Color3.fromRGB(255,255,255) else ACTION_COLORS.Aim
+        local aimOutline = aim:FindFirstChildOfClass("UIStroke")
+        local attackOutline = attack:FindFirstChildOfClass("UIStroke")
+        if aimOutline then
+            aimOutline.Transparency = if target then 0 else 0.65
+            aimOutline.Thickness = if target then 3 else 2
+            aimOutline.Color = if target then Color3.fromRGB(255,255,255) else ACTION_COLORS.Aim
         end
+        if attackOutline then attackOutline.Transparency = if automatic then 0 else 1 end
     end
     function result.SetAutomatic(enabled: boolean)
         automatic = enabled

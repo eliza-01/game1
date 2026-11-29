@@ -4,18 +4,9 @@ local GuiService = game:GetService("GuiService")
 local Layout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileLayout"))
 local ActionRegistry = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileActionRegistry"))
 local Theme = require(script.Parent.Parent:WaitForChild("HudButtonTheme"))
+local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local Slots = {}
 local TYPES = {"dagger", "sword", "bigsword", "bow"}
-local function line(parent: GuiObject, x: number, y: number, w: number, h: number, angle: number)
-    local piece = Instance.new("Frame")
-    piece.BackgroundColor3 = Color3.fromRGB(225, 232, 236)
-    piece.BorderSizePixel = 0
-    piece.AnchorPoint = Vector2.new(0.5, 0.5)
-    piece.Position = UDim2.fromScale(x, y)
-    piece.Size = UDim2.fromScale(w, h)
-    piece.Rotation = angle
-    piece.Parent = parent
-end
 function Slots.Create(gui: ScreenGui, choose: (string) -> ())
     local buttons: {[string]: TextButton} = {}
     for _, kind in ipairs(TYPES) do
@@ -34,17 +25,7 @@ function Slots.Create(gui: ScreenGui, choose: (string) -> ())
         local corner = Instance.new("UICorner")
         corner.CornerRadius = UDim.new(0, 7)
         corner.Parent = button
-        if kind == "bow" then
-            line(button,.48,.28,.09,.35,-35)
-            line(button,.48,.72,.09,.35,35)
-            line(button,.30,.50,.05,.65,0)
-            line(button,.53,.50,.60,.06,0)
-        else
-            local blade = if kind == "dagger" then .34 elseif kind == "bigsword" then .64 else .50
-            line(button,.58,.40,if kind == "bigsword" then .20 else .10,blade,45)
-            line(button,.42,.57,.34,.08,45)
-            line(button,.32,.70,.10,.25,45)
-        end
+        Icons.Apply(button, kind)
         ActionRegistry.Register(button, "Weapon", function() choose(kind) end)
         buttons[kind] = button
     end

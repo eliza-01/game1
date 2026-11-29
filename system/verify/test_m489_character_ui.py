@@ -45,9 +45,8 @@ class CharacterUiM489(unittest.TestCase):
         c = read('src/client/character/CharacterCreationController.luau')
         a = read('src/client/character/CharacterCreationAppearanceView.luau')
         catalog = json.loads(read('assets/manifests/game-localization.json'))
-        for locale in catalog['locales']:
-            self.assertIn('["' + locale + '"] = "', m.split('local FLAGS')[1].split('local function corner')[0])
-        self.assertIn('FLAGS[locale] .. "  " .. Catalog.locales[locale]', m)
+        self.assertNotIn('local FLAGS',m)
+        self.assertIn('string.upper(string.sub(locale,1,2)) .. "  " .. Catalog.locales[locale]',m)
         self.assertIn('controls.selectionCaption.Text = tostring(index)', read('src/client/character/CharacterRosterView.luau'))
         self.assertIn('"creation.selection_level", {level = level or 1}', p)
         self.assertNotIn('selectionHint', p)

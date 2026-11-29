@@ -1,5 +1,7 @@
 # M605 — объединение M604 и прогрева
 
+> M669 supersedes the runtime raster/emoji icon renderer: see `M669_TEST_HOTFIXES_RU.md`. Historical behavior below.
+
 База M603. M604 отдельно не устанавливается.
 
 - HUD: общий правый device-safe край 2 px для Attack/Skill4/weapon grid. Jump под Skill1; общий размер 46% Attack, weapon 37%. Дуга 1.28 диаметра для раздельных прямоугольных hit targets. CoreUI safe rect только для масштаба. Проверить на телефоне с вырезом, при повороте и в Studio emulator.

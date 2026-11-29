@@ -16,7 +16,14 @@ local RigidMount = require(game:GetService("ReplicatedStorage"):WaitForChild("Ga
     :WaitForChild("rig"):WaitForChild("RigidEquipmentMount"))
 local AttackController = {}
 local started = false
-local repeatInput = require(script.Parent:WaitForChild("AttackRepeatInput")).New()
+local Targeting = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("MobileAutoAimTargeting"))
+local automaticChanged = Instance.new("BindableEvent")
+local repeatInput = require(script.Parent:WaitForChild("AttackRepeatInput")).New(function(enabled)
+    if not enabled then Targeting.ClearAttackWitness() end
+    automaticChanged:Fire(enabled)
+end)
+local nextRangeCheckAt = 0
+local RANGE_CHECK_INTERVAL = 0.10
 local attemptAttack: () -> () = function() end
 
 function AttackController.SetAttackHeld(source: string, held: boolean)
@@ -24,7 +31,15 @@ function AttackController.SetAttackHeld(source: string, held: boolean)
 end
 
 function AttackController.SetAutomaticAttack(enabled: boolean)
-    repeatInput.SetAutomatic(enabled)
+    local character = Players.LocalPlayer.Character
+    local accepted = enabled and character ~= nil and character:GetAttribute("LifeState") == "Alive"
+        and Targeting.HasAttackTarget(character)
+    repeatInput.SetAutomatic(accepted == true)
+    nextRangeCheckAt = os.clock() + RANGE_CHECK_INTERVAL
+    return repeatInput.IsAutomatic()
+end
+function AttackController.AutomaticAttackChanged(callback)
+    return automaticChanged.Event:Connect(callback)
 end
 local movementController: any = nil
 local animationController: any = nil
@@ -116,6 +131,14 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
     bowAimRemote = remotes:WaitForChild("BowAimUpdate") :: RemoteEvent
 
     RunService.RenderStepped:Connect(function(_deltaTime)
+        -- Stop repeat intent, never cancel the in-flight attack or camera lock.
+        if repeatInput.IsAutomatic() and os.clock() >= nextRangeCheckAt then
+            nextRangeCheckAt = os.clock() + RANGE_CHECK_INTERVAL
+            local c = Players.LocalPlayer.Character
+            if not c or c:GetAttribute("LifeState") ~= "Alive" or not Targeting.HasAttackTarget(c) then
+                repeatInput.SetAutomatic(false)
+            end
+        end
         -- Both weapon types track the live camera through the COMPLETE clip.
         -- Bow still captures one authoritative Release snapshot; melee updates
         -- bounded camera AIM packets until HitEnd, never hitboxes or damage.

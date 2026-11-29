@@ -1,0 +1,105 @@
+-- Test actual pure helpers and the actual targeting module under a small
+-- engine double. The Python harness only translates Luau type syntax.
+table.freeze = table.freeze or function(t) return t end
+table.clear = table.clear or function(t) for k in pairs(t) do t[k]=nil end end
+math.clamp = math.clamp or function(x,a,b) return math.max(a,math.min(b,x)) end
+local Repeat = assert(loadfile('src/client/combat/AttackRepeatInput.luau'))()
+local events = {}
+local repeatInput = Repeat.New(function(on) events[#events+1]=on end)
+repeatInput.SetAutomatic(true)
+repeatInput.SetHeld('mouse',true)
+repeatInput.SetAutomatic(false)
+assert(not repeatInput.IsAutomatic() and repeatInput.IsActive())
+assert(repeatInput.ShouldAttempt(1,false))
+repeatInput.SetHeld('mouse',false)
+assert(not repeatInput.IsActive())
+repeatInput.SetAutomatic(true); repeatInput.Clear(); repeatInput.Clear()
+assert(#events==4 and events[1] and not events[2] and events[3] and not events[4])
+
+local art = assert(loadfile('src/client/HudIconArt.luau'))()
+local seen={}
+for name,paths in pairs(art) do
+    local signature={}
+    assert(#paths>0,name)
+    for _,path in ipairs(paths) do
+        assert(#path>=4 and #path%2==0,name)
+        for _,v in ipairs(path) do assert(v>=0 and v<=24,name); signature[#signature+1]=v end
+        signature[#signature+1]=';'
+    end
+    local key=table.concat(signature,',')
+    assert(not seen[key],name); seen[key]=true
+end
+assert(art.LockClosed and art.LockOpen and art.Attack and art.Aim and art.Jump and art.Settings and art.AP)
+
+local vmt={}
+local function v(x,y,z) return setmetatable({X=x,Y=y or 0,Z=z or 0},vmt) end
+vmt.__sub=function(a,b) return v(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+vmt.__index={Dot=function(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end}
+function typeof(x) return getmetatable(x)==vmt and 'Vector3' or type(x) end
+local world={CurrentCamera={CFrame={Position=v(0,2,0)}}}
+local visits, rays, boneWalks=0,0,0
+local function folder(name)
+    local f={Name=name,Parent=world,children={}}
+    function f:GetChildren() visits=visits+1; return self.children end
+    world[name]=f
+    return f
+end
+local monsters,npcs=folder('Monsters'),folder('NPCs')
+function world:FindFirstChild(name) return self[name] end
+function world:Raycast(origin,ray,params)
+    rays=rays+1
+    if params.FilterDescendantsInstances[2].blocked then return {} end
+end
+local function actor(parent,x,y,z)
+    local m={Parent=parent,attrs={LifeState='Alive',Damageable=true,AttackRadius=7}}
+    m.root={Position=v(x,y,z),IsA=function(_,name) return name=='BasePart' end}
+    m.bone={Name='neck',TransformedWorldCFrame={Position=v(x,(y or 0)+1,z)},IsA=function(_,name) return name=='Bone' end,IsDescendantOf=function(_,candidate) return candidate==m end}
+    function m:IsA(name) return name=='Model' end
+    function m:GetAttribute(name) return self.attrs[name] end
+    function m:FindFirstChild(name) return name=='RootCollider' and self.root or nil end
+    function m:GetDescendants() boneWalks=boneWalks+1; return {self.bone} end
+    if parent and parent.children then parent.children[#parent.children+1]=m end
+    return m
+end
+local shared={WaitForChild=function(_,name) return name end}
+local replicated={WaitForChild=function(_,name) return shared end}
+-- GetCombat folder is represented by the same tiny shared proxy.
+function shared:WaitForChild(name) if name=='combat' then return self end; return name end
+local realRequire=require
+function require(name)
+    if name=='AttackConfig' then return {Range=7,MaxAimDistance=420} end
+    if name=='BowRangeGeometry' then return assert(loadfile(arg[2]))() end
+    return realRequire(name)
+end
+game={GetService=function(_,name) if name=='Workspace' then return world else return replicated end end}
+RaycastParams={new=function() return {} end}
+Enum={RaycastFilterType={Exclude='exclude'}}
+local targeting=assert(loadfile(arg[1]))()
+local player=actor(world,0)
+local a,b,c=actor(monsters,6),actor(monsters,3),actor(npcs,5)
+local dead=actor(monsters,1);dead.attrs.LifeState='Dying';dead.attrs.Damageable=false
+assert(targeting.Acquire(player,50)==b)
+b.attrs.LifeState='Dying'; b.attrs.Damageable=false
+assert(targeting.Point(b,b.bone)==nil)
+assert(targeting.Acquire(player,50)==c)
+c.blocked=true
+assert(targeting.Acquire(player,50)==a)
+local oldRays,oldBones=rays,boneWalks
+assert(targeting.HasAttackTarget(player))
+local oldVisits=visits
+for i=1,100 do assert(targeting.HasAttackTarget(player)) end
+assert(visits==oldVisits and rays==oldRays and boneWalks==oldBones,'positive witness must avoid new scans')
+a.attrs.Damageable=false
+assert(targeting.HasAttackTarget(player)) -- NPC still alive within radius
+player.attrs.AttackRadius=2
+assert(not targeting.HasAttackTarget(player))
+assert(targeting.Acquire(player,50)==nil) -- only remaining NPC is obstructed
+c.blocked=false
+assert(targeting.Acquire(player,50)==c) -- aim range independent of attack radius
+player.attrs.EquippedWeaponType='bow';player.attrs.AttackRadius=5
+c.root.Position=v(4,4,0)
+assert(targeting.HasAttackTarget(player)) -- horizontal bow radius, shared vertical bound
+c.root.Position=v(4,6,0)
+assert(not targeting.HasAttackTarget(player))
+targeting.ClearAttackWitness()
+print('M669 repeat, icon geometry, nearest target, range/witness oracle OK')

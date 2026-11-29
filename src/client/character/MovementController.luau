@@ -277,8 +277,8 @@ local function walkModifierDown(): boolean
 end
 
 local function backwardLocomotion(axis: Vector2): boolean
-	-- Keyboard and touch select the same reversed gait from camera-space input.
-	return axis.Y < -0.001
+	-- Reverse gait belongs only to the current attack timeline, not aim lock.
+	return attackMovementRunning() and axis.Y < -0.001
 end
 
 local function cameraForwardDirection(): Vector3
@@ -535,11 +535,6 @@ local function updateMovement(deltaTime: number)
 	local movementLocked = now < movementLockUntil or character:GetAttribute("SkillMoveMultiplier") == 0
 	local moveDirection = Vector3.zero
 	if not movementLocked then
-		-- Preserve the desktop one-axis S/Down rule outside live attacks.
-		-- Touch retains analog strength and diagonals; neither path uses root yaw.
-		if backwardActive and not touchMovementActive and not liveAttackAim then
-			axis = Vector2.new(0, -1)
-		end
 		moveDirection = cameraRelativeDirection(axis)
 	end
 	controllerManager.MovingDirection = moveDirection
@@ -579,7 +574,7 @@ local function updateMovement(deltaTime: number)
 				-- Moving players face travel, as they do with hands equipped.
 				controllerManager.FacingDirection = moveDirection
 			else
-				-- Backpedal faces camera-forward on both devices, even without RMB.
+				-- During an attack, backpedal faces camera-forward on both devices.
 				local cameraForward = cameraForwardDirection()
 				if cameraForward.Magnitude > 0.001 then
 					controllerManager.FacingDirection = cameraForward

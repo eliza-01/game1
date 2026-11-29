@@ -3,6 +3,7 @@
 -- this view renders only one active category to avoid a giant scrolling form.
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local SavedRow = require(script.Parent:WaitForChild("CharacterCreationSavedColorRow"))
+local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local View = {}
 local INK = Color3.fromRGB(243, 235, 218)
 local GOLD = Color3.fromRGB(215, 179, 115)
@@ -37,7 +38,7 @@ local function lockButton(parent: Instance, order: number, locked: boolean, togg
     button.TextColor3 = if locked then GOLD else INK
     button.Font = Enum.Font.GothamBold
     button.TextSize = 19
-    button.Text = if locked then "🔒" else "🔓"
+    Icons.Apply(button, if locked then "LockClosed" else "LockOpen", button.TextColor3)
     button.AutoButtonColor = toggle ~= nil
     button.Active = toggle ~= nil
     button.Parent = parent

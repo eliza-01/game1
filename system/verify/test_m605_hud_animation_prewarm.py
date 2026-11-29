@@ -32,16 +32,14 @@ class M605(unittest.TestCase):
             step=read('src/client/'+filename).split('local function step(')[1]
             self.assertLess(step.index(gate),step.index('targetBone.Transform ='))
             self.assertIn('entry.weight = 0',step)
-    def test_svg_raster_payload_and_png_dimensions(self):
-        data=read('src/client/character/mobile/MobileActionIconData.luau')
+    def test_mobile_uses_shared_asset_free_icon_art(self):
+        art=read('src/client/HudIconArt.luau')
         for name in ('Attack','Jump','Aim'):
-            self.assertEqual(ET.parse(ROOT/f'assets/ui/mobile-actions/{name}.svg').getroot().tag,'{http://www.w3.org/2000/svg}svg')
-            raw=re.search(rf'{name} = "([0-9a-f]+)"',data)[1]
-            payload=b''.join(bytes.fromhex(raw[i+4:i+12])*int(raw[i:i+4],16) for i in range(0,len(raw),12))
-            png=(ROOT/f'assets/ui/mobile-actions/{name}.png').read_bytes()
-            self.assertEqual(png[:8],b'\x89PNG\r\n\x1a\n')
-            self.assertEqual(struct.unpack('>II',png[16:24]),(48,48))
-            self.assertEqual(len(payload),48*48*4)
+            self.assertRegex(art, rf'\b{name} = ')
+        icons=read('src/client/HudIcons.luau')
+        self.assertIn('UIAspectRatioConstraint',icons)
+        self.assertNotIn('CreateEditableImage(',icons)
+        self.assertFalse((ROOT/'src/client/character/mobile/MobileActionIconData.luau').exists())
         self.assertIn('Icons.Apply(button, name)',read('src/client/character/mobile/MobileControlsView.luau'))
     def test_alignment_theme_and_lock_order(self):
         layout=read('src/client/character/mobile/MobileLayout.luau')

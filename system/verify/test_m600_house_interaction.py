@@ -10,9 +10,9 @@ def read(path):
 
 class M600(unittest.TestCase):
     def test_shared_house_icon_art(self):
-        data = read('src/client/HudIconArt.luau')
-        for state in ['LockClosed', 'LockOpen', 'DoorClosed', 'DoorOpen']:
-            self.assertRegex(data, rf'\b{state} = ')
+        data = read('src/client/HudIcons.luau')
+        for state, sprite in [('LockClosed','lock_closed'), ('LockOpen','lock_open'), ('DoorClosed','door_closed'), ('DoorOpen','door_open')]:
+            self.assertIn(f'{state} = "badge.{sprite}"', data)
         self.assertIn('Icons.Apply(action, iconState)', read('src/client/world/HouseSocketPromptController.luau'))
         self.assertFalse((ROOT/'src/client/world/HouseInteractionIconData.luau').exists())
     def test_volume_gated_door_and_activation(self):

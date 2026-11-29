@@ -53,14 +53,23 @@ except (OSError, ValueError, KeyError) as exc:
 finally:
     sys.path.pop(0)
 
-# M673: a generated gameplay atlas must be present in the shared Rojo source tree.
+# M679: the atlas is compiled into the already-used client icon data module.
 try:
-    shared_path = json.loads((ROOT / 'default.project.json').read_text(encoding='utf-8'))['tree']['ReplicatedStorage']['Game1Shared']['$path']
-    registry_path = ROOT / shared_path / 'interface/GameplayIconRegistry.luau'
-    if not registry_path.is_file():
-        err('GameplayIconRegistry missing from Rojo source; restart Control Center to regenerate')
+    import re
+    client_path = json.loads((ROOT / 'default.project.json').read_text(encoding='utf-8'))['tree']['StarterPlayer']['StarterPlayerScripts']['Game1Client']['$path']
+    sys.path.insert(0, str(ROOT / 'system/control-center'))
+    from services.gameplay_icon_runtime import render
+    registry = (ROOT / client_path / 'HudIconArt.luau').read_text(encoding='utf-8')
+    match = re.search(r'Image = "(?:rbxassetid://([1-9][0-9]*))?"', registry)
+    if not match or registry != render(ROOT, match.group(1) or ''):
+        err('HudIconArt atlas projection mismatch; restart Control Center to regenerate')
+    if (ROOT / 'src/shared/interface/GameplayIconRegistry.luau').exists():
+        err('Obsolete standalone GameplayIconRegistry source')
 except (OSError, ValueError, KeyError, TypeError) as exc:
     err(f'Gameplay atlas Rojo mapping verification failed: {exc}')
+finally:
+    if sys.path[0] == str(ROOT / 'system/control-center'):
+        sys.path.pop(0)
 
 # M667: permit Edit capture even if an identity is missing; compiled Runtime blocks it.
 sys.path.insert(0, str(ROOT / 'system/control-center'))

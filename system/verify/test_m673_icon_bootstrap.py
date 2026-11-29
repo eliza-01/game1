@@ -1,4 +1,4 @@
-"""M673: optional atlas never owns client boot; actual renderer in a Lua API mock."""
+"""M679 supersedes M673: stable client atlas data and native image readiness mock."""
 import json
 import re
 import shutil
@@ -13,19 +13,20 @@ ROOT = Path(__file__).resolve().parents[2]
 class M673(unittest.TestCase):
     def test_rojo_source_and_registry_contract(self):
         tree = json.loads((ROOT / 'default.project.json').read_text(encoding='utf8'))['tree']
-        shared = ROOT / tree['ReplicatedStorage']['Game1Shared']['$path']
-        registry = (shared / 'interface/GameplayIconRegistry.luau').read_text(encoding='utf8')
+        client = ROOT / tree['StarterPlayer']['StarterPlayerScripts']['Game1Client']['$path']
+        registry = (client / 'HudIconArt.luau').read_text(encoding='utf8')
         self.assertRegex(registry, r'Image = "(?:rbxassetid://[0-9]+)?"')
         data = json.loads((ROOT / 'assets/authoring/ui/interface_gameplay_01_640x512_atlas.json').read_text(encoding='utf8'))
         for name, rect in data['sprites'].items():
             self.assertIn(f'[{json.dumps(name)}] = table.freeze({{{", ".join(map(str, rect["offset"] + rect["size"]))}}})', registry)
-        renderer = (ROOT / 'src/client/HudIcons.luau').read_text(encoding='utf8')
-        self.assertNotIn('WaitForChild("GameplayIconRegistry")', renderer)
-        self.assertNotIn('WaitForChild("interface")', renderer)
-        self.assertIn('task.defer(resolveRegistry)', renderer)
-        self.assertIn('pcall(require, module)', renderer)
+        renderer = (client / 'HudIcons.luau').read_text(encoding='utf8')
+        self.assertNotIn('GameplayIconRegistry', renderer)
+        self.assertNotIn('ReplicatedStorage', renderer)
+        self.assertIn('local Registry = Art.Atlas', renderer)
+        self.assertIn('image:GetPropertyChangedSignal("IsLoaded")', renderer)
+        self.assertFalse((ROOT / 'src/shared/interface/GameplayIconRegistry.luau').exists())
 
-    def test_actual_renderer_missing_late_ready_and_invalid(self):
+    def test_actual_renderer_loaded_late_failed_missing_and_invalid(self):
         lua = shutil.which('texlua') or shutil.which('lua')
         if not lua:
             self.skipTest('stock Lua interpreter unavailable; run native Studio acceptance')
@@ -37,4 +38,4 @@ class M673(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / 'HudIcons.lua'
             target.write_text(code, encoding='utf8')
-            subprocess.run([lua, str(ROOT / 'system/verify/m673_icon_bootstrap.lua'), str(target)], check=True, timeout=15)
+            subprocess.run([lua, str(ROOT / 'system/verify/m673_icon_bootstrap.lua'), str(target), str(ROOT / "src/client/HudIconArt.luau")], check=True, timeout=15)

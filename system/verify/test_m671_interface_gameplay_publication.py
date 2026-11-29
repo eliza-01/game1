@@ -61,7 +61,7 @@ class GameplayAtlasM671(unittest.TestCase):
             self.assertEqual(status, 200, result)
             self.assertEqual(result['publishedAssetId'], '12345')
             self.assertEqual(result['exportWarnings'], [])
-            self.assertIn('rbxassetid://12345', (self.registry.root/'src/shared/interface/GameplayIconRegistry.luau').read_text())
+            self.assertIn('rbxassetid://12345', (self.registry.root/'src/client/HudIconArt.luau').read_text())
             self.assertEqual(self.registry.binding('interface','gameplay')['published_id'], '12345')
             self.assertEqual(create.call_args.args[0].name, GAMEPLAY_ATLAS+'.png')
             self.assertEqual(create.call_args.kwargs['display_name'], 'interface_gameplay_01 atlas 640x512')

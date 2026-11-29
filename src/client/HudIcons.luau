@@ -1,73 +1,28 @@
 -- Authored gameplay sprites; remaining actions without an authored sprite use the existing glyphs.
 -- Only constructed on UI creation.
 local Art = require(script.Parent:WaitForChild("HudIconArt"))
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
--- Optional presentation data must never block Game1Client bootstrap.
-local Registry = nil
-local pending = setmetatable({}, {__mode = "k"})
-local observer = nil
-local attempted = nil
-local started = false
+local ContentProvider = game:GetService("ContentProvider")
+local Registry = Art.Atlas
+local warnedRegistry = false
+local diagnosticsStarted = false
+local readyLogged = false
 
-local function applySprite(image, sprite)
-    local rect = Registry.Sprites[sprite]
-    if type(rect) ~= "table" or type(rect[1]) ~= "number" or type(rect[2]) ~= "number"
-        or type(rect[3]) ~= "number" or type(rect[4]) ~= "number" then
-        warn("[game1][interface] Missing gameplay sprite: " .. sprite)
-        return false
-    end
-    image.ImageRectOffset = Vector2.new(rect[1],rect[2])
-    image.ImageRectSize = Vector2.new(rect[3],rect[4])
-    image.Image = Registry.Image
-    local label = image:FindFirstChild("AtlasUnavailable")
-    if label then label:Destroy() end
-    return true
-end
-
-local function findRegistry()
-    local shared = ReplicatedStorage:FindFirstChild("Game1Shared")
-    local folder = shared and shared:FindFirstChild("interface")
-    return folder and folder:FindFirstChild("GameplayIconRegistry")
-end
-
-local function resolveRegistry()
-    if Registry then return end
-    local module = findRegistry()
-    if not module or module == attempted then return end
-    attempted = module
-    local ok, result = pcall(require, module)
-    if module ~= attempted or module ~= findRegistry() then return end
-    if not ok or type(result) ~= "table" or type(result.Image) ~= "string"
-        or not string.match(result.Image, "^rbxassetid://%d+$") or type(result.Sprites) ~= "table" then
-        warn("[game1][interface] Gameplay atlas unavailable; verify publication and Rojo sync: " .. tostring(result))
-        return
-    end
-    Registry = result
-    if observer then observer:Disconnect(); observer = nil end
-    for image, sprite in pairs(pending) do
-        if image.Parent then applySprite(image, sprite) end
-        pending[image] = nil
-    end
-end
-
-local function startRegistryObserver()
-    if started then return end
-    started = true
-    -- Subscribe before lookup, so a module replicated just after mounting is not missed.
-    observer = ReplicatedStorage.DescendantAdded:Connect(function(instance)
-        if instance.Name == "GameplayIconRegistry" then task.defer(resolveRegistry) end
-    end)
-    task.defer(resolveRegistry)
-    task.delay(5, function()
-        if not Registry and not attempted then
-            warn("[game1][interface] GameplayIconRegistry not replicated; check Rojo sync (gameplay continues)")
-        end
+local function diagnostic()
+    if diagnosticsStarted then return end
+    diagnosticsStarted = true
+    task.delay(8, function()
+        if readyLogged then return end
+        local ok, status = pcall(function()
+            return ContentProvider:GetAssetFetchStatus(Registry.Image)
+        end)
+        warn("[game1][interface] Gameplay atlas not rendered: " .. Registry.Image
+            .. " · fetch=" .. (ok and tostring(status) or "unavailable")
+            .. " · verify image moderation/access in Creator Dashboard")
     end)
 end
 
 local function bindSprite(image, sprite, state, color)
-    if Registry and applySprite(image, sprite) then return end
-    -- Temporary readable text only; never a second atlas or procedural copy.
+    -- Retain a readable label until Roblox actually loads the image, not just its ID.
     local label = Instance.new("TextLabel")
     label.Name = "AtlasUnavailable"
     label.Active = false
@@ -80,10 +35,36 @@ local function bindSprite(image, sprite, state, color)
     label.TextColor3 = color
     label.Text = state
     label.Parent = image
-    if not Registry then
-        pending[image] = sprite
-        startRegistryObserver()
+    if type(Registry) ~= "table" or type(Registry.Image) ~= "string"
+        or not string.match(Registry.Image, "^rbxassetid://[1-9]%d*$") or type(Registry.Sprites) ~= "table" then
+        if not warnedRegistry then
+            warnedRegistry = true
+            warn("[game1][interface] Gameplay atlas data missing/unpublished; check HudIconArt and Control Center")
+        end
+        return
     end
+    local rect = Registry.Sprites[sprite]
+    if type(rect) ~= "table" or type(rect[1]) ~= "number" or type(rect[2]) ~= "number"
+        or type(rect[3]) ~= "number" or type(rect[4]) ~= "number" then
+        warn("[game1][interface] Missing gameplay sprite: " .. sprite)
+        return
+    end
+    image.ImageRectOffset = Vector2.new(rect[1],rect[2])
+    image.ImageRectSize = Vector2.new(rect[3],rect[4])
+    local connection
+    local function loaded()
+        if not image.IsLoaded then return end
+        if connection then connection:Disconnect(); connection = nil end
+        if label.Parent == image then label:Destroy() end
+        if not readyLogged then
+            readyLogged = true
+            print("[game1][interface] Gameplay atlas rendered: " .. Registry.Image)
+        end
+    end
+    connection = image:GetPropertyChangedSignal("IsLoaded"):Connect(loaded)
+    image.Image = Registry.Image
+    loaded()
+    if not readyLogged then diagnostic() end
 end
 local Sprites = table.freeze({
     Attack = "badge.sword", Jump = "badge.run", Coins = "badge.coins",
@@ -155,5 +136,5 @@ function Icons.Apply(button: TextButton, state: string, color: Color3?, scale: n
     if Sprites[state] then button.BackgroundTransparency = 1 end
     return Icons.Mount(button,state,color,scale)
 end
-function Icons.Has(state: string): boolean return Sprites[state] ~= nil or Art[state] ~= nil end
+function Icons.Has(state: string): boolean return Sprites[state] ~= nil or (state ~= "Atlas" and Art[state] ~= nil) end
 return table.freeze(Icons)

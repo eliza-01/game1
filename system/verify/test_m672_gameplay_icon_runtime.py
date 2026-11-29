@@ -15,7 +15,7 @@ class M672(unittest.TestCase):
             root=Path(t); (root/'.control-center').mkdir()
             folder=root/'assets/authoring/ui'; shutil.copytree(ROOT/'assets/authoring/ui',folder)
             registry=AtlasRegistry(root)
-            path=root/'src/shared/interface/GameplayIconRegistry.luau'
+            path=root/'src/client/HudIconArt.luau'
             self.assertEqual(export(registry),'')
             variant=registry.register_file(str(folder/(GAMEPLAY_ATLAS+'.png')))
             with registry.connect() as db:

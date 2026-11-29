@@ -13,7 +13,7 @@ class DebugDock(unittest.TestCase):
         self.assertIn('if open then SELECTED else CLOSED', dock)
         self.assertIn('if open then ACCENT else TEXT', dock)
         self.assertIn('panel:GetPropertyChangedSignal("Visible"):Connect(paint)', dock)
-        for name in ('TestLoadout','CustomScalingDebug','HouseSocketDebug','CameraDebug','HealthUiDebug','UiPresentationDebug','GameplayTest','GameplayAggro','LodDebug'):
+        for name in ('TestLoadout','CustomScalingDebug','HouseSocketDebug','CameraDebug','HealthUiDebug','UiPresentationDebug','GameplayTest','GameplayAggro','LodDebug','AppearanceDebug'):
             with self.subTest(name=name):
                 source = (DEV / (name + 'Controller.luau')).read_text(encoding='utf8')
                 self.assertIn('Dock.Bind(', source)
@@ -38,14 +38,17 @@ class DebugDock(unittest.TestCase):
         dock = (DEV / 'StudioDebugDock.luau').read_text(encoding='utf8')
         self.assertIn('HudCornerLayout.DebugColumns(width, right, BUTTON_SIZE, BUTTON_GAP, slotCount)', dock)
         self.assertIn('slot % count', dock)
+        self.assertIn('active.count + 1', dock)
+        self.assertIn('launcher.Visible=expanded', dock)
+        self.assertIn('if not expanded then panel.Visible=false end', dock)
         self.assertIn('math.floor(slot / count)', dock)
         self.assertIn('screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)', dock)
         for width in (280, 320, 375, 480, 600, 1024, 1920):
-            columns = min(9, max(1, (width - 60 - 8 + 8) // 52))
-            points = {(60 + i % columns * 52, 8 + i // columns * 52) for i in range(9)}
-            self.assertEqual(len(points), 9)
+            columns = min(11, max(1, (width - 60 - 8 + 8) // 52))
+            points = {(60 + i % columns * 52, 8 + i // columns * 52) for i in range(11)}
+            self.assertEqual(len(points), 11)
             self.assertTrue(all(x + 44 <= width - 8 for x, y in points))
-            panel_top = 60 + ((9 + columns - 1) // columns - 1) * 52
+            panel_top = 60 + ((11 + columns - 1) // columns - 1) * 52
             self.assertTrue(all(y + 44 < panel_top for x, y in points))
 
 if __name__ == '__main__':

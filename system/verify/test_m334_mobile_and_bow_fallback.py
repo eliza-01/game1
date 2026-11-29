@@ -63,27 +63,17 @@ class MobileControlsM334(unittest.TestCase):
         self.assertIn('warnedAuthorization = true', policy)
 
 class BowPermissionFallbackM334(unittest.TestCase):
-    def test_one_authoritative_hitscan_and_nonshrinking_fallback(self):
+    def test_one_authoritative_hitscan_with_authored_precision(self):
         queries = source('src/server/combat/HitboxSpatialQueries.luau')
-        self.assertIn('if projectilePrecision and binding.mode ~= "root_bounds_fallback"', queries)
+        self.assertIn('if projectilePrecision', queries)
+        self.assertNotIn('root_bounds_fallback',queries)
         self.assertIn('then rayHeadEllipsoidDistance(', queries)
         self.assertIn('then bodyBox.size * 0.90 else bodyBox.size', queries)
         service = source('src/server/combat/BowHitscanService.luau')
         self.assertIn('EntityHitboxService.RaycastAimRegions(character, origin, direction, castDistance, true)', service)
         self.assertIn('DamageService.Apply(character, target,', service)
         self.assertNotIn('Instance.new("Part")', service)
-        self.assertIn('HitboxDefinitionBuilder.Fallback(binding)', source('src/server/combat/EntityHitboxService.luau'))
-        builder = source('src/server/combat/HitboxDefinitionBuilder.luau')
-        self.assertIn('bodyBoxes = {{kind = "root", localCFrame = CFrame.identity, size = size}}', builder)
-
-    def test_fallback_uses_same_obbs_as_melee_not_shrunken_ellipsoid(self):
-        # Example of edge contact: a server root-bounds box is guaranteed to
-        # cover the point at x=0.97 when half-width=1; 90% precision shrinks
-        # the half-width to 0.9 and misses. That is the M333 regression.
-        def in_box(x: float, half_width: float) -> bool:
-            return abs(x) <= half_width
-        self.assertTrue(in_box(.97, 1.0))
-        self.assertFalse(in_box(.97, .9))
+        self.assertNotIn('root_bounds_fallback', source('src/server/combat/EntityHitboxService.luau'))
 
 if __name__=='__main__':
     unittest.main()

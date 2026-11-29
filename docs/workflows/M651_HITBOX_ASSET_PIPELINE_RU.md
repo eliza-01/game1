@@ -1,5 +1,7 @@
 # M651 · Hitbox Asset Pipeline — MNPC authoring
 
+> Исторический этап: M667 удаляет runtime oracle и fallback. Актуальный контракт — `M667_HITBOX_RUNTIME_ONLY_RU.md`.
+
 База M650. KBN-0039-T02: код Studio/Edit pipeline готов, реальные captures и приёмка открыты. M650 пользователь попросил продолжить, это не самостоятельное подтверждение near-first на телефоне. M648 native acceptance также открыта. M649 combat smoke принят владельцем.
 
 ## Авторинг

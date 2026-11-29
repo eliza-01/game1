@@ -19,7 +19,7 @@ function Capture.Run(data)
     local appearance = module(domain, "CharacterCreationAppearanceService")
     local rigService = module(domain, "CharacterRigService")
     local loader = module(domain, "CharacterAssetTemplate")
-    local hitboxes = module(child(server, "combat"), "EntityHitboxService")
+    local hitboxes = require(script.Parent.StudioHitboxAuthoring)
     local row
     for _, item in ipairs(module(shared, "CharacterRegistry").archetypes) do
         if item.id == data.slug then row = item break end

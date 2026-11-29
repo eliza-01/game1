@@ -12,6 +12,10 @@ local panel = Instance.new("Frame")
 panel.Visible = false
 panel.Parent = screen
 dock.Bind("GP", launcher, panel, 440, true)
+assert(launcher.Visible == (playerGui:GetAttribute("Game1DebugDockExpanded")==true))
+playerGui:SetAttribute("Game1DebugDockExpanded",true)
+task.wait()
+assert(launcher.Visible,"Expanded dock should reveal launcher")
 local neutral = launcher.BackgroundColor3
 assert(not launcher.AutoButtonColor, "Hover should not highlight")
 panel.Visible = true
@@ -24,6 +28,10 @@ screen.Enabled = true
 panel.Visible = false
 task.wait()
 assert(launcher.BackgroundColor3 == neutral, "Closed panel still highlighted")
+playerGui:SetAttribute("Game1DebugPanelOpen", "")
+playerGui:SetAttribute("Game1DebugDockExpanded",false)
+task.wait()
+assert(not launcher.Visible and not panel.Visible,"Collapsed dock should hide panel and launcher")
 screen:Destroy()
 local gp = assert(playerGui:FindFirstChild("Game1GameplayTestGui"), "Gameplay ScreenGui missing")
 assert(gp.Enabled and gp:FindFirstChild("DebugLauncherGP"), "Gameplay launcher unavailable in world")

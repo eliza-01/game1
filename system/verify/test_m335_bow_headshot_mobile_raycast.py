@@ -31,33 +31,15 @@ def ray_box(origin, direction, center, size):
     return near
 
 
-def zone_for_fallback(origin, direction):
-    # A headbox nested in an intentionally full RootCollider: the first ray
-    # collision is with BODY even when the reticle is physically over HEAD.
-    root = ray_box(origin, direction, (0, 0, 0), (4, 6, 4))
-    head = ray_box(origin, direction, (0, 2.15, 0), (1.3, 1.4, 1.3))
-    if head is not None:
-        return "head", head, root
-    return ("body" if root is not None else None), root, root
-
-
 class BowHeadshotMobileM335(unittest.TestCase):
-    def test_nested_head_wins_in_fallback_even_behind_root_surface(self):
-        zone, head_at, root_at = zone_for_fallback((0, 2.15, 10), (0, 0, -1))
-        self.assertEqual(zone, 'head')
-        self.assertLess(root_at, head_at) # old nearest-OBB logic wrongly said BODY
+    def test_fallback_head_override_removed(self):
         q = source('src/server/combat/HitboxSpatialQueries.luau')
-        self.assertIn('binding.mode == "root_bounds_fallback" and bestZone == "head"', q)
-        self.assertIn('distance ~= nil and not fallbackHeadContact', q)
-
-    def test_body_and_empty_ray_do_not_get_false_headshot(self):
-        self.assertEqual(zone_for_fallback((0, 0, 10), (0, 0, -1))[0], 'body')
-        self.assertIsNone(zone_for_fallback((4.5, 2.15, 10), (0, 0, -1))[0])
-        self.assertEqual(zone_for_fallback((0.85, 2.15, 10), (0, 0, -1))[0], 'body')
+        self.assertNotIn('fallbackHeadContact', q)
+        self.assertNotIn('root_bounds_fallback', q)
 
     def test_precise_mesh_mode_keeps_nearest_contact(self):
         q = source('src/server/combat/HitboxSpatialQueries.luau')
-        self.assertIn('binding.mode == "root_bounds_fallback"', q)
+        self.assertNotIn('root_bounds_fallback', q)
         self.assertIn('distance < bestDistance - SAT_EPSILON', q)
         self.assertIn('rayHeadEllipsoidDistance(', q)
         self.assertIn('bodyBox.size * 0.90', q)

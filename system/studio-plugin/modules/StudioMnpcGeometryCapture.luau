@@ -1,6 +1,6 @@
 -- Edit-only read of actual published mesh topology/skin weights. No runtime dependency.
 -- The skinning equation uses the same scaled mesh-space bind convention as
--- HitboxDefinitionBuilder, but consumes all influences, not OBBs.
+-- StudioHitboxDefinitionBuilder, but consumes all influences, not OBBs.
 local AssetService = game:GetService("AssetService")
 local Geometry = {}
 local MAX_TRIANGLES = 30000 -- bounded JSON transport; fail, never truncate

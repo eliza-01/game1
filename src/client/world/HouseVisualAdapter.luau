@@ -10,6 +10,8 @@ local Requests = require(script.Parent:WaitForChild("HouseMeshRequests"))
 local Paths = require(script.Parent:WaitForChild("LodPathBindings"))
 local Bindings = require(script.Parent:WaitForChild("HouseProxyBindings"))
 
+local DebugIdentity = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugIdentity"))
+local DebugAppearance = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugOverrides"))
 local Adapter = {}
 Adapter.__index = Adapter
 
@@ -89,8 +91,9 @@ end
 
 local function customAppearance(visual, part, proxy)
     if proxy and visual.spec.mode ~= "atlas" then
-        if part.Color ~= proxy.Color then part.Color = proxy.Color end
-        if part.Material ~= proxy.Material then part.Material = proxy.Material end
+        local color,material=DebugAppearance.Get(proxy,"Color"),DebugAppearance.Get(proxy,"Material")
+        if DebugAppearance.Get(part,"Color") ~= color then DebugAppearance.Set(part,"Color",color) end
+        if DebugAppearance.Get(part,"Material") ~= material then DebugAppearance.Set(part,"Material",material) end
     end
 end
 
@@ -233,6 +236,7 @@ function Adapter:Commit(transition, job, work)
         local ok, reason = pcall(function()
             customAppearance(visual, part, proxy)
             if proxy and (visual.spec.moving or transition.variant == "FULL") then part.CFrame = proxy.CFrame end
+            DebugIdentity.Mark(part,"Real Estate / "..visual.slug,DebugIdentity.HouseKey(visual.path),Workspace:GetFullName().."."..table.concat(visual.path,"."))
             part.Parent = self.folder
         end)
         if not ok then return false, reason, false end

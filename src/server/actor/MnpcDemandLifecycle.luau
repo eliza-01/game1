@@ -210,7 +210,7 @@ function Demand.Pump()
     model:SetAttribute("Game1MnpcDemandStage", "loading")
     task.spawn(function()
         local function alive() return current(model, record) end
-        local ok, result = pcall(record.callbacks.acquire, alive)
+        local ok, result, assetError = pcall(record.callbacks.acquire, alive)
         if alive() then
             if ok and result == true then
                 record.stage = "preparing"
@@ -219,7 +219,16 @@ function Demand.Pump()
                 return
             end
             warn("[game1][mnpc-demand] acquire failed: " .. tostring(result))
-            if release(model, record) then record.retryAt = os.clock() + RETRY end
+            if release(model, record) then
+                if ok and assetError then
+                    record.stage = "fault"
+                    model:SetAttribute("Game1MnpcDemandStage", "fault")
+                    model:SetAttribute("CombatHitboxError", assetError)
+                    warn("[game1][mnpc-demand] permanent hitbox authoring error: " .. assetError)
+                else
+                    record.retryAt = os.clock() + RETRY
+                end
+            end
         end
         if activeBuild == record then activeBuild = nil end
     end)

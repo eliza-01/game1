@@ -18,7 +18,7 @@ class MobileDebugQuick(unittest.TestCase):
         boot = read('src/client/init.client.luau')
         dock = read('src/client/dev/StudioDebugDock.luau')
         for key, name in [('AG','GameplayAggroController'),('TL','TestLoadoutController'),('HS','HouseSocketDebugController'),('CS','CustomScalingDebugController')]:
-            self.assertLess(boot.index('if profile.slots.'+key+' ~= nil then'),boot.index('DevRoot:WaitForChild("'+name+'"'))
+            self.assertLess(boot.index('profile.slots.'+key+' ~= nil then'),boot.index('DevRoot:WaitForChild("'+name+'"'))
         self.assertIn('Profile.Resolve(Input.TouchEnabled, Access.GameplayTestEnabled())', dock)
         self.assertIn('active.slots[id]', dock)
         self.assertIn('if DebugAccess.GameplayTestEnabled() then', boot)

@@ -1,9 +1,11 @@
-local geometryPath, definitionPath = arg[1], arg[2]
+local geometryPath, definitionPath, codecPath = arg[1], arg[2], arg[3]
 table.freeze = function(t) return t end
 math.round = function(x) return math.floor(x + 0.5) end
 local warnings, reads, destroyed = 0, 0, 0
 warn = function() warnings = warnings + 1 end
-local vector = function(x,y,z) return {X=x,Y=y,Z=z} end
+local V={}; V.__index=function(v,k) if k=='Magnitude' then return math.sqrt(v.X^2+v.Y^2+v.Z^2) end end
+local vector = function(x,y,z) return setmetatable({X=x,Y=y,Z=z},V) end
+V.__sub=function(a,b)return vector(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
 Vector3 = {new=vector}
 local function cf(v, yaw)
     yaw = yaw or 0
@@ -19,12 +21,10 @@ end
 CFrame = {new=cf}
 local encodedValues = {}
 local function encode(v)
-    if type(v) == 'table' then
-        local parts = {}
-        for _, x in ipairs(v) do parts[#parts+1] = encode(x) end
-        return '['..table.concat(parts,',')..']'
-    elseif type(v) == 'string' then return string.format('%q',v)
-    else return tostring(v) end
+    if type(v)=='table' then
+        local parts={};for k,x in pairs(v) do parts[#parts+1]=tostring(k)..':'..encode(x) end
+        table.sort(parts);return '{'..table.concat(parts,',')..'}'
+    elseif type(v)=='string' then return string.format('%q',v) else return tostring(v) end
 end
 local editable = {
     GetFaces=function() return {1} end,
@@ -44,10 +44,12 @@ local asset = {CreateEditableMeshAsync=function(_,content)
 end}
 local registry = {schemaVersion=2,entries={}}
 local resolver={TransformedBoneFrame=function(bone) return bone.CFrame end}
-local studio = true
+local studio, running = true, false
+local objects = {HitboxBinding={MeshKey=function(m) return m.MeshId end}}
+local node = {}; node.WaitForChild=function(_,name) return objects[name] or node end
 local services = {AssetService=asset, HttpService={JSONEncode=function(_,v) local s=encode(v); encodedValues[s]=v; return s end, JSONDecode=function(_,s) return assert(encodedValues[s]) end},
-    RunService={IsStudio=function() return studio end},Workspace={GetAttribute=function() return false end},
-    ReplicatedStorage={Game1Shared={combat={SkeletonHeadResolver=resolver}}}}
+    RunService={IsStudio=function() return studio end,IsRunning=function() return running end},Workspace={GetAttribute=function() return false end},
+    ReplicatedStorage={Game1Shared={combat={SkeletonHeadResolver=resolver}}},ServerScriptService=node}
 game={GetService=function(_,name) return assert(services[name],name) end}
 script={Parent={WaitForChild=function(_,name) assert(name=='HitboxAssetRegistry'); return registry end}}
 require=function(x) return x end
@@ -66,8 +68,8 @@ local c3=coroutine.create(function() local next=geometry.Read(mesh); assert(next
 assert(coroutine.resume(c3)); assert(coroutine.resume(c3)); assert(reads==2 and destroyed==2)
 local bad={MeshId='rbxassetid://999',MeshContent='bad'}
 local fail=geometry.Read(bad); assert(fail.state=='failed'); geometry.Release(fail)
-local again=geometry.Read(bad); assert(again==fail and reads==3); geometry.Release(again)
-local retry=geometry.Read(bad,true); assert(retry~=fail and retry.state=='failed' and reads==4); geometry.Release(retry)
+local again=geometry.Read(bad); assert(again~=fail and reads==4); geometry.Release(again)
+local retry=geometry.Read(bad); assert(retry~=fail and retry.state=='failed' and reads==5); geometry.Release(retry)
 local defs=assert(loadfile(definitionPath))()
 local vis={Name='Visual'}
 mesh.Name='Mesh';mesh.Parent=vis;mesh.CFrame=cf(vector(1,2,3))
@@ -76,12 +78,11 @@ mesh.IsA=function(_,t) return t=='MeshPart' end
 vis.GetDescendants=function() return {mesh,head} end
 local binding={root={CFrame=cf(vector(1,1,1)),Position=vector(1,1,1)},visual=vis,headBone=head,headParentBone=head,
     records={{meshPart=mesh,path='Mesh',geometryKey=mesh.MeshId,scale=vector(1,1,1),bonesByName={head=head}}},bonesByName={head=head}}
-assert(defs.CaptureSignature(binding)==nil)
-defs.SetCaptureEnabled(true)
-local signature=assert(defs.CaptureSignature(binding))
+objects.HitboxAssetDefinitions=defs
+local codec=assert(loadfile(codecPath))()
 local source={broadRadius=4,sourceVertexCount=2,bodyBoxes={{kind='bone',boneName='head',recordIndex=1,localCFrame=cf(vector(0,1,0)),size=vector(1,2,3)}},headBox={kind='head',boneName='head',localCFrame=cf(vector(0,0,0)),size=vector(1,1,1)}}
-defs.Record('key',signature,source); defs.Record('key',signature,source)
-registry=defs.ExportCaptured();assert(#registry.entries==1)
+local row=codec.AuthoringRow(binding,'key',source)
+registry.entries={row}; assert(#registry.entries==1)
 local loaded=assert(loadfile(definitionPath))()
 local decoded=assert(loaded.Lookup(binding,'key')); assert(decoded.broadRadius==4 and decoded.bodyBoxes[1].size.Y==2 and decoded.headBox.size.Z==1)
 -- Translation invariant, but pose/mesh/scale changes cannot hit.
@@ -105,11 +106,11 @@ registry.entries[1].definition.bodyBoxes[1].size={1,2,3}; registry.entries[2]=re
 local duplicate=assert(loadfile(definitionPath))(); assert(not duplicate.Lookup(binding,'key'))
 head.CFrame=cf(vector(10,12.0001,12)); assert(not duplicate.Lookup(binding,'key'))
 head.CFrame=cf(vector(10,12,12))
--- Session uses the same signature contract, never root dimensions.
+-- Immutable asset lookup uses the same signature contract, never root dimensions.
+registry.entries={row}
 local session=assert(loadfile(definitionPath))()
-local sig=session.Signature(binding); session.Remember('session',sig,source)
-assert(session.SessionLookup(binding,'session',session.Signature(binding)))
-binding.root.Size=vector(9,8,7); assert(session.SessionLookup(binding,'session',session.Signature(binding)))
+assert(session.Lookup(binding,'key'))
+binding.root.Size=vector(9,8,7); assert(session.Lookup(binding,'key'))
 for i=1,360 do
     local yaw=i*math.pi/180
     local c,s=math.cos(yaw),math.sin(yaw)
@@ -119,8 +120,9 @@ for i=1,360 do
     binding.root.Position=vector(base.X+c*relative.X+s*relative.Z,base.Y+relative.Y,base.Z-s*relative.X+c*relative.Z)
     binding.root.CFrame=cf(binding.root.Position)
     binding.root.Size=vector(i,4,361-i)
-    assert(session.SessionLookup(binding,'session',session.Signature(binding)), i)
+    assert(session.Lookup(binding,'key'), i)
 end
-head.CFrame=cf(vector(10,14,12)); assert(not session.SessionLookup(binding,'session',session.Signature(binding)))
-studio=false; assert(not pcall(loaded.SetCaptureEnabled,true)); assert(not pcall(loaded.ExportCaptured))
-print('M649: concurrent vertex leases, failure retention, capture/lookup, invalidation and Studio boundary passed')
+head.CFrame=cf(vector(10,14,12)); assert(not session.Lookup(binding,'key'))
+running=true; assert(not pcall(geometry.Read,mesh)); assert(not pcall(codec.AuthoringRow,binding,'key',source)); running=false
+studio=false; assert(not pcall(geometry.Read,mesh)); assert(not pcall(codec.AuthoringRow,binding,'key',source))
+print('M649: concurrent vertex leases, failure release, Edit capture/lookup, invalidation and Studio boundary passed')

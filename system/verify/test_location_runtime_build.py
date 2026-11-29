@@ -309,6 +309,14 @@ class RuntimeBuildRouteTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
         self.source,self.rows=fixture(self.root)
+        from services.hitbox_asset_registry import render
+        manifests = self.root / 'assets/manifests'
+        manifests.mkdir(parents=True, exist_ok=True)
+        for filename, key in (('character-archetypes.json','archetypes'), ('npcs.json','items'), ('monsters.json','items')):
+            (manifests / filename).write_text(json.dumps({key: []}), encoding='utf-8')
+        registry = self.root / 'src/server/combat/HitboxAssetRegistry.luau'
+        registry.parent.mkdir(parents=True)
+        registry.write_text(render({'schemaVersion':2,'entries':[]}),encoding='utf-8')
         # Route-level production preflight also requires verified Rojo scripts.
         (self.root / 'default.project.json').write_text(json.dumps({'tree': {
             'ReplicatedStorage': {'Game1Shared': {'$path': 'src/shared'}}}}), encoding='utf-8')

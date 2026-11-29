@@ -2,6 +2,7 @@
 -- client-resident Instances, not actual GPU draw calls or visible triangles.
 local Workspace = game:GetService("Workspace")
 local Stats = game:GetService("Stats")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RuntimeVersion = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("RuntimeVersion"))
 local Options = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("GameOptions"))
@@ -49,7 +50,8 @@ function Snapshot.Read()
     if Options.WorldSocketsEnabled() then
         sockets = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("SocketSpatialRegistry")).Stats()
     end
-    return {runtimeVersion=RuntimeVersion.Version, placeVersion=game.PlaceVersion, sockets=sockets,
+    local playerGui=Players.LocalPlayer and Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    return {appearanceDebugActive=playerGui~=nil and playerGui:GetAttribute("Game1AppearanceDebugActive")==true, runtimeVersion=RuntimeVersion.Version, placeVersion=game.PlaceVersion, sockets=sockets,
         worldSocketsEnabled=Options.WorldSocketsEnabled(),
         counts=counts, stats=stats, viewport=viewport and {x=viewport.X,y=viewport.Y} or nil}
 end

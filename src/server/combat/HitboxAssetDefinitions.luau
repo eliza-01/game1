@@ -1,20 +1,13 @@
 -- Versioned authoring contract. No vertex reads, no attack-time work.
--- The migration uses the same Roblox-imported geometry oracle as Runtime.
+-- Runtime decoder for Studio Edit captures; no session-generated definitions.
 local HttpService = game:GetService("HttpService")
-local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HeadResolver = require(ReplicatedStorage.Game1Shared.combat.SkeletonHeadResolver)
 local registryOk, Registry = pcall(require, script.Parent:WaitForChild("HitboxAssetRegistry"))
 local Definitions = {}
 local VERSION = 2
-local CAPTURE_LIMIT = 256
-local captures, warned, accepted = {}, {}, {}
-local captureEnabled = RunService:IsStudio() and game:GetService("Workspace"):GetAttribute("Game1HitboxCapture") == true
-local capturedCount = 0
+local warned, accepted = {}, {}
 local byKey = {}
-local sessionByKey = {}
-local sessionCount = 0
-local SESSION_LIMIT = 256
 -- One quantization unit is 0.0001 studs / matrix coefficient. Allow two
 -- units for world-coordinate float cancellation, not a different pose.
 local FRAME_TOLERANCE = 2
@@ -233,7 +226,7 @@ if registryOk and type(Registry) == "table" and Registry.schemaVersion == VERSIO
         end
     end
 else
-    warn("[game1][hitbox-assets] incompatible registry schema; migration oracle retained")
+    warn("[game1][hitbox-assets] incompatible registry schema; capture assets in Studio Edit")
 end
 
 local function lookup(bucket, binding, sig)
@@ -264,15 +257,11 @@ local function lookup(bucket, binding, sig)
     return definition
 end
 
-function Definitions.Signature(binding)
-    local ok, result = pcall(signature, binding)
+function Definitions.Signature(binding, componentNames)
+    local ok, result = pcall(signature, binding, componentNames)
     if ok then return result end
     warn("[game1][hitbox-assets] signature failed: " .. tostring(result))
     return nil
-end
-
-function Definitions.SessionLookup(binding, key, sig)
-    return lookup(sessionByKey[key], binding, sig)
 end
 
 function Definitions.Lookup(binding, key, sig)
@@ -283,74 +272,15 @@ function Definitions.Lookup(binding, key, sig)
         accepted[key] = true
         print("[game1][hitbox-assets] asset definition accepted: " .. key)
     end
-    if not definition and next(byKey) and not warned[key] then
+    if not definition and not warned[key] then
         warned[key] = true
-        warn("[game1][hitbox-assets] " .. tostring(reason) .. "; using migration oracle: " .. key)
+        warn("[game1][hitbox-assets] " .. tostring(reason) .. "; capture hitboxes in Studio Edit: " .. key)
     end
-    return definition
+    return definition, reason
 end
 
-function Definitions.SetCaptureEnabled(enabled)
-    assert(RunService:IsStudio(), "hitbox authoring is Studio-only")
-    captureEnabled = enabled == true
-end
-
-function Definitions.CaptureSignature(binding)
-    if not captureEnabled or capturedCount >= CAPTURE_LIMIT then return nil end
-    local ok, result = pcall(signature, binding)
-    if not ok then
-        warn("[game1][hitbox-assets] capture signature failed: " .. tostring(result))
-        return nil
-    end
-    return result and HttpService:JSONEncode(result)
-end
-
-local function encodeBox(box)
-    return {kind = box.kind, recordIndex = box.recordIndex, boneName = box.boneName,
-        center = vector(box.localCFrame.Position), size = vector(box.size)}
-end
-
-local function encodeDefinition(definition)
-    local body = {}
-    for _, box in ipairs(definition.bodyBoxes) do table.insert(body, encodeBox(box)) end
-    return {broadRadius = definition.broadRadius, sourceVertexCount = definition.sourceVertexCount,
-        bodyBoxes = body, headBox = definition.headBox and encodeBox(definition.headBox) or nil}
-end
-
-function Definitions.Remember(key, sig, definition)
-    if not sig or sessionCount >= SESSION_LIMIT then return end
-    local serialized = HttpService:JSONEncode(sig)
-    local bucket = sessionByKey[key]
-    if bucket and bucket[serialized] ~= nil then return end
-    insertRow(sessionByKey, key, sig, encodeDefinition(definition), serialized)
-    sessionCount += 1
-end
-
-function Definitions.AuthoringRow(binding, key, definition, componentNames, rawHead)
-    assert(RunService:IsStudio(), "hitbox authoring is Studio-only")
-    local sig = HttpService:JSONEncode(assert(signature(binding, componentNames), "unpublished or ambiguous mesh/bone identity"))
-    local encoded = encodeDefinition(definition)
-    -- Test the actual serialized representation through the production decoder.
-    local decoded = assert(decode(HttpService:JSONDecode(HttpService:JSONEncode(encoded)), binding), "hitbox roundtrip failed")
-    local function compare(a, b)
-        assert(a.kind == b.kind and a.recordIndex == b.recordIndex and a.boneName == b.boneName
-            and (a.size - b.size).Magnitude <= 0.00001
-            and (a.localCFrame.Position - b.localCFrame.Position).Magnitude <= 0.00001,
-            "hitbox roundtrip mismatch")
-    end
-    assert(math.abs(decoded.broadRadius - definition.broadRadius) <= 0.00001 and decoded.sourceVertexCount == definition.sourceVertexCount
-        and #decoded.bodyBoxes == #definition.bodyBoxes and (decoded.headBox ~= nil) == (definition.headBox ~= nil),
-        "hitbox roundtrip metadata mismatch")
-    for i, box in ipairs(definition.bodyBoxes) do compare(box, decoded.bodyBoxes[i]) end
-    if definition.headBox then compare(definition.headBox, decoded.headBox) end
-    local row = {key = key, signature = sig, definition = encoded}
-    if componentNames then
-        row.component = {dependencies = componentNames}
-        if rawHead then
-            row.component.rawHead = {minimum = vector(rawHead.minimum), maximum = vector(rawHead.maximum)}
-        end
-    end
-    return row
+function Definitions.Decode(row, binding)
+    return decode(row, binding)
 end
 
 -- Character components share the same versioned registry, decoder and
@@ -359,20 +289,6 @@ function Definitions.ComponentBinding(binding, index)
     local single = table.clone(binding)
     single.records = {binding.records[index]}
     return single
-end
-
-function Definitions.ComponentDependencies(record)
-    local names, seen = {}, {}
-    for _, vertex in pairs(record.geometry.vertices) do
-        for _, influence in ipairs(vertex.influences) do
-            if not seen[influence.boneName] then
-                seen[influence.boneName] = true
-                table.insert(names, influence.boneName)
-            end
-        end
-    end
-    table.sort(names)
-    return names
 end
 
 local function lookupComponent(binding, bucket)
@@ -418,25 +334,6 @@ function Definitions.LookupComponent(binding, key)
     local ok, definition, reason = pcall(lookupComponent, binding, byKey[key])
     if not ok then return nil, tostring(definition) end
     return definition, reason
-end
-
-function Definitions.Record(key, sig, definition)
-    if not captureEnabled or capturedCount >= CAPTURE_LIMIT then return end
-    local id = HttpService:JSONEncode({key, sig})
-    if captures[id] then return end
-    captures[id] = {key = key, signature = sig, definition = encodeDefinition(definition)}
-    capturedCount += 1
-end
-
-function Definitions.ExportCaptured()
-    assert(RunService:IsStudio(), "hitbox authoring is Studio-only")
-    local entries = {}
-    for _, row in pairs(captures) do table.insert(entries, row) end
-    table.sort(entries, function(a, b)
-        if a.key == b.key then return a.signature < b.signature end
-        return a.key < b.key
-    end)
-    return {schemaVersion = VERSION, entries = entries}
 end
 
 return table.freeze(Definitions)

@@ -62,8 +62,9 @@ class CharacterHitboxM653(unittest.TestCase):
             self.assertEqual(write_actors.route('/api/characters/hitboxes',lambda:{'id':'human_male'},{}),(200,{'status':'CAPTURED'}))
             capture.assert_called_once_with('human_male')
         service=(ROOT/'src/server/combat/EntityHitboxService.luau').read_text('utf-8')
-        self.assertLess(service.index('CharacterHitboxComponents.Lookup(binding)'),service.index('HitboxMeshGeometryCache.Read(meshPart)'))
-        self.assertIn('CharacterHitboxComponents.Capture(bound, oracle)',service)
+        self.assertIn('CharacterHitboxComponents.Lookup(binding)',service)
+        self.assertNotIn('CaptureCharacterComponents',service)
+        self.assertIn('captureComponents(binding, definition)',(ROOT/'system/studio-plugin/modules/StudioHitboxAuthoring.luau').read_text('utf-8'))
         capture=(ROOT/'system/studio-plugin/modules/StudioCharacterHitboxCapture.luau').read_text('utf-8')
         for token in ('builder.Build(recipe, load)','rigService.BuildHitboxAuthoring','hitboxes.CaptureCharacterComponents','asset:Destroy()'):
             self.assertIn(token,capture)
@@ -78,11 +79,13 @@ class CharacterHitboxM653(unittest.TestCase):
         combat=ROOT/'src/server/combat'
         with tempfile.TemporaryDirectory() as d:
             out=[]
-            for name in ('HitboxDefinitionBuilder','HitboxAssetDefinitions','CharacterHitboxComponents'):
-                s=(combat/(name+'.luau')).read_text('utf-8')
+            for name in ('HitboxBounds','HitboxBinding','HitboxComponentMerge','HitboxAssetDefinitions','CharacterHitboxComponents','StudioHitboxDefinitionBuilder','StudioHitboxAssetCodec','StudioHitboxAuthoring'):
+                folder=ROOT/'system/studio-plugin/modules' if name.startswith('Studio') else combat
+                s=(folder/(name+'.luau')).read_text('utf-8')
                 s=re.sub(r' :: (?:Bone|CFrame)', '',s)
                 s=re.sub(r': \([^\n]+?\)(?=\n)', '',s) # return tuples only
-                s=re.sub(r': (?:Bone|CFrame|Vector3|MeshPart|any|string|number)\??(?=[,)\n])','',s)
+                s=re.sub(r': (?:Bone|CFrame|Vector3|MeshPart|any|string|number|Instance|BasePart|Model)\??(?=[,)\n])','',s)
+                s=s.replace('): { [string]: Bone }',')').replace('): { MeshPart }',')').replace('local cursor: Instance?','local cursor')
                 s=re.sub(r'([\w.]+) \+= (.+)',r'\1 = \1 + \2',s)
                 s=s.replace('if math.abs(meshSize.X) > 1e-6 then meshPart.Size.X / meshSize.X else 1','(math.abs(meshSize.X) > 1e-6 and meshPart.Size.X / meshSize.X or 1)')
                 for axis in 'YZ':s=s.replace(f'if math.abs(meshSize.{axis}) > 1e-6 then meshPart.Size.{axis} / meshSize.{axis} else 1',f'(math.abs(meshSize.{axis}) > 1e-6 and meshPart.Size.{axis} / meshSize.{axis} or 1)')

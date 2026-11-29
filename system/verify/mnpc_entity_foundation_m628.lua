@@ -143,7 +143,7 @@ for _,kind in ipairs({'Monster','NPC'}) do
     assert(vw.ClassName==(kind=='Monster' and 'Weld' or 'WeldConstraint'))
     assert(not pcall(L.AttachRig,entity,root,source,surface,0,kind))
     L.Publish(entity,root,destination); assert(root.networkOwnerSet and entity.Parent==destination)
-    L.MarkRigReady(entity); assert(entity:GetAttribute('Game1MnpcRigReady')==true)
+    entity:SetAttribute("CombatHitboxCount",1); L.MarkRigReady(entity); assert(entity:GetAttribute('Game1MnpcRigReady')==true)
     entity:Destroy(); assert(#destination.children==0)
 end
 local entity,root=L.Create('bad',V.new(0,0,0),0,'Monster')
@@ -203,7 +203,7 @@ for _,kind in ipairs({'Monster','NPC'}) do
             local oldBody=oldVisual:FindFirstChild('body',true)
             sameFrame(v:FindFirstChild('body',true).CFrame,moved*initial:ToObjectSpace(oldBody.CFrame))
             assert(e:FindFirstChild('RootCollider')==prepared.collider and prepared.collider.CanQuery)
-            L.MarkRigReady(e); assert(e:GetAttribute('Game1MnpcRigReady'))
+            e:SetAttribute("CombatHitboxCount",1); L.MarkRigReady(e); assert(e:GetAttribute('Game1MnpcRigReady'))
             old:Destroy(); e:Destroy()
         end
         -- The immutable template snapshot is reused until invalidated.
@@ -254,7 +254,7 @@ for _,kind in ipairs({'Monster','NPC'}) do
         assert(visual and lease)
         local weapon=Instance.new('Model'); weapon.Name='EquippedWeaponRight'; weapon.Parent=entity
         lease:OwnEquipment(weapon)
-        L.MarkRigReady(entity); entity:SetAttribute('Damageable',true)
+        entity:SetAttribute("CombatHitboxCount",1); L.MarkRigReady(entity); entity:SetAttribute('Damageable',true)
         local weld=collider:FindFirstChild('VisualRootWeld')
         local wrapper=entity:FindFirstChild('wrapper_piece')
         assert(not pcall(function() lease:OwnEquipment(visual) end))
@@ -269,7 +269,7 @@ for _,kind in ipairs({'Monster','NPC'}) do
         root.CFrame=moved; collider.CFrame=moved*plan.geometry.colliderOffset
         local nextVisual,nextLease=L.AttachRig(entity,root,source,surface,.5,kind,plan)
         assert(nextVisual and nextLease and nextVisual~=visual)
-        L.MarkRigReady(entity); entity:SetAttribute('Damageable',true)
+        entity:SetAttribute("CombatHitboxCount",1); L.MarkRigReady(entity); entity:SetAttribute('Damageable',true)
         assert(not lease:Release() and collider.CanQuery and entity:GetAttribute('Damageable'))
         assert(nextVisual.Parent==entity and root.CFrame==moved)
         assert(nextLease:Release() and nextVisual.destroyed)

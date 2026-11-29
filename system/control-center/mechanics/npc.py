@@ -2,14 +2,15 @@
 from .house import card
 
 ITEMS = [
-    card('npc-hitbox-asset-contract', 'Hitbox · M649–M652 готовые bounds', 'Сервер',
-         'Общий для Character, Monster и NPC контракт; миграция открыта.',
-         ['CombatHitboxDefinitionSource', 'CombatHitboxMode'], [
+    card('npc-hitbox-asset-contract', 'Hitbox · M667 authored bounds only', 'Сервер',
+         'Единый контракт готовых bounds; нативная приёмка открыта.',
+         ['CombatHitboxDefinitionSource', 'CombatHitboxMode', 'CombatHitboxError'], [
              {'title': 'Жизненный цикл', 'lines': [
-                 'Сначала session cache и проверенный asset registry; вершины/веса только на промахе, освобождение после последнего расчёта.',
-                 'SAT, headshot, padding, AI и MNPC demand не меняются. M651: LOD Manager → MNPC → Capture all FULL hitboxes · Studio. M652: общий session/asset контракт без world AABB размеров, строгие identity/scale/mapping, допуск CFrame 0.0002; root center корректирует broad radius. Реальный registry из 4 записей сохранён; Character variants и native coverage открыты. Runtime fallback сохраняется.',
+                 'EditableMesh, вершины и веса только в Studio Edit Plugin. Character использует полное покрытие компонентами; MNPC — готовое FULL определение.',
+                 'В Runtime только binding, готовые bounds, bone-local frames, spatial queries. Нет session oracle, runtime migration или root bounds fallback.',
+                 'При несовместимости сборка отклоняется: предыдущий Character сохраняется; MNPC не становится боевым. Захват через существующие AM Studio actions, затем Rojo sync. M667 native Play/DEV parity NOT_RUN.',
              ]},
-         ], ['hitbox-asset-contract', 'hitbox-asset-authoring', 'hitbox-cache-compatibility', 'hitbox-asset-definitions', 'hitbox-geometry-lifetime']),
+         ], ['hitbox-runtime-only', 'character-hitbox-components', 'hitbox-asset-contract', 'hitbox-asset-authoring', 'hitbox-asset-definitions']),
     card('npc-spawn-lifecycle', 'NPC · размещение, смерть и повторное появление', 'Сервер',
          'Авторские spawn-record и опубликованные шаблоны; живые NPC принадлежат одному серверу.',
          ['NpcSpawnRegistry.records', 'NpcRegistry.npcs'], [

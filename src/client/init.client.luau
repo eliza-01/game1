@@ -94,6 +94,8 @@ require(script:WaitForChild("world"):WaitForChild("BoneFireController")).Start()
 -- GP remains Studio-only.
 local DebugAccess = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 if DebugAccess.ClientAllowed() then
+    require(DevRoot:WaitForChild("StudioDebugDock")).Start()
+    require(DevRoot:WaitForChild("AppearanceDebugController")).Start()
     local profile = require(DevRoot:WaitForChild("DebugDockProfile")).Resolve(
         game:GetService("UserInputService").TouchEnabled, DebugAccess.GameplayTestEnabled())
     if DebugAccess.GameplayTestEnabled() then

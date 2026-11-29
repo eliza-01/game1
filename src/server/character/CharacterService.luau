@@ -208,12 +208,9 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
     end
     player:SetAttribute("CharacterLoadError", nil)
 
-    destroyPreviousCharacter(player)
-
     local character = Instance.new("Model")
     character.Name = player.Name
     character:SetAttribute("CharacterArchetype", archetype)
-    player:SetAttribute("SelectedCharacterArchetype", if archetype ~= "bootstrap" then archetype else "")
     character:SetAttribute("CharacterDisplayName", label)
     character:SetAttribute("CharacterRace", race or "")
     character:SetAttribute("CharacterGender", gender or "")
@@ -256,6 +253,16 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
         return nil
     end
 
+    local hitboxes = EntityHitboxService.Attach(character, rig.visual)
+    if hitboxes.count <= 0 then
+        EntityHitboxService.Detach(character)
+        character:Destroy()
+        player:SetAttribute("CharacterLoadError", hitboxes.error)
+        spawning[player] = nil
+        return nil
+    end
+    destroyPreviousCharacter(player)
+    player:SetAttribute("SelectedCharacterArchetype", if archetype ~= "bootstrap" then archetype else "")
     character.Parent = Workspace
     CharacterRigService.Finish(rig)
     player.Character = character
@@ -269,9 +276,6 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
     else
         WeaponEquipService.EquipStartup(character)
     end
-
-    local hitboxes = EntityHitboxService.Attach(character, rig.visual)
-    character:SetAttribute("CombatHitboxCount", hitboxes.count)
 
     pcall(function()
         rig.navigationRoot:SetNetworkOwner(player)

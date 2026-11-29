@@ -33,6 +33,7 @@ function Lifecycle.MarkRigReady(entity: Model)
     local collider = entity:FindFirstChild("RootCollider")
     local visual = entity:FindFirstChild("ImportedRig")
     assert(entity.Parent and collider and collider:IsA("BasePart") and visual and visual:IsA("Model"), "MNPC rig is incomplete")
+    assert((tonumber(entity:GetAttribute("CombatHitboxCount")) or 0) > 0, "MNPC requires authored hitboxes")
     entity:SetAttribute("Game1MnpcRigReady", true)
 end
 

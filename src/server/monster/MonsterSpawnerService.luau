@@ -262,7 +262,12 @@ local function spawnOne(state: any): Model?
     if not initialShell then
         spawnPresentation = MonsterSpawnPresentation.Prepare(model, visual, navigationRoot, humanoid, riseFromGround)
         hitbox = EntityHitboxService.Attach(model, visual)
-        model:SetAttribute("CombatHitboxCount", hitbox.count)
+        if hitbox.count <= 0 then
+            EntityHitboxService.Detach(model)
+            if rigLease then rigLease:Release() end
+            model:Destroy()
+            return nil
+        end
         entry = MonsterAnimationTrackFactory.Load(
             MonsterAnimationRegistry.profiles and MonsterAnimationRegistry.profiles[slug], model, visual
         )
@@ -371,7 +376,7 @@ local function spawnOne(state: any): Model?
                 model:SetAttribute("RuntimeAnimationRootBridgeCount", MonsterRigBuilder.EnsureRuntimeAnimationRoot(nextVisual))
                 local nextHitbox = EntityHitboxService.Attach(model, nextVisual)
                 if not alive() then pcall(EntityHitboxService.Detach, model); return false end
-                if nextHitbox.count <= 0 then return false end
+                if nextHitbox.count <= 0 then return false, nextHitbox.error end
                 local nextTracks = MonsterAnimationTrackFactory.Load(
                     MonsterAnimationRegistry.profiles and MonsterAnimationRegistry.profiles[slug], model, nextVisual)
                 if not alive() then

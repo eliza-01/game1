@@ -1,5 +1,7 @@
 # M653 · Character Hitbox Precompute
 
+> Исторический этап: M667 удаляет runtime oracle и fallback. Актуальный контракт — `M667_HITBOX_RUNTIME_ONLY_RU.md`.
+
 **M653 · Character Hitbox Precompute (KBN-0039-T02/T03): CODE_COMPLETE, native capture open.** M652 Studio log: Gremlin, Guard, Warsmith accepted; 0 MNPC source reads in startup; Character 11 reads / ~5.6 s. M653: Characters → Combat hitboxes · Character components → Capture Character hitboxes · Studio. Detached canonical CharacterAssemblyBuilder + CharacterRigService placement, shared publication loader and authenticated Edit bridge; default assembly + one choice at a time (7 assemblies in current catalog), no Cartesian product. Same oracle per MeshPart, strict MeshId/scale/used-bone/head-plane signature; unpadded head union then single padding/min-axis, original body order, conservative broad radius. Capture compares composed bounds against whole oracle before import. Atomic scoped registry replacement preserves 4 MNPC rows and other archetypes. Runtime all-or-nothing component lookup before geometry; fallback retained for unsupported/mismatched variants. Real Character captures, native hitbox parity, latency/RAM and GP coverage NOT_RUN; no changes to damage, physics, animation, LOD. См. `docs/workflows/M653_CHARACTER_HITBOX_COMPONENTS_RU.md`.
 
 ## Контракт

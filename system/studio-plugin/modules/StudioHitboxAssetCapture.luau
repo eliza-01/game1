@@ -74,7 +74,7 @@ function Capture.Run(data)
         else
             module(serverDomain, "MonsterRigBuilder").EnsureRuntimeAnimationRoot(visual)
         end
-        local hitboxes = module(child(server, "combat"), "EntityHitboxService")
+        local hitboxes = require(script.Parent.StudioHitboxAuthoring)
         local row = hitboxes.CaptureAsset(entity, visual)
         return {schemaVersion = 2, entries = {row}}
     end, debug.traceback)

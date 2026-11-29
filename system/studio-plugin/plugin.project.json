@@ -261,6 +261,18 @@
       },
       "StudioMonsterSpawnAuthoring": {
         "$path": "modules/StudioMonsterSpawnAuthoring.luau"
+      },
+      "StudioHitboxAuthoring": {
+        "$path": "modules/StudioHitboxAuthoring.luau"
+      },
+      "StudioHitboxDefinitionBuilder": {
+        "$path": "modules/StudioHitboxDefinitionBuilder.luau"
+      },
+      "StudioHitboxAssetCodec": {
+        "$path": "modules/StudioHitboxAssetCodec.luau"
+      },
+      "StudioHitboxMeshGeometryCache": {
+        "$path": "modules/StudioHitboxMeshGeometryCache.luau"
       }
     }
   }

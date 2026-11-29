@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "d893f9b0e71e252a793fa7c5812368b3d07b4be4e083de96cf02be22f899baf3",
+  "specSha256": "87f049d3973107cf3ffe2d2f96702dac12b957f12b017aca4e79e881f498929f",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 47,
-  "updatedAt": "2026-11-29T02:02:38+00:00",
+  "revision": 48,
+  "updatedAt": "2026-11-29T12:38:00+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",
@@ -89,6 +89,11 @@
     {
       "id": "KBN-0037-T15",
       "title": "M666 · проверить единственную Door registration: снять/навесить замок, открыть/закрыть с обеих сторон, ключ, движение; Studio Play / PC / Mobile",
+      "done": false
+    },
+    {
+      "id": "KBN-0037-T16",
+      "title": "M668 · Runtime Appearance A/B: DBG spoiler, native DEV PC/Mobile group/model restore, streaming и двухклиентная изоляция",
       "done": false
     }
   ],

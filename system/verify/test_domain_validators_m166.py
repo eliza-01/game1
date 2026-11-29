@@ -49,7 +49,7 @@ class DomainValidatorM166Tests(unittest.TestCase):
         cls.hitbox_inputs = {
             "damage_resolver_text": read("src/server/combat/AttackDamageResolver.luau"),
             "hitbox_implementation_text": "\n".join(read(f"src/server/combat/{name}.luau") for name in (
-                "EntityHitboxService", "HitboxMeshGeometryCache", "HitboxDefinitionBuilder",
+                "EntityHitboxService", "HitboxBinding", "HitboxComponentMerge",
                 "HitboxRuntimeFrames", "HitboxSpatialQueries"
             )),
         }

@@ -10,6 +10,7 @@ local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("Chara
 local AttackConfig = require(Shared:WaitForChild("combat"):WaitForChild("AttackConfig"))
 local Mask = require(script.Parent:WaitForChild("MnpcLodMask"))
 local Cache = require(script.Parent:WaitForChild("MnpcLodPrototypeCache"))
+local DebugIdentity = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugIdentity"))
 local Controller = {}
 Controller.__index = Controller
 local INTERVAL = 0.25
@@ -55,6 +56,8 @@ local function createPart(folder, record, root, collider, prototype, asset)
     weld.Part0 = root
     weld.Part1 = part
     weld.Parent = part
+    local group,key,label=DebugIdentity.Resolve(record.model,Workspace)
+    DebugIdentity.Mark(part,group,key,label)
     part.Parent = folder
     -- Commit before retiring previous representation. No yield.
     destroyPart(record)

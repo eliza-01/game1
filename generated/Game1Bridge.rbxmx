@@ -4054,7 +4054,7 @@ function Capture.Run(data)
     local appearance = module(domain, "CharacterCreationAppearanceService")
     local rigService = module(domain, "CharacterRigService")
     local loader = module(domain, "CharacterAssetTemplate")
-    local hitboxes = module(child(server, "combat"), "EntityHitboxService")
+    local hitboxes = require(script.Parent.StudioHitboxAuthoring)
     local row
     for _, item in ipairs(module(shared, "CharacterRegistry").archetypes) do
         if item.id == data.slug then row = item break end
@@ -4901,7 +4901,7 @@ function Capture.Run(data)
         else
             module(serverDomain, "MonsterRigBuilder").EnsureRuntimeAnimationRoot(visual)
         end
-        local hitboxes = module(child(server, "combat"), "EntityHitboxService")
+        local hitboxes = require(script.Parent.StudioHitboxAuthoring)
         local row = hitboxes.CaptureAsset(entity, visual)
         return {schemaVersion = 2, entries = {row}}
     end, debug.traceback)
@@ -4915,6 +4915,73 @@ return table.freeze(Capture)
         </Properties>
       </Item>
       <Item class="ModuleScript" referent="26">
+        <Properties>
+          <string name="Name">StudioHitboxAssetCodec</string>
+          <string name="Source"><![CDATA[-- Serialize and roundtrip through the actual runtime decoder.
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local Combat = game:GetService("ServerScriptService"):WaitForChild("Game1Server"):WaitForChild("combat")
+local Definitions = require(Combat:WaitForChild("HitboxAssetDefinitions"))
+local Codec = {}
+local function vector(v) return {v.X, v.Y, v.Z} end
+local function encodeBox(box)
+    return {kind = box.kind, recordIndex = box.recordIndex, boneName = box.boneName,
+        center = vector(box.localCFrame.Position), size = vector(box.size)}
+end
+
+local function encodeDefinition(definition)
+    local body = {}
+    for _, box in ipairs(definition.bodyBoxes) do table.insert(body, encodeBox(box)) end
+    return {broadRadius = definition.broadRadius, sourceVertexCount = definition.sourceVertexCount,
+        bodyBoxes = body, headBox = definition.headBox and encodeBox(definition.headBox) or nil}
+end
+
+function Codec.AuthoringRow(binding, key, definition, componentNames, rawHead)
+    assert(RunService:IsStudio() and not RunService:IsRunning(), "hitbox authoring is Studio-only")
+    local sig = HttpService:JSONEncode(assert(Definitions.Signature(binding, componentNames), "unpublished or ambiguous mesh/bone identity"))
+    local encoded = encodeDefinition(definition)
+    -- Test the actual serialized representation through the production decoder.
+    local decoded = assert(Definitions.Decode(HttpService:JSONDecode(HttpService:JSONEncode(encoded)), binding), "hitbox roundtrip failed")
+    local function compare(a, b)
+        assert(a.kind == b.kind and a.recordIndex == b.recordIndex and a.boneName == b.boneName
+            and (a.size - b.size).Magnitude <= 0.00001
+            and (a.localCFrame.Position - b.localCFrame.Position).Magnitude <= 0.00001,
+            "hitbox roundtrip mismatch")
+    end
+    assert(math.abs(decoded.broadRadius - definition.broadRadius) <= 0.00001 and decoded.sourceVertexCount == definition.sourceVertexCount
+        and #decoded.bodyBoxes == #definition.bodyBoxes and (decoded.headBox ~= nil) == (definition.headBox ~= nil),
+        "hitbox roundtrip metadata mismatch")
+    for i, box in ipairs(definition.bodyBoxes) do compare(box, decoded.bodyBoxes[i]) end
+    if definition.headBox then compare(definition.headBox, decoded.headBox) end
+    local row = {key = key, signature = sig, definition = encoded}
+    if componentNames then
+        row.component = {dependencies = componentNames}
+        if rawHead then
+            row.component.rawHead = {minimum = vector(rawHead.minimum), maximum = vector(rawHead.maximum)}
+        end
+    end
+    return row
+end
+
+function Codec.ComponentDependencies(record)
+    local names, seen = {}, {}
+    for _, vertex in pairs(record.geometry.vertices) do
+        for _, influence in ipairs(vertex.influences) do
+            if not seen[influence.boneName] then
+                seen[influence.boneName] = true
+                table.insert(names, influence.boneName)
+            end
+        end
+    end
+    table.sort(names)
+    return names
+end
+
+return table.freeze(Codec)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">StudioHitboxAssetCommand</string>
           <string name="Source"><![CDATA[-- One-shot authenticated command through the existing Edit bridge.
@@ -4946,7 +5013,405 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="28">
+        <Properties>
+          <string name="Name">StudioHitboxAuthoring</string>
+          <string name="Source"><![CDATA[-- Detached Studio Edit authoring only. Never registers combat targets.
+local RunService = game:GetService("RunService")
+local Capture = {}
+local function prepare(entity, visual, character)
+    assert(RunService:IsStudio() and not RunService:IsRunning() and entity.Parent == nil, "detached Studio Edit required")
+    local root = entity:FindFirstChild("RootCollider")
+    assert(root and root:IsA("BasePart"), "missing authoring collider")
+    local Combat = game:GetService("ServerScriptService"):WaitForChild("Game1Server"):WaitForChild("combat")
+    local Binding = require(Combat:WaitForChild("HitboxBinding"))
+    local Merge = require(Combat:WaitForChild("HitboxComponentMerge"))
+    local Definitions = require(Combat:WaitForChild("HitboxAssetDefinitions"))
+    local Geometry = require(script.Parent.StudioHitboxMeshGeometryCache)
+    local Builder = require(script.Parent.StudioHitboxDefinitionBuilder)
+    local Codec = require(script.Parent.StudioHitboxAssetCodec)
+    local function key(single) return "component|" .. Binding.AssetKey(single) end
+    local function compareBox(a,b)
+        assert(a.kind == b.kind and a.recordIndex == b.recordIndex and a.boneName == b.boneName
+            and (a.localCFrame.Position - b.localCFrame.Position).Magnitude <= 0.00001
+            and (a.size - b.size).Magnitude <= 0.00001, "component oracle box mismatch")
+    end
+
+    local function captureComponents(binding, oracle)
+        assert(Definitions.Signature(binding), "unpublished or ambiguous character assembly")
+        local rows, definitions = {}, {}
+        for index, record in ipairs(binding.records) do
+            local single = Definitions.ComponentBinding(binding, index)
+            local definition, reason, rawHead = Builder.Build(single)
+            assert(definition, reason or "component oracle failed")
+            definition.rawHead = rawHead
+            table.insert(definitions, definition)
+            table.insert(rows, Codec.AuthoringRow(single, key(single), definition,
+                Codec.ComponentDependencies(record), rawHead))
+        end
+        local merged = Merge.Components(binding, definitions)
+        assert(#merged.bodyBoxes == #oracle.bodyBoxes and merged.sourceVertexCount == oracle.sourceVertexCount
+            and math.abs(merged.broadRadius - oracle.broadRadius) <= 0.00001
+            and (merged.headBox ~= nil) == (oracle.headBox ~= nil), "component oracle metadata mismatch")
+        for i, box in ipairs(merged.bodyBoxes) do compareBox(box, oracle.bodyBoxes[i]) end
+        if merged.headBox then compareBox(merged.headBox, oracle.headBox) end
+        return rows
+    end
+
+    local binding = Binding.Build(entity, visual, root)
+    assert(#binding.records > 0, "missing authoring meshes")
+    local acquired = {}
+    local ok, result = xpcall(function()
+        for _, record in ipairs(binding.records) do
+            local geometry = Geometry.Read(record.meshPart)
+            table.insert(acquired, geometry)
+            assert(geometry.state == "ready", "mesh unavailable: " .. tostring(geometry.error))
+            record.geometry = geometry
+        end
+        local definition, reason = Builder.Build(binding)
+        assert(definition, reason or "hitbox oracle failed")
+        if character then return captureComponents(binding, definition) end
+        return Codec.AuthoringRow(binding, Binding.AssetKey(binding), definition)
+    end, debug.traceback)
+    for _, geometry in ipairs(acquired) do Geometry.Release(geometry) end
+    for _, record in ipairs(binding.records) do record.geometry = nil end
+    if not ok then error(result) end
+    return result
+end
+function Capture.CaptureAsset(entity, visual)
+    return prepare(entity, visual, false)
+end
+function Capture.CaptureCharacterComponents(entity, visual)
+    assert(entity:GetAttribute("CharacterArchetype"), "missing character identity")
+    return prepare(entity, visual, true)
+end
+return table.freeze(Capture)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="29">
+        <Properties>
+          <string name="Name">StudioHitboxDefinitionBuilder</string>
+          <string name="Source"><![CDATA[-- Studio Edit geometry oracle, excluded from the game Rojo tree.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
+local SkeletonHeadResolver = require(Shared:WaitForChild("combat"):WaitForChild("SkeletonHeadResolver"))
+local Combat = game:GetService("ServerScriptService"):WaitForChild("Game1Server"):WaitForChild("combat")
+local Bounds = require(Combat:WaitForChild("HitboxBounds"))
+local Builder = {}
+local BODY_BOX_PADDING = 0.035
+local HEAD_BOX_PADDING = 0.015
+local BROAD_RADIUS_PADDING = 0.25
+local function transformedBoneFrame(bone: Bone): CFrame
+    return SkeletonHeadResolver.TransformedBoneFrame(bone)
+end
+
+local function scaleVector(value: Vector3, scale: Vector3): Vector3
+    return Vector3.new(value.X * scale.X, value.Y * scale.Y, value.Z * scale.Z)
+end
+
+local function prepareRecord(record: any)
+    local scale = record.scale
+    local prepared = {}
+    for _, source in pairs(record.geometry.vertices or {}) do
+        local scaledPosition = scaleVector(source.position, scale)
+        local influences = {}
+        for _, influence in ipairs(source.influences or {}) do
+            local bindCFrame = influence.bindCFrame
+            local scaledBindFrame = CFrame.new(scaleVector(bindCFrame.Position, scale)) * bindCFrame.Rotation
+            table.insert(influences, {
+                boneName = influence.boneName,
+                relative = scaledBindFrame:PointToObjectSpace(scaledPosition),
+                weight = influence.weight,
+            })
+        end
+        table.insert(prepared, {
+            bindLocal = scaledPosition,
+            influences = influences,
+        })
+    end
+    return prepared
+end
+
+local function boneForInfluence(binding: any, record: any, boneName: string): Bone?
+    return record.bonesByName[boneName] or binding.bonesByName[boneName]
+end
+
+local function vertexWorldPosition(binding: any, record: any, source: any): (Vector3?, string?)
+    if #source.influences == 0 then
+        return record.meshPart.CFrame:PointToWorldSpace(source.bindLocal), nil
+    end
+
+    local position = Vector3.zero
+    for _, influence in ipairs(source.influences) do
+        local bone = boneForInfluence(binding, record, influence.boneName)
+        if not bone or not bone.Parent then
+            return nil, ("mesh bone %s is missing from runtime rig"):format(tostring(influence.boneName))
+        end
+        position += transformedBoneFrame(bone):PointToWorldSpace(influence.relative) * influence.weight
+    end
+    return position, nil
+end
+
+local function strongestInfluence(source: any): any?
+    local strongest = nil
+    local strongestWeight = -1
+    for _, influence in ipairs(source.influences or {}) do
+        if influence.weight > strongestWeight then
+            strongest = influence
+            strongestWeight = influence.weight
+        end
+    end
+    return strongest
+end
+
+local function buildDefinition(binding: any): (any?, string?, any?)
+    local basis = binding.root.CFrame
+    local headBone = binding.headBone
+    local headParentBone = binding.headParentBone
+    local hasHead = headBone ~= nil and headParentBone ~= nil
+    local headFrame = if headBone then transformedBoneFrame(headBone) else nil
+    local headCutoffY = math.huge
+    if hasHead then
+        headCutoffY = basis:PointToObjectSpace(transformedBoneFrame(headParentBone :: Bone).Position).Y
+    end
+
+    local broadRadius = 0
+    local headBounds = Bounds.New()
+    local bodyGroups = {}
+    local totalVertices = 0
+
+    for recordIndex, record in ipairs(binding.records) do
+        for _, source in ipairs(prepareRecord(record)) do
+            local worldPosition, positionError = vertexWorldPosition(binding, record, source)
+            if not worldPosition then
+                return nil, positionError
+            end
+            totalVertices += 1
+            local bodyLocal = basis:PointToObjectSpace(worldPosition)
+            broadRadius = math.max(broadRadius, (worldPosition - binding.root.Position).Magnitude)
+
+            if hasHead and bodyLocal.Y >= headCutoffY then
+                Bounds.Grow(headBounds, (headFrame :: CFrame):PointToObjectSpace(worldPosition))
+            else
+                local strongest = strongestInfluence(source)
+                local groupKey = nil
+                local group = nil
+                local anchorFrame = nil
+                if strongest then
+                    local bone = boneForInfluence(binding, record, strongest.boneName)
+                    if not bone or not bone.Parent then
+                        return nil, ("dominant mesh bone %s is missing from runtime rig"):format(tostring(strongest.boneName))
+                    end
+                    groupKey = ("bone:%d:%s"):format(recordIndex, strongest.boneName)
+                    group = bodyGroups[groupKey]
+                    if not group then
+                        group = {
+                            kind = "bone",
+                            recordIndex = recordIndex,
+                            boneName = strongest.boneName,
+                            bounds = Bounds.New(),
+                        }
+                        bodyGroups[groupKey] = group
+                    end
+                    anchorFrame = transformedBoneFrame(bone)
+                else
+                    groupKey = ("mesh:%d"):format(recordIndex)
+                    group = bodyGroups[groupKey]
+                    if not group then
+                        group = {
+                            kind = "mesh",
+                            recordIndex = recordIndex,
+                            bounds = Bounds.New(),
+                        }
+                        bodyGroups[groupKey] = group
+                    end
+                    anchorFrame = record.meshPart.CFrame
+                end
+                Bounds.Grow(group.bounds, (anchorFrame :: CFrame):PointToObjectSpace(worldPosition))
+            end
+        end
+    end
+
+    if totalVertices <= 0 then
+        return nil, "visual mesh contains no render vertices"
+    end
+
+    local bodyBoxes = {}
+    local groupKeys = {}
+    for key in pairs(bodyGroups) do
+        table.insert(groupKeys, key)
+    end
+    table.sort(groupKeys)
+    for _, key in ipairs(groupKeys) do
+        local group = bodyGroups[key]
+        local localCFrame, size = Bounds.Box(group.bounds, BODY_BOX_PADDING)
+        if localCFrame and size then
+            table.insert(bodyBoxes, {
+                kind = group.kind,
+                recordIndex = group.recordIndex,
+                boneName = group.boneName,
+                localCFrame = localCFrame,
+                size = size,
+            })
+        end
+    end
+
+    local headBox = nil
+    if hasHead and headBounds.count > 0 then
+        local localCFrame, size = Bounds.Box(headBounds, HEAD_BOX_PADDING)
+        if localCFrame and size then
+            headBox = {
+                kind = "head",
+                boneName = headBone.Name,
+                localCFrame = localCFrame,
+                size = size,
+            }
+        end
+    end
+
+    if #bodyBoxes == 0 and not headBox then
+        return nil, "mesh bounds produced no combat hitboxes"
+    end
+
+    return {
+        broadRadius = broadRadius + BROAD_RADIUS_PADDING,
+        bodyBoxes = bodyBoxes,
+        headBox = headBox,
+        sourceVertexCount = totalVertices,
+    }, nil, if headBounds.count > 0 then headBounds else nil
+end
+
+function Builder.Build(binding)
+    assert(RunService:IsStudio() and not RunService:IsRunning(), "Studio Edit required")
+    return buildDefinition(binding)
+end
+return table.freeze(Builder)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="30">
+        <Properties>
+          <string name="Name">StudioHitboxMeshGeometryCache</string>
+          <string name="Source"><![CDATA[-- Source-mesh reader and per-MeshId in-flight cache. The EditableMesh exists only
+-- during the initial read; queries never access AssetService.
+local AssetService = game:GetService("AssetService")
+
+local RunService = game:GetService("RunService")
+local Combat = game:GetService("ServerScriptService"):WaitForChild("Game1Server"):WaitForChild("combat")
+local Binding = require(Combat:WaitForChild("HitboxBinding"))
+local HitboxMeshGeometryCache = {}
+local geometryCache: { [string]: any } = {}
+
+function HitboxMeshGeometryCache.Read(meshPart: MeshPart): any
+    assert(RunService:IsStudio() and not RunService:IsRunning(), "Studio Edit required")
+    local key = Binding.MeshKey(meshPart)
+    local cached = geometryCache[key]
+    if cached then
+        cached.users += 1
+        while cached.state == "loading" do
+            task.wait()
+        end
+        return cached
+    end
+
+    cached = {
+        key = key,
+        state = "loading",
+        users = 1,
+        vertices = nil,
+        vertexCount = 0,
+        error = nil,
+    }
+    geometryCache[key] = cached
+
+    local editable = nil
+    local ok, payload = pcall(function()
+        editable = AssetService:CreateEditableMeshAsync(meshPart.MeshContent, { FixedSize = true })
+        if not editable then
+            error("CreateEditableMeshAsync returned nil")
+        end
+
+        local vertices = {}
+        for _, faceId in ipairs(editable:GetFaces()) do
+            for _, vertexId in ipairs(editable:GetFaceVertices(faceId)) do
+                if vertices[vertexId] == nil then
+                    local influences = {}
+                    local boneIds = editable:GetVertexBones(vertexId)
+                    local weights = editable:GetVertexBoneWeights(vertexId)
+                    local totalWeight = 0
+                    for index, boneId in ipairs(boneIds) do
+                        local weight = math.max(0, tonumber(weights[index]) or 0)
+                        if weight > 0 then
+                            table.insert(influences, {
+                                boneName = editable:GetBoneName(boneId),
+                                bindCFrame = editable:GetBoneCFrame(boneId),
+                                weight = weight,
+                            })
+                            totalWeight += weight
+                        end
+                    end
+                    if totalWeight > 1e-6 then
+                        for _, influence in ipairs(influences) do
+                            influence.weight /= totalWeight
+                        end
+                    end
+                    vertices[vertexId] = {
+                        position = editable:GetPosition(vertexId),
+                        influences = influences,
+                    }
+                end
+            end
+        end
+
+        local vertexCount = 0
+        for _ in pairs(vertices) do
+            vertexCount += 1
+        end
+        return {
+            vertices = vertices,
+            vertexCount = vertexCount,
+        }
+    end)
+
+    if editable then
+        pcall(function()
+            editable:Destroy()
+        end)
+    end
+
+    if not ok or type(payload) ~= "table" or (tonumber(payload.vertexCount) or 0) <= 0 then
+        cached.state = "failed"
+        cached.error = tostring(payload)
+        warn(("[game1][combat-hitbox] cannot read mesh geometry %s: %s")
+            :format(key, cached.error))
+        return cached
+    end
+
+    cached.vertices = payload.vertices
+    cached.vertexCount = payload.vertexCount
+    cached.state = "ready"
+    print(("[game1][combat-hitbox] source mesh read · %s · %d vertices")
+        :format(key, payload.vertexCount))
+    return cached
+end
+
+-- Both success and failure leases are released after the detached capture.
+function HitboxMeshGeometryCache.Release(cached: any)
+    assert(cached.users > 0, "hitbox geometry lease released twice")
+    cached.users -= 1
+    if cached.users == 0 then
+        geometryCache[cached.key] = nil
+        cached.vertices = nil
+    end
+end
+
+return table.freeze(HitboxMeshGeometryCache)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">StudioHousePlacementCapture</string>
           <string name="Source"><![CDATA[-- Read-only plot pivot authoring. Model identity is only a measurement aid;
@@ -5053,7 +5518,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">StudioHousePlacementPreview</string>
           <string name="Source"><![CDATA[-- Explicitly authored house preview in Workspace.Plots/NN/Houses.
@@ -5490,7 +5955,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">StudioLocationCollisionAuthoring</string>
           <string name="Source"><![CDATA[-- M343B1: multi-selection Collision Capture. No authoring folders or pivot edits.
@@ -5906,7 +6371,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">StudioLocationCollisionParts</string>
           <string name="Source"><![CDATA[-- M343C: collision geometry from the saved Location Asset Blueprint.
@@ -6136,7 +6601,7 @@ return table.freeze(Collision)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="31">
+      <Item class="ModuleScript" referent="35">
         <Properties>
           <string name="Name">StudioLocationCollisionTransform</string>
           <string name="Source"><![CDATA[-- M350: reconstruct Collision Blueprint from the published visual MeshPart frame.
@@ -6307,7 +6772,7 @@ return table.freeze(Transform)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="36">
         <Properties>
           <string name="Name">StudioLocationInstanceCollisionPreview</string>
           <string name="Source"><![CDATA[-- Instance Manager: disposable collision inspection overlay, never a placed asset.
@@ -6459,7 +6924,7 @@ return table.freeze(Preview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="37">
         <Properties>
           <string name="Name">StudioLocationInstanceLegacyGeometry</string>
           <string name="Source"><![CDATA[-- M351: provenance-based placement frame and manual MeshPart.Size transfer.
@@ -6616,7 +7081,7 @@ return table.freeze(Legacy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="34">
+      <Item class="ModuleScript" referent="38">
         <Properties>
           <string name="Name">StudioLocationInstanceReplace</string>
           <string name="Source"><![CDATA[-- Studio-only, explicit Location Asset whole-Model replacement.
@@ -7386,7 +7851,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="35">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">StudioLocationMeshNames</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -7419,7 +7884,7 @@ return Naming
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">StudioLocationPainterIntegrity</string>
           <string name="Source"><![CDATA[-- Shared, read-only integrity contract for LandscapePainter-owned Location Assets.
@@ -7604,7 +8069,7 @@ return table.freeze(Integrity)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">StudioLocationPlacedGeometry</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -7790,7 +8255,7 @@ return table.freeze(Geometry)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="38">
+      <Item class="ModuleScript" referent="42">
         <Properties>
           <string name="Name">StudioLocationPlacementHistory</string>
           <string name="Source"><![CDATA[-- Per-placement, bounded authoring audit for Location repair and sync.
@@ -7831,7 +8296,7 @@ return table.freeze(History)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="43">
         <Properties>
           <string name="Name">StudioLocationPlacementOwner</string>
           <string name="Source"><![CDATA[-- M243: one placement-ownership rule for Location Find and scoped Sync.
@@ -7893,7 +8358,7 @@ return table.freeze(Owner)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="40">
+      <Item class="ModuleScript" referent="44">
         <Properties>
           <string name="Name">StudioLocationPublishedGeometry</string>
           <string name="Source"><![CDATA[-- Published-model provenance and shape policy for Location Assets.
@@ -7966,7 +8431,7 @@ return table.freeze(Published)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="41">
+      <Item class="ModuleScript" referent="45">
         <Properties>
           <string name="Name">StudioLocationPublishedRigNormalize</string>
           <string name="Source"><![CDATA[-- Location-only normalization of Roblox importer scaffolding on a FRESH,
@@ -8076,7 +8541,7 @@ return table.freeze(Normalize)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="42">
+      <Item class="ModuleScript" referent="46">
         <Properties>
           <string name="Name">StudioLocationRigCarrier</string>
           <string name="Source"><![CDATA[-- Canonical Location-only rig carrier policy. Imported FBX mesh; never synthetic.
@@ -8314,7 +8779,7 @@ return table.freeze(Carrier)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="43">
+      <Item class="ModuleScript" referent="47">
         <Properties>
           <string name="Name">StudioLocationVisualAppearance</string>
           <string name="Source"><![CDATA[-- Visual-only Location Asset appearance. Surface sound classification is separate.
@@ -8460,7 +8925,7 @@ return table.freeze(Visual)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="44">
+      <Item class="ModuleScript" referent="48">
         <Properties>
           <string name="Name">StudioLodPreviewBridge</string>
           <string name="Source"><![CDATA[-- Read-only local Host Agent -> replicated Studio Play configuration.
@@ -8530,7 +8995,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="45">
+      <Item class="ModuleScript" referent="49">
         <Properties>
           <string name="Name">StudioManagedRigSwap</string>
           <string name="Source"><![CDATA[-- Shared Studio mechanism for replacing AUTHORING-MANAGED child rigs while
@@ -8726,7 +9191,7 @@ return table.freeze(RigSwap)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="46">
+      <Item class="ModuleScript" referent="50">
         <Properties>
           <string name="Name">StudioMarkerVisibility</string>
           <string name="Source"><![CDATA[-- Studio-only presentation toggle. No movement of markers, no metadata edits.
@@ -8902,7 +9367,7 @@ return table.freeze(Visibility)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="47">
+      <Item class="ModuleScript" referent="51">
         <Properties>
           <string name="Name">StudioMeshPhysicsCore</string>
           <string name="Source"><![CDATA[-- Shared visual MeshPart physics writer; special COL meshes are retired.
@@ -9114,7 +9579,7 @@ return table.freeze(Core)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="48">
+      <Item class="ModuleScript" referent="52">
         <Properties>
           <string name="Name">StudioMnpcAlignmentCommand</string>
           <string name="Source"><![CDATA[-- Existing Edit bridge, separate result type and identity from assembly capture.
@@ -9146,7 +9611,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="49">
+      <Item class="ModuleScript" referent="53">
         <Properties>
           <string name="Name">StudioMnpcAssemblyCapture</string>
           <string name="Source"><![CDATA[-- Authoring-only capture of a disposable clone of the synchronized FULL asset.
@@ -9338,7 +9803,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="50">
+      <Item class="ModuleScript" referent="54">
         <Properties>
           <string name="Name">StudioMnpcCaptureCommand</string>
           <string name="Source"><![CDATA[-- Edit-mode one-shot command. No polling loop; uses the existing Bridge.
@@ -9372,12 +9837,12 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="51">
+      <Item class="ModuleScript" referent="55">
         <Properties>
           <string name="Name">StudioMnpcGeometryCapture</string>
           <string name="Source"><![CDATA[-- Edit-only read of actual published mesh topology/skin weights. No runtime dependency.
 -- The skinning equation uses the same scaled mesh-space bind convention as
--- HitboxDefinitionBuilder, but consumes all influences, not OBBs.
+-- StudioHitboxDefinitionBuilder, but consumes all influences, not OBBs.
 local AssetService = game:GetService("AssetService")
 local Geometry = {}
 local MAX_TRIANGLES = 30000 -- bounded JSON transport; fail, never truncate
@@ -9484,7 +9949,7 @@ return table.freeze(Geometry)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="52">
+      <Item class="ModuleScript" referent="56">
         <Properties>
           <string name="Name">StudioMnpcIdlePose</string>
           <string name="Source"><![CDATA[-- Offline, one complete authored keyframe. No Animator, guessing rest pose,
@@ -9583,7 +10048,7 @@ return table.freeze(IdlePose)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="53">
+      <Item class="ModuleScript" referent="57">
         <Properties>
           <string name="Name">StudioMnpcImportAlignment</string>
           <string name="Source"><![CDATA[-- Detached published Model inspection. Never parent to Workspace or retain a clone.
@@ -9640,7 +10105,7 @@ return table.freeze(Alignment)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="54">
+      <Item class="ModuleScript" referent="58">
         <Properties>
           <string name="Name">StudioModelLoadCommands</string>
           <string name="Source"><![CDATA[-- Studio model-sync command: validates and imports Character, Monster/NPC and Weapon models.
@@ -10217,7 +10682,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="55">
+      <Item class="ModuleScript" referent="59">
         <Properties>
           <string name="Name">StudioMonsterSpawnAuthoring</string>
           <string name="Source"><![CDATA[-- Studio owns the draft and map gesture. The host owns saved records and projection.
@@ -10479,7 +10944,7 @@ return table.freeze(Authoring)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="56">
+      <Item class="ModuleScript" referent="60">
         <Properties>
           <string name="Name">StudioOptionsDraftBridge</string>
           <string name="Source"><![CDATA[--!strict
@@ -10551,7 +11016,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="57">
+      <Item class="ModuleScript" referent="61">
         <Properties>
           <string name="Name">StudioPlaceRegistryCommands</string>
           <string name="Source"><![CDATA[-- M240: separate Studio Bridge controller, NOT an extension of DecoManager.
@@ -10677,7 +11142,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="58">
+      <Item class="ModuleScript" referent="62">
         <Properties>
           <string name="Name">StudioPlaceRegistryExternalOwners</string>
           <string name="Source"><![CDATA[-- Explicit ownership for published-mesh matches that do NOT belong to DecoManager.
@@ -10724,7 +11189,7 @@ return table.freeze(ExternalOwners)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="59">
+      <Item class="ModuleScript" referent="63">
         <Properties>
           <string name="Name">StudioPlaceRegistryInventory</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -11467,7 +11932,7 @@ return Inventory
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="60">
+      <Item class="ModuleScript" referent="64">
         <Properties>
           <string name="Name">StudioPlaceRegistryRepair</string>
           <string name="Source"><![CDATA[-- Metadata-only Repair for canonical Location FBX placements.
@@ -11632,7 +12097,7 @@ return Repair
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="61">
+      <Item class="ModuleScript" referent="65">
         <Properties>
           <string name="Name">StudioPlaceRegistrySync</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -11980,7 +12445,7 @@ return Sync
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="62">
+      <Item class="ModuleScript" referent="66">
         <Properties>
           <string name="Name">StudioPlacedRigBoneEffects</string>
           <string name="Source"><![CDATA[-- Placement-owned visual decorations attached to authored Bones. Accept either
@@ -12120,7 +12585,7 @@ return table.freeze(BoneEffects)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="63">
+      <Item class="ModuleScript" referent="67">
         <Properties>
           <string name="Name">StudioPlotsCatalog</string>
           <string name="Source"><![CDATA[-- Read-only discovery contract for authored Workspace.Plots/01..50.
@@ -12180,7 +12645,7 @@ return table.freeze(Catalog)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="64">
+      <Item class="ModuleScript" referent="68">
         <Properties>
           <string name="Name">StudioPlotsPartPolicy</string>
           <string name="Source"><![CDATA[-- Reversible, Studio-only properties for Plots visibility and playtest preview.
@@ -12265,7 +12730,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="65">
+      <Item class="ModuleScript" referent="69">
         <Properties>
           <string name="Name">StudioPlotsSelectionFilter</string>
           <string name="Source"><![CDATA[-- Studio viewport hit-test filter for hidden Plots authoring geometry.
@@ -12355,7 +12820,7 @@ return table.freeze(Filter)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="66">
+      <Item class="ModuleScript" referent="70">
         <Properties>
           <string name="Name">StudioPlotsVisibility</string>
           <string name="Source"><![CDATA[-- Studio-only Plots preview: hidden -> volumes -> volumes + numbers -> hidden.
@@ -12649,7 +13114,7 @@ return table.freeze(PlotsVisibility)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="67">
+      <Item class="ModuleScript" referent="71">
         <Properties>
           <string name="Name">StudioPublishedMeshHistory</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -13147,7 +13612,7 @@ return table.freeze(Inventory)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="68">
+      <Item class="ModuleScript" referent="72">
         <Properties>
           <string name="Name">StudioRealEstateAppearance</string>
           <string name="Source"><![CDATA[-- Per-MeshPart visual authoring. No atlas and no SurfaceAppearance by default.
@@ -13170,7 +13635,7 @@ return table.freeze(Appearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="69">
+      <Item class="ModuleScript" referent="73">
         <Properties>
           <string name="Name">StudioRealEstateCollisionPolicy</string>
           <string name="Source"><![CDATA[-- M342: Real Estate visual-mesh authoring. Collision Blueprint Parts are separate.
@@ -13204,7 +13669,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="70">
+      <Item class="ModuleScript" referent="74">
         <Properties>
           <string name="Name">StudioRealEstateHouseFrame</string>
           <string name="Source"><![CDATA[-- Authored house pivot is always the original Model pivot, never a visual
@@ -13229,7 +13694,7 @@ return table.freeze(HouseFrame)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="71">
+      <Item class="ModuleScript" referent="75">
         <Properties>
           <string name="Name">StudioRealEstateModel</string>
           <string name="Source"><![CDATA[-- Studio assembly for any number of independent Real Estate MeshPart rigs.
@@ -13629,7 +14094,7 @@ return table.freeze(StudioRealEstateModel)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="72">
+      <Item class="ModuleScript" referent="76">
         <Properties>
           <string name="Name">StudioRealEstatePartPlacement</string>
           <string name="Source"><![CDATA[-- Restore source-FBX mesh centres after independent Model Asset import.
@@ -13828,7 +14293,7 @@ return table.freeze(Placement)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="73">
+      <Item class="ModuleScript" referent="77">
         <Properties>
           <string name="Name">StudioRealEstatePartSync</string>
           <string name="Source"><![CDATA[-- Atomic, single-rig refresh of a managed Real Estate template.
@@ -14085,7 +14550,7 @@ return table.freeze(PartSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="74">
+      <Item class="ModuleScript" referent="78">
         <Properties>
           <string name="Name">StudioRealEstatePlacedPhysicsGuard</string>
           <string name="Source"><![CDATA[-- M342: remove retired COL geometry from pasted/placed managed Real Estates.
@@ -14147,7 +14612,7 @@ return table.freeze(Guard)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="75">
+      <Item class="ModuleScript" referent="79">
         <Properties>
           <string name="Name">StudioRealEstatePlacedTargets</string>
           <string name="Source"><![CDATA[-- One authoritative definition of a placed Real Estate instance.
@@ -14192,7 +14657,7 @@ return table.freeze(Targets)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="76">
+      <Item class="ModuleScript" referent="80">
         <Properties>
           <string name="Name">StudioRealEstatePlacedVisualSync</string>
           <string name="Source"><![CDATA[-- Full Real Estate sync for a NEW publication of the same stable house type.
@@ -14338,7 +14803,7 @@ return table.freeze(VisualSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="77">
+      <Item class="ModuleScript" referent="81">
         <Properties>
           <string name="Name">StudioRealEstateRigValidation</string>
           <string name="Source"><![CDATA[-- Validate an already-published Real Estate Model Asset as actually loaded by Roblox.
@@ -14497,7 +14962,7 @@ return table.freeze(Validation)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="78">
+      <Item class="ModuleScript" referent="82">
         <Properties>
           <string name="Name">StudioRescueRoutes</string>
           <string name="Source"><![CDATA[-- Edit-mode authoring. Selection belongs to this dock, never to Explorer.
@@ -14790,7 +15255,7 @@ return Routes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="79">
+      <Item class="ModuleScript" referent="83">
         <Properties>
           <string name="Name">StudioRetiredColMeshCleanup</string>
           <string name="Source"><![CDATA[-- M342: remove retired dedicated COL meshes from managed templates and placements.
@@ -14927,7 +15392,7 @@ return table.freeze(Cleanup)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="80">
+      <Item class="ModuleScript" referent="84">
         <Properties>
           <string name="Name">StudioSkinnedMeshConnection</string>
           <string name="Source"><![CDATA[--!strict
@@ -14997,7 +15462,7 @@ return table.freeze(Connection)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="81">
+      <Item class="ModuleScript" referent="85">
         <Properties>
           <string name="Name">StudioSocketVolumeAuthoring</string>
           <string name="Source"><![CDATA[-- Native Edit Mode Parts only; persistence through the authenticated agent.
@@ -15415,7 +15880,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="82">
+      <Item class="ModuleScript" referent="86">
         <Properties>
           <string name="Name">StudioTextureAppearance</string>
           <string name="Source"><![CDATA[-- Shared Studio-side material binding for all authored MeshParts.
@@ -15678,7 +16143,7 @@ return table.freeze(StudioTextureAppearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="83">
+      <Item class="ModuleScript" referent="87">
         <Properties>
           <string name="Name">StudioTimelineEditorCommands</string>
           <string name="Source"><![CDATA[-- Timeline authoring session: validates requests, binds UI events and reports results.
@@ -15991,7 +16456,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="84">
+      <Item class="ModuleScript" referent="88">
         <Properties>
           <string name="Name">StudioTimelinePoseSampler</string>
           <string name="Source"><![CDATA[-- Offline pose extraction and interpolation for a preview rig. No UI or HTTP dependencies.
@@ -16170,7 +16635,7 @@ return table.freeze(StudioTimelinePoseSampler)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="85">
+      <Item class="ModuleScript" referent="89">
         <Properties>
           <string name="Name">StudioTimelinePreview</string>
           <string name="Source"><![CDATA[-- Owns the isolated ViewportFrame rig, camera interaction and animation-asset retrieval.
@@ -16474,7 +16939,7 @@ return table.freeze(StudioTimelinePreview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="86">
+      <Item class="ModuleScript" referent="90">
         <Properties>
           <string name="Name">StudioTimelineTransport</string>
           <string name="Source"><![CDATA[-- HTTP boundary for the Timeline editor. No UI, animation or Studio model access.
@@ -16532,7 +16997,7 @@ return table.freeze(StudioTimelineTransport)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="87">
+      <Item class="ModuleScript" referent="91">
         <Properties>
           <string name="Name">StudioTimelineWidget</string>
           <string name="Source"><![CDATA[-- Timeline editor view. Builds the dock widget and exposes only its controls.

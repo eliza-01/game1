@@ -1,5 +1,5 @@
 -- Exercise the production oracle and component decoder through plain Lua doubles.
-local builderPath, definitionsPath, componentsPath = arg[1],arg[2],arg[3]
+local boundsPath, bindingPath, mergePath, definitionsPath, componentsPath, builderPath, codecPath, authorPath = table.unpack(arg)
 table.freeze=function(t)return t end
 table.clone=function(t)local out={} for k,v in pairs(t) do out[k]=v end return out end
 math.round=function(x)return math.floor(x+0.5) end
@@ -33,12 +33,17 @@ local node={WaitForChild=function(_,name)return objects[name] or node end}
 -- Lua 5.3 local initializer cannot refer to itself; set method explicitly.
 node.WaitForChild=function(_,name)return objects[name] or node end
 local services={ReplicatedStorage=setmetatable({Game1Shared={combat={SkeletonHeadResolver=resolver}}},{__index=node}),HttpService=http,
- RunService={IsStudio=function()return true end}, Workspace={GetAttribute=function()return false end}}
+ RunService={IsStudio=function()return true end, IsRunning=function()return false end},ServerScriptService=node, Workspace={GetAttribute=function()return false end}}
 game={GetService=function(_,key)return assert(services[key])end}
 script={Parent=node};require=function(x)return x end;warn=function()end
-local Builder=assert(loadfile(builderPath))();objects.HitboxDefinitionBuilder=Builder
+objects.HitboxBounds=assert(loadfile(boundsPath))()
+objects.HitboxBinding=assert(loadfile(bindingPath))()
+objects.HitboxComponentMerge=assert(loadfile(mergePath))()
+local Builder=assert(loadfile(builderPath))(); node.StudioHitboxDefinitionBuilder=Builder
 local Definitions=assert(loadfile(definitionsPath))();objects.HitboxAssetDefinitions=Definitions
 local Components=assert(loadfile(componentsPath))()
+node.StudioHitboxAssetCodec=assert(loadfile(codecPath))()
+local Author=assert(loadfile(authorPath))()
 local vis={Name='Visual'};local all={};vis.GetDescendants=function()return all end
 local function part(name,id,x)
  local m={Name=name,Parent=vis,CFrame=cf(vector(x,0,0)),IsA=function(_,n)return n=='MeshPart'end}
@@ -65,8 +70,19 @@ for i=2,12 do
 end
 local binding={entity={GetAttribute=function(_,n)if n=='CharacterArchetype' then return 'human_male'end end},visual=vis,
  records=records,bonesByName=global,headBone=head,headParentBone=neck,root={Position=Vector3.zero,CFrame=cf(Vector3.zero)}}
-local oracle=assert(Builder.BuildUncached(binding))
-local rows=Components.Capture(binding,oracle);assert(#rows==12)
+local oracle=assert(Builder.Build(binding))
+-- Authoring is detached; fixture feeds the real imported record data into the
+-- actual authoring orchestration, not a second implementation of bounds.
+local actualBinding=objects.HitboxBinding
+local released=0
+objects.HitboxBinding={Build=function()return binding end,AssetKey=actualBinding.AssetKey}
+binding.root.IsA=function(_,n)return n=='BasePart'end
+binding.entity.FindFirstChild=function()return binding.root end
+local source={}; for _,r in ipairs(records)do source[r.meshPart]=r.geometry end
+node.StudioHitboxMeshGeometryCache={Read=function(m)local g=source[m];g.state='ready';return g end,Release=function()released=released+1 end}
+local rows=Author.CaptureCharacterComponents(binding.entity,binding.visual);assert(#rows==12 and released==12)
+for _,r in ipairs(records)do assert(r.geometry==nil)end
+objects.HitboxBinding=actualBinding
 registry.entries=rows
 objects.HitboxAssetDefinitions=assert(loadfile(definitionsPath))();Components=assert(loadfile(componentsPath))()
 local merged=assert(Components.Lookup(binding));assert(#merged.bodyBoxes==#oracle.bodyBoxes and merged.sourceVertexCount==oracle.sourceVertexCount)
@@ -74,7 +90,7 @@ for i,box in ipairs(merged.bodyBoxes)do assert(box.recordIndex==oracle.bodyBoxes
 assert((merged.headBox.size-oracle.headBox.size).Magnitude<1e-8)
 -- unrelated pose change must not invalidate a rigid component or a component
 -- dependent only on neck/head. A genuinely used dependency must invalidate.
-local single=Definitions.ComponentBinding(binding,2);local key='component|'..Builder.AssetKey(single)
+local single=Definitions.ComponentBinding(binding,2);local key='component|'..actualBinding.AssetKey(single)
 local current=objects.HitboxAssetDefinitions
 unrelated.CFrame=cf(vector(0,40,0));assert(current.LookupComponent(single,key))
 neck.CFrame=cf(vector(0,1.2,0));assert(not current.LookupComponent(single,key));assert(not Components.Lookup(binding))

@@ -3,6 +3,9 @@
 -- Static display copies live outside the skinned Model to avoid double skinning.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Idle = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("character"):WaitForChild("FaceIdleDefaults"))
+local DebugRoot = script.Parent.Parent.Parent:WaitForChild("dev")
+local DebugAppearance = require(DebugRoot:WaitForChild("AppearanceDebugOverrides"))
+local DebugIdentity = require(DebugRoot:WaitForChild("AppearanceDebugIdentity"))
 local Presenter = {}
 Presenter.__index = Presenter
 -- These are the deform Bones on the published rig and in the exported
@@ -28,6 +31,7 @@ end
 
 local function displayCopy(source: BasePart, parent: Instance): BasePart
     local mesh = source:Clone()
+    DebugAppearance.RestoreClone(source,mesh)
     for _, child in mesh:GetChildren() do
         if not child:IsA("SurfaceAppearance") then child:Destroy() end
     end
@@ -54,7 +58,10 @@ function Presenter.new(character: Model, assets: Instance?)
     local head=carrier:FindFirstChild("face_head",true)
     local left,right=entries.eye_l,entries.eye_r
     local separation=if left and right then (left.bone.WorldPosition-right.bone.WorldPosition).Magnitude else 0
-    local folder=Instance.new("Model");folder.Name="face_presentation";folder.Parent=workspace
+    local folder=Instance.new("Model");folder.Name="face_presentation"
+    local group,key,label=DebugIdentity.Resolve(character,workspace)
+    DebugIdentity.Mark(folder,group,key,label)
+    folder.Parent=workspace
     for _,entry in entries do
         entry.mesh=displayCopy(entry.original,folder)
         entry.original.LocalTransparencyModifier=1

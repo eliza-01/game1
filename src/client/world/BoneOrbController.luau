@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local DebugAppearance = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugOverrides"))
 local Controller = {}
 local TAG = "Game1LightOrb"
 local RADIUS = 140
@@ -122,9 +123,9 @@ local function animate()
             part.Size = Vector3.new(radius * 2, radius * 2, radius * 2)
             part.Position = pos
             local color = attachment:GetAttribute("Color")
-            part.Color = if typeof(color) == "Color3" then color else Color3.fromRGB(255, 224, 145)
+            DebugAppearance.Set(part,"Color",if typeof(color) == "Color3" then color else Color3.fromRGB(255, 224, 145))
             local light = part:FindFirstChildOfClass("PointLight")
-            light.Color = part.Color
+            light.Color = DebugAppearance.Get(part,"Color")
             light.Brightness = math.clamp(tonumber(attachment:GetAttribute("Brightness")) or 1.65, 0, 8)
             light.Range = math.clamp(tonumber(attachment:GetAttribute("Range")) or 33.5, 0, 60)
             light.Shadows = attachment:GetAttribute("Shadows") == true

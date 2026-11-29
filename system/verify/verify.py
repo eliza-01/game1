@@ -53,6 +53,19 @@ except (OSError, ValueError, KeyError) as exc:
 finally:
     sys.path.pop(0)
 
+# M667: permit Edit capture even if an identity is missing; compiled Runtime blocks it.
+sys.path.insert(0, str(ROOT / 'system/control-center'))
+try:
+    from services.hitbox_asset_registry import inventory
+    hitbox_inventory = inventory(ROOT)
+    print('hitbox identity inventory:', hitbox_inventory)
+    if hitbox_inventory['missing']:
+        print('Studio Edit capture required before Runtime build:', ', '.join(hitbox_inventory['missing']))
+except (OSError, ValueError, KeyError) as exc:
+    err(f'Hitbox registry verification failed: {exc}')
+finally:
+    sys.path.pop(0)
+
 # M165: project identity is checked before archetype data for stable diagnostics.
 check_project_identity(ROOT, err)
 

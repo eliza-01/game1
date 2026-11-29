@@ -34,6 +34,7 @@ local AssetMeshPreloader = require(script.Parent.Parent:WaitForChild("AssetMeshP
 local LodDiagnostics = require(script.Parent:WaitForChild("LodDiagnostics"))
 local Appearance = require(World:WaitForChild("RuntimeVisualAppearance"))
 local MnpcLodController = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcLodController"))
+local DebugIdentity = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugIdentity"))
 local Streamer = {}
 local started = false
 local active = nil
@@ -372,6 +373,12 @@ function Streamer.Start()
             local ok, bound = pcall(function()
                 if job.root and not LocationCompositeVisual.BindForCommit(job, record) then return false end
                 if not job.root then replacement.Name = record.slug .. "__" .. record.id end
+                local key,label=DebugIdentity.LocationKey(record.id),record.slug.." / "..record.id
+                if job.root then
+                    label=job.root:GetFullName()
+                    DebugIdentity.Mark(job.root,"Location / "..record.slug,key,label)
+                end
+                DebugIdentity.Mark(replacement,"Location / "..record.slug,key,label)
                 replacement.Parent = job.root or folder
                 return true
             end)

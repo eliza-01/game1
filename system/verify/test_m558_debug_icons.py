@@ -23,9 +23,9 @@ class DebugIconsM558(unittest.TestCase):
         icons=read('src/client/dev/StudioDebugIcons.luau')
         profile=read('src/client/dev/DebugDockProfile.luau')
         slots=re.findall(r'(\w+) = (\d+)',re.search(r'local desktop = .*?slots = table.freeze\(\{([^}]+)\}',profile)[1])
-        expected=['TL','CS','HS','CD','HP','UI','GP','AG','LD']
+        expected=['TL','CS','HS','CD','HP','UI','GP','AG','LD','AP']
         self.assertEqual(slots,list(zip(expected,map(str,range(len(expected))))))
-        self.assertIn('count = 9',profile)
+        self.assertIn('count = 10',profile)
         masks=re.findall(r'(\w+) = \{ label = "([^"]+)", rows = \{(.*?)\n    \} \}',icons,re.S)
         self.assertEqual([m[0] for m in masks],expected)
         for _,_,rows in masks:

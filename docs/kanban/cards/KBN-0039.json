@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0039.md",
-  "specSha256": "6f68abc5eb7bd194fdcf322acc12bee1d5ba79ea4b04c674ae46b1c55f95a164",
+  "specSha256": "b0eb6410ef96b88327091a0a8c0a708bfdf158b05a73ad8e96e7d380edec705c",
   "dependsOn": [
     "KBN-0035",
     "KBN-0038"
   ],
-  "revision": 8,
-  "updatedAt": "2026-11-28T15:30:00+00:00",
+  "revision": 9,
+  "updatedAt": "2026-11-29T05:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0039-T01",
@@ -23,13 +23,13 @@
     },
     {
       "id": "KBN-0039-T02",
-      "title": "M652/M653 · MNPC and male Character startup accepted; native Runtime/Published coverage open",
+      "title": "M652/M653/M667 · native Runtime/Published all variants, MNPC coverage and parity open",
       "done": false
     },
     {
       "id": "KBN-0039-T03",
-      "title": "Перевести Runtime на готовые bounds, убрать ненужную исходную геометрию из долгоживущего кэша после миграции",
-      "done": false
+      "title": "M667 · runtime authored bounds only; oracle in Studio Edit, no fallback — CODE_COMPLETE",
+      "done": true
     },
     {
       "id": "KBN-0039-T04",
@@ -57,13 +57,13 @@
       "id": "KBN-0039-A01",
       "title": "Готовые хитбоксы эквивалентны прежним для mesh/rig/scale; несовпадение ревизии диагностируется, миграция обратима",
       "status": "NOT_RUN",
-      "evidence": "M649: standalone Lua capture/lookup invalidation + compiler roundtrip; real meshes, CFrame/pose parity and migration NOT_RUN. M649: владелец подтвердил «с попаданиями все в порядке» (functional smoke only); M651 authoring/migration after M650 near-first fix. M651: canonical v2 signature, detached Studio Edit capture and atomic compiler, Lua yaw/center invalidation and Python bridge mocks; actual meshes/coverage/parity NOT_RUN. M651 log: 3 mismatches, owner hit smoke OK; M652 structural signature/tolerance and 360 yaw Lua mock; native parity NOT_RUN. M652 startup log: all 3 live MNPC types accepted; M653 oracle component union/record order and signature doubles, native capture/parity NOT_RUN. M653 log: male 11 components accepted, 125 boxes; owner deferred count parity to general Runtime/Published acceptance."
+      "evidence": "M649: standalone Lua capture/lookup invalidation + compiler roundtrip; real meshes, CFrame/pose parity and migration NOT_RUN. M649: владелец подтвердил «с попаданиями все в порядке» (functional smoke only); M651 authoring/migration after M650 near-first fix. M651: canonical v2 signature, detached Studio Edit capture and atomic compiler, Lua yaw/center invalidation and Python bridge mocks; actual meshes/coverage/parity NOT_RUN. M651 log: 3 mismatches, owner hit smoke OK; M652 structural signature/tolerance and 360 yaw Lua mock; native parity NOT_RUN. M652 startup log: all 3 live MNPC types accepted; M653 oracle component union/record order and signature doubles, native capture/parity NOT_RUN. M653 log: male 11 components accepted, 125 boxes; owner deferred count parity to general Runtime/Published acceptance. M667: runtime oracle removed, registry unchanged (34 entries/6 identities), v2 signature and component parity Lua doubles; native acceptance and measurements NOT_RUN."
     },
     {
       "id": "KBN-0039-A02",
       "title": "Обычный Runtime не требует расчёта EditableMesh после полной миграции; подтверждён выигрыш старта и памяти",
       "status": "NOT_RUN",
-      "evidence": "M649: session cache before mesh reads, in-flight geometry leases release; registry empty until authoring migration; native coverage and cold/warm RAM NOT_RUN. M651: authoring available for MNPC; registry still empty in supplied patch, Runtime miss path retained; Character variants open. M651 registry 4 real rows; log 31 source reads. M652 unified bounded session cache; native post-patch reads NOT_RUN. M652 startup log: 0 MNPC source reads, Character 11 reads ~5.6 s; M653 component capture/lookup code, actual Character data NOT_RUN. M653 log: 0 reads, 8 ms weapon-equipped to ready; not controlled benchmark."
+      "evidence": "M649: session cache before mesh reads, in-flight geometry leases release; registry empty until authoring migration; native coverage and cold/warm RAM NOT_RUN. M651: authoring available for MNPC; registry still empty in supplied patch, Runtime miss path retained; Character variants open. M651 registry 4 real rows; log 31 source reads. M652 unified bounded session cache; native post-patch reads NOT_RUN. M652 startup log: 0 MNPC source reads, Character 11 reads ~5.6 s; M653 component capture/lookup code, actual Character data NOT_RUN. M653 log: 0 reads, 8 ms weapon-equipped to ready; not controlled benchmark. M667: runtime oracle removed, registry unchanged (34 entries/6 identities), v2 signature and component parity Lua doubles; native acceptance and measurements NOT_RUN."
     },
     {
       "id": "KBN-0039-A03",

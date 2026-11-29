@@ -617,7 +617,13 @@ class RuntimePlaceBuilder:
         if not self.require_scripts and not (self.root / 'src').exists() and not (self.root / 'default.project.json').exists():
             return {}
         from .runtime_script_freshness import verify_scripts
-        return verify_scripts(self.root, tree)
+        scripts = verify_scripts(self.root, tree)
+        if self.require_scripts:
+            from .hitbox_asset_registry import inventory
+            missing = inventory(self.root)['missing']
+            if missing:
+                raise ValueError('Studio Edit hitbox capture required: ' + ', '.join(missing))
+        return scripts
 
     def inspect(self, rows, settings=None, house_inputs=None):
         source = self.source.resolve()

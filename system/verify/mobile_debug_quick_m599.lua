@@ -3,12 +3,12 @@ table.freeze = table.freeze or function(t) return t end
 local function load(name) return assert(loadfile('src/client/'..name..'.luau'))() end
 local profile = load('dev/DebugDockProfile')
 local desktop=profile.Resolve(false,true)
-assert(desktop.count==8 and desktop.slots.TL==0 and desktop.slots.AG==7)
+assert(desktop.count==10 and desktop.slots.TL==0 and desktop.slots.AG==7 and desktop.slots.AP==9)
 local mobile=profile.Resolve(true,true)
-assert(mobile.count==4 and mobile.slots.GP==0 and mobile.slots.UI==1 and mobile.slots.HP==2 and mobile.slots.CD==3)
+assert(mobile.count==6 and mobile.slots.GP==0 and mobile.slots.UI==1 and mobile.slots.HP==2 and mobile.slots.CD==3 and mobile.slots.LD==4 and mobile.slots.AP==5)
 assert(not mobile.slots.TL and not mobile.slots.CS and not mobile.slots.HS and not mobile.slots.AG)
 local published=profile.Resolve(true,false)
-assert(published.count==3 and not published.slots.GP and published.slots.UI==0 and published.slots.HP==1 and published.slots.CD==2)
+assert(published.count==5 and not published.slots.GP and published.slots.UI==0 and published.slots.HP==1 and published.slots.CD==2 and published.slots.LD==3 and published.slots.AP==4)
 local catalog=load('weapon/WeaponSlotCatalog')
 local rows={{weaponType='sword',slug='z_sword'},{weaponType='bow',slug='b_bow'}, {weaponType='sword',slug='a_sword'}, {weaponType='dagger',slug='d_dagger'}, {weaponType='hands',slug=''}}
 assert(catalog.Pick(rows,'sword')=='a_sword')

@@ -151,6 +151,32 @@ def read_registry(path):
     return normalize(json.loads(data[:-len(suffix)]))
 
 
+def inventory(root):
+    """Identity-level preflight; live assembly signatures are checked at Attach."""
+    root = Path(root)
+    rows = read_registry(root / 'src/server/combat/HitboxAssetRegistry.luau')['entries']
+    required = []
+    for filename, collection, kind in (
+        ('character-archetypes.json', 'archetypes', 'component'),
+        ('npcs.json', 'items', 'full'), ('monsters.json', 'items', 'full'),
+    ):
+        manifest = json.loads((root / 'assets/manifests' / filename).read_text(encoding='utf-8'))
+        for item in manifest[collection]:
+            if kind == 'component':
+                if item.get('status') != 'ASSEMBLY_READY' or not item.get('assembly', {}).get('ready'):
+                    continue
+                slug = item['id']
+            else:
+                if item.get('status') != 'PUBLISHED':
+                    continue
+                slug = item['slug']
+            required.append((kind, slug))
+    missing = [f'{kind}:{slug}' for kind, slug in required if not any(
+        (row['key'].startswith('component|') == (kind == 'component'))
+        and f'|identity:{slug}|head:' in row['key'] for row in rows)]
+    return {'required': len(required), 'entries': len(rows), 'missing': sorted(missing)}
+
+
 def merge(existing, incoming):
     entries = {(r['key'], r['signature']): r for r in normalize(existing)['entries']}
     for row in normalize(incoming)['entries']:

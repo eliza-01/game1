@@ -87,9 +87,9 @@ class CoreContractsM170Tests(unittest.TestCase):
 
     def test_hitbox_missing_delegate_is_detected(self):
         with self.intercept("src/server/combat/EntityHitboxService.luau", lambda s: s.replace(
-                "HitboxMeshGeometryCache.Read(meshPart)", "NoGeometryCacheRead(meshPart)")):
+                "HitboxBinding.Build", "NoBindingBuild")):
             problems, _ = self.hitbox()
-        self.assertIn("m99 hitbox facade missing delegation HitboxMeshGeometryCache.Read(meshPart)", problems)
+        self.assertIn("M667 hitbox facade missing delegation HitboxBinding.Build", problems)
 
     def test_hitbox_forbidden_legacy_path_is_detected(self):
         with self.intercept("src/server/combat/EntityHitboxService.luau", lambda s: s + "\n-- root_fallback\n"):

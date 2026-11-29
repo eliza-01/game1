@@ -145,6 +145,7 @@ function Controller.Start()
                 string.format("Heartbeat mean %.2f | max %.2f ms",h.meanMs,h.maxMs),
                 string.format("Runtime manifest: %s", tostring(report.after.lod.runtimeManifest)),
                 string.format("World sockets: %s", if report.after.worldSocketsEnabled then "ON" else "OFF (A/B)"),
+                string.format("White appearance debug: %s → %s",tostring(report.before.appearanceDebugActive),tostring(report.after.appearanceDebugActive)),
                 "Scopes (inclusive elapsed, not CPU):"}
             local keys = {}
             for key in pairs(report.scopes) do keys[#keys+1] = key end

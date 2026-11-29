@@ -152,7 +152,12 @@ local function spawnOne(state: any): boolean
     local hitbox
     if not initialShell then
         hitbox = EntityHitboxService.Attach(entity, visual)
-        entity:SetAttribute("CombatHitboxCount", hitbox.count)
+        if hitbox.count <= 0 then
+            EntityHitboxService.Detach(entity)
+            if rigLease then rigLease:Release() end
+            entity:Destroy()
+            return false
+        end
     end
     local entry = { root = root, visual = visual, rigLease = rigLease, equipmentContext = equipmentContext, presentation = nil, dying = false }
     state.instances[entity] = entry
@@ -243,7 +248,7 @@ local function spawnOne(state: any): boolean
                 if not NpcAnimationRigBinding.Align(nextVisual, slug, profile, mountedSet) then return false end
                 local nextHitbox = EntityHitboxService.Attach(entity, nextVisual)
                 if not alive() then pcall(EntityHitboxService.Detach, entity); return false end
-                if nextHitbox.count <= 0 then return false end
+                if nextHitbox.count <= 0 then return false, nextHitbox.error end
                 local nextPresentation = NpcAnimationService.Create(entity, nextVisual, profile)
                 if not alive() or not NpcCombatAIService.AttachPresentation(entity, ticket, nextPresentation) then
                     nextPresentation.Destroy()

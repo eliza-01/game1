@@ -17,8 +17,11 @@ class HitboxDecompositionM99Tests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.facade = read('EntityHitboxService')
-        cls.geometry = read('HitboxMeshGeometryCache')
-        cls.builder = read('HitboxDefinitionBuilder')
+        plugin = ROOT.parents[2] / 'system/studio-plugin/modules'
+        cls.geometry = (plugin/'StudioHitboxMeshGeometryCache.luau').read_text('utf-8')
+        cls.builder = (plugin/'StudioHitboxDefinitionBuilder.luau').read_text('utf-8')
+        cls.binding = read('HitboxBinding')
+        cls.bounds = read('HitboxBounds')
         cls.frames = read('HitboxRuntimeFrames')
         cls.spatial = read('HitboxSpatialQueries')
 
@@ -37,12 +40,12 @@ class HitboxDecompositionM99Tests(unittest.TestCase):
         self.assertIn('return table.freeze(EntityHitboxService)', self.facade)
 
     def test_new_modules_are_required_from_same_server_combat_folder(self):
-        for module in ('HitboxMeshGeometryCache', 'HitboxDefinitionBuilder', 'HitboxSpatialQueries'):
+        for module in ('HitboxBinding', 'HitboxAssetDefinitions', 'HitboxSpatialQueries'):
             self.assertIn(f'require(script.Parent:WaitForChild("{module}"))', self.facade)
         self.assertIn('require(script.Parent:WaitForChild("HitboxRuntimeFrames"))', self.spatial)
         for module, code in (
             ('HitboxMeshGeometryCache', self.geometry),
-            ('HitboxDefinitionBuilder', self.builder),
+            ('Builder', self.builder),
             ('HitboxRuntimeFrames', self.frames),
             ('HitboxSpatialQueries', self.spatial),
         ):
@@ -80,9 +83,9 @@ class HitboxDecompositionM99Tests(unittest.TestCase):
             'headCutoffY',
             'table.sort(groupKeys)',
         ):
-            self.assertIn(token, self.builder)
-        self.assertIn('function HitboxDefinitionBuilder.AssetKey', self.builder)
-        self.assertIn('function Definitions.Remember', read('HitboxAssetDefinitions'))
+            self.assertIn(token, self.builder + self.binding + self.bounds)
+        self.assertIn('function Binding.AssetKey', self.binding)
+        self.assertNotIn('function Definitions.Remember', read('HitboxAssetDefinitions'))
         self.assertNotIn('root.Size.X,', self.builder)
         self.assertNotIn('CreateEditableMeshAsync', self.builder)
         self.assertNotIn('GetDescendants()', self.builder)
@@ -133,7 +136,7 @@ class HitboxDecompositionM99Tests(unittest.TestCase):
             'mode = binding.mode',
             'local previous = binding.entity:FindFirstChild(DEBUG_FOLDER_NAME)',
             'entity:SetAttribute("CombatHitboxCount", count)',
-            'entity:SetAttribute("CombatTargetGeometry", if geometryUnavailable then "root_bounds_fallback" else "precomputed_mesh_bounds")',
+            'entity:SetAttribute("CombatTargetGeometry", "precomputed_mesh_bounds")',
             'binding.worldFrameSerial = -1',
         ):
             self.assertIn(token, self.facade)

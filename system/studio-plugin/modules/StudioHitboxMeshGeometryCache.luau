@@ -2,27 +2,16 @@
 -- during the initial read; queries never access AssetService.
 local AssetService = game:GetService("AssetService")
 
+local RunService = game:GetService("RunService")
+local Combat = game:GetService("ServerScriptService"):WaitForChild("Game1Server"):WaitForChild("combat")
+local Binding = require(Combat:WaitForChild("HitboxBinding"))
 local HitboxMeshGeometryCache = {}
 local geometryCache: { [string]: any } = {}
 
-function HitboxMeshGeometryCache.Key(meshPart: MeshPart): string
-    local meshId = tostring(meshPart.MeshId or "")
-    if meshId ~= "" then
-        return meshId
-    end
-    local ok, content = pcall(function()
-        return meshPart.MeshContent
-    end)
-    return ok and tostring(content) or meshPart:GetFullName()
-end
-
-function HitboxMeshGeometryCache.Read(meshPart: MeshPart, retryFailed: boolean?): any
-    local key = HitboxMeshGeometryCache.Key(meshPart)
+function HitboxMeshGeometryCache.Read(meshPart: MeshPart): any
+    assert(RunService:IsStudio() and not RunService:IsRunning(), "Studio Edit required")
+    local key = Binding.MeshKey(meshPart)
     local cached = geometryCache[key]
-    if retryFailed and cached and cached.state == "failed" and cached.users == 0 then
-        geometryCache[key] = nil
-        cached = nil
-    end
     if cached then
         cached.users += 1
         while cached.state == "loading" do
@@ -112,12 +101,11 @@ function HitboxMeshGeometryCache.Read(meshPart: MeshPart, retryFailed: boolean?)
     return cached
 end
 
--- Ready geometry is shared only by overlapping builders. Failed reads retain
--- just their small diagnostic record, preserving the existing permission policy.
+-- Both success and failure leases are released after the detached capture.
 function HitboxMeshGeometryCache.Release(cached: any)
     assert(cached.users > 0, "hitbox geometry lease released twice")
     cached.users -= 1
-    if cached.users == 0 and cached.state == "ready" then
+    if cached.users == 0 then
         geometryCache[cached.key] = nil
         cached.vertices = nil
     end

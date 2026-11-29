@@ -91,13 +91,13 @@ class HitboxAssetAuthoring(unittest.TestCase):
 
     def test_same_oracle_detached_no_combat_registration(self):
         combat=(ROOT/'src/server/combat/EntityHitboxService.luau').read_text('utf-8')
-        capture=combat.split('function EntityHitboxService.CaptureAsset',1)[1].split('function EntityHitboxService.QueryDamageablesInBox',1)[0]
+        capture=(ROOT/'system/studio-plugin/modules/StudioHitboxAuthoring.luau').read_text('utf-8')
         self.assertIn('entity.Parent == nil',capture)
-        self.assertIn('resolveGeometry(binding, true)',capture)
-        self.assertIn('HitboxDefinitionBuilder.BuildUncached(binding)',combat)
+        self.assertIn('Builder.Build(binding)',capture)
         self.assertNotIn('index:Register',capture)
-        self.assertIn('error("mesh unavailable:',combat)
-        self.assertIn('HitboxAssetDefinitions.AuthoringRow',capture)
+        self.assertIn('"mesh unavailable:',capture)
+        self.assertIn('Codec.AuthoringRow',capture)
+        self.assertNotIn('CaptureAsset',combat)
         plugin=(ROOT/'system/studio-plugin/modules/StudioHitboxAssetCapture.luau').read_text('utf-8')
         for call in ('lifecycle.Create(', 'lifecycle.PrepareShell(', 'lifecycle.AttachRig(', 'equipment.Equip(', '.EnsureRuntimeAnimationRoot(', '.Align(', 'hitboxes.CaptureAsset(', 'entity:Destroy()'):
             self.assertIn(call,plugin)

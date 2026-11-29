@@ -5,6 +5,7 @@ local Players=game:GetService("Players")
 local RunService=game:GetService("RunService")
 local TweenService=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
+local DebugAppearance=require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugOverrides"))
 local Visuals={}
 local started=false
 local random=Random.new()
@@ -31,7 +32,7 @@ function Visuals.Start()
     local boots: {[MeshPart]: Color3}={}
     local nextPoison,nextBleed,rootSince=0,0,0
     local function restoreBoots()
-        for mesh,color in pairs(boots) do if mesh.Parent then mesh.Color=color end end
+        for mesh,color in pairs(boots) do if mesh.Parent then DebugAppearance.Set(mesh,"Color",color) end end
         table.clear(boots)
     end
     local function clear()
@@ -99,11 +100,11 @@ function Visuals.Start()
         if effects.Slow then
             if next(boots)==nil then
                 for _,mesh in ipairs(character:GetDescendants()) do
-                    if mesh:IsA("MeshPart") and mesh:GetAttribute("CharacterPartSlot")=="boots" then boots[mesh]=mesh.Color end
+                    if mesh:IsA("MeshPart") and mesh:GetAttribute("CharacterPartSlot")=="boots" then boots[mesh]=DebugAppearance.Get(mesh,"Color") end
                 end
             end
             local tint=Color3.fromRGB(225,26,30):Lerp(Color3.fromRGB(141,17,19),(math.sin(now*5)+1)/2)
-            for mesh in pairs(boots) do if mesh.Parent then mesh.Color=tint end end
+            for mesh in pairs(boots) do if mesh.Parent then DebugAppearance.Set(mesh,"Color",tint) end end
         elseif next(boots) then restoreBoots() end
         if effects.Silence or effects.Stun then
             if not billboard then

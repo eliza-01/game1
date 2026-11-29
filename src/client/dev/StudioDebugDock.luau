@@ -1,4 +1,5 @@
--- Shared Studio-only debug toolbar coordinates. ScreenGui keeps the Roblox Core UI inset.
+-- Shared authorized Studio / Published debug toolbar coordinates. ScreenGui keeps the Roblox Core UI inset.
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Input = game:GetService("UserInputService")
 local Theme = require(script.Parent.Parent:WaitForChild("HudButtonTheme"))
@@ -24,6 +25,9 @@ local CLOSED = Color3.fromRGB(28, 37, 48)
 local SELECTED = Color3.fromRGB(31, 76, 70)
 local TEXT = Color3.fromRGB(239, 244, 248)
 local ACCENT = Color3.fromRGB(72, 214, 180)
+local EXPANDED = "Game1DebugDockExpanded"
+local OPEN = "Game1DebugPanelOpen"
+local started = false
 local function availableWidth(): number
     local camera = Workspace.CurrentCamera
     return if camera then camera.ViewportSize.X else 0
@@ -41,8 +45,8 @@ end
 
 function StudioDebugDock.ButtonPosition(id: string, width: number?, height: number?): UDim2
     local active = profile()
-    local slot = assert(active.slots[id], "inactive debug panel: " .. id)
-    local count = columns(width or availableWidth(), height, active.count)
+    local slot = assert(active.slots[id], "inactive debug panel: " .. id) + 1
+    local count = columns(width or availableWidth(), height, active.count + 1)
     return UDim2.fromOffset(LEFT + (slot % count) * STEP, TOP + math.floor(slot / count) * STEP)
 end
 
@@ -50,7 +54,46 @@ function StudioDebugDock.WindowPosition(id: string, width: number, viewportWidth
     local viewport = viewportWidth or availableWidth()
     local desiredX = StudioDebugDock.ButtonPosition(id, viewport, viewportHeight).X.Offset
     local x = if viewport > 0 then math.min(desiredX, math.max(8, viewport - width - 8)) else desiredX
-    return UDim2.fromOffset(x, WINDOW_TOP + (math.ceil(profile().count / columns(viewport, viewportHeight, profile().count)) - 1) * STEP)
+    return UDim2.fromOffset(x, WINDOW_TOP + (math.ceil((profile().count + 1) / columns(viewport, viewportHeight, profile().count + 1)) - 1) * STEP)
+end
+
+function StudioDebugDock.Start()
+    if started or not Access.ClientAllowed() then return end
+    started = true
+    local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+    playerGui:SetAttribute(EXPANDED, false)
+    playerGui:SetAttribute(OPEN, "")
+    local gui=Instance.new("ScreenGui")
+    gui.Name="Game1DebugDockGui"
+    gui.ResetOnSpawn=false
+    gui.DisplayOrder=135
+    gui.Parent=playerGui
+    local master=Instance.new("TextButton")
+    master.Name="DebugDockToggle"
+    master.Size=UDim2.fromOffset(BUTTON_SIZE,BUTTON_SIZE)
+    master.Position=UDim2.fromOffset(LEFT,TOP)
+    master.TextColor3=TEXT
+    master.Font=Enum.Font.GothamBold
+    master.TextSize=13
+    master.BorderSizePixel=0
+    master.AutoButtonColor=false
+    master.Parent=gui
+    local corner=Instance.new("UICorner")
+    corner.CornerRadius=UDim.new(0,8)
+    corner.Parent=master
+    if Input.TouchEnabled then Theme.Apply(master) end
+    local function paint()
+        local expanded=playerGui:GetAttribute(EXPANDED)==true
+        master.Text=if expanded then "DBG −" else "DBG +"
+        master.BackgroundColor3=if expanded then SELECTED else CLOSED
+    end
+    master.Activated:Connect(function()
+        local expanded=playerGui:GetAttribute(EXPANDED)~=true
+        if not expanded then playerGui:SetAttribute(OPEN, "") end
+        playerGui:SetAttribute(EXPANDED,expanded)
+    end)
+    playerGui:GetAttributeChangedSignal(EXPANDED):Connect(paint)
+    paint()
 end
 
 -- Each launcher reflects its actual panel, never hover or initial construction.
@@ -61,6 +104,14 @@ function StudioDebugDock.Bind(id: string, launcher: TextButton, panel: GuiObject
     launcher.Name = "DebugLauncher" .. id
     launcher.AutoButtonColor = false
     local paintIcon = Icons.Mount(id, launcher)
+    local playerGui = screen.Parent
+    local function visibility()
+        local expanded=playerGui:GetAttribute(EXPANDED)==true
+        launcher.Visible=expanded
+        if not expanded then panel.Visible=false end
+    end
+    playerGui:GetAttributeChangedSignal(EXPANDED):Connect(visibility)
+    visibility()
     local function layout()
         local viewport = screen.AbsoluteSize.X
         launcher.Position = StudioDebugDock.ButtonPosition(id, viewport, screen.AbsoluteSize.Y)

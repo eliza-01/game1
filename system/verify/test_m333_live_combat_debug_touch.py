@@ -10,18 +10,12 @@ ROOT=Path(__file__).resolve().parents[2]
 def source(name): return (ROOT/name).read_text(encoding="utf-8")
 
 class PublishedRuntimeM333(unittest.TestCase):
-    def test_mesh_unreadable_falls_back_in_same_query_pipeline(self):
+    def test_missing_authored_mesh_is_explicit_failure(self):
         service=source("src/server/combat/EntityHitboxService.luau")
-        builder=source("src/server/combat/HitboxDefinitionBuilder.luau")
-        self.assertIn('if #records == 0 then',service)
-        self.assertIn('HitboxDefinitionBuilder.Fallback(binding)',service)
-        self.assertIn('binding.mode = if geometryUnavailable then "root_bounds_fallback"',service)
-        self.assertIn('binding.root',builder)
-        self.assertIn('kind = "root"',builder)
-        self.assertIn('kind = "head"',builder)
+        self.assertIn('return unavailable(entity, "missing or incompatible authored hitboxes:',service)
+        self.assertNotIn('root_bounds_fallback',service)
         self.assertIn('HitboxSpatialQueries.BoxContact(binding',service)
         self.assertIn('HitboxSpatialQueries.AimContact(binding',service)
-        self.assertNotIn('could not build hitboxes because %s is unreadable',service)
 
     def test_published_ui_requires_server_authorization(self):
         policy=source('src/shared/dev/PublishedDebugAccess.luau')

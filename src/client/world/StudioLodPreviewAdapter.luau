@@ -9,6 +9,8 @@ local Policy = require(World:WaitForChild("LocationLodDistancePolicy"))
 local Physics = require(World:WaitForChild("MeshPhysicsCore"))
 local Registry = require(World:WaitForChild("LocationAssetRegistry"))
 local LodAssembly = require(script.Parent:WaitForChild("LocationLodAssembly"))
+local DebugIdentity = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugIdentity"))
+local DebugAppearance = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugOverrides"))
 local Adapter = {}
 Adapter.__index = Adapter
 
@@ -183,17 +185,18 @@ function Adapter:Resolve(position)
 end
 
 local function copyAppearance(clone, source)
-    clone.Color = source.Color
-    clone.Material = source.Material
+    DebugAppearance.Set(clone,"Color",DebugAppearance.Get(source,"Color"))
+    DebugAppearance.Set(clone,"Material",DebugAppearance.Get(source,"Material"))
     clone.Transparency = source.Transparency
-    clone.TextureID = source.TextureID
+    DebugAppearance.Set(clone,"TextureContent",DebugAppearance.Get(source,"TextureContent"))
+    DebugAppearance.Set(clone,"MaterialVariant",DebugAppearance.Get(source,"MaterialVariant"))
     clone.DoubleSided = source.DoubleSided
     clone.CastShadow = source.CastShadow
     clone.LocalTransparencyModifier = 0
     for _, child in ipairs(clone:GetChildren()) do
         if child:IsA("SurfaceAppearance") then child:Destroy() end
     end
-    local surface = source:FindFirstChildOfClass("SurfaceAppearance")
+    local surface = DebugAppearance.Surface(source)
     if surface then
         local copy = surface:Clone()
         if copy then copy.Parent = clone end
@@ -261,7 +264,11 @@ function Adapter:Step(budget)
                             replacement.Name = record.root.Name .. "__PreviewLOD"
                         end
                     end
-                    if replacement then replacement.Parent = self.folder end
+                    if replacement then
+                        local group,key,label=DebugIdentity.Resolve(record.root,Workspace)
+                        DebugIdentity.Mark(replacement,group,key,label)
+                        replacement.Parent = self.folder
+                    end
                 end)
                 if not ok then
                     if replacement then replacement:Destroy(); replacement = nil end
@@ -323,8 +330,8 @@ function Adapter:FollowMoving()
         elseif record.clone and record.source and record.source:IsDescendantOf(Workspace) then
             record.clone.CFrame = record.source.CFrame
             record.clone.Size = record.source.Size
-            record.clone.Color = record.source.Color
-            record.clone.Material = record.source.Material
+            DebugAppearance.Set(record.clone,"Color",DebugAppearance.Get(record.source,"Color"))
+            DebugAppearance.Set(record.clone,"Material",DebugAppearance.Get(record.source,"Material"))
         end
     end
 end

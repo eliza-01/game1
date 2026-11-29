@@ -69,7 +69,17 @@ function Debug.Start()
             if not result.ok then status.Text=tostring(result.error) end
         end)
     end
-    togglePanel=function() panel.Visible=not panel.Visible;if panel.Visible then update() else clear() end end
+    local playerGui=gui.Parent
+    local openAttribute="Game1DebugPanelOpen"
+    local function syncPanel()
+        panel.Visible=playerGui:GetAttribute(openAttribute)=="HS"
+        if panel.Visible then update() else clear() end
+    end
+    togglePanel=function()
+        playerGui:SetAttribute(openAttribute,if panel.Visible then "" else "HS")
+    end
+    playerGui:GetAttributeChangedSignal(openAttribute):Connect(syncPanel)
+    syncPanel()
     launcher.Activated:Connect(togglePanel)
     Dock.Bind("HS",launcher,panel,360)
     local elapsed=0

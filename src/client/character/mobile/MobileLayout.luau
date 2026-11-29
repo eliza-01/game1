@@ -79,6 +79,24 @@ function Layout.Context(width, height, panelHeight, preferredWidth)
     return {width = panelWidth, x = right, y = bottom}
 end
 
+-- One anchored vertical action stack above the skill arc. Size is reserved
+-- for two rows regardless of the current number of offered actions, so the
+-- door does not jump when the lock action appears/disappears.
+function Layout.InteractionIcons(width, height, preferredSize)
+    local bounds = Layout.Resolve(width, height)
+    local gap = bounds.gap
+    local right = bounds.margin
+    local bottom = bounds.contextBottom
+    local available = height - bounds.weapon.height - gap - bottom
+    if available < 2 * preferredSize + gap then
+        -- Stay above the skill arc, but avoid the top-right weapon slots.
+        right = bounds.weapon.margin + 2 * bounds.weapon.size + bounds.weapon.gap + gap
+        available = height - bounds.margin - bottom
+    end
+    local size = math.max(1, math.min(preferredSize, math.floor((available - gap) / 2), math.floor(width - right)))
+    return {size = size, gap = gap, x = right, y = bottom}
+end
+
 -- Wide lower-left activation area, but leave the top and centre for free look.
 function Layout.IsMoveZone(x, y, width, height)
     return x >= 0 and y >= height * 0.52 and x <= width * 0.43 and y <= height

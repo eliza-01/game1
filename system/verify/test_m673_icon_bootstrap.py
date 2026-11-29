@@ -1,4 +1,4 @@
-"""M679 supersedes M673: stable client atlas data and native image readiness mock."""
+"""M680: stable atlas data, native readiness and shared press feedback mock."""
 import json
 import re
 import shutil
@@ -38,4 +38,8 @@ class M673(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / 'HudIcons.lua'
             target.write_text(code, encoding='utf8')
-            subprocess.run([lua, str(ROOT / 'system/verify/m673_icon_bootstrap.lua'), str(target), str(ROOT / "src/client/HudIconArt.luau")], check=True, timeout=15)
+            press = (ROOT / 'src/client/HudPressFeedback.luau').read_text(encoding='utf8')
+            press = re.sub(r': (?:GuiButton|GuiObject)(?=[,)=\s])', '', press)
+            press_target = Path(tmp) / 'HudPressFeedback.lua'
+            press_target.write_text(press, encoding='utf8')
+            subprocess.run([lua, str(ROOT / 'system/verify/m673_icon_bootstrap.lua'), str(target), str(ROOT / "src/client/HudIconArt.luau"), str(press_target)], check=True, timeout=15)

@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local TextService = game:GetService("TextService")
+local GuiService = game:GetService("GuiService")
 local UiInputGuard = require(script.Parent.Parent:WaitForChild("UiInputGuard"))
 local CameraController = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CameraController"))
 
@@ -178,7 +179,6 @@ local function makeGui(socket: Attachment, actions: {ProximityPrompt}): LayerCol
     gui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
     gui.DisplayOrder = 16
     gui.ResetOnSpawn = false
-    gui.Parent = player:WaitForChild("PlayerGui")
     local rowHeight = math.max(if touch then 52 else 44, cfg.fontPx + 19)
     local panelHeight = 12 + #actions * rowHeight
     local iconOnly = true
@@ -186,12 +186,36 @@ local function makeGui(socket: Attachment, actions: {ProximityPrompt}): LayerCol
         if typeof(prompt:GetAttribute("Game1InteractionIcon")) ~= "string" then iconOnly = false; break end
     end
     local panelWidth = if iconOnly then rowHeight + 12 else cfg.widthPx
+    if touch and iconOnly then gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end
+    gui.Parent = player:WaitForChild("PlayerGui")
     local background = Instance.new("Frame")
     background.Name = "Panel"
     background.BackgroundColor3 = Color3.fromRGB(18, 24, 31)
-    background.BackgroundTransparency = 0.06
+    background.BackgroundTransparency = if iconOnly then 1 else 0.06
+    background.BorderSizePixel = 0
     background.Parent = gui
-    if touch then
+    local layoutIcons: (() -> ())? = nil
+    if touch and iconOnly then
+        local function layout()
+            local area = GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
+            local safe = area.Max - area.Min
+            local bounds = MobileLayout.InteractionIcons(safe.X, safe.Y, rowHeight)
+            background.AnchorPoint = Vector2.new(1, 1)
+            background.Size = UDim2.fromOffset(bounds.size, #actions * bounds.size + (#actions - 1) * bounds.gap)
+            background.Position = UDim2.new(1, -bounds.x + cfg.offsetXPx, 1, -bounds.y + cfg.offsetYPx)
+            for index, prompt in ipairs(actions) do
+                local button = background:FindFirstChild("InteractionAction_" .. prompt.KeyboardKeyCode.Name)
+                if button and button:IsA("GuiObject") then
+                    button.Size = UDim2.fromOffset(bounds.size, bounds.size)
+                    button.Position = UDim2.fromOffset(0, (index - 1) * (bounds.size + bounds.gap))
+                end
+            end
+        end
+        gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+        local insetConnection = GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(layout)
+        gui.Destroying:Once(function() insetConnection:Disconnect() end)
+        layoutIcons = layout
+    elseif touch then
         local function layout()
             local bounds = MobileLayout.Context(gui.AbsoluteSize.X, gui.AbsoluteSize.Y, panelHeight)
             background.AnchorPoint = Vector2.new(1, 1)
@@ -200,17 +224,23 @@ local function makeGui(socket: Attachment, actions: {ProximityPrompt}): LayerCol
         end
         gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
         layout()
+    elseif iconOnly then
+        background.AnchorPoint = Vector2.new(1, 1)
+        background.Size = UDim2.fromOffset(panelWidth, panelHeight)
+        background.Position = UDim2.new(1, -22 + cfg.offsetXPx, 0.5, cfg.offsetYPx + rowHeight / 2)
     else
         background.AnchorPoint = Vector2.new(1, 0.5)
         background.Size = UDim2.fromOffset(panelWidth, panelHeight)
         background.Position = UDim2.new(1, -22 + cfg.offsetXPx, 0.5, cfg.offsetYPx)
     end
-    rounded(background, 11)
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = Color3.fromRGB(75, 91, 104)
-    stroke.Thickness = 1
-    stroke.Transparency = 0.12
-    stroke.Parent = background
+    if not iconOnly then
+        rounded(background, 11)
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Color3.fromRGB(75, 91, 104)
+        stroke.Thickness = 1
+        stroke.Transparency = 0.12
+        stroke.Parent = background
+    end
     for index, prompt in ipairs(actions) do
         local y = 6 + (index - 1) * rowHeight
         local action = Instance.new("TextButton")
@@ -244,6 +274,7 @@ local function makeGui(socket: Attachment, actions: {ProximityPrompt}): LayerCol
             requestAction(prompt)
         end)
     end
+    if layoutIcons then layoutIcons() end
     return gui
 end
 

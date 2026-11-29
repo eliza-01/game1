@@ -12,12 +12,13 @@ function View.Start()
     local gui=Instance.new("ScreenGui"); gui.Name="Game1Wallet"; gui.ResetOnSpawn=false; gui.DisplayOrder=20; gui.Enabled=false
     gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets; gui.Parent=player:WaitForChild("PlayerGui")
     local plate=Instance.new("Frame"); plate.Name="Gold"; plate.AnchorPoint=Vector2.new(0,1); plate.Size=UDim2.fromOffset(116,32)
-    Theme.Apply(plate); plate.Active=false
+    plate.BackgroundTransparency=1; plate.Active=false
     plate:SetAttribute("WorldInputPassthrough",true); plate.Parent=gui
-    local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,8); corner.Parent=plate
-    local coin=Instance.new("Frame"); coin.Size=UDim2.fromOffset(28,28); coin.Position=UDim2.fromOffset(4,2); coin.BackgroundTransparency=1; coin.Active=false; coin.Parent=plate
+    local coin=Instance.new("Frame"); coin.Size=UDim2.fromOffset(28,28); coin.Position=UDim2.fromOffset(0,2); coin.BackgroundTransparency=1; coin.Active=false; coin.Parent=plate
     Icons.Mount(coin,"Coins",nil,1)
-    local number=Instance.new("TextLabel"); number.BackgroundTransparency=1; number.Position=UDim2.fromOffset(36,0); number.Size=UDim2.new(1,-42,1,0); number.Font=Enum.Font.GothamBold; number.TextSize=17; number.TextXAlignment=Enum.TextXAlignment.Left; number.TextColor3=Color3.fromRGB(255,222,135); number.TextTruncate=Enum.TextTruncate.AtEnd; number.Parent=plate
+    local valuePlate=Instance.new("Frame"); valuePlate.Name="AmountBackground"; valuePlate.Position=UDim2.fromOffset(30,0); valuePlate.Size=UDim2.new(1,-30,1,0); valuePlate.Active=false; Theme.Apply(valuePlate); valuePlate.Parent=plate
+    local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,8); corner.Parent=valuePlate
+    local number=Instance.new("TextLabel"); number.BackgroundTransparency=1; number.Position=UDim2.fromOffset(6,0); number.Size=UDim2.new(1,-12,1,0); number.Font=Enum.Font.GothamBold; number.TextSize=17; number.TextXAlignment=Enum.TextXAlignment.Left; number.TextColor3=Color3.fromRGB(255,222,135); number.TextTruncate=Enum.TextTruncate.AtEnd; number.Parent=valuePlate
     local function resize()
         local bounds=Layout.Resolve(gui.AbsoluteSize.X,gui.AbsoluteSize.Y)
         plate.Position=UDim2.new(0,bounds.margin,1,-(if Input.TouchEnabled then bounds.margin+bounds.stick+bounds.gap else bounds.margin))

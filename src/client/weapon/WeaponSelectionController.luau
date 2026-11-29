@@ -87,8 +87,6 @@ function Controller.Start()
         launcher.Position = UDim2.fromOffset(14, 58)
         launcher.Size = UDim2.fromOffset(42, 42)
         Icons.Apply(launcher, "Attack")
-        launcher.BackgroundColor3 = DARK
-        launcher.BackgroundTransparency = 0.15
 
         local panel = Instance.new("Frame")
         panel.Name = "WeaponMenuPanel"

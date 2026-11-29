@@ -23,9 +23,11 @@ class M600(unittest.TestCase):
         self.assertNotIn('DoorRaycast',read('src/client/world/HouseVisualAdapter.luau'))
     def test_authority_and_icons(self):
         server = read('src/server/world/HouseSocketService.luau')
-        for state in ['LockClosed', 'LockOpen', 'DoorOpen', 'DoorClosed']:
-            self.assertIn(f'"{state}"', server)
-        self.assertIn('if Padlock.IsAttached(house, hasPadlock) then return end', server)
+        policy = read('src/server/world/HouseDoorActions.luau')
+        for text, icon in [("Открыть дверь", "DoorOpen"), ("Закрыть дверь", "DoorClosed"), ("Снять замок · ключ", "LockOpen"), ("Навесить замок · ключ", "LockClosed")]:
+            self.assertIn(f'text = "{text}", icon = "{icon}"', policy)
+        self.assertIn('if hasLock and locked then return UNLOCK, nil end', policy)
+        self.assertIn('doorAction = if key == "E" then primary else alternate', server)
         self.assertIn('Volumes.Allows(house,name,pos,origin,direction)', server)
         self.assertIn('cooldown[player] = now', server)
     def test_npc_format_only(self):

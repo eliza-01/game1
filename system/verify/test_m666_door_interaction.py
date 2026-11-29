@@ -63,22 +63,22 @@ end
 assert(not hasDoorLock(house,entry));Padlock.Ensure(house,hasDoorLock(house,entry),open);assert(house.attrs.Game1PadlockAttached==nil)
 -- Exactly one registered Door; no separate lock record exists.
 house.authored.sockets[key]={};assert(hasDoorLock(house,entry))
-Padlock.Ensure(house,hasDoorLock(house,entry),open);check("LockClosed",nil)
+Padlock.Ensure(house,hasDoorLock(house,entry),open);check("LockOpen",nil)
 player:SetAttribute(Padlock.TestKeyAttribute,false)
-assert(not invoke("E"));check("LockClosed",nil);assert(not invoke("F"))
+assert(not invoke("E"));check("LockOpen",nil);assert(not invoke("F"))
 player:SetAttribute(Padlock.TestKeyAttribute,true)
-assert(invoke("E"));check("DoorClosed","LockOpen")
-assert(invoke("E"));check("DoorOpen",nil);assert(not invoke("F"))
+assert(invoke("E"));check("DoorOpen","LockClosed")
+assert(invoke("E"));check("DoorClosed",nil);assert(not invoke("F"))
 moving=true;check(nil,nil);assert(not invoke("E"));assert(not invoke("F"));moving=false
-assert(invoke("E"));check("DoorClosed","LockOpen")
-assert(invoke("F"));check("LockClosed",nil)
-assert(invoke("E"));check("DoorClosed","LockOpen")
+assert(invoke("E"));check("DoorOpen","LockClosed")
+assert(invoke("F"));check("LockOpen",nil)
+assert(invoke("E"));check("DoorOpen","LockClosed")
 -- A lockless door is still functional. Removing a mount cannot create a ghost action.
-entry.sockets[mount]=nil;check("DoorClosed",nil);assert(not invoke("F"));assert(invoke("E"));check("DoorOpen",nil)
+entry.sockets[mount]=nil;check("DoorOpen",nil);assert(not invoke("F"));assert(invoke("E"));check("DoorClosed",nil)
 -- No independent mount action, including outside-only real mounts: one state.
 entry.sockets["door_01_padlock_01_outside_socket"]={};assert(hasDoorLock(house,entry))
 -- An initially open assembly must never receive a freshly attached lock.
-house.attrs.Game1PadlockAttached=nil;Padlock.Ensure(house,hasDoorLock(house,entry),true);assert(house.attrs.Game1PadlockAttached==false);check("DoorOpen",nil)
+house.attrs.Game1PadlockAttached=nil;Padlock.Ensure(house,hasDoorLock(house,entry),true);assert(house.attrs.Game1PadlockAttached==false);check("DoorClosed",nil)
 house.authored.sockets[key]=nil;assert(not hasDoorLock(house,entry))
 print("M666 actual doorway policy + key and lock state transitions: PASS")
 '''

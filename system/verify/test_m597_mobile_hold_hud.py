@@ -60,6 +60,6 @@ class MobileHoldHudM597(unittest.TestCase):
         self.assertIn('MobileWeaponQuickSelect', picker)
         self.assertLess(picker.index('MobileWeaponQuickSelect'), picker.index('local panel = Instance.new'))
         self.assertEqual(picker.count('selectRemote:InvokeServer(slug)'), 1)
-        self.assertIn('42+math.ceil(content.X)', read('src/client/combat/WalletHud.luau'))
+        self.assertIn('AMOUNT_X+AMOUNT_PADDING+math.ceil(content.X)', read('src/client/combat/WalletHud.luau'))
 
 if __name__ == '__main__': unittest.main()

@@ -109,7 +109,7 @@ local function bindSprite(image, sprite, state, color)
 end
 local Sprites = table.freeze({
     Attack = "badge.sword", Jump = "badge.run", Coins = "badge.coins",
-    dagger = "slot.dagger", sword = "slot.sword", bigsword = "slot.bigsword", bow = "slot.bow",
+    dagger = "badge.dagger", sword = "badge.sword", bigsword = "badge.bigsword", bow = "badge.bow",
     DoorClosed = "badge.door_closed", DoorOpen = "badge.door_open",
     LockClosed = "badge.lock_closed", LockOpen = "badge.lock_open",
 })

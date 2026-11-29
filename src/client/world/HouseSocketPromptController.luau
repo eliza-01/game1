@@ -201,13 +201,14 @@ local function makeGui(socket: Attachment, actions: {ProximityPrompt}): LayerCol
             local safe = area.Max - area.Min
             local bounds = MobileLayout.InteractionIcons(safe.X, safe.Y, rowHeight)
             background.AnchorPoint = Vector2.new(1, 1)
-            background.Size = UDim2.fromOffset(bounds.size, #actions * bounds.size + (#actions - 1) * bounds.gap)
+            background.Size = UDim2.fromOffset(bounds.width, bounds.size)
             background.Position = UDim2.new(1, -bounds.x + cfg.offsetXPx, 1, -bounds.y + cfg.offsetYPx)
             for index, prompt in ipairs(actions) do
                 local button = background:FindFirstChild("InteractionAction_" .. prompt.KeyboardKeyCode.Name)
                 if button and button:IsA("GuiObject") then
                     button.Size = UDim2.fromOffset(bounds.size, bounds.size)
-                    button.Position = UDim2.fromOffset(0, (index - 1) * (bounds.size + bounds.gap))
+                    local slot = MobileLayout.InteractionIconSlot(prompt:GetAttribute("Game1InteractionIcon"), index)
+                    button.Position = UDim2.fromOffset(slot * (bounds.size + bounds.gap), 0)
                 end
             end
         end

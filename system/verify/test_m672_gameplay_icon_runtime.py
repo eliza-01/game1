@@ -36,8 +36,12 @@ class M672(unittest.TestCase):
         renderer=(ROOT/'src/client/HudIcons.luau').read_text()
         art=(ROOT/'src/client/HudIconArt.luau').read_text()
         data=json.loads((ROOT/'assets/authoring/ui'/(GAMEPLAY_ATLAS+'.json')).read_text())
-        for key in ('badge.sword','badge.run','badge.coins','badge.door_closed','badge.door_open','badge.lock_closed','badge.lock_open','slot.dagger','slot.sword','slot.bigsword','slot.bow'):
+        for key in ('badge.sword','badge.run','badge.coins','badge.door_closed','badge.door_open','badge.lock_closed','badge.lock_open','badge.dagger','badge.bigsword','badge.bow'):
             self.assertIn(key,data['sprites']); self.assertIn('"'+key+'"',renderer)
+        for kind in ('dagger','sword','bigsword','bow'):
+            self.assertIn('slot.'+kind,data['sprites'])  # retained authoring atlas, not used by HUD
+            self.assertNotIn('"slot.'+kind+'"',renderer)
+            self.assertIn(f'{kind} = "badge.{kind}"',renderer)
         for name in ('Attack','Jump','LockClosed','LockOpen','DoorClosed','DoorOpen','dagger','sword','bigsword','bow'):
             self.assertNotRegex(art,rf'\b{name}\s*=')
         for token in ('ImageRectOffset','ImageRectSize','image.Image = Registry.Image','image.Active = false'):

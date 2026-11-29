@@ -130,6 +130,20 @@ local function scenario(mode)
     local _,new=Icons.Apply(second,'Jump')
     local newImage=new:FindFirstChild('AtlasSprite')
     assert(newImage.Image==art.Atlas.Image and not new:FindFirstChild('AtlasUnavailable'))
+    -- M682: real renderer selects badge rectangles, not square slot art.
+    for _,kind in ipairs({'dagger','sword','bigsword','bow'}) do
+        local weapon=make('TextButton'); local _,weaponCanvas=Icons.Apply(weapon,kind)
+        local sprite=weaponCanvas:FindFirstChild('AtlasSprite')
+        local rect=art.Atlas.Sprites['badge.'..kind]
+        assert(sprite.Image==art.Atlas.Image and sprite.ImageRectOffset[1]==rect[1] and sprite.ImageRectOffset[2]==rect[2])
+        assert(sprite.ImageRectSize[1]==rect[3] and sprite.ImageRectSize[2]==rect[4])
+        assert(weapon.BackgroundTransparency==1 and weapon.TextTransparency==1)
+        local press=weaponCanvas:FindFirstChild('PressScale')
+        local finger=gesture(Enum.UserInputType.Touch,Enum.UserInputState.Begin)
+        weapon.InputBegan:Fire(finger); assert(press.Scale==.90)
+        finger.UserInputState=Enum.UserInputState.End; finger:GetPropertyChangedSignal('UserInputState'):Fire(); assert(press.Scale==1)
+        weapon:Destroy()
+    end
 end
 for _,mode in ipairs({'ready','late','silent','failure','missing','invalid'}) do scenario(mode) end
 print('M680: 6 actual renderer + press scenarios passed')

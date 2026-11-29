@@ -23,7 +23,8 @@ function Slots.Create(gui: ScreenGui, choose: (string) -> ())
         outline.Parent = button
         button.Parent = gui
         local corner = Instance.new("UICorner")
-        corner.CornerRadius = UDim.new(0, 7)
+        -- Keep the selected outline round, matching the badge art.
+        corner.CornerRadius = UDim.new(0.5, 0)
         corner.Parent = button
         Icons.Apply(button, kind)
         ActionRegistry.Register(button, "Weapon", function() choose(kind) end)

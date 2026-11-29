@@ -45,6 +45,9 @@ class WeaponCornerM601(unittest.TestCase):
         self.assertIn('Vector2.new(1, 0)', slots)
         self.assertIn('UDim2.new(1,-box.margin-', slots)
         self.assertIn('box.margin+math.floor((i-1)/2)', slots)
+        self.assertIn('corner.CornerRadius = UDim.new(0.5, 0)', slots)
+        self.assertIn('outline.Transparency = if key == kind then 0 else 1', slots)
+        self.assertIn('Icons.Apply(button, kind)', slots)
 
     def test_existing_server_authority_and_catalog_diagnostic(self):
         equip = read('src/server/weapon/WeaponEquipService.luau')

@@ -23,13 +23,18 @@ for _,dims in ipairs({{568,280},{640,300},{667,320},{780,350},{844,390},{960,430
         local b=layout.Resolve(w,h)
         local a=layout.InteractionIcons(w,h,preferred)
         assert(a.y>=b.contextBottom and a.size>0 and a.x>=0)
-        assert(a.x+a.size<=w and a.y+2*a.size+a.gap<=h)
+        assert(a.x+a.width<=w and a.y+a.size<=h)
+        assert(a.width==2*a.size+a.gap)
         local weaponLeft=b.weapon.margin+2*b.weapon.size+b.weapon.gap
-        assert(a.x>=weaponLeft or a.y+2*a.size+a.gap<=h-b.weapon.height)
-        -- Identical bottom row for one vs two actions; no count in placement.
-        local bottom1=a.y+a.size-a.size
-        local bottom2=a.y+2*a.size+a.gap-(a.size+a.gap)-a.size
-        assert(bottom1==bottom2)
+        assert(a.x>=weaponLeft or a.y+a.size<=h-b.weapon.height)
+        -- Same slots for one or both actions; no count in placement.
+        for _,index in ipairs({1,2}) do
+            assert(layout.InteractionIconSlot("DoorOpen",index)==1)
+            assert(layout.InteractionIconSlot("DoorClosed",index)==1)
+            assert(layout.InteractionIconSlot("LockOpen",index)==0)
+            assert(layout.InteractionIconSlot("LockClosed",index)==0)
+        end
+        assert(layout.InteractionIconSlot("other",2)==1)
         n=n+1
     end
 end
@@ -60,14 +65,19 @@ print('M680 actual layout cases: '..n)
         self.assertIn('number.Parent=valuePlate',wallet)
         self.assertIn('coin.Parent=plate',wallet)
         self.assertNotIn('Theme.Apply(plate)',wallet)
+        self.assertIn('local COIN_SIZE=56',wallet)
+        self.assertIn('local AMOUNT_HEIGHT=32',wallet)
+        self.assertIn('UDim2.fromOffset(COIN_SIZE,COIN_SIZE)',wallet)
+        self.assertIn('UDim2.fromOffset(AMOUNT_X,(COIN_SIZE-AMOUNT_HEIGHT)/2)',wallet)
+        self.assertIn('number.TextSize=17',wallet)
 
-    def test_icon_prompt_uses_one_vertical_dock_and_text_prompts_keep_layout(self):
+    def test_icon_prompt_uses_one_horizontal_dock_and_text_prompts_keep_layout(self):
         prompt=read('src/client/world/HouseSocketPromptController.luau')
         self.assertIn('if touch and iconOnly then gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end',prompt)
         self.assertIn('MobileLayout.InteractionIcons(safe.X, safe.Y, rowHeight)',prompt)
         self.assertIn('background.BackgroundTransparency = if iconOnly then 1 else 0.06',prompt)
         self.assertIn('if not iconOnly then\n        rounded(background, 11)',prompt)
-        self.assertIn('button.Position = UDim2.fromOffset(0, (index - 1) * (bounds.size + bounds.gap))',prompt)
+        self.assertIn('button.Position = UDim2.fromOffset(slot * (bounds.size + bounds.gap), 0)',prompt)
         self.assertIn('MobileLayout.Context(gui.AbsoluteSize.X, gui.AbsoluteSize.Y, panelHeight)',prompt)
         self.assertEqual(prompt.count('remote:FireServer(socket, key, ray.Origin, ray.Direction)'),1)
         self.assertEqual(prompt.count('RunService.Heartbeat:Connect'),1)

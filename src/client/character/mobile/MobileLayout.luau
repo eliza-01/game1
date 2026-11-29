@@ -79,22 +79,27 @@ function Layout.Context(width, height, panelHeight, preferredWidth)
     return {width = panelWidth, x = right, y = bottom}
 end
 
--- One anchored vertical action stack above the skill arc. Size is reserved
--- for two rows regardless of the current number of offered actions, so the
--- door does not jump when the lock action appears/disappears.
+-- One horizontal row above the skill arc. Reserve both slots so the lock
+-- stays on the left and the door on the right as actions appear/disappear.
 function Layout.InteractionIcons(width, height, preferredSize)
     local bounds = Layout.Resolve(width, height)
     local gap = bounds.gap
     local right = bounds.margin
     local bottom = bounds.contextBottom
     local available = height - bounds.weapon.height - gap - bottom
-    if available < 2 * preferredSize + gap then
-        -- Stay above the skill arc, but avoid the top-right weapon slots.
+    if available < preferredSize then
+        -- Stay above skills; move left of weapon slots on short displays.
         right = bounds.weapon.margin + 2 * bounds.weapon.size + bounds.weapon.gap + gap
         available = height - bounds.margin - bottom
     end
-    local size = math.max(1, math.min(preferredSize, math.floor((available - gap) / 2), math.floor(width - right)))
-    return {size = size, gap = gap, x = right, y = bottom}
+    local size = math.max(1, math.min(preferredSize, math.floor(available), math.floor((width - right - gap) / 2)))
+    return {size = size, gap = gap, x = right, y = bottom, width = 2 * size + gap}
+end
+
+function Layout.InteractionIconSlot(icon, index)
+    if icon == "LockOpen" or icon == "LockClosed" then return 0 end
+    if icon == "DoorOpen" or icon == "DoorClosed" then return 1 end
+    return index - 1
 end
 
 -- Wide lower-left activation area, but leave the top and centre for free look.

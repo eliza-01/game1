@@ -187,6 +187,11 @@ local function updateCamera(_deltaTime: number)
     local camera = Workspace.CurrentCamera
     if not currentRoot or not currentRoot.Parent or not camera then return end
 
+    -- Release any target lock on death even if the mobile input adapter is
+    -- absent or has not yet handled the replicated LifeState transition.
+    if autoAimModel and (not character or character:GetAttribute("LifeState") ~= "Alive") then
+        clearAutoAim()
+    end
     local focusPoint = if autoAimModel and autoAimBone
         then AutoAimTargeting.Point(autoAimModel, autoAimBone) else nil
     if autoAimModel and not focusPoint then

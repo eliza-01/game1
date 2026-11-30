@@ -21,3 +21,5 @@
 5. Ближний бой / лук: серверная проверка попадания и направление aim ray не затронуты изменением контроллеров.
 
 Тесты в Python являются контрактными, а не заменой реального Device Emulator.
+
+**M711 · Death camera free orbit.** Mobile drag/pinch remains available during Dying/DeathIdle/Dead; gameplay HUD, movement, jump and attack stay disabled. Death clears target lock; modal input guards and normal respawn/creation camera ownership retained. No new loops or remotes. Native acceptance NOT_RUN.

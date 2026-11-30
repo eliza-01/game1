@@ -78,15 +78,27 @@ function MobileInputController.Start(movementController: any, cameraController: 
         pinchLocked = false
     end
 
-    local function active(): boolean
+    local function inputAvailable(): boolean
         return character ~= nil and character.Parent ~= nil
-            and character:GetAttribute("LifeState") == "Alive"
             and not menuOpen and not UiInputGuard.IsWorldSuspended() and UserInputService:GetFocusedTextBox() == nil
+    end
+
+    local function active(): boolean
+        return inputAvailable() and character:GetAttribute("LifeState") == "Alive"
+    end
+
+    -- Death disables gameplay, not free-look around the corpse.
+    local function cameraActive(): boolean
+        if not inputAvailable() then return false end
+        local life = character:GetAttribute("LifeState")
+        return life == "Alive" or life == "Dying" or life == "DeathIdle" or life == "Dead"
     end
 
     local function refreshVisibility()
         local enabled = active()
-        if not enabled then resetTouch() end
+        -- Cancel held gameplay on the death edge, but preserve a new camera
+        -- gesture across Dying -> DeathIdle. Modal UI still cancels everything.
+        if (gui.Enabled and not enabled) or not cameraActive() then resetTouch() end
         gui.Enabled = enabled
     end
 
@@ -165,13 +177,14 @@ function MobileInputController.Start(movementController: any, cameraController: 
     end
 
     UserInputService.TouchStarted:Connect(function(input: InputObject, gameProcessed: boolean)
-        if actions.Has(input) or not active() or UiInputGuard.BlocksWorldInput(input, gameProcessed) then return end
+        if actions.Has(input) or not cameraActive() or UiInputGuard.BlocksWorldInput(input, gameProcessed) then return end
         local position = getTouchPosition(input)
+        local gameplay = active()
         local point = position - gui.AbsolutePosition
         local size = gui.AbsoluteSize
-        if point.X < 0 or point.Y < 0 or point.X > size.X or point.Y > size.Y then return end
-        -- First finger in the lower-left area owns the stick until release.
-        if Layout.IsMoveZone(point.X, point.Y, size.X, size.Y) then
+        if gameplay and (point.X < 0 or point.Y < 0 or point.X > size.X or point.Y > size.Y) then return end
+        -- The hidden gameplay GUI must not reserve a movement zone after death.
+        if gameplay and Layout.IsMoveZone(point.X, point.Y, size.X, size.Y) then
             if left.input then return end
             left.input = input
             left.center = position

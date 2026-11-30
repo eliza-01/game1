@@ -97,4 +97,10 @@ assert(not ok and tostring(err):find('moving synthetic root',1,true))
 local liveParents={RootBone='',pelvis='RootBone',spine='pelvis',bridge='spine',arm='bridge',leg='pelvis'}
 local live=compiler.UpperBody(synthetic,liveParents,upper,'Action2','human_male_armature',false)
 assert(get(get(live.children[1],'human_male_armature'),'RootBone').Weight==0)
+assert(get(get(live.children[1],'human_male_armature'),'RootBone').CFrame=='identity')
+assert(get(get(synthetic.children[1],'human_male_armature'),'RootBone').CFrame=='moving')
+local mismatch=synthetic:Clone()
+get(get(mismatch.children[1],'human_male_armature'),'RootBone').Name='UnexpectedRoot'
+local accepted,reason=pcall(compiler.UpperBody,mismatch,liveParents,upper,'Action2','human_male_armature',false)
+assert(not accepted and tostring(reason):find('/human_male_armature/UnexpectedRoot',1,true))
 print('M684a imported carrier contracts passed')

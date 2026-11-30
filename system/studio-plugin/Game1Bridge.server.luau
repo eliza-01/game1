@@ -25,7 +25,13 @@ local StudioHousePlacementPreview = require(script.Parent.modules.StudioHousePla
 local StudioRealEstatePlacedPhysicsGuard = require(script.Parent.modules.StudioRealEstatePlacedPhysicsGuard)
 local RetiredCleanup = require(script.Parent.modules.StudioRetiredColMeshCleanup)
 
+local AGENT_BASE_URL = "http://127.0.0.1:43821"
+local AGENT_TOKEN = "Game1LocalControlV1"
 local toolbar = plugin:CreateToolbar("game1")
+local nativeTrialOk, nativeTrialError = pcall(function()
+    require(script.Parent.modules.StudioNativeLayerValidation).Install(plugin, toolbar, AGENT_BASE_URL, AGENT_TOKEN)
+end)
+if not nativeTrialOk then warn("[game1] Native Layers unavailable: " .. tostring(nativeTrialError)) end
 local markerVisibility = StudioMarkerVisibility.new(plugin, toolbar, Workspace)
 local plotsVisibility = StudioPlotsVisibility.new({
     plugin = plugin,
@@ -37,9 +43,7 @@ local plotsVisibility = StudioPlotsVisibility.new({
     Selection = Selection,
     PhysicsService = game:GetService("PhysicsService"),
 })
-local AGENT_BASE_URL = "http://127.0.0.1:43821"
 local AGENT_URL = AGENT_BASE_URL .. "/api/agent/info"
-local AGENT_TOKEN = "Game1LocalControlV1"
 local BRIDGE_URL = "http://127.0.0.1:43137"
 local BRIDGE_TOKEN = "Game1StudioBridgeV1"
 require(script.Parent.modules.StudioSocketVolumeAuthoring)({

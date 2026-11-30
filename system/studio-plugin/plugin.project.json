@@ -7,6 +7,30 @@
     },
     "modules": {
       "$className": "Folder",
+      "NativeLayerClipCache": {
+        "$path": "../tools/native_animation_layers/ClipSessionCache.lua"
+      },
+      "NativeLayerPublicationDraft": {
+        "$path": "../tools/native_animation_layers/StudioPublicationDraft.lua"
+      },
+      "NativeLayerFaceTrial": {
+        "$path": "../tools/native_animation_layers/StudioFaceTopologyTrial.lua"
+      },
+      "NativeLayerCompiler": {
+        "$path": "../tools/native_animation_layers/ClipCompiler.lua"
+      },
+      "NativeLayerActorTrial": {
+        "$path": "../tools/native_animation_layers/StudioActorTrial.luau"
+      },
+      "NativeLayerTrial": {
+        "$path": "../tools/native_animation_layers/StudioTrial.luau"
+      },
+      "StudioCommonLowerTrial": {
+        "$path": "modules/StudioCommonLowerTrial.luau"
+      },
+      "StudioNativeLayerValidation": {
+        "$path": "modules/StudioNativeLayerValidation.luau"
+      },
       "CharacterTemplate": {
         "$path": "modules/CharacterTemplate.luau"
       },

@@ -34,7 +34,13 @@ local StudioHousePlacementPreview = require(script.Parent.modules.StudioHousePla
 local StudioRealEstatePlacedPhysicsGuard = require(script.Parent.modules.StudioRealEstatePlacedPhysicsGuard)
 local RetiredCleanup = require(script.Parent.modules.StudioRetiredColMeshCleanup)
 
+local AGENT_BASE_URL = "http://127.0.0.1:43821"
+local AGENT_TOKEN = "Game1LocalControlV1"
 local toolbar = plugin:CreateToolbar("game1")
+local nativeTrialOk, nativeTrialError = pcall(function()
+    require(script.Parent.modules.StudioNativeLayerValidation).Install(plugin, toolbar, AGENT_BASE_URL, AGENT_TOKEN)
+end)
+if not nativeTrialOk then warn("[game1] Native Layers unavailable: " .. tostring(nativeTrialError)) end
 local markerVisibility = StudioMarkerVisibility.new(plugin, toolbar, Workspace)
 local plotsVisibility = StudioPlotsVisibility.new({
     plugin = plugin,
@@ -46,9 +52,7 @@ local plotsVisibility = StudioPlotsVisibility.new({
     Selection = Selection,
     PhysicsService = game:GetService("PhysicsService"),
 })
-local AGENT_BASE_URL = "http://127.0.0.1:43821"
 local AGENT_URL = AGENT_BASE_URL .. "/api/agent/info"
-local AGENT_TOKEN = "Game1LocalControlV1"
 local BRIDGE_URL = "http://127.0.0.1:43137"
 local BRIDGE_TOKEN = "Game1StudioBridgeV1"
 require(script.Parent.modules.StudioSocketVolumeAuthoring)({
@@ -2956,6 +2960,970 @@ end
       </Item>
       <Item class="ModuleScript" referent="11">
         <Properties>
+          <string name="Name">NativeLayerActorTrial</string>
+          <string name="Source"><![CDATA[-- Edit-only parity experiment. Compare the existing MNPC full-attack owner
+-- with a higher-priority sparse locomotion track on that same skeleton.
+local Compiler = require(script.Parent.NativeLayerCompiler)
+local ActorTrial = {}
+
+function ActorTrial.Run(ctx)
+    local visual = assert(ctx.rig:FindFirstChild("ImportedRig"), "missing ImportedRig")
+    local skeleton = ctx.policy.Skeleton
+    -- Resolve topology in the neutral pose, never from whichever attack/run
+    -- sample happened to execute immediately before this trial.
+    ctx.sample({}, 0, 0)
+    local paths = skeleton.ResolveLowerBodyPaths(visual)
+    local roots = skeleton.ResolveIndependentLowerBodyRoots(visual, paths)
+    local pathMap = skeleton.BuildBonePathMap(visual)
+    local mask = {}
+    assert(#paths > 0 and #roots > 0, "missing legacy lower-body topology")
+    for _, path in ipairs(paths) do
+        local bone = assert(pathMap[path], "unknown legacy lower path")
+        assert(ctx.bones[bone.Name] == bone, "ambiguous lower bone")
+        mask[bone.Name] = true
+    end
+    local derived, compiled = Compiler.UpperBody(ctx.run, ctx.parents, mask,
+        Enum.AnimationPriority.Action3, ctx.profile.runCarrier, false)
+    derived.Parent = ctx.folder
+    ctx.tracks.lower = ctx.loadTrack(ctx.folder, ctx.animator, "LowerRun", derived, Enum.AnimationPriority.Action3, ctx.profile.publishedLayerId)
+    if ctx.profile.publishedLayerId then
+        ctx.verifyPublished(ctx.run, Enum.AnimationPriority.Action3, ctx.profile.publishedLayerId)
+    end
+    assert(math.abs(ctx.tracks.lower.Length - ctx.tracks.base.Length) <= 0.001, "lower duration differs")
+    local report = {lowerBones = #paths, independentRoots = #roots, kept = compiled.kept,
+        samples = 0, localStuds = 0, localDegrees = 0, worldStuds = 0, worldDegrees = 0,
+        uncorrectedWorldDegrees = 0, uncorrectedWorldStuds = 0}
+    local function snapshot()
+        local localPose, worldPose = {}, {}
+        for name, bone in pairs(ctx.bones) do
+            localPose[name] = bone.Transform
+            worldPose[name] = ctx.rig:GetPivot():ToObjectSpace(bone.TransformedWorldCFrame)
+        end
+        return localPose, worldPose
+    end
+    local function suppressRoot()
+        for _, bone in pairs(ctx.bones) do
+            if bone:GetAttribute("Game1RuntimeAnimationRoot") == true or (bone.Name == "RootBone" and bone.Parent:IsA("BasePart")) then
+                bone.Transform = bone.Transform.Rotation
+            end
+        end
+    end
+    local function relativeRoots()
+        local result = {}
+        local pivot = visual:GetPivot()
+        for _, path in ipairs(roots) do
+            result[path] = pivot:ToObjectSpace(pathMap[path].TransformedWorldCFrame).Rotation
+        end
+        return result
+    end
+    -- The uncorrected native overlay is compared against the legacy pose BEFORE
+    -- travel alignment. It is not a substitute for the travel-aligned reference.
+    -- First isolate curve error from native mixing and from alignment itself.
+    local phases = {0.137, 0.463, 0.817}
+    for i = 0, 31 do table.insert(phases, (i + 0.371) / 32) end
+    local references = {}
+    for _, phase in ipairs(phases) do
+        ctx.sample({"base"}, phase, 0)
+        references[phase] = relativeRoots()
+    end
+    local curve, intervals
+    local function interpolate(path, phase)
+        local scaled = phase * intervals
+        local i = math.min(math.floor(scaled), intervals - 1)
+        return curve[i + 1][path]:Lerp(curve[i + 2][path], scaled - i).Rotation
+    end
+    report.curveTrials = {}
+    report.curveValidationPhases = #phases
+    -- Use the smallest tested curve meeting the independent error budget.
+    -- No extra Animator, and no curve evaluation on gameplay rigs in this patch.
+    for _, hz in ipairs({60, 120, 240, 480}) do
+        local candidateIntervals = math.ceil(ctx.tracks.base.Length * hz)
+        if candidateIntervals > 1200 then break end
+        assert(candidateIntervals > 0, "invalid lower curve duration")
+        intervals = candidateIntervals
+        curve = {}
+        for i = 0, intervals do
+            ctx.sample({"base"}, math.min(i / intervals, 0.999999), 0)
+            curve[i + 1] = relativeRoots()
+        end
+        local errors = {hz = hz, samples = #curve, rotationDegrees = 0}
+        for _, phase in ipairs(phases) do
+            for _, path in ipairs(roots) do
+                ctx.bump(errors, "rotation", references[phase][path], interpolate(path, phase))
+            end
+        end
+        table.insert(report.curveTrials, errors)
+        report.curveHz = hz
+        report.curveSamples = #curve
+        report.curveDegrees = errors.rotationDegrees
+        if errors.rotationDegrees <= 0.1 then break end
+    end
+    assert(curve, "lower curve exceeds trial budget")
+    report.curvePass = report.curveDegrees <= 0.1
+    local function align(direction, weight, rootRotation)
+        ctx.policy.LowerBody.AlignToMovement({weight = weight, lowerRootPaths = roots,
+            root = {AssemblyLinearVelocity = direction * 13}, visualRootOffsetRotation = CFrame.identity,
+            targetBones = pathMap, sampler = {GetBoneRelativeToPivot = function(_, path) return rootRotation(path) end}}, 1 / 60)
+    end
+    -- The reference calls the real current ActorLowerBodyPose with an offline
+    -- run snapshot standing in for its sampler. No extra animator is required.
+    local basePhases = if ctx.profile.publishedLayerId then phases else {0.137, 0.463, 0.817}
+    for _, basePhase in ipairs(basePhases) do
+        local base = ctx.sample({"base"}, basePhase, 0)
+        local referenceRoots = relativeRoots()
+        for _, attackPhase in ipairs({0.137, 0.463, 0.817}) do
+            for _, weight in ipairs({0.5, 1}) do
+                for _, yaw in ipairs({0, 90, 180}) do
+                    local direction = CFrame.Angles(0, math.rad(yaw), 0).LookVector
+                    ctx.sample({"full"}, basePhase, attackPhase)
+                    suppressRoot()
+                    for _, path in ipairs(paths) do
+                        local bone = pathMap[path]
+                        bone.Transform = bone.Transform:Lerp(base[bone.Name], weight)
+                    end
+                    local beforeLocal, beforeWorld = snapshot()
+                    align(direction, weight, function(path) return referenceRoots[path] end)
+                    local _, expected = snapshot()
+                    ctx.sample({"full", "lower"}, basePhase, attackPhase, weight)
+                    suppressRoot()
+                    local actualLocal, actualWorld = snapshot()
+                    for name in pairs(ctx.bones) do
+                        ctx.bump(report, "local", beforeLocal[name], actualLocal[name])
+                        ctx.bump(report, "uncorrectedWorld", beforeWorld[name], actualWorld[name])
+                    end
+                    for name in pairs(ctx.bones) do
+                        ctx.bump(report, "travelEffect", beforeWorld[name], expected[name])
+                        ctx.bump(report, "withoutTravel", expected[name], actualWorld[name])
+                    end
+                    -- Exact reference separates native mix precision from curve precision.
+                    align(direction, weight, function(path) return referenceRoots[path] end)
+                    local _, exact = snapshot()
+                    for name in pairs(ctx.bones) do
+                        ctx.bump(report, "exactWorld", expected[name], exact[name])
+                    end
+                    ctx.sample({"full", "lower"}, basePhase, attackPhase, weight)
+                    suppressRoot()
+                    align(direction, weight, function(path) return interpolate(path, basePhase) end)
+                    local _, corrected = snapshot()
+                    for name in pairs(ctx.bones) do
+                        ctx.bump(report, "world", expected[name], corrected[name])
+                    end
+                    report.samples += 1
+                end
+            end
+        end
+    end
+    report.pass = report.samples == #basePhases * 18 and report.localStuds <= 0.005 and report.localDegrees <= 0.5
+        and report.exactWorldStuds <= 0.005 and report.exactWorldDegrees <= 0.5
+        and report.travelEffectDegrees > 1 and report.curvePass
+        and report.worldStuds <= 0.005 and report.worldDegrees <= 0.5
+    -- The exact sequence and curve exercised by this trial, not a recompile.
+    local sortedPaths = table.clone(paths)
+    table.sort(sortedPaths)
+    return report, {role = "actor_lower", sequence = derived, mask = sortedPaths, roots = roots,
+        curve = curve, intervals = intervals, hz = report.curveHz, duration = ctx.tracks.base.Length}
+end
+return table.freeze(ActorTrial)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">NativeLayerClipCache</string>
+          <string name="Source"><![CDATA[-- One authoring batch owns one detached source per asset ID. A case owns only
+-- its copy, so cleanup or RegisterAnimationClip cannot invalidate another case.
+local Cache = {}
+Cache.__index = Cache
+
+function Cache.new(fetchOwned)
+    return setmetatable({fetchOwned = fetchOwned, sources = {}, failures = {},
+        requests = 0, hits = 0, copies = 0, closed = false}, Cache)
+end
+
+function Cache:Copy(assetId)
+    assert(not self.closed, "clip cache closed")
+    local key = tostring(assetId)
+    local source = self.sources[key]
+    if source then
+        self.hits = self.hits + 1
+    elseif self.failures[key] then
+        self.hits = self.hits + 1
+        error(self.failures[key], 2)
+    else
+        self.requests = self.requests + 1
+        local ok, value = pcall(self.fetchOwned, key)
+        if not ok or not value then
+            self.failures[key] = tostring(value or "empty clip response")
+            error(self.failures[key], 2)
+        end
+        source = value
+        self.sources[key] = source
+    end
+    local copy = assert(source:Clone(), "cached clip cannot be cloned: " .. key)
+    self.copies = self.copies + 1
+    return copy
+end
+
+function Cache:Stats()
+    local failures = 0
+    for _ in pairs(self.failures) do failures = failures + 1 end
+    return {requests = self.requests, hits = self.hits, copies = self.copies, failedIds = failures}
+end
+
+function Cache:Destroy()
+    if self.closed then return end
+    self.closed = true
+    for _, source in pairs(self.sources) do source:Destroy() end
+    self.sources = {}
+    self.failures = {}
+end
+
+return Cache
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="13">
+        <Properties>
+          <string name="Name">NativeLayerCompiler</string>
+          <string name="Source"><![CDATA[-- Authoring only. Accept a KeyframeSequence and an explicit, verified skeleton
+-- mask. Never edit the source clip, publish an asset or touch a live rig.
+local Compiler = {}
+
+function Compiler.UpperBody(source, parents, upper, priority, sourceCarrier, allowSyntheticRoot)
+    assert(source:IsA("KeyframeSequence"), "expected KeyframeSequence")
+    assert(not sourceCarrier or (sourceCarrier ~= "" and parents[sourceCarrier] == nil), "carrier collides with authored bone")
+    local derived = source:Clone()
+    assert(derived, "source clip cannot be cloned")
+    local ok, result = pcall(function()
+        local report = {frames = 0, duration = 0, kept = 0, removed = 0, structural = 0, active = {}, carrierKeys = 0, carrierActiveKeys = 0, carrierNonIdentityKeys = 0}
+        for _, frame in ipairs(derived:GetKeyframes()) do
+            report.frames = report.frames + 1
+            report.duration = math.max(report.duration, frame.Time)
+            local seen = {}
+            local function visit(pose, parentName, depth, insideCarrier, parentPath)
+                local name = pose.Name
+                local path = parentPath .. "/" .. name
+                local known = parents[name] ~= nil
+                local carrier = not known and depth == 0 and name == sourceCarrier
+                local synthetic = not known and allowSyntheticRoot and name == "RootBone"
+                    and parentName == "" and (depth == 0 or (depth == 1 and insideCarrier))
+                assert(pose.Weight >= 0 and pose.Weight <= 1, "invalid pose weight: " .. name)
+                if known then
+                    assert(not seen[name], "ambiguous pose: " .. name)
+                    seen[name] = true
+                    assert(parents[name] == parentName, "pose parent mismatch: " .. path .. " expected=" .. parents[name] .. " actual=" .. parentName)
+                    parentName = name
+                else
+                    -- The registered source armature is an FBX hierarchy wrapper,
+                    -- not an authored bone. Imported clips may give it weight 1.
+                    -- Neutralize only that explicit root in the derived candidate;
+                    -- native parity still has to prove that this is safe.
+                    if carrier then
+                        assert(not seen[name], "ambiguous carrier: " .. name)
+                        seen[name] = true
+                        report.carrierKeys = report.carrierKeys + 1
+                        if pose.Weight > 0 then report.carrierActiveKeys = report.carrierActiveKeys + 1 end
+                        if pose.CFrame ~= CFrame.identity then report.carrierNonIdentityKeys = report.carrierNonIdentityKeys + 1 end
+                    elseif synthetic then
+                        assert(not seen[name], "ambiguous synthetic root: " .. name)
+                        seen[name] = true
+                        -- A live MNPC synthetic RootBone can be animated. Without
+                        -- live topology, only a neutral wrapper is safe to stage.
+                        assert(pose.CFrame == CFrame.identity, "moving synthetic root: " .. name)
+                    else
+                        assert(pose.Weight == 0, "unknown active pose: " .. path)
+                        assert(depth == 0, "unknown nested pose: " .. name)
+                    end
+                end
+                local keep = known and upper[name]
+                local childKept = false
+                for _, child in ipairs(pose:GetChildren()) do
+                    assert(child:IsA("Pose"), "unexpected pose child: " .. child.ClassName)
+                    if carrier or synthetic then
+                        assert(parents[child.Name] == "" or (carrier and allowSyntheticRoot and child.Name == "RootBone"),
+                            "unexpected carrier child: " .. path .. "/" .. child.Name)
+                    end
+                    if visit(child, parentName, depth + 1, carrier, path) then childKept = true end
+                end
+                if keep then
+                    if pose.Weight > 0 then
+                        report.kept = report.kept + 1
+                        report.active[name] = true
+                    end
+                    return true
+                end
+                if pose.Weight > 0 then report.removed = report.removed + 1 end
+                if childKept then
+                    -- Roblox's own exporter already uses zero-weight ancestors
+                    -- to retain paths without animating the parent joint.
+                    pose.Weight = 0
+                    pose.CFrame = CFrame.identity
+                    report.structural = report.structural + 1
+                    return true
+                end
+                pose:Destroy()
+                return false
+            end
+            for _, child in ipairs(frame:GetChildren()) do
+                if child:IsA("Pose") then
+                    visit(child, "", 0, false, "")
+                else
+                    assert(child:IsA("KeyframeMarker"), "unexpected keyframe child: " .. child.ClassName)
+                end
+            end
+        end
+        assert(report.frames >= 2 and report.duration > 0 and report.kept > 0, "empty or untimed upper layer")
+        derived.Priority = priority
+        return report
+    end)
+    if not ok then
+        derived:Destroy()
+        error(result, 0)
+    end
+    return derived, result
+end
+
+return Compiler
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">NativeLayerFaceTrial</string>
+          <string name="Source"><![CDATA[-- Read-only authoring experiment for one observed malformed source revision.
+-- Do not relax ClipCompiler or publish this diagnostic copy.
+local Trial = {}
+local controls = {face_brow_l = true, face_brow_r = true, face_eye_l = true, face_eye_r = true}
+Trial.Controls = controls
+function Trial.IsKnownSource(profile)
+    return profile.identity == "human_female" and profile.attack.clipId == "human_female__weapon__hands__attack__01"
+        and profile.attack.assetId == "82219458610259"
+        and profile.attack.sha256 == "a96cf157498c1356187e1495206714cb513d2e14304045fdbf6b0ca67155a10a"
+end
+function Trial.Normalize(source, parents)
+    assert(source:IsA("KeyframeSequence"), "expected KeyframeSequence")
+    local copy = assert(source:Clone(), "source clone failed")
+    local ok, reason = pcall(function()
+        local frames = copy:GetKeyframes()
+        assert(#frames == 46, "unexpected source frame count")
+        for _, frame in ipairs(frames) do
+            local detached, parentPose, seen = {}, nil, {}
+            local function visit(node)
+                if not node:IsA("Pose") then return end
+                if node.Name == "face_head" then
+                    assert(not parentPose, "ambiguous face_head")
+                    parentPose = node
+                elseif controls[node.Name] then
+                    assert(not seen[node.Name], "duplicate face control: " .. node.Name)
+                    seen[node.Name] = true
+                    assert(node.Parent == frame and #node:GetChildren() == 0 and node.Weight > 0
+                        and node.CFrame ~= CFrame.identity and parents[node.Name] == "face_head", "unexpected detached face control: " .. node.Name)
+                    detached[node.Name] = node
+                end
+                for _, child in ipairs(node:GetChildren()) do visit(child) end
+            end
+            for _, child in ipairs(frame:GetChildren()) do visit(child) end
+            assert(parentPose, "missing face_head pose")
+            for name in pairs(controls) do
+                local node = assert(detached[name], "missing detached face control: " .. name)
+                node.Parent = parentPose
+            end
+        end
+    end)
+    if not ok then copy:Destroy(); error(reason, 0) end
+    return copy
+end
+return Trial
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">NativeLayerPublicationDraft</string>
+          <string name="Source"><![CDATA[-- Edit-only, explicit staging. No upload, registry write or gameplay assets.
+local Draft = {}
+Draft.__index = Draft
+Draft.Name = "__Game1NativeLayerPublicationDraft"
+
+local function folder(parent, name)
+    local value = Instance.new("Folder")
+    value.Name = name
+    value.Parent = parent
+    return value
+end
+local function json(parent, name, value, encode)
+    local item = Instance.new("StringValue")
+    item.Name = name
+    item.Value = encode(value)
+    item.Parent = parent
+end
+local function curveChunks(parent, curve, encode)
+    local container = folder(parent, "Curve")
+    local data = encode(curve)
+    local count = math.ceil(#data / 32768)
+    container:SetAttribute("Chunks", count)
+    for index = 1, count do
+        local item = Instance.new("StringValue")
+        item.Name = string.format("%04d", index)
+        item.Value = string.sub(data, (index - 1) * 32768 + 1, index * 32768)
+        item.Parent = container
+    end
+end
+local function rotation(value)
+    local _, _, _, a, b, c, d, e, f, g, h, i = value:GetComponents()
+    return {a, b, c, d, e, f, g, h, i}
+end
+local function encodeCurve(artifact)
+    local samples = {}
+    for index, sample in ipairs(artifact.curve) do
+        if artifact.role == "player_upper" then
+            samples[index] = {rotation(sample)}
+        else
+            local row = {}
+            for n, path in ipairs(artifact.roots) do row[n] = rotation(assert(sample[path], "missing curve root")) end
+            samples[index] = row
+        end
+    end
+    assert(#samples == artifact.intervals + 1 and #samples > 1, "invalid curve size")
+    return {version = 1, phaseDomain = "normalized", rotation = "matrix3x3-row-major", duration = artifact.duration,
+        intervals = artifact.intervals, hz = artifact.hz, roots = artifact.roots, samples = samples}
+end
+function Draft.new(encode)
+    local root = folder(nil, Draft.Name)
+    root:SetAttribute("Status", "AUTHORING_DRAFT_ONLY")
+    root:SetAttribute("MigrationApproved", false)
+    return setmetatable({root = root, layers = folder(root, "Layers"), repairs = folder(root, "SourceRepairs"),
+        encode = encode, entries = {}, repairEntries = {}, layerCount = 0, repairCount = 0, caseCount = 0}, Draft)
+end
+local function sourceFields(profile, source)
+    return {identity = profile.identity, kind = profile.kind, skeletonSignature = profile.skeletonSignature,
+        sourceClipId = source.clipId, sourceAssetId = source.assetId, sourceSha256 = source.sha256, sourceRevision = source.revision}
+end
+local function copyClip(sequence, parent, name)
+    assert(sequence:IsA("KeyframeSequence"), "not a keyframe sequence")
+    local copy = assert(sequence:Clone(), "cannot stage clip")
+    copy.Name = name
+    copy.Parent = parent
+end
+function Draft:Add(profile, report, artifact)
+    assert(report.localChannelsPass, "local channels failed")
+    if artifact.role == "source_repair" then
+        assert(report.status == "BLOCKED" and report.faceTopology and report.faceTopology.pass
+            and report.bridgeCorrectionPass, "source repair diagnostic failed")
+        local key = profile.candidateKey
+        assert(not self.repairEntries[key], "duplicate repair")
+        local meta = sourceFields(profile, profile.attack)
+        meta.role = artifact.role
+        meta.status = "REPAIR_REQUIRED_NOT_PUBLISHED"
+        meta.diagnostic = report.faceTopology
+        local entry = folder(self.repairs, profile.attack.clipId)
+        copyClip(artifact.sequence, entry, "human_female_hands_attack_01")
+        json(entry, "Manifest", meta, self.encode)
+        self.repairEntries[key] = meta
+        self.repairCount = self.repairCount + 1
+        return
+    end
+    assert(report.status == "LOCAL_PASS", "not a validated source")
+    local player = artifact.role == "player_upper"
+    assert((player and profile.kind == "character" and report.bridgeCorrectionPass)
+        or (artifact.role == "actor_lower" and profile.kind ~= "character" and report.actorParity and report.actorParity.pass), "layer gate failed")
+    local source = player and profile.attack or profile.run
+    local key = player and profile.candidateKey or (profile.identity .. "__" .. source.assetId .. "__" .. source.sha256)
+    local meta = sourceFields(profile, source)
+    meta.role = artifact.role
+    meta.key = key
+    meta.status = "POSE_VALIDATED_NOT_PUBLISHED"
+    meta.mask = artifact.mask
+    meta.roots = artifact.roots
+    meta.curveHz = artifact.hz
+    meta.intervals = artifact.intervals
+    meta.duration = artifact.duration
+    meta.consumers = {}
+    local previous = self.entries[key]
+    if previous then
+        -- Same source/rig/mask can serve multiple pair validations. Never merge
+        -- by asset ID alone (Guard variants have different live lower masks).
+        local old = previous.meta
+        for _, field in ipairs({"role", "identity", "skeletonSignature", "sourceClipId", "sourceAssetId", "sourceSha256", "sourceRevision", "curveHz", "intervals", "duration"}) do
+            assert(old[field] == meta[field], "duplicate layer metadata differs: " .. field)
+        end
+        assert(table.concat(old.mask, "\n") == table.concat(meta.mask, "\n")
+            and table.concat(old.roots, "\n") == table.concat(meta.roots, "\n"), "duplicate layer topology differs")
+        -- Curves sampled from the same source must agree within the offline
+        -- rotation budget before we reuse the first validated copy.
+        for index, sample in ipairs(artifact.curve) do
+            local first = previous.curve[index]
+            local function compare(a, b)
+                local _, angle = a:ToObjectSpace(b):ToAxisAngle()
+                assert(math.deg(math.abs(angle)) <= 0.1, "duplicate curve differs")
+            end
+            if player then compare(first, sample)
+            else for _, path in ipairs(meta.roots) do compare(first[path], sample[path]) end end
+        end
+        meta = old
+    else
+        local entry = folder(self.layers, profile.identity .. "__" .. artifact.role .. "__" .. source.assetId)
+        copyClip(artifact.sequence, entry, source.clipId .. (player and "__upper" or "__lower"))
+        curveChunks(entry, encodeCurve(artifact), self.encode)
+        self.entries[key] = {meta = meta, entry = entry, curve = artifact.curve}
+        self.layerCount = self.layerCount + 1
+    end
+    table.insert(meta.consumers, {bindingId = profile.bindingId, attack = profile.attack, locomotion = profile.run,
+        slot = profile.locomotionSlot, candidateKey = profile.candidateKey})
+    self.caseCount = self.caseCount + 1
+end
+function Draft:Finish(reports, storage)
+    local passed, missing, repairs = 0, 0, 0
+    local excluded = {}
+    for _, row in ipairs(reports) do
+        if row.status == "MISSING_LOCOMOTION" then
+            missing = missing + 1
+            table.insert(excluded, {identity = row.identity, bindingId = row.bindingId, slot = row.locomotionSlot, reason = row.status})
+        elseif row.status == "BLOCKED" and row.faceTopology and row.faceTopology.pass and row.localChannelsPass
+            and row.bridgeCorrectionPass and self.repairEntries[row.candidateKey] then repairs = repairs + 1
+        else
+            assert(row.status == "LOCAL_PASS" and (row.kind == "character" and row.bridgeCorrectionPass
+                or row.kind ~= "character" and row.actorParity and row.actorParity.pass), "unexpected failed case: " .. row.identity)
+            passed = passed + 1
+        end
+    end
+    assert(passed > 0 and passed == self.caseCount and repairs == self.repairCount, "incomplete draft")
+    assert(not storage:FindFirstChild(Draft.Name), "draft already exists; export/remove it first")
+    for _, entry in pairs(self.entries) do json(entry.entry, "Manifest", entry.meta, self.encode) end
+    local summary = {status = "AUTHORING_DRAFT_ONLY", layers = self.layerCount, passedPairs = passed,
+        missingPairs = missing, sourceRepairs = repairs, excluded = excluded, migrationApproved = false}
+    json(self.root, "Manifest", summary, self.encode)
+    self.root.Parent = storage
+    return summary
+end
+function Draft:Destroy() self.root:Destroy() end
+return Draft
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="16">
+        <Properties>
+          <string name="Name">NativeLayerTrial</string>
+          <string name="Source"><![CDATA[-- Studio Edit only. Native Animator stepping on disposable registered rigs.
+local Trial = {}
+local RunService = game:GetService("RunService")
+local provider = game:GetService("AnimationClipProvider")
+local Compiler = require(script.Parent.NativeLayerCompiler)
+local ActorTrial = require(script.Parent.NativeLayerActorTrial)
+local FaceTrial = require(script.Parent.NativeLayerFaceTrial)
+
+local function prepareRig(rig, profile)
+    for _, item in ipairs(rig:GetDescendants()) do
+        assert(not ((item:IsA("Bone") or item:IsA("Motor6D")) and (item.Name == profile.sourceCarrier or item.Name == profile.runCarrier)), "registered armature is a live animation target: " .. item.Name)
+    end
+    for _, item in ipairs(rig:GetDescendants()) do
+        if item:IsA("LuaSourceContainer") or item:IsA("AnimationController") or item:IsA("Animator")
+            or item:IsA("Constraint") or item:IsA("JointInstance") or item:IsA("Sound") then
+            item:Destroy()
+        elseif item:IsA("BasePart") then
+            item.Anchored = true
+            item.CanCollide = false
+            item.CanTouch = false
+            item.CanQuery = false
+            item.CastShadow = false
+            item.Transparency = 1
+        elseif item:IsA("Bone") then
+            item.Transform = CFrame.identity
+        elseif item:IsA("ParticleEmitter") or item:IsA("Trail") or item:IsA("Beam") or item:IsA("Light") then
+            item.Enabled = false
+        end
+    end
+    rig:PivotTo(CFrame.identity)
+    local host = Instance.new("AnimationController")
+    host.Parent = rig
+    local animator = Instance.new("Animator")
+    animator.Parent = host
+    return animator
+end
+
+local function verifiedBones(rig, profile)
+    local bones = {}
+    for _, bone in ipairs(rig:GetDescendants()) do
+        if bone:IsA("Bone") and profile.parents[bone.Name] ~= nil then
+            assert(not bones[bone.Name], "duplicate live bone: " .. bone.Name)
+            bones[bone.Name] = bone
+        end
+    end
+    local parents = table.clone(profile.parents)
+    for name, expected in pairs(profile.parents) do
+        local bone = bones[name]
+        assert(bone, "live rig missing authored bone: " .. name)
+        local parent = bone.Parent
+        local actual = ""
+        if parent and parent:IsA("Bone") then
+            if profile.parents[parent.Name] ~= nil and bones[parent.Name] == parent then
+                actual = parent.Name
+            else
+                -- MonsterRigBuilder materializes a native synthetic RootBone.
+                assert(expected == "" and parent.Name == "RootBone" and parent.Parent:IsA("BasePart"),
+                    "unregistered live parent: " .. name .. " / " .. parent.Name)
+                assert(not bones.RootBone or bones.RootBone == parent, "ambiguous live RootBone")
+                bones.RootBone = parent
+                parents.RootBone = ""
+                parents[name] = "RootBone"
+            end
+        end
+        assert(actual == expected, "live parent mismatch: " .. name)
+    end
+    return bones, parents
+end
+
+local function loadTrack(folder, animator, name, sequence, priority, cloudId)
+    local animation = Instance.new("Animation")
+    animation.Name = name
+    animation.AnimationId = if cloudId then "rbxassetid://" .. cloudId else provider:RegisterAnimationClip(sequence)
+    animation.Parent = folder
+    local track = animator:LoadAnimation(animation)
+    track.Priority = priority
+    track.Looped = true -- phase sampling only; production Loop remains untouched
+    track:Play(0, 1, 0)
+    local deadline = os.clock() + 8
+    while track.Length <= 0 and os.clock() < deadline do
+        animator:StepAnimations(1 / 240)
+        task.wait()
+    end
+    assert(track.Length > 0, "track did not load: " .. name)
+    track:Stop(0)
+    return track
+end
+
+local function distance(a, b)
+    local delta = a:ToObjectSpace(b)
+    local _, angle = delta:ToAxisAngle()
+    return delta.Position.Magnitude, math.deg(math.abs(angle))
+end
+local function bump(report, key, a, b)
+    local studs, degrees = distance(a, b)
+    report[key .. "Studs"] = math.max(report[key .. "Studs"] or 0, studs)
+    report[key .. "Degrees"] = math.max(report[key .. "Degrees"] or 0, degrees)
+end
+
+local function runTrial(folder, profile, sourceVisual, fetchSequence, stage, actorPolicy, stageCandidate)
+    stage("fetch attack")
+    local attack = fetchSequence(profile.attack.assetId)
+    attack.Parent = folder
+    stage("fetch " .. profile.locomotionSlot)
+    local run = fetchSequence(profile.run.assetId)
+    run.Parent = folder
+    stage("build rig")
+    local rig = sourceVisual(profile)
+    local ok, animator = pcall(prepareRig, rig, profile)
+    if not ok then rig:Destroy(); error(animator, 0) end
+    rig.Parent = folder
+    local bones, liveParents = verifiedBones(rig, profile)
+    assert(profile.identity ~= "gremlin" or bones.RootBone, "Gremlin FULL rig missing runtime RootBone")
+    local upper = {}
+    for _, name in ipairs(profile.upper) do upper[name] = true end
+    stage("compile")
+    local function rootDiagnostics(sequence)
+        local roots = {}
+        for _, frame in ipairs(sequence:GetKeyframes()) do
+            for _, pose in ipairs(frame:GetChildren()) do
+                if pose:IsA("Pose") and liveParents[pose.Name] and liveParents[pose.Name] ~= "" then
+                    local row = roots[pose.Name] or {expected = liveParents[pose.Name], keys = 0, active = 0, nonIdentity = 0, children = 0}
+                    roots[pose.Name] = row
+                    row.keys += 1
+                    if pose.Weight > 0 then row.active += 1 end
+                    if pose.CFrame ~= CFrame.identity then row.nonIdentity += 1 end
+                    row.children = math.max(row.children, #pose:GetChildren())
+                end
+            end
+        end
+        return game:GetService("HttpService"):JSONEncode(roots)
+    end
+    local compileOK, masked, compiled = pcall(function()
+        return Compiler.UpperBody(attack, liveParents, upper, Enum.AnimationPriority.Action2, profile.sourceCarrier, false)
+    end)
+    local normalizedAttack, topologyError
+    if not compileOK then
+        topologyError = tostring(masked) .. " | detached roots=" .. rootDiagnostics(attack)
+        if not FaceTrial.IsKnownSource(profile) then error(topologyError, 0) end
+        -- Diagnostic candidate only: never change the registered source or
+        -- silently permit detached poses in the production compiler.
+        stage("diagnose detached face source")
+        normalizedAttack = FaceTrial.Normalize(attack, liveParents)
+        normalizedAttack.Parent = folder
+        masked, compiled = Compiler.UpperBody(normalizedAttack, liveParents, upper, Enum.AnimationPriority.Action2, profile.sourceCarrier, false)
+    end
+    masked.Parent = folder
+    stage("native tracks")
+    local tracks = {
+        base = loadTrack(folder, animator, "Run", run, Enum.AnimationPriority.Movement),
+        full = loadTrack(folder, animator, "FullAttack", attack, Enum.AnimationPriority.Action2),
+        layer = loadTrack(folder, animator, "UpperAttack", masked, Enum.AnimationPriority.Action2, if profile.kind == "character" then profile.publishedLayerId else nil),
+    }
+    assert(math.abs(tracks.full.Length - tracks.layer.Length) < 0.001, "masked duration differs")
+    if normalizedAttack then
+        tracks.normalized = loadTrack(folder, animator, "NormalizedSourceDiagnostic", normalizedAttack, Enum.AnimationPriority.Action2)
+        assert(math.abs(tracks.full.Length - tracks.normalized.Length) < 0.001, "normalized duration differs")
+    end
+    local function verifyPublished(source, priority, assetId)
+        stage("check published markers and keyframe duration")
+        local published = fetchSequence(assetId)
+        published.Parent = folder
+        local function markers(sequence)
+            local list = {}
+            for _, frame in ipairs(sequence:GetKeyframes()) do
+                for _, marker in ipairs(frame:GetMarkers()) do
+                    table.insert(list, string.format("%.5f", frame.Time) .. "|" .. marker.Name .. "|" .. marker.Value)
+                end
+            end
+            table.sort(list)
+            return table.concat(list, "\n")
+        end
+        assert(markers(source) == markers(published), "published markers differ")
+        assert(published.Priority == priority and published.Loop == source.Loop, "published priority or loop differs")
+        published:Destroy()
+    end
+    if profile.publishedLayerId and profile.kind == "character" then
+        verifyPublished(attack, Enum.AnimationPriority.Action2, profile.publishedLayerId)
+    end
+    local bridge = assert(bones[profile.bridge], "missing bridge")
+    local host = assert(bridge:FindFirstAncestorWhichIsA("BasePart"), "bridge host missing")
+    local function sample(active, basePhase, attackPhase, lowerWeight)
+        for _, track in pairs(tracks) do track:Stop(0) end
+        animator:StepAnimations(1 / 240)
+        for _, bone in pairs(bones) do bone.Transform = CFrame.identity end
+        for _, name in ipairs(active) do
+            local track = tracks[name]
+            track:Play(0, if name == "lower" then lowerWeight else 1, 0)
+            track.TimePosition = track.Length * ((name == "base" or name == "lower") and basePhase or attackPhase)
+        end
+        -- Sample after native Animator evaluation, not before it.
+        animator:StepAnimations(1 / 240)
+        animator:StepAnimations(1 / 240)
+        local localPose, worldPose = {}, {}
+        local pivot = rig:GetPivot()
+        for name, bone in pairs(bones) do
+            localPose[name] = bone.Transform
+            worldPose[name] = pivot:ToObjectSpace(bone.TransformedWorldCFrame)
+        end
+        for _, name in ipairs(active) do
+            assert(tracks[name].IsPlaying and math.abs(tracks[name].WeightCurrent - (if name == "lower" then lowerWeight else 1)) <= 0.01, "track not contributing: " .. name)
+        end
+        return localPose, worldPose, host.CFrame:ToObjectSpace(bridge.TransformedWorldCFrame).Rotation
+    end
+    local report = {identity = profile.identity, attackId = profile.attack.assetId, runId = profile.run.assetId,
+        publishedLayerId = profile.publishedLayerId, bridge = profile.bridge, frames = compiled.frames, kept = compiled.kept, removed = compiled.removed,
+        structural = compiled.structural, sourceCarrier = profile.sourceCarrier, carrierKeys = compiled.carrierKeys,
+        carrierActiveKeys = compiled.carrierActiveKeys, carrierNonIdentityKeys = compiled.carrierNonIdentityKeys, samplePairs = 0, maskedLength = tracks.layer.Length,
+        untouchedStuds = 0, untouchedDegrees = 0, upperStuds = 0, upperDegrees = 0,
+        bridgeWorldStuds = 0, bridgeWorldDegrees = 0, legWorldStuds = 0, legWorldDegrees = 0,
+        baseMotionDegrees = 0, attackMotionDegrees = 0}
+    -- Authoring-only reference curve. A runtime candidate would store this
+    -- rotation curve with the derived asset, never evaluate a second rig.
+    -- Keep original local-channel checks independent of this experiment.
+    local curve, intervals
+    local phases = {0.137, 0.463, 0.817}
+    for i = 0, 31 do table.insert(phases, (i + 0.371) / 32) end
+    if normalizedAttack then
+        stage("compare original and normalized native face source")
+        local face = {samples = 0, originalVsNormalizedStuds = 0, originalVsNormalizedDegrees = 0,
+            controls = {}, sourceRepairRequired = true}
+        for _, phase in ipairs(phases) do
+            local original = sample({"full"}, 0, phase)
+            local normalized = sample({"normalized"}, 0, phase)
+            for name in pairs(bones) do
+                bump(face, "originalVsNormalized", original[name], normalized[name])
+            end
+            for name in pairs(FaceTrial.Controls) do
+                local control = face.controls[name] or {}
+                face.controls[name] = control
+                bump(control, "original", CFrame.identity, original[name])
+                bump(control, "normalized", CFrame.identity, normalized[name])
+                bump(control, "difference", original[name], normalized[name])
+            end
+            face.samples += 1
+        end
+        face.pass = face.originalVsNormalizedStuds <= 0.005 and face.originalVsNormalizedDegrees <= 0.5
+        report.faceTopology = face
+        report.error = topologyError
+        report.stage = "source topology"
+    end
+    local function interpolateBridge(phase)
+        local scaled = phase * intervals
+        local index = math.min(math.floor(scaled), intervals - 1)
+        return curve[index + 1]:Lerp(curve[index + 2], scaled - index).Rotation
+    end
+    if profile.kind == "character" then
+        stage("validate adaptive bridge orientation curve")
+        local references = {}
+        for _, phase in ipairs(phases) do
+            local _, _, rotation = sample({"full"}, 0, phase)
+            references[phase] = rotation
+        end
+        report.bridgeCurveTrials = {}
+        report.bridgeCurveValidationPhases = #phases
+        for _, hz in ipairs({60, 120, 240, 480}) do
+            local candidateIntervals = math.ceil(tracks.full.Length * hz)
+            if candidateIntervals > 1200 then break end
+            assert(candidateIntervals > 0, "invalid bridge curve duration")
+            intervals = candidateIntervals
+            curve = {}
+            for i = 0, intervals do
+                local _, _, rotation = sample({"full"}, 0, math.min(i / intervals, 0.999999))
+                curve[i + 1] = rotation
+            end
+            local errors = {hz = hz, samples = #curve, rotationDegrees = 0}
+            for _, phase in ipairs(phases) do
+                bump(errors, "rotation", references[phase], interpolateBridge(phase))
+            end
+            table.insert(report.bridgeCurveTrials, errors)
+            report.bridgeCurveHz = hz
+            report.bridgeCurveSamples = #curve
+            report.bridgeCurveDegrees = errors.rotationDegrees
+            if errors.rotationDegrees <= 0.1 then break end
+        end
+        assert(curve, "bridge curve exceeds trial budget")
+        report.bridgeCurvePass = report.bridgeCurveDegrees <= 0.1
+        report.correctedBridgeDegrees = 0
+        report.correctedBridgePositionStuds = 0
+        report.correctedLegDegrees = 0
+        report.correctedLegStuds = 0
+    end
+    local function correctBridge(phase)
+        local rotation = interpolateBridge(phase)
+        local parent = bridge.Parent
+        local parentWorld = if parent:IsA("Bone") then parent.TransformedWorldCFrame else parent.CFrame
+        local currentWorld = bridge.TransformedWorldCFrame
+        local currentLocal = parentWorld:ToObjectSpace(currentWorld)
+        local effectiveBase = currentLocal * bridge.Transform:Inverse()
+        local desiredWorld = CFrame.new(currentWorld.Position) * (host.CFrame * rotation).Rotation
+        bridge.Transform = effectiveBase:Inverse() * parentWorld:ToObjectSpace(desiredWorld)
+    end
+    local attackPhases = if profile.publishedLayerId and profile.kind == "character" then phases else {0.137, 0.463, 0.817}
+    stage("sample " .. tostring(3 * #attackPhases) .. " phase pairs")
+    local firstBase, firstAttack
+    for _, basePhase in ipairs({0.15, 0.45, 0.75}) do
+        -- Non-grid phases exercise interpolation rather than just baked keys.
+        for _, attackPhase in ipairs(attackPhases) do
+            local base, baseWorld = sample({"base"}, basePhase, attackPhase)
+            local full, fullWorld, fullRotation = sample({"full"}, basePhase, attackPhase)
+            local combined, combinedWorld = sample({"base", "layer"}, basePhase, attackPhase)
+            firstBase, firstAttack = firstBase or base, firstAttack or full
+            for name in pairs(bones) do
+                if compiled.active[name] then
+                    bump(report, "upper", full[name], combined[name])
+                    bump(report, "attackMotion", firstAttack[name], full[name])
+                else
+                    bump(report, "untouched", base[name], combined[name])
+                    if not upper[name] then
+                        bump(report, "legWorld", baseWorld[name], combinedWorld[name])
+                        bump(report, "baseMotion", firstBase[name], base[name])
+                    end
+                end
+            end
+            bump(report, "bridgeWorld", fullWorld[profile.bridge], combinedWorld[profile.bridge])
+            if curve then
+                correctBridge(attackPhase)
+                local corrected = host.CFrame:ToObjectSpace(bridge.TransformedWorldCFrame).Rotation
+                bump(report, "correctedBridge", fullRotation, corrected)
+                local pivot = rig:GetPivot()
+                local correctedWorld = pivot:ToObjectSpace(bridge.TransformedWorldCFrame)
+                local positionError = (correctedWorld.Position - combinedWorld[profile.bridge].Position).Magnitude
+                report.correctedBridgePositionStuds = math.max(report.correctedBridgePositionStuds, positionError)
+                for name, bone in pairs(bones) do
+                    if not upper[name] then
+                        bump(report, "correctedLeg", combinedWorld[name], pivot:ToObjectSpace(bone.TransformedWorldCFrame))
+                    end
+                end
+            end
+            report.samplePairs = report.samplePairs + 1
+        end
+    end
+    -- Passing local channels alone is NOT old-composer equivalence. The old
+    -- player bridge compensates world rotation; MNPC align legs to travel yaw.
+    report.localChannelsPass = report.untouchedStuds <= 0.005 and report.untouchedDegrees <= 0.5
+        and report.upperStuds <= 0.005 and report.upperDegrees <= 0.5
+        and report.baseMotionDegrees > 1 and report.attackMotionDegrees > 1
+    if curve then
+        report.bridgeCorrectionPass = report.bridgeCurvePass and report.correctedBridgeDegrees <= 0.5
+            and report.correctedBridgePositionStuds <= 0.005
+            and report.correctedLegDegrees <= 0.5 and report.correctedLegStuds <= 0.005
+    end
+    local actorArtifact
+    if profile.kind ~= "character" then
+        stage("native lower overlay / travel parity")
+        report.actorParity, actorArtifact = ActorTrial.Run({folder = folder, rig = rig, animator = animator, bones = bones,
+            parents = liveParents, profile = profile, run = run, tracks = tracks, sample = sample,
+            loadTrack = loadTrack, bump = bump, policy = actorPolicy, verifyPublished = verifyPublished})
+    end
+    -- This diagnostic is not a canonical authoring repair. Keep the source
+    -- blocked even if the proposed reparenting matches native evaluation.
+    report.status = if normalizedAttack then "BLOCKED" elseif report.localChannelsPass then "LOCAL_PASS" else "LOCAL_FAIL"
+    if stageCandidate and report.localChannelsPass then
+        if normalizedAttack and report.faceTopology.pass and report.bridgeCorrectionPass then
+            stageCandidate(profile, report, {role = "source_repair", sequence = normalizedAttack})
+        elseif not normalizedAttack and profile.kind == "character" and report.bridgeCorrectionPass then
+            stageCandidate(profile, report, {role = "player_upper", sequence = masked, mask = profile.upper,
+                roots = {profile.bridge}, curve = curve, intervals = intervals, hz = report.bridgeCurveHz, duration = tracks.full.Length})
+        elseif actorArtifact and report.actorParity.pass then
+            stageCandidate(profile, report, actorArtifact)
+        end
+    end
+    for _, track in pairs(tracks) do track:Stop(0); track:Destroy() end
+    rig:Destroy()
+    attack:Destroy()
+    run:Destroy()
+    masked:Destroy()
+    if normalizedAttack then normalizedAttack:Destroy() end
+    return report
+end
+
+function Trial.Run(profiles, sourceVisual, fetchSequence, progress, actorPolicy, stageCandidate)
+    assert(RunService:IsStudio() and not RunService:IsRunning(), "Native Layers requires Studio Edit")
+    local folder = Instance.new("Folder")
+    folder.Name = "__Game1NativeLayerValidation"
+    assert(not workspace:FindFirstChild(folder.Name), "Native Layer test already running")
+    folder.Parent = workspace
+    local reports = {}
+    local ok, reason = xpcall(function()
+        for _, profile in ipairs(profiles) do
+            local stageName = "start"
+            local function stage(name)
+                stageName = name
+                assert(not RunService:IsRunning(), "Play started during Edit validation")
+                progress(profile.identity .. " / " .. profile.attack.clipId .. " / " .. profile.locomotionSlot, name)
+            end
+            local success, result
+            if profile.coverageBlock then
+                success, result = false, profile.coverageBlock
+            else
+                success, result = xpcall(function()
+                    return runTrial(folder, profile, sourceVisual, fetchSequence, stage, actorPolicy, stageCandidate)
+                end, debug.traceback)
+            end
+            local row = if success then result else {identity = profile.identity, status = "BLOCKED", stage = stageName, error = tostring(result)}
+            row.bindingId = profile.bindingId
+            row.attackClipId = profile.attack.clipId
+            row.weaponSet = profile.weaponSet
+            row.candidateKey = profile.candidateKey
+            row.kind = profile.kind
+            row.attackId = profile.attack.assetId
+            row.publishedLayerId = profile.publishedLayerId
+            row.runId = if profile.run then profile.run.assetId else nil
+            row.locomotionSlot = profile.locomotionSlot
+            if profile.coverageBlock then row.status = "MISSING_LOCOMOTION" end
+            table.insert(reports, row)
+            folder:ClearAllChildren()
+        end
+    end, debug.traceback)
+    folder:Destroy()
+    assert(ok, tostring(reason))
+    return reports
+end
+
+return table.freeze(Trial)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="17">
+        <Properties>
           <string name="Name">NpcSpawnPlacement</string>
           <string name="Source"><![CDATA[-- NPC-only Studio placement gesture. Monster placement remains unchanged.
 -- Hover to select the ground, press LMB to lock the point, drag horizontally
@@ -3115,7 +4083,7 @@ return table.freeze(NpcSpawnPlacement)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="12">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">NpcSpawnPreview</string>
           <string name="Source"><![CDATA[-- Studio-only representation of the published NPC while authoring a spawn point.
@@ -3221,7 +4189,7 @@ return table.freeze(NpcSpawnPreview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="13">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">PlotVolumeContract</string>
           <string name="Source"><![CDATA[-- Canonical authored plot identity. Never infer ownership from distance or
@@ -3282,7 +4250,7 @@ return table.freeze(Plot)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">SocketVolumeFrames</string>
           <string name="Source"><![CDATA[-- Shared by Edit Mode and runtime.
@@ -3381,7 +4349,7 @@ return table.freeze(Bindings)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">SocketVolumeGeometry</string>
           <string name="Source"><![CDATA[-- Pure oriented boxes. Local transform is unscaled asset-space; no Parts.
@@ -3428,7 +4396,7 @@ return table.freeze(Geometry)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">StudioActorSpawnCommands</string>
           <string name="Source"><![CDATA[-- Monster/NPC authored spawn commands and lightweight Studio marker placement.
@@ -3866,7 +4834,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="23">
         <Properties>
           <string name="Name">StudioAuthoringMeshAnchor</string>
           <string name="Source"><![CDATA[-- Shared authoring-pivot resolver for published rigs. Used by Real Estate
@@ -4030,7 +4998,7 @@ return table.freeze(MeshAnchor)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="24">
         <Properties>
           <string name="Name">StudioCharacterHitboxCapture</string>
           <string name="Source"><![CDATA[-- Studio Edit only. Reuse the real assembled character and visual placement;
@@ -4105,7 +5073,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">StudioCharacterStandBuilder</string>
           <string name="Source"><![CDATA[-- Studio authoring adapter for the SAME published assembly recipe and Builder
@@ -4247,7 +5215,7 @@ return table.freeze(Builder)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="26">
         <Properties>
           <string name="Name">StudioCharacterStandPlacement</string>
           <string name="Source"><![CDATA[-- Edit-mode surface placement. Does not change the imported rig's orientation,
@@ -4335,7 +5303,7 @@ return table.freeze(Placement)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="21">
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">StudioCharacterStandWidget</string>
           <string name="Source"><![CDATA[-- Dock widget contains presentation only. No asset imports or Workspace writes.
@@ -4408,7 +5376,7 @@ return table.freeze(Widget)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">StudioCharacterTestStand</string>
           <string name="Source"><![CDATA[-- Game1Bridge composition root for the Studio-only character assembly stand.
@@ -4615,7 +5583,230 @@ return table.freeze(TestStand)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="29">
+        <Properties>
+          <string name="Name">StudioCommonLowerTrial</string>
+          <string name="Source"><![CDATA[-- Player common Lower authoring and native cloud parity. No gameplay controllers.
+local Trial = {}
+local Provider = game:GetService("AnimationClipProvider")
+local RunService = game:GetService("RunService")
+local Compiler = require(script.Parent.NativeLayerCompiler)
+
+local function bump(report, key, a, b)
+    local d = a:ToObjectSpace(b)
+    local _, angle = d:ToAxisAngle()
+    report[key .. "Degrees"] = math.max(report[key .. "Degrees"] or 0, math.deg(math.abs(angle)))
+    report[key .. "Studs"] = math.max(report[key .. "Studs"] or 0, d.Position.Magnitude)
+end
+
+function Trial.Run(profile, sourceVisual, fetch, accept)
+    assert(RunService:IsStudio() and not RunService:IsRunning(), "Edit required")
+    assert(profile.kind == "character" and (profile.locomotionSlot == "run" or profile.locomotionSlot == "walk"), "unexpected common source")
+    local folder = Instance.new("Folder")
+    folder.Name = "__Game1NativeLayerValidation"
+    assert(not workspace:FindFirstChild(folder.Name), "Native layer test already running")
+    folder.Parent = workspace
+    local ok, result = xpcall(function()
+        local rig = sourceVisual(profile)
+        rig.Parent = folder
+        local bones, upper, lower = {}, {}, {}
+        for _, name in ipairs(profile.upper) do upper[name] = true end
+        for _, item in ipairs(rig:GetDescendants()) do
+            if item:IsA("Bone") then
+                assert(item.Name ~= profile.sourceCarrier and item.Name ~= profile.runCarrier, "active source carrier")
+                item.Transform = CFrame.identity
+                if profile.parents[item.Name] ~= nil then
+                    assert(not bones[item.Name], "duplicate bone " .. item.Name)
+                    bones[item.Name] = item
+                end
+            elseif item:IsA("BasePart") then
+                item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery = true, false, false, false
+                item.Transparency, item.CastShadow = 1, false
+            elseif item:IsA("LuaSourceContainer") or item:IsA("AnimationController") or item:IsA("Animator") or item:IsA("Constraint") or item:IsA("JointInstance") or item:IsA("Sound") then
+                item:Destroy()
+            elseif item:IsA("ParticleEmitter") or item:IsA("Trail") or item:IsA("Beam") or item:IsA("Light") then
+                item.Enabled = false
+            end
+        end
+        for name, expected in pairs(profile.parents) do
+            local bone = assert(bones[name], "missing bone " .. name)
+            local actual = if bone.Parent:IsA("Bone") then bone.Parent.Name else ""
+            assert(actual == expected, "bone hierarchy mismatch " .. name)
+            if not upper[name] then lower[name] = true end
+        end
+        rig:PivotTo(CFrame.identity)
+        local controller = Instance.new("AnimationController", rig)
+        local animator = Instance.new("Animator", controller)
+        local attack, run = fetch(profile.attack.assetId), fetch(profile.run.assetId)
+        attack.Parent, run.Parent = folder, folder
+        local clip, compiled = Compiler.UpperBody(run, profile.parents, lower, Enum.AnimationPriority.Action3, profile.runCarrier, false)
+        clip.Parent = folder
+        for name in pairs(lower) do assert(compiled.active[name], "missing active lower channel " .. name) end
+        local tracks = {}
+        local function load(name, sequence, priority, cloudId)
+            local animation = Instance.new("Animation", folder)
+            animation.AnimationId = if cloudId then "rbxassetid://" .. cloudId else Provider:RegisterAnimationClip(sequence)
+            local track = animator:LoadAnimation(animation)
+            tracks[name] = track
+            track.Priority, track.Looped = priority, true
+            track:Play(0, 1, 0)
+            local deadline = os.clock() + 8
+            while track.Length <= 0 and os.clock() < deadline do
+                animator:StepAnimations(1/240)
+                task.wait()
+            end
+            assert(track.Length > 0, "track not loaded " .. name)
+            track:Stop(0)
+        end
+        load("base", run, Enum.AnimationPriority.Movement)
+        load("attack", attack, Enum.AnimationPriority.Action2)
+        if profile.publishedLayerId then
+            local published = fetch(profile.publishedLayerId)
+            published.Parent = folder
+            local function markers(sequence)
+                local rows = {}
+                for _, frame in ipairs(sequence:GetKeyframes()) do
+                    for _, marker in ipairs(frame:GetMarkers()) do
+                        table.insert(rows, string.format("%.5f|%s|%s", frame.Time, marker.Name, marker.Value))
+                    end
+                end
+                table.sort(rows)
+                return table.concat(rows, "\n")
+            end
+            assert(markers(clip) == markers(published) and clip.Priority == published.Priority and clip.Loop == published.Loop, "published lower metadata differs")
+        end
+        load("lower", clip, Enum.AnimationPriority.Action3, profile.publishedLayerId)
+        assert(math.abs(tracks.base.Length - tracks.lower.Length) < 0.001, "lower duration changed")
+        local bridge = bones[profile.bridge]
+        local host = assert(bridge:FindFirstAncestorWhichIsA("BasePart"), "bridge host missing")
+        local function snapshot()
+            local pose, world = {}, {}
+            for name, bone in pairs(bones) do
+                pose[name], world[name] = bone.Transform, rig:GetPivot():ToObjectSpace(bone.TransformedWorldCFrame)
+            end
+            return pose, world, host.CFrame:ToObjectSpace(bridge.TransformedWorldCFrame).Rotation
+        end
+        local function sample(names, runPhase, attackPhase)
+            assert(not RunService:IsRunning(), "Play started")
+            for _, track in pairs(tracks) do track:Stop(0) end
+            animator:StepAnimations(1/240)
+            for _, bone in pairs(bones) do bone.Transform = CFrame.identity end
+            for _, name in ipairs(names) do
+                local track = tracks[name]
+                track:Play(0, 1, 0)
+                track.TimePosition = track.Length * (if name == "attack" then attackPhase else runPhase)
+            end
+            animator:StepAnimations(1/240)
+            animator:StepAnimations(1/240)
+            for _, name in ipairs(names) do assert(tracks[name].IsPlaying and tracks[name].WeightCurrent > 0.99, "inactive track " .. name) end
+            return snapshot()
+        end
+        local function correct(rotation)
+            local parent = bridge.Parent
+            local parentWorld = if parent:IsA("Bone") then parent.TransformedWorldCFrame else parent.CFrame
+            local world = bridge.TransformedWorldCFrame
+            local effectiveBase = parentWorld:ToObjectSpace(world) * bridge.Transform:Inverse()
+            bridge.Transform = effectiveBase:Inverse() * parentWorld:ToObjectSpace(CFrame.new(world.Position) * (host.CFrame * rotation).Rotation)
+        end
+        local report = {status = "LOWER_PILOT_FAIL", pairs = 0, attackId = profile.attack.assetId, runId = profile.run.assetId,
+            mask = {}, correction = "baked attack bridge curve", speedTests = {}, migrationApproved = false,
+            kind = profile.kind, identity = profile.identity, bindingId = profile.bindingId, candidateKey = profile.candidateKey,
+            locomotionSlot = profile.locomotionSlot, attackClipId = profile.attack.clipId, publishedLayerId = profile.publishedLayerId,
+            lowerDuration = tracks.lower.Length, attackDuration = tracks.attack.Length}
+        for name in pairs(lower) do table.insert(report.mask, name) end
+        table.sort(report.mask)
+        local curve, intervals
+        local function interpolate(phase)
+            local scaled = phase * intervals
+            local index = math.min(math.floor(scaled), intervals - 1)
+            return curve[index + 1]:Lerp(curve[index + 2], scaled - index).Rotation
+        end
+        local references, phases = {}, {}
+        for i = 0, 34 do
+            local phase = (i + 0.371) / 35
+            table.insert(phases, phase)
+            local _, _, rotation = sample({"attack"}, 0, phase)
+            references[phase] = rotation
+        end
+        for _, hz in ipairs({60, 120, 240, 480}) do
+            local n = math.ceil(tracks.attack.Length * hz)
+            if n > 1200 then break end
+            intervals, curve = n, {}
+            for i = 0, n do
+                local _, _, rotation = sample({"attack"}, 0, math.min(i / n, 0.999999))
+                curve[i + 1] = rotation
+            end
+            local errors = {}
+            for _, phase in ipairs(phases) do bump(errors, "curve", references[phase], interpolate(phase)) end
+            report.curveHz, report.curveSamples, report.curveDegrees = hz, #curve, errors.curveDegrees
+            if report.curveDegrees <= 0.1 then break end
+        end
+        assert(curve, "attack bridge curve exceeds sample budget")
+        report.curvePass = report.curveDegrees <= 0.1
+        for _, runPhase in ipairs({0.15, 0.45, 0.75}) do
+            for i = 0, 34 do
+                local attackPhase = (i + 0.371) / 35
+                local base = sample({"base"}, runPhase, attackPhase)
+                local full, _, rotation = sample({"attack"}, runPhase, attackPhase)
+                -- Reference = the existing player's full-weight upper composer:
+                -- base parent chain, source bridge/children, mapped world rotation.
+                for name, bone in pairs(bones) do bone.Transform = if upper[name] then full[name] else base[name] end
+                correct(rotation)
+                local ref, refWorld = snapshot()
+                local actual = sample({"attack", "lower"}, runPhase, attackPhase)
+                for name in pairs(bones) do
+                    if lower[name] then bump(report, "lower", base[name], actual[name])
+                    elseif name ~= profile.bridge then bump(report, "upper", full[name], actual[name]) end
+                end
+                correct(interpolate(attackPhase))
+                local corrected, correctedWorld = snapshot()
+                for name in pairs(bones) do
+                    bump(report, "local", ref[name], corrected[name])
+                    bump(report, "world", refWorld[name], correctedWorld[name])
+                end
+                report.pairs += 1
+            end
+        end
+        for _, rates in ipairs({{0.65, 1.4}, {1.4, 0.65}}) do
+            sample({"attack", "lower"}, 0.1, 0.1)
+            local a, l = tracks.attack, tracks.lower
+            a:AdjustSpeed(rates[1]); l:AdjustSpeed(rates[2])
+            local beforeA, beforeL = a.TimePosition, l.TimePosition
+            local dt = math.min(0.1, a.Length / 4, l.Length / 4)
+            animator:StepAnimations(dt)
+            local actualA, actualL = a.TimePosition - beforeA, l.TimePosition - beforeL
+            local expectedA, expectedL = dt * rates[1], dt * rates[2]
+            table.insert(report.speedTests, {attackSpeed = rates[1], lowerSpeed = rates[2], attackAdvance = actualA, lowerAdvance = actualL,
+                expectedAttackAdvance = expectedA, expectedLowerAdvance = expectedL,
+                pass = math.abs(actualA - expectedA) <= 0.005 and math.abs(actualL - expectedL) <= 0.005})
+        end
+        local pass = report.pairs == 105 and report.curvePass
+        for _, key in ipairs({"lower", "upper", "local", "world"}) do
+            pass = pass and report[key .. "Degrees"] <= 0.5 and report[key .. "Studs"] <= 0.005
+        end
+        for _, row in ipairs(report.speedTests) do pass = pass and row.pass end
+        report.status = if pass then "LOCAL_PASS" else "BLOCKED"
+        report.localChannelsPass = pass
+        if pass and accept then
+            local samples = {}
+            for i, value in ipairs(curve) do
+                local _, _, _, a, b, c, d, e, f, g, h, j = value:GetComponents()
+                samples[i] = {{a, b, c, d, e, f, g, h, j}}
+            end
+            accept(clip, report, {version = 1, phaseDomain = "normalized", rotation = "matrix3x3-row-major",
+                duration = tracks.attack.Length, intervals = intervals, hz = report.curveHz, roots = {profile.bridge}, samples = samples})
+        end
+        return report
+    end, debug.traceback)
+    folder:Destroy()
+    assert(ok, tostring(result))
+    return result
+end
+return table.freeze(Trial)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">StudioDebugPreferenceBridge</string>
           <string name="Source"><![CDATA[-- Studio-only persistence bridge for Test Loadout preferences.
@@ -4735,7 +5926,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">StudioDecoSyncCommands</string>
           <string name="Source"><![CDATA[-- M238: protocol 8 adds read-only per-row Studio selection and COL atlas exclusion.
@@ -4822,7 +6013,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">StudioHitboxAssetCapture</string>
           <string name="Source"><![CDATA[-- Offline capture of the exact Runtime MNPC assembly and the production
@@ -4914,7 +6105,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="26">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">StudioHitboxAssetCodec</string>
           <string name="Source"><![CDATA[-- Serialize and roundtrip through the actual runtime decoder.
@@ -4981,7 +6172,7 @@ return table.freeze(Codec)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">StudioHitboxAssetCommand</string>
           <string name="Source"><![CDATA[-- One-shot authenticated command through the existing Edit bridge.
@@ -5013,7 +6204,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="35">
         <Properties>
           <string name="Name">StudioHitboxAuthoring</string>
           <string name="Source"><![CDATA[-- Detached Studio Edit authoring only. Never registers combat targets.
@@ -5089,7 +6280,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="36">
         <Properties>
           <string name="Name">StudioHitboxDefinitionBuilder</string>
           <string name="Source"><![CDATA[-- Studio Edit geometry oracle, excluded from the game Rojo tree.
@@ -5291,7 +6482,7 @@ return table.freeze(Builder)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="37">
         <Properties>
           <string name="Name">StudioHitboxMeshGeometryCache</string>
           <string name="Source"><![CDATA[-- Source-mesh reader and per-MeshId in-flight cache. The EditableMesh exists only
@@ -5411,7 +6602,7 @@ return table.freeze(HitboxMeshGeometryCache)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="31">
+      <Item class="ModuleScript" referent="38">
         <Properties>
           <string name="Name">StudioHousePlacementCapture</string>
           <string name="Source"><![CDATA[-- Read-only plot pivot authoring. Model identity is only a measurement aid;
@@ -5518,7 +6709,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">StudioHousePlacementPreview</string>
           <string name="Source"><![CDATA[-- Explicitly authored house preview in Workspace.Plots/NN/Houses.
@@ -5955,7 +7146,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">StudioLocationCollisionAuthoring</string>
           <string name="Source"><![CDATA[-- M343B1: multi-selection Collision Capture. No authoring folders or pivot edits.
@@ -6371,7 +7562,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="34">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">StudioLocationCollisionParts</string>
           <string name="Source"><![CDATA[-- M343C: collision geometry from the saved Location Asset Blueprint.
@@ -6611,7 +7802,7 @@ return table.freeze(Collision)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="35">
+      <Item class="ModuleScript" referent="42">
         <Properties>
           <string name="Name">StudioLocationCollisionTransform</string>
           <string name="Source"><![CDATA[-- M350: reconstruct Collision Blueprint from the published visual MeshPart frame.
@@ -6810,7 +8001,7 @@ return table.freeze(Transform)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="43">
         <Properties>
           <string name="Name">StudioLocationInstanceCollisionPreview</string>
           <string name="Source"><![CDATA[-- Instance Manager: disposable collision inspection overlay, never a placed asset.
@@ -6962,7 +8153,7 @@ return table.freeze(Preview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="44">
         <Properties>
           <string name="Name">StudioLocationInstanceLegacyGeometry</string>
           <string name="Source"><![CDATA[-- M351: provenance-based placement frame and manual MeshPart.Size transfer.
@@ -7119,7 +8310,7 @@ return table.freeze(Legacy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="38">
+      <Item class="ModuleScript" referent="45">
         <Properties>
           <string name="Name">StudioLocationInstanceReplace</string>
           <string name="Source"><![CDATA[-- Studio-only, explicit Location Asset whole-Model replacement.
@@ -7889,7 +9080,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="46">
         <Properties>
           <string name="Name">StudioLocationMeshNames</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -7922,7 +9113,7 @@ return Naming
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="40">
+      <Item class="ModuleScript" referent="47">
         <Properties>
           <string name="Name">StudioLocationPainterIntegrity</string>
           <string name="Source"><![CDATA[-- Shared, read-only integrity contract for LandscapePainter-owned Location Assets.
@@ -8107,7 +9298,7 @@ return table.freeze(Integrity)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="41">
+      <Item class="ModuleScript" referent="48">
         <Properties>
           <string name="Name">StudioLocationPlacedGeometry</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -8293,7 +9484,7 @@ return table.freeze(Geometry)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="42">
+      <Item class="ModuleScript" referent="49">
         <Properties>
           <string name="Name">StudioLocationPlacementHistory</string>
           <string name="Source"><![CDATA[-- Per-placement, bounded authoring audit for Location repair and sync.
@@ -8334,7 +9525,7 @@ return table.freeze(History)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="43">
+      <Item class="ModuleScript" referent="50">
         <Properties>
           <string name="Name">StudioLocationPlacementOwner</string>
           <string name="Source"><![CDATA[-- M243: one placement-ownership rule for Location Find and scoped Sync.
@@ -8396,7 +9587,7 @@ return table.freeze(Owner)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="44">
+      <Item class="ModuleScript" referent="51">
         <Properties>
           <string name="Name">StudioLocationPublishedGeometry</string>
           <string name="Source"><![CDATA[-- Published-model provenance and shape policy for Location Assets.
@@ -8469,7 +9660,7 @@ return table.freeze(Published)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="45">
+      <Item class="ModuleScript" referent="52">
         <Properties>
           <string name="Name">StudioLocationPublishedRigNormalize</string>
           <string name="Source"><![CDATA[-- Location-only normalization of Roblox importer scaffolding on a FRESH,
@@ -8579,7 +9770,7 @@ return table.freeze(Normalize)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="46">
+      <Item class="ModuleScript" referent="53">
         <Properties>
           <string name="Name">StudioLocationRigCarrier</string>
           <string name="Source"><![CDATA[-- Canonical Location-only rig carrier policy. Imported FBX mesh; never synthetic.
@@ -8817,7 +10008,7 @@ return table.freeze(Carrier)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="47">
+      <Item class="ModuleScript" referent="54">
         <Properties>
           <string name="Name">StudioLocationVisualAppearance</string>
           <string name="Source"><![CDATA[-- Visual-only Location Asset appearance. Surface sound classification is separate.
@@ -8963,7 +10154,7 @@ return table.freeze(Visual)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="48">
+      <Item class="ModuleScript" referent="55">
         <Properties>
           <string name="Name">StudioLodPreviewBridge</string>
           <string name="Source"><![CDATA[-- Read-only local Host Agent -> replicated Studio Play configuration.
@@ -9033,7 +10224,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="49">
+      <Item class="ModuleScript" referent="56">
         <Properties>
           <string name="Name">StudioManagedRigSwap</string>
           <string name="Source"><![CDATA[-- Shared Studio mechanism for replacing AUTHORING-MANAGED child rigs while
@@ -9229,7 +10420,7 @@ return table.freeze(RigSwap)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="50">
+      <Item class="ModuleScript" referent="57">
         <Properties>
           <string name="Name">StudioMarkerVisibility</string>
           <string name="Source"><![CDATA[-- Studio-only presentation toggle. No movement of markers, no metadata edits.
@@ -9405,7 +10596,7 @@ return table.freeze(Visibility)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="51">
+      <Item class="ModuleScript" referent="58">
         <Properties>
           <string name="Name">StudioMeshPhysicsCore</string>
           <string name="Source"><![CDATA[-- Shared visual MeshPart physics writer; special COL meshes are retired.
@@ -9617,7 +10808,7 @@ return table.freeze(Core)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="52">
+      <Item class="ModuleScript" referent="59">
         <Properties>
           <string name="Name">StudioMnpcAlignmentCommand</string>
           <string name="Source"><![CDATA[-- Existing Edit bridge, separate result type and identity from assembly capture.
@@ -9649,7 +10840,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="53">
+      <Item class="ModuleScript" referent="60">
         <Properties>
           <string name="Name">StudioMnpcAssemblyCapture</string>
           <string name="Source"><![CDATA[-- Authoring-only capture of a disposable clone of the synchronized FULL asset.
@@ -9678,6 +10869,8 @@ local function templateAt(path, modelId)
         "MNPC template publication differs; Sync Model + Atlas first: " .. path)
     return node
 end
+
+Capture.TemplateAt = templateAt
 
 local function id(value)
     if value == "" then return "" end
@@ -9841,7 +11034,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="54">
+      <Item class="ModuleScript" referent="61">
         <Properties>
           <string name="Name">StudioMnpcCaptureCommand</string>
           <string name="Source"><![CDATA[-- Edit-mode one-shot command. No polling loop; uses the existing Bridge.
@@ -9875,7 +11068,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="55">
+      <Item class="ModuleScript" referent="62">
         <Properties>
           <string name="Name">StudioMnpcGeometryCapture</string>
           <string name="Source"><![CDATA[-- Edit-only read of actual published mesh topology/skin weights. No runtime dependency.
@@ -9987,7 +11180,7 @@ return table.freeze(Geometry)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="56">
+      <Item class="ModuleScript" referent="63">
         <Properties>
           <string name="Name">StudioMnpcIdlePose</string>
           <string name="Source"><![CDATA[-- Offline, one complete authored keyframe. No Animator, guessing rest pose,
@@ -10086,7 +11279,7 @@ return table.freeze(IdlePose)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="57">
+      <Item class="ModuleScript" referent="64">
         <Properties>
           <string name="Name">StudioMnpcImportAlignment</string>
           <string name="Source"><![CDATA[-- Detached published Model inspection. Never parent to Workspace or retain a clone.
@@ -10143,7 +11336,7 @@ return table.freeze(Alignment)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="58">
+      <Item class="ModuleScript" referent="65">
         <Properties>
           <string name="Name">StudioModelLoadCommands</string>
           <string name="Source"><![CDATA[-- Studio model-sync command: validates and imports Character, Monster/NPC and Weapon models.
@@ -10720,7 +11913,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="59">
+      <Item class="ModuleScript" referent="66">
         <Properties>
           <string name="Name">StudioMonsterSpawnAuthoring</string>
           <string name="Source"><![CDATA[-- Studio owns the draft and map gesture. The host owns saved records and projection.
@@ -10982,7 +12175,381 @@ return table.freeze(Authoring)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="60">
+      <Item class="ModuleScript" referent="67">
+        <Properties>
+          <string name="Name">StudioNativeLayerValidation</string>
+          <string name="Source"><![CDATA[-- One explicit Edit-mode action. Plugin-only clip retrieval must never run in gameplay.
+local Validation = {}
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local AssetService = game:GetService("AssetService")
+local provider = game:GetService("AnimationClipProvider")
+local Preview = require(script.Parent.StudioTimelinePreview)
+local Stand = require(script.Parent.StudioCharacterStandBuilder)
+local Capture = require(script.Parent.StudioMnpcAssemblyCapture)
+local Trial = require(script.Parent.NativeLayerTrial)
+local ClipCache = require(script.Parent.NativeLayerClipCache)
+local Draft = require(script.Parent.NativeLayerPublicationDraft)
+local CommonLower = require(script.Parent.StudioCommonLowerTrial)
+local PREFIX = "[M690][native-layer] "
+
+-- Async cloud APIs may yield indefinitely. Do not allow a late result to
+-- escape into the test or into Workspace after a timeout.
+local function bounded(label, seconds, work)
+    local finished, expired, success, result = false, false, false, nil
+    task.spawn(function()
+        local ok, value = pcall(work)
+        if expired then
+            if ok and typeof(value) == "Instance" then value:Destroy() end
+            return
+        end
+        success, result, finished = ok, value, true
+    end)
+    local deadline = os.clock() + seconds
+    while not finished and os.clock() < deadline and not RunService:IsRunning() do task.wait(0.05) end
+    if not finished then
+        expired = true
+        error(label .. " timed out or Play started", 2)
+    end
+    assert(success, tostring(result))
+    return result
+end
+
+local function child(parent, name)
+    return assert(parent:FindFirstChild(name), "Missing " .. name .. "; sync Rojo")
+end
+
+local function containsClip(node, clip, seen)
+    if type(node) ~= "table" or seen[node] then return false end
+    seen[node] = true
+    if node.clipId == clip.clipId and tostring(node.assetId) == clip.assetId then return true end
+    for _, value in pairs(node) do
+        if containsClip(value, clip, seen) then return true end
+    end
+    return false
+end
+
+local function sourceVisual(profile)
+    local shared = child(game:GetService("ReplicatedStorage"), "Game1Shared")
+    local domainName = profile.kind
+    assert(domainName == "character" or domainName == "monster" or domainName == "npc", "invalid profile domain")
+    local prefix = if domainName == "character" then "Character" elseif domainName == "npc" then "Npc" else "Monster"
+    local domain = child(shared, domainName)
+    -- Generated registry modules contain data only. Require a disposable clone
+    -- so a later Rojo revision is not hidden by ModuleScript's require cache.
+    local module = child(domain, prefix .. "AnimationRegistry"):Clone()
+    local loaded, registryData = pcall(require, module)
+    module:Destroy()
+    assert(loaded, tostring(registryData))
+    local animationProfile = registryData.profiles[profile.identity]
+    assert(animationProfile and animationProfile.skeletonSignature == profile.skeletonSignature,
+        "Animation registry skeleton differs; sync and reinstall plugin")
+    for _, clip in ipairs({profile.attack, profile.run}) do
+        assert(containsClip(animationProfile, clip, {})
+            or (domainName == "character" and containsClip(registryData.shared and registryData.shared[animationProfile.family], clip, {})),
+            "Animation registry clip differs: " .. clip.clipId .. "; sync current registries")
+    end
+    if domainName == "character" then
+        for _, row in ipairs(Stand.Profiles()) do
+            if row.id == profile.identity then
+                assert(row.row.skeleton.signature == profile.skeletonSignature, "Character skeleton differs")
+                if profile.visual then
+                    local id = if row.row.assembly and row.row.assembly.rig then row.row.assembly.rig.asset_id else row.row.model.assetId
+                    assert(tostring(id) == profile.visual.rigAssetId, "Character visual differs; sync Studio registry")
+                end
+                return Stand.Build(AssetService, row)
+            end
+        end
+        error("Character assembly is not ready: " .. profile.identity)
+    end
+    local registry = require(child(domain, prefix .. "Registry"))
+    local definitions = if domainName == "npc" then registry.npcs else registry.monsters
+    local definition = definitions[profile.identity]
+    assert(definition and definition.status == "PUBLISHED" and definition.skeletonSignature == profile.skeletonSignature,
+        "Actor registry skeleton differs")
+    if profile.visual then
+        assert(tostring(definition.modelAssetId) == profile.visual.modelAssetId
+            and definition.serverStoragePath == profile.visual.serverStoragePath, "Actor visual differs; sync Studio registry")
+    end
+    local template = Capture.TemplateAt(definition.serverStoragePath, tostring(definition.modelAssetId))
+    local rig = assert(template:Clone(), "Cannot clone FULL template")
+    local ok, reason = pcall(function()
+        local visual = child(rig, "ImportedRig")
+        local server = child(game:GetService("ServerScriptService"), "Game1Server")
+        if domainName == "monster" then
+            require(child(child(server, "monster"), "MonsterRigBuilder")).EnsureRuntimeAnimationRoot(visual)
+        else
+            local npc = child(server, "npc")
+            local equipment = require(child(npc, "NpcEquipmentService")).Resolve(profile.identity)
+            local tracks = require(child(npc, "NpcAnimationTracks"))
+            for _, item in ipairs({{slot = "attack", clip = profile.attack}, {slot = profile.locomotionSlot, clip = profile.run}}) do
+                assert(containsClip(tracks.PublishedRows(animationProfile, item.slot, equipment.weaponSet), item.clip, {}),
+                    "NPC clip not selected by runtime equipment: " .. item.clip.clipId)
+            end
+            assert(require(child(npc, "NpcAnimationRigBinding")).Align(visual, profile.identity, animationProfile, equipment.weaponSet),
+                "NPC runtime animation binding failed")
+        end
+    end)
+    if not ok then rig:Destroy(); error(reason, 0) end
+    return rig
+end
+
+-- Fingerprint authored sparse content, not RBXM instance GUIDs. The same
+-- content can reuse its ID on this exact target rig; cloud parity is still
+-- required for every new consumer/source revision.
+local function semanticSequence(sequence)
+    local function children(node)
+        local rows = {}
+        for _, item in ipairs(node:GetChildren()) do
+            local row
+            if item:IsA("Pose") then
+                row = {"Pose", item.Name, item.Weight, {item.CFrame:GetComponents()},
+                    item.EasingStyle.Name, item.EasingDirection.Name, children(item)}
+            elseif item:IsA("KeyframeMarker") then
+                row = {"Marker", item.Name, item.Value}
+            else
+                error("unexpected sparse sequence child: " .. item.ClassName)
+            end
+            table.insert(rows, {value = row, key = HttpService:JSONEncode(row)})
+        end
+        table.sort(rows, function(a, b) return a.key < b.key end)
+        local result = {}
+        for _, row in ipairs(rows) do table.insert(result, row.value) end
+        return result
+    end
+    local frames = {}
+    for _, frame in ipairs(sequence:GetKeyframes()) do
+        local row = {frame.Time, frame.Name, children(frame)}
+        table.insert(frames, {value = row, key = HttpService:JSONEncode(row)})
+    end
+    table.sort(frames, function(a, b) return a.key < b.key end)
+    local rows = {}
+    for _, frame in ipairs(frames) do table.insert(rows, frame.value) end
+    return HttpService:JSONEncode({sequence.Priority.Name, sequence.Loop, rows})
+end
+
+local function oneArtifact(draft)
+    assert(draft.layerCount == 1 and draft.repairCount == 0, "expected one verified layer, not a source repair")
+    local entry = select(2, next(draft.entries))
+    local container = child(entry.entry, "Curve")
+    local chunks = {}
+    for i = 1, container:GetAttribute("Chunks") do
+        chunks[i] = child(container, string.format("%04d", i)).Value
+    end
+    return entry.meta, HttpService:JSONDecode(table.concat(chunks)),
+        assert(entry.entry:FindFirstChildWhichIsA("KeyframeSequence"), "validated sequence missing")
+end
+
+local function policy()
+    local client = child(game:GetService("StarterPlayer").StarterPlayerScripts, "Game1Client")
+    local actor = child(client, "actor")
+    return {Skeleton = require(child(actor, "ActorSkeletonMap")), LowerBody = require(child(actor, "ActorLowerBodyPose"))}
+end
+
+local function runSelected(selected, cache, callback)
+    return Trial.Run(selected, function(profile)
+        return bounded("build " .. profile.identity, 45, function() return sourceVisual(profile) end)
+    end, function(assetId)
+        return cache:Copy(assetId)
+    end, function(identity, stage)
+        print(PREFIX .. identity .. " · " .. stage)
+    end, policy(), callback)
+end
+
+local function newCache()
+    return ClipCache.new(function(assetId)
+        return bounded("fetch " .. assetId, 20, function() return Preview.LoadSequence(provider, assert(tonumber(assetId))) end)
+    end)
+end
+
+local function casePass(row)
+    return row.status == "LOCAL_PASS" and (if row.kind == "character" then row.bridgeCorrectionPass == true
+        else row.actorParity ~= nil and row.actorParity.pass == true)
+end
+
+function Validation.Install(plugin, toolbar, agentBaseUrl, agentToken)
+    local running, unloaded = false, false
+    local currentLease
+    local versions = {}
+    local function request(action, payload)
+        local response = HttpService:RequestAsync({Url = agentBaseUrl .. "/api/animations/native-layers/" .. action,
+            Method = if payload then "POST" else "GET",
+            Headers = {["X-Control-Token"] = agentToken, ["Content-Type"] = "application/json"},
+            Body = if payload then HttpService:JSONEncode(payload) else nil})
+        assert(response.Success, "agent HTTP " .. tostring(response.StatusCode) .. " " .. response.Body)
+        return HttpService:JSONDecode(response.Body)
+    end
+    local function assertEdit()
+        assert(not unloaded and not RunService:IsRunning(), "Edit worker interrupted")
+    end
+    local function sourceVersions(selected)
+        for _, profile in ipairs(selected) do
+            for _, source in ipairs({profile.attack, profile.run}) do
+                local revision = source.sha256 .. ":" .. tostring(source.revision)
+                local previous = versions[source.assetId]
+                -- In-place Roblox replacement can leave provider/Animator
+                -- caches stale in this Studio process. Fail closed once.
+                assert(not previous or previous == revision,
+                    "Asset " .. source.assetId .. " was replaced in-place; reopen Studio, then Retry blocked")
+                versions[source.assetId] = revision
+            end
+        end
+    end
+    local function validateGroup(selected, cache, draft)
+        assertEdit()
+        local reports = runSelected(selected, cache, function(profile, report, artifact)
+            if artifact.role ~= "source_repair" then draft:Add(profile, report, artifact) end
+        end)
+        assert(#reports == #selected, "incomplete layer validation")
+        for _, row in ipairs(reports) do
+            if not casePass(row) then
+                error(row.identity .. " / " .. row.attackClipId .. " / " .. row.locomotionSlot .. ": "
+                    .. tostring(row.error or row.stage or "native parity failed"), 0)
+            end
+        end
+        return reports
+    end
+    local function validateCommon(job, selected, cache, draft)
+        local reports, curves, meta, sequence, fingerprint = {}, {}, nil, nil, nil
+        for _, profile in ipairs(selected) do
+            assertEdit()
+            print(PREFIX .. profile.identity .. " / " .. profile.attack.clipId .. " / common " .. profile.locomotionSlot)
+            local report = CommonLower.Run(profile, function(row)
+                return bounded("build " .. row.identity, 45, function() return sourceVisual(row) end)
+            end, function(id) return cache:Copy(id) end, function(clip, row, curve)
+                local semantic = semanticSequence(clip)
+                if sequence then
+                    assert(semantic == fingerprint, "common lower content differs by consumer")
+                    assert(math.abs(meta.duration - row.lowerDuration) < 0.001, "common lower duration differs")
+                else
+                    sequence = clip:Clone()
+                    sequence.Parent = draft.root
+                    fingerprint = semantic
+                    meta = {identity = job.identity, kind = job.kind, role = job.role, skeletonSignature = job.skeletonSignature,
+                        sourceClipId = job.source.clipId, sourceAssetId = job.source.assetId, sourceSha256 = job.source.sha256,
+                        sourceRevision = job.source.revision, mask = row.mask, roots = {profile.bridge}, duration = row.lowerDuration, consumers = {}}
+                end
+                assert(not curves[profile.bindingId], "duplicate attack binding")
+                curves[profile.bindingId] = curve
+                table.insert(meta.consumers, {bindingId = profile.bindingId, attack = profile.attack, locomotion = profile.run,
+                    slot = profile.locomotionSlot, candidateKey = profile.candidateKey})
+            end)
+            assert(report.localChannelsPass, "common lower parity failed: " .. profile.attack.clipId .. " " .. HttpService:JSONEncode(report))
+            table.insert(reports, report)
+        end
+        assert(sequence and #reports == #selected, "incomplete common layer")
+        return reports, meta, {version = 2, curves = curves}, sequence
+    end
+    local function prepareGroup(job, selected, cache, draft)
+        if job.role == "player_lower" then return validateCommon(job, selected, cache, draft) end
+        local reports = validateGroup(selected, cache, draft)
+        local meta, curve, sequence = oneArtifact(draft)
+        return reports, meta, curve, sequence
+    end
+    local function work(claim)
+        local job = claim.job
+        local token = {jobId = job.jobId, lease = claim.lease}
+        currentLease = token
+        running = true
+        local cache = newCache()
+        local draft = Draft.new(function(value) return HttpService:JSONEncode(value) end)
+        local cloudDraft
+        print(PREFIX .. "START " .. job.identity .. " / " .. job.name)
+        local ok, result = xpcall(function()
+            assertEdit()
+            sourceVersions(job.profiles)
+            local reports, meta, curve, sequence = prepareGroup(job, job.profiles, cache, draft)
+            local clip = sequence:Clone()
+            clip.Name = job.name
+            local serialized, data = pcall(function()
+                return game:GetService("SerializationService"):SerializeInstancesAsync({clip})
+            end)
+            clip:Destroy()
+            assert(serialized, tostring(data))
+            assert(typeof(data) == "buffer" and buffer.len(data) <= 3 * 1024 * 1024, "invalid serialized layer")
+            local payload = table.clone(token)
+            payload.meta, payload.curve, payload.reports = meta, curve, reports
+            payload.semantic = semanticSequence(sequence)
+            payload.rbxm = buffer.tostring(game:GetService("EncodingService"):Base64Encode(data))
+            assertEdit()
+            print(PREFIX .. "PUBLISH " .. job.name)
+            local publication = request("publish", payload)
+            -- Poll only the same durable operation, never blindly create again.
+            for _ = 1, 2 do
+                if publication.status ~= "OPERATION_PENDING" then break end
+                assertEdit()
+                task.wait(1)
+                publication = request("publish", payload)
+            end
+            if publication.status == "OPERATION_PENDING" then return publication end
+            assert(publication.status == "PUBLISHED_PENDING_VALIDATION" and type(publication.assetId) == "string"
+                and string.match(publication.assetId, "^%d+$"), "layer asset id unavailable")
+            assertEdit()
+            local selected = {}
+            for _, profile in ipairs(job.profiles) do
+                local row = table.clone(profile)
+                row.publishedLayerId = publication.assetId
+                table.insert(selected, row)
+            end
+            cloudDraft = Draft.new(function(value) return HttpService:JSONEncode(value) end)
+            local cloudReports, cloudMeta, cloudCurve = prepareGroup(job, selected, cache, cloudDraft)
+            assertEdit()
+            local verified = table.clone(token)
+            verified.assetId, verified.meta, verified.curve, verified.reports = publication.assetId, cloudMeta, cloudCurve, cloudReports
+            local response = request("verify", verified)
+            return response
+        end, debug.traceback)
+        cache:Destroy()
+        draft:Destroy()
+        if cloudDraft then cloudDraft:Destroy() end
+        local release = table.clone(token)
+        if not ok and not unloaded and not RunService:IsRunning() then release.error = tostring(result) end
+        pcall(request, "release", release)
+        currentLease = nil
+        running = false
+        if ok then
+            print(PREFIX .. "RESULT " .. HttpService:JSONEncode(result))
+            return result.status == "PUBLISHED_PARITY_PASS"
+        end
+        warn(PREFIX .. "BLOCKED " .. job.name .. " · " .. tostring(result))
+        return false
+    end
+    -- The existing Animations page owns enable/pause. No toolbar publication
+    -- pilot, no manual export, no reinstall after changing an animation.
+    task.spawn(function()
+        local lastError
+        while not unloaded do
+            local delay = 10
+            if not running and not RunService:IsRunning() then
+                running = true
+                local ok, claim = pcall(request, "claim", {})
+                running = false
+                if ok then
+                    lastError = nil
+                    if claim.job then
+                        if work(claim) then delay = 0.5 end
+                    end
+                elseif tostring(claim) ~= lastError then
+                    lastError = tostring(claim)
+                    warn(PREFIX .. "worker: " .. lastError)
+                end
+            end
+            task.wait(delay)
+        end
+    end)
+    plugin.Unloading:Connect(function()
+        unloaded = true
+        local folder = workspace:FindFirstChild("__Game1NativeLayerValidation")
+        if running and folder then folder:Destroy() end
+        if currentLease then pcall(request, "release", currentLease) end
+    end)
+end
+
+return table.freeze(Validation)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="68">
         <Properties>
           <string name="Name">StudioOptionsDraftBridge</string>
           <string name="Source"><![CDATA[--!strict
@@ -11054,7 +12621,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="61">
+      <Item class="ModuleScript" referent="69">
         <Properties>
           <string name="Name">StudioPlaceRegistryCommands</string>
           <string name="Source"><![CDATA[-- M240: separate Studio Bridge controller, NOT an extension of DecoManager.
@@ -11198,7 +12765,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="62">
+      <Item class="ModuleScript" referent="70">
         <Properties>
           <string name="Name">StudioPlaceRegistryExternalOwners</string>
           <string name="Source"><![CDATA[-- Explicit ownership for published-mesh matches that do NOT belong to DecoManager.
@@ -11245,7 +12812,7 @@ return table.freeze(ExternalOwners)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="63">
+      <Item class="ModuleScript" referent="71">
         <Properties>
           <string name="Name">StudioPlaceRegistryInventory</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -12016,7 +13583,7 @@ return Inventory
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="64">
+      <Item class="ModuleScript" referent="72">
         <Properties>
           <string name="Name">StudioPlaceRegistryRepair</string>
           <string name="Source"><![CDATA[-- Metadata-only Repair for canonical Location FBX placements.
@@ -12181,7 +13748,7 @@ return Repair
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="65">
+      <Item class="ModuleScript" referent="73">
         <Properties>
           <string name="Name">StudioPlaceRegistrySync</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -12605,7 +14172,7 @@ return Sync
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="66">
+      <Item class="ModuleScript" referent="74">
         <Properties>
           <string name="Name">StudioPlaceRegistryTransform</string>
           <string name="Source"><![CDATA[-- Explicit per-placement transform adoption. The edited MeshPart is the source
@@ -12722,7 +14289,7 @@ return table.freeze(Adopt)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="67">
+      <Item class="ModuleScript" referent="75">
         <Properties>
           <string name="Name">StudioPlacedRigBoneEffects</string>
           <string name="Source"><![CDATA[-- Placement-owned visual decorations attached to authored Bones. Accept either
@@ -12862,7 +14429,7 @@ return table.freeze(BoneEffects)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="68">
+      <Item class="ModuleScript" referent="76">
         <Properties>
           <string name="Name">StudioPlotsCatalog</string>
           <string name="Source"><![CDATA[-- Read-only discovery contract for authored Workspace.Plots/01..50.
@@ -12922,7 +14489,7 @@ return table.freeze(Catalog)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="69">
+      <Item class="ModuleScript" referent="77">
         <Properties>
           <string name="Name">StudioPlotsPartPolicy</string>
           <string name="Source"><![CDATA[-- Reversible, Studio-only properties for Plots visibility and playtest preview.
@@ -13007,7 +14574,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="70">
+      <Item class="ModuleScript" referent="78">
         <Properties>
           <string name="Name">StudioPlotsSelectionFilter</string>
           <string name="Source"><![CDATA[-- Studio viewport hit-test filter for hidden Plots authoring geometry.
@@ -13097,7 +14664,7 @@ return table.freeze(Filter)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="71">
+      <Item class="ModuleScript" referent="79">
         <Properties>
           <string name="Name">StudioPlotsVisibility</string>
           <string name="Source"><![CDATA[-- Studio-only Plots preview: hidden -> volumes -> volumes + numbers -> hidden.
@@ -13391,7 +14958,7 @@ return table.freeze(PlotsVisibility)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="72">
+      <Item class="ModuleScript" referent="80">
         <Properties>
           <string name="Name">StudioPublishedMeshHistory</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -13889,7 +15456,7 @@ return table.freeze(Inventory)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="73">
+      <Item class="ModuleScript" referent="81">
         <Properties>
           <string name="Name">StudioRealEstateAppearance</string>
           <string name="Source"><![CDATA[-- Per-MeshPart visual authoring. No atlas and no SurfaceAppearance by default.
@@ -13912,7 +15479,7 @@ return table.freeze(Appearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="74">
+      <Item class="ModuleScript" referent="82">
         <Properties>
           <string name="Name">StudioRealEstateCollisionPolicy</string>
           <string name="Source"><![CDATA[-- M342: Real Estate visual-mesh authoring. Collision Blueprint Parts are separate.
@@ -13946,7 +15513,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="75">
+      <Item class="ModuleScript" referent="83">
         <Properties>
           <string name="Name">StudioRealEstateHouseFrame</string>
           <string name="Source"><![CDATA[-- Authored house pivot is always the original Model pivot, never a visual
@@ -13971,7 +15538,7 @@ return table.freeze(HouseFrame)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="76">
+      <Item class="ModuleScript" referent="84">
         <Properties>
           <string name="Name">StudioRealEstateModel</string>
           <string name="Source"><![CDATA[-- Studio assembly for any number of independent Real Estate MeshPart rigs.
@@ -14371,7 +15938,7 @@ return table.freeze(StudioRealEstateModel)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="77">
+      <Item class="ModuleScript" referent="85">
         <Properties>
           <string name="Name">StudioRealEstatePartPlacement</string>
           <string name="Source"><![CDATA[-- Restore source-FBX mesh centres after independent Model Asset import.
@@ -14570,7 +16137,7 @@ return table.freeze(Placement)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="78">
+      <Item class="ModuleScript" referent="86">
         <Properties>
           <string name="Name">StudioRealEstatePartSync</string>
           <string name="Source"><![CDATA[-- Atomic, single-rig refresh of a managed Real Estate template.
@@ -14827,7 +16394,7 @@ return table.freeze(PartSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="79">
+      <Item class="ModuleScript" referent="87">
         <Properties>
           <string name="Name">StudioRealEstatePlacedPhysicsGuard</string>
           <string name="Source"><![CDATA[-- M342: remove retired COL geometry from pasted/placed managed Real Estates.
@@ -14889,7 +16456,7 @@ return table.freeze(Guard)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="80">
+      <Item class="ModuleScript" referent="88">
         <Properties>
           <string name="Name">StudioRealEstatePlacedTargets</string>
           <string name="Source"><![CDATA[-- One authoritative definition of a placed Real Estate instance.
@@ -14934,7 +16501,7 @@ return table.freeze(Targets)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="81">
+      <Item class="ModuleScript" referent="89">
         <Properties>
           <string name="Name">StudioRealEstatePlacedVisualSync</string>
           <string name="Source"><![CDATA[-- Full Real Estate sync for a NEW publication of the same stable house type.
@@ -15080,7 +16647,7 @@ return table.freeze(VisualSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="82">
+      <Item class="ModuleScript" referent="90">
         <Properties>
           <string name="Name">StudioRealEstateRigValidation</string>
           <string name="Source"><![CDATA[-- Validate an already-published Real Estate Model Asset as actually loaded by Roblox.
@@ -15239,7 +16806,7 @@ return table.freeze(Validation)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="83">
+      <Item class="ModuleScript" referent="91">
         <Properties>
           <string name="Name">StudioRescueRoutes</string>
           <string name="Source"><![CDATA[-- Edit-mode authoring. Selection belongs to this dock, never to Explorer.
@@ -15532,7 +17099,7 @@ return Routes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="84">
+      <Item class="ModuleScript" referent="92">
         <Properties>
           <string name="Name">StudioRetiredColMeshCleanup</string>
           <string name="Source"><![CDATA[-- M342: remove retired dedicated COL meshes from managed templates and placements.
@@ -15669,7 +17236,7 @@ return table.freeze(Cleanup)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="85">
+      <Item class="ModuleScript" referent="93">
         <Properties>
           <string name="Name">StudioSkinnedMeshConnection</string>
           <string name="Source"><![CDATA[--!strict
@@ -15739,7 +17306,7 @@ return table.freeze(Connection)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="86">
+      <Item class="ModuleScript" referent="94">
         <Properties>
           <string name="Name">StudioSocketVolumeAuthoring</string>
           <string name="Source"><![CDATA[-- Native Edit Mode Parts only; persistence through the authenticated agent.
@@ -16157,7 +17724,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="87">
+      <Item class="ModuleScript" referent="95">
         <Properties>
           <string name="Name">StudioTextureAppearance</string>
           <string name="Source"><![CDATA[-- Shared Studio-side material binding for all authored MeshParts.
@@ -16420,7 +17987,7 @@ return table.freeze(StudioTextureAppearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="88">
+      <Item class="ModuleScript" referent="96">
         <Properties>
           <string name="Name">StudioTimelineEditorCommands</string>
           <string name="Source"><![CDATA[-- Timeline authoring session: validates requests, binds UI events and reports results.
@@ -16733,7 +18300,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="89">
+      <Item class="ModuleScript" referent="97">
         <Properties>
           <string name="Name">StudioTimelinePoseSampler</string>
           <string name="Source"><![CDATA[-- Offline pose extraction and interpolation for a preview rig. No UI or HTTP dependencies.
@@ -16912,7 +18479,7 @@ return table.freeze(StudioTimelinePoseSampler)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="90">
+      <Item class="ModuleScript" referent="98">
         <Properties>
           <string name="Name">StudioTimelinePreview</string>
           <string name="Source"><![CDATA[-- Owns the isolated ViewportFrame rig, camera interaction and animation-asset retrieval.
@@ -16971,7 +18538,6 @@ local function loadTimelineSequence(AnimationClipProvider, animationAssetId: num
         if ok and clip ~= nil then
             if not clip:IsA("KeyframeSequence") then
                 local clipClass = clip.ClassName
-                clip:Destroy()
                 -- CurveAnimations need a curve sampler; they are not empty
                 -- KeyframeSequences and must not be silently misdiagnosed.
                 error(("animation %d is %s, not KeyframeSequence; the timeline pose preview does not yet support this clip format")
@@ -16979,11 +18545,12 @@ local function loadTimelineSequence(AnimationClipProvider, animationAssetId: num
             end
             local duration, frameCount, poseCount = timelineSequenceDetails(clip)
             if duration > 0.000001 and poseCount > 0 then
-                return clip
+                -- Provider instances may be reused by subsequent requests.
+                -- Consumers own only a detached clone, never the provider object.
+                return assert(clip:Clone(), "published animation cannot be cloned")
             end
             lastDiagnostic = ("keyframes=%d, poses=%d, last keyframe=%.6fs, loaded length=%.6fs")
                 :format(frameCount, poseCount, duration, clip.Length)
-            clip:Destroy()
         else
             lastDiagnostic = "request failed: " .. tostring(clip)
         end
@@ -17216,7 +18783,7 @@ return table.freeze(StudioTimelinePreview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="91">
+      <Item class="ModuleScript" referent="99">
         <Properties>
           <string name="Name">StudioTimelineTransport</string>
           <string name="Source"><![CDATA[-- HTTP boundary for the Timeline editor. No UI, animation or Studio model access.
@@ -17274,7 +18841,7 @@ return table.freeze(StudioTimelineTransport)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="92">
+      <Item class="ModuleScript" referent="100">
         <Properties>
           <string name="Name">StudioTimelineWidget</string>
           <string name="Source"><![CDATA[-- Timeline editor view. Builds the dock widget and exposes only its controls.

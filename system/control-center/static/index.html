@@ -248,6 +248,16 @@
   <button id="animation-publish-all" class="primary" type="button">Publish All · Male / Female / Common</button>
   <small>Только зарегистрированные LOCAL_ONLY. CHANGED и опубликованные ID не перепубликуются.</small>
 </div>
+<details id="native-layer-panel" class="animation-publish-queue">
+  <summary><b>Native Layers</b> <span id="native-layer-summary" class="muted">· loading</span></summary>
+  <div class="animation-publish-queue-actions">
+    <button id="native-layer-enable" type="button" disabled>Enable automatic layers</button>
+    <button id="native-layer-retry" type="button" disabled>Retry blocked</button>
+    <span id="native-layer-worker" class="muted"></span>
+  </div>
+  <p id="native-layer-message" role="status" aria-live="polite"></p>
+  <ol id="native-layer-items" class="animation-publish-queue-items"></ol>
+</details>
 <div id="animation-publish-queue" class="animation-publish-queue" hidden aria-label="Очередь публикации анимаций">
   <div class="animation-publish-queue-head">
     <strong id="animation-publish-queue-title">Очередь публикации</strong>
@@ -1313,6 +1323,7 @@
 <script src="character-animation-ui.js?v=474"></script>
 <script src="animation-publish-queue-core.js?v=474"></script>
 <script src="animation-publish-queue.js?v=474"></script>
+<script src="native-animation-layers.js?v=688"></script>
 <script src="character-workflow.js?v=2"></script>
 <script src="character-publications.js?v=2"></script>
 <script src="character-component-summary.js?v=1"></script>

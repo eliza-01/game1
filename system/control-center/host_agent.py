@@ -66,6 +66,7 @@ from services.sqlite_asset_audit_importer import SqliteAssetAuditImporter
 from services.studio_asset_sync import StudioAssetSyncService
 from services.npc_atlas_sources import NpcAtlasSources
 from services.animation_export import write_animation_export
+from services.native_layer_catalog import NativeLayerCatalog, catalog_profiles
 from services.native_pickers import (
     choose_animation_folder, choose_character_animation_file, choose_character_fbx, choose_character_atlas, choose_location_asset_fbx,
     choose_location_asset_texture, choose_monster_fbx, choose_monster_textures,
@@ -199,6 +200,15 @@ def publication_credentials(description: str = ""):
     }
 
 
+native_layers = NativeLayerCatalog(ROOT)
+try:
+    native_layers.export_actor_runtime(publication_config())
+except Exception as exc:
+    # Never leave a previously generated active registry after failed startup validation.
+    from services.native_layer_runtime import write_actor_runtime
+    write_actor_runtime(ROOT, {})
+    print(f"[native layers] Runtime export disabled: {exc}")
+
 # Application composition root for read-only HTTP adapters. Built once, not per request.
 READ_SOURCES = MappingProxyType({
     "characters": store, "animations": animations, "character_components": character_components, "armor": armor, "character_assemblies": character_assemblies, "character_publications": character_publications,
@@ -213,6 +223,8 @@ READ_SOURCES = MappingProxyType({
     "monster_spawns": monster_spawns, "animation_speed_scaling": animation_speed_scaling,
     "options": options_store, "timelines": timelines, "locations": locations,
     "publication_config": publication_config,
+    "native_layers": native_layers,
+    "native_layer_profiles": lambda: catalog_profiles(ROOT, allow_incomplete=True),
     "kanban": kanban_store,
     "socket_volumes": socket_volumes,
 })
@@ -268,6 +280,8 @@ WRITE_SOURCES = MappingProxyType({
     "npcs": npcs,
     "options_store": options_store,
     "publication_credentials": publication_credentials,
+    "native_layers": native_layers,
+    "publication_config": publication_config,
     "request_active_studio_save": request_active_studio_save,
     "run_timeline_editor_bridge": run_timeline_editor_bridge,
     "store": store,
@@ -319,6 +333,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.out(401, {"error": "unauthorized"})
         try:
             path = self.parsed().path
+            if path.startswith('/api/animations/native-layers/') and not 0 < int(self.headers.get('Content-Length', '0')) <= 16 * 1024 * 1024:
+                return self.out(413, {'error': 'native layer request too large or empty'})
             status, payload = dispatch_write_request(path, self.body, WRITE_SOURCES)
             if status < 300 and mnpc_runtime_mutation(path):
                 export_mnpc_runtime(mnpc_lod)

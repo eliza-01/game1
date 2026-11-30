@@ -13,6 +13,7 @@ local ActorLowerBodyPose = require(script.Parent.Parent:WaitForChild("actor"):Wa
 
 local LocalVisibility = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcLocalVisibility"))
 local RigObserver = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcRigObserver"))
+local NativeLower = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("NativeActorLowerTrack"))
 local Controller = {}
 local started = false
 local entries = {}
@@ -81,7 +82,8 @@ local function releaseSampler(entry)
 		return
 	end
 	entry.sampler = nil
-	Pool:Release(sampler)
+	if sampler.native then sampler:Destroy() else Pool:Release(sampler) end
+	entry.lowerRootPaths = entry.legacyLowerRootPaths
 end
 
 local function acquireSampler(entry): boolean
@@ -96,9 +98,19 @@ local function acquireSampler(entry): boolean
 	local phase = tonumber(entry.model:GetAttribute("MonsterAnimationPhase")) or 0
 	local speed = tonumber(entry.model:GetAttribute("MonsterAttackPursuitPlaybackSpeed")) or 1
 	entry.acquiring = true
-	local sampler, err = Pool:Acquire(baseKey, function()
-		return MonsterLocomotionSampler.new(entry.visual, runId, speed, phase)
-	end, speed, phase)
+	local sampler, err
+	if os.clock() >= (entry.nativeRetryAt or 0) then
+		sampler, err = NativeLower.new(entry, "monster", tostring(entry.model:GetAttribute("MonsterSlug") or ""), runId, speed, phase)
+		if err then
+			entry.nativeRetryAt = os.clock() + 10
+			warnOnce(baseKey .. "|native", "native lower fallback: " .. err)
+		end
+	end
+	if not sampler then
+		sampler, err = Pool:Acquire(baseKey, function()
+			return MonsterLocomotionSampler.new(entry.visual, runId, speed, phase)
+		end, speed, phase)
+	end
 	entry.acquiring = false
 	if not sampler then
 		if err ~= "budget" then
@@ -111,7 +123,8 @@ local function acquireSampler(entry): boolean
 		or not entry.root.Parent or not entry.visual.Parent
 		or entry.model:GetAttribute("LifeState") ~= "Alive"
 		or entry.model:GetAttribute("MonsterAttackPursuitActive") ~= true or not LocalVisibility.Full(entry.model) then
-		Pool:Release(sampler)
+		if sampler.native then sampler:Destroy() else Pool:Release(sampler) end
+		entry.lowerRootPaths = entry.legacyLowerRootPaths
 		return false
 	end
 	entry.sampler = sampler
@@ -153,6 +166,7 @@ local function bindMonster(model: Model)
 		targetBones = MonsterSkeletonMap.BuildBonePathMap(visual),
 		lowerPaths = lowerPaths,
 		lowerRootPaths = lowerRootPaths,
+		legacyLowerRootPaths = lowerRootPaths,
 		visualRootOffsetRotation = root.CFrame:ToObjectSpace(visual:GetPivot()).Rotation,
 		rootMotionBones = resolveRootMotionBones(visual),
 		weight = 0,
@@ -223,12 +237,27 @@ local function step(deltaTime: number)
 			acquireSampler(entry)
 		end
 		if entry.sampler then
-			entry.sampler:AnchorNear(camera.CFrame, now, Config.SamplerAnchorInterval)
+			if entry.sampler.native and wantsComposition and not entry.sampler:SupportsCurrentAttack() then
+			    releaseSampler(entry)
+			    entry.weight = 0
+			    continue
+			end
+			local failure = entry.sampler.native and entry.sampler:FailureReason()
+			if failure then
+				entry.nativeRetryAt = os.clock() + 10
+				warnOnce(entry.sampler.key .. "|native-load|" .. failure, "[M692] " .. entry.sampler:DescribeFailure(failure) .. "; using existing sampler")
+				releaseSampler(entry)
+				entry.weight = 0
+				continue
+			end
+			if not entry.sampler.native then entry.sampler:AnchorNear(camera.CFrame, now, Config.SamplerAnchorInterval) end
 			local targetWeight = if wantsComposition then 1 else 0
 			local duration = if targetWeight > entry.weight then Config.EntryBlendSeconds else Config.ExitBlendSeconds
 			local stepSize = if duration > 0 then math.max(0, deltaTime) / duration else 1
 			entry.weight = approach(entry.weight, targetWeight, stepSize)
-			if entry.weight > 0 and entry.sampler:IsReady() then
+			if entry.sampler.native then
+				entry.sampler:Step(entry, deltaTime, ActorLowerBodyPose.AlignToMovement)
+			elseif entry.weight > 0 and entry.sampler:IsReady() then
 				for _, path in entry.lowerPaths do
 					local targetBone = entry.targetBones[path]
 					local sourceBone = entry.sampler:GetBone(path)

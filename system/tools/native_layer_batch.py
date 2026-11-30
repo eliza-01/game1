@@ -31,7 +31,21 @@ def unique(rows, key):
     return result
 
 
-def inventory(root=ROOT):
+def is_current_publication(manifest, clip_id):
+    # Invalid/missing identity is still a hard error; ordinary draft, changed
+    # or pending moderation clips must not prevent unrelated work.
+    rows = [c for c in manifest['clips'] if c['id'] == clip_id]
+    if len(rows) != 1:
+        raise ValueError('missing or ambiguous clip: ' + clip_id)
+    row = rows[0]
+    return (row.get('status') == 'PUBLISHED'
+            and str(row.get('assetId', row.get('asset_id', ''))).isdigit()
+            and row.get('publishedSha256', row.get('published_sha256')) == row.get('sha256')
+            and bool(row.get('sha256'))
+            and row.get('moderationState', row.get('moderation_state')) == 'Approved')
+
+
+def inventory(root=ROOT, *, allow_incomplete=False):
     compiler = (root / 'system/tools/native_animation_layers/ClipCompiler.lua').read_bytes()
     # Normalize CRLF so Windows checkout does not invalidate identities.
     compiler_hash = hashlib.sha256(compiler.replace(b'\r\n', b'\n')).hexdigest()
@@ -39,6 +53,7 @@ def inventory(root=ROOT):
     masks = {}
     targets = []
     missing_weapon_bindings = []
+    excluded_sources = []
     for kind, rig_doc, clip_doc in (
         ('character', 'character-archetypes', 'character-animations'),
         ('monster', 'monsters', 'monster-animations'),
@@ -67,6 +82,9 @@ def inventory(root=ROOT):
                         or source.get('weaponSet', '') != shared.get('weaponSet', '')
                         or source['variant'] != shared['variant']):
                     raise ValueError('invalid shared attack binding')
+                if allow_incomplete and not is_current_publication(manifest, source[clip_key]):
+                    excluded_sources.append(dict(kind=kind, identity=source[owner_key], bindingId=source["id"], reason="SOURCE_NOT_CURRENT"))
+                    continue
                 published = published_clip(manifest, source[clip_key])
                 if shared.get('status') != 'PUBLISHED' or str(shared.get('assetId')) != published['assetId']:
                     raise ValueError('stale shared attack publication')
@@ -85,6 +103,9 @@ def inventory(root=ROOT):
             if (identity, binding['id']) in seen:
                 continue
             seen.add((identity, binding['id']))
+            if allow_incomplete and not is_current_publication(manifest, binding[clip_key]):
+                excluded_sources.append(dict(kind=kind, identity=identity, bindingId=binding["id"], reason="SOURCE_NOT_CURRENT"))
+                continue
             rig = rigs[identity]
             skeleton = rig['skeleton'] if char else json.loads(rig['skeleton_json'])
             signature = skeleton['signature'] if char else rig['skeleton_signature']
@@ -99,6 +120,9 @@ def inventory(root=ROOT):
             if str(row.get('moderationState', row.get('moderation_state', ''))) != 'Approved':
                 raise ValueError('source is not approved: ' + source['clipId'])
             source['revision'] = str(row['revision'])
+            if allow_incomplete and row[owner_key] not in rigs:
+                excluded_sources.append(dict(kind=kind, identity=identity, bindingId=binding['id'], reason='SOURCE_AUTHORING_RIG_UNAVAILABLE'))
+                continue
             source_rig = rigs[row[owner_key]]
             source_skeleton = source_rig['skeleton'] if char else json.loads(source_rig['skeleton_json'])
             carrier = source_carrier(source_skeleton)
@@ -125,10 +149,10 @@ def inventory(root=ROOT):
             if binding[owner_key] not in rigs and not (char and any(
                     s.get('sourceBindingId') == binding['id'] for s in manifest.get('shared', []))):
                 raise ValueError('attack owner has no registered rig: ' + binding[owner_key])
-    if not targets:
+    if not targets and not allow_incomplete:
         raise ValueError('no registered attack bindings')
     return dict(schemaVersion=1, status='CANDIDATES_ONLY', masks=masks, candidates=list(candidates.values()),
-                targets=targets, missingWeaponBindings=missing_weapon_bindings,
+                targets=targets, missingWeaponBindings=missing_weapon_bindings, excludedSources=excluded_sources,
                 nativeGate='NOT_RUN', publicationAllowed=False)
 
 

@@ -54,7 +54,6 @@ local function loadTimelineSequence(AnimationClipProvider, animationAssetId: num
         if ok and clip ~= nil then
             if not clip:IsA("KeyframeSequence") then
                 local clipClass = clip.ClassName
-                clip:Destroy()
                 -- CurveAnimations need a curve sampler; they are not empty
                 -- KeyframeSequences and must not be silently misdiagnosed.
                 error(("animation %d is %s, not KeyframeSequence; the timeline pose preview does not yet support this clip format")
@@ -62,11 +61,12 @@ local function loadTimelineSequence(AnimationClipProvider, animationAssetId: num
             end
             local duration, frameCount, poseCount = timelineSequenceDetails(clip)
             if duration > 0.000001 and poseCount > 0 then
-                return clip
+                -- Provider instances may be reused by subsequent requests.
+                -- Consumers own only a detached clone, never the provider object.
+                return assert(clip:Clone(), "published animation cannot be cloned")
             end
             lastDiagnostic = ("keyframes=%d, poses=%d, last keyframe=%.6fs, loaded length=%.6fs")
                 :format(frameCount, poseCount, duration, clip.Length)
-            clip:Destroy()
         else
             lastDiagnostic = "request failed: " .. tostring(clip)
         end

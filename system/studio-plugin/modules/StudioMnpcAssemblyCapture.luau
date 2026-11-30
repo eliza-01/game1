@@ -25,6 +25,8 @@ local function templateAt(path, modelId)
     return node
 end
 
+Capture.TemplateAt = templateAt
+
 local function id(value)
     if value == "" then return "" end
     return assert(tostring(value):match("^rbxassetid://(%d+)$"), "MNPC unsupported asset content: " .. tostring(value))

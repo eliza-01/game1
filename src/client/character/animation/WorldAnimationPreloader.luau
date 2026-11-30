@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local Monster = require(Shared:WaitForChild("monster"):WaitForChild("MonsterAnimationRegistry"))
 local Npc = require(Shared:WaitForChild("npc"):WaitForChild("NpcAnimationRegistry"))
+local NativeLower = require(Shared:WaitForChild("animation"):WaitForChild("NativeActorLowerRegistry"))
 local Preloader = {}
 local started = false
 local done = false
@@ -23,6 +24,15 @@ local function collect()
             end
         end
     end
+    local lowerCount = 0
+    for _, row in pairs(NativeLower) do
+        local id = "rbxassetid://" .. tostring(row.assetId or "")
+        if id:match("^rbxassetid://%d+$") and not ids[id] then
+            ids[id] = true
+            lowerCount += 1
+        end
+    end
+    print(("[M692][native-actor-lower] prewarm %d additional asset(s)"):format(lowerCount))
     local result = {}
     for id in pairs(ids) do table.insert(result, id) end
     table.sort(result)

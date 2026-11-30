@@ -12,6 +12,28 @@ def route(path, body, deps):
     def out(status, payload):
         return status, payload
 
+    if path.startswith("/api/animations/native-layers/"):
+        try:
+            action = path.rsplit('/', 1)[-1]
+            service = deps["native_layers"]
+            config = deps["publication_config"]()
+            if action == "claim":
+                return out(200, service.claim(config))
+            payload = body()
+            if action == "settings":
+                return out(200, service.configure(payload, config))
+            if action == "publish":
+                return out(200, service.publish(payload, deps["publication_credentials"]()))
+            if action == "verify":
+                return out(200, service.verify(payload, config))
+            if action == "release":
+                return out(200, service.release(payload, config))
+            return out(404, {"error": "unknown native layer action"})
+        except Exception as error:
+            return out(400, {"error": str(error)})
+    if path == "/api/animations/native-layer-pilot":
+        return out(410, {"error": "Layer Pilot retired; use Animations / Native Layers"})
+
     animation_speed_scaling = deps["animation_speed_scaling"]
     animations = deps["animations"]
     monster_animations = deps["monster_animations"]

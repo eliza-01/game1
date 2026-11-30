@@ -16,3 +16,9 @@ place/game1_runtime_source.rbxlx
 game1_runtime_source.rbxlx
 # Local location revisions database
 /.control-center/location-place-revisions.sqlite*
+
+# Local one-clip publication pilot journal and payload.
+.control-center/native-layer-pilot/
+
+# Durable native animation authoring jobs, local payloads and operation journals.
+.control-center/native-layers/

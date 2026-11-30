@@ -12,6 +12,13 @@ def _query(parsed, name: str) -> str:
 
 def route(parsed, sources, publication_config):
     path = parsed.path
+    if path in ('/api/animations/native-layers', '/api/animations/native-layers/profiles'):
+        try:
+            if path.endswith('/profiles'):
+                return 200, {'profiles': sources['native_layer_profiles']()}
+            return 200, sources['native_layers'].status(publication_config())
+        except Exception as error:
+            return 400, {'error': str(error)}
     if path == '/api/animations/publish-queue':
         return 200, {'items': sources['animations'].pending_publications(),
                      'publication': publication_config()}

@@ -12,6 +12,7 @@ local LowerBodyPose = require(script.Parent:WaitForChild("ActorLowerBodyPose"))
 
 local LocalVisibility = require(script.Parent:WaitForChild("MnpcLocalVisibility"))
 local RigObserver = require(script.Parent:WaitForChild("MnpcRigObserver"))
+local NativeLower = require(script.Parent:WaitForChild("NativeActorLowerTrack"))
 local Controller = {}
 local started = false
 local entries = {}
@@ -28,7 +29,8 @@ local function release(entry)
     if not entry.sampler then return end
     local sampler = entry.sampler
     entry.sampler = nil
-    Pool:Release(sampler)
+    if sampler.native then sampler:Destroy() else Pool:Release(sampler) end
+    entry.lowerRootPaths = entry.legacyLowerRootPaths
 end
 
 local function unbind(model: Model)
@@ -49,9 +51,19 @@ local function acquire(entry): boolean
     local phase = tonumber(entry.model:GetAttribute("NpcAttackPursuitPhase")) or 0
     local speed = tonumber(entry.model:GetAttribute("NpcAttackPursuitPlaybackSpeed")) or 1
     entry.acquiring = true
-    local sampler, err = Pool:Acquire(key, function()
-        return Sampler.new(entry.visual, animationId, speed, phase)
-    end, speed, phase)
+    local sampler, err
+    if os.clock() >= (entry.nativeRetryAt or 0) then
+        sampler, err = NativeLower.new(entry, "npc", tostring(entry.model:GetAttribute("NpcSlug") or ""), animationId, speed, phase)
+        if err then
+            entry.nativeRetryAt = os.clock() + 10
+            warnOnce(key .. "|native", "native lower fallback: " .. err)
+        end
+    end
+    if not sampler then
+        sampler, err = Pool:Acquire(key, function()
+            return Sampler.new(entry.visual, animationId, speed, phase)
+        end, speed, phase)
+    end
     entry.acquiring = false
     if not sampler then
         if err ~= "budget" then
@@ -64,7 +76,8 @@ local function acquire(entry): boolean
         or not entry.root.Parent or not entry.visual.Parent
         or entry.model:GetAttribute("LifeState") ~= "Alive"
         or entry.model:GetAttribute("NpcAttackPursuitActive") ~= true or not LocalVisibility.Full(entry.model) then
-        Pool:Release(sampler)
+        if sampler.native then sampler:Destroy() else Pool:Release(sampler) end
+        entry.lowerRootPaths = entry.legacyLowerRootPaths
         return false
     end
     entry.sampler = sampler
@@ -86,6 +99,7 @@ local function bind(model: Model)
         visualRootOffsetRotation = root.CFrame:ToObjectSpace(visual:GetPivot()).Rotation,
         weight = 0, sampler = nil, connections = {},
     }
+    entry.legacyLowerRootPaths = entry.lowerRootPaths
     entries[model] = entry
     table.insert(entry.connections, model:GetAttributeChangedSignal("NpcAttackPursuitActive"):Connect(function()
         if model:GetAttribute("NpcAttackPursuitActive") == true then active[entry] = true end
@@ -128,12 +142,27 @@ local function step(dt: number)
         end
         local sampler = entry.sampler
         if sampler then
-            sampler:AnchorNear(camera.CFrame, os.clock(), Config.SamplerAnchorInterval)
+            if sampler.native and wants and not sampler:SupportsCurrentAttack() then
+                release(entry)
+                entry.weight = 0
+                continue
+            end
+            local failure = sampler.native and sampler:FailureReason()
+            if failure then
+                entry.nativeRetryAt = os.clock() + 10
+                warnOnce(sampler.key .. "|native-load|" .. failure, "[M692] " .. sampler:DescribeFailure(failure) .. "; using existing sampler")
+                release(entry)
+                entry.weight = 0
+                continue
+            end
+            if not sampler.native then sampler:AnchorNear(camera.CFrame, os.clock(), Config.SamplerAnchorInterval) end
             local goal = if wants then 1 else 0
             local duration = if goal == 1 then Config.EntryBlendSeconds else Config.ExitBlendSeconds
             local alpha = if duration > 0 then math.clamp(dt / duration, 0, 1) else 1
             entry.weight += (goal - entry.weight) * alpha
-            if entry.weight > 0.001 and sampler:IsReady() then
+            if sampler.native then
+                sampler:Step(entry, dt, LowerBodyPose.AlignToMovement)
+            elseif entry.weight > 0.001 and sampler:IsReady() then
                 for _, path in ipairs(entry.lowerPaths) do
                     local targetBone = entry.targetBones[path]
                     local sourceBone = sampler:GetBone(path)

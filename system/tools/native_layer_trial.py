@@ -1,4 +1,4 @@
-"""Generate a Studio-only native-layer trial from registered, published clips.
+"""Generate Studio plugin native-layer profiles from registered, published clips.
 No writes to canonical manifests, source animations, registry, or Roblox assets.
 """
 from __future__ import annotations
@@ -68,52 +68,91 @@ def published_clip(manifest, clip_id):
     return {'clipId': clip_id, 'assetId': asset_id, 'sha256': published}
 
 
-def profiles(root=ROOT):
-    chars = read_manifest(root, 'character-archetypes')['archetypes']
-    char_clips = read_manifest(root, 'character-animations')
-    monsters = read_manifest(root, 'monsters')['items']
-    monster_clips = read_manifest(root, 'monster-animations')
+def catalog_profiles(root=ROOT, *, allow_incomplete=False, exclusions=None):
+    """Enumerate actual registered attack bindings and direct Run/Walk partners.
+
+    Missing locomotion is a coverage blocker, not permission to invent a clip.
+    NPC rows are additionally checked with the live equipment resolver in Studio.
+    """
+    from native_layer_batch import inventory, is_current_publication
+    plan = inventory(root, allow_incomplete=allow_incomplete)
+    if exclusions is not None:
+        exclusions.extend(plan["excludedSources"])
+    candidates = {row['key']: row for row in plan['candidates']}
+    domains = {}
+    for kind, rig_doc, anim_doc in (('character', 'character-archetypes', 'character-animations'),
+                                    ('monster', 'monsters', 'monster-animations'),
+                                    ('npc', 'npcs', 'npc-animations')):
+        char = kind == 'character'
+        rigs = read_manifest(root, rig_doc)['archetypes' if char else 'items']
+        domains[kind] = (read_manifest(root, anim_doc), {r['id' if char else 'slug']: r for r in rigs})
     result = []
-    for identity in ('human_male', 'gremlin'):
-        if identity == 'human_male':
-            rig = next(x for x in chars if x['id'] == identity)
-            skeleton = rig['skeleton']
-            manifest = char_clips
-            attack = 'human_male__weapon__1hs__attack__01'
-            run = 'human_male__weapon__1hs__run__01'
-        else:
-            rig = next(x for x in monsters if x['slug'] == identity)
-            skeleton = json.loads(rig['skeleton_json'])
-            manifest = monster_clips
-            attack = 'monster__gremlin__attack__01'
-            run = 'monster__gremlin__run__00'
-        parents, upper, bridge = upper_mask(skeleton['bones'])
-        result.append(dict(identity=identity, parents=parents, upper=upper, bridge=bridge,
-                           sourceCarrier=source_carrier(skeleton),
-                           attack=published_clip(manifest, attack), run=published_clip(manifest, run)))
+    for target in plan['targets']:
+        kind, identity = target['kind'], target['identity']
+        char = kind == 'character'
+        manifest, rigs = domains[kind]
+        candidate = candidates[target['key']]
+        mask = plan['masks'][candidate['maskId']]
+        owner = 'characterId' if char else 'monster_slug'
+        clip_field = 'clipId' if char else 'clip_id'
+        for slot in ('run', 'walk'):
+            rows = [b for b in manifest['bindings'] if b[owner] == identity and b['slot'] == slot]
+            shared_block = False
+            if char:
+                exact = [b for b in rows if b.get('scope') == 'weapon' and b.get('weaponSet') == target['weaponSet']]
+                rows = exact or [b for b in rows if b.get('scope') == 'base']
+                # Shared locomotion is not in today's catalog. Do not silently
+                # undercount future shared rows; require resolver coverage first.
+                family = rigs[identity]['race']
+                if any(b['family'] == family and b['slot'] == slot and
+                       (b['scope'] == 'base' or (b['scope'] == 'weapon' and b.get('weaponSet') == target['weaponSet']))
+                       for b in manifest.get('shared', [])):
+                    if not allow_incomplete:
+                        raise ValueError('shared locomotion requires catalog resolver coverage: ' + identity)
+                    shared_block = True
+            # NPC partners are additionally verified by the live PublishedRows
+            # equipment contract before each Studio test.
+            base = dict(identity=identity, kind=kind, bindingId=target['bindingId'],
+                        weaponSet=target['weaponSet'], locomotionSlot=slot,
+                        candidateKey=target['key'], parents=mask['parents'], upper=mask['upper'],
+                        bridge=mask['bridge'], skeletonSignature=mask['skeletonSignature'],
+                        sourceCarrier=candidate['sourceCarrier'], attack=candidate['source'])
+            if shared_block:
+                result.append(dict(base, coverageBlock='shared locomotion requires resolver coverage: ' + slot))
+                continue
+            if not rows:
+                result.append(dict(base, coverageBlock='missing registered ' + slot))
+            for row in rows:
+                if allow_incomplete and not is_current_publication(manifest, row[clip_field]):
+                    result.append(dict(base, coverageBlock='locomotion not currently published: ' + row[clip_field]))
+                    continue
+                clip = published_clip(manifest, row[clip_field])
+                source_row = next(c for c in manifest['clips'] if c['id'] == clip['clipId'])
+                if allow_incomplete:
+                    clip['revision'] = str(source_row['revision'])
+                if allow_incomplete and source_row[owner] not in rigs:
+                    result.append(dict(base, coverageBlock='locomotion authoring rig unavailable: ' + clip['clipId']))
+                    continue
+                source_rig = rigs[source_row[owner]]
+                skeleton = source_rig['skeleton'] if char else json.loads(source_rig['skeleton_json'])
+                result.append(dict(base, run=clip, runCarrier=source_carrier(skeleton)))
     return result
 
 
-def command(root=ROOT):
-    base = root / 'system/tools/native_animation_layers'
-    # JSON string -> Luau long bracket literal; use a delimiter not in data.
-    data = json.dumps(profiles(root), ensure_ascii=True, sort_keys=True)
+def plugin_profiles(root=ROOT):
+    data = json.dumps(catalog_profiles(root), ensure_ascii=True, sort_keys=True)
     delimiter = '='
     while ']' + delimiter + ']' in data:
         delimiter += '='
-    return ('local profiles = game:GetService("HttpService"):JSONDecode([' + delimiter + '[' + data + ']' + delimiter + '])\n'
-            'local Compiler = (function()\n' + (base / 'ClipCompiler.lua').read_text(encoding='utf-8') + '\nend)()\n'
-            + (base / 'StudioTrial.luau').read_text(encoding='utf-8'))
+    return ('-- Generated from current manifests by native_layer_trial.py.\n'
+            'return game:GetService("HttpService"):JSONDecode([' + delimiter + '[' + data + ']' + delimiter + '])\n')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, required=True, help='write a command-bar script; must not already exist')
+    parser.add_argument('--output', type=Path, required=True, help='write generated plugin profiles')
     args = parser.parse_args()
-    script = command()
-    with args.output.open('x', encoding='utf-8') as out:
-        out.write(script)
-    print('M683 Studio trial: ' + str(args.output))
+    args.output.write_text(plugin_profiles(), encoding='utf-8')
 
 
 if __name__ == '__main__':

@@ -13,8 +13,9 @@ function Compiler.UpperBody(source, parents, upper, priority, sourceCarrier, all
             report.frames = report.frames + 1
             report.duration = math.max(report.duration, frame.Time)
             local seen = {}
-            local function visit(pose, parentName, depth, insideCarrier)
+            local function visit(pose, parentName, depth, insideCarrier, parentPath)
                 local name = pose.Name
+                local path = parentPath .. "/" .. name
                 local known = parents[name] ~= nil
                 local carrier = not known and depth == 0 and name == sourceCarrier
                 local synthetic = not known and allowSyntheticRoot and name == "RootBone"
@@ -23,7 +24,7 @@ function Compiler.UpperBody(source, parents, upper, priority, sourceCarrier, all
                 if known then
                     assert(not seen[name], "ambiguous pose: " .. name)
                     seen[name] = true
-                    assert(parents[name] == parentName, "pose parent mismatch: " .. name)
+                    assert(parents[name] == parentName, "pose parent mismatch: " .. path .. " expected=" .. parents[name] .. " actual=" .. parentName)
                     parentName = name
                 else
                     -- The registered source armature is an FBX hierarchy wrapper,
@@ -43,7 +44,7 @@ function Compiler.UpperBody(source, parents, upper, priority, sourceCarrier, all
                         -- live topology, only a neutral wrapper is safe to stage.
                         assert(pose.CFrame == CFrame.identity, "moving synthetic root: " .. name)
                     else
-                        assert(pose.Weight == 0, "unknown active pose: " .. name)
+                        assert(pose.Weight == 0, "unknown active pose: " .. path)
                         assert(depth == 0, "unknown nested pose: " .. name)
                     end
                 end
@@ -53,9 +54,9 @@ function Compiler.UpperBody(source, parents, upper, priority, sourceCarrier, all
                     assert(child:IsA("Pose"), "unexpected pose child: " .. child.ClassName)
                     if carrier or synthetic then
                         assert(parents[child.Name] == "" or (carrier and allowSyntheticRoot and child.Name == "RootBone"),
-                            "unexpected carrier child: " .. child.Name)
+                            "unexpected carrier child: " .. path .. "/" .. child.Name)
                     end
-                    if visit(child, parentName, depth + 1, carrier) then childKept = true end
+                    if visit(child, parentName, depth + 1, carrier, path) then childKept = true end
                 end
                 if keep then
                     if pose.Weight > 0 then
@@ -78,7 +79,7 @@ function Compiler.UpperBody(source, parents, upper, priority, sourceCarrier, all
             end
             for _, child in ipairs(frame:GetChildren()) do
                 if child:IsA("Pose") then
-                    visit(child, "", 0, false)
+                    visit(child, "", 0, false, "")
                 else
                     assert(child:IsA("KeyframeMarker"), "unexpected keyframe child: " .. child.ClassName)
                 end

@@ -150,8 +150,8 @@
       "routeConnectionHeight": 2,
       "blockedRetreatBuffer": 2,
       "blockedRetreatSpeedMultiplier": 1,
-      "blockedReengageSpeedMultiplier": 1.5,
-      "rescueRouteSpeedMultiplier": 1.5,
+      "blockedReengageSpeedMultiplier": 1.3,
+      "rescueRouteSpeedMultiplier": 1.3,
       "searchWidth": 60,
       "recheckSeconds": 1
     },

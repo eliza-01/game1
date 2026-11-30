@@ -2,6 +2,7 @@
 $erroractionpreference = 'stop'
 $root = $psscriptroot
 . (join-path $root 'system\tools\local-services.ps1')
+. (join-path $root 'system\tools\rojo-identity.ps1')
 $project = join-path $root 'default.project.json'
 $name = (get-content -literalpath $project -raw | convertfrom-json).name
 $runtime = join-path $root '.control-center'
@@ -22,21 +23,21 @@ function read-rojo {
     }
 }
 function test-rojo-owned($process) {
-    return ($process -and $process.name -eq 'rojo.exe' -and (test-game1-process-path $process $project))
+    return ((get-rojo-ownership $process $project) -eq 'owned')
 }
-function test-rojo-legacy($process) {
-    return ($process -and $process.name -eq 'rojo.exe' -and $process.commandline -match '(?:^|\s)serve\s+"?default\.project\.json"?\s+--port\s+34882(?:\s|$)')
+function test-rojo-ready($process, $info) {
+    return ($process -and ($info.projectName -eq $name) -and $info.sessionId -and ((get-rojo-ownership $process $project) -ne 'foreign'))
 }
 function show-rojo($process, $info) {
     write-host "rojo ready: 127.0.0.1:$port | pid $($process.processid) | version $($info.serverVersion) | session $($info.sessionId)" -foregroundcolor green
     if (test-rojo-owned $process) { write-host "logs: $runtime\rojo.log / rojo-error.log" }
-    else { write-host 'existing legacy listener kept; close its old sync window once to migrate to managed startup' -foregroundcolor yellow }
+    else { write-host 'existing Rojo session kept; project name verified by API, source directory not verified; automatic restart disabled for this listener' -foregroundcolor yellow }
 }
 
 $process = get-game1-port-process $port
 $info = $null
 if ($process) { $info = read-rojo }
-$healthy = $process -and ($info.projectName -eq $name) -and $info.sessionId -and ((test-rojo-owned $process) -or (test-rojo-legacy $process))
+$healthy = test-rojo-ready $process $info
 if ($status) {
     if ($healthy) { show-rojo $process $info }
     elseif ($process) { write-host "rojo unavailable or unexpected listener: pid $($process.processid) on port $port | probe: $script:rojoProbeError | project: $($info.projectName) | process: $($process.name)" -foregroundcolor yellow }
@@ -49,6 +50,9 @@ if ($installplugin) {
     finally { pop-location }
 }
 if ($healthy -and -not $restart) { show-rojo $process $info; return }
+if ($healthy -and $restart -and -not (test-rojo-owned $process)) {
+    throw "rojo pid $($process.processid) is healthy but its source directory is not verified; stop that session manually only if you intend to restart it"
+}
 if ($process -and -not (test-rojo-owned $process)) {
     throw "port $port already in use by pid $($process.processid); inspect the listener, no process was stopped; probe: $script:rojoProbeError; project: $($info.projectName); process: $($process.name)"
 }
@@ -62,7 +66,7 @@ if ($lastexitcode -ne 0) { throw 'verification failed; rojo was not stopped' }
 if ($process) {
     # Verify the same owned listener again before stopping it.
     $current = get-game1-port-process $port
-    if (-not (test-rojo-owned $current) -or $current.processid -ne $process.processid) { throw 'rojo listener changed; retry' }
+    if (-not (test-rojo-owned $current) -or $current.processid -ne $process.processid -or $current.creationdate -ne $process.creationdate) { throw 'rojo listener changed; retry' }
     stop-process -id $current.processid -force
     wait-process -id $current.processid -timeout 10 -erroraction silentlycontinue
 }
@@ -74,7 +78,7 @@ do {
     start-sleep -milliseconds 300
     $process = get-game1-port-process $port
     $info = read-rojo
-    if ((test-rojo-owned $process) -and $info.projectName -eq $name -and $info.sessionId) { show-rojo $process $info; return }
-    if ($process -and -not (test-rojo-owned $process)) { throw "unexpected listener on port $port" }
+    if (test-rojo-ready $process $info) { show-rojo $process $info; return }
+    if ($process -and (get-rojo-ownership $process $project) -eq 'foreign') { throw "unexpected listener on port $port" }
 } while ((get-date) -lt $deadline)
 throw "rojo did not become ready; inspect $runtime\rojo-error.log (launcher pid $($started.id))"

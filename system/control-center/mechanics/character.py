@@ -63,6 +63,7 @@ ITEMS = [
                  'AttackService/AttackDamageResolver подтверждают melee-контакт, DamageService применяет урон, BowHitscanService делает серверный мгновенный контакт.',
                  'M614: серверные melee, bow и headshot выбирают кандидатов через GetPartBoundsInBox по существующим RootCollider; точные bone-local hitboxes и дистанция луча сохранены. Studio/DEV и нагрузочная приёмка открыты.',
                  'M612: принятое сервером состояние атаки реплицируется наблюдателям; общий upper-body composer воспроизводит опубликованный клип поверх native locomotion. Studio/DEV-приёмка открыта.',
+                 'M683: проверка Sparse Native Animation Layers на временном Studio rig; прежний Runtime composer сохранён до подтверждения pose parity и производительности. M684: подготовка каталога/derived candidates. M684a: обработка зарегистрированного FBX source armature, повтор native gate после BLOCKED; Runtime cutover не начат.',
                  'M609: выбранное оружие и NPC используют общий RigidEquipmentMount на родительской Bone с authored offset (один RigidConstraint на предмет), а летящая/застрявшая стрела — клиентская визуализация, не второй серверный снаряд.',
              ]},
              {'title': 'Недостающее / проверка', 'lines': [

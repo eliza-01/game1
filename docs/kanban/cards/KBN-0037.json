@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "d0e6fc44a29874bb00ae0f0f1cbb9e42e8cd60f7e510141959523e573ed34d65",
+  "specSha256": "3050e58c39fad152f55dee3b8647a030248f710427b96d92bfd6fdff90e20609",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 50,
-  "updatedAt": "2026-11-29T18:57:17+00:00",
+  "revision": 53,
+  "updatedAt": "2026-11-30T00:45:00+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",

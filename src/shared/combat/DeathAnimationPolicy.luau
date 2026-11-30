@@ -26,10 +26,11 @@ function DeathAnimationPolicy.Start(track: AnimationTrack, playbackSpeed: number
     startedSpeed[track] = speed
 end
 
-local function holdTerminalPose(track: AnimationTrack, terminalTime: number)
+function DeathAnimationPolicy.HoldTerminalPose(track: AnimationTrack, terminalTime: number)
+    track.Priority = Enum.AnimationPriority.Action4
     track.Looped = true
     if not track.IsPlaying then
-        track:Play(0, 1, 1)
+        track:Play(0, 1, 0)
     end
     track.TimePosition = terminalTime
     track:AdjustWeight(1, 0)
@@ -53,7 +54,7 @@ function DeathAnimationPolicy.LatchVisibleTerminalPose(track: AnimationTrack, de
         return false, current
     end
 
-    holdTerminalPose(track, terminalTime)
+    DeathAnimationPolicy.HoldTerminalPose(track, terminalTime)
     return true, terminalTime
 end
 

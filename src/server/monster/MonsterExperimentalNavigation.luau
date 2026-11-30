@@ -1,6 +1,6 @@
 local Trace=require(script.Parent:WaitForChild("MonsterNavigationTrace"))
 local Config=require(script.Parent:WaitForChild("MonsterNavigationConfig"))
--- Experimental monster-only navigation. One 3D progress sample/second while moving.
+-- Shared MNPC experimental navigation. One 3D progress sample/second while moving.
 -- State is owned by this module; combat, spawn, death and leash remain external.
 local Geometry=require(script.Parent:WaitForChild("MonsterRecoveryGeometry"))
 local Graph=require(script.Parent:WaitForChild("MonsterRescueGraph"))
@@ -213,7 +213,7 @@ local function choosePlan(agent,state,foot,goal,height,radius,ray,now,landing,ri
 end
 
 local function attackRadius(agent)
-    return math.max(0,tonumber(agent.model:GetAttribute("MonsterAttackRadius")) or 3)
+    return math.max(0,tonumber(agent.attackRadius or agent.model:GetAttribute("MonsterAttackRadius")) or 3)
 end
 -- Recovery exit is intentionally asymmetric: head -> target heels first,
 -- then a full-length horizontal gate, not the short Direct lookahead.

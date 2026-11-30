@@ -1,5 +1,7 @@
 # M683–M684 · Sparse Native Animation Layers
 
+**M701 · Shared MNPC combat / death lock / player crossfade.** M700 owner visual PASS. NPC retaliation/home policy remains separate; normal one-shot attacks, pursuit, target geometry and navigation backend shared with monsters. Missing NPC Hit timeline uses midpoint of loaded source duration (existing timing rule); no guessed clip length. Shared death physics anchors root and disables collision/query before terminal-pose latch; guard death visual acceptance pending. Player native Idle/Walk/Run base and Lower pairs crossfade 0.15 s with independent speeds, bounded active pairs and weighted bridge correction; M700 pose pipeline unchanged. No new asset publication. Studio acceptance of NPC chase, guard death, rapid state transitions and replication pending. Unused former NPC navigation/target helper files have no live consumers; historical test compatibility retained.
+
 База M682 (дамп 30.11.2026 01:05:43 / M678 + M679–M682). KBN-0037 T01/T07 и KBN-0039. Решение владельца: сначала нативные частичные AnimationTrack, без дополнительного визуального скелета; Animation Graph — только альтернатива при невозможности сохранить контракт или при доказанной выгоде. M683 — проверяем гипотезу, M684 — миграция только после gate. Дальнейшее расширение sampler pool отложено, пока не установлен результат.
 
 ## Исходные контракты и риск

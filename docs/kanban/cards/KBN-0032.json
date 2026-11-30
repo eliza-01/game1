@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0032.md",
-  "specSha256": "ad97e969d36c42fa1649327d7ab74239fde3d0ae29636f40a8fb416744c52129",
+  "specSha256": "5051277161aef34195cf75cab77aaccc125c8d2190b0d083a06f6cdb21311d3f",
   "dependsOn": [],
-  "revision": 23,
-  "updatedAt": "2026-11-27T04:15:20+00:00",
+  "revision": 24,
+  "updatedAt": "2026-11-30T17:08:05+00:00",
   "tasks": [
     {
       "id": "KBN-0032-T01",

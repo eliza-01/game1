@@ -3,45 +3,39 @@
 -- same range/line-of-sight + DamageService contract as monster attacks.
 -- A single scheduler updates all agents, rather than one unbounded loop per NPC.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local NpcRegistry = require(Shared:WaitForChild("npc"):WaitForChild("NpcRegistry"))
 local NpcAnimationRegistry = require(Shared:WaitForChild("npc"):WaitForChild("NpcAnimationRegistry"))
 local AnimationSpeedScaling = require(Shared:WaitForChild("animation"):WaitForChild("AnimationSpeedScaling"))
-local CharacterMovementConfig = require(Shared:WaitForChild("character"):WaitForChild("CharacterMovementConfig"))
 local NpcMovementPolicy = require(Shared:WaitForChild("npc"):WaitForChild("NpcMovementPolicy"))
 local AttackTimelineConfig = require(Shared:WaitForChild("combat"):WaitForChild("AttackTimelineConfig"))
 local WeightedAnimationChoice = require(Shared:WaitForChild("animation"):WaitForChild("WeightedAnimationChoice"))
-local DamageService = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("DamageService"))
 local DamageSignals = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("ActorDamageSignals"))
-local HitEffectService = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("HitEffectService"))
-local CombatFeedbackService = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("CombatFeedbackService"))
 local CombatStateService = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("CombatStateService"))
 local HostilePursuitRegistry = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("HostilePursuitRegistry"))
 local Activity = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorActivityPolicy"))
 local Scheduler = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorAIScheduler"))
-local Navigator = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorChaseNavigator"))
-local Queries = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorCombatTargeting"))
 local PoseBinding = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcPoseBinding"))
 local MotionIntent = require(script.Parent:WaitForChild("NpcMotionIntent"))
 local Tracks = require(script.Parent:WaitForChild("NpcAnimationTracks"))
 local NpcCombatRecovery = require(script.Parent:WaitForChild("NpcCombatRecovery"))
-local WeaponAttackMovement = require(Shared:WaitForChild("weapon"):WaitForChild("WeaponAttackMovement"))
 local Facing = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorFacingTracker"))
-local AttackPursuit = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorAttackPursuit"))
 local HomeLeash = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorHomeLeash"))
 local GameOptions = require(Shared:WaitForChild("GameOptions"))
 
+local ActorRoot = script.Parent.Parent:WaitForChild("actor")
+local MonsterRoot = script.Parent.Parent:WaitForChild("monster")
+local Executor = require(ActorRoot:WaitForChild("ActorAttackExecutor"))
+local Navigation = require(MonsterRoot:WaitForChild("MonsterNavigationDispatch"))
+local TargetPolicy = require(MonsterRoot:WaitForChild("MonsterTargetPolicy"))
+local Trace = require(MonsterRoot:WaitForChild("MonsterNavigationTrace"))
 local NpcCombatAIService = {}
 local agents: {[Model]: any} = {}
 local started = false
 local rng = Random.new()
 local TICK_SECONDS = 0.1
 local decisionEpoch = 0
--- Roblox resolves AnimationTrack.Length asynchronously for freshly loaded clips.
-local CLIP_LENGTH_RESOLVE_TIMEOUT = 3
-local VERTICAL_TOLERANCE = 5
-local HIT_ARC_COSINE = math.cos(math.rad(55)) -- same 110-degree hit arc as monsters
+local AttackPolicy -- assigned once after domain lifecycle functions
 
 local function finite(value: any, fallback: number): number
     local v = tonumber(value)
@@ -56,15 +50,11 @@ end
 
 local function stopAttack(agent: any)
     Facing.Stop(agent.model)
-    agent.pursuit:Stop()
-    agent.pursuitMoving = false
-    agent.model:SetAttribute("NpcAttackPursuitActive", false)
+    Executor.ClearPursuit(agent, AttackPolicy)
     if agent.attacking then
-        agent.serial += 1 -- invalidate pending timed hit and completion callbacks
+        agent.attackSerial += 1 -- invalidate pending timed hit and completion callbacks
         agent.attacking = false
-        agent.presentation.EndAttack()
-        agent.currentAttackTrack = nil
-        agent.currentAttackRow = nil
+        if agent.presentation then agent.presentation.EndAttack() end
     end
 end
 
@@ -88,7 +78,7 @@ end
 
 local function clearTarget(agent: any)
     stopAttack(agent)
-    agent.navigator:Stop()
+    Navigation.StopNavigation(agent)
     agent.motion.SetCombatMoving(false)
     agent.motion.SetReturnMoving(false)
     agent.motion.SetCombatActive(false)
@@ -102,7 +92,7 @@ end
 -- Re-engagement is allowed during recovery; no delayed callbacks can survive it.
 local function beginRecovery(agent: any)
     stopAttack(agent)
-    agent.navigator:Stop()
+    Navigation.StopNavigation(agent)
     agent.target = nil
     HostilePursuitRegistry.Clear(agent.model)
     agent.model:SetAttribute("NpcTargetUserId", 0)
@@ -124,6 +114,7 @@ local function startReturn(agent: any, targetKilled: boolean)
         return
     end
     agent.recovery:Cancel()
+    agent.returning = true
     -- Mark the return lifecycle BEFORE clearing combat so idle_special stays
     -- suppressed until the authored home pose has been restored.
     agent.motion.SetReturnActive(true)
@@ -140,6 +131,7 @@ local function enterCombat(agent: any, target: Model)
     clearTarget(agent)
     agent.returnAt = 0
     agent.target = target
+    agent.returning = false
     agent.lastDamageAt = os.clock()
     HostilePursuitRegistry.SetTarget(agent.model, target)
     pinAtRest(agent, false)
@@ -158,13 +150,14 @@ local function returnHome(agent: any, now: number)
         pinAtRest(agent, true)
         return
     end
-    local distance = Queries.Distance(agent.root.Position, agent.home.Position)
-    if distance <= 0.8 then
-        agent.navigator:Stop()
+    local distance = TargetPolicy.HorizontalDistance(agent.root.Position, agent.home.Position)
+    if distance <= 0.8 and math.abs(agent.root.Position.Y - agent.home.Position.Y) <= 2 then
+        Navigation.StopNavigation(agent)
         -- Snap only at navigation tolerance, restoring the exact authored yaw.
         agent.root.CFrame = agent.home
         agent.motion.SetReturnMoving(false)
         setState(agent, "Idle")
+        agent.returning = false
         pinAtRest(agent, true)
         agent.motion.SetReturnActive(false)
         return
@@ -173,174 +166,77 @@ local function returnHome(agent: any, now: number)
     setState(agent, "Return")
     agent.motion.SetReturnMoving(true)
     local speed = NpcMovementPolicy.SpeedFor(agent.model:GetAttribute("RunSpeed"), "Peace")
-    agent.navigator:Chase(agent.home.Position, speed)
+    if Navigation.NavigateTo(agent, agent.home.Position, speed) == "StuckTimeout" then agent.resetAtHome() end
 end
 
-local function attackCanConnect(agent: any, target: Model): boolean
-    local targetRoot = Queries.Root(target)
-    if not Queries.Valid(target) or not targetRoot then return false end
-    local origin = agent.root.Position
-    if math.abs(targetRoot.Position.Y - origin.Y) > VERTICAL_TOLERANCE then return false end
-    if Queries.Distance(origin, targetRoot.Position) > agent.attackRadius then return false end
-    local direction = Vector3.new(targetRoot.Position.X - origin.X, 0, targetRoot.Position.Z - origin.Z)
-    if direction.Magnitude > 0.01 and agent.root.CFrame.LookVector:Dot(direction.Unit) < HIT_ARC_COSINE then return false end
-    return Queries.Visible(agent.model, origin + Vector3.new(0, 0.6, 0), target)
-end
-
--- Damage events are independent from the authored animation playback.
--- One looped attack track owns the entire in-range engagement, while the
--- AI schedules one hit per loop and handles return/chase only at boundaries.
-local function attackTiming(agent: any, row: any?, percent: number, track: AnimationTrack?): (number, number)
-    local timeline = row and AttackTimelineConfig.ResolveRuntime(row.clipId, percent) or nil
-    local speed = math.max(0.01, percent / 100)
-    local length = if track then finite(track.Length, 0) else 0
-    if track and length <= 0 and not timeline then
-        local deadline = os.clock() + CLIP_LENGTH_RESOLVE_TIMEOUT
-        repeat
-            task.wait(0.05)
-            length = finite(track.Length, 0)
-        until length > 0 or os.clock() >= deadline or not agent.active or not agent.attacking
-    end
-    -- This is the actual repeating animation period, NOT its tail guard.
-    -- Hit is an event INSIDE the cycle and never interrupts the track.
-    local duration = if length > 0 then length / speed
-        elseif timeline then timeline.playbackDuration
-        else math.clamp(1.2 / speed, 0.25, 5)
-    duration = math.max(0.05, duration)
-    local hit = timeline and timeline.events and timeline.events.Hit
-    local hitAt = if hit then math.clamp(finite(hit.normalizedTime, 0.5) * duration, 0, duration)
-        else duration * 0.5
-    return duration, hitAt
-end
-
-local function attackReady(agent: any, target: Model): boolean
-    local targetRoot = Queries.Root(target)
-    if not targetRoot or not Queries.Valid(target) then return false end
-    if HomeLeash.Outside(agent.home.Position, targetRoot.Position, agent.homeRadius) then return false end
-    local origin = agent.root.Position
-    return Queries.Distance(origin, targetRoot.Position) <= agent.attackRadius
-        and math.abs(origin.Y - targetRoot.Position.Y) <= VERTICAL_TOLERANCE
-        and Queries.Visible(agent.model, origin + Vector3.new(0, 0.6, 0), target)
-end
-
+-- NPC keeps its authored home and retaliation policy, but uses the SAME
+-- navigation backend, obstacle/Hit checks and attack executor as monsters.
 local function chaseTarget(agent: any, targetRoot: BasePart)
     setState(agent, "Chase")
-    agent.motion.SetCombatMoving(true)
-    local speed = NpcMovementPolicy.SpeedFor(agent.model:GetAttribute("RunSpeed"), "Combat")
-    agent.navigator:Chase(targetRoot.Position, speed)
+    local result = Navigation.NavigateTo(agent, targetRoot.Position, Navigation.RunSpeedStuds(agent))
+    if result == "StuckTimeout" then startReturn(agent, false); return end
+    local state = agent.recoveryNavigation
+    agent.motion.SetCombatMoving(not state or (state.mode ~= "Retry" and state.mode ~= "BlockedWait"))
 end
 
-local function beginAttack(agent: any, target: Model, continuing: boolean?)
-    if not agent.poseBinding:IsReady() then return end
-    if agent.attacking or (not continuing and os.clock() < agent.nextAttackAt) then return end
-    local row
-    if continuing then
-        row = agent.currentAttackRow
-    else
-        local weightedRows = {}
-        for _, candidate in ipairs(agent.attackRows) do
-            table.insert(weightedRows, { row = candidate })
-        end
-        local selection = WeightedAnimationChoice.Select(weightedRows, rng)
-        row = selection and selection.row or nil
-        agent.currentAttackRow = row
-    end
-    local scaling = AnimationSpeedScaling.ResolveDetailsForModel(agent.model, "attack", nil, row and row.animationId)
-    local percent = if scaling.hasRule then scaling.percent
-        else math.clamp(finite(agent.model:GetAttribute("AttackSpeed"), 100), 1, 400)
-
-    agent.attacking = true
-    agent.serial += 1
-    local serial = agent.serial
-    local beganAt = os.clock()
-    if not continuing then
-        agent.navigator:Stop()
+local AttackMovement = table.freeze({
+    RunSpeedStuds = Navigation.RunSpeedStuds,
+    StopNavigation = function(agent)
+        Navigation.StopNavigation(agent)
         agent.motion.SetCombatMoving(false)
-        setState(agent, "Attack")
-        agent.model:SetAttribute("NpcAttackClipId", if row then tostring(row.clipId or "") else "")
-    end
-    Facing.Track(agent.model, agent.root, agent.humanoid, target, Queries.Root)
-    agent.model:SetAttribute("NpcAttackPhase", "Windup")
-    local track
-    if continuing then
-        -- Do not stop/restart the track or insert combat_idle between hits.
-        agent.presentation.ContinueAttack(percent)
-        track = agent.currentAttackTrack
-    else
-        local _, startedTrack = agent.presentation.StartAttack(row, percent)
-        track = startedTrack
-        agent.currentAttackTrack = track
-    end
+    end,
+})
+AttackPolicy = table.freeze({
+    prefix = "Npc", lastDamageAttribute = "NpcLastAttackDamage", target = TargetPolicy, trace = Trace,
+    SetState = setState,
+    PlayAttack = function(agent, row, percent)
+        agent.model:SetAttribute("NpcAttackClipId", tostring(row.clipId or ""))
+        agent.presentation.StartAttack(row, percent)
+    end,
+    StopAttack = function(agent)
+        if agent.presentation then agent.presentation.EndAttack() end
+    end,
+    PublishPursuitSpeed = function(agent, multiplier)
+        local scale = AnimationSpeedScaling.ResolveScaleForAnimation(agent.model, agent.pursuitChannel,
+            agent.model:GetAttribute("NpcAttackPursuitAnimationId")) * multiplier
+        local old = tonumber(agent.model:GetAttribute("NpcAttackPursuitPlaybackSpeed")) or 0
+        if math.abs(scale - old) >= .025 then agent.model:SetAttribute("NpcAttackPursuitPlaybackSpeed", scale) end
+    end,
+    OnHit = function(agent, damage, killed)
+        if damage > 0 then agent.lastDamageAt = os.clock() end
+        if killed then agent.targetKilledAt = os.clock() end
+    end,
+    OnFinish = function(agent, target)
+        if agent.target ~= target then return end
+        if not TargetPolicy.IsValid(target) then
+            startReturn(agent, true)
+        else
+            agent.model:SetAttribute("NpcAttackPhase", "Cooldown")
+            Scheduler.Wake(agent)
+        end
+    end,
+})
 
-    task.spawn(function()
-        local duration, hitAt = attackTiming(agent, row, percent, track)
-        if not agent.active or agent.serial ~= serial or not agent.attacking then return end
-        local elapsed = os.clock() - beganAt
-        agent.nextAttackAt = beganAt + duration
-        task.delay(math.max(0, hitAt - elapsed), function()
-            if not agent.active or agent.serial ~= serial or agent.target ~= target
-                or agent.model:GetAttribute("LifeState") ~= "Alive" then return end
-            if attackCanConnect(agent, target) then
-                local amount, killed = DamageService.Apply(agent.model, target, finite(agent.model:GetAttribute("Damage"), 0))
-                agent.model:SetAttribute("NpcLastAttackDamage", amount)
-                agent.model:SetAttribute("NpcAttackPhase", if amount > 0 then "Hit" else "Miss")
-                if amount <= 0 then CombatFeedbackService.PublishMissOverPlayer(target) end
-                if amount > 0 then
-                    agent.lastDamageAt = os.clock()
-                    local targetRoot = Queries.Root(target)
-                    HitEffectService.Publish(agent.model, target, target:GetAttribute("LastCritical") == true,
-                        if targetRoot then targetRoot.Position else nil)
-                end
-                if killed then
-                    agent.returnAfterAttack = true
-                    agent.targetKilledAt = os.clock() -- two seconds measured from the confirmed kill
-                end
-            else
-                agent.model:SetAttribute("NpcLastAttackDamage", 0)
-                agent.model:SetAttribute("NpcAttackPhase", "Miss")
-                CombatFeedbackService.PublishMissOverPlayer(target)
-            end
-        end)
-        task.delay(math.max(0, duration - elapsed), function()
-            if not agent.active or agent.serial ~= serial then return end
-            agent.attacking = false
-            local killed = agent.returnAfterAttack == true or not Queries.Valid(target)
-            agent.returnAfterAttack = false
-            if killed then
-                Facing.Stop(agent.model)
-                agent.pursuit:Stop()
-                agent.pursuitMoving = false
-                agent.model:SetAttribute("NpcAttackPursuitActive", false)
-                agent.presentation.EndAttack()
-                agent.currentAttackTrack = nil
-                agent.currentAttackRow = nil
-                startReturn(agent, true)
-            elseif agent.target == target and attackReady(agent, target) then
-                -- Another damage cycle, SAME action state and looped animation.
-                -- An animation never fades to combat_idle while in hit range.
-                beginAttack(agent, target, true)
-            else
-                Facing.Stop(agent.model)
-                agent.pursuit:Stop()
-                agent.pursuitMoving = false
-                agent.model:SetAttribute("NpcAttackPursuitActive", false)
-                -- Hand off pursuit in this callback, rather than stopping at
-                -- combat_idle until the next (100 ms) AI decision. Mark the
-                -- movement intent while the presentation still owns the attack.
-                local targetRoot = if agent.target == target and Queries.Valid(target) then Queries.Root(target) else nil
-                if targetRoot and not HomeLeash.Outside(agent.home.Position, targetRoot.Position, agent.homeRadius)
-                    and not HomeLeash.Outside(agent.home.Position, agent.root.Position, agent.homeRadius)
-                    and not HomeLeash.NoDamageTimeout(agent.lastDamageAt, os.clock(), GameOptions.HostileNoDamageReturnSeconds()) then
-                    chaseTarget(agent, targetRoot)
-                else
-                    setState(agent, "Aggro")
-                end
-                agent.presentation.EndAttack()
-                agent.currentAttackTrack = nil
-                agent.currentAttackRow = nil
-            end
-        end)
-    end)
+local function beginAttack(agent: any, target: Model)
+    if not agent.poseBinding:IsReady() or agent.attacking or os.clock() < agent.nextAttackAt then return end
+    local weightedRows = {}
+    for _, candidate in ipairs(agent.attackRows) do table.insert(weightedRows, {row = candidate}) end
+    local selection = WeightedAnimationChoice.Select(weightedRows, rng)
+    local row = selection and selection.row
+    if not row then return end
+    local scaling = AnimationSpeedScaling.ResolveDetailsForModel(agent.model, "attack", nil, row.animationId)
+    local percent = if scaling.hasRule then scaling.percent else math.clamp(finite(agent.model:GetAttribute("AttackSpeed"), 100), 1, 400)
+    local timing = AttackTimelineConfig.ResolveRuntime(row.clipId, percent)
+    if not timing then
+        -- Current NPC clips have no authored Hit timeline. Keep the existing
+        -- midpoint fallback, based on the actual loaded one-shot clip length.
+        -- No new damage timer or synthetic clip duration is introduced.
+        local length = agent.presentation.AttackLength(row)
+        if not length or length <= 0 then return end
+        local duration = math.max(.05, length / math.max(.01, percent / 100))
+        timing = {duration = duration + AttackTimelineConfig.EndGuardSeconds, events = {Hit = {time = duration * .5}}}
+    end
+    Executor.Begin(agent, target, row, percent, timing, AttackMovement, AttackPolicy, timing.duration, false)
 end
 
 local function tickAgent(agent: any, now: number)
@@ -351,7 +247,7 @@ local function tickAgent(agent: any, now: number)
         agent.resetAtHome()
         return
     end
-    if agent.target and HomeLeash.NoDamageTimeout(agent.lastDamageAt, now, GameOptions.HostileNoDamageReturnSeconds()) then
+    if agent.target and not Navigation.IsBlockedRetreating(agent) and HomeLeash.NoDamageTimeout(agent.lastDamageAt, now, GameOptions.HostileNoDamageReturnSeconds()) then
         startReturn(agent, false)
     end
     if agent.recovery:Pending() then
@@ -371,8 +267,8 @@ local function tickAgent(agent: any, now: number)
     if agent.attacking then return end
     local target = agent.target
     if target then
-        local targetRoot = Queries.Root(target)
-        if not targetRoot or not Queries.Valid(target) then
+        local targetRoot = TargetPolicy.RootOf(target)
+        if not targetRoot or not TargetPolicy.IsValid(target) then
             startReturn(agent, true)
             return -- do not enter Return while the combat recovery gate is pending
         elseif HomeLeash.Outside(agent.home.Position, targetRoot.Position, agent.homeRadius) then
@@ -389,12 +285,9 @@ local function tickAgent(agent: any, now: number)
         agent.model:SetAttribute("CombatState", "Combat")
     end
     if agent.attacking then return end
-    local targetRoot = Queries.Root(target)
+    local targetRoot = TargetPolicy.RootOf(target)
     if not targetRoot then startReturn(agent, true); return end
-    if attackReady(agent, target) then
-        agent.navigator:Stop()
-        agent.motion.SetCombatMoving(false)
-        setState(agent, "AttackReady")
+    if TargetPolicy.CanBeginTargetedCast(agent, target) then
         beginAttack(agent, target)
     else
         chaseTarget(agent, targetRoot)
@@ -406,11 +299,12 @@ local function onDamage(attacker: Model?, target: Model, attempted: number, appl
     if not agent or not agent.active or not agent.retaliate
         or agent.model:GetAttribute("LifeState") ~= "Alive" or attempted <= 0 then return end
     if not attacker or not game:GetService("Players"):GetPlayerFromCharacter(attacker) then return end
-    local root = Queries.Root(attacker)
-    if applied > 0 then agent.lastDamageAt = os.clock() end
-    if root and Queries.Valid(attacker)
-        and not HomeLeash.Outside(agent.home.Position, root.Position, agent.homeRadius)
-        and not HomeLeash.Outside(agent.home.Position, agent.root.Position, agent.homeRadius)
+    local root = TargetPolicy.RootOf(attacker)
+    if applied > 0 then
+        agent.lastDamageAt = os.clock()
+        Navigation.NotifyDamage(agent, attacker)
+    end
+    if root and TargetPolicy.IsValid(attacker) and TargetPolicy.AllowsTarget(agent, attacker)
         and agent.attackRadius > 0 then
         -- Preserve an in-flight attack, like the monster attack owner does.
         -- Repeated strikes from the same player must not reset its animation.
@@ -432,21 +326,25 @@ function NpcCombatAIService.Bind(model: Model, root: BasePart, resetAtHome: () -
     local attackRadius = math.max(0, finite(behavior.attackRadiusStuds, 3))
     local profile = (NpcAnimationRegistry.profiles or {})[tostring(model:GetAttribute("NpcSlug") or "")]
     local weaponSet = tostring(model:GetAttribute("NpcWeaponSet") or "unarmed")
-    local policy = WeaponAttackMovement.Resolve(model:GetAttribute("NpcWeaponType"))
     local home = root.CFrame
     local poseBinding = PoseBinding.new()
     local agent = {
         model = model, root = root, humanoid = humanoid, poseBinding = poseBinding,
         motion = MotionIntent.new(poseBinding),
-        navigator = Navigator.new(root, humanoid), pursuit = AttackPursuit.new(root, humanoid),
-        policy = policy, target = nil, state = "Idle",
+        attackPursuit = Executor.NewPursuit(root, humanoid), attackPursuitActive = false,
+        spawnCenter = home.Position, returning = false, target = nil, state = "Idle",
+        targetAllowed = function(current, position)
+            return not HomeLeash.Outside(current.spawnCenter, position, current.homeRadius)
+                and not HomeLeash.Outside(current.spawnCenter, current.root.Position, current.homeRadius)
+        end,
         retaliate = retaliate, homeRadius = homeRadius, attackRadius = attackRadius,
         resetAtHome = resetAtHome, lastDamageAt = 0,
         recovery = NpcCombatRecovery.new(), returnAt = 0, home = home,
         attackRows = Tracks.PublishedRows(profile, "attack", weaponSet),
-        attacking = false, active = true, serial = 0, nextAttackAt = 0,
-        returnAfterAttack = false, targetKilledAt = nil, currentAttackRow = nil, currentAttackTrack = nil,
+        attacking = false, active = true, attackSerial = 0, nextAttackAt = 0, attackEndsAt = 0,
+        targetKilledAt = nil,
     }
+    Navigation.Initialize(agent)
     agents[model] = agent
     model:SetAttribute("NpcAIState", "Idle")
     model:SetAttribute("NpcTargetUserId", 0)
@@ -527,10 +425,10 @@ function NpcCombatAIService.Unbind(model: Model)
     agent.activityConnections = nil
     HostilePursuitRegistry.Clear(model)
     agent.recovery:Cancel()
-    agent.serial += 1
+    agent.attackSerial += 1
     Facing.Stop(agent.model)
-    agent.pursuit:Stop()
-    agent.navigator:Destroy()
+    Executor.ClearPursuit(agent, AttackPolicy)
+    Navigation.StopNavigation(agent)
     agents[model] = nil
     -- Do not call presentation methods after its lifecycle has been disposed.
 end
@@ -540,43 +438,8 @@ function NpcCombatAIService.Start()
     started = true
     decisionEpoch = os.clock()
     DamageSignals.Event:Connect(onDamage)
-    RunService.Heartbeat:Connect(function()
-        -- Monster-style movement during an attack is independent from the
-        -- slower AI decision cadence and never restarts the animation track.
-        for _, agent in pairs(agents) do
-            if agent.active and agent.attacking then
-                local target = agent.target
-                local targetRoot = if target and Queries.Valid(target) then Queries.Root(target) else nil
-                local inLeash = targetRoot and not HomeLeash.Outside(agent.home.Position, targetRoot.Position, agent.homeRadius)
-                    and not HomeLeash.Outside(agent.home.Position, agent.root.Position, agent.homeRadius)
-                local allowed = targetRoot and inLeash and agent.model:GetAttribute("LifeState") == "Alive"
-                if allowed then
-                    local stat = agent.model:GetAttribute("RunSpeed")
-                    local maxSpeed = CharacterMovementConfig.RobloxSpeedAtRunMultiplier(nil, stat, agent.policy.runSpeedMultiplier)
-                    local moving, speed = agent.pursuit:Step(targetRoot, agent.attackRadius, maxSpeed)
-                    if moving ~= agent.pursuitMoving then
-                        agent.pursuitMoving = moving
-                        agent.model:SetAttribute("NpcAttackPursuitActive", moving)
-                    end
-                    if moving then
-                        local equivalent = CharacterMovementConfig.EquivalentRunSpeedForLocomotion(
-                            stat, speed / math.max(0.001, CharacterMovementConfig.RobloxSpeed(nil, stat, "Run")), agent.pursuitChannel == "walk" and "Walk" or "Run")
-                        local scale = AnimationSpeedScaling.ResolveForAnimation(
-                            agent.model, agent.pursuitChannel,
-                            agent.model:GetAttribute("NpcAttackPursuitAnimationId"), equivalent) / 100
-                        local old = tonumber(agent.model:GetAttribute("NpcAttackPursuitPlaybackSpeed")) or 0
-                        if math.abs(scale - old) >= 0.025 then agent.model:SetAttribute("NpcAttackPursuitPlaybackSpeed", scale) end
-                    end
-                else
-                    agent.pursuit:Stop()
-                    if agent.pursuitMoving then
-                        agent.pursuitMoving = false
-                        agent.model:SetAttribute("NpcAttackPursuitActive", false)
-                    end
-                end
-            end
-        end
-    end)
+    Navigation.Prepare() -- idempotent shared rescue graph
+    print("[M701][npc-ai] shared MNPC attack/navigation ready")
 end
 
 return table.freeze(NpcCombatAIService)

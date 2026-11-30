@@ -466,15 +466,24 @@ refreshLoop = function()
 		-- Full replacement weight before fading an Action4 hold: two unequal
 		-- fade lengths must not expose the rig's bind pose between tracks.
 		nextTrack:Play(0, 1, playbackScale)
-	elseif nativeContext then
-        nextTrack:Play(0, 1, playbackScale) -- one verified base; no overlapping base fade
+	elseif nativeContext and nativeContext.selectBase then
+        -- The active native owner starts and fades BOTH matching track groups.
+        -- No separate locomotion fade or immediate retirement here.
+        if not nativeContext.selectBase(nextTrack, slot, playbackScale) then
+            nextTrack:Play(0, 1, playbackScale)
+            if previousLoop and previousLoop ~= nextTrack then previousLoop:Stop(0) end
+            task.defer(nativeContext.fallback, "native base transition unavailable")
+        end
+    elseif nativeContext then
+        nextTrack:Play(0, 1, playbackScale) -- initial validation, before native ownership
 	elseif isJumpSlot then
 		nextTrack:Play(0.05, 1, playbackScale)
 	else
 		-- Preserve the existing locomotion blend for walk/run/idle.
 		nextTrack:Play(0.15, 1, playbackScale)
 	end
-	if previousLoop and previousLoop ~= nextTrack and previousLoop.IsPlaying then
+	if previousLoop and previousLoop ~= nextTrack and previousLoop.IsPlaying
+        and not (nativeContext and nativeContext.selectBase) then
 		previousLoop:Stop(if nativeContext then 0 elseif isJumpSlot then 0.05 else 0.15)
 	end
 	releaseLifeHold()

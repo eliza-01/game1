@@ -7,7 +7,7 @@ local DeathAnimationPolicy = require(Shared:WaitForChild("combat"):WaitForChild(
 local CombatRoot = script.Parent.Parent:WaitForChild("combat")
 local DeathLifecycleService = require(CombatRoot:WaitForChild("DeathLifecycleService"))
 local EntityHitboxService = require(CombatRoot:WaitForChild("EntityHitboxService"))
-local ActorCollisionPolicy = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorCollisionPolicy"))
+local DeathPhysics = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorDeathPhysics"))
 
 local MonsterDeathLifecycle = {}
 
@@ -67,18 +67,14 @@ function MonsterDeathLifecycle.new(callbacks: any): any
         -- the virtual Head/Body query binding and the physical navigation shell
         -- at the BEGINNING of death, not after the Death animation or sink.
         EntityHitboxService.Detach(model)
-        ActorCollisionPolicy.MakePhantom(model)
+        DeathPhysics.Lock(model, entry.navigationRoot)
         model:SetAttribute("MonsterAnimationState", "death")
         model:SetAttribute("MonsterIdleVariant", nil)
         model:SetAttribute("DeathAnimationStartedAt", os.clock())
         model:SetAttribute("DeathTerminalPoseHeld", false)
-        if entry.navigationRoot and entry.navigationRoot.Parent then
-            entry.navigationRoot.AssemblyLinearVelocity = Vector3.zero
-            entry.navigationRoot.AssemblyAngularVelocity = Vector3.zero
-            entry.navigationRoot.Anchored = true
-        end
 
         local track = entry.deathTrack
+        model:SetAttribute("DeathAnimationAssetId", track and track.Animation and track.Animation.AnimationId or nil)
         if track then
             model:SetAttribute("AnimationPlaybackSpeedPercent", AnimationSpeedScaling.ResolveForAnimation(model, "death", track.Animation and track.Animation.AnimationId))
             DeathAnimationPolicy.Start(track, AnimationSpeedScaling.ResolveScaleForAnimation(model, "death", track.Animation and track.Animation.AnimationId))

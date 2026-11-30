@@ -67,13 +67,13 @@ local function aggroRadius(agent: any): number
     return math.max(0, finite(agent.model:GetAttribute("MonsterAggroRadius"), 16))
 end
 local function attackRadius(agent: any): number
-    return math.max(0, finite(agent.model:GetAttribute("MonsterAttackRadius"), 3))
+    return math.max(0, finite(agent.attackRadius or agent.model:GetAttribute("MonsterAttackRadius"), 3))
 end
 
 local function allowsTarget(agent: any, target: Model): boolean
     local root = rootOf(target)
     return root ~= nil and Isolation.Allows(agent.model, target)
-        and DeathChase.AllowsPosition(agent.model, root.Position)
+        and (if agent.targetAllowed then agent.targetAllowed(agent, root.Position) else DeathChase.AllowsPosition(agent.model, root.Position))
 end
 
 local function acquireNearestTarget(agent: any): Model?

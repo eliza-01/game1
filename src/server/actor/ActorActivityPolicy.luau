@@ -25,7 +25,7 @@ function Policy.MonsterDelay(agent, now, base)
 end
 
 function Policy.NpcDelay(agent, _now, base)
-    if not idle(agent) or agent.recovery:Pending() or agent.returnAfterAttack
+    if not idle(agent) or agent.recovery:Pending()
         or agent.model:GetAttribute("InCombat") == true or not agent.root.Anchored then return base end
     -- A displaced NPC must still run its original home-leash check. Only
     -- anchored NPCs at the authored home pose qualify for dormant cadence.

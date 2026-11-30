@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("animation")
 local Registry = require(Shared:WaitForChild("NativePlayerLowerRegistry"))
 local BridgePose = require(Shared:WaitForChild("PlayerBridgePose"))
+local Blend = require(script.Parent:WaitForChild("NativePlayerLocomotionBlend"))
 local Native = {}
 Native.__index = Native
 local slots = {"combat_idle", "run", "walk"}
@@ -103,7 +104,7 @@ local function matches(entry, base, lower, attack, bridge)
     return entry and live(base) and live(lower) and live(attack)
         and assetId(base) == entry.consumer.baseAssetId and assetId(lower) == entry.row.assetId
         and assetId(attack) == entry.consumer.attackAssetId
-        and base.WeightCurrent > 0.99 and lower.WeightCurrent > 0.99
+        and math.abs(base.WeightCurrent - lower.WeightCurrent) < 0.035
         and entry.row.bridge == bridge.Name
         and math.abs(base.Length - decode(entry.consumer.baseCurve).duration) < 0.001
         and math.abs(attack.Length - decode(entry.consumer.attackCurve).duration) < 0.001
@@ -150,6 +151,10 @@ function Native:Start(speed)
     self.attack.Priority = Enum.AnimationPriority.Action2
     self.attack.Looped = false
     self.attack:Play(0, 0.001, speed)
+    self.blend = Blend.new()
+    self.context.selectBase = function(base, slot, speed)
+        return self:SelectBase(base, slot, speed)
+    end
     self:Before(0.001)
 end
 
@@ -159,48 +164,40 @@ function Native:Fail(reason)
     task.defer(self.context.fallback, reason)
 end
 
+-- Select the base and its matching Lower together. The Animator owns the
+-- crossfade; this module owns only paired track identity, speed and phase.
+function Native:SelectBase(base, slot, playbackSpeed)
+    local entry, lower = self.plan.slots[slot], self.tracks[slot]
+    if not entry or not base or base.Length <= .01 or not lower
+        or assetId(base) ~= entry.consumer.baseAssetId
+        or math.abs(base.Length - decode(entry.consumer.baseCurve).duration) >= .001 then
+        return false
+    end
+    self.blend:Select(slot, base, lower, entry, playbackSpeed)
+    self.base, self.lower, self.entry = base, lower, entry
+    return true
+end
+
 function Native:Before(weight, terminal)
-    -- At natural exit command exact zero even if a late base change made the
-    -- current layer unavailable. No fallback is needed for an ended attack.
     if terminal and self.attack.IsPlaying and (self.weight ~= 0 or self.attack.WeightCurrent > 0) then
         self.attack:AdjustWeight(0, 0)
         self.weight = 0
     end
     local base, slot = self.context.getBase()
-    local entry = self.plan.slots[slot]
-    local lower = self.tracks[slot]
-    if not entry or not live(base) or not lower or assetId(base) ~= entry.consumer.baseAssetId
-        or math.abs(base.Length - decode(entry.consumer.baseCurve).duration) >= 0.001
-        or (not terminal and not self.attack.IsPlaying) then
+    if not live(base) or (not terminal and not self.attack.IsPlaying) then
         if not terminal then self:Fail("base or native attack unavailable") end
         return
     end
-    local speed = base.Speed * lower.Length / base.Length
-    if self.lower == lower and not lower.IsPlaying then
+    if self.base ~= base or self.blend.selected ~= slot then
+        if not self:SelectBase(base, slot, base.Speed) then
+            if not terminal then self:Fail("base or native attack unavailable") end
+            return
+        end
+    end
+    if not self.blend:Step() then
         if not terminal then self:Fail("native lower stopped unexpectedly") end
         return
     end
-    if self.lower ~= lower then
-        if self.lower then self.lower:Stop(0) end
-        self.lower = lower
-        lower.Priority, lower.Looped = Enum.AnimationPriority.Action3, true
-        local ok, err = pcall(function()
-            lower:Play(0, 1, speed)
-            lower.TimePosition = phase(base) * lower.Length
-        end)
-        if not ok then
-            if not terminal then self:Fail("native lower start failed: " .. tostring(err)) end
-            return
-        end
-        self.speed = speed
-    elseif math.abs(speed - self.speed) > 0.0001 then
-        lower:AdjustSpeed(speed)
-        self.speed = speed
-    end
-    -- Normalized phase, including reverse playback and differing source lengths.
-    -- Normally both native tracks advance together; only repair actual drift.
-    local drift = math.abs(phase(base) - phase(lower))
-    if math.min(drift, 1 - drift) > 0.025 then lower.TimePosition = phase(base) * lower.Length end
     if not terminal then
         local targetWeight = math.max(0.0001, weight)
         if math.abs((self.weight or -1) - targetWeight) > 0.00001 then
@@ -208,7 +205,6 @@ function Native:Before(weight, terminal)
             self.weight = targetWeight
         end
     end
-    self.base, self.entry = base, entry
 end
 
 -- Observer reads already replicated tracks. Never loads, plays, seeks, changes
@@ -225,12 +221,18 @@ function Native.FindReplicated(model, plan)
     end
     local attack = byId[plan.attackId]
     if not attack then return nil end
+    local pairsBySlot, dominant = {}, nil
     for _, slot in ipairs(slots) do
         local entry = plan.slots[slot]
         local lower, base = byId[entry.row.assetId], byId[entry.consumer.baseAssetId]
-        if lower and base and lower.WeightCurrent > 0.5 then
-            return {attack = attack, lower = lower, base = base, entry = entry}, true
+        if lower and base and lower.WeightCurrent > .001 then
+            local pair = {lower = lower, base = base, entry = entry}
+            pairsBySlot[slot] = pair
+            if not dominant or lower.WeightCurrent > dominant.lower.WeightCurrent then dominant = pair end
         end
+    end
+    if dominant then
+        return {attack = attack, lower = dominant.lower, base = dominant.base, entry = dominant.entry, pairs = pairsBySlot}, true
     end
     return nil, true -- attack is replicated, but locomotion replication is not complete
 end
@@ -243,19 +245,42 @@ end
 
 function Native:UpdateObservation(observed)
     self.attack, self.lower, self.base, self.entry = observed.attack, observed.lower, observed.base, observed.entry
+    self.observedPairs = observed.pairs
+end
+
+local function missed(self)
+    self.misses = (self.misses or 0) + 1
+    if self.misses >= 3 then self:Fail("native pose failed readiness/identity check") end
+    return false
 end
 
 function Native:Correct()
     local bridge, host = self.bridge, self.host
-    if not bridge.Parent or not host.Parent or not matches(self.entry, self.base, self.lower, self.attack, bridge) then
-        self.misses = (self.misses or 0) + 1
-        if self.misses >= 3 then self:Fail("native pose failed readiness/identity check") end
-        return false
+    if not bridge.Parent or not host.Parent or not live(self.attack) then return missed(self) end
+    local pairsBySlot = self.owner and self.blend.pairs or self.observedPairs
+    local firstRotation, firstWeight, rotations
+    local total = 0
+    local attackCurve = decode(self.entry.consumer.attackCurve)
+    for _, slot in ipairs(slots) do
+        local pair = pairsBySlot[slot]
+        if pair and pair.lower.WeightCurrent > .001 then
+            if not matches(pair.entry, pair.base, pair.lower, self.attack, bridge) then return missed(self) end
+            local baseCurve = decode(pair.entry.consumer.baseCurve)
+            local w = pair.base.WeightCurrent
+            local rotation = BridgePose.Sample(baseCurve.values, baseCurve.intervals, phase(pair.base))
+            if not firstRotation then
+                firstRotation, firstWeight = rotation, w
+            else
+                rotations = rotations or {{rotation = firstRotation, weight = firstWeight}}
+                rotations[#rotations + 1] = {rotation = rotation, weight = w}
+            end
+            total = total + w
+        end
     end
+    if not firstRotation or math.abs(total - 1) > .035 then return missed(self) end
     self.misses = 0
-    local attackCurve, baseCurve = decode(self.entry.consumer.attackCurve), decode(self.entry.consumer.baseCurve)
     BridgePose.Apply(bridge, host, BridgePose.Sample(attackCurve.values, attackCurve.intervals, phase(self.attack)),
-        BridgePose.Sample(baseCurve.values, baseCurve.intervals, phase(self.base)), self.attack.WeightCurrent)
+        rotations and Blend.Rotation(rotations) or firstRotation, self.attack.WeightCurrent)
     local key = self.plan.identity .. "|" .. tostring(self.owner) .. "|" .. self.entry.row.assetId
     if not announced[key] then
         announced[key] = true
@@ -268,7 +293,11 @@ end
 
 function Native:Destroy()
     if not self.owner then return end
-    if self.lower then self.lower:Stop(0) end
+    if self.context then self.context.selectBase = nil end
+    if self.blend then
+        local base = self.context.getBase()
+        self.blend:Destroy(base, self.context.finishing == true)
+    end
     if self.attack then self.attack:Stop(0) end
     -- Cache owns both tracks. Never destroy a cached or replicated track here.
 end

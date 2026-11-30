@@ -39,7 +39,7 @@ class NativePlayerRuntime(unittest.TestCase):
         self.assertNotIn(':LoadAnimation(',native)
         self.assertNotIn(':Clone()',native)
         self.assertNotIn(':GetDescendants()',native)
-        self.assertIn('base.Speed * lower.Length / base.Length',native)
+        self.assertIn('base.Speed * lower.Length / base.Length',(ANIM/'NativePlayerLocomotionBlend.luau').read_text())
 
     def test_validation_policy_change_does_not_change_content_key(self):
         f=fixtures.NativeLayerCatalogTest('test_catalog_is_source_scoped_and_current')

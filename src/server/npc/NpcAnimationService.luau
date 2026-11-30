@@ -2,6 +2,7 @@
 -- Equipment remains attached in every state. Only an authored idle_special with
 -- disarm=true may request a temporary weapon-visibility override.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local DeathAnimationPolicy = require(Shared:WaitForChild("combat"):WaitForChild("DeathAnimationPolicy"))
 local NpcMovementPolicy = require(Shared:WaitForChild("npc"):WaitForChild("NpcMovementPolicy"))
@@ -47,7 +48,7 @@ function NpcAnimationService.Create(entity: Model, visual: Model, profile: any?)
     local deathStartedAt = 0
 
     for _, row in ipairs(Tracks.PublishedRows(profile, "attack", weaponSet)) do
-        local clip = Tracks.Load(animator, row, true)
+        local clip = Tracks.Load(animator, row, false)
         if clip then attackClips[tostring(row.clipId or row.animationId)] = clip end
     end
     local currentAttack: any? = nil
@@ -126,17 +127,18 @@ function NpcAnimationService.Create(entity: Model, visual: Model, profile: any?)
         Tracks.Stop(currentAttack)
         currentAttack = row and attackClips[tostring(row.clipId or row.animationId)] or nil
         entity:SetAttribute("NpcAnimationState", "attack")
-        if currentAttack then Tracks.Play(entity, currentAttack, "attack", nil, speedPercent) end
+        if currentAttack then
+            currentAttack.track.Looped = false
+            Tracks.Play(entity, currentAttack, "attack", 0.05, speedPercent)
+        end
         -- The owning AI schedules Hit and completion; expose the SAME loaded
         -- track so fallback timing follows the actual published clip length.
         return true, if currentAttack then currentAttack.track else nil
     end
 
-    -- Keep one looped attack track alive while the target stays in range.
-    -- Each damage cycle is owned by the AI; animation is not restarted after Hit.
-    local function continueAttack(speedPercent: number?)
-        if dying or disposed or not attacking or not currentAttack then return end
-        Tracks.Play(entity, currentAttack, "attack", nil, speedPercent)
+    local function attackLength(row)
+        local clip = row and attackClips[tostring(row.clipId or row.animationId)]
+        return clip and clip.track.Length or nil
     end
 
     local function endAttack()
@@ -155,6 +157,8 @@ function NpcAnimationService.Create(entity: Model, visual: Model, profile: any?)
         -- Do not disarm, detach or drop equipment at death.
         entity:SetAttribute("NpcAnimationState", "death")
         entity:SetAttribute("DeathAnimationStartedAt", deathStartedAt)
+        entity:SetAttribute("DeathTerminalPoseHeld", false)
+        entity:SetAttribute("DeathAnimationAssetId", deathClip and deathClip.row.animationId or nil)
         if death then DeathAnimationPolicy.Start(death, AnimationSpeedScaling.ResolveForAnimation(entity, "death", deathClip and deathClip.row and deathClip.row.animationId) / 100) end
         idle:Stop()
         stopCombatTracks()
@@ -184,6 +188,13 @@ function NpcAnimationService.Create(entity: Model, visual: Model, profile: any?)
             entity:SetAttribute("DeathAnimationLength", death.Length)
             entity:SetAttribute("DeathAnimationTerminalTime", terminalTime)
             entity:SetAttribute("DeathTerminalPoseHeld", true)
+            entity:SetAttribute("DeathTerminalPoseHeldAt", os.clock())
+            if RunService:IsStudio() then
+                local root = entity:FindFirstChild("HumanoidRootPart")
+                print(string.format("[M701][npc-death] HELD %s · asset=%s · %.3f/%.3f · speed=%.3f · playing=%s · anchored=%s",
+                    tostring(entity:GetAttribute("NpcSlug")), tostring(deathClip.row.animationId), terminalTime, death.Length,
+                    death.Speed, tostring(death.IsPlaying), tostring(root and root.Anchored)))
+            end
             return true
         end
         return false
@@ -213,7 +224,7 @@ function NpcAnimationService.Create(entity: Model, visual: Model, profile: any?)
         BeginDeath = beginDeath, Step = step, Destroy = destroy,
         SetCombatActive = setCombatActive, SetCombatMoving = setCombatMoving,
         SetReturnActive = setReturnActive, SetReturnMoving = setReturnMoving,
-        StartAttack = startAttack, ContinueAttack = continueAttack, EndAttack = endAttack,
+        StartAttack = startAttack, AttackLength = attackLength, EndAttack = endAttack,
     }
 end
 

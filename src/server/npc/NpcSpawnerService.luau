@@ -12,6 +12,7 @@ local CombatRoot = script.Parent.Parent:WaitForChild("combat")
 local EntityHitboxService = require(CombatRoot:WaitForChild("EntityHitboxService"))
 local DeathLifecycleService = require(CombatRoot:WaitForChild("DeathLifecycleService"))
 local MnpcLifecycle = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcEntityLifecycle"))
+local DeathPhysics = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorDeathPhysics"))
 local Demand = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcDemandLifecycle"))
 local NpcAnimationRigBinding = require(script.Parent:WaitForChild("NpcAnimationRigBinding"))
 local NpcAnimationService = require(script.Parent:WaitForChild("NpcAnimationService"))
@@ -179,6 +180,8 @@ local function spawnOne(state: any): boolean
             Demand.Remove(entity)
             entity:SetAttribute("Damageable", false)
             NpcCombatAIService.Unbind(entity)
+            EntityHitboxService.Detach(entity)
+            DeathPhysics.Lock(entity, entry.root)
             if entry.presentation then
                 entry.presentation.BeginDeath()
             else

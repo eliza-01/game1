@@ -79,9 +79,15 @@ def check_actor_runtime_contracts(
         if required not in monster_chase_navigation_m104:
             report_error(f"M618: stale path guard missing {required}")
 
-    for required in ["pursueDirectlyDuringAttack", "MonsterAttackPursuitActive", "AttackTimelineConfig.ResolveRuntime", "TargetPolicy.AttackStillConnects", "DamageService.Apply("]:
-        if required not in monster_attack_m103:
-            report_error(f"MonsterAttackExecutor contract missing {required}")
+    shared_attack = (root / "src/server/actor/ActorAttackExecutor.luau").read_text(encoding="utf-8")
+    npc_attack = (root / "src/server/npc/NpcCombatAIService.luau").read_text(encoding="utf-8")
+    for name, adapter in (("monster", monster_attack_m103), ("NPC", npc_attack)):
+        for required in ["AttackTimelineConfig.ResolveRuntime", "Executor.Begin(agent, target, row, percent, timing"]:
+            if required not in adapter:
+                report_error(f"{name} attack adapter contract missing {required}")
+    for required in ["maintainPursuit", 'policy.prefix .. "AttackPursuitActive"', "policy.target.AttackStillConnects", "DamageService.Apply("]:
+        if required not in shared_attack:
+            report_error(f"shared MNPC executor contract missing {required}")
     for required in ["MonsterCombatPresentation.PlayAttack", "MonsterCombatPresentation.PlayRun", "MonsterCombatPresentation.PlayCombatIdle"]:
         if required not in monster_presentation_m103:
             report_error(f"MonsterCombatPresentation contract missing {required}")
@@ -120,7 +126,7 @@ def check_actor_runtime_contracts(
         report_error("DamageService does not publish authoritative damage feedback")
 
     # m25 / m73: continuous attack pursuit is now shared by monsters and NPCs.
-    monster_ai_m25 = (root / "src/server/monster/MonsterAttackExecutor.luau").read_text(encoding="utf-8")
+    monster_ai_m25 = shared_attack
     actor_pursuit_m73 = (root / "src/server/actor/ActorAttackPursuit.luau").read_text(encoding="utf-8")
     for required in [
         'RunService.Heartbeat:Wait()',
@@ -137,7 +143,7 @@ def check_actor_runtime_contracts(
     ]:
         if required not in actor_pursuit_m73:
             report_error(f"shared continuous attack pursuit missing {required}")
-    pursuit_body_m25 = monster_ai_m25.split('local function pursueDirectlyDuringAttack', 1)[-1].split('local function maintainAttackPursuit', 1)[0]
+    pursuit_body_m25 = monster_ai_m25.split('local function maintainPursuit', 1)[1].split('function Executor.NewPursuit', 1)[0]
     if 'MoveTo(' in pursuit_body_m25:
         report_error("active-attack pursuit must not stream MoveTo destinations")
 

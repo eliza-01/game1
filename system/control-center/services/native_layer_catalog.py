@@ -28,6 +28,9 @@ from native_layer_batch import digest, is_current_publication
 
 POLICY_VERSION = 'native-layer-authoring-v1'
 PLAYER_POLICY = 'common-lower-v2-native-fade'
+# Semantic format is independent of validation policy revisions. Keep the
+# current key namespace so M695's accepted IDs are not invalidated.
+PLAYER_CONTENT_FORMAT = 'common-lower-v2-native-fade'
 # Explicit canonical authoring source for the current human rig families.
 # Do not choose a random weapon or replace a missing common source silently.
 COMMON_MOVEMENT = {'human_male': '1hs', 'human_female': '1hs'}
@@ -459,7 +462,7 @@ class NativeLayerCatalog:
             semantics = json.loads(semantic)
             if not isinstance(semantics, list) or len(semantics) != 3 or not isinstance(semantics[2], list) or not semantics[2]:
                 raise ValueError('invalid sparse semantic data')
-            content = digest([PLAYER_POLICY if job['role'] == 'player_lower' else POLICY_VERSION, job['role'], job['kind'], job['identity'], job['skeletonSignature'],
+            content = digest([PLAYER_CONTENT_FORMAT if job['role'] == 'player_lower' else POLICY_VERSION, job['role'], job['kind'], job['identity'], job['skeletonSignature'],
                               meta['mask'], meta['roots'], semantics])
             encoded = payload['rbxm']
             if not isinstance(encoded, str) or not 40 < len(encoded) <= 4*1024*1024:

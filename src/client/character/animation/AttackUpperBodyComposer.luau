@@ -8,6 +8,7 @@ local CombatShared = Shared:WaitForChild("combat")
 local AttackConfig = require(CombatShared:WaitForChild("AttackConfig"))
 local AimPoseController = require(script.Parent.Parent.Parent:WaitForChild("combat"):WaitForChild("AimPoseController"))
 local CharacterUpperBodyRig = require(script.Parent:WaitForChild("CharacterUpperBodyRig"))
+local NativePlayerLower = require(script.Parent:WaitForChild("NativePlayerLowerTrack"))
 
 -- One scheduler for local and observer instances; no scan of inactive players.
 local activeComposers = {}
@@ -46,6 +47,7 @@ local blendStartedAt = 0
 local exitBlendStartedAt = 0
 local exitBlendRequested = false
 local upperPairs = {}
+local native = nil
 
 local function findNamedBone(root: Instance, name: string): Bone?
 	local object = root:FindFirstChild(name, true)
@@ -84,6 +86,11 @@ end
 
 local function destroyProxy()
 	activeComposers[AttackUpperBodyComposer] = nil
+	if native then
+		native:Destroy()
+		native = nil
+		sourceTrack = nil -- cache/replication owns this track
+	end
 	if ownsLocalAim then AimPoseController.SetPoseDrivenExternally(false) end
 	upperPairs = {}
 	targetBridge = nil
@@ -239,7 +246,8 @@ function AttackUpperBodyComposer.Begin(
     descriptor: any,
     playbackSpeed: number,
     stillValid: (() -> boolean)?,
-    playbackDuration: number?
+    playbackDuration: number?,
+    nativeContext: any?
 ): (AnimationTrack?, string?, number?)
 	local visual = character:FindFirstChild("Visual")
 	if not visual or not visual:IsA("Model") then
@@ -252,6 +260,28 @@ function AttackUpperBodyComposer.Begin(
 	local host = nearestBasePart(bridge)
 	if not host then
 		return nil, "upper-body bridge has no BasePart host"
+	end
+
+	if nativeContext then
+		local prepared, reason = NativePlayerLower.Prepare(nativeContext, descriptor, bridge, host, stillValid)
+		if not prepared then return nil, reason end
+		if stillValid and not stillValid() then return nil, "native attack cancelled" end
+		destroyProxy()
+		native = prepared
+		active, activeCharacter = true, character
+		targetBridge, targetHost = bridge, host
+		sourceTrack = prepared.attack
+		sourcePlaybackSpeed = math.max(0.01, tonumber(playbackSpeed) or 1)
+		if typeof(playbackDuration) == "number" and playbackDuration > 0.001 then
+			sourcePlaybackSpeed = math.max(0.01, sourceTrack.Length / playbackDuration)
+		end
+		blendStartedAt = os.clock()
+		if ownsLocalAim then AimPoseController.SetPoseDrivenExternally(true) end
+        local okStart, startError = pcall(prepared.Start, prepared, sourcePlaybackSpeed)
+        if not okStart then destroyProxy(); return nil, "native start failed: " .. tostring(startError) end
+		activeComposers[AttackUpperBodyComposer] = { hold = holdPose, step = composePose }
+		startScheduler()
+		return sourceTrack, nil, sourcePlaybackSpeed
 	end
 
 	local proxy, animator, proxyError = prepareProxy(visual)
@@ -355,12 +385,37 @@ function AttackUpperBodyComposer.SeekPhase(phase: number, speed: number): boolea
 	return AttackUpperBodyComposer.SetPlaybackSpeed(speed)
 end
 
+function AttackUpperBodyComposer.IsNative(): boolean
+    return native ~= nil
+end
+
+function AttackUpperBodyComposer.ObserveNative(character, plan, observed): boolean
+    if ownsLocalAim then return false end
+    if native and not native.owner then native:UpdateObservation(observed); return true end
+    local visual = character:FindFirstChild("Visual")
+    local bridge = visual and CharacterUpperBodyRig.ResolveBridge(visual)
+    local host = bridge and nearestBasePart(bridge)
+    if not bridge or not host then return false end
+    destroyProxy()
+    native = NativePlayerLower.Observe(plan, bridge, host, observed)
+    active, activeCharacter = true, character
+    targetBridge, targetHost = bridge, host
+    activeComposers[AttackUpperBodyComposer] = { hold = holdPose, step = composePose }
+    startScheduler()
+    return true
+end
+
 function AttackUpperBodyComposer.End()
 	destroyProxy()
 end
 
 holdPose = function(deltaTime: number)
 	local track = sourceTrack
+    if native then
+        if not native.owner then return end
+        local weight = blendWeight(os.clock())
+        native:Before(weight)
+    end
 	if not active or not track or sourcePoseFrozen then return end
     if sourcePlaybackSpeed <= 0 then
         -- Observer reverse playback must not auto-stop at the first frame.
@@ -394,6 +449,14 @@ composePose = function(deltaTime: number)
 		return
 	end
 	local currentCharacter = activeCharacter
+    if native then
+        if not currentCharacter or not currentCharacter.Parent then destroyProxy(); return end
+        native:Correct()
+        if ownsLocalAim then AimPoseController.StepAfterExternalPose(deltaTime) end
+        local _, exitComplete = blendWeight(os.clock())
+        if native.owner and exitComplete then destroyProxy() end
+        return
+    end
 	local target = targetBridge
 	local targetRoot = targetHost
 	local source = sourceBridge

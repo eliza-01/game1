@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Phase = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("combat"):WaitForChild("AttackPresentationPhase"))
 local Composer = require(script.Parent:WaitForChild("AttackUpperBodyComposer"))
+local NativePlayerLower = require(script.Parent:WaitForChild("NativePlayerLowerTrack"))
 local Controller = {}
 local ATTRIBUTE = Phase.Attribute
 local entries = {}
@@ -27,6 +28,7 @@ local function stop(entry)
     entry.generation += 1
     entry.state = nil
     entry.track = nil
+    entry.native = false
     entry.composer.End()
 end
 
@@ -38,7 +40,7 @@ end
 
 local function align(entry)
     local state, track = entry.state, entry.track
-    if not state or not track then return end
+    if not state or not track or entry.native then return end
     local phase, rate = Phase.Resolve(state, Workspace:GetServerTimeNow())
     entry.composer.SeekPhase(phase, track.Length / state.duration * rate)
     local fade = entry.composer.GetExitBlendSeconds()
@@ -75,6 +77,52 @@ local function refresh(entry)
         -- the accepted attack interval. No continuous polling when idle.
         while valid() and not entry.model:FindFirstChild("Visual") do task.wait(0.05) end
         if not valid() then return end
+        local plan = NativePlayerLower.Plan(entry.model, state)
+        if plan then
+            -- Native owner tracks replicate through the existing server-created
+            -- Animator. Detect those tracks, not a local-only model attribute.
+            -- Poll only accepted, active attacks; no idle or per-bone scan.
+            local absentSince = os.clock()
+            while valid() do
+                local observed, nativeAttackPresent = NativePlayerLower.FindReplicated(entry.model, plan)
+                if observed then
+                    absentSince = os.clock()
+                    if entry.composer.ObserveNative(entry.model, plan, observed) then
+                        entry.native = true
+                        entry.track = observed.attack
+                    end
+                elseif nativeAttackPresent then
+                    absentSince = os.clock()
+                    -- Replication can deliver the attack before its Lower.
+                    -- Never compose a legacy proxy over a real native attack.
+                    if not entry.native and entry.track then
+                        entry.composer.End()
+                        entry.track = nil
+                    end
+                elseif os.clock() - absentSince >= 0.30 then
+                    -- An airborne/unsupported or failed native owner may have
+                    -- selected the existing proxy. Reconstruct only in this case.
+                    if entry.native then
+                        entry.composer.End()
+                        entry.native, entry.track = false, nil
+                    end
+                    if not entry.track then
+                        local current = entry.state
+                        local function legacyValid()
+                            if not valid() then return false end
+                            local _, present = NativePlayerLower.FindReplicated(entry.model, plan)
+                            return not present
+                        end
+                        local track = entry.composer.Begin(entry.model, current, 1, legacyValid, current.duration)
+                        if not valid() then break end
+                        if track then entry.track = track; align(entry) end
+                    end
+                end
+                task.wait(0.08)
+            end
+            if entry.generation == generation then stop(entry) end
+            return
+        end
         local track, reason = entry.composer.Begin(entry.model, state, 1, valid, state.duration)
         if not valid() then
             if entry.generation == generation then stop(entry) end

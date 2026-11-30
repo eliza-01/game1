@@ -21,6 +21,7 @@ local AnimationResolver = require(script.Parent:WaitForChild("AnimationResolver"
 local AnimationTrackCache = require(script.Parent:WaitForChild("AnimationTrackCache"))
 local SocialAnimationPlayback = require(script.Parent:WaitForChild("SocialAnimationPlayback"))
 local AttackUpperBodyComposer = require(script.Parent:WaitForChild("AttackUpperBodyComposer"))
+local NativePlayerLower = require(script.Parent:WaitForChild("NativePlayerLowerTrack"))
 
 local CharacterAnimationController = {}
 
@@ -32,6 +33,9 @@ local cache = nil
 local warmResult = nil
 local currentLoop = nil
 local currentLoopClipId = ""
+local currentLoopSlot = ""
+local locomotionCatalog = nil
+local nativeContext = nil
 -- Per-spawn airborne playback; movement owns the physical jump state.
 local airborneSequence = -1
 local jumpStartFinished = false
@@ -78,12 +82,19 @@ local function disconnectAll()
 	table.clear(connections)
 end
 
+local function clearNativeContext()
+    if nativeContext then nativeContext.cancelled = true end
+    nativeContext = nil
+end
+
 local function clearCharacter()
 	disconnectJumpStart()
 	airborneSequence = -1
 	jumpStartFinished = false
 	jumpWarningSequence = -1
 	disconnectAll()
+    clearNativeContext()
+    AttackUpperBodyComposer.End() -- stop cache-owned tracks before cache destruction
 	if cache then
 		cache:Destroy()
 	end
@@ -93,6 +104,8 @@ local function clearCharacter()
 	animator = nil
 	currentLoop = nil
 	currentLoopClipId = ""
+    currentLoopSlot = ""
+    locomotionCatalog = nil
 	currentAction = nil
 	currentActionOnComplete = nil
 	currentActionSlot = ""
@@ -102,7 +115,6 @@ local function clearCharacter()
 	currentActionClipId = ""
 	currentActionToken += 1
 	attackLowerBodyActive = false
-	AttackUpperBodyComposer.End()
 	lifeTransition = false
 	lastLifeState = "Alive"
 	deathTrack = nil
@@ -208,6 +220,7 @@ end
 local refreshLoop
 
 local function stopCurrentAction(fadeTime: number?, retainLifePose: boolean?)
+    clearNativeContext()
 	local retaining = retainLifePose == true and currentAction ~= nil
 		and (currentAction == reviveTrack or currentAction == deathTrack)
 	if not retaining then
@@ -216,6 +229,7 @@ local function stopCurrentAction(fadeTime: number?, retainLifePose: boolean?)
 	end
 	if character and currentActionSlot == "attack" then
 		character:SetAttribute("AnimationAttackUpperBodyComposed", false)
+        character:SetAttribute("AnimationAttackNativeLower", false)
 		character:SetAttribute("AnimationAttackLowerBodySlot", nil)
 		character:SetAttribute("AnimationAttackBridgeBone", nil)
 		character:SetAttribute("AnimationActionEndsAt", nil)
@@ -239,6 +253,7 @@ local function finishAttackPresentation(boundCharacter: Model, token: number)
 	end
 	currentActionLockedUntil = 0
 	currentActionSlot = ""
+    clearNativeContext()
 	if currentActionComposed then
 		AttackUpperBodyComposer.End()
 	elseif currentAction and currentAction.IsPlaying then
@@ -251,6 +266,7 @@ local function finishAttackPresentation(boundCharacter: Model, token: number)
 	currentAction = nil
 	boundCharacter:SetAttribute("AnimationActionEndsAt", nil)
 	boundCharacter:SetAttribute("AnimationAttackUpperBodyComposed", false)
+    boundCharacter:SetAttribute("AnimationAttackNativeLower", false)
 	boundCharacter:SetAttribute("AnimationAttackLowerBodySlot", nil)
 	boundCharacter:SetAttribute("AnimationAttackBridgeBone", nil)
 	refreshLoop()
@@ -342,6 +358,13 @@ refreshLoop = function()
 	local inJump = character:GetAttribute("AnimationAirborne") == true
 	local sequence = tonumber(character:GetAttribute("AnimationJumpSequence")) or 0
 	if inJump then
+        -- Jump has no published verified Lower. Transfer this attack to the
+        -- existing presentation owner without changing the combat clock.
+        if nativeContext then
+            local context = nativeContext
+            clearNativeContext()
+            task.defer(context.fallback, "airborne")
+        end
 		if airborneSequence ~= sequence then
 			-- A new accepted impulse restarts jump_start, even when the same
 			-- AnimationTrack is cached from an earlier jump.
@@ -378,6 +401,9 @@ refreshLoop = function()
 		slot = movementSlot()
 		descriptor = AnimationResolver.ResolveLocomotion(character, slot)
 	end
+    if nativeContext then
+        descriptor = NativePlayerLower.BaseDescriptor(nativeContext.plan, slot, descriptor, locomotionCatalog)
+    end
 	if attackLowerBodyActive then
 		character:SetAttribute("AnimationAttackLowerBodySlot", slot)
 	end
@@ -395,6 +421,7 @@ refreshLoop = function()
 		publishPlaybackPercent(slot)
 	end
 	if currentLoop and currentLoopClipId == clipId and currentLoop.IsPlaying then
+        currentLoopSlot = slot
 		releaseLifeHold()
 		applyBackwardPlayback(currentLoop, slot)
 		return
@@ -404,6 +431,7 @@ refreshLoop = function()
 	if not cache:IsLoaded(nextTrack) then
 		loopPending = true
 		if currentLoop and currentLoop.IsPlaying then return end
+        if nativeContext then return end -- do not substitute an unverified idle
 		local idle = AnimationResolver.Resolve(character, "base", nil, "idle")
 		local idleTrack = idle and cache:Get(idle) or nil
 		if not cache:IsLoaded(idleTrack) then return end
@@ -418,11 +446,14 @@ refreshLoop = function()
 	disconnectJumpStart()
 	currentLoop = nextTrack
 	currentLoopClipId = clipId
+    currentLoopSlot = slot
 	nextTrack.Looped = descriptor.looped == true
 	if reviveTrack or deathTrack then
 		-- Full replacement weight before fading an Action4 hold: two unequal
 		-- fade lengths must not expose the rig's bind pose between tracks.
 		nextTrack:Play(0, 1, playbackScale)
+	elseif nativeContext then
+        nextTrack:Play(0, 1, playbackScale) -- one verified base; no overlapping base fade
 	elseif isJumpSlot then
 		nextTrack:Play(0.05, 1, playbackScale)
 	else
@@ -430,7 +461,7 @@ refreshLoop = function()
 		nextTrack:Play(0.15, 1, playbackScale)
 	end
 	if previousLoop and previousLoop ~= nextTrack and previousLoop.IsPlaying then
-		previousLoop:Stop(if isJumpSlot then 0.05 else 0.15)
+		previousLoop:Stop(if nativeContext then 0 elseif isJumpSlot then 0.05 else 0.15)
 	end
 	releaseLifeHold()
 	applyBackwardPlayback(nextTrack, slot)
@@ -615,6 +646,17 @@ local function attachAnimator(newCharacter: Model): boolean
 	cache = AnimationTrackCache.new(animator)
 	local boundCache = cache
 	local descriptors = AnimationResolver.ListForCharacter(newCharacter)
+    locomotionCatalog = table.clone(descriptors)
+    local lowerDescriptors = NativePlayerLower.PrewarmDescriptors(newCharacter)
+    -- Optional derived clips never block the existing character reveal gate.
+    if #lowerDescriptors > 0 then
+        task.spawn(function()
+            local result = boundCache:Prewarm(lowerDescriptors, 4)
+            if character == newCharacter and cache == boundCache then
+                print(("[M696][native-player-lower] prewarm %d/%d ready"):format(result.ready, result.total))
+            end
+        end)
+    end
 	task.spawn(function()
 		local result = boundCache:Prewarm(descriptors, 4)
 		if character ~= newCharacter or cache ~= boundCache then return end
@@ -752,6 +794,49 @@ function CharacterAnimationController.PlayAction(slot: string)
     boundCharacter:SetAttribute("AnimationAttackLowerBodySlot", movementSlot())
     boundCharacter:SetAttribute("AnimationPlaybackSpeedPercent", timeline.animationSpeedPercent)
     boundCharacter:SetAttribute("AnimationAttackCompositionError", nil)
+    boundCharacter:SetAttribute("AnimationAttackNativeLower", false)
+    local context = nil
+    local plan = if not fallback and boundCache and boundCharacter:GetAttribute("AnimationAirborne") ~= true
+        then NativePlayerLower.Plan(boundCharacter, descriptor) else nil
+    if plan then
+        context = {plan = plan, cache = boundCache, getBase = function() return currentLoop, currentLoopSlot end}
+        nativeContext = context
+        context.fallback = function(reason)
+            -- Initial preparation owns its own cancellation/fallback. Only a
+            -- committed native track may hand off an in-progress attack here.
+            if not context.track or character ~= boundCharacter or cache ~= boundCache
+                or currentAction ~= context.track or currentActionSlot ~= "attack"
+                or not AttackUpperBodyComposer.IsNative() then return end
+            local handoffToken = currentActionToken
+            local oldTrack = currentAction
+            local phase = oldTrack.TimePosition / math.max(oldTrack.Length, 0.001)
+            local normalizedSpeed = oldTrack.Speed / math.max(oldTrack.Length, 0.001)
+            local handoffAt = os.clock()
+            if nativeContext == context then clearNativeContext() end
+            context.cancelled = true
+            AttackUpperBodyComposer.End()
+            currentAction, currentActionComposed = nil, false
+            boundCharacter:SetAttribute("AnimationAttackUpperBodyComposed", false)
+            boundCharacter:SetAttribute("AnimationAttackNativeLower", false)
+            warn("[M696][native-player-lower] fallback: " .. tostring(reason))
+            refreshLoop()
+            local function valid()
+                return character == boundCharacter and cache == boundCache and currentActionToken == handoffToken
+                    and currentActionSlot == "attack" and not lifeTransition and os.clock() < currentActionLockedUntil
+            end
+            if not valid() then return end
+            local replacement, err = AttackUpperBodyComposer.Begin(boundCharacter, descriptor, playbackSpeed, valid, timeline.playbackDuration)
+            if not valid() then return end
+            if not replacement then
+                boundCharacter:SetAttribute("AnimationAttackCompositionError", tostring(err))
+                return
+            end
+            currentAction, currentActionComposed = replacement, true
+            boundCharacter:SetAttribute("AnimationAttackUpperBodyComposed", true)
+            AttackUpperBodyComposer.SeekPhase(math.clamp(phase + (os.clock() - handoffAt) * normalizedSpeed, 0, 0.9999), normalizedSpeed * replacement.Length)
+            if currentActionLockedUntil - os.clock() <= AttackUpperBodyComposer.GetExitBlendSeconds() then AttackUpperBodyComposer.BeginExitBlend() end
+        end
+    end
     refreshLoop()
 
     -- The presentation pipeline is asynchronous; delays below remain based on
@@ -765,13 +850,21 @@ function CharacterAnimationController.PlayAction(slot: string)
         boundCharacter, tostring(boundCharacter:GetAttribute("AnimationWeaponSet") or ""))
     if not fallback or previewAuthored then
         task.spawn(function()
+            local function valid()
+                return character == boundCharacter and cache == boundCache
+                    and currentActionToken == token and currentActionSlot == "attack"
+                    and not lifeTransition and os.clock() < actionStartedAt + runtimeDuration
+            end
             local track, reason, loadedSpeed = AttackUpperBodyComposer.Begin(
-                boundCharacter, descriptor, playbackSpeed, function()
-                    return character == boundCharacter and cache == boundCache
-                        and currentActionToken == token and currentActionSlot == "attack"
-                        and not lifeTransition and os.clock() < actionStartedAt + runtimeDuration
-                end, timeline.playbackDuration
+                boundCharacter, descriptor, playbackSpeed, valid, timeline.playbackDuration, context
             )
+            if not track and context and valid() then
+                if nativeContext == context then clearNativeContext() end
+                context.cancelled = true
+                warn("[M696][native-player-lower] fallback: " .. tostring(reason))
+                refreshLoop()
+                track, reason, loadedSpeed = AttackUpperBodyComposer.Begin(boundCharacter, descriptor, playbackSpeed, valid, timeline.playbackDuration)
+            end
             if currentActionToken ~= token or character ~= boundCharacter then
                 -- Begin's validity guard owns stale resource cleanup.
                 return
@@ -784,6 +877,9 @@ function CharacterAnimationController.PlayAction(slot: string)
             end
             currentAction = track
             currentActionComposed = true
+            local isNative = AttackUpperBodyComposer.IsNative()
+            if isNative and context then context.track = track end
+            boundCharacter:SetAttribute("AnimationAttackNativeLower", isNative)
             -- Visual speed is corrected for the actual loaded animation length,
             -- while the timeline and server HitEnd are NEVER recalculated.
             timeline.playbackSpeed = loadedSpeed or playbackSpeed
@@ -796,6 +892,9 @@ function CharacterAnimationController.PlayAction(slot: string)
                 pcall(function()
                     track.TimePosition = math.min(track.Length - 1 / 120, elapsed * timeline.playbackSpeed)
                 end)
+            end
+            if currentActionLockedUntil - os.clock() <= AttackUpperBodyComposer.GetExitBlendSeconds() then
+                AttackUpperBodyComposer.BeginExitBlend()
             end
         end)
     end
@@ -869,9 +968,10 @@ function CharacterAnimationController.BounceCurrentAttack(clipId: string, revers
 		if character ~= boundCharacter or currentActionToken ~= bounceToken then
 			return
 		end
-		if boundTrack then
-			pcall(function() boundTrack.TimePosition = 0 end)
-		end
+        local activeTrack = currentAction or boundTrack
+        if activeTrack then
+            pcall(function() activeTrack.TimePosition = 0 end)
+        end
 		if currentActionComposed then
 			AttackUpperBodyComposer.SetPlaybackSpeed(0)
 			AttackUpperBodyComposer.BeginExitBlend()

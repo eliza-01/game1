@@ -7,8 +7,15 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Phase = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("combat"):WaitForChild("AttackPresentationPhase"))
 local Composer = require(script.Parent:WaitForChild("AttackUpperBodyComposer"))
+local AimPose = require(script.Parent.Parent.Parent:WaitForChild("combat"):WaitForChild("AimPoseController"))
 local NativePlayerLower = require(script.Parent:WaitForChild("NativePlayerLowerTrack"))
+local Probe = require(script.Parent.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Controller = {}
+local function coverage(state, path)
+    if Probe.IsCapturing() then
+        print(string.format("[M705][qa-animation] serial=%s attack=%s path=%s", tostring(state.serial), tostring(state.animationId), path))
+    end
+end
 local ATTRIBUTE = Phase.Attribute
 local entries = {}
 local playerConnections = {}
@@ -30,6 +37,7 @@ local function stop(entry)
     entry.track = nil
     entry.native = false
     entry.composer.End()
+    AimPose.SetObserver(entry.model, false)
 end
 
 local function eligible(entry): boolean
@@ -60,11 +68,13 @@ local function refresh(entry)
         -- the completion callback will align against the latest snapshot.
         if entry.state.bounceAt == state.bounceAt then return end
         entry.state = state
+        if state.bounceAt then AimPose.SetObserver(entry.model, false) end
         align(entry)
         return
     end
     stop(entry)
     entry.state = state
+    AimPose.SetObserver(entry.model, state.bounceAt == nil)
     local generation = entry.generation
     local weapon = entry.model:GetAttribute("EquippedWeaponType")
     entry.weapon = weapon
@@ -88,6 +98,7 @@ local function refresh(entry)
                 if observed then
                     absentSince = os.clock()
                     if entry.composer.ObserveNative(entry.model, plan, observed) then
+                        if not entry.native then coverage(entry.state, "observer_native") end
                         entry.native = true
                         entry.track = observed.attack
                     end
@@ -115,7 +126,7 @@ local function refresh(entry)
                         end
                         local track = entry.composer.Begin(entry.model, current, 1, legacyValid, current.duration)
                         if not valid() then break end
-                        if track then entry.track = track; align(entry) end
+                        if track then entry.track = track; coverage(current, "observer_sampler"); align(entry) end
                     end
                 end
                 task.wait(0.08)
@@ -134,6 +145,7 @@ local function refresh(entry)
             return
         end
         entry.track = track
+        coverage(state, "observer_sampler")
         align(entry)
     end)
 end

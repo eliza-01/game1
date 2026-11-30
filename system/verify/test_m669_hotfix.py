@@ -47,9 +47,9 @@ class M669(unittest.TestCase):
 
     def test_everyday_reverse_input_faces_travel(self):
         move=read('src/client/character/MovementController.luau')
-        self.assertIn('return attackMovementRunning() and axis.Y < -0.001',move)
+        self.assertIn('travel:Dot(aim) <= -BACKPEDAL_COS',move)
         self.assertNotIn('axis = Vector2.new(0, -1)',move)
-        self.assertIn('controllerManager.FacingDirection = moveDirection',move)
+        self.assertIn('controllerManager.FacingDirection = if backwardActive then -moveDirection.Unit else moveDirection',move)
         self.assertIn('local walkActive = walkModifierActive or backwardActive',move)
         self.assertIn('local nextDirectionMode = backwardActive and "Backward" or "Forward"',move)
 

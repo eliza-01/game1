@@ -71,7 +71,22 @@ function Controller.Start()
         BackgroundTransparency=1, BorderSizePixel=0, ScrollBarThickness=6,
         ScrollBarImageColor3=Color3.fromRGB(135,155,175), CanvasSize=UDim2.fromOffset(0,0),
         AutomaticCanvasSize=Enum.AutomaticSize.None})
+    local qa
+    local qaOk, qaResult=pcall(function()
+        return require(script.Parent:WaitForChild("RuntimeAcceptancePanel")).Mount(panel,playerGui)
+    end)
+    if qaOk then qa=qaResult else warn("[M705][qa] optional panel unavailable: "..tostring(qaResult)) end
+    if qa then
+        toggle.Size=UDim2.new(1/3,-8,0,36)
+        mnpcStatus.Size=UDim2.new(1/3,-8,0,36)
+        mnpcStatus.Position=UDim2.new(1/3,4,0,8)
+        local qaButton=button(panel,"QA",UDim2.new(1/3,-8,0,36),UDim2.new(2/3,4,0,8))
+        qaButton.Activated:Connect(function()
+            scroll.Visible=false; mnpcScroll.Visible=false; qa.show()
+        end)
+    end
     local function renderMnpc(view)
+        if qa then qa.view.Visible=false end
         mnpcScroll:ClearAllChildren()
         local y = 0
         local function line(parent, value, x, top, height, strong, color)
@@ -105,6 +120,7 @@ function Controller.Start()
         mnpcScroll.Visible = true
     end
     local function showCapture()
+        if qa then qa.view.Visible=false end
         mnpcScroll.Visible = false
         scroll.Visible = true
     end
@@ -125,6 +141,7 @@ function Controller.Start()
         renderMnpc(MnpcView.Build(snapshot,Options.MnpcDemandEnabled(),reason))
     end)
     toggle.Activated:Connect(function()
+        if qa and qa.isActive() then return end
         showCapture()
         if recording then
             recording = false

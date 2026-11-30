@@ -92,7 +92,7 @@ if not floraOk then warn("[game1][client] flora effect startup failed: " .. tost
 require(script:WaitForChild("world"):WaitForChild("BoneOrbController")).Start()
 require(script:WaitForChild("world"):WaitForChild("BoneFireController")).Start()
 -- Debug modules are optional: Studio or global published debug enabled.
--- GP remains Studio-only.
+-- GP shares the authorized published debug policy; AG stays Studio-only.
 local DebugAccess = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 if DebugAccess.ClientAllowed() then
     require(DevRoot:WaitForChild("StudioDebugDock")).Start()
@@ -107,7 +107,7 @@ if DebugAccess.ClientAllowed() then
             end)
             if not ok then warn("[game1][gameplay-test] client startup failed: " .. tostring(err)) end
         end)
-        if profile.slots.AG ~= nil then
+        if game:GetService("RunService"):IsStudio() and profile.slots.AG ~= nil then
             task.spawn(function() require(DevRoot:WaitForChild("GameplayAggroController")).Start() end)
         end
         task.spawn(function() require(DevRoot:WaitForChild("GameplayBufferController")).Start() end)

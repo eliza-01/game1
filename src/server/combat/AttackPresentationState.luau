@@ -6,6 +6,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Phase = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("combat"):WaitForChild("AttackPresentationPhase"))
 local State = {}
 State.Attribute = Phase.Attribute
+State.AimAttribute = Phase.AimAttribute
+State.AimRemoteName = Phase.AimRemoteName
+
+function State.SetAim(character: Model, origin: Vector3, direction: Vector3)
+    -- One atomic cosmetic ray, never used by damage or hit geometry.
+    if not (math.abs(direction.Magnitude - 1) < 0.001) then return end
+    local up = if math.abs(direction.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis
+    character:SetAttribute(State.AimAttribute, CFrame.lookAt(origin, origin + direction, up))
+end
 
 function State.Begin(character: Model, serial: number, descriptor: any, duration: number): any?
     local animationId = descriptor and tostring(descriptor.animationId or "") or ""
@@ -24,11 +33,13 @@ function State.Bounce(character: Model, state: any?, reverseSpeed: number, recov
     state.bounceAt = now
     state.reverseSpeed = math.max(0.1, reverseSpeed)
     state.endAt = now + recovery
+    character:SetAttribute(State.AimAttribute, nil)
     character:SetAttribute(State.Attribute, HttpService:JSONEncode(state))
 end
 
 function State.Clear(character: Model)
     character:SetAttribute(State.Attribute, nil)
+    character:SetAttribute(State.AimAttribute, nil)
 end
 
 return table.freeze(State)

@@ -12,7 +12,7 @@ local function publishedDebugEnabled(): boolean
     return debugAccess().ServerEnabled()
 end
 local function gameplayTestEnabled(): boolean
-    return RunService:IsStudio() and debugAccess().GameplayTestEnabled()
+    return debugAccess().GameplayTestEnabled()
 end
 
 function ServiceCatalog.Build(root: Instance)
@@ -95,6 +95,9 @@ function ServiceCatalog.Build(root: Instance)
         {name = "PublishedDebugAccessService", critical = false, start = function()
             if publishedDebugEnabled() then require(dev:WaitForChild("PublishedDebugAccessService")).Start() end
         end},
+        {name = "RuntimeAcceptanceService", critical = false, dependsOn = {"PublishedDebugAccessService"}, start = function()
+            if publishedDebugEnabled() then require(dev:WaitForChild("RuntimeAcceptanceService")).Start() end
+        end},
         {name = "CustomScalingDebugService", critical = false, start = function()
             if publishedDebugEnabled() then require(dev:WaitForChild("CustomScalingDebugService")).Start() end
         end},
@@ -111,7 +114,7 @@ function ServiceCatalog.Build(root: Instance)
             if gameplayTestEnabled() then require(dev:WaitForChild("GameplayTestService")).Start() end
         end},
         {name = "GameplayAggroService", critical = false, dependsOn = {"GameplayTestService"}, start = function()
-            if gameplayTestEnabled() then require(dev:WaitForChild("GameplayAggroService")).Start() end
+            if RunService:IsStudio() and gameplayTestEnabled() then require(dev:WaitForChild("GameplayAggroService")).Start() end
         end},
         {name = "HouseSocketDebugService", critical = false, dependsOn = {"HouseSocketService"}, start = function()
             if socketsEnabled and publishedDebugEnabled() then require(dev:WaitForChild("HouseSocketDebugService")).Start() end

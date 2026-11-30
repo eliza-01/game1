@@ -274,7 +274,7 @@ $('option-sockets-runtime-save').onclick=()=>game1OptionsSave({socketRuntime:{en
 const GAME1_HP_FIELDS={
   screen:[['enabled','Enabled'],['width','Width · px',60,560,1],['height','Height · px',6,60,1],['border','Outline · px',0,8,0.5],['textSize','HP digits · px',8,36,1],['top','Top offset · px',0,160,1]],
   self:[['enabled','Show above player'],['width','Width · px',60,560,1],['height','Height · px',6,60,1],['border','Outline · px',0,8,0.5],['nameSize','Name font · px',8,40,1],['levelSize','Level font · px',8,40,1],['offsetStuds','Above head · studs',0,12,0.25]],
-  monster:[['enabled','Show above monsters'],['maxDistanceStuds','Name + HP visibility radius · studs',20,800,1],['width','Width · px',60,560,1],['height','Height · px',6,60,1],['border','Outline · px',0,8,0.5],['nameSize','Name font · px',8,40,1],['levelSize','Level font · px',8,40,1],['offsetStuds','Above head · studs',0,12,0.25]],
+  monster:[['enabled','Show above monsters'],['maxDistanceStuds','Name + HP visibility radius · studs',20,800,1],['width','Width · px',60,560,1],['height','Height · px',6,60,1],['border','Outline · px',0,8,0.5],['nameSize','Name font · px',8,40,1],['offsetStuds','Above head · studs',0,12,0.25]],
   colors:[['green','Green (above 65%)'],['yellow','Yellow (31–65%)'],['red','Red (0–30%)']],
 };
 function game1HealthEnsureDrafts(){

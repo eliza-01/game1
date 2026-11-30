@@ -2,6 +2,8 @@ local Balance = require(script.Parent.Parent:WaitForChild("balance"):WaitForChil
 return table.freeze({
     Range = 7,
     MaxAimDistance = 420,
+    VisualAimSendInterval = 0.12,
+    VisualAimMinServerInterval = 0.10,
     AttackRadiusEpsilon = 0.15,
     -- Head/body boxes are precomputed once from visual-mesh bounds. Arc
     -- contact deals normal melee damage; headshot is a separate live

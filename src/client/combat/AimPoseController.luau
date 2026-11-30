@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local CombatShared = Shared:WaitForChild("combat")
 local AttackConfig = require(CombatShared:WaitForChild("AttackConfig"))
 local AimPitchGeometry = require(CombatShared:WaitForChild("AimPitchGeometry"))
+local Phase = require(CombatShared:WaitForChild("AttackPresentationPhase"))
 local CameraController = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CameraController"))
 local CharacterUpperBodyRig = require(script.Parent.Parent:WaitForChild("character")
     :WaitForChild("animation"):WaitForChild("CharacterUpperBodyRig"))
@@ -24,6 +25,7 @@ local targetPosition: Vector3? = nil
 local presentationAimDirection: Vector3? = nil
 local activeUntil = 0
 local angles = AimAngleState.New()
+local observers = {}
 
 local RETICLE_GUI_NAME = "Game1AimReticle"
 
@@ -111,7 +113,7 @@ local function clearCharacter()
     presentationAimDirection = nil
     activeUntil = 0
     angles = AimAngleState.New()
-    table.clear(previousProcedural)
+    -- PreAnimation removes all previous deltas, including observers.
 end
 
 local function bindCharacter(newCharacter: Model)
@@ -144,11 +146,8 @@ local function restorePreviousProcedural()
     table.clear(previousProcedural)
 end
 
-local function desiredTorsoAngles(now: number): (number, number, boolean)
-    local currentRoot = root
+local function desiredTorsoAngles(model: Model?, currentRoot: BasePart?, target: Vector3?, rayDirection: Vector3?, movingAttack: boolean): (number, number, boolean)
     if not currentRoot or not currentRoot.Parent then return 0, 0, false end
-    local activeAttack = targetPosition ~= nil and now <= activeUntil
-    local target = if activeAttack then targetPosition else nil
     -- Bow and melee both receive a live camera-ray target through the entire
     -- attack. This cosmetic pose never determines server hit timing.
     if not target then return 0, 0, false end
@@ -164,17 +163,15 @@ local function desiredTorsoAngles(now: number): (number, number, boolean)
     -- reticle ray instead. Nearby downward aim fades toward level, while true
     -- upward aim and long-range vertical shots stay available.
     local pitch = AimPitchGeometry.Resolve(
-        presentationAimDirection, direction,
+        rayDirection, direction,
         AttackConfig.CloseAimPitchNeutralStuds, AttackConfig.CloseAimPitchFullStuds
     )
     -- During any attack the pelvis/feet face travel. The same spine bridge
     -- keeps bow and melee swings aligned to the camera while strafing; the
     -- stationary character retains the authored 70-degree limit.
-    local movingAttack = activeAttack and character ~= nil
-        and tostring(character:GetAttribute("MovementState") or "Idle") ~= "Idle"
     -- Preserve bow's authored envelope. Melee may turn its upper body across
     -- the complete cursor arc while its lower body continues following travel.
-    local melee = character ~= nil and tostring(character:GetAttribute("EquippedWeaponType") or "") ~= "bow"
+    local melee = model ~= nil and tostring(model:GetAttribute("EquippedWeaponType") or "") ~= "bow"
     local yawLimit = if movingAttack then
         (if melee then AttackConfig.MovingMeleeTorsoYawLimit else AttackConfig.MovingAttackTorsoYawLimit)
         else AttackConfig.TorsoYawLimit
@@ -182,8 +179,7 @@ local function desiredTorsoAngles(now: number): (number, number, boolean)
         math.clamp(pitch, -AttackConfig.TorsoPitchDownLimit, AttackConfig.TorsoPitchUpLimit), true
 end
 
-local function applyWorldAim(bone: Bone, yaw: number, pitch: number)
-    local currentRoot = root
+local function applyWorldAim(bone: Bone, currentRoot: BasePart?, yaw: number, pitch: number)
     if not currentRoot or (math.abs(yaw) <= 0.00001 and math.abs(pitch) <= 0.00001) then
         return
     end
@@ -230,14 +226,16 @@ local function stepPose(deltaTime: number)
         AimAngleState.Reset(angles)
     end
     local now = os.clock()
-    local desiredYaw, desiredPitch, active = desiredTorsoAngles(now)
+    local target = if now <= activeUntil then targetPosition else nil
+    local moving = character ~= nil and tostring(character:GetAttribute("MovementState") or "Idle") ~= "Idle"
+    local desiredYaw, desiredPitch, active = desiredTorsoAngles(character, root, target, presentationAimDirection, moving)
     local renderedYaw, renderedPitch = AimAngleState.Step(angles, now, deltaTime,
         desiredYaw, desiredPitch, active, AttackConfig.TorsoAimResponse,
         math.max(0, tonumber(AttackConfig.UpperBodyAttackExitBlendSeconds) or 0.30))
 
     local bone = aimBone
     if bone and bone.Parent then
-        applyWorldAim(bone, renderedYaw, renderedPitch)
+        applyWorldAim(bone, root, renderedYaw, renderedPitch)
     end
 
     if character then
@@ -247,11 +245,72 @@ local function stepPose(deltaTime: number)
     end
 end
 
+-- Only accepted remote attacks (and their short release fade) are registered.
+-- The same bridge maths follows native/legacy authored composition on each viewer.
+function AimPoseController.SetObserver(model: Model, active: boolean)
+    local entry = observers[model]
+    if active then
+        if not entry then
+            entry = {angles = AimAngleState.New(), active = true}
+            observers[model] = entry
+        end
+        entry.active = true
+    elseif entry then
+        entry.active = false
+    end
+end
+
+local function stepObservers(dt: number)
+    local now = os.clock()
+    for model, entry in pairs(observers) do
+        if not model.Parent or model:GetAttribute("LifeState") ~= "Alive" or model:GetAttribute("SkillStunned") == true then
+            observers[model] = nil
+            continue
+        end
+        local currentRoot = entry.root
+        if not currentRoot or not currentRoot:IsDescendantOf(model) then
+            currentRoot = model:FindFirstChild("RootCollider")
+            entry.root = currentRoot
+        end
+        local bone = entry.bone
+        if bone and not bone:IsDescendantOf(model) then
+            bone, entry.bone = nil, nil
+            entry.nextResolveAt = nil
+        end
+        if not bone and entry.active and now >= (entry.nextResolveAt or 0) then
+            bone = findAimBone(model)
+            entry.bone = bone
+            entry.nextResolveAt = now + 0.25
+        end
+        local ray = model:GetAttribute(Phase.AimAttribute)
+        local target, direction = nil, nil
+        if entry.active and typeof(ray) == "CFrame" then
+            direction = ray.LookVector
+            target = ray.Position + direction * AttackConfig.MaxAimDistance
+        end
+        local moving = false
+        if currentRoot and currentRoot:IsA("BasePart") then
+            local velocity = currentRoot.AssemblyLinearVelocity
+            moving = velocity.X * velocity.X + velocity.Z * velocity.Z > 0.01
+        else
+            currentRoot = nil
+        end
+        local yaw, pitch, active = desiredTorsoAngles(model, currentRoot, target, direction, moving)
+        local renderedYaw, renderedPitch = AimAngleState.Step(entry.angles, now, dt, yaw, pitch, active,
+            AttackConfig.TorsoAimResponse, math.max(0, tonumber(AttackConfig.UpperBodyAttackExitBlendSeconds) or 0.30))
+        if bone then applyWorldAim(bone, currentRoot, renderedYaw, renderedPitch) end
+        if not entry.active and not entry.angles.tracking and not entry.angles.releaseAt then observers[model] = nil end
+    end
+end
+
 -- The existing composition scheduler is the sole caller of these phases.
 -- Restore the additive aim before Animator, then apply it exactly once after
 -- every local/remote authored-pose composition, including the exit frame.
 AimPoseController.BeforeAnimation = restorePreviousProcedural
-AimPoseController.AfterAnimation = PerformanceProbe.Wrap("Animation.AimPose", stepPose)
+AimPoseController.AfterAnimation = PerformanceProbe.Wrap("Animation.AimPose", function(dt)
+    stepPose(dt)
+    stepObservers(dt)
+end)
 
 -- Only read by the bounded Studio trace. No additional frame work in game.
 function AimPoseController.GetTraceState()

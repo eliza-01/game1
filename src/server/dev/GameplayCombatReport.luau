@@ -1,6 +1,6 @@
 --!strict
--- Studio-only authoritative encounter counters. No client-supplied measurements.
-local RunService = game:GetService("RunService")
+-- Authorized debug authoritative encounter counters. No client-supplied measurements.
+local Access = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 local HttpService = game:GetService("HttpService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local Movement = require(Shared:WaitForChild("character"):WaitForChild("CharacterMovementConfig"))
@@ -13,7 +13,7 @@ local function number(model: Model, name: string): number
 end
 local function round(v: number): number return math.round(v*1000)/1000 end
 function Report.Begin(player: Player, character: Model, target: Model, stage: any)
-    assert(RunService:IsStudio() and current == nil)
+    assert(Access.GameplayTestEnabled() and Access.ServerAllowed(player) and current == nil)
     current = {player=player, character=character, target=target, stage=stage, started=os.clock(),
         dealt=0, received=0, periodicReceived=0, hits=0, crits=0, headshots=0, incomingHits=0,
         incomingCrits=0, attacks=0, hitCycles=0, lastHitSerial=nil, firstHit=nil, debuffSeconds=0,

@@ -18,7 +18,7 @@ class HeadshotGP(unittest.TestCase):
         self.assertIn('Aim.HitWithinAttackRadius',src('server/combat/AttackFeedbackTargeting.luau'))
     def test_fallback_authority(self):
         f=src('shared/combat/GameplayAttackFallback.luau')
-        for t in ['RunService:IsStudio()','GameplayTestKind','kind == "bigsword"','Cadence.DurationForStat','HitEnd={time=duration*0.8}','HitFirst = {time=duration*0.4}']:
+        for t in ['Access.GameplayTestEnabled()','GameplayTestKind','kind == "bigsword"','Cadence.DurationForStat','HitEnd={time=duration*0.8}','HitFirst = {time=duration*0.4}']:
             self.assertIn(t,f)
         self.assertNotIn('"bow"',f)
         s=src('server/combat/AttackService.luau'); c=src('client/character/animation/CharacterAnimationController.luau')

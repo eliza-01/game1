@@ -826,7 +826,7 @@ function CharacterAnimationController.PlayAction(slot: string)
         planReason = fallback and "timing-only" or (not boundCache and "cache missing" or "airborne (retained)")
     end
     local function traceCoverage(path, reason)
-        if not RunService:IsStudio() then return end
+        if not RunService:IsStudio() and not PerformanceProbe.IsCapturing() then return end
         print(string.format("[M703][animation-coverage] token=%d clip=%s weapon=%s slot=%s airborne=%s path=%s reason=%s",
             token, clipId, tostring(boundCharacter:GetAttribute("AnimationWeaponSet")), movementSlot(),
             tostring(boundCharacter:GetAttribute("AnimationAirborne") == true), path, tostring(reason or "-")))

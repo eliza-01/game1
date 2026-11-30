@@ -13,7 +13,7 @@ class BufferShop(unittest.TestCase):
         loadout = read('src/server/dev/GameplayTestLoadout.luau')
         self.assertIn('selection.gold = if previous then previous.gold else BufferConfig.StartingGold', loadout)
         purchase = loadout.split('function Loadout.PurchaseBuff', 1)[1].split('function Loadout.Reward', 1)[0]
-        for token in ('RunService:IsStudio()', 'player.Character ~= character', 'Game1GameplayTestOwner', 'selection.gold < BufferConfig.Price', 'if not grant() then return false end', 'selection.gold -= BufferConfig.Price', 'character:SetAttribute("Gold", selection.gold)'):
+        for token in ('Access.GameplayTestEnabled()', 'player.Character ~= character', 'Game1GameplayTestOwner', 'selection.gold < BufferConfig.Price', 'if not grant() then return false end', 'selection.gold -= BufferConfig.Price', 'character:SetAttribute("Gold", selection.gold)'):
             self.assertIn(token, purchase)
         self.assertLess(purchase.index('if not grant()'), purchase.index('selection.gold -='))
         self.assertNotIn('CharacterCreationProfileStore', purchase)

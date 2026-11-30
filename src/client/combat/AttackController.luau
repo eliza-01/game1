@@ -9,6 +9,7 @@ local CharacterShared = Shared:WaitForChild("character")
 local CombatShared = Shared:WaitForChild("combat")
 local CharacterConfig = require(CharacterShared:WaitForChild("CharacterConfig"))
 local AttackConfig = require(CombatShared:WaitForChild("AttackConfig"))
+local PresentationPhase = require(CombatShared:WaitForChild("AttackPresentationPhase"))
 local CharacterAttackHitEnd = require(CombatShared:WaitForChild("CharacterAttackHitEnd"))
 local BowProjectileConfig = require(CombatShared:WaitForChild("BowProjectileConfig"))
 local UiInputGuard = require(script.Parent.Parent:WaitForChild("UiInputGuard"))
@@ -130,6 +131,9 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
     meleeAimRemote = remotes:WaitForChild("MeleeAimUpdate") :: RemoteEvent
     bowAimRemote = remotes:WaitForChild("BowAimUpdate") :: RemoteEvent
 
+    local visualAimRemote = remotes:WaitForChild(PresentationPhase.AimRemoteName) :: UnreliableRemoteEvent
+    local nextVisualAimAt = 0
+    local lastVisualSequence = 0
     RunService.RenderStepped:Connect(function(_deltaTime)
         -- Stop repeat intent, never cancel the in-flight attack or camera lock.
         if repeatInput.IsAutomatic() and os.clock() >= nextRangeCheckAt then
@@ -172,6 +176,11 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
             or direction.Magnitude <= 1e-6 then return end
         local target = origin + direction.Unit * AttackConfig.MaxAimDistance
         aimPoseController.UpdateTarget(target, direction)
+        if sequence ~= lastVisualSequence or now >= nextVisualAimAt then
+            lastVisualSequence = sequence
+            nextVisualAimAt = now + AttackConfig.VisualAimSendInterval
+            visualAimRemote:FireServer(sequence, origin, direction)
+        end
         local root = playerCharacter:FindFirstChild("RootCollider")
         if root and root:IsA("BasePart") then
             movementController.UpdateAimFacingCompensation(target - root.Position)
@@ -237,12 +246,6 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
         local sequence = attackSequence
         local attackDuration = math.max(0.05, tonumber(action.durationSeconds) or 0.05)
         local damagePoseStart = math.clamp(if isBow then release.time else hitEndEvent.time, 0, attackDuration)
-        if movementController and movementController.BeginAttackMovement then
-            -- Every weapon may attack while moving. The equipped weapon type
-            -- resolves an authored lower-body gait + RunSpeed fraction; no
-            -- weapon-specific numbers live in this controller.
-            movementController.BeginAttackMovement(character:GetAttribute("EquippedWeaponType"), attackDuration)
-        end
 
         local root = character:FindFirstChild("RootCollider")
         -- Face the reticle immediately for Bow and Melee alike. Bow uses its
@@ -281,6 +284,13 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
                 end
             end
         end
+        if movementController and movementController.BeginAttackMovement then
+            -- Every weapon may attack while moving. The equipped weapon type
+            -- resolves an authored lower-body gait + RunSpeed fraction; no
+            -- weapon-specific numbers live in this controller.
+            movementController.BeginAttackMovement(character:GetAttribute("EquippedWeaponType"), attackDuration)
+        end
+
         if aimPoseController then
             -- The same torso controller applies both weapon types. The bow's
             -- cosmetic target follows the camera; Capture never changes it.
@@ -302,7 +312,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
                 aimDirection = bowAimDirection,
             })
             -- Exactly one late capture for SERVER damage. Presentation tracks
-            -- the CAMERA ray each render frame without raycasts or remotes.
+            -- the CAMERA ray each render frame; the bounded cosmetic channel is independent.
             bowCaptureSequence = sequence
             bowPresentationUntil = os.clock() + attackDuration
             bowPresentationCharacter = character

@@ -184,5 +184,10 @@ function Icons.Apply(button: TextButton, state: string, color: Color3?, scale: n
     PressFeedback.Bind(button, canvas)
     return recolor, canvas
 end
+function Icons.AtlasStatus()
+    local id = type(Registry) == "table" and Registry.Image or ""
+    local ok, status = pcall(function() return ContentProvider:GetAssetFetchStatus(id) end)
+    return {image=id, rendered=readyLogged, fetch=ok and tostring(status) or "unavailable"}
+end
 function Icons.Has(state: string): boolean return Sprites[state] ~= nil or (state ~= "Atlas" and Art[state] ~= nil) end
 return table.freeze(Icons)

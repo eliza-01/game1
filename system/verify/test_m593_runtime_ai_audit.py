@@ -97,17 +97,18 @@ local node={}
 node.WaitForChild=function(_,name) if name=="Game1Shared" or name=="dev" or name=="character" or name=="combat" or name=="monster" or name=="npc" or name=="world" or name=="weapon" or name=="localization" then return node end return name end
 game={GetService=function(_,name) if name=="RunService" then return {IsStudio=function() return studio end} end return node end}
 require=function(name)
- if name=="PublishedDebugAccess" then return {ServerEnabled=function() return enabled end,GameplayTestEnabled=function() return studio and (not draft or hub) end} end
- requires[name]=true; return {Start=function() end}
+ if name=="PublishedDebugAccess" then return {ServerEnabled=function() return enabled end,GameplayTestEnabled=function() return (studio and (not draft or hub)) or (not studio and enabled) end} end
+ requires[name]=true; return {Start=function() end, WorldSocketsEnabled=function() return true end}
 end
 local catalog=assert(loadfile(arg[1]))()
 local debugNames={PublishedDebugAccessService=true,CustomScalingDebugService=true,TestLoadoutService=true,HouseSocketDebugService=true,CameraDebugService=true,HealthUiDebugService=true,UiPresentationDebugService=true}
-local studioNames={GameplayTestService=true,GameplayAggroService=true}
+local studioNames={GameplayAggroService=true}
 local function check(s,e,d,h)
  studio,enabled,draft,hub,requires=s,e,d,h,{}
  for _,entry in ipairs(catalog.Build(node)) do entry.start() end
  for name in pairs(debugNames) do assert((requires[name]==true)==e,name) end
  for name in pairs(studioNames) do assert((requires[name]==true)==(s and (not d or h)),name) end
+ assert((requires.GameplayTestService==true)==((s and (not d or h)) or (not s and e)))
  assert(requires.MonsterAIService and requires.CharacterService and requires.WeaponSelectionService)
 end
 check(false,false,false,false); check(false,true,false,true); check(true,true,false,false); check(true,true,true,false); check(true,true,true,true)
@@ -124,7 +125,7 @@ check(false,false,false,false); check(false,true,false,true); check(true,true,fa
             self.assertGreater(client.index(name), gate)
         self.assertIn('if started or not Access.ServerEnabled() then return end', read('src/server/dev/PublishedDebugAccessService.luau'))
         self.assertIn('if not Options.ShowPublishedDebugControls() then return false end', read('src/shared/dev/PublishedDebugAccess.luau'))
-        self.assertIn('RunService:IsStudio() and (not compiledRuntime() or Options.StartInGameplayHub())', read('src/shared/dev/PublishedDebugAccess.luau'))
+        self.assertIn('if RunService:IsStudio() then return not compiledRuntime() or Options.StartInGameplayHub() end', read('src/shared/dev/PublishedDebugAccess.luau'))
         self.assertIn('if DebugAccess.GameplayTestEnabled() then', client)
 
     def test_rojo_contract_and_kanban(self):

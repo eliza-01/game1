@@ -73,7 +73,7 @@ class BowMovementM319(unittest.TestCase):
     def test_root_transform_is_not_aim_written_while_walking(self):
         movement = source('src/client/character/MovementController.luau')
         self.assertIn('if liveAttackAim and moveDirection.Magnitude > 0.001 then', movement)
-        self.assertIn('local lowerBodyFacing = if backwardActive then cameraForwardDirection() else moveDirection', movement)
+        self.assertIn('local lowerBodyFacing = if backwardActive then -moveDirection.Unit else moveDirection', movement)
         self.assertIn('controllerManager.FacingDirection = lowerBodyFacing', movement)
         self.assertLess(movement.index('if liveAttackAim and moveDirection.Magnitude > 0.001 then'), movement.index('elseif aimFacingActive and not aimFacingLive and aimFacingTargetDirection'))
         self.assertIn('if moving then return end', movement)
@@ -85,7 +85,7 @@ class BowMovementM319(unittest.TestCase):
     def test_no_new_bow_damage_or_camera_writer(self):
         movement = source('src/client/character/MovementController.luau')
         self.assertIn('moveDirection = cameraRelativeDirection(axis)', movement)
-        self.assertIn('local backwardActive = backwardLocomotion(axis)', movement)
+        self.assertIn('local backwardActive = backwardLocomotion(moveDirection)', movement)
         attack = source('src/client/combat/AttackController.luau')
         self.assertEqual(attack.count('bowAimRemote:FireServer({'), 1)
         self.assertIn('bowPresentationUntil = os.clock() + attackDuration', attack)

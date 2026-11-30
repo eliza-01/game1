@@ -1,9 +1,9 @@
 --!strict
 -- Temporary male GP presentation only; authored attack sets remain independent.
-local RunService = game:GetService("RunService")
+local Access = require(script.Parent:WaitForChild("PublishedDebugAccess"))
 local Policy = {}
 function Policy.IsMaleTest(character: Model): boolean
-    return RunService:IsStudio() and character:GetAttribute("GameplayTestKind") == "player"
+    return Access.GameplayTestEnabled() and character:GetAttribute("GameplayTestKind") == "player"
         and character:GetAttribute("CharacterArchetype") == "human_male"
 end
 function Policy.BorrowsLocomotion(character: Model, weaponSet: string): boolean

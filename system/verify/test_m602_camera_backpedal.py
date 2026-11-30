@@ -12,8 +12,10 @@ MOVEMENT = (ROOT / 'src/client/character/MovementController.luau').read_text(enc
 class CameraBackpedal(unittest.TestCase):
     def test_backward_mode_uses_attack_gate_without_device_gate(self):
         mode = MOVEMENT.split('local function backwardLocomotion(', 1)[1].split('\nend', 1)[0]
-        self.assertIn('return attackMovementRunning() and axis.Y < -0.001', mode)
-        for forbidden in ('touchMovementActive', 'aimFacing', 'root', 'rightMouseDown'):
+        self.assertIn('travel:Dot(aim) <= -BACKPEDAL_COS', mode)
+        self.assertIn('if not attackMovementRunning() then return false end', mode)
+        self.assertIn('aimFacingTargetDirection or cameraForwardDirection()', mode)
+        for forbidden in ('touchMovementActive', 'root', 'rightMouseDown'):
             self.assertNotIn(forbidden, mode)
         self.assertNotIn('backwardRelativeDirection', MOVEMENT)
         self.assertNotIn('backwardCameraSteering', MOVEMENT)
@@ -30,9 +32,8 @@ class CameraBackpedal(unittest.TestCase):
         self.assertIn('controllerManager.MovingDirection = moveDirection', update)
 
     def test_facing_and_gait_integration(self):
-        self.assertIn('local lowerBodyFacing = if backwardActive then cameraForwardDirection() else moveDirection', MOVEMENT)
-        self.assertIn('local cameraForward = cameraForwardDirection()', MOVEMENT)
-        self.assertIn('controllerManager.FacingDirection = cameraForward', MOVEMENT)
+        self.assertIn('local lowerBodyFacing = if backwardActive then -moveDirection.Unit else moveDirection', MOVEMENT)
+        self.assertIn('controllerManager.FacingDirection = if backwardActive then -moveDirection.Unit else moveDirection', MOVEMENT)
         self.assertIn('local walkActive = walkModifierActive or backwardActive', MOVEMENT)
         self.assertIn('local nextDirectionMode = backwardActive and "Backward" or "Forward"', MOVEMENT)
         self.assertIn('elseif facingLockDirection and now < facingLockUntil then', MOVEMENT)

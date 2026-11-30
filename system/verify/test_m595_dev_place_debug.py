@@ -96,7 +96,7 @@ local function scenario(s,d,h,id,on,expected,hubExpected)
 end
 for _,id in ipairs({0,42,43,123456789012345}) do
  for _,d in ipairs({false,true}) do
-  scenario(false,d,false,id,true,true,false)
+  scenario(false,d,false,id,true,true,true)
   scenario(false,d,true,id,false,false,false)
  end
 end
@@ -116,6 +116,6 @@ scenario(true,true,true,0,false,true,true)
             self.assertNotIn('option-published-debug-place-id',(ROOT/'system/control-center/static'/name).read_text(encoding='utf-8'))
             self.assertIn('option-published-debug-buttons',(ROOT/'system/control-center/static'/name).read_text(encoding='utf-8'))
         self.assertIn('not Access.ServerEnabled()', (ROOT/'src/server/weapon/WeaponSelectionService.luau').read_text(encoding='utf-8'))
-        self.assertIn('RunService:IsStudio() and Access.GameplayTestEnabled()', (ROOT/'src/server/dev/GameplayTestService.luau').read_text(encoding='utf-8'))
+        self.assertIn('Access.GameplayTestEnabled() and Access.ServerAllowed(player)', (ROOT/'src/server/dev/GameplayTestService.luau').read_text(encoding='utf-8'))
 
 if __name__ == '__main__': unittest.main()

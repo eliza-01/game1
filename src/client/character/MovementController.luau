@@ -276,11 +276,6 @@ local function walkModifierDown(): boolean
 		or UserInputService:IsKeyDown(CharacterConfig.InputBindings.WalkModifier[2])
 end
 
-local function backwardLocomotion(axis: Vector2): boolean
-	-- Reverse gait belongs only to the current attack timeline, not aim lock.
-	return attackMovementRunning() and axis.Y < -0.001
-end
-
 local function cameraForwardDirection(): Vector3
 	local camera = Workspace.CurrentCamera
 	if not camera then
@@ -301,6 +296,16 @@ local function flatUnit(direction: Vector3): Vector3?
 		return nil
 	end
 	return flat.Unit
+end
+
+-- Only a narrow cone opposite the actual attack heading may reverse gait.
+-- Keep analog magnitude and camera-relative travel untouched.
+local BACKPEDAL_COS = math.cos(math.rad(10))
+local function backwardLocomotion(moveDirection: Vector3): boolean
+	if not attackMovementRunning() then return false end
+	local travel = flatUnit(moveDirection)
+	local aim = flatUnit(aimFacingTargetDirection or cameraForwardDirection())
+	return travel ~= nil and aim ~= nil and travel:Dot(aim) <= -BACKPEDAL_COS
 end
 
 local function signedYaw(fromDirection: Vector3, toDirection: Vector3): number
@@ -529,14 +534,14 @@ local function updateMovement(deltaTime: number)
 	local now = os.clock()
 	local axis = inputAxis()
 	-- All attacks use camera-relative travel. Lower-body facing follows the
-	-- travel vector, except S / downward stick where the legs backpedal.
+	-- travel vector, except the 10-degree reverse cone.
 	local liveAttackAim = aimFacingActive and aimFacingLive
-	local backwardActive = backwardLocomotion(axis)
 	local movementLocked = now < movementLockUntil or character:GetAttribute("SkillMoveMultiplier") == 0
 	local moveDirection = Vector3.zero
 	if not movementLocked then
 		moveDirection = cameraRelativeDirection(axis)
 	end
+	local backwardActive = backwardLocomotion(moveDirection)
 	controllerManager.MovingDirection = moveDirection
 	-- Derive the leg animation from THIS frame's input, not the previous
 	-- ControllerManager.MovingDirection (which caused a one-frame planted step).
@@ -552,8 +557,8 @@ local function updateMovement(deltaTime: number)
 	if liveAttackAim and moveDirection.Magnitude > 0.001 then
 		-- Bow and melee use the SAME lower-body authority while moving.
 		-- Strafe/diagonal tracks face travel; backward movement keeps the
-		-- feet facing camera-forward with the existing reversed gait.
-		local lowerBodyFacing = if backwardActive then cameraForwardDirection() else moveDirection
+		-- feet facing opposite travel with the existing reversed gait.
+		local lowerBodyFacing = if backwardActive then -moveDirection.Unit else moveDirection
 		if lowerBodyFacing.Magnitude > 0.001 then
 			controllerManager.FacingDirection = lowerBodyFacing
 		end
@@ -570,16 +575,7 @@ local function updateMovement(deltaTime: number)
 			facingLockUntil = 0
 		end
 		if moveDirection.Magnitude > 0.001 then
-			if not backwardActive then
-				-- Moving players face travel, as they do with hands equipped.
-				controllerManager.FacingDirection = moveDirection
-			else
-				-- During an attack, backpedal faces camera-forward on both devices.
-				local cameraForward = cameraForwardDirection()
-				if cameraForward.Magnitude > 0.001 then
-					controllerManager.FacingDirection = cameraForward
-				end
-			end
+			controllerManager.FacingDirection = if backwardActive then -moveDirection.Unit else moveDirection
 		end
 	end
 	-- Live aim only rotates the stationary root; moving yaw belongs to travel.
@@ -644,7 +640,7 @@ function MovementController.BeginAttackMovement(weaponType: any, duration: numbe
 	end
 	if controllerManager and character then
 		local axis = inputAxis()
-		applyMovementMode(forcedWalk or walkModifierDown(), backwardLocomotion(axis))
+		applyMovementMode(forcedWalk or walkModifierDown(), backwardLocomotion(cameraRelativeDirection(axis)))
 	end
 	return resolved
 end
@@ -657,7 +653,7 @@ function MovementController.EndAttackMovement()
 	end
 	if controllerManager and character then
 		local axis = inputAxis()
-		applyMovementMode(forcedWalk or walkModifierDown(), backwardLocomotion(axis))
+		applyMovementMode(forcedWalk or walkModifierDown(), backwardLocomotion(cameraRelativeDirection(axis)))
 	end
 end
 
@@ -672,7 +668,7 @@ function MovementController.EndForcedWalk()
 	forcedWalk = false
 	if controllerManager and character then
 		local axis = inputAxis()
-		applyMovementMode(walkModifierDown(), backwardLocomotion(axis))
+		applyMovementMode(walkModifierDown(), backwardLocomotion(cameraRelativeDirection(axis)))
 	end
 end
 

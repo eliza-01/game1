@@ -1,12 +1,12 @@
 --!strict
--- Studio GP only: an absent authored melee timeline must not block stat testing.
-local RunService = game:GetService("RunService")
+-- Authorized GP only: an absent authored melee timeline must not block stat testing.
+local Access = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 local Cadence = require(script.Parent:WaitForChild("CharacterAttackCadence"))
 local Fallback = {}
 Fallback.ClipId = "gp_melee_timing_only"
 function Fallback.Allowed(character: Model): boolean
     local kind = tostring(character:GetAttribute("EquippedWeaponType") or "")
-    return RunService:IsStudio() and character:GetAttribute("GameplayTestKind") == "player"
+    return Access.GameplayTestEnabled() and character:GetAttribute("GameplayTestKind") == "player"
         and (kind == "sword" or kind == "dagger" or kind == "bigsword" or kind == "dualswords")
 end
 function Fallback.Resolve(character: Model): any?

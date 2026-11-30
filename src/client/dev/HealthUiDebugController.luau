@@ -24,7 +24,7 @@ local GROUP_NAMES = {screen="SCREEN", self="SELF", monster="MONSTER", colors="CO
 local KEYS = {
     screen={"enabled", "width", "height", "border", "textSize", "top"},
     self={"enabled", "width", "height", "border", "nameSize", "levelSize", "offsetStuds"},
-    monster={"enabled", "maxDistanceStuds", "width", "height", "border", "nameSize", "levelSize", "offsetStuds"},
+    monster={"enabled", "maxDistanceStuds", "width", "height", "border", "nameSize", "offsetStuds"},
     colors={"green", "yellow", "red"},
 }
 

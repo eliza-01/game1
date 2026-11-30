@@ -14,7 +14,8 @@ function Layout.Resolve(width, height)
     local gap = math.max(1, math.floor(attack * .12))
     local attackRight = 2
     local bottom = math.floor(attack * .07)
-    local weapon = math.max(1, math.floor(attack * .37))
+    -- Scale the actual previous integer button size, not the unrounded ratio.
+    local weapon = math.max(1, math.floor(math.max(1, math.floor(attack * .37)) * 1.7 + .5))
     local weaponMargin = 2 -- device-safe top/right edge; independent of scale
     local weaponGap = math.max(1, math.floor(attack * .06))
     local attackBox = {size = attack, x = attackRight, y = bottom}

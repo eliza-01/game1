@@ -48,8 +48,8 @@ class MobileTouchControlsM287(unittest.TestCase):
 
     def test_touch_backwards_is_camera_relative_with_shared_backpedal(self):
         self.assertIn('if touchMovementActive then\n\t\treturn touchAxis', MOVEMENT)
-        self.assertIn('return attackMovementRunning() and axis.Y < -0.001', MOVEMENT)
-        self.assertIn('local backwardActive = backwardLocomotion(axis)', MOVEMENT)
+        self.assertIn('travel:Dot(aim) <= -BACKPEDAL_COS', MOVEMENT)
+        self.assertIn('local backwardActive = backwardLocomotion(moveDirection)', MOVEMENT)
         self.assertIn('moveDirection = cameraRelativeDirection(axis)', MOVEMENT)
         self.assertNotIn('backwardRelativeDirection', MOVEMENT)
         self.assertNotIn('backwardCameraSteering', MOVEMENT)

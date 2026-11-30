@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
     :WaitForChild("character"):WaitForChild("CharacterStatsConfig"))
 
+local Access = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 local Healing = require(script.Parent:WaitForChild("CharacterHealing"))
 
 local CharacterRegenerationService = {}
@@ -15,7 +16,7 @@ local STEP = 1
 function CharacterRegenerationService.Start()
     if started then return end
     started = true
-    if not RunService:IsStudio() and Config.RegenerationHPPerSecond <= 0 then return end
+    if not Access.GameplayTestEnabled() and Config.RegenerationHPPerSecond <= 0 then return end
     RunService.Heartbeat:Connect(function(dt)
         accumulator += math.clamp(dt, 0, 0.5)
         if accumulator < STEP then return end

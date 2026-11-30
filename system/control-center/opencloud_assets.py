@@ -334,6 +334,19 @@ def update_image_asset(
 
 
 
+def get_asset(asset_id: str, *, api_key: str, timeout: float = 30.0) -> dict:
+    asset_id = str(asset_id or "").strip()
+    if not asset_id.isascii() or not asset_id.isdigit() or int(asset_id) <= 0:
+        raise OpenCloudAssetError("asset id must be a positive number")
+    if not str(api_key or "").strip():
+        raise OpenCloudAssetError("ROBLOX_OPEN_CLOUD_API_KEY is not configured in .env.local")
+    req = request.Request(
+        UPDATE_ASSET_URL_TEMPLATE.format(asset_id=asset_id),
+        headers={"x-api-key": str(api_key).strip(), "Accept": "application/json",
+                 "User-Agent": "game1-asset-manager/0.6"}, method="GET")
+    return _json_http(req, timeout)
+
+
 def list_asset_versions(asset_id: str, *, api_key: str, timeout: float = 30.0) -> list[dict]:
     asset_id = str(asset_id or "").strip()
     if not asset_id.isdigit() or int(asset_id) <= 0:

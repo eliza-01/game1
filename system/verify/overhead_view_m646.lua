@@ -39,11 +39,14 @@ local spec={enabled=true,width=80,height=12,nameSize=14,levelSize=12,border=1,of
 local style={monster=spec,self=spec,colors={red='#ff0000',yellow='#ffff00',green='#00ff00'}}
 local a,ar=model({Game1MonsterRuntime=true,MonsterNameEn='Gremlin',MonsterNameRu='Гремлин',Level=4,HP=80,MaxHP=100,GameplayTestZone=1,Game1GameplayTestOwner=42})
 local b,br=model({Game1NpcRuntime=true,NpcSlug='guard',NpcDisplayName='Guard',HP=20,MaxHP=100})
-local v=View.Create();local gui,fill,title
-for _,i in ipairs(all) do if i.ClassName=='BillboardGui' then gui=i elseif i.Name=='Fill' then fill=i elseif i.Name=='Caption' then title=i end end
-assert(gui and fill and title and not gui.Parent)
+local v=View.Create();local gui,fill,title,number
+for _,i in ipairs(all) do if i.ClassName=='BillboardGui' then gui=i elseif i.Name=='Fill' then fill=i elseif i.Name=='Caption' then title=i elseif i.Name=='Level' then number=i end end
+assert(gui and fill and title and number and not gui.Parent)
 local parent={};v.Bind(parent,a,ar,style);v.SetIcon(true,1);v.SetSegments(true,true)
 assert(gui.Adornee==ar and gui.Parent==parent and gui.Enabled and fill.Size=='0.8,1' and iconCount==1 and title.Text=='Gremlin')
+assert(number.Visible and number.TextSize==title.TextSize and number.TextSize==14)
+spec.nameSize=19;v.ApplyStyle(style);assert(number.TextSize==title.TextSize and number.TextSize==19)
+spec.nameSize=14;v.ApplyStyle(style)
 local stale=next(a.signals.HP.listeners)
 a:Set('HP',50);assert(tweenCount==1 and fill.Size=='0.5,1');a:Set('HP',50);assert(tweenCount==1)
 v.Unbind();assert(not gui.Parent and not gui.Adornee and not gui.Enabled and cancelCount==1 and title.Text=='')

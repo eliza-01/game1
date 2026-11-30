@@ -38,7 +38,7 @@ class HubProgression(unittest.TestCase):
         self.assertIn('DamageSignals.Event:Connect',server)
         self.assertLess(server.index('Loadout.Reward(player, attacker, target)'),server.index('record.xp = xp; record.gold = gold'))
         self.assertIn('if Loadout.Get(player) then return end',server)
-        for token in ('RunService:IsStudio()', 'player.Character ~= character', 'target:GetAttribute("Game1GameplayTestOwner") ~= player.UserId', 'target:GetAttribute("GameplayTestKind") ~= "zone"', 'GameplayGuideTrial', 'if not row or row.skills then return end'):
+        for token in ('Access.GameplayTestEnabled()', 'player.Character ~= character', 'target:GetAttribute("Game1GameplayTestOwner") ~= player.UserId', 'target:GetAttribute("GameplayTestKind") ~= "zone"', 'GameplayGuideTrial', 'if not row or row.skills then return end'):
             self.assertIn(token,loadout)
         self.assertIn('if selection and selection.xp == nil then',loadout)
         self.assertIn('selection.xp = Balance.Threshold(selection.level)',loadout)
@@ -50,7 +50,7 @@ class HubProgression(unittest.TestCase):
 
     def test_hub_policy_and_autostart(self):
         server=read('src/server/dev/GameplayTestService.luau')
-        for token in ('RunService:IsStudio() and Access.GameplayTestEnabled() and Access.ServerAllowed(player)', 'not s.guide and #s.group == 0 and not s.groupStarting', 'PointToObjectSpace(root.Position)', 'math.abs(point.Z) <= half', 'math.abs(point.Y) < 12', 'if inHub then 3 else nil', 'Options.StartInGameplayHub()', 'autoAttempted[player] = true', 'Loadout.Stock(player, 1)', 'CombatHitboxCount', 'CharacterCreationStatus', 'busy[player]'):
+        for token in ('Access.GameplayTestEnabled() and Access.ServerAllowed(player)', 'not s.guide and #s.group == 0 and not s.groupStarting', 'PointToObjectSpace(root.Position)', 'math.abs(point.Z) <= half', 'math.abs(point.Y) < 12', 'if inHub then 3 else nil', 'Options.StartInGameplayHub()', 'autoAttempted[player] = true', 'Loadout.Stock(player, 1)', 'CombatHitboxCount', 'CharacterCreationStatus', 'busy[player]'):
             self.assertIn(token,server)
         self.assertIn('not attackActive and nextMode == "Run"',read('src/client/character/MovementController.luau'))
         self.assertIn('not attackLowerBodyActive and character:GetAttribute("GameplayTestHubRunMultiplier") == 3',read('src/client/character/animation/CharacterAnimationController.luau'))

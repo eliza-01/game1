@@ -1,7 +1,7 @@
 --!strict
--- Shared server authority for HP recovery. Debug rates never apply outside Studio.
+-- Shared server authority for HP recovery. Debug rates apply only to authorized transient GP sessions.
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
+local Access = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 local Healing = {}
 local MAX_REGEN = 10000
 local MAX_VAMPIRIC = 100
@@ -17,9 +17,9 @@ function Healing.ValidateTestRates(regen: any, vampiric: any): (boolean, string?
 end
 
 local function testOwner(character: Model): Player?
-    if not RunService:IsStudio() or character:GetAttribute("GameplayTestKind") ~= "player" then return nil end
+    if not Access.GameplayTestEnabled() or character:GetAttribute("GameplayTestKind") ~= "player" then return nil end
     local owner = Players:GetPlayerFromCharacter(character)
-    if not owner or owner.Character ~= character or owner:GetAttribute("Game1GameplayTestActive") ~= true
+    if not owner or not Access.ServerAllowed(owner) or owner.Character ~= character or owner:GetAttribute("Game1GameplayTestActive") ~= true
         or character:GetAttribute("Game1GameplayTestOwner") ~= owner.UserId then return nil end
     return owner
 end

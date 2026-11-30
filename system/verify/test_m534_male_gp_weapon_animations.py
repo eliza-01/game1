@@ -6,7 +6,7 @@ def read(p): return (ROOT/p).read_text(encoding='utf8')
 class MaleGPWeapons(unittest.TestCase):
     def test_scoped_borrowing_not_attack(self):
         policy=read('src/shared/dev/GameplayTestAnimationPolicy.luau')
-        for token in ('RunService:IsStudio()', 'GameplayTestKind', '"human_male"', 'weaponSet == "2hs" or weaponSet == "dualswords"', 'slot ~= "attack"', 'return "1hs"', 'return weaponSet'):
+        for token in ('Access.GameplayTestEnabled()', 'GameplayTestKind', '"human_male"', 'weaponSet == "2hs" or weaponSet == "dualswords"', 'slot ~= "attack"', 'return "1hs"', 'return weaponSet'):
             self.assertIn(token,policy)
         resolver=read('src/client/character/animation/AnimationResolver.luau')
         self.assertLess(resolver.index('weaponSet = TestPolicy.WeaponSet'),resolver.index('local weapon = profile.weapons'))

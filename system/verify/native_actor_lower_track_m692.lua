@@ -16,7 +16,8 @@ local registry = {[key] = {assetId='133414339558126', mask={'leg'}, attacks={'at
 local shared = {}; function shared:WaitForChild() return self end
 local workspace = {GetAttribute=function() return false end}
 game = {GetService=function(_, name) return name == 'Workspace' and workspace or shared end}
-require = function() return registry end
+script = {Parent={Parent={WaitForChild=function() return "probe" end}}}
+require = function(module) if module=="probe" then return {IsCapturing=function() return false end} end; return registry end
 local Native = dofile('src/client/actor/NativeActorLowerTrack.luau')
 local function fixture(length)
     local track = {Length=length or 0, IsPlaying=false, WeightCurrent=0, plays=0}

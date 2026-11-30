@@ -50,7 +50,7 @@ class Dualswords(unittest.TestCase):
         self.assertIn('MeleeHitPlan.Damage(totalDamage, contact.index, contact.count)',attack)
         self.assertIn('GameplayFallback.Allowed(character)',attack)
         policy=read('src/shared/combat/GameplayAttackFallback.luau')
-        self.assertIn('RunService:IsStudio() and character:GetAttribute("GameplayTestKind") == "player"',policy)
+        self.assertIn('Access.GameplayTestEnabled() and character:GetAttribute("GameplayTestKind") == "player"',policy)
         self.assertIn('session.weaponId ~= tostring',attack)
         equip=read('src/server/weapon/WeaponEquipService.luau')
         self.assertIn('if isDual and not dualReady and not testId then',equip)

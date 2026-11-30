@@ -81,12 +81,12 @@ class LiveBowAim(unittest.TestCase):
         self.assertIn('local origin, direction = aimPoseController.GetAimRay()', attack)
         self.assertEqual(attack.count('bowAimRemote:FireServer({'), 1)
         self.assertEqual(attack.count('meleeAimRemote:FireServer({'), 1)
-        frame = attack.split('RunService.RenderStepped:Connect(function(_deltaTime)', 1)[1].split('local function attemptAttack()', 1)[0]
+        frame = attack.split('RunService.RenderStepped:Connect(function(_deltaTime)', 1)[1].split('attemptAttack = function()', 1)[0]
         self.assertNotIn('bowAimRemote:FireServer', frame)
         self.assertNotIn('Workspace:Raycast', frame)
         self.assertNotIn('GetAimPosition', frame)
         pose = read('src/client/combat/AimPoseController.luau')
-        self.assertIn('targetPosition ~= nil and now <= activeUntil', pose)
+        self.assertIn('local target = if now <= activeUntil then targetPosition else nil', pose)
 
     def test_planted_root_rotates_only_by_spine_overflow(self):
         direction = 0.0
@@ -117,7 +117,7 @@ class LiveBowAim(unittest.TestCase):
         for y in (0, 0.6, 1):
             self.assertFalse(backward_mode(y, True, True))
         movement = read('src/client/character/MovementController.luau')
-        self.assertIn('local backwardActive = backwardLocomotion(axis)', movement)
+        self.assertIn('local backwardActive = backwardLocomotion(moveDirection)', movement)
         self.assertIn('local nextDirectionMode = backwardActive and "Backward" or "Forward"', movement)
         self.assertIn('moveDirection = cameraRelativeDirection(axis)', movement)
         self.assertLess(movement.index('if liveAttackAim and moveDirection.Magnitude > 0.001 then'), movement.index('elseif aimFacingActive and not aimFacingLive and aimFacingTargetDirection'))

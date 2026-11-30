@@ -619,6 +619,8 @@ class RuntimePlaceBuilder:
         from .runtime_script_freshness import verify_scripts
         scripts = verify_scripts(self.root, tree)
         if self.require_scripts:
+            from .gameplay_icon_runtime import runtime_image_id
+            scripts['gameplayAtlasId'] = runtime_image_id(self.root)
             from .hitbox_asset_registry import inventory
             missing = inventory(self.root)['missing']
             if missing:
@@ -681,7 +683,7 @@ class RuntimePlaceBuilder:
         tree = _parse(self.source)
         if _sha(self.source) != expected_sha:
             raise ValueError('Source XML changed during preparation; run Preflight again')
-        if self._verify_scripts(tree) != {k: meta[k] for k in ('scriptCount', 'scriptSha256') if k in meta}:
+        if self._verify_scripts(tree) != {k: meta[k] for k in ('scriptCount', 'scriptSha256', 'gameplayAtlasId') if k in meta}:
             raise ValueError('Runtime scripts changed during preparation; run Preflight again')
         matched = _verify(tree, rows, sorted({r['slug'] for r in rows}))
         from .house_runtime_compilation import inspect as inspect_houses, transform as transform_houses, payload as house_payload
@@ -730,7 +732,7 @@ class RuntimePlaceBuilder:
             # Verify that all intended stripped MeshParts are absent and all
             # Collision Parts still exist, from a fresh parse on disk.
             rebuilt = _parse(runtime)
-            if self._verify_scripts(rebuilt) != {k: meta[k] for k in ('scriptCount', 'scriptSha256') if k in meta}:
+            if self._verify_scripts(rebuilt) != {k: meta[k] for k in ('scriptCount', 'scriptSha256', 'gameplayAtlasId') if k in meta}:
                 raise RuntimeError('Runtime script integrity mismatch')
             # Reopen the result and ensure every Workspace setting was serialized
             # with the expected Roblox XML type and value.
@@ -805,7 +807,7 @@ class RuntimePlaceBuilder:
                 'schemaVersion': 1, 'kind': 'game1-location-runtime-draft',
                 'snapshotRevision': snapshot_id, 'catalogDigest': catalog_digest,
                 'sourceSha256': expected_sha, 'runtimeSha256': _sha(runtime),
-                **{k: meta[k] for k in ('scriptCount', 'scriptSha256') if k in meta},
+                **{k: meta[k] for k in ('scriptCount', 'scriptSha256', 'gameplayAtlasId') if k in meta},
                 'targets': runtime_payload['targets'], 'modes': runtime_payload['modes'],
                 'assetDistances': runtime_payload['assetDistances'], 'hysteresis': settings['hysteresis'], 'workspace': settings['workspace'],
                 'removedVisualMeshParts': sum(len(x) if isinstance(x, list) else 1 for _row, _model, x in matched),
@@ -820,7 +822,7 @@ class RuntimePlaceBuilder:
             (build_dir / 'placement_manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
             (build_dir / 'build_report.json').write_text(json.dumps({
                 'snapshotRevision': snapshot_id,
-                **{k: meta[k] for k in ('scriptCount', 'scriptSha256') if k in meta},
+                **{k: meta[k] for k in ('scriptCount', 'scriptSha256', 'gameplayAtlasId') if k in meta},
                 'backup': str(backup), 'backupSha256': _sha(backup),
                 'runtime': str(runtime), 'runtimeSha256': _sha(runtime),
                 'placements': len(rows), 'housePlacements': len(selected_houses),

@@ -6,7 +6,7 @@ local Stats = require(script.Parent.Parent:WaitForChild("character"):WaitForChil
 local Weapons = require(script.Parent.Parent:WaitForChild("weapon"):WaitForChild("WeaponEquipService"))
 local Appearance = require(script.Parent:WaitForChild("GameplayTestAppearance"))
 local Healing = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CharacterHealing"))
-local RunService = game:GetService("RunService")
+local Access = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 local ProgressionView = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CharacterProgressionView"))
 local Critical = require(Shared:WaitForChild("balance"):WaitForChild("CriticalStats"))
 local BufferConfig = require(Shared:WaitForChild("dev"):WaitForChild("GameplayBufferConfig"))
@@ -140,7 +140,7 @@ end
 -- Called under the GP dispatcher lock; no client-provided cost or balance.
 function Loadout.PurchaseBuff(player: Player, character: Model, grant: ()->boolean): boolean
     local selection = sessions[player]
-    if not RunService:IsStudio() or not selection or player.Character ~= character
+    if not Access.GameplayTestEnabled() or not Access.ServerAllowed(player) or not selection or player.Character ~= character
         or character:GetAttribute("GameplayTestKind") ~= "player"
         or character:GetAttribute("Game1GameplayTestOwner") ~= player.UserId
         or selection.gold < BufferConfig.Price then return false end
@@ -152,7 +152,7 @@ end
 -- Only normal map kills earn rewards; no group/Guided or Skilled farming.
 function Loadout.Reward(player: Player, character: Model, target: Model)
     local selection = sessions[player]
-    if not RunService:IsStudio() or not selection or player.Character ~= character
+    if not Access.GameplayTestEnabled() or not Access.ServerAllowed(player) or not selection or player.Character ~= character
         or character:GetAttribute("GameplayTestKind") ~= "player"
         or character:GetAttribute("Game1GameplayTestOwner") ~= player.UserId
         or target:GetAttribute("Game1GameplayTestOwner") ~= player.UserId

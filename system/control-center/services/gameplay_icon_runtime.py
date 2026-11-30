@@ -1,5 +1,6 @@
 """Compile the registered gameplay PNG into the single runtime sprite map."""
 import json
+import re
 import hashlib
 import os
 import tempfile
@@ -48,6 +49,16 @@ def export(registry):
         finally:
             if os.path.exists(tmp): os.unlink(tmp)
     return asset_id
+
+
+def runtime_image_id(root):
+    """Read the generated projection; no local PNG or cloud call at build time."""
+    path = root / 'src/client/HudIconArt.luau'
+    source = path.read_text(encoding='utf-8')
+    match = re.search(r'Image = "rbxassetid://([1-9][0-9]*)"', source)
+    if not match or source != render(root, match.group(1)):
+        raise ValueError('Gameplay atlas missing/stale in HudIconArt; check Interface / Icons and sync Rojo')
+    return match.group(1)
 
 
 def render(root, asset_id):

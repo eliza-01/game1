@@ -33,7 +33,7 @@ function Slots.Create(gui: ScreenGui, choose: (string) -> ())
     local result = {}
     function result.Layout()
         -- Anchor in DeviceSafeInsets but measure using the combat HUD's
-        -- CoreUISafeInsets rectangle, so the 37% Attack proportion is unchanged.
+        -- CoreUISafeInsets rectangle; the common layout owns the slot scale.
         local area = GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
         local size = area.Max - area.Min
         local box = Layout.Resolve(size.X, size.Y).weapon

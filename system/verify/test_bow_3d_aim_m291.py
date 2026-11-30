@@ -27,7 +27,7 @@ class Bow3DAimContracts(unittest.TestCase):
     def test_bow_uses_hands_facing_policy_and_live_lower_body_gait(self):
         movement = read('src/client/character/MovementController.luau')
         self.assertNotIn('if bowEquipped then', movement)
-        self.assertIn('controllerManager.FacingDirection = moveDirection', movement)
+        self.assertIn('controllerManager.FacingDirection = if backwardActive then -moveDirection.Unit else moveDirection', movement)
         self.assertIn('moveDirection = cameraRelativeDirection(axis)', movement)
         self.assertIn('if liveAttackAim and moveDirection.Magnitude > 0.001 then', movement)
         self.assertIn('BeginAimFacingCompensation', movement)

@@ -22,7 +22,7 @@ class HandsBowCameraParity(unittest.TestCase):
         self.assertIn('"game1CustomCamera"', camera)
         self.assertNotIn("bowEquipped", movement)
         self.assertNotIn('GetAttribute("AnimationWeaponSet")', movement)
-        self.assertIn("controllerManager.FacingDirection = moveDirection", movement)
+        self.assertIn("controllerManager.FacingDirection = if backwardActive then -moveDirection.Unit else moveDirection", movement)
         self.assertIn("moveDirection = cameraRelativeDirection(axis)", movement)
         self.assertNotIn("backwardCameraSteering", movement)
 
@@ -42,7 +42,7 @@ class HandsBowCameraParity(unittest.TestCase):
 
     def test_bow_torso_aim_only_while_attacking(self):
         pose = src("src/client/combat/AimPoseController.luau")
-        self.assertIn('targetPosition ~= nil and now <= activeUntil', pose)
+        self.assertIn('local target = if now <= activeUntil then targetPosition else nil', pose)
         self.assertNotIn('local bowAttack =', pose)
         self.assertNotIn('target = currentRoot.Position + aimDirection * 100', pose)
         self.assertIn("AfterAnimation(dt)", src("src/client/character/animation/PlayerPosePipeline.luau"))

@@ -49,7 +49,7 @@
     node('meta').textContent = `${atlas.width} × ${atlas.height} px · ${Object.keys(atlas.sprites).length} icons · ${atlas.cell} px / cell`;
     node('id').value = publication?.assetId || '';
     node('moderation').textContent = publication?.assetId ? `Moderation: ${publication.moderationState || 'not reported'}` : '';
-    node('state').textContent = data.conflict ? 'Source conflict' : publication?.current ? 'Published ID recorded' : 'Not published';
+    node('state').textContent = data.conflict ? 'Source conflict' : publication?.current ? (publication.moderationState === 'Approved' ? 'Approved · check DEV access' : 'Published · moderation not confirmed') : 'Not published';
     node('preview').src = data.preview;
     node('preview').hidden = false;
     node('tiles').style.setProperty('--gameplay-atlas-image', `url("${data.preview}")`);
@@ -74,7 +74,18 @@
     catch (error) { gameplayData = null; node('status').textContent = error.message + ' · Refresh to check the recorded publication before retrying.'; }
     finally { gameplayBusy = false; controls(); }
   }
-  node('refresh').onclick = () => runGameplay(() => refreshGameplay());
+  node('refresh').onclick = () => runGameplay(async () => {
+    await refreshGameplay();
+    if (!gameplayData.publication?.current) return;
+    node('status').textContent = 'Checking existing Image in Roblox (no upload)…';
+    const result = await request('/api/texture-atlases/gameplay-moderation', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:'{}',
+    });
+    drawGameplay(result);
+    node('status').textContent = result.publication.moderationState === 'Approved'
+      ? 'Roblox Approved. If missing in DEV, verify this Image is permitted for the DEV experience in Creator Dashboard. No new upload required.'
+      : `Roblox moderation: ${result.publication.moderationState}. Published players may not see this image yet. Do not republish the same atlas.`;
+  });
   node('publish').onclick = () => runGameplay(async () => {
     const plan = gameplayData?.review;
     if (!plan || gameplayData.conflict || plan.replacementRequired || gameplayData.publication?.current) return;

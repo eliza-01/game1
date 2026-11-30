@@ -234,7 +234,7 @@ function MobileInputController.Start(movementController: any, cameraController: 
     ActionRegistry.Register(view.jump, "Jump")
     ActionRegistry.Register(view.attack, "Attack")
     ActionRegistry.Register(view.aim, "Aim", function()
-        if active() then setAutomatic(not automatic) end
+        if active() then setAutomatic(not (automatic or cameraController.AutoAimTarget() ~= nil)) end
     end)
     for _, button in view.skills do ActionRegistry.Register(button, "Skill") end
     view.SetAim(cameraController.AutoAimTarget())

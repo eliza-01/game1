@@ -1,5 +1,5 @@
 -- Server-clock presentation state. No damage, hit detection or movement authority.
-local Phase = { Attribute = "Game1AttackPresentation" }
+local Phase = { Attribute = "Game1AttackPresentation", AimAttribute = "Game1AttackVisualAim", AimRemoteName = "AttackVisualAim" }
 
 function Phase.Resolve(state, now)
     local duration = state.duration

@@ -9,6 +9,16 @@ from services.atlas_source_review import AtlasSourceReview
 GAMEPLAY_ATLAS = 'interface_gameplay_01_640x512_atlas'
 
 
+def refresh_gameplay_moderation(registry, *, api_key):
+    data = gameplay_catalog(registry)
+    publication = data.get('publication') or {}
+    if not publication.get('current') or not publication.get('assetId'):
+        raise ValueError('Gameplay atlas has no current published Image ID')
+    registry.refresh_moderation(data['review']['existing']['id'],
+        expected_asset_id=publication['assetId'], api_key=api_key)
+    return gameplay_catalog(registry)
+
+
 def gameplay_catalog(registry):
     folder = registry.root / 'assets/authoring/ui'
     image = folder / (GAMEPLAY_ATLAS + '.png')

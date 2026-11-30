@@ -252,7 +252,7 @@ function HealthBarView.Create(): any
         local spec = settings[layout]
         local width, height = spec.width, spec.height
         local titleSize = spec.nameSize
-        local levelSize = spec.levelSize
+        local levelSize = (monster and titleSize) or spec.levelSize
         local lineHeight = math.max(titleSize, levelSize) + 5
         local function measure(text: string, size: number): number
             return math.ceil(TextService:GetTextSize(text, size, Enum.Font.GothamBold, Vector2.new(2000,100)).X)

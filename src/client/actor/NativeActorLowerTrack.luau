@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Registry = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("animation"):WaitForChild("NativeActorLowerRegistry"))
+local Probe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Native = {}
 Native.__index = Native
 local decoded = {}
@@ -94,7 +95,11 @@ function Native:IsReady(weight)
         return false
     end
     if self:FailureReason() then return false end
+    local wasReady = self.state == "ready"
     self.state = "ready"
+    if not wasReady and Probe.IsCapturing() then
+        print("[M705][qa-animation] path=actor_native key=" .. self.key .. " asset=" .. self.assetId)
+    end
     if not announced[self.key] then
         announced[self.key] = true
         print("[M692][native-actor-lower] READY " .. self.key .. " -> " .. self.assetId)

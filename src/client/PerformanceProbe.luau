@@ -18,6 +18,10 @@ function Probe.Start()
     return true
 end
 
+function Probe.IsCapturing()
+    return capture ~= nil
+end
+
 function Probe.Frame(dt)
     local c = capture
     if not c then return end

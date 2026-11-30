@@ -19,6 +19,8 @@ assert(#events==4 and events[1] and not events[2] and events[3] and not events[4
 local art = assert(loadfile('src/client/HudIconArt.luau'))()
 local seen={}
 for name,paths in pairs(art) do
+    -- M672+ carries atlas metadata alongside the vector fallback paths.
+    if name ~= "Atlas" then
     local signature={}
     assert(#paths>0,name)
     for _,path in ipairs(paths) do
@@ -28,6 +30,7 @@ for name,paths in pairs(art) do
     end
     local key=table.concat(signature,',')
     assert(not seen[key],name); seen[key]=true
+    end
 end
 assert(art.Aim and art.Settings and not art.AP)
 assert(not art.LockClosed and not art.Attack and not art.Jump) -- authored atlas owns these since M672
@@ -82,25 +85,37 @@ local dead=actor(monsters,1);dead.attrs.LifeState='Dying';dead.attrs.Damageable=
 assert(targeting.Acquire(player,50)==b)
 b.attrs.LifeState='Dying'; b.attrs.Damageable=false
 assert(targeting.Point(b,b.bone)==nil)
-assert(targeting.Acquire(player,50)==c)
-c.blocked=true
-assert(targeting.Acquire(player,50)==a)
+assert(targeting.Acquire(player,50)==a) -- closer NPC is never a candidate
+assert(targeting.Point(c,c.bone)==nil)
+a.blocked=true
+assert(targeting.Acquire(player,50)==nil) -- NPC cannot replace obstructed monster
+a.blocked=false
 local oldRays,oldBones=rays,boneWalks
 assert(targeting.HasAttackTarget(player))
 local oldVisits=visits
 for i=1,100 do assert(targeting.HasAttackTarget(player)) end
 assert(visits==oldVisits and rays==oldRays and boneWalks==oldBones,'positive witness must avoid new scans')
 a.attrs.Damageable=false
-assert(targeting.HasAttackTarget(player)) -- NPC still alive within radius
+assert(not targeting.HasAttackTarget(player)) -- NPC alone cannot sustain repeat
+assert(targeting.Acquire(player,50)==nil)
+assert(targeting.Point(a,a.bone)==nil)
+a.attrs.Damageable=true
 player.attrs.AttackRadius=2
 assert(not targeting.HasAttackTarget(player))
-assert(targeting.Acquire(player,50)==nil) -- only remaining NPC is obstructed
-c.blocked=false
-assert(targeting.Acquire(player,50)==c) -- aim range independent of attack radius
+assert(targeting.Acquire(player,50)==a) -- aim radius remains independent of attack radius
 player.attrs.EquippedWeaponType='bow';player.attrs.AttackRadius=5
-c.root.Position=v(4,4,0)
+a.root.Position=v(4,4,0)
 assert(targeting.HasAttackTarget(player)) -- horizontal bow radius, shared vertical bound
-c.root.Position=v(4,6,0)
+a.root.Position=v(4,6,0)
 assert(not targeting.HasAttackTarget(player))
+a.root.Position=v(4,0,0)
+assert(targeting.HasAttackTarget(player))
+a.Parent=npcs -- stale positive witness must be rejected immediately
+assert(not targeting.HasAttackTarget(player))
+assert(targeting.Point(a,a.bone)==nil)
+assert(targeting.Acquire(player,50)==nil)
+world.Monsters=nil
+assert(not targeting.HasAttackTarget(player))
+assert(targeting.Acquire(player,50)==nil)
 targeting.ClearAttackWitness()
 print('M669 repeat, icon geometry, nearest target, range/witness oracle OK')

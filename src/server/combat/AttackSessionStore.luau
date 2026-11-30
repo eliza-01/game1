@@ -19,6 +19,7 @@ export type Session = {
     attackFacingDirection: Vector3?,
     environmentBlocked: boolean,
     presentation: any?,
+    visualAimUpdatedAt: number?,
 }
 
 local byPlayer: { [Player]: Session } = {}

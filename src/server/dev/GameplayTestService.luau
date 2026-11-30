@@ -1,5 +1,5 @@
 --!strict
--- One controlled Studio arena per server. XP/gold are transient; no persistent grants.
+-- One controlled authorized debug arena per server. XP/gold are transient; no persistent grants.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
@@ -31,7 +31,7 @@ local function result(ok: boolean, message: string)
     return {ok=ok, message=message}
 end
 local function allowed(player: Player): boolean
-    return RunService:IsStudio() and Access.GameplayTestEnabled() and Access.ServerAllowed(player)
+    return Access.GameplayTestEnabled() and Access.ServerAllowed(player)
 end
 local function alive(player: Player): Model?
     local character = player.Character
@@ -300,7 +300,7 @@ local function validInt(value: any, maximum: number): boolean
     return type(value) == "number" and value >= 1 and value <= maximum and value % 1 == 0
 end
 local function dispatch(player: Player, action: any, request: any)
-    if not allowed(player) then return result(false, "Studio debug access only") end
+    if not allowed(player) then return result(false, "Authorized debug access only") end
     if type(request) ~= "table" then return result(false, "Invalid request") end
     if action == "enter" then
         local selection, reason = Loadout.Validate(request)
@@ -421,12 +421,12 @@ local function dispatch(player: Player, action: any, request: any)
     return result(false, "Unknown action")
 end
 function Service.Start()
-    if started or not RunService:IsStudio() or not Access.GameplayTestEnabled() then return end
+    if started or not Access.GameplayTestEnabled() then return end
     started = true
     local remote = Instance.new("RemoteFunction")
     remote.Name = "GameplayTest"
     remote.OnServerInvoke = function(player, action, request)
-        if not allowed(player) then return result(false, "Studio debug access only") end
+        if not allowed(player) then return result(false, "Authorized debug access only") end
         if busy[player] then return result(false, "Test operation in progress") end
         local now = os.clock()
         if now - (last[player] or -math.huge) < 0.35 then return result(false, "Try again") end
@@ -488,6 +488,6 @@ function Service.Start()
         if session and session.player == player then clearSession(session) end
         last[player] = nil; busy[player] = nil; autoAttempted[player] = nil
     end)
-    print("[game1][gameplay-test] ready · Studio only")
+    print("[game1][gameplay-test] ready · authorized debug")
 end
 return table.freeze(Service)

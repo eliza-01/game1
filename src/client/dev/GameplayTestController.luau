@@ -1,7 +1,6 @@
 --!strict
--- Studio gameplay laboratory. Every mutation is validated by GameplayTestService.
+-- Authorized debug gameplay laboratory. Every mutation is validated by GameplayTestService.
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 local StudioDebugDock = require(script.Parent:WaitForChild("StudioDebugDock"))
@@ -108,7 +107,7 @@ local function wrap(value: number, delta: number, maximum: number): number
 end
 
 function Controller.Start()
-    if started or not RunService:IsStudio() or not Access.GameplayTestEnabled() or not Access.ClientAllowed() then return end
+    if started or not Access.GameplayTestEnabled() or not Access.ClientAllowed() then return end
     started = true
     task.spawn(function()
         local player = Players.LocalPlayer
@@ -340,7 +339,7 @@ function Controller.Start()
         player:GetPropertyChangedSignal("Character"):Connect(refresh)
         StudioDebugDock.Bind(PANEL_ID, launcher, panel, PANEL_WIDTH, true, PANEL_HEIGHT)
         refresh()
-        print("[game1][gameplay-test] GP launcher ready · Studio only")
+        print("[game1][gameplay-test] GP launcher ready · authorized debug")
     end)
 end
 return table.freeze(Controller)

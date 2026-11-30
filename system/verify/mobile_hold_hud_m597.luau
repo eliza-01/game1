@@ -74,7 +74,7 @@ for _,size in ipairs({{568,240},{640,180},{640,200},{640,250},{740,300},{844,340
     assert(math.abs(l.jump.size/a.size-.46)<=1/a.size)
     assert(l.aim.size==l.jump.size)
     assert(math.abs(l.stick/a.size-1.06)<=1/a.size)
-    assert(math.abs(l.weapon.size/a.size-.37)<=1/a.size)
+    assert(l.weapon.size==math.floor(math.max(1,math.floor(a.size*.37))*1.7+.5))
     assert(l.weapon.margin==2)
     assert(a.x==2 and a.y<=a.size*.07 and l.skills[4].x==a.x and l.jump.x==l.skills[1].x)
     local angle=-math.huge

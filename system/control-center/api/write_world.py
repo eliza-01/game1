@@ -154,6 +154,16 @@ def route(path, body, deps):
         except (ValueError, OSError, RuntimeError, KeyError) as error:
             return out(400, {'error': str(error)})
 
+    if path == '/api/texture-atlases/gameplay-moderation':
+        try:
+            if body() != {}:
+                raise ValueError('Gameplay moderation check accepts an empty request only')
+            from services.interface_icon_catalog import refresh_gameplay_moderation
+            credentials = publication_credentials('game1 gameplay atlas moderation check')
+            return out(200, refresh_gameplay_moderation(location_assets.atlases, api_key=credentials['apiKey']))
+        except (ValueError, OSError, RuntimeError, KeyError) as error:
+            return out(400, {'error': str(error)})
+
     if path == '/api/texture-atlases/preview-source':
         try:
             result=AtlasSourceReview(location_assets.atlases).inspect(body().get('sourcePath') or '')

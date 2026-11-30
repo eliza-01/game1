@@ -437,7 +437,16 @@ local function attack(player: Player, payload: any)
         end
     end
     -- Only after all server validation, including bow release registration.
-    session.presentation = if not fallback then AttackPresentation.Begin(character, serial, descriptor, attackDuration) else nil
+    if not fallback then
+        local visualOrigin, visualDirection = AttackAimGeometry.Normalize(root.Position, payload.aimOrigin, payload.aimDirection)
+        if visualOrigin and visualDirection then
+            AttackPresentation.SetAim(character, visualOrigin, visualDirection)
+        else
+            character:SetAttribute(AttackPresentation.AimAttribute, nil)
+        end
+        session.visualAimUpdatedAt = now
+        session.presentation = AttackPresentation.Begin(character, serial, descriptor, attackDuration)
+    end
     -- One attack session and one cooldown for the entire damage budget.
     if meleePlan then
         local totalDamage = tonumber(character:GetAttribute("Damage")) or 0
@@ -470,6 +479,26 @@ local function updateMeleeAim(player: Player, payload: any)
     end
 end
 
+-- Cosmetic-only live aim for remote viewers, including after HitEnd/Release.
+-- A stale or rejected attack cannot publish a pose; no damage state is written.
+local function updateVisualAim(player: Player, clientAttackId: any, aimOrigin: any, aimDirection: any)
+    local session = AttackSessionStore.Get(player)
+    local character = player.Character
+    if not session or not character or session.character ~= character or not session.presentation
+        or session.clientAttackId ~= clientAttackId or session.environmentBlocked
+        or session.stunEpoch ~= (tonumber(character:GetAttribute("SkillStunEpoch")) or 0)
+        or character:GetAttribute("LifeState") ~= "Alive" or character:GetAttribute("SkillStunned") == true
+        or session.weaponType ~= tostring(character:GetAttribute("EquippedWeaponType") or "")
+        or session.weaponId ~= tostring(character:GetAttribute("EquippedWeaponBalanceId") or "") then return end
+    local now = os.clock()
+    if now >= session.untilTime or now - (session.visualAimUpdatedAt or 0) < Config.VisualAimMinServerInterval then return end
+    session.visualAimUpdatedAt = now
+    local root = character:FindFirstChild("RootCollider")
+    if not root or not root:IsA("BasePart") then return end
+    local origin, direction = AttackAimGeometry.Normalize(root.Position, aimOrigin, aimDirection)
+    if origin and direction then AttackPresentation.SetAim(character, origin, direction) end
+end
+
 function AttackService.Start()
     local remotes = ReplicatedStorage:FindFirstChild("Game1Remotes") or Instance.new("Folder")
     remotes.Name = "Game1Remotes"
@@ -489,6 +518,11 @@ function AttackService.Start()
     aimEvent.Name = "BowAimUpdate"
     aimEvent.Parent = remotes
     aimEvent.OnServerEvent:Connect(updateBowAim)
+
+    local visualAim = remotes:FindFirstChild(AttackPresentation.AimRemoteName) or Instance.new("UnreliableRemoteEvent")
+    visualAim.Name = AttackPresentation.AimRemoteName
+    visualAim.Parent = remotes
+    visualAim.OnServerEvent:Connect(updateVisualAim)
 
     Players.PlayerRemoving:Connect(AttackSessionStore.Forget)
     Players.PlayerRemoving:Connect(function(player)

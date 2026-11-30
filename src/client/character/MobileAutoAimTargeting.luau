@@ -6,7 +6,14 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local Config = require(Shared:WaitForChild("combat"):WaitForChild("AttackConfig"))
 local BowRange = require(Shared:WaitForChild("combat"):WaitForChild("BowRangeGeometry"))
 local Targeting = {}
-local FOLDERS = {"Monsters", "NPCs"}
+-- Folder membership is the canonical local monster identity, including cached
+-- witnesses and an already acquired target. NPC combat state is irrelevant.
+local function eligible(model: Model): boolean
+    local folder = Workspace:FindFirstChild("Monsters")
+    return folder ~= nil and model.Parent == folder
+        and model:GetAttribute("LifeState") == "Alive"
+        and model:GetAttribute("Damageable") == true
+end
 
 local function anchor(model: Model): BasePart?
     local root = model:FindFirstChild("RootCollider") or model:FindFirstChild("HumanoidRootPart")
@@ -28,23 +35,19 @@ local function findBone(model: Model): Bone?
 end
 
 function Targeting.Point(model: Model, bone: Bone): Vector3?
-    if not model.Parent or not bone:IsDescendantOf(model)
-        or model:GetAttribute("LifeState") ~= "Alive" then return nil end
+    if not eligible(model) or not bone:IsDescendantOf(model) then return nil end
     return bone.TransformedWorldCFrame.Position
 end
 
 -- One bounded folder walk, no per-frame workspace/rig scans. A predicate
 -- can stop at the first valid target (auto attack range) or retain the nearest.
 local function visit(character: Model, callback)
-    for _, name in ipairs(FOLDERS) do
-        local folder = Workspace:FindFirstChild(name)
-        if folder then
-            for _, candidate in ipairs(folder:GetChildren()) do
-                if candidate ~= character and candidate:IsA("Model") and candidate:GetAttribute("LifeState") == "Alive"
-                    and candidate:GetAttribute("Damageable") == true then
-                    local root = anchor(candidate)
-                    if root and callback(candidate, root) then return true end
-                end
+    local folder = Workspace:FindFirstChild("Monsters")
+    if folder then
+        for _, candidate in ipairs(folder:GetChildren()) do
+            if candidate ~= character and candidate:IsA("Model") and eligible(candidate) then
+                local root = anchor(candidate)
+                if root and callback(candidate, root) then return true end
             end
         end
     end
@@ -68,9 +71,7 @@ function Targeting.HasAttackTarget(character: Model): boolean
         return delta:Dot(delta) <= squared
     end
     local witness = rangeWitness
-    local parent = witness and witness.Parent
-    if witness and parent and parent.Parent == Workspace and (parent.Name == "Monsters" or parent.Name == "NPCs")
-        and witness ~= character and witness:GetAttribute("LifeState") == "Alive" and witness:GetAttribute("Damageable") == true then
+    if witness and witness ~= character and eligible(witness) then
         local targetRoot = anchor(witness)
         if targetRoot and within(targetRoot) then return true end
     end

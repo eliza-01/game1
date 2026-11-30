@@ -12,7 +12,8 @@ local AUTH_ATTRIBUTE = "Game1PublishedDebugAuthorized"
 local warnedAuthorization = false
 
 function Access.GameplayTestEnabled(): boolean
-    return RunService:IsStudio() and (not compiledRuntime() or Options.StartInGameplayHub())
+    if RunService:IsStudio() then return not compiledRuntime() or Options.StartInGameplayHub() end
+    return Options.ShowPublishedDebugControls()
 end
 
 function Access.ServerEnabled(): boolean

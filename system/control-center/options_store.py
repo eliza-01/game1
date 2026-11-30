@@ -18,13 +18,13 @@ HEALTH_UI_DEFAULTS = {
     "desktop": {
         "screen": {"enabled": True, "width": 320, "height": 20, "border": 2, "textSize": 15, "top": 22},
         "self": {"enabled": True, "width": 148, "height": 12, "border": 2, "nameSize": 13, "levelSize": 15, "offsetStuds": 1.7},
-        "monster": {"enabled": True, "width": 182, "height": 18, "border": 2.5, "nameSize": 20, "levelSize": 22, "offsetStuds": 2.6, "maxDistanceStuds": 100},
+        "monster": {"enabled": True, "width": 182, "height": 18, "border": 2.5, "nameSize": 20, "offsetStuds": 2.6, "maxDistanceStuds": 100},
         "colors": {"green": "#45DB8B", "yellow": "#FFC64B", "red": "#FF5B5D"},
     },
     "mobile": {
         "screen": {"enabled": True, "width": 214, "height": 17, "border": 2, "textSize": 13, "top": 35},
         "self": {"enabled": True, "width": 126, "height": 11, "border": 1.7, "nameSize": 12, "levelSize": 13, "offsetStuds": 1.8},
-        "monster": {"enabled": True, "width": 150, "height": 15, "border": 2, "nameSize": 17, "levelSize": 19, "offsetStuds": 2.8, "maxDistanceStuds": 100},
+        "monster": {"enabled": True, "width": 150, "height": 15, "border": 2, "nameSize": 17, "offsetStuds": 2.8, "maxDistanceStuds": 100},
         "colors": {"green": "#45DB8B", "yellow": "#FFC64B", "red": "#FF5B5D"},
     },
 }
@@ -514,6 +514,12 @@ class OptionsStore:
             if field not in payload:
                 payload[field] = deepcopy(DEFAULT_PAYLOAD[field])
                 changed = True
+        # M710: retire independent monster level font; retain the authored name font.
+        for profile in (payload['healthUi'].values() if isinstance(payload['healthUi'], dict) else ()):
+            if isinstance(profile, dict) and isinstance(profile.get('monster'), dict):
+                if 'levelSize' in profile['monster']:
+                    del profile['monster']['levelSize']
+                    changed = True
         # Upgrade older saved per-device HP profiles without changing authored values.
         normalized_health = normalize_health_ui(payload['healthUi'])
         if normalized_health != payload['healthUi']:

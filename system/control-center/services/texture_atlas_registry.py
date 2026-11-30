@@ -818,6 +818,27 @@ class AtlasRegistry:
         for consumer_id, revision in revisions.items():
             self.mark_synced(consumer_type, consumer_id, revision)
 
+    def refresh_moderation(self, variant_id: int, *, expected_asset_id: str, api_key: str) -> dict:
+        """Refresh current Image metadata only; never upload or replace an asset."""
+        from opencloud_assets import get_asset
+        with _UPLOAD_LOCK:
+            variant = self.get_variant(variant_id)
+            if not variant or not variant['current'] or variant['published_id'] != expected_asset_id:
+                raise ValueError('Atlas publication changed; refresh the catalog')
+            asset = get_asset(expected_asset_id, api_key=api_key)
+            if str(asset.get('assetId') or '') != expected_asset_id or asset.get('assetType') != 'Image':
+                raise ValueError('Roblox returned a different asset identity/type')
+            state = (asset.get('moderationResult') or {}).get('moderationState')
+            if not isinstance(state, str) or not state:
+                raise ValueError('Roblox did not report moderation state; check Creator Dashboard')
+            with self.connect() as db:
+                updated = db.execute('''UPDATE texture_atlas_variants SET moderation_state=?
+                    WHERE id=? AND retired_at IS NULL AND published_id=? AND published_sha256=? AND source_sha256=?''',
+                    (state, variant_id, expected_asset_id, variant['published_sha256'], variant['source_sha256']))
+                if updated.rowcount != 1:
+                    raise ValueError('Atlas changed during moderation check; refresh the catalog')
+            return self.get_variant(variant_id)
+
     def publish_initial(self, variant_id: int, credentials: dict, description: str) -> dict:
         """Publish only a never-published variant; never replace a shared atlas.
 

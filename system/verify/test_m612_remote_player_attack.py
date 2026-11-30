@@ -20,10 +20,12 @@ class RemotePlayerAttack(unittest.TestCase):
         self.assertNotIn('RemoteEvent',state)
     def test_observers_use_same_composer_not_local_aim(self):
         s=read('src/client/character/animation/AttackUpperBodyComposer.luau')
-        for token in ('newComposer(true)', 'newComposer(false)', 'if ownsLocalAim then AimPoseController.StepAfterExternalPose(deltaTime) end', 'activeComposers[AttackUpperBodyComposer] = nil','activeComposers[AttackUpperBodyComposer] = { hold = holdPose, step = composePose }'):
+        for token in ('newComposer(true)', 'newComposer(false)', 'PlayerPosePipeline.Unregister(AttackUpperBodyComposer)','PlayerPosePipeline.Register(AttackUpperBodyComposer, holdPose, composePose)'):
             self.assertIn(token,s)
-        self.assertEqual(s.count('RunService.PreSimulation:Connect'),1)
-        self.assertEqual(s.count('RunService.PreAnimation:Connect'),1)
+        pipeline=read('src/client/character/animation/PlayerPosePipeline.luau')
+        self.assertIn('AimPoseController.AfterAnimation(dt)',pipeline)
+        self.assertEqual(pipeline.count('RunService.PreSimulation:Connect'),1)
+        self.assertEqual(pipeline.count('RunService.PreAnimation:Connect'),1)
     def test_observer_lifecycle_and_phase(self):
         s=read('src/client/character/animation/RemotePlayerAttackController.luau')
         for token in ('player == Players.LocalPlayer', 'entry.generation == generation', 'entry.composer.End()', 'player.CharacterRemoving:Connect', 'Players.PlayerRemoving:Connect', 'entry.state.serial == state.serial', 'Phase.Resolve(state, Workspace:GetServerTimeNow())', 'entry.composer.SeekPhase', 'SkillStunned', 'EquippedWeaponBalanceId', 'state.endAt - Workspace:GetServerTimeNow()'):

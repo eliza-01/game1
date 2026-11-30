@@ -8,17 +8,17 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "23699dc226fe2f94182d1e6e7dac7746d2cb4847b7b06643f9d24acdb5786854",
+  "specSha256": "25a2e9258676143557fbf80c65caba3e7583d9caa439101c7cab33def179633d",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 71,
-  "updatedAt": "2026-11-30T16:03:19+00:00",
+  "revision": 75,
+  "updatedAt": "2026-11-30T16:50:15+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",
-      "title": "M696: M695 cloud parity PASS; grounded native player Runtime and observer acceptance; temporary airborne/failure fallback",
+      "title": "M700: единый PlayerPosePipeline, continuous Aim return и one-shot trace; Studio acceptance pending",
       "done": false
     },
     {

@@ -1,4 +1,3 @@
-local PerformanceProbe = require(script.Parent.Parent.Parent:WaitForChild("PerformanceProbe"))
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6,29 +5,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local CombatShared = Shared:WaitForChild("combat")
 local AttackConfig = require(CombatShared:WaitForChild("AttackConfig"))
-local AimPoseController = require(script.Parent.Parent.Parent:WaitForChild("combat"):WaitForChild("AimPoseController"))
 local CharacterUpperBodyRig = require(script.Parent:WaitForChild("CharacterUpperBodyRig"))
 local NativePlayerLower = require(script.Parent:WaitForChild("NativePlayerLowerTrack"))
+local PlayerPosePipeline = require(script.Parent:WaitForChild("PlayerPosePipeline"))
 
--- One scheduler for local and observer instances; no scan of inactive players.
-local activeComposers = {}
-local started = false
-local function holdSourceTerminalPose(dt: number)
-    for _, callbacks in pairs(activeComposers) do callbacks.hold(dt) end
-end
-local function step(dt: number)
-    for _, callbacks in pairs(activeComposers) do callbacks.step(dt) end
-end
-local function startScheduler()
-    if started then return end
-    started = true
-    holdSourceTerminalPose = PerformanceProbe.Wrap("Animation.UpperBodyHold", holdSourceTerminalPose)
-    RunService.PreAnimation:Connect(holdSourceTerminalPose)
-    step = PerformanceProbe.Wrap("Animation.UpperBody", step)
-    RunService.PreSimulation:Connect(step)
-end
+local localComposer
 
-local function newComposer(ownsLocalAim: boolean)
+local function newComposer(isLocalOwner: boolean)
 local AttackUpperBodyComposer = {}
 local holdPose: (number) -> ()
 local composePose: (number) -> ()
@@ -48,6 +31,10 @@ local exitBlendStartedAt = 0
 local exitBlendRequested = false
 local upperPairs = {}
 local native = nil
+local nativeFinishCallback = nil
+local nativeZeroRequested = false
+local nativeZeroEvaluated = false
+local nativeFinishDeadline = 0
 
 local function findNamedBone(root: Instance, name: string): Bone?
 	local object = root:FindFirstChild(name, true)
@@ -85,13 +72,16 @@ local function smoothstep(alpha: number): number
 end
 
 local function destroyProxy()
-	activeComposers[AttackUpperBodyComposer] = nil
+	PlayerPosePipeline.Unregister(AttackUpperBodyComposer)
+    nativeFinishCallback = nil
+    nativeZeroRequested = false
+    nativeZeroEvaluated = false
+    nativeFinishDeadline = 0
 	if native then
 		native:Destroy()
 		native = nil
 		sourceTrack = nil -- cache/replication owns this track
 	end
-	if ownsLocalAim then AimPoseController.SetPoseDrivenExternally(false) end
 	upperPairs = {}
 	targetBridge = nil
 	targetHost = nil
@@ -196,7 +186,7 @@ end
 
 local function blendWeight(now: number): (number, boolean)
 	local entrySeconds = math.max(0, tonumber(AttackConfig.UpperBodyAttackEntryBlendSeconds) or 0.10)
-	local exitSeconds = math.max(0, tonumber(AttackConfig.UpperBodyAttackExitBlendSeconds) or 0.12)
+	local exitSeconds = math.max(0, tonumber(AttackConfig.UpperBodyAttackExitBlendSeconds) or 0.30)
 	local entry = if entrySeconds > 0 then smoothstep((now - blendStartedAt) / entrySeconds) else 1
 	if not exitBlendRequested then
 		return entry, false
@@ -214,7 +204,7 @@ function AttackUpperBodyComposer.GetBridgeName(): string?
 end
 
 function AttackUpperBodyComposer.GetExitBlendSeconds(): number
-	return math.max(0, tonumber(AttackConfig.UpperBodyAttackExitBlendSeconds) or 0.12)
+	return math.max(0, tonumber(AttackConfig.UpperBodyAttackExitBlendSeconds) or 0.30)
 end
 
 function AttackUpperBodyComposer.SetPlaybackSpeed(speed: number): boolean
@@ -228,6 +218,8 @@ function AttackUpperBodyComposer.SetPlaybackSpeed(speed: number): boolean
 		-- from the contact frame backwards, so cancel any forward exit fade first.
 		exitBlendRequested = false
 		exitBlendStartedAt = 0
+        nativeZeroRequested = false
+        nativeZeroEvaluated = false
 	end
 	sourceTrack:AdjustSpeed(sourcePlaybackSpeed)
 	return true
@@ -239,6 +231,12 @@ function AttackUpperBodyComposer.BeginExitBlend()
 	end
 	exitBlendRequested = true
 	exitBlendStartedAt = os.clock()
+    if native and native.owner and native.context.getEndAt then
+        -- The accepted visual interval is absolute. A task.delay callback may
+        -- arrive late; it must not shift the fade beyond the combat deadline.
+        exitBlendStartedAt = math.min(exitBlendStartedAt,
+            native.context.getEndAt() - AttackUpperBodyComposer.GetExitBlendSeconds())
+    end
 end
 
 function AttackUpperBodyComposer.Begin(
@@ -276,11 +274,10 @@ function AttackUpperBodyComposer.Begin(
 			sourcePlaybackSpeed = math.max(0.01, sourceTrack.Length / playbackDuration)
 		end
 		blendStartedAt = os.clock()
-		if ownsLocalAim then AimPoseController.SetPoseDrivenExternally(true) end
         local okStart, startError = pcall(prepared.Start, prepared, sourcePlaybackSpeed)
         if not okStart then destroyProxy(); return nil, "native start failed: " .. tostring(startError) end
-		activeComposers[AttackUpperBodyComposer] = { hold = holdPose, step = composePose }
-		startScheduler()
+		PlayerPosePipeline.Register(AttackUpperBodyComposer, holdPose, composePose)
+		PlayerPosePipeline.Start(localComposer)
 		return sourceTrack, nil, sourcePlaybackSpeed
 	end
 
@@ -346,7 +343,6 @@ function AttackUpperBodyComposer.Begin(
 	destroyProxy()
 	active = true
 	activeCharacter = character
-	if ownsLocalAim then AimPoseController.SetPoseDrivenExternally(true) end
 	targetBridge = bridge
 	targetHost = host
 	sourceProxy = proxy
@@ -373,8 +369,8 @@ function AttackUpperBodyComposer.Begin(
 	pcall(function()
 		track.TimePosition = 0
 	end)
-	activeComposers[AttackUpperBodyComposer] = { hold = holdPose, step = composePose }
-	startScheduler()
+	PlayerPosePipeline.Register(AttackUpperBodyComposer, holdPose, composePose)
+	PlayerPosePipeline.Start(localComposer)
 	return track, nil, sourcePlaybackSpeed
 end
 
@@ -390,7 +386,7 @@ function AttackUpperBodyComposer.IsNative(): boolean
 end
 
 function AttackUpperBodyComposer.ObserveNative(character, plan, observed): boolean
-    if ownsLocalAim then return false end
+    if isLocalOwner then return false end
     if native and not native.owner then native:UpdateObservation(observed); return true end
     local visual = character:FindFirstChild("Visual")
     local bridge = visual and CharacterUpperBodyRig.ResolveBridge(visual)
@@ -400,27 +396,61 @@ function AttackUpperBodyComposer.ObserveNative(character, plan, observed): boole
     native = NativePlayerLower.Observe(plan, bridge, host, observed)
     active, activeCharacter = true, character
     targetBridge, targetHost = bridge, host
-    activeComposers[AttackUpperBodyComposer] = { hold = holdPose, step = composePose }
-    startScheduler()
+    PlayerPosePipeline.Register(AttackUpperBodyComposer, holdPose, composePose)
+    PlayerPosePipeline.Start(localComposer)
     return true
 end
 
 function AttackUpperBodyComposer.End()
-	destroyProxy()
+    destroyProxy()
+end
+
+-- The combat clock may finish between animation evaluation and rendering.
+-- Request release, never stop native tracks from a timer or PreSimulation.
+-- Keep the validated base until Animator has evaluated the zero-weight frame.
+function AttackUpperBodyComposer.Finish(onReleased): boolean
+    if native and native.owner then
+        if not nativeFinishCallback then
+            AttackUpperBodyComposer.BeginExitBlend()
+            native.context.finishing = true
+            nativeFinishCallback = onReleased
+            nativeFinishDeadline = os.clock() + math.max(0.15, AttackUpperBodyComposer.GetExitBlendSeconds() + 0.05)
+        end
+        return true
+    end
+    destroyProxy()
+    return false
 end
 
 holdPose = function(deltaTime: number)
 	local track = sourceTrack
     if native then
         if not native.owner then return end
-        local weight = blendWeight(os.clock())
-        native:Before(weight)
+        local now = os.clock()
+        if nativeFinishCallback and (nativeZeroEvaluated or now >= nativeFinishDeadline) then
+            local released = nativeFinishCallback
+            if not nativeZeroEvaluated then
+                warn("[M698][native-player-lower] exit zero evaluation timeout")
+            end
+            -- Stop BEFORE the next Animator evaluation. No capture/replay of
+            -- a previous attack orientation and no second aim handoff.
+            destroyProxy()
+            released()
+            return
+        end
+        if not exitBlendRequested and native.context.getEndAt
+            and now >= native.context.getEndAt() - AttackUpperBodyComposer.GetExitBlendSeconds() then
+            AttackUpperBodyComposer.BeginExitBlend()
+        end
+        local weight, exitComplete = blendWeight(now)
+        nativeZeroRequested = exitComplete
+        native:Before(weight, exitComplete)
     end
 	if not active or not track or sourcePoseFrozen then return end
     if sourcePlaybackSpeed <= 0 then
-        -- Observer reverse playback must not auto-stop at the first frame.
-        -- The local player's bounce still owns its existing timeline.
-        if not ownsLocalAim and sourcePlaybackSpeed < 0
+        -- Prevent native reverse playback from auto-stopping before the
+        -- bounce timer begins the exit. Legacy local bounce is unchanged.
+        if (not isLocalOwner or native ~= nil) and sourcePlaybackSpeed < 0
             and track.TimePosition <= math.max(1/240, deltaTime * -sourcePlaybackSpeed * 1.25) then
             track.TimePosition = 0
             track:AdjustSpeed(0)
@@ -451,10 +481,13 @@ composePose = function(deltaTime: number)
 	local currentCharacter = activeCharacter
     if native then
         if not currentCharacter or not currentCharacter.Parent then destroyProxy(); return end
-        native:Correct()
-        if ownsLocalAim then AimPoseController.StepAfterExternalPose(deltaTime) end
-        local _, exitComplete = blendWeight(os.clock())
-        if native.owner and exitComplete then destroyProxy() end
+        local zeroEvaluated = native.owner and nativeZeroRequested
+            and (not native.attack.IsPlaying or native.attack.WeightCurrent <= 0.0001)
+        if not zeroEvaluated then native:Correct() end
+        -- At weight zero the validated Lower equals the native base. Aim is
+        -- still the final procedural owner, with its independent continuous return.
+        -- Latch only an actually evaluated zero, not the wall-clock deadline.
+        if zeroEvaluated then nativeZeroEvaluated = true end
         return
     end
 	local target = targetBridge
@@ -506,23 +539,29 @@ composePose = function(deltaTime: number)
 		end
 	end
 
-	-- Final owner for this frame, matching RobloxLineage: aim is applied only
-	-- after locomotion + source attack + bridge compensation are complete.
-	if ownsLocalAim then AimPoseController.StepAfterExternalPose(deltaTime) end
+	-- The scheduler applies local Aim after all composers finish.
 
 	if exitComplete then
 		destroyProxy()
 	end
 end
 
+-- Diagnostic reader only; never loads tracks or scans the rig.
+function AttackUpperBodyComposer.GetTraceState()
+    return active, native and native.attack or sourceTrack,
+        native and native.base, native and native.lower, native and native.weight,
+        native and native.misses, nativeZeroRequested, nativeZeroEvaluated,
+        native and native.entry and native.entry.row.assetId
+end
+
 function AttackUpperBodyComposer.Start()
-    startScheduler()
+    PlayerPosePipeline.Start(localComposer)
 end
 
 return AttackUpperBodyComposer
 end
 
-local localComposer = newComposer(true)
+localComposer = newComposer(true)
 function localComposer.NewObserver()
     return newComposer(false)
 end

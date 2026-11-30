@@ -20,7 +20,7 @@ class Bow3DAimContracts(unittest.TestCase):
         self.assertIn('desiredTorsoAngles', pose)
         self.assertIn('pitchRotation * yawRotation * animatedRotation', pose)
         self.assertIn('parentWorld:ToObjectSpace(desiredWorld)', pose)
-        self.assertIn('StepAfterExternalPose', pose)
+        self.assertIn('AfterAnimation', pose)
         self.assertIn('AimTorsoPitchDegrees', pose)
         self.assertNotIn('RootCollider.CFrame =', pose)
 

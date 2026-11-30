@@ -83,7 +83,7 @@ def check_character_animation(
         if required not in attack_controller_text:
             err(f"robloxlineage attack/aim integration missing {required}")
     aim_pose_text = (ROOT / "src/client/combat/AimPoseController.luau").read_text(encoding="utf-8")
-    for required in ["RunService.PreSimulation", "CharacterUpperBodyRig.ResolveBridge", "AimTorsoYawDegrees", "applyWorldAim", "desiredTransform", "CameraController.GetAimRay", "Game1AimReticle"]:
+    for required in ["AimPoseController.BeforeAnimation", "AimPoseController.AfterAnimation", "AimAngleState.Step", "CharacterUpperBodyRig.ResolveBridge", "AimTorsoYawDegrees", "applyWorldAim", "desiredTransform", "CameraController.GetAimRay", "Game1AimReticle"]:
         if required not in aim_pose_text:
             err(f"procedural torso aim controller missing {required}")
     camera_text = (ROOT / "src/client/character/CameraController.luau").read_text(encoding="utf-8")
@@ -102,6 +102,18 @@ def check_character_animation(
     # and only the upper-body bridge subtree is composed over live lower-body locomotion.
     attack_composer_path = ROOT / "src/client/character/animation/AttackUpperBodyComposer.luau"
     attack_composer_text = attack_composer_path.read_text(encoding="utf-8") if attack_composer_path.is_file() else ""
+    pipeline_text = (ROOT / "src/client/character/animation/PlayerPosePipeline.luau").read_text(encoding="utf-8")
+    if ("RunService.PreSimulation:Connect(step)" not in pipeline_text
+            or "AimPoseController.BeforeAnimation()" not in pipeline_text
+            or pipeline_text.count("AimPoseController.AfterAnimation(dt)") != 1
+            or "RunService.PreSimulation" in aim_pose_text
+            or "RunService.PreAnimation" in aim_pose_text
+            or "RunService.PreSimulation:Connect" in attack_composer_text
+            or "RunService.PreAnimation:Connect" in attack_composer_text
+            or "RunService.PreAnimation:Connect(holdSourceTerminalPose)" not in pipeline_text
+            or "PlayerPosePipeline.Register" not in attack_composer_text
+            or "PlayerPosePipeline.Unregister" not in attack_composer_text):
+        err("player pose scheduler must restore aim before Animator and apply aim once after composition")
     bridge_path = ROOT / "src/client/character/animation/CharacterUpperBodyRig.luau"
     bridge_text = bridge_path.read_text(encoding="utf-8") if bridge_path.is_file() else ""
     for required in ["ResolveBridge", "^spine[._]%d+$", "hasLowerBodyDescendants", "multiple upper-body spine branches"]:
@@ -114,8 +126,7 @@ def check_character_animation(
         "sourceArmature",
         "mappedAttackWorld",
         "baseBridgeTransform:Lerp",
-        "RunService.PreSimulation:Connect(step)",
-        "RunService.PreAnimation:Connect(holdSourceTerminalPose)",
+        "PlayerPosePipeline.Start(localComposer)",
     ]:
         if required not in attack_composer_text:
             err(f"upper-body attack composition missing {required}")

@@ -63,6 +63,10 @@ base.Speed=-.65;owner:Before(.75);assert(math.abs(tracks['12'].Speed+1.3)<1e-8 a
 slot='walk';base=tracks['23'];base:Play(0,1,.5);base.TimePosition=.2
 owner:Before(.25);assert(not tracks['12'].IsPlaying and tracks['13'].IsPlaying and tracks['13'].Speed==1)
 assert(math.abs(tracks['13'].TimePosition-.4)<1e-8)
+-- Exit must command actual zero, not the old residual Action2 weight.
+owner:Before(0);assert(tracks['99'].WeightCurrent==.0001) -- nonterminal entry
+owner:Before(0,true);assert(tracks['99'].WeightCurrent==0 and tracks['13'].IsPlaying and base.IsPlaying)
+owner:Before(.25);assert(tracks['99'].WeightCurrent==.25)
 local observed,present=native.FindReplicated(model,plan);assert(present and observed.lower==tracks['13'])
 local observer=native.Observe(plan,bridge,host,observed)
 local mutations=tracks['99'].mutations+tracks['13'].mutations+base.mutations

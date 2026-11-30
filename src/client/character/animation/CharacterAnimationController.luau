@@ -234,7 +234,7 @@ local function stopCurrentAction(fadeTime: number?, retainLifePose: boolean?)
 		character:SetAttribute("AnimationAttackBridgeBone", nil)
 		character:SetAttribute("AnimationActionEndsAt", nil)
 	end
-	if currentActionComposed then
+	if currentActionComposed or AttackUpperBodyComposer.IsActive() then
 		AttackUpperBodyComposer.End()
 	elseif not retaining and currentAction and currentAction.IsPlaying then
 		currentAction:Stop(fadeTime or 0)
@@ -251,14 +251,22 @@ local function finishAttackPresentation(boundCharacter: Model, token: number)
 	if character ~= boundCharacter or currentActionToken ~= token or currentActionSlot ~= "attack" then
 		return
 	end
-	currentActionLockedUntil = 0
-	currentActionSlot = ""
-    clearNativeContext()
-	if currentActionComposed then
-		AttackUpperBodyComposer.End()
-	elseif currentAction and currentAction.IsPlaying then
-		currentAction:Stop(0.04)
-	end
+    local context = nativeContext
+    local releasePending = false
+    if currentActionComposed then
+        releasePending = AttackUpperBodyComposer.Finish(function()
+            if character ~= boundCharacter or currentActionToken ~= token or nativeContext ~= context then return end
+            clearNativeContext()
+            refreshLoop()
+        end)
+    elseif currentAction and currentAction.IsPlaying then
+        currentAction:Stop(0.04)
+    end
+    -- Finish captures the existing absolute deadline before clearing the
+    -- gameplay state. The visual release alone may span the next evaluation.
+    currentActionLockedUntil = 0
+    currentActionSlot = ""
+    if not releasePending then clearNativeContext() end
 	currentActionComposed = false
 	currentActionTimeline = nil
 	currentActionClipId = ""
@@ -269,7 +277,7 @@ local function finishAttackPresentation(boundCharacter: Model, token: number)
     boundCharacter:SetAttribute("AnimationAttackNativeLower", false)
 	boundCharacter:SetAttribute("AnimationAttackLowerBodySlot", nil)
 	boundCharacter:SetAttribute("AnimationAttackBridgeBone", nil)
-	refreshLoop()
+    if not releasePending then refreshLoop() end
 end
 
 local function applyBackwardPlayback(track: AnimationTrack, slot: string)
@@ -320,7 +328,7 @@ refreshLoop = function()
 			local descriptor = SocialAnimationPlayback.Resolve(character, "unaware")
 			local track = descriptor and cache:Get(descriptor) or nil
 			if not cache:IsLoaded(track) then
-				if currentActionSlot == "attack" then stopCurrentAction(0.06); currentAction = nil; currentActionSlot = "" end
+				if currentActionSlot == "attack" or AttackUpperBodyComposer.IsActive() then stopCurrentAction(0.06); currentAction = nil; currentActionSlot = "" end
 				loopPending = true
 				return
 			end
@@ -354,6 +362,12 @@ refreshLoop = function()
 		character:SetAttribute("AnimationActionSlot", nil)
 		character:SetAttribute("AnimationActionClip", nil)
 	end
+    -- Do not switch to a different ordinary base while the final native
+    -- sample is still being rendered. Physics/input are not gated here.
+    if nativeContext and nativeContext.finishing then
+        loopPending = true
+        return
+    end
 	local slot = movementSlot()
 	local inJump = character:GetAttribute("AnimationAirborne") == true
 	local sequence = tonumber(character:GetAttribute("AnimationJumpSequence")) or 0
@@ -611,7 +625,7 @@ local function handleLifeState()
 		reviveReportPending = false
 		-- Cancel composed attack immediately even while the death clip loads.
 		-- Native locomotion remains underneath until Death actually starts.
-		if currentActionComposed or currentActionSlot == "attack" then
+		if currentActionComposed or currentActionSlot == "attack" or AttackUpperBodyComposer.IsActive() then
 			stopCurrentAction(0.06)
 			currentAction = nil
 			currentActionSlot = ""
@@ -799,7 +813,8 @@ function CharacterAnimationController.PlayAction(slot: string)
     local plan = if not fallback and boundCache and boundCharacter:GetAttribute("AnimationAirborne") ~= true
         then NativePlayerLower.Plan(boundCharacter, descriptor) else nil
     if plan then
-        context = {plan = plan, cache = boundCache, getBase = function() return currentLoop, currentLoopSlot end}
+        context = {plan = plan, cache = boundCache, getBase = function() return currentLoop, currentLoopSlot end,
+            getEndAt = function() return currentActionLockedUntil end}
         nativeContext = context
         context.fallback = function(reason)
             -- Initial preparation owns its own cancellation/fallback. Only a

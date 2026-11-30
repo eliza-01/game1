@@ -159,19 +159,25 @@ function Native:Fail(reason)
     task.defer(self.context.fallback, reason)
 end
 
-function Native:Before(weight)
+function Native:Before(weight, terminal)
+    -- At natural exit command exact zero even if a late base change made the
+    -- current layer unavailable. No fallback is needed for an ended attack.
+    if terminal and self.attack.IsPlaying and (self.weight ~= 0 or self.attack.WeightCurrent > 0) then
+        self.attack:AdjustWeight(0, 0)
+        self.weight = 0
+    end
     local base, slot = self.context.getBase()
     local entry = self.plan.slots[slot]
     local lower = self.tracks[slot]
     if not entry or not live(base) or not lower or assetId(base) ~= entry.consumer.baseAssetId
         or math.abs(base.Length - decode(entry.consumer.baseCurve).duration) >= 0.001
-        or not self.attack.IsPlaying then
-        self:Fail("base or native attack unavailable")
+        or (not terminal and not self.attack.IsPlaying) then
+        if not terminal then self:Fail("base or native attack unavailable") end
         return
     end
     local speed = base.Speed * lower.Length / base.Length
     if self.lower == lower and not lower.IsPlaying then
-        self:Fail("native lower stopped unexpectedly")
+        if not terminal then self:Fail("native lower stopped unexpectedly") end
         return
     end
     if self.lower ~= lower then
@@ -182,7 +188,10 @@ function Native:Before(weight)
             lower:Play(0, 1, speed)
             lower.TimePosition = phase(base) * lower.Length
         end)
-        if not ok then self:Fail("native lower start failed: " .. tostring(err)); return end
+        if not ok then
+            if not terminal then self:Fail("native lower start failed: " .. tostring(err)) end
+            return
+        end
         self.speed = speed
     elseif math.abs(speed - self.speed) > 0.0001 then
         lower:AdjustSpeed(speed)
@@ -192,9 +201,12 @@ function Native:Before(weight)
     -- Normally both native tracks advance together; only repair actual drift.
     local drift = math.abs(phase(base) - phase(lower))
     if math.min(drift, 1 - drift) > 0.025 then lower.TimePosition = phase(base) * lower.Length end
-    if math.abs((self.weight or -1) - weight) > 0.00001 then
-        self.attack:AdjustWeight(math.max(0.0001, weight), 0)
-        self.weight = weight
+    if not terminal then
+        local targetWeight = math.max(0.0001, weight)
+        if math.abs((self.weight or -1) - targetWeight) > 0.00001 then
+            self.attack:AdjustWeight(targetWeight, 0)
+            self.weight = targetWeight
+        end
     end
     self.base, self.entry = base, entry
 end

@@ -1,7 +1,6 @@
 local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
@@ -12,6 +11,7 @@ local CameraController = require(script.Parent.Parent:WaitForChild("character"):
 local CharacterUpperBodyRig = require(script.Parent.Parent:WaitForChild("character")
     :WaitForChild("animation"):WaitForChild("CharacterUpperBodyRig"))
 
+local AimAngleState = require(script.Parent:WaitForChild("AimAngleState"))
 local AimPoseController = {}
 
 local localPlayer = Players.LocalPlayer
@@ -23,10 +23,7 @@ local previousProcedural: { [Bone]: CFrame } = {}
 local targetPosition: Vector3? = nil
 local presentationAimDirection: Vector3? = nil
 local activeUntil = 0
-local renderedYaw = 0
-local renderedPitch = 0
-local poseDrivenExternally = false
-local skipOwnStepOnce = false
+local angles = AimAngleState.New()
 
 local RETICLE_GUI_NAME = "Game1AimReticle"
 
@@ -113,10 +110,7 @@ local function clearCharacter()
     targetPosition = nil
     presentationAimDirection = nil
     activeUntil = 0
-    renderedYaw = 0
-    renderedPitch = 0
-    poseDrivenExternally = false
-    skipOwnStepOnce = false
+    angles = AimAngleState.New()
     table.clear(previousProcedural)
 end
 
@@ -228,16 +222,18 @@ local function applyWorldAim(bone: Bone, yaw: number, pitch: number)
 end
 
 local function stepPose(deltaTime: number)
+    -- Hard interruptions belong to life/stun, not to the cosmetic return.
+    -- Ordinary completion and bounce use the smooth return below.
+    if character and (targetPosition or angles.tracking or angles.releaseAt)
+        and (character:GetAttribute("LifeState") ~= "Alive" or character:GetAttribute("SkillStunned") == true) then
+        targetPosition, presentationAimDirection, activeUntil = nil, nil, 0
+        AimAngleState.Reset(angles)
+    end
     local now = os.clock()
     local desiredYaw, desiredPitch, active = desiredTorsoAngles(now)
-    local response = math.max(1, AttackConfig.TorsoAimResponse)
-    local blend = 1 - math.exp(-response * math.max(0, deltaTime))
-    -- Use the shortest arc when the camera crosses the -180/180 boundary.
-    local yawDelta = math.atan2(math.sin(desiredYaw - renderedYaw), math.cos(desiredYaw - renderedYaw))
-    renderedYaw += yawDelta * blend
-    renderedPitch += (desiredPitch - renderedPitch) * blend
-    if math.abs(renderedYaw) < 0.0001 and desiredYaw == 0 then renderedYaw = 0 end
-    if math.abs(renderedPitch) < 0.0001 and desiredPitch == 0 then renderedPitch = 0 end
+    local renderedYaw, renderedPitch = AimAngleState.Step(angles, now, deltaTime,
+        desiredYaw, desiredPitch, active, AttackConfig.TorsoAimResponse,
+        math.max(0, tonumber(AttackConfig.UpperBodyAttackExitBlendSeconds) or 0.30))
 
     local bone = aimBone
     if bone and bone.Parent then
@@ -251,28 +247,15 @@ local function stepPose(deltaTime: number)
     end
 end
 
-function AimPoseController.SetPoseDrivenExternally(value: boolean)
-    poseDrivenExternally = value == true
-end
+-- The existing composition scheduler is the sole caller of these phases.
+-- Restore the additive aim before Animator, then apply it exactly once after
+-- every local/remote authored-pose composition, including the exit frame.
+AimPoseController.BeforeAnimation = restorePreviousProcedural
+AimPoseController.AfterAnimation = PerformanceProbe.Wrap("Animation.AimPose", stepPose)
 
-function AimPoseController.StepAfterExternalPose(deltaTime: number)
-    if poseDrivenExternally then
-        stepPose(deltaTime)
-        -- Composer's PreSimulation connection is intentionally registered first.
-        -- Skip the controller's own callback later in this same frame, including
-        -- the exit frame where the composer may release external ownership.
-        skipOwnStepOnce = true
-    end
-end
-
-local function applyPose(deltaTime: number)
-    if skipOwnStepOnce then
-        skipOwnStepOnce = false
-        return
-    end
-    if not poseDrivenExternally then
-        stepPose(deltaTime)
-    end
+-- Only read by the bounded Studio trace. No additional frame work in game.
+function AimPoseController.GetTraceState()
+    return character, root, aimBone, angles.yaw, angles.pitch, angles.tracking, angles.releaseAt ~= nil
 end
 
 function AimPoseController.GetAimRay(): (Vector3?, Vector3?)
@@ -340,8 +323,6 @@ function AimPoseController.Start()
         task.spawn(bindCharacter, localPlayer.Character)
     end
 
-    RunService.PreAnimation:Connect(restorePreviousProcedural)
-    RunService.PreSimulation:Connect(PerformanceProbe.Wrap("Animation.AimPose", applyPose))
 end
 
 return AimPoseController

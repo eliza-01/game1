@@ -183,7 +183,7 @@ function Controller.Start()
     RunService.PreAnimation:Connect(PerformanceProbe.Wrap("Animation.FacePre", function()
         for _,session in sessions do session.presenter:BeforeAnimation() end
     end))
-    -- AttackUpperBodyComposer writes the final head/upper-body pose in PreSimulation.
+    -- PlayerPosePipeline finishes composition and local aim in PreSimulation.
     -- Face display meshes are world-space anchored copies: render their CFrames
     -- after that pose, otherwise eyes can trail the head during an attack.
     RunService.PostSimulation:Connect(PerformanceProbe.Wrap("Animation.FacePost", function(delta)

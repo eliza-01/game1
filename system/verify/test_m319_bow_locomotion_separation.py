@@ -65,7 +65,7 @@ class BowMovementM319(unittest.TestCase):
         pose = source('src/client/combat/AimPoseController.luau')
         self.assertIn('if melee then AttackConfig.MovingMeleeTorsoYawLimit else AttackConfig.MovingAttackTorsoYawLimit', pose)
         self.assertIn('pitchRotation * yawRotation * animatedRotation', pose)
-        self.assertIn('math.atan2(math.sin(desiredYaw - renderedYaw), math.cos(desiredYaw - renderedYaw))', pose)
+        self.assertIn('math.atan2(math.sin(desiredYaw - state.yaw), math.cos(desiredYaw - state.yaw))', source('src/client/combat/AimAngleState.luau'))
         self.assertIn('CharacterUpperBodyRig.ResolveBridge(visual)', pose)
         rig = source('src/client/character/animation/CharacterUpperBodyRig.luau')
         self.assertIn('hasLowerBodyDescendants(candidate)', rig)

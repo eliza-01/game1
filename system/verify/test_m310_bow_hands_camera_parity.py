@@ -45,7 +45,7 @@ class HandsBowCameraParity(unittest.TestCase):
         self.assertIn('targetPosition ~= nil and now <= activeUntil', pose)
         self.assertNotIn('local bowAttack =', pose)
         self.assertNotIn('target = currentRoot.Position + aimDirection * 100', pose)
-        self.assertIn("StepAfterExternalPose(deltaTime)", src("src/client/character/animation/AttackUpperBodyComposer.luau"))
+        self.assertIn("AfterAnimation(dt)", src("src/client/character/animation/PlayerPosePipeline.luau"))
         self.assertIn("if not target then return 0, 0, false end", pose)
         self.assertIn("pitchRotation * yawRotation * animatedRotation", pose)
 

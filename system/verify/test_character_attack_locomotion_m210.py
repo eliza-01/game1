@@ -64,8 +64,9 @@ class CharacterAttackLocomotionM210(unittest.TestCase):
         self.assertIn('CharacterUpperBodyRig.ResolveBridge(visual)', AIM)
         self.assertNotIn('FindFirstChild("spine.001", true)', COMPOSER)
         self.assertNotIn('PREFERRED_SPINE_NAMES', AIM)
-        self.assertIn('RunService.PreSimulation:Connect(step)', COMPOSER)
-        self.assertIn('AimPoseController.StepAfterExternalPose(deltaTime)', COMPOSER)
+        pipeline = (ROOT / 'src/client/character/animation/PlayerPosePipeline.luau').read_text()
+        self.assertIn('RunService.PreSimulation:Connect(step)', pipeline)
+        self.assertIn('AimPoseController.AfterAnimation(dt)', pipeline)
 
     def test_attack_never_falls_back_to_full_body_when_composer_fails(self):
         self.assertIn('if slot == "attack" then nil else cache:Get(descriptor)', CONTROLLER)

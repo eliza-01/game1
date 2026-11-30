@@ -46,7 +46,7 @@ return table.freeze({
     -- RobloxLineage-style upper-body composition: legs stay on combat locomotion
     -- while the source attack animation drives only the spine subtree.
     UpperBodyAttackEntryBlendSeconds = 0.10,
-    UpperBodyAttackExitBlendSeconds = 0.12,
+    UpperBodyAttackExitBlendSeconds = 0.30,
     UpperBodyAttackTrackReadySeconds = 1.0,
     UpperBodyAttackTerminalLeadSeconds = 1 / 120,
 

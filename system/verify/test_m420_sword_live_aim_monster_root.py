@@ -13,9 +13,8 @@ def source(path):
     return (ROOT / path).read_text(encoding='utf-8')
 
 
-def shortest_step(previous, desired, blend):
-    delta = math.atan2(math.sin(desired - previous), math.cos(desired - previous))
-    return previous + delta * blend
+def bounded_step(previous, desired, blend):
+    return previous + (desired - previous) * blend
 
 
 class SwordLiveAimM420(unittest.TestCase):
@@ -49,21 +48,21 @@ class SwordLiveAimM420(unittest.TestCase):
         self.assertIn('for _, contact in ipairs(meleePlan) do', server)
         self.assertIn('AttackSessionStore.MarkMeleeResolved', server)
 
-    def test_yaw_wrap_and_reverse_targets_do_not_require_lower_body_turn(self):
+    def test_joint_yaw_stays_bounded_during_lower_body_turn(self):
         config = source('src/shared/combat/AttackConfig.luau')
         pose = source('src/client/combat/AimPoseController.luau')
         movement = source('src/client/character/MovementController.luau')
-        self.assertIn('MovingAttackTorsoYawLimit = math.rad(100)', config)  # bow unchanged
-        self.assertIn('MovingMeleeTorsoYawLimit = math.pi', config)
-        self.assertIn('if melee then AttackConfig.MovingMeleeTorsoYawLimit else AttackConfig.MovingAttackTorsoYawLimit', pose)
+        self.assertIn('MovingTorsoYawLimit = math.rad(135)', config)
+        self.assertIn('BackpedalExitAngle = math.rad(130)', config)
+        self.assertIn('if movingAttack then AttackConfig.MovingTorsoYawLimit else AttackConfig.TorsoYawLimit', pose)
         self.assertIn('pitchRotation * yawRotation * animatedRotation', pose)
         self.assertIn('controllerManager.FacingDirection = lowerBodyFacing', movement)
-        yaw = math.radians(170)
-        for angle in (179, -179, -160, -95, 0, 90, -175):
-            next_yaw = shortest_step(yaw, math.radians(angle), 0.65)
-            self.assertLessEqual(abs(next_yaw - yaw), math.pi * 0.65 + 1e-7)
-            yaw = next_yaw
-        self.assertGreater(abs(shortest_step(math.radians(179), math.radians(-179), 0.5)), math.radians(175))
+        limit = math.radians(135)
+        yaw = limit
+        for angle in (-135, 135, -130, 0, 90, -135):
+            yaw = bounded_step(yaw, math.radians(angle), .65)
+            self.assertLessEqual(abs(yaw), limit)
+        self.assertAlmostEqual(bounded_step(limit, -limit, .5), 0)
 
     def test_aim_finish_and_respawn_do_not_leave_stale_attack_ids(self):
         attack = source('src/client/combat/AttackController.luau')

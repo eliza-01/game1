@@ -12,7 +12,7 @@ MOVEMENT = (ROOT / 'src/client/character/MovementController.luau').read_text(enc
 class CameraBackpedal(unittest.TestCase):
     def test_backward_mode_uses_attack_gate_without_device_gate(self):
         mode = MOVEMENT.split('local function backwardLocomotion(', 1)[1].split('\nend', 1)[0]
-        self.assertIn('travel:Dot(aim) <= -BACKPEDAL_COS', mode)
+        self.assertIn('travel:Dot(aim) <= threshold', mode)
         self.assertIn('if not attackMovementRunning() then return false end', mode)
         self.assertIn('aimFacingTargetDirection or cameraForwardDirection()', mode)
         for forbidden in ('touchMovementActive', 'root', 'rightMouseDown'):

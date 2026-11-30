@@ -18,8 +18,10 @@ function Angles.Step(state, now, dt, desiredYaw, desiredPitch, active, response,
         state.releaseAt = nil
         state.tracking = true
         local blend = 1 - math.exp(-math.max(1, response) * math.max(0, dt))
-        local delta = math.atan2(math.sin(desiredYaw - state.yaw), math.cos(desiredYaw - state.yaw))
-        state.yaw = state.yaw + delta * blend
+        -- This is a bounded joint offset, not a circular world heading.
+        -- Crossing +135/-135 through 180 would twist the torso backwards.
+        -- Linear interpolation stays inside the allowed joint envelope.
+        state.yaw = state.yaw + (desiredYaw - state.yaw) * blend
         state.pitch = state.pitch + (desiredPitch - state.pitch) * blend
     else
         if state.tracking then

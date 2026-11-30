@@ -298,14 +298,17 @@ local function flatUnit(direction: Vector3): Vector3?
 	return flat.Unit
 end
 
--- Only a narrow cone opposite the actual attack heading may reverse gait.
--- Keep analog magnitude and camera-relative travel untouched.
-local BACKPEDAL_COS = math.cos(math.rad(10))
+-- Compare aim with requested travel, NEVER the rotating physical root.
+-- Keep analog magnitude and camera-relative travel untouched; the existing
+-- animation direction is also the hysteresis state (no additional scheduler).
+local BACKPEDAL_COS = math.cos(AttackConfig.MovingTorsoYawLimit)
+local BACKPEDAL_EXIT_COS = math.cos(AttackConfig.BackpedalExitAngle)
 local function backwardLocomotion(moveDirection: Vector3): boolean
 	if not attackMovementRunning() then return false end
 	local travel = flatUnit(moveDirection)
 	local aim = flatUnit(aimFacingTargetDirection or cameraForwardDirection())
-	return travel ~= nil and aim ~= nil and travel:Dot(aim) <= -BACKPEDAL_COS
+	local threshold = movementDirectionMode == "Backward" and BACKPEDAL_EXIT_COS or BACKPEDAL_COS
+	return travel ~= nil and aim ~= nil and travel:Dot(aim) <= threshold
 end
 
 local function signedYaw(fromDirection: Vector3, toDirection: Vector3): number
@@ -534,7 +537,7 @@ local function updateMovement(deltaTime: number)
 	local now = os.clock()
 	local axis = inputAxis()
 	-- All attacks use camera-relative travel. Lower-body facing follows the
-	-- travel vector, except the 10-degree reverse cone.
+	-- travel vector, except the rear attack sector (135/130-degree hysteresis).
 	local liveAttackAim = aimFacingActive and aimFacingLive
 	local movementLocked = now < movementLockUntil or character:GetAttribute("SkillMoveMultiplier") == 0
 	local moveDirection = Vector3.zero

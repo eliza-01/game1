@@ -18,6 +18,8 @@ class M709(unittest.TestCase):
         predicate='local BACKPEDAL_COS = '+code.split('local BACKPEDAL_COS = ',1)[1].split('\nlocal function signedYaw',1)[0]
         predicate=predicate.replace('moveDirection: Vector3): boolean','moveDirection)')
         self.lua('''local attack,aimFacingTargetDirection=false,nil
+local movementDirectionMode="Forward"
+local AttackConfig={MovingTorsoYawLimit=math.rad(135),BackpedalExitAngle=math.rad(130)}
 local function attackMovementRunning() return attack end
 local function vector(x,z)
  local magnitude=math.sqrt(x*x+z*z)
@@ -29,17 +31,21 @@ local function cameraForwardDirection() return vector(0,-1) end
 for yaw=0,359,17 do
  local a=math.rad(yaw)
  aimFacingTargetDirection=vector(math.sin(a),-math.cos(a))
- for _,offset in ipairs({-180,-90,-45,-11,-10.01,-9.99,-5,0,5,9.99,10.01,11,45,90,180}) do
+ for _,offset in ipairs({-180,-90,-50.01,-49.99,-45.01,-44.99,-11,-5,0,5,11,44.99,45.01,49.99,50.01,90,180}) do
   local b=a+math.pi+math.rad(offset)
   for _,magnitude in ipairs({.1,.5,1}) do
    local travel=vector(math.sin(b)*magnitude,-math.cos(b)*magnitude)
-   attack=true;assert(backwardLocomotion(travel)==(math.abs(offset)<10),offset)
+   movementDirectionMode="Forward"
+   attack=true;assert(backwardLocomotion(travel)==(math.abs(offset)<=45+1e-9),offset)
+   movementDirectionMode="Backward"
+   assert(backwardLocomotion(travel)==(math.abs(offset)<=50+1e-9),offset)
    attack=false;assert(not backwardLocomotion(travel))
   end
  end
 end
 attack=true;assert(not backwardLocomotion(vector(0,0)))
-aimFacingTargetDirection=nil;assert(backwardLocomotion(vector(0,1)));assert(not backwardLocomotion(vector(1,1)))
+movementDirectionMode="Forward"
+aimFacingTargetDirection=nil;assert(backwardLocomotion(vector(0,1)));assert(not backwardLocomotion(vector(1,0)))
 ''')
     def test_visual_channel_rejects_stale_unaccepted_and_fast_updates(self):
         code=src('src/server/combat/AttackService.luau')

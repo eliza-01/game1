@@ -295,3 +295,5 @@ M707 · Mobile hotfix: shared MobileAutoAimTargeting accepts only living, Damage
 **M710 · Monster level typography.** Monster name, level and aggressive mark use one nameSize per device; independent monster.levelSize removed from Options and HP Debug, old saved profiles migrate without resetting authored sizes. No new UI objects or loops. Native/published acceptance NOT_RUN. Fire rendering selection remains a separate benchmark; no Fire Runtime changes in M710.
 
 **M711 · Death camera free orbit.** Mobile drag/pinch remains available during Dying/DeathIdle/Dead; gameplay HUD, movement, jump and attack stay disabled. Death clears target lock; modal input guards and normal respawn/creation camera ownership retained. No new loops or remotes. Native acceptance NOT_RUN.
+
+**M712 · Rear attack facing.** Supersedes M709 reverse cone: enter reversed Walk at travel/aim separation ≥135°, exit below 130°; existing gait state provides hysteresis. PC/mobile world travel and server hits unchanged. Both weapon types use one 135° moving torso limit; bounded joint offsets interpolate directly instead of wrapping through 180°. Native Studio/mobile/observer acceptance NOT_RUN.

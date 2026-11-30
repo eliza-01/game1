@@ -24,9 +24,10 @@ def facing_policy(stick, camera_heading=0):
     if not magnitude:
         return (0, 0), None, "Idle"
     move = tuple(v / max(1, magnitude) for v in move)
-    if y < -0.001:
-        return move, forward, "Backward"
-    return move, tuple(v / magnitude for v in move), "Forward"
+    unit = tuple(v / math.hypot(*move) for v in move)
+    if sum(a*b for a,b in zip(unit, forward)) <= math.cos(math.radians(135)) + 1e-12:
+        return move, tuple(-v for v in unit), "Backward"
+    return move, unit, "Forward"
 
 
 def relative_yaw(facing, aim):
@@ -43,12 +44,13 @@ class BowMovementM319(unittest.TestCase):
             for actual, expected in zip(legs, (value / magnitude for value in move)):
                 self.assertAlmostEqual(actual, expected)
             self.assertLessEqual(abs(math.degrees(relative_yaw(legs, (1, 0)))), 90.01)
-        for stick in ((0, -1), (0.5, -0.8), (-0.8, -0.5)):
+        for stick in ((0, -1), (0.5, -0.8), (-0.5, -0.8)):
             move, legs, gait = facing_policy(stick)
             self.assertEqual(gait, 'Backward')
-            self.assertEqual(legs, (1, 0))
+            self.assertEqual(legs, tuple(-v / math.hypot(*move) for v in move))
             self.assertLess(move[0], 0)
             self.assertNotEqual(move, legs)
+        self.assertEqual(facing_policy((-.8, -.5))[2], "Forward")
         for heading in (0, 0.7, -1.9):
             move, legs, gait = facing_policy((1, 0), heading)
             for actual, expected in zip(legs, move):
@@ -59,13 +61,13 @@ class BowMovementM319(unittest.TestCase):
     def test_upper_body_covers_strafe_without_relaxing_hitscan_validation(self):
         attack = source('src/shared/combat/AttackConfig.luau')
         bow = source('src/shared/combat/BowProjectileConfig.luau')
-        self.assertIn('MovingAttackTorsoYawLimit = math.rad(100)', attack)
+        self.assertIn('MovingTorsoYawLimit = math.rad(135)', attack)
         self.assertIn('TorsoYawLimit = math.rad(70)', attack)
         self.assertIn('MaxAimYaw = math.rad(145)', bow)
         pose = source('src/client/combat/AimPoseController.luau')
-        self.assertIn('if melee then AttackConfig.MovingMeleeTorsoYawLimit else AttackConfig.MovingAttackTorsoYawLimit', pose)
+        self.assertIn('if movingAttack then AttackConfig.MovingTorsoYawLimit else AttackConfig.TorsoYawLimit', pose)
         self.assertIn('pitchRotation * yawRotation * animatedRotation', pose)
-        self.assertIn('math.atan2(math.sin(desiredYaw - state.yaw), math.cos(desiredYaw - state.yaw))', source('src/client/combat/AimAngleState.luau'))
+        self.assertIn('state.yaw + (desiredYaw - state.yaw) * blend', source('src/client/combat/AimAngleState.luau'))
         self.assertIn('CharacterUpperBodyRig.ResolveBridge(visual)', pose)
         rig = source('src/client/character/animation/CharacterUpperBodyRig.luau')
         self.assertIn('hasLowerBodyDescendants(candidate)', rig)

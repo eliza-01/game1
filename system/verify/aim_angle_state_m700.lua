@@ -39,10 +39,17 @@ Angles.Step(s,2.166,.016,-1,.3,true,26,.30)
 y,p=s.yaw,s.pitch
 Angles.Step(s,2.2,.016,0,0,false,26,.30);near(s.yaw,y);near(s.pitch,p)
 Angles.Step(s,2.35,.016,0,0,false,26,.30);near(s.yaw,y*.5);near(s.pitch,p*.5)
--- Wrapped heading is equivalent at start; return takes the shortest arc.
-s=track(math.rad(179),0);Angles.Step(s,2,.2,math.rad(-179),0,true,26,.3)
+-- Joint offsets must not wrap through the rear hemisphere when the desired
+-- signed yaw changes side during a root turn.
+local limit=math.rad(135)
+s=track(limit,0)
+for i=1,30 do
+    Angles.Step(s,2+i/60,1/60,-limit,0,true,26,.3)
+    assert(math.abs(s.yaw)<=limit+1e-8)
+end
+assert(s.yaw<0)
 y=s.yaw;Angles.Step(s,3,.016,0,0,false,26,.30)
-near(math.sin(s.yaw),math.sin(y));near(math.cos(s.yaw),math.cos(y));assert(math.abs(s.yaw)<=math.pi)
+near(s.yaw,y)
 -- Explicit zero-duration return and character reset.
 Angles.Step(s,4,.016,0,0,false,26,0);near(s.yaw,0)
 s=track(1,.5);Angles.Step(s,2,.016,0,0,false,26,.30);Angles.Reset(s);near(s.yaw,0);near(s.pitch,0);assert(not s.tracking and not s.releaseAt)

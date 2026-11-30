@@ -38,21 +38,22 @@ def bow_style_movement(axis):
     movement = normalized((x, y))
     if not movement[0] and not movement[1]:
         return movement, None, 'combat_idle'
-    facing = (0, 1) if y < -0.001 else movement
-    return movement, facing, 'walk' if y < -0.001 else 'run'
+    backward = movement[1] <= math.cos(math.radians(135)) + 1e-12
+    facing = tuple(-v for v in movement) if backward else movement
+    return movement, facing, 'walk' if backward else 'run'
 
 
 class MeleeMovementParityM419(unittest.TestCase):
     def test_all_run_strafe_and_diagonal_inputs_keep_travel_facing(self):
-        for axis in ((0, 1), (1, 0), (-1, 0), (.7, .7), (-.7, .7), (1, 1), (-1, 1)):
+        for axis in ((0, 1), (1, 0), (-1, 0), (.7, .7), (-.7, .7), (1, 1), (-1, 1), (-.8, -.2)):
             movement, feet, gait = bow_style_movement(axis)
             with self.subTest(axis=axis):
                 self.assertEqual(feet, movement)
                 self.assertEqual(gait, 'run')
-        for axis in ((0, -1), (.4, -.6), (-.8, -.2)):
+        for axis in ((0, -1), (.4, -.6), (-.4, -.6)):
             movement, feet, gait = bow_style_movement(axis)
             with self.subTest(axis=axis):
-                self.assertEqual(feet, (0, 1))
+                self.assertEqual(feet, tuple(-v for v in movement))
                 self.assertEqual(gait, 'walk')
                 self.assertLess(movement[1], 0)
         self.assertEqual(bow_style_movement((0, 0)), ((0, 0), None, 'combat_idle'))
@@ -78,7 +79,7 @@ class MeleeMovementParityM419(unittest.TestCase):
         self.assertIn('controllerManager.FacingDirection = lowerBodyFacing', movement)
         self.assertIn('moveDirection = cameraRelativeDirection(axis)', movement)
         self.assertIn('if moving then return end', movement)
-        self.assertIn('if melee then AttackConfig.MovingMeleeTorsoYawLimit else AttackConfig.MovingAttackTorsoYawLimit', pose)
+        self.assertIn('if movingAttack then AttackConfig.MovingTorsoYawLimit else AttackConfig.TorsoYawLimit', pose)
         self.assertIn('if state == "walk" then return "walk" end', anim)
         self.assertIn('return "combat_idle"', anim)
         self.assertEqual(attack.count('bowAimRemote:FireServer({'), 1)

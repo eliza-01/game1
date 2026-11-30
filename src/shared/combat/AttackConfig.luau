@@ -23,13 +23,11 @@ return table.freeze({
     -- RobloxLineage attack-facing contract. A planted attack can twist the upper
     -- body up to this yaw. Only the overflow is assigned to whole-character yaw.
     TorsoYawLimit = math.rad(70),
-    -- Bow strafing keeps the lower body aligned with travel while the upper
-    -- bridge turns toward the camera (up to ~90 degrees for a sideways strafe).
-    -- Planted shots continue to use the normal 70-degree limit + root overflow.
-    MovingAttackTorsoYawLimit = math.rad(100),
-    -- Sword torso tracks the cursor even when the player strafes or pivots
-    -- quickly past the moving feet; bow's original limit is unchanged.
-    MovingMeleeTorsoYawLimit = math.pi,
+    -- Moving bow and melee share a bounded torso and reverse-gait policy.
+    -- At 135 degrees from travel, face opposite travel and walk backwards.
+    -- Keep that gait until 130 degrees to avoid oscillation near the boundary.
+    MovingTorsoYawLimit = math.rad(135),
+    BackpedalExitAngle = math.rad(130),
     -- Server melee orientation follows the most recent validated camera aim
     -- even on an attack started before the physical root has finished turning.
     TorsoAimResponse = 26,

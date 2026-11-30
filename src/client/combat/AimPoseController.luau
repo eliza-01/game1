@@ -146,7 +146,7 @@ local function restorePreviousProcedural()
     table.clear(previousProcedural)
 end
 
-local function desiredTorsoAngles(model: Model?, currentRoot: BasePart?, target: Vector3?, rayDirection: Vector3?, movingAttack: boolean): (number, number, boolean)
+local function desiredTorsoAngles(currentRoot: BasePart?, target: Vector3?, rayDirection: Vector3?, movingAttack: boolean): (number, number, boolean)
     if not currentRoot or not currentRoot.Parent then return 0, 0, false end
     -- Bow and melee both receive a live camera-ray target through the entire
     -- attack. This cosmetic pose never determines server hit timing.
@@ -166,15 +166,10 @@ local function desiredTorsoAngles(model: Model?, currentRoot: BasePart?, target:
         rayDirection, direction,
         AttackConfig.CloseAimPitchNeutralStuds, AttackConfig.CloseAimPitchFullStuds
     )
-    -- During any attack the pelvis/feet face travel. The same spine bridge
-    -- keeps bow and melee swings aligned to the camera while strafing; the
-    -- stationary character retains the authored 70-degree limit.
-    -- Preserve bow's authored envelope. Melee may turn its upper body across
-    -- the complete cursor arc while its lower body continues following travel.
-    local melee = model ~= nil and tostring(model:GetAttribute("EquippedWeaponType") or "") ~= "bow"
-    local yawLimit = if movingAttack then
-        (if melee then AttackConfig.MovingMeleeTorsoYawLimit else AttackConfig.MovingAttackTorsoYawLimit)
-        else AttackConfig.TorsoYawLimit
+    -- Both weapons use the same bounded spine envelope. Movement owns the
+    -- 135-degree reverse-gait switch; the visual aim also stays bounded while
+    -- the physical root is turning, including on observing clients.
+    local yawLimit = if movingAttack then AttackConfig.MovingTorsoYawLimit else AttackConfig.TorsoYawLimit
     return math.clamp(yaw, -yawLimit, yawLimit),
         math.clamp(pitch, -AttackConfig.TorsoPitchDownLimit, AttackConfig.TorsoPitchUpLimit), true
 end
@@ -228,7 +223,7 @@ local function stepPose(deltaTime: number)
     local now = os.clock()
     local target = if now <= activeUntil then targetPosition else nil
     local moving = character ~= nil and tostring(character:GetAttribute("MovementState") or "Idle") ~= "Idle"
-    local desiredYaw, desiredPitch, active = desiredTorsoAngles(character, root, target, presentationAimDirection, moving)
+    local desiredYaw, desiredPitch, active = desiredTorsoAngles(root, target, presentationAimDirection, moving)
     local renderedYaw, renderedPitch = AimAngleState.Step(angles, now, deltaTime,
         desiredYaw, desiredPitch, active, AttackConfig.TorsoAimResponse,
         math.max(0, tonumber(AttackConfig.UpperBodyAttackExitBlendSeconds) or 0.30))
@@ -295,7 +290,7 @@ local function stepObservers(dt: number)
         else
             currentRoot = nil
         end
-        local yaw, pitch, active = desiredTorsoAngles(model, currentRoot, target, direction, moving)
+        local yaw, pitch, active = desiredTorsoAngles(currentRoot, target, direction, moving)
         local renderedYaw, renderedPitch = AimAngleState.Step(entry.angles, now, dt, yaw, pitch, active,
             AttackConfig.TorsoAimResponse, math.max(0, tonumber(AttackConfig.UpperBodyAttackExitBlendSeconds) or 0.30))
         if bone then applyWorldAim(bone, currentRoot, renderedYaw, renderedPitch) end

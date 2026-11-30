@@ -116,12 +116,12 @@ ITEMS = [
              {'title': 'Общий движок для костров', 'lines': [
                  'Костёр campfire_01 определяется только по опубликованному Location Asset, а не как часть House. Его fire_socket включает огонь и взаимодействие по USE/AIM, а cooking_pot_01_socket задаёт только HEAD установки котла, без своей зоны взаимодействия. Debug использует отдельный CampfireSocketContract.',
                  'Пламя костра по умолчанию горит 120 сек, затем сразу гаснет (время настраивается). Костёр не создаёт firewood_01 и embers_01. Котёл сохраняется после затухания и убирается только без готовящегося/готового блюда.',
-                 'У костра без котла Fire и PointLight используют референсный пресет костра; после установки котла оба переключаются на параметры камина. При снятии котла возвращается исходный пресет, таймер горения не сбрасывается. Авторские компоненты переиспользуются, но их параметры управляются активным пресетом.',
+                 'M716: один Block Fire ParticleEmitter и PointLight переключают профиль открытого костра / камина под котлом. Fire Tuner сохраняет оба профиля в Place; сервер управляет видимостью и таймером, при снятии котла таймер не сбрасывается.',
                  'У campfire cooking_pot_01_socket вертикальная ось без горизонтального heading: положение берётся строго из HEAD, направление по горизонту — из pivot самого размещённого костра. Без искусственного вертикального смещения.',
                  'Дымоход дома испускает дым только при наличии дров или углей; костёр дымохода не имеет.',
              ]},
          ], ['socket-contract', 'socket-service', 'fireplace-service', 'fireplace-mount',
-             'campfire-service', 'campfire-socket-contract', 'socket-debug-server', 'socket-debug-client', 'fireplace-config', 'fireplace-status', 'informative-window-dock', 'socket-spatial-registry']),
+             'campfire-service', 'campfire-socket-contract', 'socket-debug-server', 'socket-debug-client', 'fireplace-config', 'block-fire-profile', 'fireplace-status', 'informative-window-dock', 'socket-spatial-registry']),
     card('houseplant', 'Растения · точки декора', 'Опора',
          '15 опциональных маркеров в авторской модели, без интерактивности.',
          ['houseplant_01 … houseplant_09', 'houseplant_010 … houseplant_015'], [

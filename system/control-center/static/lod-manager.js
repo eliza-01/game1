@@ -399,6 +399,7 @@
         ` · зарегистрированные Plot-пивоты не требуют совпадения с домами Workspace` +
         ` · защищённых объектов не трогаем: ${plan.protectedNotModified}` +
         ` · Индивидуальные дистанции: ${Object.keys(plan.assetDistances||{}).length} типов` +
+        ` · Block Fire: ${plan.blockFireCount||0} · Image ID: ${(plan.blockFireTextureIds||[]).join(", ")||"—"}` +
         ` · Workspace Target ${plan.workspace.targetRadius} studs · SHA256 исходника: ${plan.sourceSha256}` +
         (plan.scriptSha256 ? ` · Rojo scripts: ${plan.scriptCount} verified · ${plan.scriptSha256.slice(0,16)}…` : '') +
         (exclusions.length ? `\nНЕ ВКЛЮЧЕНЫ В RUNTIME STREAMING (${omitted} домов, ${unselectedLocations.reduce((n,x)=>n+x.count,0)} Location):\n${exclusions.join('\n')}` : '');
@@ -425,6 +426,7 @@
         body:JSON.stringify({token})});
       const remaining=Object.entries(result.untouchedHouseCounts||{});
       $('lod-build-status').textContent = `Runtime draft создан: Location ${result.removedVisualMeshParts} MeshParts удалены · Real Estate ${result.housePlacements||0} домов / ${result.convertedHouseVisualMeshParts||0} MeshParts заменены прокси.` +
+        ` Block Fire: ${result.blockFireCount||0} сохранено.` +
         (remaining.length ? ` ВНИМАНИЕ: ${remaining.map(([slug,n])=>`${slug} × ${n}`).join(', ')} остались FULL в Workspace.` : '') +
         ' Публикация ЗАБЛОКИРОВАНА до Studio / мобильной проверки.';
       $('lod-build-preview').innerHTML = `<div>Backup: ${escape(result.backupPath)}</div>

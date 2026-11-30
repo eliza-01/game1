@@ -28,7 +28,9 @@ local function restore(self, obj, entry)
     end
     if entry.saved ~= nil then
         -- A deferred external true notification may not have run yet.
+        local desired = obj:GetAttribute("Game1GameplayFireEnabled")
         local saved = entry.saved or obj.Enabled
+        if type(desired) == "boolean" then saved = desired end
         entry.saved = nil
         write(self, obj, saved)
     end
@@ -52,22 +54,39 @@ end
 local function addEffect(self, state, obj)
     if not visualEffect(obj) or state.entries[obj] or not obj:IsDescendantOf(state.root) then return end
     -- Runtime FULL bundles are client-owned geometry, not authored effects.
+    local gameplay = type(obj:GetAttribute("Game1GameplayFireEnabled")) == "boolean"
     local parent = obj.Parent
     while parent and parent ~= state.root do
         if parent.Name == "__Game1RuntimeVisuals" then return end
+        if (obj:IsA("ParticleEmitter") or obj:IsA("PointLight"))
+            and (parent.Name == "fire_socket" or parent.Name == "fireplace_01_socket") then gameplay = true end
         parent = parent.Parent
     end
     local entry = {}
     state.entries[obj] = entry
     count(self, "compositeEffectEvents")
+    if gameplay then
+        local function reconcile()
+            if state.entries[obj] ~= entry then return end
+            local desired = obj:GetAttribute("Game1GameplayFireEnabled")
+            if type(desired) == "boolean" then write(self,obj,state.active and desired) end
+        end
+        entry.gameplayConnection = obj:GetAttributeChangedSignal("Game1GameplayFireEnabled"):Connect(reconcile)
+        reconcile()
+    end
     if not state.active then hide(self, state, obj, entry) end
+end
+
+local function release(self,obj,entry)
+    if entry.gameplayConnection then entry.gameplayConnection:Disconnect() end
+    restore(self,obj,entry)
 end
 
 local function removeEffect(self, state, obj)
     local entry = state.entries[obj]
     if not entry then return end
     state.entries[obj] = nil
-    restore(self, obj, entry)
+    release(self,obj,entry)
     count(self, "compositeEffectEvents")
 end
 
@@ -78,7 +97,7 @@ local function unbindRoot(self, state)
     state.root = nil
     for obj, entry in pairs(state.entries) do
         state.entries[obj] = nil
-        restore(self, obj, entry)
+        release(self,obj,entry)
     end
 end
 

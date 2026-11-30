@@ -1,11 +1,14 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local HttpService = game:GetService("HttpService")
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local WorldShared = Shared:WaitForChild("world")
 local Mount = require(script.Parent:WaitForChild("HouseSocketAssetMount"))
 local Config = require(WorldShared:WaitForChild("FireplaceMechanicsConfig"))
+
+local BlockProfile = require(WorldShared:WaitForChild("BlockFireProfile"))
 
 local Service = {}
 
@@ -15,6 +18,8 @@ type State = {
     socket: Attachment,
     potMountSocket: Attachment,
     chimney: ParticleEmitter?,
+    visualDiscovered: boolean,
+    visualMode: string?,
     fireAuthored: boolean,
     lightAuthored: boolean,
     runtimeFolder: Folder,
@@ -26,7 +31,7 @@ type State = {
     fuelRevision: number,
     fuelInstance: Instance?,
     fireAnchor: Attachment?,
-    fire: Fire?,
+    fire: ParticleEmitter?,
     light: PointLight?,
     potInstance: Instance?,
     potSocket: Attachment?,
@@ -58,9 +63,8 @@ local function fireAnchor(state: State): Attachment
     local socket = state.socket
     local anchor = Instance.new("Attachment")
     -- Reuse the Fire Tuner / BoneFireController world-up contract. The Fire
-    -- starts exactly at the Bone HEAD (Attachment local zero) and emits +Y.
-    anchor.Name = if socket:IsA("Bone") then "Game1FireDirectionFireplace"
-        else "Game1FireplaceFireAnchor"
+    -- uses the Bone HEAD and the active profile world-space offset, emits +Y.
+    anchor.Name = "Game1FireDirectionBlock"
     local socketFrame = getFrame(socket)
     anchor.CFrame = socketFrame.Rotation:Inverse()
     anchor:SetAttribute("Game1FireWorldUp", true)
@@ -71,13 +75,33 @@ end
 
 local function ensureFireVisual(state: State, enabled: boolean)
     local fire = state.fire
-    -- Reuse authored Fire/PointLight from Fire Tuner when present; never
+    -- Reuse authored Block Fire/PointLight from Fire Tuner when present; never
     -- duplicate them. Gameplay mode owns the actual visual preset now.
-    if state.kind == "campfire" and not fire then
-        for _, child in ipairs(state.socket:GetDescendants()) do
-            if child:IsA("Fire") and not state.fire then
-                state.fire = child
-                state.fireAuthored = true
+    if not state.visualDiscovered then
+        state.visualDiscovered = true
+        -- Only this heat socket, not its fuel models or chimney. Retire old
+        -- authored Fire in the runtime copy; preserve its light/anchor.
+        local effects = {}
+        for _, child in ipairs(state.socket:GetChildren()) do
+            table.insert(effects,child)
+            if child.ClassName == "Attachment" then
+                for _, effect in ipairs(child:GetChildren()) do table.insert(effects,effect) end
+            end
+        end
+        for _, child in ipairs(effects) do
+            if child:IsA("Fire") then
+                local parent = child.Parent
+                child:Destroy()
+                if parent and parent.ClassName == "Attachment" and parent ~= state.socket
+                    and parent.Name:sub(1,18) == "Game1FireDirection" and #parent:GetChildren() == 0 then parent:Destroy() end
+            elseif child:IsA("ParticleEmitter") and child:GetAttribute("Game1BlockFire") == true
+                and child.Parent and child.Parent.ClassName == "Attachment" and child.Parent.Name == "Game1FireDirectionBlock" then
+                if not state.fire then
+                    state.fire = child
+                    state.fireAuthored = true
+                else
+                    child:Destroy()
+                end
             elseif child:IsA("PointLight") and not state.light then
                 state.light = child
                 state.lightAuthored = true
@@ -85,39 +109,56 @@ local function ensureFireVisual(state: State, enabled: boolean)
         end
         fire = state.fire
     end
-    -- Campfire changes BOTH Fire and PointLight on the same live Instances:
-    -- no pot = reference profile; pot = house fireplace profile.
-    -- Mode changes never restart the heat timer or recreate the effects.
+    -- One live emitter: open campfire vs fireplace / under the pot.
+    -- Gameplay owns Enabled, and switching profiles does not restart fuel.
     local referenceMode = state.kind == "campfire" and state.potInstance == nil
-    local firePreset = if referenceMode then Config.CampfireFire else Config.Fire
+    local mode = if referenceMode then "campfire" else "fireplace"
     local lightPreset = if referenceMode then Config.CampfireLight else Config.Light
-    local anchor = if not fire or not state.light then fireAnchor(state) else nil
+    local light = state.light
+    -- Cold, unauthored sources allocate nothing. Authored visuals are disabled
+    -- immediately on registration; keep their identity across all transitions.
+    if not enabled and not fire then
+        if light then
+            light:SetAttribute("Game1GameplayFireEnabled",false)
+            light.Enabled = false
+        end
+        return
+    end
+    local anchor = if fire then fire.Parent :: Attachment else fireAnchor(state)
     if not fire then
-        fire = Instance.new("Fire")
-        fire.Name = if state.kind == "campfire" then "Game1CampfireFlame" else "Game1FireplaceFlame"
-        fire.Parent = anchor
+        fire = Instance.new("ParticleEmitter")
+        fire.Name = "Game1BlockFire"
+        fire.Enabled = false
         state.fire = fire
     end
-    -- Apply the exact Fire Tuner profile for each source, even when a
-    -- pre-existing instance was discovered. That prevents the fallback path
-    -- from silently reusing the House fireplace's smaller, cooler flame.
-    fire.Size = firePreset.Size
-    fire.Heat = firePreset.Heat
-    fire.TimeScale = firePreset.TimeScale
-    fire.Color = firePreset.Primary
-    fire.SecondaryColor = firePreset.Secondary
+    if state.visualMode ~= mode then
+        local firePreset = BlockProfile.load(Workspace,HttpService,mode)
+        local texture = BlockProfile.texture(Workspace:GetAttribute(BlockProfile.textureKey)) or BlockProfile.defaultTexture
+        BlockProfile.configure(fire,texture)
+        local offset = BlockProfile.apply(fire,firePreset,false)
+        anchor:SetAttribute("Game1FireWorldUp",true)
+        anchor:SetAttribute("Game1FireOffset",offset)
+        anchor.CFrame = getFrame(state.socket).Rotation:Inverse() * CFrame.new(offset)
+        state.visualMode = mode
+    end
+    fire:SetAttribute("Game1GameplayFireEnabled",enabled)
+    if fire.Parent ~= anchor then fire.Parent = anchor end
+    if not enabled then fire:Clear() end
     fire.Enabled = enabled
-    local light = state.light
     if not light then
+        if not enabled then return end
         light = Instance.new("PointLight")
         light.Name = if state.kind == "campfire" then "Game1CampfireLight" else "Game1FireplaceLight"
-        light.Parent = anchor
+        light:SetAttribute("Game1GameplayFireEnabled",enabled and lightPreset.Enabled)
+        light.Enabled = false
+        light.Parent = state.socket
         state.light = light
     end
     light.Brightness = lightPreset.Brightness
     light.Range = lightPreset.Range
     light.Color = lightPreset.Color
     light.Shadows = lightPreset.Shadows
+    light:SetAttribute("Game1GameplayFireEnabled",enabled and lightPreset.Enabled)
     light.Enabled = enabled and lightPreset.Enabled
 end
 
@@ -352,6 +393,8 @@ local function register(house: Model, socket: Attachment, potSocket: Attachment,
         socket = socket,
         potMountSocket = potSocket,
         chimney = nil,
+        visualDiscovered = false,
+        visualMode = nil,
         fireAuthored = false,
         lightAuthored = false,
         runtimeFolder = folder,
@@ -377,7 +420,7 @@ local function register(house: Model, socket: Attachment, potSocket: Attachment,
     }
     states[house] = state
     if generated then table.insert(generated, folder) end
-    if kind == "campfire" then ensureFireVisual(state, false) end
+    ensureFireVisual(state, false)
     syncAttributes(state)
 end
 
@@ -413,8 +456,16 @@ function Service.Unregister(house: Model)
     states[house] = nil
     if state.steam then state.steam:Destroy() end
     if state.steamAnchor then state.steamAnchor:Destroy() end
-    if state.fireAuthored and state.fire then state.fire.Enabled = false end
-    if state.lightAuthored and state.light then state.light.Enabled = false end
+    if state.fireAuthored and state.fire then
+        state.fire:SetAttribute("Game1GameplayFireEnabled",false)
+        state.fire.Enabled = false
+        state.fire:Clear()
+    end
+    if state.lightAuthored and state.light then
+        state.light:SetAttribute("Game1GameplayFireEnabled",false)
+        state.light.Enabled = false
+    end
+    if not state.lightAuthored and state.light then state.light:Destroy() end
     if state.fireAnchor then state.fireAnchor:Destroy() end
     if state.runtimeFolder then state.runtimeFolder:Destroy() end
     local socket = state.socket

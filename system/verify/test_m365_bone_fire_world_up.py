@@ -58,7 +58,7 @@ class BoneFireWorldUpContract(unittest.TestCase):
         self.assertIn('if fire.Heat < 0 then fire.Heat = -fire.Heat end', source)
         self.assertIn('Workspace.DescendantAdded:Connect', source)
         self.assertIn('Workspace:GetDescendants()', source)  # one-time scan
-        callback = source.split('RunService.Heartbeat:Connect(function(dt)', 1)[1].split('\n    end)\nend', 1)[0]
+        callback = source.split('RunService.Heartbeat:Connect(PerformanceProbe.Wrap("World.BoneFire", function(dt)', 1)[1].split('\n    end))\nend', 1)[0]
         self.assertNotIn('GetDescendants()', callback)
         self.assertIn('if count == 0 and connection then', source)
         self.assertIn('if tracked[fire]', source)
@@ -92,7 +92,8 @@ class BoneFireWorldUpContract(unittest.TestCase):
         self.assertIn('axis:GetAttribute(FIRE_WORLD_UP) == true', source)
         self.assertIn('currentBone.TransformedWorldCFrame.Rotation:Inverse()', source)
         self.assertIn('local PRESET_KEY = "Game1_FireTuner_UserPresets_v1"', source)
-        self.assertIn('math.clamp(math.abs(tonumber(fire.heat)', source)
+        self.assertIn('if fire.Heat < 0 then fire.Heat = -fire.Heat end', source)
+        self.assertIn('local profile = data.block', source)
 
     def test_placed_effect_is_portable_and_install_remains_opt_in(self):
         source = read("system/studio-plugin/modules/StudioPlacedRigBoneEffects.luau")

@@ -639,6 +639,8 @@ class RuntimePlaceBuilder:
         source_digest = _sha(source)
         tree = _parse(source)
         scripts = self._verify_scripts(tree)
+        from .torch_runtime_validation import inventory as torch_inventory
+        torches = torch_inventory(tree)
         _, authoring_root, authoring_refs = _authoring_marker_root(tree)
         targets = sorted({row['slug'] for row in rows})
         selected = _verify(tree, rows, targets)
@@ -670,7 +672,9 @@ class RuntimePlaceBuilder:
                 'untouchedHouseModels': sum(untouched_houses.values()),
                 'counts': {slug: sum(r['slug'] == slug for r in rows) for slug in targets},
                 'sourceBytes': source.stat().st_size,
-                'authoringMarkersToStrip': len(authoring_refs), **scripts}
+                'authoringMarkersToStrip': len(authoring_refs),
+                'blockFireCount': len(torches),
+                'blockFireTextureIds': sorted({value[0] for value in torches.values()}), **scripts}
 
     def prepare(self, rows, *, expected_sha, snapshot_id, catalog_digest, settings=None, house_inputs=None):
         if not isinstance(expected_sha, str) or len(expected_sha) != 64:
@@ -685,6 +689,8 @@ class RuntimePlaceBuilder:
             raise ValueError('Source XML changed during preparation; run Preflight again')
         if self._verify_scripts(tree) != {k: meta[k] for k in ('scriptCount', 'scriptSha256', 'gameplayAtlasId') if k in meta}:
             raise ValueError('Runtime scripts changed during preparation; run Preflight again')
+        from .torch_runtime_validation import inventory as torch_inventory
+        source_torches = torch_inventory(tree)
         matched = _verify(tree, rows, sorted({r['slug'] for r in rows}))
         from .house_runtime_compilation import inspect as inspect_houses, transform as transform_houses, payload as house_payload
         selected_houses = inspect_houses(tree, house_inputs or {})
@@ -732,6 +738,8 @@ class RuntimePlaceBuilder:
             # Verify that all intended stripped MeshParts are absent and all
             # Collision Parts still exist, from a fresh parse on disk.
             rebuilt = _parse(runtime)
+            if torch_inventory(rebuilt) != source_torches:
+                raise RuntimeError('Block Fire properties/texture lost during Runtime compilation')
             if self._verify_scripts(rebuilt) != {k: meta[k] for k in ('scriptCount', 'scriptSha256', 'gameplayAtlasId') if k in meta}:
                 raise RuntimeError('Runtime script integrity mismatch')
             # Reopen the result and ensure every Workspace setting was serialized
@@ -814,6 +822,7 @@ class RuntimePlaceBuilder:
                 'convertedHouseVisualMeshParts': converted_house_parts,
                 'housePlacements': len(selected_houses),
                 'untouchedHouseCounts': meta['untouchedHouseCounts'],
+                'blockFireCount': meta['blockFireCount'], 'blockFireTextureIds': meta['blockFireTextureIds'],
                 'retainedCollisionModels': sum(any(n.get('class') in COLLISION_CLASSES for n in row['hierarchy']) for row in rows),
                 'retainedPlacementRoots': len(rows),
                 'removedAuthoringInstances': len(authored_refs), 'publishAllowed': False,
@@ -828,6 +837,7 @@ class RuntimePlaceBuilder:
                 'placements': len(rows), 'housePlacements': len(selected_houses),
                 'convertedHouseVisualMeshParts': converted_house_parts,
                 'untouchedHouseCounts': meta['untouchedHouseCounts'],
+                'blockFireCount': meta['blockFireCount'], 'blockFireTextureIds': meta['blockFireTextureIds'],
                 'runtimeVisualMarker': RUNTIME_MANIFEST_NAME,
                 'removedAuthoringInstances': len(authored_refs),
                 'streamingModes': runtime_payload['modes'], 'workspace': settings['workspace'],
@@ -840,6 +850,7 @@ class RuntimePlaceBuilder:
                     'removedVisualMeshParts': sum(len(x) if isinstance(x, list) else 1 for _row, _model, x in matched), 'convertedHouseVisualMeshParts': converted_house_parts,
                     'housePlacements': len(selected_houses),
                     'untouchedHouseCounts': meta['untouchedHouseCounts'],
+                'blockFireCount': meta['blockFireCount'], 'blockFireTextureIds': meta['blockFireTextureIds'],
                     'removedAuthoringInstances': len(authored_refs),
                     'publishAllowed': False}
         except Exception:

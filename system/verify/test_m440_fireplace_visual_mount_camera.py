@@ -76,7 +76,7 @@ class M440FireplaceVisualMountCamera(unittest.TestCase):
     def test_fire_and_steam_originate_at_head_and_emit_world_up(self):
         server = source('src/server/world/HouseFireplaceService.luau')
         bonefire = source('src/client/world/BoneFireController.luau')
-        self.assertIn('Game1FireDirectionFireplace', server)
+        self.assertIn('Game1FireDirectionBlock', server)
         self.assertIn('anchor.CFrame = socketFrame.Rotation:Inverse()', server)
         self.assertIn('local ANCHOR_NAME = "Game1FireDirection"', bonefire)
         self.assertIn('anchor.CFrame = getFrame(socket).Rotation:Inverse()', server)

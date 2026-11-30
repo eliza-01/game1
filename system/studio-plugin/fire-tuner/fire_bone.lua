@@ -48,6 +48,8 @@ widget.Title = "Fire Bone Tuner"
 
 local currentBone = nil
 local currentFire = nil
+local currentBlock = nil
+local blockBusy = false
 local currentLight = nil
 local currentOrb = nil
 
@@ -226,7 +228,8 @@ local function addNumber(
 	step,
 	minimum,
 	maximum,
-	format
+	format,
+    editable
 )
 
 	local row = Instance.new("Frame")
@@ -260,7 +263,8 @@ local function addNumber(
 	minus.Parent = row
 	rounded(minus, 4)
 
-	local value = Instance.new("TextLabel")
+	local value = Instance.new(if editable then "TextBox" else "TextLabel")
+    if editable then value.ClearTextOnFocus = false end
 	value.AnchorPoint = Vector2.new(0, 0.5)
 	value.Position = UDim2.new(0.59, 0, 0.5, 0)
 	value.Size = UDim2.new(0.25, 0, 0, 24)
@@ -324,6 +328,16 @@ local function addNumber(
 		setter(newValue)
 		refresh()
 	end
+
+    if editable then
+        value.FocusLost:Connect(function()
+            local n = tonumber(value.Text)
+            if n and n == n and math.abs(n) < math.huge and currentBone then
+                setter(math.clamp(n,minimum,maximum))
+            end
+            refresh()
+        end)
+    end
 
 	minus.MouseButton1Click:Connect(function()
 		change(-1)
@@ -505,6 +519,9 @@ end
 local FIRE_ANCHOR = "Game1FireDirection"
 local FIRE_WORLD_UP = "Game1FireWorldUp"
 
+-- Bundled by install-fire-tuner.ps1; the source remains a separate module.
+local Block = (__GAME1_BLOCK_MODULE__)(RunService, Workspace, ChangeHistoryService, FIRE_WORLD_UP, FIRE_ANCHOR)
+
 local function placeFireAtHead(bone: Bone, fire: Fire)
     local parent = fire.Parent
     local anchor: Attachment?
@@ -540,6 +557,7 @@ end
 
 local function createFire()
     if not currentBone or currentFire then return end
+    if currentBlock and currentBlock.Parent then warn("Remove Block Fire before creating legacy Fire"); return end
     local fire = Instance.new("Fire")
     fire.Name = "FireFX"
     fire.Size = 4
@@ -720,15 +738,20 @@ local previewConnection = RunService.Heartbeat:Connect(function(dt)
     -- Keep a selected authored fire upright while its Bone is manipulated in
     -- Studio Edit. Merely selecting a legacy Bone remains read-only; explicit
     -- Create / Align marks the anchor as using the new world-up contract.
-    if widget.Enabled and RunService:IsEdit() and currentBone and currentFire then
-        local axis = currentFire.Parent
+    if widget.Enabled and RunService:IsEdit() and currentBone and (currentBlock or currentFire) then
+        local activeFire = currentBlock or currentFire
+        local axis = activeFire.Parent
         if axis and axis:IsA("Attachment") and axis.Parent == currentBone
             and axis:GetAttribute(FIRE_WORLD_UP) == true then
             fireDirectionAccumulator += dt
             if fireDirectionAccumulator >= 1 / 30 then
                 fireDirectionAccumulator %= 1 / 30
-                local desired = currentBone.TransformedWorldCFrame.Rotation:Inverse()
-                if axis.CFrame ~= desired then axis.CFrame = desired end
+                if activeFire == currentBlock then
+                    Block.align(currentBone,axis)
+                else
+                    local desired = currentBone.TransformedWorldCFrame.Rotation:Inverse()
+                    if axis.CFrame ~= desired then axis.CFrame = desired end
+                end
             end
         end
     else
@@ -766,17 +789,25 @@ local function bindSelected()
     end
     currentBone = selected[1]
     currentFire = findEffect(currentBone, "Fire")
+    currentBlock = Block.find(currentBone)
     currentLight = findEffect(currentBone, "PointLight")
     currentOrb = currentBone:FindFirstChild("Game1OrbEffect")
     if currentOrb and not currentOrb:IsA("Attachment") then currentOrb = nil end
     targetLabel.Text = "Target: " .. currentBone:GetFullName()
-        .. (if currentFire or currentLight then " · existing effects" else " · no effects")
+        .. (if currentBlock or currentFire or currentLight then " · existing effects" else " · no effects")
     refreshAll()
 end
 
 selectButton.MouseButton1Click:Connect(
 	bindSelected
 )
+
+local function createBlock(bone, settings, enabled)
+    assert(RunService:IsEdit() and currentBone == bone and bone.Parent, "Use Selected Bone in Edit Mode")
+    currentBlock = Block.create(bone,settings,enabled)
+    currentFire = findEffect(bone,"Fire")
+    refreshAll()
+end
 
 -- ============================================================
 -- FIRE TUNER PRESETS (plugin settings only; per-rig Fire FX remain authored)
@@ -786,13 +817,13 @@ selectButton.MouseButton1Click:Connect(
 
 local PRESET_KEY = "Game1_FireTuner_UserPresets_v1"
 local builtin = {
-    {name = "Torch · warm", fire = {enabled = true, size = 4, heat = 8, timeScale = 1,
+    {name = "Torch · warm", block = {settings = {}, enabled = true}, fire = {enabled = true, size = 4, heat = 8, timeScale = 1,
         color = {255, 170, 65}, secondary = {255, 70, 20}},
         light = {enabled = true, shadows = false, brightness = 2, range = 18, color = {255, 145, 70}}},
-    {name = "Candle · soft", fire = {enabled = true, size = 1.2, heat = 3, timeScale = 0.65,
+    {name = "Candle · soft", block = {settings = {Width=0.35,Height=0.85,Rate=9,TimeScale=0.65}, enabled = true}, fire = {enabled = true, size = 1.2, heat = 3, timeScale = 0.65,
         color = {255, 199, 105}, secondary = {255, 110, 32}},
         light = {enabled = true, shadows = false, brightness = 0.7, range = 9, color = {255, 174, 98}}},
-    {name = "Blue · mystic", fire = {enabled = true, size = 3, heat = 6, timeScale = 0.8,
+    {name = "Blue · mystic", block = {settings = {Width=0.7,Height=1.8,TimeScale=0.8,ColorHot={170,221,255},ColorFire={53,140,255},ColorEmber={23,62,255},ColorEnd={20,26,133}}, enabled = true}, fire = {enabled = true, size = 3, heat = 6, timeScale = 0.8,
         color = {75, 180, 255}, secondary = {32, 110, 245}},
         light = {enabled = true, shadows = false, brightness = 1.5, range = 15, color = {73, 154, 255}}},
 }
@@ -809,7 +840,7 @@ local function fromRgb(values)
     return Color3.fromRGB(math.clamp(values[1], 0, 255), math.clamp(values[2], 0, 255), math.clamp(values[3], 0, 255))
 end
 local function capturePreset(name)
-    return {name = name, fire = currentFire and {
+    return {name = name, block = currentBlock and currentBlock.Parent and Block.capture(currentBlock) or nil, fire = currentFire and {
         enabled = currentFire.Enabled, size = currentFire.Size, heat = currentFire.Heat,
         timeScale = currentFire.TimeScale, color = rgb(currentFire.Color),
         secondary = rgb(currentFire.SecondaryColor),
@@ -835,15 +866,25 @@ end
 local function applyPreset(data)
     if not currentBone or type(data) ~= "table" then return end
     local fire, light = data.fire, data.light
-    if type(fire) == "table" then
-        if not currentFire then createFire() end
-        if not currentFire then return end
-    currentFire.Enabled = fire.enabled == true
-    currentFire.Size = math.clamp(tonumber(fire.size) or currentFire.Size, 0, 30)
-    currentFire.Heat = math.clamp(math.abs(tonumber(fire.heat) or currentFire.Heat), 0, 25)
-    currentFire.TimeScale = math.clamp(tonumber(fire.timeScale) or currentFire.TimeScale, 0, 1)
-    currentFire.Color = fromRgb(fire.color) or currentFire.Color
-    currentFire.SecondaryColor = fromRgb(fire.secondary) or currentFire.SecondaryColor
+    if type(data.block) == "table" or type(fire) == "table" then
+        if blockBusy or not RunService:IsEdit() then return end
+        blockBusy = true
+        local ok, reason = pcall(function()
+            local profile = data.block
+            if type(profile) ~= "table" then
+                -- Saved legacy presets remain intact. Applying one to a decorative
+                -- torch maps its colors/scale to the new native Block profile.
+                profile = {enabled=fire.enabled == true, settings={
+                    Width=0.85*(tonumber(fire.size) or 4)/4,
+                    Height=2.2*(tonumber(fire.size) or 4)/4,
+                    TimeScale=tonumber(fire.timeScale) or 1,
+                    ColorFire=fire.color,ColorEmber=fire.secondary,ColorEnd=fire.secondary,
+                }}
+            end
+            createBlock(currentBone,profile.settings,profile.enabled == true)
+        end)
+        blockBusy = false
+        if not ok then warn("[M715] " .. tostring(reason)); return end
     end
     if type(light) == "table" then
         if not currentLight then createLight() end
@@ -952,7 +993,7 @@ savePreset.MouseButton1Click:Connect(function()
     for _, entry in ipairs(builtin) do
         if entry.name == name then warn("Builtin preset cannot be overwritten"); return end
     end
-    if not currentFire and not currentLight and not currentOrb then warn("No effects on this Bone to save"); return end
+    if not currentBlock and not currentFire and not currentLight and not currentOrb then warn("No effects on this Bone to save"); return end
     local data = capturePreset(name)
     for i = #userPresets, 1, -1 do
         if userPresets[i].name == name then table.remove(userPresets, i) end
@@ -977,129 +1018,221 @@ showPresets()
 -- FIRE
 -- ============================================================
 
-addSection("FIRE · BONE HEAD / WORLD UP")
-addExplicitCreate("Create Fire at Head (world up)", createFire)
-addExplicitCreate("Align existing Fire at Head (world up)", function()
-    if not currentBone or not currentFire or not RunService:IsEdit() then return end
-    local recording = ChangeHistoryService:TryBeginRecording("Game1 World Up Fire")
-    local ok = placeFireAtHead(currentBone, currentFire)
-    if recording then
-        ChangeHistoryService:FinishRecording(recording,
-            if ok then Enum.FinishRecordingOperation.Commit else Enum.FinishRecordingOperation.Cancel)
+-- Primary authored torch panel. Use the existing Tuner controls and presets.
+addSection("BLOCK FIRE · TORCHES / HEAT SOURCES")
+local blockStatus = Instance.new("TextLabel")
+blockStatus.Size = UDim2.new(1,-4,0,42)
+blockStatus.BackgroundColor3 = ROW
+blockStatus.TextColor3 = MUTED
+blockStatus.TextWrapped = true
+blockStatus.Font = Enum.Font.Gotham
+blockStatus.TextSize = 11
+blockStatus.Text = "Enter the published Texture ID, or publish the shared 32×32 image once."
+blockStatus.Parent = scroll
+rounded(blockStatus)
+local textureInput = Instance.new("TextBox")
+textureInput.Size = UDim2.new(1,-4,0,30)
+textureInput.BackgroundColor3 = ROW
+textureInput.TextColor3 = TEXT
+textureInput.Font = Enum.Font.Code
+textureInput.TextSize = 12
+textureInput.ClearTextOnFocus = false
+textureInput.PlaceholderText = "Published Image Asset ID"
+textureInput.Text = Block.texture()
+textureInput.Parent = scroll
+rounded(textureInput)
+textureInput.FocusLost:Connect(function()
+    if textureInput.Text == Block.texture() then return end
+    local texture = Block.saveTexture(textureInput.Text)
+    if texture then
+        textureInput.Text = texture
+        blockStatus.Text = "Texture ID saved. Used when creating Fire."
+    else
+        textureInput.Text = Block.texture()
+        blockStatus.Text = "Enter a numeric published Image ID in Edit Mode."
     end
-    if ok then refreshAll() end
 end)
-
-addToggle(
-	"Enabled",
-
-	function()
-		return currentFire and currentFire.Enabled
-	end,
-
-	function(v)
-        if currentFire then currentFire.Enabled = v end
-	end
-)
-
-addNumber(
-	"Size",
-
-	function()
-		return if currentFire then currentFire.Size else nil
-	end,
-
-	function(v)
-        if currentFire then currentFire.Size = v end
-	end,
-
-	0.25,
-	0,
-	30,
-	"%.2f"
-)
-
-addNumber(
-	"Heat",
-
-	function()
-		return if currentFire then currentFire.Heat else nil
-	end,
-
-	function(v)
-        if currentFire then currentFire.Heat = v end
-	end,
-
-	0.5,
-	0,
-	25,
-	"%.2f"
-)
-
-addNumber(
-	"Time Scale",
-
-	function()
-		return if currentFire then currentFire.TimeScale else nil
-	end,
-
-	function(v)
-        if currentFire then currentFire.TimeScale = v end
-	end,
-
-	0.05,
-	0,
-	1,
-	"%.2f"
-)
-
--- ============================================================
--- FIRE COLOR
--- ============================================================
-
-addSection("FIRE COLOR")
-
-addColorChannel(
-	"Primary R",
-	function() return currentFire end,
-	"Color",
-	"R"
-)
-
-addColorChannel(
-	"Primary G",
-	function() return currentFire end,
-	"Color",
-	"G"
-)
-
-addColorChannel(
-	"Primary B",
-	function() return currentFire end,
-	"Color",
-	"B"
-)
-
-addColorChannel(
-	"Secondary R",
-	function() return currentFire end,
-	"SecondaryColor",
-	"R"
-)
-
-addColorChannel(
-	"Secondary G",
-	function() return currentFire end,
-	"SecondaryColor",
-	"G"
-)
-
-addColorChannel(
-	"Secondary B",
-	function() return currentFire end,
-	"SecondaryColor",
-	"B"
-)
+local function blockAction(action)
+    if blockBusy then return end
+    if not RunService:IsEdit() then blockStatus.Text = "Edit Mode only"; return end
+    blockBusy = true
+    blockStatus.Text = "Working…"
+    local ok, message = pcall(action)
+    blockBusy = false
+    if not ok then
+        blockStatus.Text = tostring(message)
+        warn("[M715] " .. tostring(message))
+    else
+        blockStatus.Text = message or "Saved in Place"
+    end
+    refreshAll()
+end
+addExplicitCreate("Publish shared block texture (once)", function()
+    blockAction(function()
+        textureInput.Text = Block.publishTexture()
+        return "Texture ID saved. Save Place."
+    end)
+end)
+addExplicitCreate("Create Fire at Head (world up)", function()
+    blockAction(function()
+        local bone = assert(currentBone,"Use Selected Bone first")
+        createBlock(bone,nil,nil)
+        return "Fire ready · edit parameters & save Place"
+    end)
+end)
+addExplicitCreate("Align existing Block Fire at Head (world up)", function()
+    blockAction(function()
+        assert(currentBlock and currentBlock.Parent, "Create Fire first")
+        local recording = assert(ChangeHistoryService:TryBeginRecording("Align Fire"),"Finish active Studio edit first")
+        Block.align(currentBone,currentBlock.Parent)
+        ChangeHistoryService:FinishRecording(recording,Enum.FinishRecordingOperation.Commit)
+        return "Fire aligned"
+    end)
+end)
+addExplicitCreate("Remove selected Block Fire", function()
+    blockAction(function()
+        if not currentBlock or not currentBlock.Parent then return "No Block Fire selected" end
+        local recording = assert(ChangeHistoryService:TryBeginRecording("Remove Block Fire"),"Finish active Studio edit first")
+        local anchor = currentBlock.Parent
+        currentBlock:Destroy()
+        if #anchor:GetChildren() == 0 then anchor:Destroy() end
+        currentBlock = nil
+        ChangeHistoryService:FinishRecording(recording,Enum.FinishRecordingOperation.Commit)
+        return "Removed · Undo available"
+    end)
+end)
+addSection("GAMEPLAY · FIRE PROFILES")
+for _, mode in ipairs({"campfire","fireplace"}) do
+    local label = if mode == "campfire" then "Campfire · open" else "Fireplace / under pot"
+    addExplicitCreate("Load · " .. label, function()
+        blockAction(function()
+            local bone = assert(currentBone,"Use Selected Bone first")
+            createBlock(bone,Block.loadGameplay(mode),true)
+            return "Profile loaded for preview"
+        end)
+    end)
+    addExplicitCreate("Save current as · " .. label, function()
+        blockAction(function()
+            assert(currentBlock and currentBlock.Parent,"Create Fire first")
+            Block.saveGameplay(mode,Block.read(currentBlock))
+            return "Gameplay profile saved · save Place"
+        end)
+    end)
+end
+addToggle("Block Fire enabled",function()
+    return currentBlock and currentBlock.Parent and currentBlock.Enabled
+end,function(value)
+    if RunService:IsEdit() and currentBlock and currentBlock.Parent and not blockBusy then
+        currentBlock.Enabled = value
+    end
+end)
+local function blockValue(key)
+    if not currentBlock or not currentBlock.Parent then return nil end
+    return Block.value(currentBlock,key)
+end
+local function setBlockValue(key,value)
+    if not RunService:IsEdit() or blockBusy or not currentBlock or not currentBlock.Parent then return end
+    local s = Block.read(currentBlock)
+    s[key] = value
+    Block.apply(currentBlock,currentBone,currentBlock.Parent,s)
+    refreshAll()
+end
+local function blockNumber(field)
+    local key = field[1]
+    addNumber(field[2],function() return blockValue(key) end,function(value) setBlockValue(key,value) end,
+        field[4],field[5],field[6],"%.2f",true)
+end
+-- General settings are visible, more detailed curves are grouped underneath.
+for i = 1,7 do blockNumber(Block.fields[i]) end
+addSection("BLOCK · COLOR / LIGHT")
+for _, stage in ipairs(Block.stages) do
+    local key = "Color" .. stage[1]
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1,-4,0,34)
+    row.BackgroundColor3 = ROW
+    row.Parent = scroll
+    rounded(row)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(0.42,-8,1,0)
+    label.Position = UDim2.fromOffset(8,0)
+    label.BackgroundTransparency = 1
+    label.Text = stage[1] .. " color"
+    label.TextColor3 = TEXT
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 12
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = row
+    local swatch = Instance.new("Frame")
+    swatch.Size = UDim2.fromOffset(26,24)
+    swatch.Position = UDim2.new(0.42,0,0,5)
+    swatch.Parent = row
+    rounded(swatch)
+    local entry = Instance.new("TextBox")
+    entry.Size = UDim2.new(0.48,-8,0,24)
+    entry.Position = UDim2.new(0.52,0,0,5)
+    entry.BackgroundColor3 = BG
+    entry.TextColor3 = TEXT
+    entry.Font = Enum.Font.Code
+    entry.TextSize = 12
+    entry.ClearTextOnFocus = false
+    entry.Parent = row
+    rounded(entry)
+    local function refreshColor()
+        local color = blockValue(key)
+        swatch.BackgroundColor3 = color or BUTTON
+        if not entry:IsFocused() then
+            entry.Text = if color then string.format("#%02X%02X%02X",math.round(color.R*255),math.round(color.G*255),math.round(color.B*255)) else "—"
+        end
+    end
+    table.insert(valueRefreshers,refreshColor)
+    entry.FocusLost:Connect(function()
+        local hex = entry.Text:match("^%s*#?(%x%x%x%x%x%x)%s*$")
+        local r,g,b = entry.Text:match("^%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$")
+        if hex then
+            setBlockValue(key,Color3.fromRGB(tonumber(hex:sub(1,2),16),tonumber(hex:sub(3,4),16),tonumber(hex:sub(5,6),16)))
+        elseif r and g and b then
+            setBlockValue(key,Color3.fromRGB(math.clamp(tonumber(r),0,255),math.clamp(tonumber(g),0,255),math.clamp(tonumber(b),0,255)))
+        end
+        refreshColor()
+    end)
+    refreshColor()
+end
+for i = 17,19 do blockNumber(Block.fields[i]) end
+local function collapsedSection(name, build)
+    local header = Instance.new("TextButton")
+    header.Size = UDim2.new(1,-4,0,30)
+    header.BackgroundColor3 = SECTION
+    header.TextColor3 = ACCENT
+    header.Font = Enum.Font.GothamBold
+    header.TextSize = 12
+    header.TextXAlignment = Enum.TextXAlignment.Left
+    header.Text = "  ▸ " .. name
+    header.Parent = scroll
+    rounded(header)
+    local before = {}
+    for _, child in ipairs(scroll:GetChildren()) do before[child] = true end
+    build()
+    local children = {}
+    for _, child in ipairs(scroll:GetChildren()) do
+        if child:IsA("GuiObject") and not before[child] then
+            child.Visible = false
+            table.insert(children,child)
+        end
+    end
+    local expanded = false
+    header.MouseButton1Click:Connect(function()
+        expanded = not expanded
+        header.Text = (if expanded then "  ▾ " else "  ▸ ") .. name
+        for _, child in ipairs(children) do child.Visible = expanded end
+    end)
+end
+collapsedSection("BLOCK · MOTION / ROTATION",function()
+    for i = 8,16 do blockNumber(Block.fields[i]) end
+    for i = 20,23 do blockNumber(Block.fields[i]) end
+end)
+collapsedSection("BLOCK · SIZE / TRANSPARENCY CURVES",function()
+    for i = 24,#Block.fields do blockNumber(Block.fields[i]) end
+end)
 
 -- ============================================================
 -- LIGHT
@@ -1461,6 +1594,139 @@ Lighting:GetPropertyChangedSignal(
 ):Connect(refreshTime)
 
 refreshTime()
+
+-- Native Fire stays opt-in, collapsed below every current tool.
+collapsedSection("LEGACY · ROBLOX FIRE",function()
+addSection("FIRE · BONE HEAD / WORLD UP")
+addExplicitCreate("Create legacy Fire at Head (world up)", createFire)
+addExplicitCreate("Align existing Fire at Head (world up)", function()
+    if not currentBone or not currentFire or not RunService:IsEdit() then return end
+    local recording = ChangeHistoryService:TryBeginRecording("Game1 World Up Fire")
+    local ok = placeFireAtHead(currentBone, currentFire)
+    if recording then
+        ChangeHistoryService:FinishRecording(recording,
+            if ok then Enum.FinishRecordingOperation.Commit else Enum.FinishRecordingOperation.Cancel)
+    end
+    if ok then refreshAll() end
+end)
+
+addToggle(
+	"Enabled",
+
+	function()
+		return currentFire and currentFire.Enabled
+	end,
+
+	function(v)
+        if currentFire and not (v and currentBlock and currentBlock.Parent) then currentFire.Enabled = v end
+	end
+)
+
+addNumber(
+	"Size",
+
+	function()
+		return if currentFire then currentFire.Size else nil
+	end,
+
+	function(v)
+        if currentFire then currentFire.Size = v end
+	end,
+
+	0.25,
+	0,
+	30,
+	"%.2f"
+)
+
+addNumber(
+	"Heat",
+
+	function()
+		return if currentFire then currentFire.Heat else nil
+	end,
+
+	function(v)
+        if currentFire then currentFire.Heat = v end
+	end,
+
+	0.5,
+	0,
+	25,
+	"%.2f"
+)
+
+addNumber(
+	"Time Scale",
+
+	function()
+		return if currentFire then currentFire.TimeScale else nil
+	end,
+
+	function(v)
+        if currentFire then currentFire.TimeScale = v end
+	end,
+
+	0.05,
+	0,
+	1,
+	"%.2f"
+)
+
+-- ============================================================
+-- FIRE COLOR
+-- ============================================================
+
+addSection("FIRE COLOR")
+
+addColorChannel(
+	"Primary R",
+	function() return currentFire end,
+	"Color",
+	"R"
+)
+
+addColorChannel(
+	"Primary G",
+	function() return currentFire end,
+	"Color",
+	"G"
+)
+
+addColorChannel(
+	"Primary B",
+	function() return currentFire end,
+	"Color",
+	"B"
+)
+
+addColorChannel(
+	"Secondary R",
+	function() return currentFire end,
+	"SecondaryColor",
+	"R"
+)
+
+addColorChannel(
+	"Secondary G",
+	function() return currentFire end,
+	"SecondaryColor",
+	"G"
+)
+
+addColorChannel(
+	"Secondary B",
+	function() return currentFire end,
+	"SecondaryColor",
+	"B"
+)
+
+end)
+
+-- Make the visual order explicit, including the collapsed legacy rows.
+for index, child in ipairs(scroll:GetChildren()) do
+    if child:IsA("GuiObject") then child.LayoutOrder = index end
+end
 
 -- ============================================================
 -- TOOLBAR / WINDOW

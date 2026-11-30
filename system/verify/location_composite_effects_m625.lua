@@ -44,7 +44,7 @@ local mt = {__index=function(o,k) if k=='Enabled' then return o.enabled end retu
     end}
 local function node(class,name,enabled)
     return setmetatable({class=class,Name=name,enabled=enabled,children={},
-        ChildAdded=signal(),ChildRemoved=signal(),DescendantAdded=signal(),DescendantRemoving=signal(),enabledChanged=signal()},mt)
+        ChildAdded=signal(),ChildRemoved=signal(),DescendantAdded=signal(),DescendantRemoving=signal(),enabledChanged=signal(),attrs={},attributeSignals={}},mt)
 end
 function Node:IsA(class) return self.class==class or (class=='Light' and self.class=='PointLight') end
 function Node:IsDescendantOf(parent)
@@ -62,6 +62,16 @@ function Node:GetDescendants()
         for _, sub in ipairs(child:GetDescendants()) do result[#result+1]=sub end
     end
     return result
+end
+function Node:GetAttribute(key) return self.attrs[key] end
+function Node:GetAttributeChangedSignal(key)
+    if not self.attributeSignals[key] then self.attributeSignals[key]=signal() end
+    return self.attributeSignals[key]
+end
+function Node:SetAttribute(key,value)
+    if self.attrs[key]==value then return end
+    self.attrs[key]=value
+    if self.attributeSignals[key] then self.attributeSignals[key]:Fire() end
 end
 function Node:GetPropertyChangedSignal(property) assert(property=='Enabled'); return self.enabledChanged end
 local function subtree(child)
@@ -118,6 +128,23 @@ local function scenario(useDeferred)
     light.Enabled=true; flush(); assert(not light.Enabled)
     record.actual='LOD1'; record.part=reduced; effects:ActualChanged(record); flush()
     assert(light.Enabled and off.Enabled and smoke.Enabled)
+    -- Gameplay source changes while locally hidden; false is not an observable
+    -- Enabled edge when LOD already wrote false. Attribute is the authority.
+    local socket=add(root,node('Bone','fire_socket'))
+    local flame=node('ParticleEmitter','Game1BlockFire',true)
+    flame:SetAttribute('Game1GameplayFireEnabled',true)
+    add(socket,flame); flush(); assert(flame.Enabled)
+    record.actual='UNLOADED'; record.part=nil; effects:ActualChanged(record); flush()
+    assert(not flame.Enabled)
+    flame:SetAttribute('Game1GameplayFireEnabled',false); flush()
+    record.actual='LOD1'; record.part=reduced; effects:ActualChanged(record); flush()
+    assert(not flame.Enabled, 'LOD must not resurrect an extinguished source')
+    flame:SetAttribute('Game1GameplayFireEnabled',true); flush(); assert(flame.Enabled)
+    record.actual='UNLOADED'; record.part=nil; effects:ActualChanged(record); flush()
+    flame:SetAttribute('Game1GameplayFireEnabled',false); flush()
+    flame:SetAttribute('Game1GameplayFireEnabled',true); flush(); assert(not flame.Enabled)
+    record.actual='LOD1'; record.part=reduced; effects:ActualChanged(record); flush(); assert(flame.Enabled)
+    remove(socket); flush()
     -- Late effect on already visible reduced geometry is not enabled by LOD.
     local beam=add(root,node('Beam','beam',false)); flush(); assert(not beam.Enabled)
     record.actual='UNLOADED'; record.part=nil; effects:ActualChanged(record); flush()

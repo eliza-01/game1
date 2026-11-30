@@ -155,11 +155,11 @@ class UiPresentationIntegrationM443(unittest.TestCase):
     def test_campfire_both_fire_and_light_switch_with_pot_no_timer_restart(self):
         engine = source('src/server/world/HouseFireplaceService.luau')
         config = source('src/shared/world/FireplaceMechanicsConfig.luau')
-        for token in ('CampfireFire','CampfireLight','Size = 4.0','Heat = 8.0',
-                      'Brightness = 2.0','Range = 18.0'):
+        for token in ('CampfireLight','Brightness = 2.0','Range = 18.0'):
             self.assertIn(token,config)
         self.assertIn('local referenceMode = state.kind == "campfire" and state.potInstance == nil',engine)
-        self.assertIn('if referenceMode then Config.CampfireFire else Config.Fire',engine)
+        self.assertIn('if referenceMode then "campfire" else "fireplace"',engine)
+        self.assertIn('BlockProfile.load(Workspace,HttpService,mode)',engine)
         self.assertIn('if referenceMode then Config.CampfireLight else Config.Light',engine)
         self.assertIn('light.Enabled = enabled and lightPreset.Enabled',engine)
         # Both transitions update the visuals while conserving fuelEndsAt/fuelRevision.

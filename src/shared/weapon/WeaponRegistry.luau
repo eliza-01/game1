@@ -2,7 +2,7 @@
 return table.freeze({
 	schemaVersion = 3,
 	project = "game1",
-	activeWeaponSlug = "newbie_sword_01",
+	activeWeaponSlug = "newbie_bow",
 	attackMovementByType = table.freeze({
 		["dagger"] = table.freeze({
 			animationSet = "1hs",

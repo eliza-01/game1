@@ -8,17 +8,17 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "b530eb4c59750ae03ca22263890a2ce829db73dae1e5609a453541bc2cf4a130",
+  "specSha256": "befca529872691aad461ab1f9273d7066be5bc89abe7142335e0e7c940423e5f",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 77,
-  "updatedAt": "2026-11-30T17:31:54+00:00",
+  "revision": 79,
+  "updatedAt": "2026-11-30T17:48:13+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",
-      "title": "M700: единый PlayerPosePipeline, continuous Aim return и one-shot trace; Studio acceptance pending",
+      "title": "M700–M702 функциональная приёмка PASS; M703 выявил ground Bow crossfade fallback (4/23); M704 единый вектор весов Base/Lower, Studio pending; Jump не менять; T01/A01 и profiling открыты",
       "done": false
     },
     {

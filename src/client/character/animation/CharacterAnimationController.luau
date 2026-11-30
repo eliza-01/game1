@@ -819,8 +819,19 @@ function CharacterAnimationController.PlayAction(slot: string)
     boundCharacter:SetAttribute("AnimationAttackCompositionError", nil)
     boundCharacter:SetAttribute("AnimationAttackNativeLower", false)
     local context = nil
-    local plan = if not fallback and boundCache and boundCharacter:GetAttribute("AnimationAirborne") ~= true
-        then NativePlayerLower.Plan(boundCharacter, descriptor) else nil
+    local plan, planReason
+    if not fallback and boundCache and boundCharacter:GetAttribute("AnimationAirborne") ~= true then
+        plan, planReason = NativePlayerLower.Plan(boundCharacter, descriptor)
+    else
+        planReason = fallback and "timing-only" or (not boundCache and "cache missing" or "airborne (retained)")
+    end
+    local function traceCoverage(path, reason)
+        if not RunService:IsStudio() then return end
+        print(string.format("[M703][animation-coverage] token=%d clip=%s weapon=%s slot=%s airborne=%s path=%s reason=%s",
+            token, clipId, tostring(boundCharacter:GetAttribute("AnimationWeaponSet")), movementSlot(),
+            tostring(boundCharacter:GetAttribute("AnimationAirborne") == true), path, tostring(reason or "-")))
+    end
+    if not plan then traceCoverage("plan_skip", planReason) end
     if plan then
         context = {plan = plan, cache = boundCache, getBase = function() return currentLoop, currentLoopSlot end,
             getEndAt = function() return currentActionLockedUntil end}
@@ -843,6 +854,7 @@ function CharacterAnimationController.PlayAction(slot: string)
             boundCharacter:SetAttribute("AnimationAttackUpperBodyComposed", false)
             boundCharacter:SetAttribute("AnimationAttackNativeLower", false)
             warn("[M696][native-player-lower] fallback: " .. tostring(reason))
+            traceCoverage("handoff", reason)
             refreshLoop()
             local function valid()
                 return character == boundCharacter and cache == boundCache and currentActionToken == handoffToken
@@ -856,6 +868,7 @@ function CharacterAnimationController.PlayAction(slot: string)
                 return
             end
             currentAction, currentActionComposed = replacement, true
+            traceCoverage("sampler", "handoff completed")
             boundCharacter:SetAttribute("AnimationAttackUpperBodyComposed", true)
             AttackUpperBodyComposer.SeekPhase(math.clamp(phase + (os.clock() - handoffAt) * normalizedSpeed, 0, 0.9999), normalizedSpeed * replacement.Length)
             if currentActionLockedUntil - os.clock() <= AttackUpperBodyComposer.GetExitBlendSeconds() then AttackUpperBodyComposer.BeginExitBlend() end
@@ -886,6 +899,7 @@ function CharacterAnimationController.PlayAction(slot: string)
                 if nativeContext == context then clearNativeContext() end
                 context.cancelled = true
                 warn("[M696][native-player-lower] fallback: " .. tostring(reason))
+                traceCoverage("prepare_failed", reason)
                 refreshLoop()
                 track, reason, loadedSpeed = AttackUpperBodyComposer.Begin(boundCharacter, descriptor, playbackSpeed, valid, timeline.playbackDuration)
             end
@@ -902,6 +916,7 @@ function CharacterAnimationController.PlayAction(slot: string)
             currentAction = track
             currentActionComposed = true
             local isNative = AttackUpperBodyComposer.IsNative()
+            traceCoverage(if isNative then "native" else "sampler", nil)
             if isNative and context then context.track = track end
             boundCharacter:SetAttribute("AnimationAttackNativeLower", isNative)
             -- Visual speed is corrected for the actual loaded animation length,

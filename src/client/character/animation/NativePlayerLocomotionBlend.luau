@@ -1,5 +1,6 @@
 -- One bounded set of at most three paired base/Lower tracks, no extra Animator.
--- Both groups use the same normalized weights and the same transition duration.
+-- One normalized scalar weight vector drives BOTH groups. Do not start
+-- independent engine fades: cached tracks can retain different WeightCurrent.
 -- The engine performs all bone blending; only the bridge needs the blended
 -- local reference rotation (shortest-arc normalized quaternion mean).
 local Blend = {}
@@ -12,8 +13,16 @@ local function phase(track)
     return math.clamp(track.TimePosition / math.max(track.Length, .001), 0, .999999)
 end
 
-function Blend.new()
-    return setmetatable({pairs = {}, selected = nil}, Blend)
+function Blend.new(clock)
+    return setmetatable({pairs = {}, selected = nil, clock = clock or os.clock}, Blend)
+end
+
+-- The Animator still owns bone blending. We only submit identical absolute
+-- weights, before evaluation, for the at-most-three pairs in a transition.
+local function submit(pair, weight)
+    pair.weight = weight
+    pair.base:AdjustWeight(weight, 0)
+    pair.lower:AdjustWeight(weight, 0)
 end
 
 local function retire(pair)
@@ -29,8 +38,10 @@ end
 function Blend:Select(slot, base, lower, entry, playbackSpeed)
     local previous = self.selected
     local pair = self.pairs[slot]
+    local admitted = false
     if pair and (pair.base ~= base or pair.lower ~= lower or not base.IsPlaying or not lower.IsPlaying) then
         retire(pair)
+        self.pairs[slot] = nil
         pair = nil
     end
     if not pair then
@@ -38,31 +49,52 @@ function Blend:Select(slot, base, lower, entry, playbackSpeed)
         priorities[base] = {original = original, owner = self}
         base.Priority = Enum.AnimationPriority.Movement
         lower.Priority, lower.Looped = Enum.AnimationPriority.Action3, true
-        local initial = previous and previous ~= slot and EPS or 1
+        local initial = previous and EPS or 1
         if not base.IsPlaying then base:Play(0, initial, playbackSpeed) end
-        base:AdjustWeight(initial, 0)
         lower:Play(0, initial, base.Speed * lower.Length / base.Length)
         lower.TimePosition = phase(base) * lower.Length
-        pair = {base = base, lower = lower, entry = entry}
+        pair = {base = base, lower = lower, entry = entry, weight = initial}
         self.pairs[slot] = pair
+        admitted = true
     end
     self.selected = slot
-    local fade = previous and previous ~= slot and Blend.Seconds or 0
-    if previous ~= slot then
-        self.deadline = os.clock() + fade
-        for key, current in pairs(self.pairs) do
-            local goal = key == slot and 1 or 0
-            current.base:AdjustWeight(goal, fade)
-            current.lower:AdjustWeight(goal, fade)
-        end
+    if previous == slot and not admitted then return end
+
+    -- Start from the last submitted vector, NOT the engine's independently
+    -- evolving WeightCurrent/WeightTarget. Interruptions and cache reuse then
+    -- preserve a single continuous, normalized trajectory. A new pair has
+    -- only EPS seed weight, normalized with the existing pairs (no zero-weight
+    -- startup and no jump from a cached track's residual weight).
+    local total = 0
+    for _, current in pairs(self.pairs) do total = total + current.weight end
+    local fade = previous and previous ~= slot and total > EPS and Blend.Seconds or 0
+    self.startedAt = self.clock()
+    self.deadline = self.startedAt + fade
+    self.transitioning = fade > 0
+    for key, current in pairs(self.pairs) do
+        local goal = key == slot and 1 or 0
+        current.startWeight = total > EPS and current.weight / total or goal
+        current.goal = goal
+        -- Cancel any residual native fade (even if Play reused a cached track
+        -- with a stale current weight). Both tracks get the same zero-fade command.
+        submit(current, self.transitioning and current.startWeight or goal)
     end
 end
 
 function Blend:Step()
+    local progress
+    if self.transitioning then
+        progress = math.clamp((self.clock() - self.startedAt) / Blend.Seconds, 0, 1)
+    end
     for slot, pair in pairs(self.pairs) do
         local base, lower = pair.base, pair.lower
-        if slot ~= self.selected and (not base.IsPlaying or not lower.IsPlaying
-            or (base.WeightCurrent < .001 and lower.WeightCurrent < .001)) then
+        if progress then
+            local weight = pair.startWeight + (pair.goal - pair.startWeight) * progress
+            if weight ~= pair.weight then submit(pair, weight) end
+        end
+        -- Never retire a still-contributing pair merely because its cached
+        -- engine weight is stale. A real missing active track remains a failure.
+        if slot ~= self.selected and pair.weight <= 0 and (not self.transitioning or progress == 1) then
             retire(pair)
             self.pairs[slot] = nil
         else
@@ -73,6 +105,7 @@ function Blend:Step()
             if math.min(drift, 1 - drift) > .025 then lower.TimePosition = phase(base) * lower.Length end
         end
     end
+    if progress == 1 then self.transitioning = false end
     return self.pairs[self.selected] ~= nil
 end
 
@@ -95,7 +128,7 @@ function Blend.Rotation(rows)
 end
 
 function Blend:Destroy(selectedBase, naturalExit)
-    local remaining = naturalExit and math.max(0, (self.deadline or 0) - os.clock()) or 0
+    local remaining = naturalExit and math.max(0, (self.deadline or 0) - self.clock()) or 0
     for _, pair in pairs(self.pairs) do
         pair.lower:Stop(0)
         local base = pair.base

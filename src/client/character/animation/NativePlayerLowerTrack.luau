@@ -28,23 +28,26 @@ local function layer(model, slot)
 end
 
 function Native.Plan(model, descriptor)
-    if Workspace:GetAttribute("Game1NativePlayerLowerDisabled") == true or not descriptor then return nil end
+    if Workspace:GetAttribute("Game1NativePlayerLowerDisabled") == true then return nil, "disabled" end
+    if not descriptor then return nil, "missing attack descriptor" end
     local attackId = tostring(descriptor.animationId or ""):match("^rbxassetid://(%d+)$")
-    if not attackId then return nil end
+    if not attackId then return nil, "invalid attack asset ID" end
     local prefix = tostring(descriptor.clipId) .. "|" .. attackId .. "|"
     local plan = {attackId = attackId, slots = {}, identity = identity(model)}
     for _, slot in ipairs(slots) do
         local row = layer(model, slot)
-        if not row then return nil end
+        if not row then return nil, "missing/incompatible layer: " .. slot end
         local selected
         for key, consumer in pairs(row.consumers) do
             if string.sub(key, 1, #prefix) == prefix then
-                if selected then return nil end -- never guess between consumers
-                if not Registry.curves[consumer.attackCurve] or not Registry.curves[consumer.baseCurve] then return nil end
+                if selected then return nil, "ambiguous consumer: " .. slot end -- never guess between consumers
+                if not Registry.curves[consumer.attackCurve] or not Registry.curves[consumer.baseCurve] then
+                    return nil, "missing consumer curve: " .. slot
+                end
                 selected = consumer
             end
         end
-        if not selected then return nil end
+        if not selected then return nil, "missing attack consumer: " .. slot end
         plan.slots[slot] = {row = row, consumer = selected}
     end
     return plan
@@ -100,15 +103,57 @@ local function live(track)
     return track and track.IsPlaying and track.Length > 0.01
 end
 
-local function matches(entry, base, lower, attack, bridge)
-    return entry and live(base) and live(lower) and live(attack)
-        and assetId(base) == entry.consumer.baseAssetId and assetId(lower) == entry.row.assetId
-        and assetId(attack) == entry.consumer.attackAssetId
-        and math.abs(base.WeightCurrent - lower.WeightCurrent) < 0.035
-        and entry.row.bridge == bridge.Name
-        and math.abs(base.Length - decode(entry.consumer.baseCurve).duration) < 0.001
-        and math.abs(attack.Length - decode(entry.consumer.attackCurve).duration) < 0.001
-        and math.abs(lower.Length - entry.row.duration) < 0.001
+-- Same acceptance thresholds as M701; identify the exact failed predicate.
+local function mismatch(entry, base, lower, attack, bridge)
+    if not entry then return "missing_pair_entry" end
+    if not live(base) then return "base_not_live" end
+    if not live(lower) then return "lower_not_live" end
+    if not live(attack) then return "attack_not_live" end
+    if assetId(base) ~= entry.consumer.baseAssetId then return "base_id" end
+    if assetId(lower) ~= entry.row.assetId then return "lower_id" end
+    if assetId(attack) ~= entry.consumer.attackAssetId then return "attack_id" end
+    if math.abs(base.WeightCurrent - lower.WeightCurrent) >= 0.035 then return "pair_weight" end
+    if entry.row.bridge ~= bridge.Name then return "bridge_name" end
+    if math.abs(base.Length - decode(entry.consumer.baseCurve).duration) >= 0.001 then return "base_length" end
+    if math.abs(attack.Length - decode(entry.consumer.attackCurve).duration) >= 0.001 then return "attack_length" end
+    if math.abs(lower.Length - entry.row.duration) >= 0.001 then return "lower_length" end
+    return nil
+end
+
+-- Only format track state on a committed fallback. No scan/serialization on
+-- successful frames, and no new callbacks or pose ownership.
+local function describeTrack(track)
+    if not track then return "missing" end
+    return string.format("%s(live=%s,w=%.5f,target=%s,t=%.5f,len=%.5f,speed=%.4f,loop=%s)",
+        tostring(assetId(track)), tostring(track.IsPlaying), track.WeightCurrent,
+        tostring(track.WeightTarget), track.TimePosition, track.Length, track.Speed, tostring(track.Looped))
+end
+
+local function describePair(slot, pair)
+    if not pair then return tostring(slot) .. "=missing" end
+    local entry = pair.entry
+    if not entry then return tostring(slot) .. "=missing entry" end
+    return string.format("%s base=%s lower=%s expected=%s/%s len=%.5f/%.5f",
+        tostring(slot), describeTrack(pair.base), describeTrack(pair.lower),
+        entry.consumer.baseAssetId, entry.row.assetId,
+        decode(entry.consumer.baseCurve).duration, entry.row.duration)
+end
+
+function Native:Describe(reason)
+    local selected = self.blend and self.blend.selected
+    local parts = {tostring(reason), "rig=" .. self.plan.identity,
+        "selected=" .. tostring(selected), "attack=" .. describeTrack(self.attack)}
+    if self.entry then
+        parts[#parts+1] = string.format("expectedAttack=%s/%.5f bridge=%s/%s", self.entry.consumer.attackAssetId,
+            decode(self.entry.consumer.attackCurve).duration, self.bridge.Name, self.entry.row.bridge)
+    end
+    if self.blend then
+        for _, slot in ipairs(slots) do
+            local pair = self.blend.pairs[slot]
+            if pair then parts[#parts+1] = describePair(slot, pair) end
+        end
+    end
+    return table.concat(parts, " | ")
 end
 
 function Native.Prepare(context, descriptor, bridge, host, stillValid)
@@ -161,7 +206,7 @@ end
 function Native:Fail(reason)
     if self.failed or not self.owner then return end
     self.failed = true
-    task.defer(self.context.fallback, reason)
+    task.defer(self.context.fallback, self:Describe(reason))
 end
 
 -- Select the base and its matching Lower together. The Animator owns the
@@ -248,15 +293,20 @@ function Native:UpdateObservation(observed)
     self.observedPairs = observed.pairs
 end
 
-local function missed(self)
+local function missed(self, reason, slot, total)
     self.misses = (self.misses or 0) + 1
-    if self.misses >= 3 then self:Fail("native pose failed readiness/identity check") end
+    if self.misses == 1 then self.firstMiss = reason end
+    if self.misses >= 3 and not self.failed and self.owner then
+        self:Fail(string.format("pose gate=%s first=%s slot=%s total=%s misses=%d",
+            reason, tostring(self.firstMiss), tostring(slot), tostring(total), self.misses))
+    end
     return false
 end
 
 function Native:Correct()
     local bridge, host = self.bridge, self.host
-    if not bridge.Parent or not host.Parent or not live(self.attack) then return missed(self) end
+    if not bridge.Parent or not host.Parent then return missed(self, "bridge_or_host_removed") end
+    if not live(self.attack) then return missed(self, "attack_not_live") end
     local pairsBySlot = self.owner and self.blend.pairs or self.observedPairs
     local firstRotation, firstWeight, rotations
     local total = 0
@@ -264,7 +314,8 @@ function Native:Correct()
     for _, slot in ipairs(slots) do
         local pair = pairsBySlot[slot]
         if pair and pair.lower.WeightCurrent > .001 then
-            if not matches(pair.entry, pair.base, pair.lower, self.attack, bridge) then return missed(self) end
+            local reason = mismatch(pair.entry, pair.base, pair.lower, self.attack, bridge)
+            if reason then return missed(self, reason, slot) end
             local baseCurve = decode(pair.entry.consumer.baseCurve)
             local w = pair.base.WeightCurrent
             local rotation = BridgePose.Sample(baseCurve.values, baseCurve.intervals, phase(pair.base))
@@ -277,8 +328,10 @@ function Native:Correct()
             total = total + w
         end
     end
-    if not firstRotation or math.abs(total - 1) > .035 then return missed(self) end
+    if not firstRotation then return missed(self, "no_weighted_pairs", nil, total) end
+    if math.abs(total - 1) > .035 then return missed(self, "total_weight", nil, total) end
     self.misses = 0
+    self.firstMiss = nil
     BridgePose.Apply(bridge, host, BridgePose.Sample(attackCurve.values, attackCurve.intervals, phase(self.attack)),
         rotations and Blend.Rotation(rotations) or firstRotation, self.attack.WeightCurrent)
     local key = self.plan.identity .. "|" .. tostring(self.owner) .. "|" .. self.entry.row.assetId

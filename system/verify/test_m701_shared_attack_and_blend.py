@@ -36,7 +36,9 @@ class SharedAttackAndBlend(unittest.TestCase):
     def test_fade_is_paired_and_no_scheduler(self):
         blend=src('src/client/character/animation/NativePlayerLocomotionBlend.luau');native=src('src/client/character/animation/NativePlayerLowerTrack.luau');controller=src('src/client/character/animation/CharacterAnimationController.luau')
         self.assertIn('Blend.Seconds = .15',blend)
-        self.assertIn('current.base:AdjustWeight(goal, fade)',blend);self.assertIn('current.lower:AdjustWeight(goal, fade)',blend)
+        self.assertIn('pair.base:AdjustWeight(weight, 0)',blend);self.assertIn('pair.lower:AdjustWeight(weight, 0)',blend)
+        self.assertIn('current.weight / total',blend);self.assertIn('pair.startWeight + (pair.goal - pair.startWeight) * progress',blend)
+        self.assertNotIn(':AdjustWeight(goal, fade)',blend)
         self.assertIn('base.Speed * lower.Length / base.Length',blend)
         self.assertIn('nativeContext.selectBase(nextTrack, slot, playbackScale)',controller)
         self.assertIn('rotations and Blend.Rotation(rotations) or firstRotation',native)

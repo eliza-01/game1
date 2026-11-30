@@ -29,13 +29,14 @@ table.clone=function(t) local r={} for k,v in pairs(t) do r[k]=v end return r en
 CFrame={new=function(...) return {...} end,fromAxisAngle=function(axis,angle) return rotation(axis.Z*angle) end}
 Vector3={new=function(x,y,z) local m=math.sqrt(x*x+y*y+z*z);return {Magnitude=m,Unit={X=x/m,Y=y/m,Z=z/m}} end}
 math.atan2=math.atan2 or math.atan
+local now=100; os.clock=function() return now end
 local blend=dofile('src/client/character/animation/NativePlayerLocomotionBlend.luau')
 script={Parent={WaitForChild=function() return blend end}}
 Enum={AnimationPriority={Movement='Movement',Idle='Idle',Action2='Action2',Action3='Action3'}}
 local deferred={}; task={defer=function(fn,reason) deferred[#deferred+1]=reason; fn(reason) end,delay=function(_,fn) fn() end}
 local function track(id,length,playing)
     local t={Animation={AnimationId='rbxassetid://'..id},Length=length,IsPlaying=playing or false,Speed=1,WeightCurrent=1,TimePosition=0,Priority='Movement',mutations=0}
-    function t:Play(_,w,s) self.IsPlaying=true;self.Speed=s;self.WeightCurrent=w;self.fade=nil;self.mutations=self.mutations+1 end
+    function t:Play(_,w,s) self.IsPlaying=true;self.Speed=s; if not self.staleOnPlay then self.WeightCurrent=w;self.fade=nil end;self.mutations=self.mutations+1 end
     function t:Stop() self.IsPlaying=false;self.fade=nil;self.mutations=self.mutations+1 end
     function t:AdjustSpeed(s) self.Speed=s;self.mutations=self.mutations+1 end
     function t:AdjustWeight(w,d)
@@ -55,7 +56,7 @@ local function track(id,length,playing)
 end
 local tracks={['99']=track('99',1.5)}
 for _,ids in pairs(slotIds) do tracks[ids[1]]=track(ids[1],2); tracks[ids[2]]=track(ids[2],1,true) end
-local function advance(dt) for _,t in pairs(tracks) do t:Advance(dt) end end
+local function advance(dt) now=now+dt; for _,t in pairs(tracks) do t:Advance(dt) end end
 local animator={GetPlayingAnimationTracks=function() local a={} for _,t in pairs(tracks) do if t.IsPlaying then a[#a+1]=t end end return a end}
 local visual={FindFirstChildWhichIsA=function() return {FindFirstChildOfClass=function() return animator end} end}
 local attrs={AnimationProfileId='human_male',CharacterSkeletonSignature='rig'}
@@ -63,7 +64,7 @@ local model={GetAttribute=function(_,n) return attrs[n] end,FindFirstChild=funct
 local native=dofile('src/client/character/animation/NativePlayerLowerTrack.luau')
 local desc={clipId='attack',animationId='rbxassetid://99',priority='Action'}
 local plan=assert(native.Plan(model,desc)); assert(#native.PrewarmDescriptors(model)==3)
-attrs.CharacterSkeletonSignature='wrong';assert(not native.Plan(model,desc));attrs.CharacterSkeletonSignature='rig'
+attrs.CharacterSkeletonSignature='wrong';local noPlan,why=native.Plan(model,desc);assert(not noPlan and why=='missing/incompatible layer: combat_idle');attrs.CharacterSkeletonSignature='rig'
 disabled=true; assert(not native.Plan(model,desc)); disabled=false
 local row=registry.layers['human_male|walk'];registry.layers['human_male|walk']=nil;assert(not native.Plan(model,desc));registry.layers['human_male|walk']=row
 local baseDescriptor={animationId='rbxassetid://22',clipId='original_run'}
@@ -84,7 +85,12 @@ owner:Before(.5); assert(owner:Correct() and applied[3]==.5)
 base.Speed=-.65;owner:Before(.75);assert(math.abs(tracks['12'].Speed+1.3)<1e-8 and tracks['99'].Speed==.65)
 -- Idle/run/walk transition starts both pairs, with identical crossfade.
 slot='walk';base=tracks['23'];base.TimePosition=.2
+-- M703 observed cached lower starting from .78 while base was .086.
+-- Simulate Play retaining a residual fade/current weight on both tracks.
+base.WeightCurrent=.08642; tracks['13'].WeightCurrent=.77778; tracks['13'].staleOnPlay=true
+tracks['13'].fade={from=.77778,goal=1,time=0,duration=.15}
 assert(context.selectBase(base,slot,.5));owner:Before(.25)
+assert(base.WeightCurrent>0 and base.WeightCurrent<=.0001 and base.WeightCurrent==tracks['13'].WeightCurrent and not tracks['13'].fade)
 assert(tracks['12'].IsPlaying and tracks['13'].IsPlaying and tracks['13'].Speed==1)
 assert(math.abs(tracks['13'].TimePosition-.4)<1e-8)
 advance(.075);owner:Before(.25);assert(owner:Correct())
@@ -96,8 +102,26 @@ slot='combat_idle';base=tracks['21'];assert(context.selectBase(base,slot,1));adv
 local count=0;for _ in pairs(owner.blend.pairs) do count=count+1 end;assert(count==3)
 local transition,present=native.FindReplicated(model,plan);assert(present and transition.pairs.run and transition.pairs.walk and transition.pairs.combat_idle)
 local remote=native.Observe(plan,bridge,host,transition);assert(remote:Correct());remote:Destroy()
-advance(.15);owner:Before(.4);assert(owner:Correct());assert(not tracks['12'].IsPlaying and not tracks['13'].IsPlaying)
-slot='walk';base=tracks['23'];assert(context.selectBase(base,slot,.5));advance(.15);owner:Before(.25);assert(owner:Correct());assert(not tracks['11'].IsPlaying)
+advance(.151);owner:Before(.4);assert(owner:Correct());assert(not tracks['12'].IsPlaying and not tracks['13'].IsPlaying)
+slot='walk';base=tracks['23'];assert(context.selectBase(base,slot,.5));advance(.151);owner:Before(.25);assert(owner:Correct());assert(not tracks['11'].IsPlaying)
+-- No weight commands once a stable pair has been reached.
+local steady=base.mutations+tracks['13'].mutations;advance(.016);owner:Before(.25);assert(base.mutations+tracks['13'].mutations==steady)
+-- Repeated transitions with stale cached weights, including 30/60/144 FPS.
+for _,fps in ipairs({30,60,144}) do
+    for _,target in ipairs({'combat_idle','walk','run','walk'}) do
+        slot=target;local ids=slotIds[slot];base=tracks[ids[2]]
+        base.WeightCurrent=.91;tracks[ids[1]].WeightCurrent=.22;tracks[ids[1]].staleOnPlay=true
+        assert(context.selectBase(base,slot,.5))
+        for i=1,math.ceil(.15*fps)+1 do
+            advance(1/fps);owner:Before(.25);assert(owner:Correct())
+            local sum=0;for _,p in pairs(owner.blend.pairs) do
+                assert(math.abs(p.base.WeightCurrent-p.lower.WeightCurrent)<1e-8)
+                sum=sum+p.base.WeightCurrent
+            end
+            assert(math.abs(sum-1)<1e-8)
+        end
+    end
+end
 -- Exit must command actual zero, not the old residual Action2 weight.
 owner:Before(0);assert(tracks['99'].WeightCurrent==.0001) -- nonterminal entry
 owner:Before(0,true);assert(tracks['99'].WeightCurrent==0 and tracks['13'].IsPlaying and base.IsPlaying)
@@ -106,6 +130,17 @@ local observed,present=native.FindReplicated(model,plan);assert(present and obse
 local observer=native.Observe(plan,bridge,host,observed)
 local mutations=tracks['99'].mutations+tracks['13'].mutations+base.mutations
 assert(observer:Correct());observer:Destroy();assert(mutations==tracks['99'].mutations+tracks['13'].mutations+base.mutations)
+-- M703: an isolated failure must not hand off; three failures retain the
+-- original gate and include the actual track state, not just a generic label.
+tracks['13'].WeightCurrent=.8
+assert(not owner:Correct());assert(fallback==0)
+tracks['13'].WeightCurrent=1;assert(owner:Correct());assert(owner.misses==0)
+tracks['13'].WeightCurrent=.8
+assert(not owner:Correct());assert(not owner:Correct());assert(fallback==0)
+assert(not owner:Correct());assert(fallback==1)
+assert(deferred[#deferred]:find('pose gate=pair_weight',1,true))
+assert(deferred[#deferred]:find('slot=walk',1,true))
+assert(deferred[#deferred]:find('w=0.80000',1,true))
 tracks['13']:Stop();owner:Before(.5);owner:Before(.5);assert(fallback==1)
 owner:Destroy();assert(not tracks['99'].IsPlaying and base.IsPlaying)
 assert(not native.FindReplicated(model,plan))

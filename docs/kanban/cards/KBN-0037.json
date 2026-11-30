@@ -8,17 +8,17 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "53e0ce12b14c413c5e904098a00cac078d3d1f5b771364dbaacc4ef82e0af639",
+  "specSha256": "6f67a1cd2398efa06c2b3230d42209128b352b9b433ebab60d35b8de326873fa",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 67,
-  "updatedAt": "2026-11-30T15:02:00+00:00",
+  "revision": 70,
+  "updatedAt": "2026-11-30T15:31:00+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",
-      "title": "M692: M691 guard_02 fallback; native Lower startup/prewarm and diagnostic fix; gameplay acceptance and Player Runtime open",
+      "title": "M695: native NLERP fade reference; 14/14 cloud parity and player Runtime acceptance pending; MNPC retained",
       "done": false
     },
     {

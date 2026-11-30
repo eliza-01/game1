@@ -26,14 +26,14 @@ class NativeActorRuntimeProjection(unittest.TestCase):
         self.assertEqual(rows()[key]['assetId'], '987')
         self.assertEqual(rows()[key]['attacks'], sorted({p['attack']['clipId'] for p in job['profiles']}))
         self.assertEqual(rows()[key]['curve']['intervals'], 3)
-        service.export_actor_runtime(dict(CONFIG, creatorId='456'))
+        service.export_runtime(dict(CONFIG, creatorId='456'))
         self.assertEqual(rows(), {})
-        service.export_actor_runtime(CONFIG)
+        service.export_runtime(CONFIG)
         self.assertEqual(set(rows()), {key})
         changed = copy.deepcopy(job)
         changed['jobId'] = 'a'*64
         fixture.jobs[:] = [changed]
         fixture.service = fixture.new_service()
-        fixture.service.export_actor_runtime(CONFIG)
+        fixture.service.export_runtime(CONFIG)
         self.assertEqual(rows(), {})
         fixture.create.assert_called_once()

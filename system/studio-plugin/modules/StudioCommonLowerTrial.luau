@@ -3,17 +3,41 @@ local Trial = {}
 local Provider = game:GetService("AnimationClipProvider")
 local RunService = game:GetService("RunService")
 local Compiler = require(script.Parent.NativeLayerCompiler)
+local BridgePose = require(script.Parent.PlayerBridgePose)
 
 local function bump(report, key, a, b)
     local d = a:ToObjectSpace(b)
     local _, angle = d:ToAxisAngle()
-    report[key .. "Degrees"] = math.max(report[key .. "Degrees"] or 0, math.deg(math.abs(angle)))
-    report[key .. "Studs"] = math.max(report[key .. "Studs"] or 0, d.Position.Magnitude)
+    local degrees, studs = math.deg(math.abs(angle)), d.Position.Magnitude
+    report[key .. "Degrees"] = math.max(report[key .. "Degrees"] or 0, degrees)
+    report[key .. "Studs"] = math.max(report[key .. "Studs"] or 0, studs)
+    return degrees, studs
+end
+
+-- Keep the phase/weight of the largest error in each independent region.
+-- Independent region diagnostics; never change the pose acceptance budgets.
+local function worstSample(worst, key, name, degrees, studs, runPhase, attackPhase, weight)
+    local score = math.max(degrees / 0.5, studs / 0.005)
+    if not worst[key] or score > worst[key].score then
+        worst[key] = {bone = name, degrees = degrees, studs = studs, score = score,
+            runPhase = runPhase, attackPhase = attackPhase, weight = weight}
+    end
+end
+
+-- Shortest-arc normalized quaternion blend measured in M694.
+-- Compute it independently from the mixed Animator track.
+local function relativeBlend(a, b, weight, normalized)
+    local axis, angle = a.Rotation:ToObjectSpace(b.Rotation):ToAxisAngle()
+    local theta = angle * weight
+    if normalized then
+        theta = 2 * math.atan2(weight * math.sin(angle / 2), 1 - weight + weight * math.cos(angle / 2))
+    end
+    return CFrame.new(a.Position:Lerp(b.Position, weight)) * a.Rotation * CFrame.fromAxisAngle(axis, theta)
 end
 
 function Trial.Run(profile, sourceVisual, fetch, accept)
     assert(RunService:IsStudio() and not RunService:IsRunning(), "Edit required")
-    assert(profile.kind == "character" and (profile.locomotionSlot == "run" or profile.locomotionSlot == "walk"), "unexpected common source")
+    assert(profile.kind == "character" and (profile.locomotionSlot == "run" or profile.locomotionSlot == "walk" or profile.locomotionSlot == "combat_idle"), "unexpected common source")
     local folder = Instance.new("Folder")
     folder.Name = "__Game1NativeLayerValidation"
     assert(not workspace:FindFirstChild(folder.Name), "Native layer test already running")
@@ -71,6 +95,15 @@ function Trial.Run(profile, sourceVisual, fetch, accept)
             track:Stop(0)
         end
         load("base", run, Enum.AnimationPriority.Movement)
+        -- The common legs own movement during an attack; the existing equipped
+        -- weapon loop still supplies the upper pose during entry/exit fades.
+        local fadeSource = profile.weaponMovement or profile.run
+        if fadeSource.assetId ~= profile.run.assetId then
+            local fadeClip = fetch(fadeSource.assetId)
+            fadeClip.Parent = folder
+            load("fadeBase", fadeClip, Enum.AnimationPriority.Movement)
+        end
+        local fadeBase = if tracks.fadeBase then "fadeBase" else "base"
         load("attack", attack, Enum.AnimationPriority.Action2)
         if profile.publishedLayerId then
             local published = fetch(profile.publishedLayerId)
@@ -98,19 +131,23 @@ function Trial.Run(profile, sourceVisual, fetch, accept)
             end
             return pose, world, host.CFrame:ToObjectSpace(bridge.TransformedWorldCFrame).Rotation
         end
-        local function sample(names, runPhase, attackPhase)
+        local function sample(names, runPhase, attackPhase, attackWeight)
             assert(not RunService:IsRunning(), "Play started")
             for _, track in pairs(tracks) do track:Stop(0) end
             animator:StepAnimations(1/240)
             for _, bone in pairs(bones) do bone.Transform = CFrame.identity end
             for _, name in ipairs(names) do
                 local track = tracks[name]
-                track:Play(0, 1, 0)
+                local weight = if name == "attack" then (attackWeight or 1) else 1
+                track:Play(0, weight, 0)
                 track.TimePosition = track.Length * (if name == "attack" then attackPhase else runPhase)
             end
             animator:StepAnimations(1/240)
             animator:StepAnimations(1/240)
-            for _, name in ipairs(names) do assert(tracks[name].IsPlaying and tracks[name].WeightCurrent > 0.99, "inactive track " .. name) end
+            for _, name in ipairs(names) do
+                local weight = if name == "attack" then (attackWeight or 1) else 1
+                assert(tracks[name].IsPlaying and math.abs(tracks[name].WeightCurrent - weight) < 0.01, "inactive track " .. name)
+            end
             return snapshot()
         end
         local function correct(rotation)
@@ -129,9 +166,7 @@ function Trial.Run(profile, sourceVisual, fetch, accept)
         table.sort(report.mask)
         local curve, intervals
         local function interpolate(phase)
-            local scaled = phase * intervals
-            local index = math.min(math.floor(scaled), intervals - 1)
-            return curve[index + 1]:Lerp(curve[index + 2], scaled - index).Rotation
+            return BridgePose.Sample(curve, intervals, phase)
         end
         local references, phases = {}, {}
         for i = 0, 34 do
@@ -179,6 +214,68 @@ function Trial.Run(profile, sourceVisual, fetch, accept)
                 report.pairs += 1
             end
         end
+        local baseCurve, baseIntervals, baseHz, baseError
+        local baseReferences = {}
+        for _, phase in ipairs(phases) do
+            local pose = sample({fadeBase}, phase, 0)
+            baseReferences[phase] = pose[profile.bridge].Rotation
+        end
+        for _, hz in ipairs({60, 120, 240, 480}) do
+            local n = math.ceil(tracks[fadeBase].Length * hz)
+            if n > 1200 then break end
+            baseCurve, baseIntervals, baseHz = {}, n, hz
+            for i = 0, n do
+                local pose = sample({fadeBase}, math.min(i/n, 0.999999), 0)
+                baseCurve[i+1] = pose[profile.bridge].Rotation
+            end
+            local errors = {}
+            for _, phase in ipairs(phases) do
+                bump(errors, "curve", baseReferences[phase], BridgePose.Sample(baseCurve, n, phase))
+            end
+            baseError = errors.curveDegrees
+            if baseError <= 0.1 then break end
+        end
+        assert(baseCurve, "base bridge curve exceeds sample budget")
+        report.fadeSourceId, report.fadeDuration = fadeSource.assetId, tracks[fadeBase].Length
+        report.baseCurveHz, report.baseCurveSamples, report.baseCurveDegrees = baseHz, #baseCurve, baseError
+        report.fadePairs = 0
+        report.fadeReference = "native-nlerp-bridge-lerp-v1"
+        report.legacyFadeDeltaDegrees = 0
+        local worst = {}
+        for _, runPhase in ipairs({0.15, 0.45, 0.75}) do
+            for _, attackPhase in ipairs(phases) do
+                local common = sample({"base"}, runPhase, attackPhase)
+                local base = sample({fadeBase}, runPhase, attackPhase)
+                local full, _, rotation = sample({"attack"}, runPhase, attackPhase)
+                for _, weight in ipairs({0.25, 0.5, 0.75}) do
+                    -- Reference: common lower chain, native quaternion NLERP on
+                    -- upper channels; keep the explicit bridge correction/Lerp.
+                    -- Legacy SLERP difference is informational, not a gate.
+                    for name, bone in pairs(bones) do
+                        bone.Transform = if lower[name] then common[name] else relativeBlend(base[name], full[name], weight, true)
+                        if upper[name] and name ~= profile.bridge then
+                            bump(report, "legacyFadeDelta", base[name]:Lerp(full[name], weight), bone.Transform)
+                        end
+                    end
+                    bridge.Transform = full[profile.bridge]
+                    correct(rotation)
+                    bridge.Transform = base[profile.bridge]:Lerp(bridge.Transform, weight)
+                    local ref, refWorld = snapshot()
+                    sample({fadeBase, "attack", "lower"}, runPhase, attackPhase, weight)
+                    BridgePose.Apply(bridge, host, interpolate(attackPhase),
+                        BridgePose.Sample(baseCurve, baseIntervals, runPhase), weight)
+                    local actual, actualWorld = snapshot()
+                    for name in pairs(bones) do
+                        local region = if lower[name] then "lower" elseif name == profile.bridge then "bridge" else "upper"
+                        local degrees, studs = bump(report, "fadeLocal", ref[name], actual[name])
+                        worstSample(worst, region, name, degrees, studs, runPhase, attackPhase, weight)
+                        degrees, studs = bump(report, "fadeWorld", refWorld[name], actualWorld[name])
+                        worstSample(worst, "world", name, degrees, studs, runPhase, attackPhase, weight)
+                    end
+                    report.fadePairs += 1
+                end
+            end
+        end
         for _, rates in ipairs({{0.65, 1.4}, {1.4, 0.65}}) do
             sample({"attack", "lower"}, 0.1, 0.1)
             local a, l = tracks.attack, tracks.lower
@@ -192,21 +289,67 @@ function Trial.Run(profile, sourceVisual, fetch, accept)
                 expectedAttackAdvance = expectedA, expectedLowerAdvance = expectedL,
                 pass = math.abs(actualA - expectedA) <= 0.005 and math.abs(actualL - expectedL) <= 0.005})
         end
-        local pass = report.pairs == 105 and report.curvePass
+        local pass = report.pairs == 105 and report.curvePass and report.fadePairs == 315 and baseError <= 0.1
+            and report.fadeLocalDegrees <= 0.5 and report.fadeLocalStuds <= 0.005
+            and report.fadeWorldDegrees <= 0.5 and report.fadeWorldStuds <= 0.005
         for _, key in ipairs({"lower", "upper", "local", "world"}) do
             pass = pass and report[key .. "Degrees"] <= 0.5 and report[key .. "Studs"] <= 0.005
         end
         for _, row in ipairs(report.speedTests) do pass = pass and row.pass end
         report.status = if pass then "LOCAL_PASS" else "BLOCKED"
         report.localChannelsPass = pass
-        if pass and accept then
-            local samples = {}
-            for i, value in ipairs(curve) do
-                local _, _, _, a, b, c, d, e, f, g, h, j = value:GetComponents()
-                samples[i] = {{a, b, c, d, e, f, g, h, j}}
+        if not pass then
+            -- Reproduce the worst sample in each region and separate native
+            -- priority mixing from the bridge correction and curve interpolation.
+            report.fadeDiagnostics = {}
+            for _, region in ipairs({"lower", "bridge", "upper", "world"}) do
+                local row = worst[region]
+                local name, rp, ap, weight = row.bone, row.runPhase, row.attackPhase, row.weight
+                local common = sample({"base"}, rp, ap)
+                local base = sample({fadeBase}, rp, ap)
+                local full, _, rotation = sample({"attack"}, rp, ap)
+                for boneName, bone in pairs(bones) do
+                    bone.Transform = if lower[boneName] then common[boneName] else relativeBlend(base[boneName], full[boneName], weight, true)
+                end
+                bridge.Transform = full[profile.bridge]
+                correct(rotation)
+                bridge.Transform = base[profile.bridge]:Lerp(bridge.Transform, weight)
+                local ref, refWorld = snapshot()
+                local isolated = sample({fadeBase, "attack"}, rp, ap, weight)
+                local raw = sample({fadeBase, "attack", "lower"}, rp, ap, weight)
+                local exact = {}
+                BridgePose.Apply(bridge, host, rotation, base[profile.bridge].Rotation, weight)
+                local exactPose, exactWorld = snapshot()
+                bump(exact, "local", ref[name], exactPose[name])
+                bump(exact, "world", refWorld[name], exactWorld[name])
+                local probe = {region = region, bone = name, runPhase = rp, attackPhase = ap, weight = weight,
+                    degrees = row.degrees, studs = row.studs, exactBridge = exact}
+                if lower[name] then
+                    bump(probe, "rawVsCommon", common[name], raw[name])
+                elseif name ~= profile.bridge then
+                    bump(probe, "rawVsIsolated", isolated[name], raw[name])
+                    bump(probe, "isolatedVsLegacy", base[name]:Lerp(full[name], weight), isolated[name])
+                    bump(probe, "isolatedVsNlerp", relativeBlend(base[name], full[name], weight, true), isolated[name])
+                    bump(probe, "isolatedVsSlerp", relativeBlend(base[name], full[name], weight, false), isolated[name])
+                else
+                    bump(probe, "rawVsIsolated", isolated[name], raw[name])
+                    probe.exactPositionError = (exactPose[name].Position - ref[name].Position).Magnitude
+                end
+                table.insert(report.fadeDiagnostics, probe)
             end
-            accept(clip, report, {version = 1, phaseDomain = "normalized", rotation = "matrix3x3-row-major",
-                duration = tracks.attack.Length, intervals = intervals, hz = report.curveHz, roots = {profile.bridge}, samples = samples})
+        end
+        if pass and accept then
+            local function encode(values, n, hz, duration)
+                local samples = {}
+                for i, value in ipairs(values) do
+                    local _, _, _, a, b, c, d, e, f, g, h, j = value:GetComponents()
+                    samples[i] = {{a, b, c, d, e, f, g, h, j}}
+                end
+                return {version = 1, phaseDomain = "normalized", rotation = "matrix3x3-row-major",
+                    duration = duration, intervals = n, hz = hz, roots = {profile.bridge}, samples = samples}
+            end
+            accept(clip, report, encode(curve, intervals, report.curveHz, tracks.attack.Length),
+                encode(baseCurve, baseIntervals, baseHz, tracks[fadeBase].Length))
         end
         return report
     end, debug.traceback)

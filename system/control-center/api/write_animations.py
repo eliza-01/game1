@@ -4,6 +4,9 @@ Dependencies are supplied by the composition root; unhandled paths return None.
 """
 from urllib.parse import unquote
 
+# Claim must negotiate the authoring evidence protocol before leasing a job.
+NATIVE_LAYER_WORKER_PROTOCOL = 3
+
 
 def route(path, body, deps):
     if not path.startswith(('/api/animation-speed-scaling', '/api/animations', '/api/monster-animations', '/api/npc-animations', '/api/npc-animation-bindings', '/api/monster-animation-bindings', '/api/animation-bindings',)):
@@ -18,6 +21,9 @@ def route(path, body, deps):
             service = deps["native_layers"]
             config = deps["publication_config"]()
             if action == "claim":
+                payload = body()
+                if not isinstance(payload, dict) or type(payload.get("workerProtocol")) is not int or payload["workerProtocol"] != NATIVE_LAYER_WORKER_PROTOCOL:
+                    return out(409, {"error": f"Native Layers worker protocol mismatch; reinstall Game1Bridge and reopen Studio (requires protocol {NATIVE_LAYER_WORKER_PROTOCOL})"})
                 return out(200, service.claim(config))
             payload = body()
             if action == "settings":

@@ -11,7 +11,8 @@ local Trial = require(script.Parent.NativeLayerTrial)
 local ClipCache = require(script.Parent.NativeLayerClipCache)
 local Draft = require(script.Parent.NativeLayerPublicationDraft)
 local CommonLower = require(script.Parent.StudioCommonLowerTrial)
-local PREFIX = "[M690][native-layer] "
+local PREFIX = "[M695][native-layer] "
+local WORKER_PROTOCOL = 3
 
 -- Async cloud APIs may yield indefinitely. Do not allow a late result to
 -- escape into the test or into Workspace after a timeout.
@@ -64,7 +65,7 @@ local function sourceVisual(profile)
     local animationProfile = registryData.profiles[profile.identity]
     assert(animationProfile and animationProfile.skeletonSignature == profile.skeletonSignature,
         "Animation registry skeleton differs; sync and reinstall plugin")
-    for _, clip in ipairs({profile.attack, profile.run}) do
+    for _, clip in ipairs({profile.attack, profile.run, profile.weaponMovement}) do
         assert(containsClip(animationProfile, clip, {})
             or (domainName == "character" and containsClip(registryData.shared and registryData.shared[animationProfile.family], clip, {})),
             "Animation registry clip differs: " .. clip.clipId .. "; sync current registries")
@@ -204,7 +205,7 @@ function Validation.Install(plugin, toolbar, agentBaseUrl, agentToken)
     end
     local function sourceVersions(selected)
         for _, profile in ipairs(selected) do
-            for _, source in ipairs({profile.attack, profile.run}) do
+            for _, source in ipairs({profile.attack, profile.run, profile.weaponMovement}) do
                 local revision = source.sha256 .. ":" .. tostring(source.revision)
                 local previous = versions[source.assetId]
                 -- In-place Roblox replacement can leave provider/Animator
@@ -230,13 +231,13 @@ function Validation.Install(plugin, toolbar, agentBaseUrl, agentToken)
         return reports
     end
     local function validateCommon(job, selected, cache, draft)
-        local reports, curves, meta, sequence, fingerprint = {}, {}, nil, nil, nil
+        local reports, curves, baseCurves, meta, sequence, fingerprint = {}, {}, {}, nil, nil, nil
         for _, profile in ipairs(selected) do
             assertEdit()
             print(PREFIX .. profile.identity .. " / " .. profile.attack.clipId .. " / common " .. profile.locomotionSlot)
             local report = CommonLower.Run(profile, function(row)
                 return bounded("build " .. row.identity, 45, function() return sourceVisual(row) end)
-            end, function(id) return cache:Copy(id) end, function(clip, row, curve)
+            end, function(id) return cache:Copy(id) end, function(clip, row, curve, baseCurve)
                 local semantic = semanticSequence(clip)
                 if sequence then
                     assert(semantic == fingerprint, "common lower content differs by consumer")
@@ -251,14 +252,40 @@ function Validation.Install(plugin, toolbar, agentBaseUrl, agentToken)
                 end
                 assert(not curves[profile.bindingId], "duplicate attack binding")
                 curves[profile.bindingId] = curve
+                baseCurves[profile.bindingId] = baseCurve
                 table.insert(meta.consumers, {bindingId = profile.bindingId, attack = profile.attack, locomotion = profile.run,
                     slot = profile.locomotionSlot, candidateKey = profile.candidateKey})
             end)
-            assert(report.localChannelsPass, "common lower parity failed: " .. profile.attack.clipId .. " " .. HttpService:JSONEncode(report))
+            if report.localChannelsPass then
+                print(PREFIX .. "FADE_PASS " .. HttpService:JSONEncode({identity = profile.identity, slot = profile.locomotionSlot,
+                    attack = profile.attack.clipId, reference = report.fadeReference, pairs = report.fadePairs,
+                    localDegrees = report.fadeLocalDegrees, worldDegrees = report.fadeWorldDegrees,
+                    worldStuds = report.fadeWorldStuds, legacyDeltaDegrees = report.legacyFadeDeltaDegrees}))
+            else
+                -- Studio truncates long warning lines; emit decisive metrics
+                -- first and each probe separately. The queue retains a compact reason.
+                local gate = {identity = profile.identity, slot = profile.locomotionSlot, attack = profile.attack.clipId,
+                    reference = report.fadeReference, legacyDeltaDegrees = report.legacyFadeDeltaDegrees,
+                    pairs = report.pairs, fadePairs = report.fadePairs, curveDegrees = report.curveDegrees,
+                    baseCurveDegrees = report.baseCurveDegrees, fadeLocalDegrees = report.fadeLocalDegrees,
+                    fadeLocalStuds = report.fadeLocalStuds, fadeWorldDegrees = report.fadeWorldDegrees,
+                    fadeWorldStuds = report.fadeWorldStuds, worldDegrees = report.worldDegrees,
+                    worldStuds = report.worldStuds, localDegrees = report.localDegrees, localStuds = report.localStuds,
+                    lowerDegrees = report.lowerDegrees, lowerStuds = report.lowerStuds,
+                    upperDegrees = report.upperDegrees, upperStuds = report.upperStuds,
+                    speedPass = report.speedTests[1].pass and report.speedTests[2].pass}
+                print(PREFIX .. "FADE_GATE " .. HttpService:JSONEncode(gate))
+                for _, probe in ipairs(report.fadeDiagnostics or {}) do
+                    print(PREFIX .. "FADE_PROBE " .. HttpService:JSONEncode(probe))
+                end
+                error(string.format("common lower parity failed: %s · fade local %.4f deg / %.6f studs · world %.4f deg / %.6f studs · curves %.4f / %.4f deg; see FADE_GATE and FADE_PROBE",
+                    profile.attack.clipId, report.fadeLocalDegrees, report.fadeLocalStuds, report.fadeWorldDegrees, report.fadeWorldStuds,
+                    report.curveDegrees, report.baseCurveDegrees), 0)
+            end
             table.insert(reports, report)
         end
         assert(sequence and #reports == #selected, "incomplete common layer")
-        return reports, meta, {version = 2, curves = curves}, sequence
+        return reports, meta, {version = 3, curves = curves, baseCurves = baseCurves}, sequence
     end
     local function prepareGroup(job, selected, cache, draft)
         if job.role == "player_lower" then return validateCommon(job, selected, cache, draft) end
@@ -342,7 +369,7 @@ function Validation.Install(plugin, toolbar, agentBaseUrl, agentToken)
             local delay = 10
             if not running and not RunService:IsRunning() then
                 running = true
-                local ok, claim = pcall(request, "claim", {})
+                local ok, claim = pcall(request, "claim", {workerProtocol = WORKER_PROTOCOL})
                 running = false
                 if ok then
                     lastError = nil

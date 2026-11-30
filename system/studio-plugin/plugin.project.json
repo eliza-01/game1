@@ -25,6 +25,9 @@
       "NativeLayerTrial": {
         "$path": "../tools/native_animation_layers/StudioTrial.luau"
       },
+      "PlayerBridgePose": {
+        "$path": "../../src/shared/animation/PlayerBridgePose.luau"
+      },
       "StudioCommonLowerTrial": {
         "$path": "modules/StudioCommonLowerTrial.luau"
       },

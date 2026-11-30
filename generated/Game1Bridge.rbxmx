@@ -4191,6 +4191,33 @@ return table.freeze(NpcSpawnPreview)
       </Item>
       <Item class="ModuleScript" referent="19">
         <Properties>
+          <string name="Name">PlayerBridgePose</string>
+          <string name="Source"><![CDATA[-- One bridge correction, no per-bone copy. Shared by Edit validation and
+-- the eventual player presentation owner. Curves are normalized-phase rotations.
+local Pose = {}
+function Pose.Sample(values, intervals, phase)
+    local scaled = math.clamp(phase, 0, 1) * intervals
+    local index = math.min(math.floor(scaled), intervals - 1)
+    return values[index + 1]:Lerp(values[index + 2], scaled - index).Rotation
+end
+function Pose.Apply(bridge, host, attackHostRotation, baseLocalRotation, weight)
+    local parent = bridge.Parent
+    local parentWorld = if parent:IsA("Bone") then parent.TransformedWorldCFrame else parent.CFrame
+    local world = bridge.TransformedWorldCFrame
+    local current = bridge.Transform
+    local effectiveBase = parentWorld:ToObjectSpace(world) * current:Inverse()
+    local desiredWorld = (host.CFrame * attackHostRotation).Rotation
+    local attackLocal = (effectiveBase.Rotation:Inverse() * parentWorld.Rotation:Inverse() * desiredWorld).Rotation
+    -- Native interpolation already owns translation. Only correct orientation
+    -- using the SAME entry/exit weight evaluated by Animator.
+    bridge.Transform = CFrame.new(current.Position) * baseLocalRotation:Lerp(attackLocal, math.clamp(weight, 0, 1))
+end
+return table.freeze(Pose)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="20">
+        <Properties>
           <string name="Name">PlotVolumeContract</string>
           <string name="Source"><![CDATA[-- Canonical authored plot identity. Never infer ownership from distance or
 -- derive plot geometry from a house pivot, scale, or asset definition.
@@ -4250,7 +4277,7 @@ return table.freeze(Plot)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">SocketVolumeFrames</string>
           <string name="Source"><![CDATA[-- Shared by Edit Mode and runtime.
@@ -4349,7 +4376,7 @@ return table.freeze(Bindings)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="21">
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">SocketVolumeGeometry</string>
           <string name="Source"><![CDATA[-- Pure oriented boxes. Local transform is unscaled asset-space; no Parts.
@@ -4396,7 +4423,7 @@ return table.freeze(Geometry)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="23">
         <Properties>
           <string name="Name">StudioActorSpawnCommands</string>
           <string name="Source"><![CDATA[-- Monster/NPC authored spawn commands and lightweight Studio marker placement.
@@ -4834,7 +4861,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="24">
         <Properties>
           <string name="Name">StudioAuthoringMeshAnchor</string>
           <string name="Source"><![CDATA[-- Shared authoring-pivot resolver for published rigs. Used by Real Estate
@@ -4998,7 +5025,7 @@ return table.freeze(MeshAnchor)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">StudioCharacterHitboxCapture</string>
           <string name="Source"><![CDATA[-- Studio Edit only. Reuse the real assembled character and visual placement;
@@ -5073,7 +5100,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="26">
         <Properties>
           <string name="Name">StudioCharacterStandBuilder</string>
           <string name="Source"><![CDATA[-- Studio authoring adapter for the SAME published assembly recipe and Builder
@@ -5215,7 +5242,7 @@ return table.freeze(Builder)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="26">
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">StudioCharacterStandPlacement</string>
           <string name="Source"><![CDATA[-- Edit-mode surface placement. Does not change the imported rig's orientation,
@@ -5303,7 +5330,7 @@ return table.freeze(Placement)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">StudioCharacterStandWidget</string>
           <string name="Source"><![CDATA[-- Dock widget contains presentation only. No asset imports or Workspace writes.
@@ -5376,7 +5403,7 @@ return table.freeze(Widget)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="29">
         <Properties>
           <string name="Name">StudioCharacterTestStand</string>
           <string name="Source"><![CDATA[-- Game1Bridge composition root for the Studio-only character assembly stand.
@@ -5583,7 +5610,7 @@ return table.freeze(TestStand)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">StudioCommonLowerTrial</string>
           <string name="Source"><![CDATA[-- Player common Lower authoring and native cloud parity. No gameplay controllers.
@@ -5591,17 +5618,41 @@ local Trial = {}
 local Provider = game:GetService("AnimationClipProvider")
 local RunService = game:GetService("RunService")
 local Compiler = require(script.Parent.NativeLayerCompiler)
+local BridgePose = require(script.Parent.PlayerBridgePose)
 
 local function bump(report, key, a, b)
     local d = a:ToObjectSpace(b)
     local _, angle = d:ToAxisAngle()
-    report[key .. "Degrees"] = math.max(report[key .. "Degrees"] or 0, math.deg(math.abs(angle)))
-    report[key .. "Studs"] = math.max(report[key .. "Studs"] or 0, d.Position.Magnitude)
+    local degrees, studs = math.deg(math.abs(angle)), d.Position.Magnitude
+    report[key .. "Degrees"] = math.max(report[key .. "Degrees"] or 0, degrees)
+    report[key .. "Studs"] = math.max(report[key .. "Studs"] or 0, studs)
+    return degrees, studs
+end
+
+-- Keep the phase/weight of the largest error in each independent region.
+-- Independent region diagnostics; never change the pose acceptance budgets.
+local function worstSample(worst, key, name, degrees, studs, runPhase, attackPhase, weight)
+    local score = math.max(degrees / 0.5, studs / 0.005)
+    if not worst[key] or score > worst[key].score then
+        worst[key] = {bone = name, degrees = degrees, studs = studs, score = score,
+            runPhase = runPhase, attackPhase = attackPhase, weight = weight}
+    end
+end
+
+-- Shortest-arc normalized quaternion blend measured in M694.
+-- Compute it independently from the mixed Animator track.
+local function relativeBlend(a, b, weight, normalized)
+    local axis, angle = a.Rotation:ToObjectSpace(b.Rotation):ToAxisAngle()
+    local theta = angle * weight
+    if normalized then
+        theta = 2 * math.atan2(weight * math.sin(angle / 2), 1 - weight + weight * math.cos(angle / 2))
+    end
+    return CFrame.new(a.Position:Lerp(b.Position, weight)) * a.Rotation * CFrame.fromAxisAngle(axis, theta)
 end
 
 function Trial.Run(profile, sourceVisual, fetch, accept)
     assert(RunService:IsStudio() and not RunService:IsRunning(), "Edit required")
-    assert(profile.kind == "character" and (profile.locomotionSlot == "run" or profile.locomotionSlot == "walk"), "unexpected common source")
+    assert(profile.kind == "character" and (profile.locomotionSlot == "run" or profile.locomotionSlot == "walk" or profile.locomotionSlot == "combat_idle"), "unexpected common source")
     local folder = Instance.new("Folder")
     folder.Name = "__Game1NativeLayerValidation"
     assert(not workspace:FindFirstChild(folder.Name), "Native layer test already running")
@@ -5659,6 +5710,15 @@ function Trial.Run(profile, sourceVisual, fetch, accept)
             track:Stop(0)
         end
         load("base", run, Enum.AnimationPriority.Movement)
+        -- The common legs own movement during an attack; the existing equipped
+        -- weapon loop still supplies the upper pose during entry/exit fades.
+        local fadeSource = profile.weaponMovement or profile.run
+        if fadeSource.assetId ~= profile.run.assetId then
+            local fadeClip = fetch(fadeSource.assetId)
+            fadeClip.Parent = folder
+            load("fadeBase", fadeClip, Enum.AnimationPriority.Movement)
+        end
+        local fadeBase = if tracks.fadeBase then "fadeBase" else "base"
         load("attack", attack, Enum.AnimationPriority.Action2)
         if profile.publishedLayerId then
             local published = fetch(profile.publishedLayerId)
@@ -5686,19 +5746,23 @@ function Trial.Run(profile, sourceVisual, fetch, accept)
             end
             return pose, world, host.CFrame:ToObjectSpace(bridge.TransformedWorldCFrame).Rotation
         end
-        local function sample(names, runPhase, attackPhase)
+        local function sample(names, runPhase, attackPhase, attackWeight)
             assert(not RunService:IsRunning(), "Play started")
             for _, track in pairs(tracks) do track:Stop(0) end
             animator:StepAnimations(1/240)
             for _, bone in pairs(bones) do bone.Transform = CFrame.identity end
             for _, name in ipairs(names) do
                 local track = tracks[name]
-                track:Play(0, 1, 0)
+                local weight = if name == "attack" then (attackWeight or 1) else 1
+                track:Play(0, weight, 0)
                 track.TimePosition = track.Length * (if name == "attack" then attackPhase else runPhase)
             end
             animator:StepAnimations(1/240)
             animator:StepAnimations(1/240)
-            for _, name in ipairs(names) do assert(tracks[name].IsPlaying and tracks[name].WeightCurrent > 0.99, "inactive track " .. name) end
+            for _, name in ipairs(names) do
+                local weight = if name == "attack" then (attackWeight or 1) else 1
+                assert(tracks[name].IsPlaying and math.abs(tracks[name].WeightCurrent - weight) < 0.01, "inactive track " .. name)
+            end
             return snapshot()
         end
         local function correct(rotation)
@@ -5717,9 +5781,7 @@ function Trial.Run(profile, sourceVisual, fetch, accept)
         table.sort(report.mask)
         local curve, intervals
         local function interpolate(phase)
-            local scaled = phase * intervals
-            local index = math.min(math.floor(scaled), intervals - 1)
-            return curve[index + 1]:Lerp(curve[index + 2], scaled - index).Rotation
+            return BridgePose.Sample(curve, intervals, phase)
         end
         local references, phases = {}, {}
         for i = 0, 34 do
@@ -5767,6 +5829,68 @@ function Trial.Run(profile, sourceVisual, fetch, accept)
                 report.pairs += 1
             end
         end
+        local baseCurve, baseIntervals, baseHz, baseError
+        local baseReferences = {}
+        for _, phase in ipairs(phases) do
+            local pose = sample({fadeBase}, phase, 0)
+            baseReferences[phase] = pose[profile.bridge].Rotation
+        end
+        for _, hz in ipairs({60, 120, 240, 480}) do
+            local n = math.ceil(tracks[fadeBase].Length * hz)
+            if n > 1200 then break end
+            baseCurve, baseIntervals, baseHz = {}, n, hz
+            for i = 0, n do
+                local pose = sample({fadeBase}, math.min(i/n, 0.999999), 0)
+                baseCurve[i+1] = pose[profile.bridge].Rotation
+            end
+            local errors = {}
+            for _, phase in ipairs(phases) do
+                bump(errors, "curve", baseReferences[phase], BridgePose.Sample(baseCurve, n, phase))
+            end
+            baseError = errors.curveDegrees
+            if baseError <= 0.1 then break end
+        end
+        assert(baseCurve, "base bridge curve exceeds sample budget")
+        report.fadeSourceId, report.fadeDuration = fadeSource.assetId, tracks[fadeBase].Length
+        report.baseCurveHz, report.baseCurveSamples, report.baseCurveDegrees = baseHz, #baseCurve, baseError
+        report.fadePairs = 0
+        report.fadeReference = "native-nlerp-bridge-lerp-v1"
+        report.legacyFadeDeltaDegrees = 0
+        local worst = {}
+        for _, runPhase in ipairs({0.15, 0.45, 0.75}) do
+            for _, attackPhase in ipairs(phases) do
+                local common = sample({"base"}, runPhase, attackPhase)
+                local base = sample({fadeBase}, runPhase, attackPhase)
+                local full, _, rotation = sample({"attack"}, runPhase, attackPhase)
+                for _, weight in ipairs({0.25, 0.5, 0.75}) do
+                    -- Reference: common lower chain, native quaternion NLERP on
+                    -- upper channels; keep the explicit bridge correction/Lerp.
+                    -- Legacy SLERP difference is informational, not a gate.
+                    for name, bone in pairs(bones) do
+                        bone.Transform = if lower[name] then common[name] else relativeBlend(base[name], full[name], weight, true)
+                        if upper[name] and name ~= profile.bridge then
+                            bump(report, "legacyFadeDelta", base[name]:Lerp(full[name], weight), bone.Transform)
+                        end
+                    end
+                    bridge.Transform = full[profile.bridge]
+                    correct(rotation)
+                    bridge.Transform = base[profile.bridge]:Lerp(bridge.Transform, weight)
+                    local ref, refWorld = snapshot()
+                    sample({fadeBase, "attack", "lower"}, runPhase, attackPhase, weight)
+                    BridgePose.Apply(bridge, host, interpolate(attackPhase),
+                        BridgePose.Sample(baseCurve, baseIntervals, runPhase), weight)
+                    local actual, actualWorld = snapshot()
+                    for name in pairs(bones) do
+                        local region = if lower[name] then "lower" elseif name == profile.bridge then "bridge" else "upper"
+                        local degrees, studs = bump(report, "fadeLocal", ref[name], actual[name])
+                        worstSample(worst, region, name, degrees, studs, runPhase, attackPhase, weight)
+                        degrees, studs = bump(report, "fadeWorld", refWorld[name], actualWorld[name])
+                        worstSample(worst, "world", name, degrees, studs, runPhase, attackPhase, weight)
+                    end
+                    report.fadePairs += 1
+                end
+            end
+        end
         for _, rates in ipairs({{0.65, 1.4}, {1.4, 0.65}}) do
             sample({"attack", "lower"}, 0.1, 0.1)
             local a, l = tracks.attack, tracks.lower
@@ -5780,21 +5904,67 @@ function Trial.Run(profile, sourceVisual, fetch, accept)
                 expectedAttackAdvance = expectedA, expectedLowerAdvance = expectedL,
                 pass = math.abs(actualA - expectedA) <= 0.005 and math.abs(actualL - expectedL) <= 0.005})
         end
-        local pass = report.pairs == 105 and report.curvePass
+        local pass = report.pairs == 105 and report.curvePass and report.fadePairs == 315 and baseError <= 0.1
+            and report.fadeLocalDegrees <= 0.5 and report.fadeLocalStuds <= 0.005
+            and report.fadeWorldDegrees <= 0.5 and report.fadeWorldStuds <= 0.005
         for _, key in ipairs({"lower", "upper", "local", "world"}) do
             pass = pass and report[key .. "Degrees"] <= 0.5 and report[key .. "Studs"] <= 0.005
         end
         for _, row in ipairs(report.speedTests) do pass = pass and row.pass end
         report.status = if pass then "LOCAL_PASS" else "BLOCKED"
         report.localChannelsPass = pass
-        if pass and accept then
-            local samples = {}
-            for i, value in ipairs(curve) do
-                local _, _, _, a, b, c, d, e, f, g, h, j = value:GetComponents()
-                samples[i] = {{a, b, c, d, e, f, g, h, j}}
+        if not pass then
+            -- Reproduce the worst sample in each region and separate native
+            -- priority mixing from the bridge correction and curve interpolation.
+            report.fadeDiagnostics = {}
+            for _, region in ipairs({"lower", "bridge", "upper", "world"}) do
+                local row = worst[region]
+                local name, rp, ap, weight = row.bone, row.runPhase, row.attackPhase, row.weight
+                local common = sample({"base"}, rp, ap)
+                local base = sample({fadeBase}, rp, ap)
+                local full, _, rotation = sample({"attack"}, rp, ap)
+                for boneName, bone in pairs(bones) do
+                    bone.Transform = if lower[boneName] then common[boneName] else relativeBlend(base[boneName], full[boneName], weight, true)
+                end
+                bridge.Transform = full[profile.bridge]
+                correct(rotation)
+                bridge.Transform = base[profile.bridge]:Lerp(bridge.Transform, weight)
+                local ref, refWorld = snapshot()
+                local isolated = sample({fadeBase, "attack"}, rp, ap, weight)
+                local raw = sample({fadeBase, "attack", "lower"}, rp, ap, weight)
+                local exact = {}
+                BridgePose.Apply(bridge, host, rotation, base[profile.bridge].Rotation, weight)
+                local exactPose, exactWorld = snapshot()
+                bump(exact, "local", ref[name], exactPose[name])
+                bump(exact, "world", refWorld[name], exactWorld[name])
+                local probe = {region = region, bone = name, runPhase = rp, attackPhase = ap, weight = weight,
+                    degrees = row.degrees, studs = row.studs, exactBridge = exact}
+                if lower[name] then
+                    bump(probe, "rawVsCommon", common[name], raw[name])
+                elseif name ~= profile.bridge then
+                    bump(probe, "rawVsIsolated", isolated[name], raw[name])
+                    bump(probe, "isolatedVsLegacy", base[name]:Lerp(full[name], weight), isolated[name])
+                    bump(probe, "isolatedVsNlerp", relativeBlend(base[name], full[name], weight, true), isolated[name])
+                    bump(probe, "isolatedVsSlerp", relativeBlend(base[name], full[name], weight, false), isolated[name])
+                else
+                    bump(probe, "rawVsIsolated", isolated[name], raw[name])
+                    probe.exactPositionError = (exactPose[name].Position - ref[name].Position).Magnitude
+                end
+                table.insert(report.fadeDiagnostics, probe)
             end
-            accept(clip, report, {version = 1, phaseDomain = "normalized", rotation = "matrix3x3-row-major",
-                duration = tracks.attack.Length, intervals = intervals, hz = report.curveHz, roots = {profile.bridge}, samples = samples})
+        end
+        if pass and accept then
+            local function encode(values, n, hz, duration)
+                local samples = {}
+                for i, value in ipairs(values) do
+                    local _, _, _, a, b, c, d, e, f, g, h, j = value:GetComponents()
+                    samples[i] = {{a, b, c, d, e, f, g, h, j}}
+                end
+                return {version = 1, phaseDomain = "normalized", rotation = "matrix3x3-row-major",
+                    duration = duration, intervals = n, hz = hz, roots = {profile.bridge}, samples = samples}
+            end
+            accept(clip, report, encode(curve, intervals, report.curveHz, tracks.attack.Length),
+                encode(baseCurve, baseIntervals, baseHz, tracks[fadeBase].Length))
         end
         return report
     end, debug.traceback)
@@ -5806,7 +5976,7 @@ return table.freeze(Trial)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">StudioDebugPreferenceBridge</string>
           <string name="Source"><![CDATA[-- Studio-only persistence bridge for Test Loadout preferences.
@@ -5926,7 +6096,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="31">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">StudioDecoSyncCommands</string>
           <string name="Source"><![CDATA[-- M238: protocol 8 adds read-only per-row Studio selection and COL atlas exclusion.
@@ -6013,7 +6183,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">StudioHitboxAssetCapture</string>
           <string name="Source"><![CDATA[-- Offline capture of the exact Runtime MNPC assembly and the production
@@ -6105,7 +6275,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">StudioHitboxAssetCodec</string>
           <string name="Source"><![CDATA[-- Serialize and roundtrip through the actual runtime decoder.
@@ -6172,7 +6342,7 @@ return table.freeze(Codec)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="34">
+      <Item class="ModuleScript" referent="35">
         <Properties>
           <string name="Name">StudioHitboxAssetCommand</string>
           <string name="Source"><![CDATA[-- One-shot authenticated command through the existing Edit bridge.
@@ -6204,7 +6374,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="35">
+      <Item class="ModuleScript" referent="36">
         <Properties>
           <string name="Name">StudioHitboxAuthoring</string>
           <string name="Source"><![CDATA[-- Detached Studio Edit authoring only. Never registers combat targets.
@@ -6280,7 +6450,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="37">
         <Properties>
           <string name="Name">StudioHitboxDefinitionBuilder</string>
           <string name="Source"><![CDATA[-- Studio Edit geometry oracle, excluded from the game Rojo tree.
@@ -6482,7 +6652,7 @@ return table.freeze(Builder)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="38">
         <Properties>
           <string name="Name">StudioHitboxMeshGeometryCache</string>
           <string name="Source"><![CDATA[-- Source-mesh reader and per-MeshId in-flight cache. The EditableMesh exists only
@@ -6602,7 +6772,7 @@ return table.freeze(HitboxMeshGeometryCache)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="38">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">StudioHousePlacementCapture</string>
           <string name="Source"><![CDATA[-- Read-only plot pivot authoring. Model identity is only a measurement aid;
@@ -6709,7 +6879,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">StudioHousePlacementPreview</string>
           <string name="Source"><![CDATA[-- Explicitly authored house preview in Workspace.Plots/NN/Houses.
@@ -7146,7 +7316,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="40">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">StudioLocationCollisionAuthoring</string>
           <string name="Source"><![CDATA[-- M343B1: multi-selection Collision Capture. No authoring folders or pivot edits.
@@ -7562,7 +7732,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="41">
+      <Item class="ModuleScript" referent="42">
         <Properties>
           <string name="Name">StudioLocationCollisionParts</string>
           <string name="Source"><![CDATA[-- M343C: collision geometry from the saved Location Asset Blueprint.
@@ -7802,7 +7972,7 @@ return table.freeze(Collision)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="42">
+      <Item class="ModuleScript" referent="43">
         <Properties>
           <string name="Name">StudioLocationCollisionTransform</string>
           <string name="Source"><![CDATA[-- M350: reconstruct Collision Blueprint from the published visual MeshPart frame.
@@ -8001,7 +8171,7 @@ return table.freeze(Transform)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="43">
+      <Item class="ModuleScript" referent="44">
         <Properties>
           <string name="Name">StudioLocationInstanceCollisionPreview</string>
           <string name="Source"><![CDATA[-- Instance Manager: disposable collision inspection overlay, never a placed asset.
@@ -8153,7 +8323,7 @@ return table.freeze(Preview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="44">
+      <Item class="ModuleScript" referent="45">
         <Properties>
           <string name="Name">StudioLocationInstanceLegacyGeometry</string>
           <string name="Source"><![CDATA[-- M351: provenance-based placement frame and manual MeshPart.Size transfer.
@@ -8310,7 +8480,7 @@ return table.freeze(Legacy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="45">
+      <Item class="ModuleScript" referent="46">
         <Properties>
           <string name="Name">StudioLocationInstanceReplace</string>
           <string name="Source"><![CDATA[-- Studio-only, explicit Location Asset whole-Model replacement.
@@ -9080,7 +9250,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="46">
+      <Item class="ModuleScript" referent="47">
         <Properties>
           <string name="Name">StudioLocationMeshNames</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -9113,7 +9283,7 @@ return Naming
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="47">
+      <Item class="ModuleScript" referent="48">
         <Properties>
           <string name="Name">StudioLocationPainterIntegrity</string>
           <string name="Source"><![CDATA[-- Shared, read-only integrity contract for LandscapePainter-owned Location Assets.
@@ -9298,7 +9468,7 @@ return table.freeze(Integrity)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="48">
+      <Item class="ModuleScript" referent="49">
         <Properties>
           <string name="Name">StudioLocationPlacedGeometry</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -9484,7 +9654,7 @@ return table.freeze(Geometry)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="49">
+      <Item class="ModuleScript" referent="50">
         <Properties>
           <string name="Name">StudioLocationPlacementHistory</string>
           <string name="Source"><![CDATA[-- Per-placement, bounded authoring audit for Location repair and sync.
@@ -9525,7 +9695,7 @@ return table.freeze(History)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="50">
+      <Item class="ModuleScript" referent="51">
         <Properties>
           <string name="Name">StudioLocationPlacementOwner</string>
           <string name="Source"><![CDATA[-- M243: one placement-ownership rule for Location Find and scoped Sync.
@@ -9587,7 +9757,7 @@ return table.freeze(Owner)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="51">
+      <Item class="ModuleScript" referent="52">
         <Properties>
           <string name="Name">StudioLocationPublishedGeometry</string>
           <string name="Source"><![CDATA[-- Published-model provenance and shape policy for Location Assets.
@@ -9660,7 +9830,7 @@ return table.freeze(Published)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="52">
+      <Item class="ModuleScript" referent="53">
         <Properties>
           <string name="Name">StudioLocationPublishedRigNormalize</string>
           <string name="Source"><![CDATA[-- Location-only normalization of Roblox importer scaffolding on a FRESH,
@@ -9770,7 +9940,7 @@ return table.freeze(Normalize)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="53">
+      <Item class="ModuleScript" referent="54">
         <Properties>
           <string name="Name">StudioLocationRigCarrier</string>
           <string name="Source"><![CDATA[-- Canonical Location-only rig carrier policy. Imported FBX mesh; never synthetic.
@@ -10008,7 +10178,7 @@ return table.freeze(Carrier)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="54">
+      <Item class="ModuleScript" referent="55">
         <Properties>
           <string name="Name">StudioLocationVisualAppearance</string>
           <string name="Source"><![CDATA[-- Visual-only Location Asset appearance. Surface sound classification is separate.
@@ -10154,7 +10324,7 @@ return table.freeze(Visual)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="55">
+      <Item class="ModuleScript" referent="56">
         <Properties>
           <string name="Name">StudioLodPreviewBridge</string>
           <string name="Source"><![CDATA[-- Read-only local Host Agent -> replicated Studio Play configuration.
@@ -10224,7 +10394,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="56">
+      <Item class="ModuleScript" referent="57">
         <Properties>
           <string name="Name">StudioManagedRigSwap</string>
           <string name="Source"><![CDATA[-- Shared Studio mechanism for replacing AUTHORING-MANAGED child rigs while
@@ -10420,7 +10590,7 @@ return table.freeze(RigSwap)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="57">
+      <Item class="ModuleScript" referent="58">
         <Properties>
           <string name="Name">StudioMarkerVisibility</string>
           <string name="Source"><![CDATA[-- Studio-only presentation toggle. No movement of markers, no metadata edits.
@@ -10596,7 +10766,7 @@ return table.freeze(Visibility)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="58">
+      <Item class="ModuleScript" referent="59">
         <Properties>
           <string name="Name">StudioMeshPhysicsCore</string>
           <string name="Source"><![CDATA[-- Shared visual MeshPart physics writer; special COL meshes are retired.
@@ -10808,7 +10978,7 @@ return table.freeze(Core)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="59">
+      <Item class="ModuleScript" referent="60">
         <Properties>
           <string name="Name">StudioMnpcAlignmentCommand</string>
           <string name="Source"><![CDATA[-- Existing Edit bridge, separate result type and identity from assembly capture.
@@ -10840,7 +11010,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="60">
+      <Item class="ModuleScript" referent="61">
         <Properties>
           <string name="Name">StudioMnpcAssemblyCapture</string>
           <string name="Source"><![CDATA[-- Authoring-only capture of a disposable clone of the synchronized FULL asset.
@@ -11034,7 +11204,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="61">
+      <Item class="ModuleScript" referent="62">
         <Properties>
           <string name="Name">StudioMnpcCaptureCommand</string>
           <string name="Source"><![CDATA[-- Edit-mode one-shot command. No polling loop; uses the existing Bridge.
@@ -11068,7 +11238,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="62">
+      <Item class="ModuleScript" referent="63">
         <Properties>
           <string name="Name">StudioMnpcGeometryCapture</string>
           <string name="Source"><![CDATA[-- Edit-only read of actual published mesh topology/skin weights. No runtime dependency.
@@ -11180,7 +11350,7 @@ return table.freeze(Geometry)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="63">
+      <Item class="ModuleScript" referent="64">
         <Properties>
           <string name="Name">StudioMnpcIdlePose</string>
           <string name="Source"><![CDATA[-- Offline, one complete authored keyframe. No Animator, guessing rest pose,
@@ -11279,7 +11449,7 @@ return table.freeze(IdlePose)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="64">
+      <Item class="ModuleScript" referent="65">
         <Properties>
           <string name="Name">StudioMnpcImportAlignment</string>
           <string name="Source"><![CDATA[-- Detached published Model inspection. Never parent to Workspace or retain a clone.
@@ -11336,7 +11506,7 @@ return table.freeze(Alignment)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="65">
+      <Item class="ModuleScript" referent="66">
         <Properties>
           <string name="Name">StudioModelLoadCommands</string>
           <string name="Source"><![CDATA[-- Studio model-sync command: validates and imports Character, Monster/NPC and Weapon models.
@@ -11913,7 +12083,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="66">
+      <Item class="ModuleScript" referent="67">
         <Properties>
           <string name="Name">StudioMonsterSpawnAuthoring</string>
           <string name="Source"><![CDATA[-- Studio owns the draft and map gesture. The host owns saved records and projection.
@@ -12175,7 +12345,7 @@ return table.freeze(Authoring)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="67">
+      <Item class="ModuleScript" referent="68">
         <Properties>
           <string name="Name">StudioNativeLayerValidation</string>
           <string name="Source"><![CDATA[-- One explicit Edit-mode action. Plugin-only clip retrieval must never run in gameplay.
@@ -12191,7 +12361,8 @@ local Trial = require(script.Parent.NativeLayerTrial)
 local ClipCache = require(script.Parent.NativeLayerClipCache)
 local Draft = require(script.Parent.NativeLayerPublicationDraft)
 local CommonLower = require(script.Parent.StudioCommonLowerTrial)
-local PREFIX = "[M690][native-layer] "
+local PREFIX = "[M695][native-layer] "
+local WORKER_PROTOCOL = 3
 
 -- Async cloud APIs may yield indefinitely. Do not allow a late result to
 -- escape into the test or into Workspace after a timeout.
@@ -12244,7 +12415,7 @@ local function sourceVisual(profile)
     local animationProfile = registryData.profiles[profile.identity]
     assert(animationProfile and animationProfile.skeletonSignature == profile.skeletonSignature,
         "Animation registry skeleton differs; sync and reinstall plugin")
-    for _, clip in ipairs({profile.attack, profile.run}) do
+    for _, clip in ipairs({profile.attack, profile.run, profile.weaponMovement}) do
         assert(containsClip(animationProfile, clip, {})
             or (domainName == "character" and containsClip(registryData.shared and registryData.shared[animationProfile.family], clip, {})),
             "Animation registry clip differs: " .. clip.clipId .. "; sync current registries")
@@ -12384,7 +12555,7 @@ function Validation.Install(plugin, toolbar, agentBaseUrl, agentToken)
     end
     local function sourceVersions(selected)
         for _, profile in ipairs(selected) do
-            for _, source in ipairs({profile.attack, profile.run}) do
+            for _, source in ipairs({profile.attack, profile.run, profile.weaponMovement}) do
                 local revision = source.sha256 .. ":" .. tostring(source.revision)
                 local previous = versions[source.assetId]
                 -- In-place Roblox replacement can leave provider/Animator
@@ -12410,13 +12581,13 @@ function Validation.Install(plugin, toolbar, agentBaseUrl, agentToken)
         return reports
     end
     local function validateCommon(job, selected, cache, draft)
-        local reports, curves, meta, sequence, fingerprint = {}, {}, nil, nil, nil
+        local reports, curves, baseCurves, meta, sequence, fingerprint = {}, {}, {}, nil, nil, nil
         for _, profile in ipairs(selected) do
             assertEdit()
             print(PREFIX .. profile.identity .. " / " .. profile.attack.clipId .. " / common " .. profile.locomotionSlot)
             local report = CommonLower.Run(profile, function(row)
                 return bounded("build " .. row.identity, 45, function() return sourceVisual(row) end)
-            end, function(id) return cache:Copy(id) end, function(clip, row, curve)
+            end, function(id) return cache:Copy(id) end, function(clip, row, curve, baseCurve)
                 local semantic = semanticSequence(clip)
                 if sequence then
                     assert(semantic == fingerprint, "common lower content differs by consumer")
@@ -12431,14 +12602,40 @@ function Validation.Install(plugin, toolbar, agentBaseUrl, agentToken)
                 end
                 assert(not curves[profile.bindingId], "duplicate attack binding")
                 curves[profile.bindingId] = curve
+                baseCurves[profile.bindingId] = baseCurve
                 table.insert(meta.consumers, {bindingId = profile.bindingId, attack = profile.attack, locomotion = profile.run,
                     slot = profile.locomotionSlot, candidateKey = profile.candidateKey})
             end)
-            assert(report.localChannelsPass, "common lower parity failed: " .. profile.attack.clipId .. " " .. HttpService:JSONEncode(report))
+            if report.localChannelsPass then
+                print(PREFIX .. "FADE_PASS " .. HttpService:JSONEncode({identity = profile.identity, slot = profile.locomotionSlot,
+                    attack = profile.attack.clipId, reference = report.fadeReference, pairs = report.fadePairs,
+                    localDegrees = report.fadeLocalDegrees, worldDegrees = report.fadeWorldDegrees,
+                    worldStuds = report.fadeWorldStuds, legacyDeltaDegrees = report.legacyFadeDeltaDegrees}))
+            else
+                -- Studio truncates long warning lines; emit decisive metrics
+                -- first and each probe separately. The queue retains a compact reason.
+                local gate = {identity = profile.identity, slot = profile.locomotionSlot, attack = profile.attack.clipId,
+                    reference = report.fadeReference, legacyDeltaDegrees = report.legacyFadeDeltaDegrees,
+                    pairs = report.pairs, fadePairs = report.fadePairs, curveDegrees = report.curveDegrees,
+                    baseCurveDegrees = report.baseCurveDegrees, fadeLocalDegrees = report.fadeLocalDegrees,
+                    fadeLocalStuds = report.fadeLocalStuds, fadeWorldDegrees = report.fadeWorldDegrees,
+                    fadeWorldStuds = report.fadeWorldStuds, worldDegrees = report.worldDegrees,
+                    worldStuds = report.worldStuds, localDegrees = report.localDegrees, localStuds = report.localStuds,
+                    lowerDegrees = report.lowerDegrees, lowerStuds = report.lowerStuds,
+                    upperDegrees = report.upperDegrees, upperStuds = report.upperStuds,
+                    speedPass = report.speedTests[1].pass and report.speedTests[2].pass}
+                print(PREFIX .. "FADE_GATE " .. HttpService:JSONEncode(gate))
+                for _, probe in ipairs(report.fadeDiagnostics or {}) do
+                    print(PREFIX .. "FADE_PROBE " .. HttpService:JSONEncode(probe))
+                end
+                error(string.format("common lower parity failed: %s · fade local %.4f deg / %.6f studs · world %.4f deg / %.6f studs · curves %.4f / %.4f deg; see FADE_GATE and FADE_PROBE",
+                    profile.attack.clipId, report.fadeLocalDegrees, report.fadeLocalStuds, report.fadeWorldDegrees, report.fadeWorldStuds,
+                    report.curveDegrees, report.baseCurveDegrees), 0)
+            end
             table.insert(reports, report)
         end
         assert(sequence and #reports == #selected, "incomplete common layer")
-        return reports, meta, {version = 2, curves = curves}, sequence
+        return reports, meta, {version = 3, curves = curves, baseCurves = baseCurves}, sequence
     end
     local function prepareGroup(job, selected, cache, draft)
         if job.role == "player_lower" then return validateCommon(job, selected, cache, draft) end
@@ -12522,7 +12719,7 @@ function Validation.Install(plugin, toolbar, agentBaseUrl, agentToken)
             local delay = 10
             if not running and not RunService:IsRunning() then
                 running = true
-                local ok, claim = pcall(request, "claim", {})
+                local ok, claim = pcall(request, "claim", {workerProtocol = WORKER_PROTOCOL})
                 running = false
                 if ok then
                     lastError = nil
@@ -12549,7 +12746,7 @@ return table.freeze(Validation)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="68">
+      <Item class="ModuleScript" referent="69">
         <Properties>
           <string name="Name">StudioOptionsDraftBridge</string>
           <string name="Source"><![CDATA[--!strict
@@ -12621,7 +12818,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="69">
+      <Item class="ModuleScript" referent="70">
         <Properties>
           <string name="Name">StudioPlaceRegistryCommands</string>
           <string name="Source"><![CDATA[-- M240: separate Studio Bridge controller, NOT an extension of DecoManager.
@@ -12765,7 +12962,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="70">
+      <Item class="ModuleScript" referent="71">
         <Properties>
           <string name="Name">StudioPlaceRegistryExternalOwners</string>
           <string name="Source"><![CDATA[-- Explicit ownership for published-mesh matches that do NOT belong to DecoManager.
@@ -12812,7 +13009,7 @@ return table.freeze(ExternalOwners)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="71">
+      <Item class="ModuleScript" referent="72">
         <Properties>
           <string name="Name">StudioPlaceRegistryInventory</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -13583,7 +13780,7 @@ return Inventory
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="72">
+      <Item class="ModuleScript" referent="73">
         <Properties>
           <string name="Name">StudioPlaceRegistryRepair</string>
           <string name="Source"><![CDATA[-- Metadata-only Repair for canonical Location FBX placements.
@@ -13748,7 +13945,7 @@ return Repair
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="73">
+      <Item class="ModuleScript" referent="74">
         <Properties>
           <string name="Name">StudioPlaceRegistrySync</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -14172,7 +14369,7 @@ return Sync
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="74">
+      <Item class="ModuleScript" referent="75">
         <Properties>
           <string name="Name">StudioPlaceRegistryTransform</string>
           <string name="Source"><![CDATA[-- Explicit per-placement transform adoption. The edited MeshPart is the source
@@ -14289,7 +14486,7 @@ return table.freeze(Adopt)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="75">
+      <Item class="ModuleScript" referent="76">
         <Properties>
           <string name="Name">StudioPlacedRigBoneEffects</string>
           <string name="Source"><![CDATA[-- Placement-owned visual decorations attached to authored Bones. Accept either
@@ -14429,7 +14626,7 @@ return table.freeze(BoneEffects)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="76">
+      <Item class="ModuleScript" referent="77">
         <Properties>
           <string name="Name">StudioPlotsCatalog</string>
           <string name="Source"><![CDATA[-- Read-only discovery contract for authored Workspace.Plots/01..50.
@@ -14489,7 +14686,7 @@ return table.freeze(Catalog)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="77">
+      <Item class="ModuleScript" referent="78">
         <Properties>
           <string name="Name">StudioPlotsPartPolicy</string>
           <string name="Source"><![CDATA[-- Reversible, Studio-only properties for Plots visibility and playtest preview.
@@ -14574,7 +14771,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="78">
+      <Item class="ModuleScript" referent="79">
         <Properties>
           <string name="Name">StudioPlotsSelectionFilter</string>
           <string name="Source"><![CDATA[-- Studio viewport hit-test filter for hidden Plots authoring geometry.
@@ -14664,7 +14861,7 @@ return table.freeze(Filter)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="79">
+      <Item class="ModuleScript" referent="80">
         <Properties>
           <string name="Name">StudioPlotsVisibility</string>
           <string name="Source"><![CDATA[-- Studio-only Plots preview: hidden -> volumes -> volumes + numbers -> hidden.
@@ -14958,7 +15155,7 @@ return table.freeze(PlotsVisibility)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="80">
+      <Item class="ModuleScript" referent="81">
         <Properties>
           <string name="Name">StudioPublishedMeshHistory</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -15456,7 +15653,7 @@ return table.freeze(Inventory)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="81">
+      <Item class="ModuleScript" referent="82">
         <Properties>
           <string name="Name">StudioRealEstateAppearance</string>
           <string name="Source"><![CDATA[-- Per-MeshPart visual authoring. No atlas and no SurfaceAppearance by default.
@@ -15479,7 +15676,7 @@ return table.freeze(Appearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="82">
+      <Item class="ModuleScript" referent="83">
         <Properties>
           <string name="Name">StudioRealEstateCollisionPolicy</string>
           <string name="Source"><![CDATA[-- M342: Real Estate visual-mesh authoring. Collision Blueprint Parts are separate.
@@ -15513,7 +15710,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="83">
+      <Item class="ModuleScript" referent="84">
         <Properties>
           <string name="Name">StudioRealEstateHouseFrame</string>
           <string name="Source"><![CDATA[-- Authored house pivot is always the original Model pivot, never a visual
@@ -15538,7 +15735,7 @@ return table.freeze(HouseFrame)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="84">
+      <Item class="ModuleScript" referent="85">
         <Properties>
           <string name="Name">StudioRealEstateModel</string>
           <string name="Source"><![CDATA[-- Studio assembly for any number of independent Real Estate MeshPart rigs.
@@ -15938,7 +16135,7 @@ return table.freeze(StudioRealEstateModel)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="85">
+      <Item class="ModuleScript" referent="86">
         <Properties>
           <string name="Name">StudioRealEstatePartPlacement</string>
           <string name="Source"><![CDATA[-- Restore source-FBX mesh centres after independent Model Asset import.
@@ -16137,7 +16334,7 @@ return table.freeze(Placement)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="86">
+      <Item class="ModuleScript" referent="87">
         <Properties>
           <string name="Name">StudioRealEstatePartSync</string>
           <string name="Source"><![CDATA[-- Atomic, single-rig refresh of a managed Real Estate template.
@@ -16394,7 +16591,7 @@ return table.freeze(PartSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="87">
+      <Item class="ModuleScript" referent="88">
         <Properties>
           <string name="Name">StudioRealEstatePlacedPhysicsGuard</string>
           <string name="Source"><![CDATA[-- M342: remove retired COL geometry from pasted/placed managed Real Estates.
@@ -16456,7 +16653,7 @@ return table.freeze(Guard)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="88">
+      <Item class="ModuleScript" referent="89">
         <Properties>
           <string name="Name">StudioRealEstatePlacedTargets</string>
           <string name="Source"><![CDATA[-- One authoritative definition of a placed Real Estate instance.
@@ -16501,7 +16698,7 @@ return table.freeze(Targets)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="89">
+      <Item class="ModuleScript" referent="90">
         <Properties>
           <string name="Name">StudioRealEstatePlacedVisualSync</string>
           <string name="Source"><![CDATA[-- Full Real Estate sync for a NEW publication of the same stable house type.
@@ -16647,7 +16844,7 @@ return table.freeze(VisualSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="90">
+      <Item class="ModuleScript" referent="91">
         <Properties>
           <string name="Name">StudioRealEstateRigValidation</string>
           <string name="Source"><![CDATA[-- Validate an already-published Real Estate Model Asset as actually loaded by Roblox.
@@ -16806,7 +17003,7 @@ return table.freeze(Validation)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="91">
+      <Item class="ModuleScript" referent="92">
         <Properties>
           <string name="Name">StudioRescueRoutes</string>
           <string name="Source"><![CDATA[-- Edit-mode authoring. Selection belongs to this dock, never to Explorer.
@@ -17099,7 +17296,7 @@ return Routes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="92">
+      <Item class="ModuleScript" referent="93">
         <Properties>
           <string name="Name">StudioRetiredColMeshCleanup</string>
           <string name="Source"><![CDATA[-- M342: remove retired dedicated COL meshes from managed templates and placements.
@@ -17236,7 +17433,7 @@ return table.freeze(Cleanup)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="93">
+      <Item class="ModuleScript" referent="94">
         <Properties>
           <string name="Name">StudioSkinnedMeshConnection</string>
           <string name="Source"><![CDATA[--!strict
@@ -17306,7 +17503,7 @@ return table.freeze(Connection)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="94">
+      <Item class="ModuleScript" referent="95">
         <Properties>
           <string name="Name">StudioSocketVolumeAuthoring</string>
           <string name="Source"><![CDATA[-- Native Edit Mode Parts only; persistence through the authenticated agent.
@@ -17724,7 +17921,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="95">
+      <Item class="ModuleScript" referent="96">
         <Properties>
           <string name="Name">StudioTextureAppearance</string>
           <string name="Source"><![CDATA[-- Shared Studio-side material binding for all authored MeshParts.
@@ -17987,7 +18184,7 @@ return table.freeze(StudioTextureAppearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="96">
+      <Item class="ModuleScript" referent="97">
         <Properties>
           <string name="Name">StudioTimelineEditorCommands</string>
           <string name="Source"><![CDATA[-- Timeline authoring session: validates requests, binds UI events and reports results.
@@ -18300,7 +18497,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="97">
+      <Item class="ModuleScript" referent="98">
         <Properties>
           <string name="Name">StudioTimelinePoseSampler</string>
           <string name="Source"><![CDATA[-- Offline pose extraction and interpolation for a preview rig. No UI or HTTP dependencies.
@@ -18479,7 +18676,7 @@ return table.freeze(StudioTimelinePoseSampler)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="98">
+      <Item class="ModuleScript" referent="99">
         <Properties>
           <string name="Name">StudioTimelinePreview</string>
           <string name="Source"><![CDATA[-- Owns the isolated ViewportFrame rig, camera interaction and animation-asset retrieval.
@@ -18783,7 +18980,7 @@ return table.freeze(StudioTimelinePreview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="99">
+      <Item class="ModuleScript" referent="100">
         <Properties>
           <string name="Name">StudioTimelineTransport</string>
           <string name="Source"><![CDATA[-- HTTP boundary for the Timeline editor. No UI, animation or Studio model access.
@@ -18841,7 +19038,7 @@ return table.freeze(StudioTimelineTransport)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="100">
+      <Item class="ModuleScript" referent="101">
         <Properties>
           <string name="Name">StudioTimelineWidget</string>
           <string name="Source"><![CDATA[-- Timeline editor view. Builds the dock widget and exposes only its controls.

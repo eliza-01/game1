@@ -68,7 +68,7 @@ def published_clip(manifest, clip_id):
     return {'clipId': clip_id, 'assetId': asset_id, 'sha256': published}
 
 
-def catalog_profiles(root=ROOT, *, allow_incomplete=False, exclusions=None):
+def catalog_profiles(root=ROOT, *, allow_incomplete=False, exclusions=None, include_player_idle=False):
     """Enumerate actual registered attack bindings and direct Run/Walk partners.
 
     Missing locomotion is a coverage blocker, not permission to invent a clip.
@@ -95,7 +95,7 @@ def catalog_profiles(root=ROOT, *, allow_incomplete=False, exclusions=None):
         mask = plan['masks'][candidate['maskId']]
         owner = 'characterId' if char else 'monster_slug'
         clip_field = 'clipId' if char else 'clip_id'
-        for slot in ('run', 'walk'):
+        for slot in (('run', 'walk', 'combat_idle') if char and include_player_idle else ('run', 'walk')):
             rows = [b for b in manifest['bindings'] if b[owner] == identity and b['slot'] == slot]
             shared_block = False
             if char:

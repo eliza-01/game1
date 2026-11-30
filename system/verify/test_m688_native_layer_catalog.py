@@ -49,6 +49,9 @@ def payload_for(job, lease, asset_id=None):
         if player:
             row.update(pairs=105, curvePass=True, curveDegrees=.03, curveHz=60, curveSamples=4,
                        lowerDuration=.05, attackDuration=.05, speedTests=[{'pass': True}, {'pass': True}],
+                       fadeReference='native-nlerp-bridge-lerp-v1', fadePairs=315, fadeSourceId=(p.get('weaponMovement') or p['run'])['assetId'], fadeDuration=.05,
+                       fadeLocalDegrees=.03, fadeWorldDegrees=.03, fadeLocalStuds=0, fadeWorldStuds=0,
+                       baseCurveDegrees=.03, baseCurveSamples=4, baseCurveHz=60,
                        **{k+'Degrees': .03 for k in ('lower','local','world')},
                        **{k+'Studs': 0 for k in ('lower','local','world')})
         else:
@@ -58,7 +61,8 @@ def payload_for(job, lease, asset_id=None):
                                       lowerBones=len(mask), independentRoots=len(roots), **{'pass': True})
         reports.append(row)
     if player:
-        curve = dict(version=2, curves={p['bindingId']:copy.deepcopy(curve) for p in job['profiles']})
+        curve = dict(version=3, curves={p['bindingId']:copy.deepcopy(curve) for p in job['profiles']},
+                     baseCurves={p['bindingId']:copy.deepcopy(curve) for p in job['profiles']})
     return dict(jobId=job['jobId'], lease=lease, meta=meta, curve=curve, reports=reports,
                 semantic=json.dumps(['Action3', False, [[0,'Keyframe',[]],[.05,'Keyframe',[]]]]),
                 rbxm=base64.b64encode(RAW).decode(), assetId=asset_id)
@@ -91,8 +95,8 @@ class NativeLayerCatalogTest(unittest.TestCase):
         return self.service.verify(payload_for(job, lease, asset_id), CONFIG)
 
     def test_catalog_is_source_scoped_and_current(self):
-        self.assertEqual((len(JOBS), len(EXCLUDED), sum(len(j['profiles']) for j in JOBS)), (12, 0, 34))
-        self.assertEqual(sum(j['role']=='player_lower' for j in JOBS), 4)
+        self.assertEqual((len(JOBS), len(EXCLUDED), sum(len(j['profiles']) for j in JOBS)), (14, 0, 46))
+        self.assertEqual(sum(j['role']=='player_lower' for j in JOBS), 6)
         self.assertEqual(sum(j['role']=='actor_lower' for j in JOBS), 8)
         self.assertEqual(len({j['name'] for j in JOBS}), len(JOBS))
         for j in JOBS:

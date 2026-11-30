@@ -19,7 +19,7 @@ import uuid
 
 from opencloud_assets import create_animation_asset, wait_for_operation, list_asset_versions
 from animation_reimport_check import _version_id, _creator_matches
-from services.native_layer_runtime import actor_runtime_rows, write_actor_runtime
+from services.native_layer_runtime import actor_runtime_rows, write_actor_runtime, player_runtime_rows, write_player_runtime
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'system/tools'))
@@ -27,7 +27,7 @@ from native_layer_trial import catalog_profiles, read_manifest, published_clip, 
 from native_layer_batch import digest, is_current_publication
 
 POLICY_VERSION = 'native-layer-authoring-v1'
-PLAYER_POLICY = 'common-lower-v1'
+PLAYER_POLICY = 'common-lower-v2-native-fade'
 # Explicit canonical authoring source for the current human rig families.
 # Do not choose a random weapon or replace a missing common source silently.
 COMMON_MOVEMENT = {'human_male': '1hs', 'human_female': '1hs'}
@@ -74,7 +74,7 @@ def _expected_report_key(row):
 def plan_jobs(root=ROOT):
     """Source-scoped work, not attack x movement asset multiplication."""
     exclusions = []
-    profiles = catalog_profiles(root, allow_incomplete=True, exclusions=exclusions)
+    profiles = catalog_profiles(root, allow_incomplete=True, exclusions=exclusions, include_player_idle=True)
     rigs = {kind: {row['id' if kind == 'character' else 'slug']: row for row in
                    read_manifest(root, doc)['archetypes' if kind == 'character' else 'items']}
             for kind, doc in (('character', 'character-archetypes'), ('monster', 'monsters'), ('npc', 'npcs'))}
@@ -93,7 +93,7 @@ def plan_jobs(root=ROOT):
     manifest = read_manifest(root, 'character-animations')
     clips = {c['id']: c for c in manifest['clips']}
     for identity, rig in rigs['character'].items():
-        for slot in ('run', 'walk'):
+        for slot in ('run', 'walk', 'combat_idle'):
             rows = [b for b in manifest['bindings'] if b['characterId'] == identity and b['slot'] == slot]
             selected = [b for b in rows if b.get('scope') == 'base'] or [b for b in rows if b.get('scope') == 'weapon' and b.get('weaponSet') == COMMON_MOVEMENT.get(identity)]
             if len(selected) != 1 or not is_current_publication(manifest, selected[0]['clipId']):
@@ -149,7 +149,7 @@ def plan_jobs(root=ROOT):
     jobs = []
     for group in groups.values():
         group['profiles'].sort(key=_profile_key)
-        group['policy'] = digest([policy, PLAYER_POLICY, hashlib.sha256((root / 'system/studio-plugin/modules/StudioCommonLowerTrial.luau').read_bytes().replace(b'\r\n', b'\n')).hexdigest()]) if group['role'] == 'player_lower' else policy
+        group['policy'] = digest([policy, PLAYER_POLICY] + [hashlib.sha256((root / p).read_bytes().replace(b'\r\n', b'\n')).hexdigest() for p in ('system/studio-plugin/modules/StudioCommonLowerTrial.luau', 'src/shared/animation/PlayerBridgePose.luau')]) if group['role'] == 'player_lower' else policy
         group['jobId'] = digest(group)
         parts = group['source']['clipId'].split('__')
         # Guard_02 may consume a Guard_01 source, but its distinct topology
@@ -194,6 +194,11 @@ def validate_reports(job, reports, published_id=None):
                 raise ValueError('common lower phase or bridge curve gate failed')
             _metrics(report, {**{k+'Degrees': .5 for k in ('lower','upper','local','world')},
                               **{k+'Studs': .005 for k in ('lower','upper','local','world')}, 'curveDegrees': .1})
+            if report.get('fadeReference') != 'native-nlerp-bridge-lerp-v1':
+                raise ValueError('native fade reference differs')
+            if report.get('fadePairs') != 315 or str(report.get('fadeSourceId')) != (expected[key].get('weaponMovement') or expected[key]['run'])['assetId']:
+                raise ValueError('weighted fade coverage differs')
+            _metrics(report, {'fadeLocalDegrees': .5, 'fadeWorldDegrees': .5, 'fadeLocalStuds': .005, 'fadeWorldStuds': .005, 'baseCurveDegrees': .1})
             speed = report.get('speedTests', [])
             if len(speed) != 2 or any(r.get('pass') is not True for r in speed):
                 raise ValueError('independent speed gate failed')
@@ -227,7 +232,9 @@ def validate_artifact(job, meta, curve, reports):
         if meta['mask'] != sorted(set(profile['parents']) - set(profile['upper'])) or meta['roots'] != [profile['bridge']]:
             raise ValueError('player lower topology differs')
         curves = curve.get('curves')
-        if curve.get('version') != 2 or not isinstance(curves, dict) or set(curves) != {p['bindingId'] for p in job['profiles']}:
+        base_curves = curve.get('baseCurves')
+        bindings = {p['bindingId'] for p in job['profiles']}
+        if curve.get('version') != 3 or not isinstance(curves, dict) or set(curves) != bindings or not isinstance(base_curves, dict) or set(base_curves) != bindings:
             raise ValueError('incomplete per-attack bridge curves')
         if not _bounded_number(meta.get('duration'), .000001, 20):
             raise ValueError('invalid lower duration')
@@ -240,6 +247,12 @@ def validate_artifact(job, meta, curve, reports):
             if not _bounded_number(report.get('attackDuration'), .000001, 20) or not _bounded_number(c.get('duration'), .000001, 20) or abs(report['attackDuration'] - c['duration']) > .001:
                 raise ValueError('attack curve duration differs')
             validate_curve(c, meta['roots'])
+            base = base_curves[report['bindingId']]
+            if report.get('baseCurveHz') != base.get('hz') or report.get('baseCurveSamples') != base.get('intervals', -1)+1:
+                raise ValueError('base bridge curve report differs')
+            if not _bounded_number(report.get('fadeDuration'), .000001, 20) or not _bounded_number(base.get('duration'), .000001, 20) or abs(report['fadeDuration'] - base['duration']) > .001:
+                raise ValueError('fade source duration differs')
+            validate_curve(base, meta['roots'])
         return
     n = curve.get('intervals')
     if (meta.get('intervals'), meta.get('duration'), meta.get('curveHz'), meta['roots']) != (n, curve.get('duration'), curve.get('hz'), curve.get('roots')):
@@ -302,7 +315,7 @@ class NativeLayerCatalog:
         files = [self.root / 'assets/manifests' / (n + '.json') for n in
                  ('character-archetypes', 'character-animations', 'monsters', 'monster-animations', 'npcs', 'npc-animations', 'npc-equipment')]
         files += list((self.root / 'system/tools/native_animation_layers').glob('*.*'))
-        files += [self.root / 'system/studio-plugin/modules/StudioCommonLowerTrial.luau']
+        files += [self.root / p for p in ('system/studio-plugin/modules/StudioCommonLowerTrial.luau', 'src/shared/animation/PlayerBridgePose.luau')]
         files += [self.root / 'src/client/actor' / n for n in ('ActorSkeletonMap.luau', 'ActorLowerBodyPose.luau')]
         stamps = tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in sorted(files) if p.exists())
         if fresh or self._plan is None or stamps != self._plan_signature:
@@ -331,23 +344,25 @@ class NativeLayerCatalog:
         if self.lease and self.lease['expires'] < time.monotonic():
             self.lease = None
 
-    def export_actor_runtime(self, config):
+    def export_runtime(self, config):
         with self.lock:
             creator = _creator(config)
             jobs, _ = self._plans()
             stamp = (tuple(j['jobId'] for j in jobs), tuple(sorted(creator.items())),
                      self.registry.stat().st_mtime_ns if self.registry.exists() else None)
-            target = self.root / 'src/shared/animation/NativeActorLowerRegistry.luau'
-            if self._runtime_stamp == stamp and target.exists():
+            targets = [self.root / 'src/shared/animation' / (name + '.luau') for name in ('NativeActorLowerRegistry', 'NativePlayerLowerRegistry')]
+            if self._runtime_stamp == stamp and all(target.exists() for target in targets):
                 return
-            rows = actor_runtime_rows(jobs, self._registry()['entries'], creator, self._entry_key)
+            entries = self._registry()['entries']
+            rows = actor_runtime_rows(jobs, entries, creator, self._entry_key)
             write_actor_runtime(self.root, rows)
+            write_player_runtime(self.root, player_runtime_rows(jobs, entries, creator, self._entry_key))
             self._runtime_stamp = stamp
 
     def status(self, config):
         with self.lock:
             self._expire()
-            self.export_actor_runtime(config)
+            self.export_runtime(config)
             jobs, excluded = self._plans()
             creator = _creator(config)
             entries = self._registry()['entries']
@@ -390,7 +405,7 @@ class NativeLayerCatalog:
         with self.lock:
             self.worker_seen = time.monotonic()
             self._expire()
-            self.export_actor_runtime(config)
+            self.export_runtime(config)
             if not self._settings()['enabled'] or not config.get('configured') or self.lease:
                 return {'job': None}
             creator = _creator(config)
@@ -543,5 +558,5 @@ class NativeLayerCatalog:
                 status='PUBLISHED_PARITY_PASS', migrationApproved=False)
             _write(self.registry, registry)
             self.lease = None
-            self.export_actor_runtime(config)
+            self.export_runtime(config)
             return {'status': 'PUBLISHED_PARITY_PASS', 'assetId': asset_id, 'migrationApproved': False}

@@ -87,7 +87,7 @@ class NativeAnimationLayerTrial(unittest.TestCase):
         self.assertIn('migrationApproved = false', (ROOT / 'system/studio-plugin/modules/StudioCommonLowerTrial.luau').read_text())
         self.assertNotIn('FireServer(', trial + adapter)
         self.assertNotIn('NativeLayerProfiles', (ROOT / 'system/studio-plugin/plugin.project.json').read_text())
-        self.assertIn('pcall(request, "claim", {})', adapter)
+        self.assertIn('pcall(request, "claim", {workerProtocol = WORKER_PROTOCOL})', adapter)
 
     def test_native_trial_uses_verified_live_root_and_independent_bridge_curve(self):
         trial = (ROOT / 'system/tools/native_animation_layers/StudioTrial.luau').read_text()

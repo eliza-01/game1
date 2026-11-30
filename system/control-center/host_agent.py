@@ -202,11 +202,12 @@ def publication_credentials(description: str = ""):
 
 native_layers = NativeLayerCatalog(ROOT)
 try:
-    native_layers.export_actor_runtime(publication_config())
+    native_layers.export_runtime(publication_config())
 except Exception as exc:
     # Never leave a previously generated active registry after failed startup validation.
-    from services.native_layer_runtime import write_actor_runtime
+    from services.native_layer_runtime import write_actor_runtime, write_player_runtime
     write_actor_runtime(ROOT, {})
+    write_player_runtime(ROOT, {"layers": {}, "curves": {}})
     print(f"[native layers] Runtime export disabled: {exc}")
 
 # Application composition root for read-only HTTP adapters. Built once, not per request.

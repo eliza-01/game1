@@ -16,8 +16,8 @@ class NativeActorStartupTest(unittest.TestCase):
     def test_shared_preload_and_fallback_contract(self):
         preload = (ROOT/'src/client/character/animation/WorldAnimationPreloader.luau').read_text()
         self.assertIn('NativeActorLowerRegistry', preload)
-        self.assertIn('for _, row in pairs(NativeLower)', preload)
-        self.assertIn('and not ids[id]', preload)
+        self.assertIn('for nativeKey, row in pairs(NativeLower)', preload)
+        self.assertIn('nativeKey:sub(1, #prefix) == prefix', preload)
         for path in ('actor/NpcAttackLocomotionController.luau', 'monster/MonsterAttackLocomotionController.luau'):
             code = (ROOT/'src/client'/path).read_text()
             self.assertIn(':FailureReason()', code)

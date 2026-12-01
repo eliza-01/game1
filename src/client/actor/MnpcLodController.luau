@@ -11,6 +11,7 @@ local AttackConfig = require(Shared:WaitForChild("combat"):WaitForChild("AttackC
 local Mask = require(script.Parent:WaitForChild("MnpcLodMask"))
 local Cache = require(script.Parent:WaitForChild("MnpcLodPrototypeCache"))
 local DebugIdentity = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugIdentity"))
+local WorldAnimations = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("animation"):WaitForChild("WorldAnimationPreloader"))
 local Controller = {}
 Controller.__index = Controller
 local INTERVAL = 0.25
@@ -138,6 +139,7 @@ function Controller:_observe(player, root)
     self.pending = {}
     self.cursor = 1
     local wantedKeys = {}
+    local warmDistances = {}
     for model, record in pairs(self.records) do
         local actorRoot = rootOf(model, "HumanoidRootPart")
         local collider = rootOf(model, "RootCollider")
@@ -170,6 +172,10 @@ function Controller:_observe(player, root)
             if desired == "FULL" and profile.enabled and model:GetAttribute("Game1GameplayTestOwner") == nil
                 and model:GetAttribute("LifeState") == "Alive" and model:GetAttribute("MonsterSpawning") ~= true
                 and not fullReady(model) then actual = "LOD1"; record.reason = "waiting for FULL" end
+            -- Demand can precede rig readiness; no warm for LOD-only actors.
+            if desired == "FULL" and (profile.enabled or distance <= profile.full + profile.hysteresis or pin) then
+                warmDistances[key] = math.min(warmDistances[key] or math.huge, distance)
+            end
             record.target = actual
             record.lifeState = model:GetAttribute("LifeState")
             local asset = entry and entry.asset
@@ -182,6 +188,7 @@ function Controller:_observe(player, root)
             end
         end
     end
+    WorldAnimations.Update(warmDistances)
     self.cache:YieldOutside(wantedKeys)
     table.sort(self.pending, function(a, b) return a.distance < b.distance end)
 end
@@ -189,6 +196,7 @@ function Controller:Step(dt)
     local player = Players.LocalPlayer
     local root = player and SpatialRoot.Get(player)
     if not root then
+        if self.playerRoot then WorldAnimations.Update({}) end
         self.playerRoot = nil
         self.waitingForPlayerRoot = true
         return
@@ -262,6 +270,7 @@ function Controller:Destroy()
     self.destroyed = true
     self.added:Disconnect(); self.removed:Disconnect()
     for kind in pairs(self.folders) do self:_unwatch(kind) end
+    WorldAnimations.Update({})
     self.cache:Destroy(); self.folder:Destroy()
 end
 return Controller

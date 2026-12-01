@@ -77,7 +77,8 @@ local cache={Get=function(_,key,asset) if asset then return prototype end end,Yi
 local mask={new=function(model) model.hidden=true;return {Destroy=function() model.hidden=false end} end}
 local folder={WaitForChild=function(_,key) if key=='world' or key=='combat' or key=='character' or key=='Game1Shared' then return folder end return key end}
 -- Lua local scope does not extend into its own initializer.
-folder.WaitForChild=function(_,key) if key=='world' or key=='combat' or key=='character' or key=='Game1Shared' then return folder end return key end
+folder.WaitForChild=function(_,key) if key=='world' or key=='combat' or key=='character' or key=='Game1Shared' or key=='dev' or key=='animation' then return folder end return key end
+folder.Parent=folder
 script={Parent=folder}
 game={GetService=function(_,k) if k=='Players' then return {LocalPlayer=player} elseif k=='Workspace' then return ws else return folder end end}
 -- Run the actual shared resolver, removing only Luau syntax for the Lua CLI.
@@ -87,7 +88,10 @@ rootSource=rootSource:gsub('player: Player','player'):gsub('%): boolean',')'):gs
 rootSource=rootSource:gsub('return if root and root:IsA%("BasePart"%) then root else nil','if root and root:IsA("BasePart") then return root end; return nil')
 local SpatialRoot=assert(load(rootSource))()
 local original=require
-require=function(key) return ({CharacterSpatialRoot=SpatialRoot,MnpcLodRegistry=registry,MnpcLodPolicy=Policy,AttackConfig={MaxAimDistance=420,Range=7},MnpcLodMask=mask,MnpcLodPrototypeCache={new=function() return cache end}})[key] or original(key) end
+local lastWarm={}
+local warm={Update=function(distances) lastWarm=distances end}
+local identity={Resolve=function(model) return model.Name,model,model.Name end,Mark=function() end}
+require=function(key) return ({CharacterSpatialRoot=SpatialRoot,MnpcLodRegistry=registry,MnpcLodPolicy=Policy,AttackConfig={MaxAimDistance=420,Range=7},MnpcLodMask=mask,AppearanceDebugIdentity=identity,WorldAnimationPreloader=warm,MnpcLodPrototypeCache={new=function() return cache end}})[key] or original(key) end
 math.clamp=function(v,lo,hi) return math.min(hi,math.max(lo,v)) end
 local Controller=dofile(rootPath..'/src/client/actor/MnpcLodController.luau')
 local ctl=Controller.new()
@@ -96,6 +100,7 @@ ctl:Step(.25);assert(ctl:Describe().counts.UNTRACKED==2 and ctl:Describe().waiti
 player.Character=custom;ctl:Step(.25)
 assert(m.hidden and n.hidden and ctl.records[m].part.Name=='MNPC_LOD1_RED_DUMMY' and ctl.records[n].part.Name=='MNPC_LOD1_RED_DUMMY')
 assert(ctl:Describe().playerRoot=='RootCollider')
+assert(next(lastWarm)==nil, "LOD1 must not request animation warm")
 local savedCollider=custom.children.RootCollider
 custom.children.RootCollider=nil
 ctl:Step(.25);assert(ctl:Describe().playerRoot=='NavigationRoot' and ctl:Describe().counts.LOD1==2)
@@ -108,23 +113,27 @@ local audit=ctl:Describe();assert(audit.serverCounts.shell==1 and audit.rows[1].
 m.attrs.Game1MnpcDemandStage=nil;m.attrs.Game1MnpcResourceAudit=nil;m.children.ImportedRig=instance('Model','ImportedRig');m.children.ImportedRig.children.mesh=instance('MeshPart','mesh')
 assert(not ctl.records[m].part.CanCollide and not ctl.records[m].part.CanQuery and not ctl.records[m].part.CanTouch)
 player.Character.attrs.AttackRadius=200;ctl:Step(.25);assert(ctl:Describe().counts.FULL==2 and ctl:Describe().rows[1].reason=='attack reach')
+assert(lastWarm['monster:same']==130 and lastWarm['npc:same']==140)
 player.Character.attrs.AttackRadius=nil;m.attrs.Game1GameplayTestOwner=42;ctl:Step(.25);assert(ctl:Describe().rows[1].reason=='gameplay test' and not m.hidden)
+assert(lastWarm['monster:same']==130 and lastWarm['npc:same']==nil)
 m.attrs.Game1GameplayTestOwner=nil;player.UserId=0;m.attrs.MonsterTargetUserId=0;ctl:Step(.25);assert(m.hidden and ctl:Describe().rows[1].reason=='distance');player.UserId=42
 prototype=instance('MeshPart','proto');ctl:Step(.25);assert(ctl.records[n].part.Name=='MNPC_LOD1')
 player.Character.children.RootCollider.Position=vec(130);ctl:Step(.25)
 assert(not m.hidden and not n.hidden and not ctl.records[m].part and m.attrs.Game1MnpcLocalLod=='FULL')
 player.Character.children.RootCollider.Position=vec(500);ctl:Step(.25)
 assert(m.hidden and n.hidden and not ctl.records[m].part and m.attrs.Game1MnpcLocalLod=='UNLOADED')
+assert(next(lastWarm)==nil)
 player.Character.children.RootCollider.Position=vec(130);m.attrs.Game1MnpcRigReady=false;ctl:Step(.25)
 assert(m.hidden and ctl.records[m].part.Name=='MNPC_LOD1_RED_DUMMY')
+assert(lastWarm['monster:same']==0, 'pending FULL rig can prewarm')
 m.attrs.Game1MnpcRigReady=true;m.attrs.Game1MnpcDemandStage="preparing";ctl:Step(.25);assert(m.hidden and ctl.records[m].part)
 m.attrs.Game1MnpcDemandStage="full";ctl:Step(.25);assert(not m.hidden and not ctl.records[m].part)
 player.Character.children.RootCollider.Position=vec(0);ctl:Step(.25);monsters.ChildRemoved:Fire(m)
 assert(not ctl.records[m] and not m.hidden and not m.attrs.Game1MnpcLocalLod)
 -- Replacement with a standard Humanoid, and temporarily absent player root.
-player.Character=nil;ctl:Step(.25);assert(ctl:Describe().waitingForPlayerRoot and ctl:Describe().rows[1].reason=='waiting for player root')
+player.Character=nil;ctl:Step(.25);assert(next(lastWarm)==nil);assert(ctl:Describe().waitingForPlayerRoot and ctl:Describe().rows[1].reason=='waiting for player root')
 player.Character=actor('Monster','standard',0)
 local humanoid=instance('Humanoid','Humanoid');humanoid.Health=100;player.Character.children.Humanoid=humanoid
 ctl:Step(.25);assert(ctl:Describe().playerRoot=='HumanoidRootPart' and ctl:Describe().counts.LOD1==1)
-ctl:Destroy();assert(not n.hidden and not n.attrs.Game1MnpcLocalLod)
+ctl:Destroy();assert(next(lastWarm)==nil);assert(not n.hidden and not n.attrs.Game1MnpcLocalLod)
 print('M638 policy, visibility ownership, mixed dynamic actor dummy/real/FULL/unload and cleanup oracle passed')

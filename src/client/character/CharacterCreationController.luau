@@ -19,7 +19,6 @@ local Mounts = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1S
     :WaitForChild("rig"):WaitForChild("RigidEquipmentMount"))
 local AnimationRoot = script.Parent:WaitForChild("animation")
 local AnimationController = require(AnimationRoot:WaitForChild("CharacterAnimationController"))
-local WorldAnimations = require(AnimationRoot:WaitForChild("WorldAnimationPreloader"))
 local MeshPreloader = require(script.Parent.Parent:WaitForChild("AssetMeshPreloader"))
 local Preview = require(script.Parent:WaitForChild("CharacterCreationPreviewController"))
 local Request = require(script.Parent:WaitForChild("CharacterCreationRequest"))
@@ -798,15 +797,12 @@ function Controller.Start()
                                 Panel.SetSubmitting(controls, true, Language.Translate("creation.entering_world"), worldProgress)
                                 local deadline = os.clock() + 12
                                 local playerReady = AnimationController.WaitForPrewarm(model, current, deadline)
-                                local worldReady = WorldAnimations.Wait(current, deadline, function(progress)
-                                    if not current() then return end
-                                    worldProgress = 0.80 + progress * 0.20
-                                    Panel.SetSubmitting(controls, true, Language.Translate("creation.entering_world"), worldProgress)
-                                end)
                                 if current() and CameraController.ClearCreationView() then
-                                    if not playerReady or not worldReady then
-                                        warn("[game1][character-creation] animation preload incomplete; continue with on-demand playback")
+                                    if not playerReady then
+                                        warn("[game1][character-creation] player animation preload incomplete; continue with on-demand playback")
                                     end
+                                    worldProgress = 1
+                                    Panel.SetSubmitting(controls, true, Language.Translate("creation.entering_world"), worldProgress)
                                     break
                                 end
                             end

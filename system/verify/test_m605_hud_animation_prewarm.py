@@ -9,7 +9,8 @@ class M605(unittest.TestCase):
     def test_world_entry_reuses_existing_cache_and_waits_before_curtain(self):
         ui=read('src/client/character/CharacterCreationController.luau').split('local function sync()')[1]
         self.assertLess(ui.index('MeshPreloader.PreloadModel, model, current'),ui.index('AnimationController.WaitForPrewarm(model, current, deadline)'))
-        self.assertLess(ui.index('WorldAnimations.Wait(current, deadline'),ui.index('cover(false)'))
+        self.assertLess(ui.index('AnimationController.WaitForPrewarm(model, current, deadline)'),ui.index('cover(false)'))
+        self.assertNotIn('WorldAnimations.Wait',ui)
         self.assertIn('local deadline = os.clock() + 12',ui)
         self.assertIn('player.Character == model and leaving',ui)
         ctrl=read('src/client/character/animation/CharacterAnimationController.luau')
@@ -18,11 +19,12 @@ class M605(unittest.TestCase):
         self.assertIn('while current() and os.clock() < deadline',ctrl)
     def test_world_content_is_batched_and_session_cached(self):
         source=read('src/client/character/animation/WorldAnimationPreloader.luau')
-        for name in ('MonsterAnimationRegistry','NpcAnimationRegistry','profile.slots','ids[id] = true','local BATCH = 16','if started then return end','Instance.new("Animation")','ContentProvider:PreloadAsync(requests','Enum.AssetFetchStatus.Success','animation:Destroy()','not done and os.clock() < deadline'):
+        for name in ('MonsterAnimationRegistry','NpcAnimationRegistry','profile.slots','local BATCH = 4','Instance.new("Animation")','ContentProvider:PreloadAsync(requests','Enum.AssetFetchStatus.Success','animation:Destroy()','loaded[id] = true','function Preloader.Update'):
             self.assertIn(name,source)
         self.assertNotIn('LoadAnimation(',source)
         self.assertNotIn('Instance.new("Animator")',source)
-        self.assertIn('WorldAnimationPreloader")).Start()',read('src/client/init.client.luau'))
+        self.assertNotIn('WorldAnimationPreloader',read('src/client/init.client.luau'))
+        self.assertIn('WorldAnimations.Update(warmDistances)',read('src/client/actor/MnpcLodController.luau'))
     def test_death_has_exclusive_pose_owner(self):
         source=read('src/server/monster/MonsterDeathLifecycle.luau').split('local function beginDeath')[1]
         self.assertLess(source.index('DeathAnimationPolicy.Start(track,'),source.index('stopWanderMovement(entry)'))

@@ -10,6 +10,7 @@ local CombatShared = Shared:WaitForChild("combat")
 local CharacterConfig = require(CharacterShared:WaitForChild("CharacterConfig"))
 local AttackConfig = require(CombatShared:WaitForChild("AttackConfig"))
 local PresentationPhase = require(CombatShared:WaitForChild("AttackPresentationPhase"))
+local VisualAimPolicy = require(CombatShared:WaitForChild("VisualAimReplicationPolicy"))
 local CharacterAttackHitEnd = require(CombatShared:WaitForChild("CharacterAttackHitEnd"))
 local BowProjectileConfig = require(CombatShared:WaitForChild("BowProjectileConfig"))
 local UiInputGuard = require(script.Parent.Parent:WaitForChild("UiInputGuard"))
@@ -132,8 +133,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
     bowAimRemote = remotes:WaitForChild("BowAimUpdate") :: RemoteEvent
 
     local visualAimRemote = remotes:WaitForChild(PresentationPhase.AimRemoteName) :: UnreliableRemoteEvent
-    local nextVisualAimAt = 0
-    local lastVisualSequence = 0
+    local visualAimState = {sequence = 0, sentAt = 0}
     RunService.RenderStepped:Connect(function(_deltaTime)
         -- Stop repeat intent, never cancel the in-flight attack or camera lock.
         if repeatInput.IsAutomatic() and os.clock() >= nextRangeCheckAt then
@@ -176,10 +176,10 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
             or direction.Magnitude <= 1e-6 then return end
         local target = origin + direction.Unit * AttackConfig.MaxAimDistance
         aimPoseController.UpdateTarget(target, direction)
-        if sequence ~= lastVisualSequence or now >= nextVisualAimAt then
-            lastVisualSequence = sequence
-            nextVisualAimAt = now + AttackConfig.VisualAimSendInterval
-            visualAimRemote:FireServer(sequence, origin, direction)
+        local unit = direction.Unit
+        if VisualAimPolicy.ShouldSend(visualAimState, sequence, now, AttackConfig.VisualAimSendInterval, origin, unit) then
+            VisualAimPolicy.Record(visualAimState, sequence, now, origin, unit)
+            visualAimRemote:FireServer(sequence, origin, unit)
         end
         local root = playerCharacter:FindFirstChild("RootCollider")
         if root and root:IsA("BasePart") then

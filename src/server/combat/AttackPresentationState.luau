@@ -4,6 +4,7 @@ local HttpService = game:GetService("HttpService")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Phase = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("combat"):WaitForChild("AttackPresentationPhase"))
+local VisualAimPolicy = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("combat"):WaitForChild("VisualAimReplicationPolicy"))
 local State = {}
 State.Attribute = Phase.Attribute
 State.AimAttribute = Phase.AimAttribute
@@ -12,6 +13,8 @@ State.AimRemoteName = Phase.AimRemoteName
 function State.SetAim(character: Model, origin: Vector3, direction: Vector3)
     -- One atomic cosmetic ray, never used by damage or hit geometry.
     if not (math.abs(direction.Magnitude - 1) < 0.001) then return end
+    local previous = character:GetAttribute(State.AimAttribute)
+    if typeof(previous) == "CFrame" and not VisualAimPolicy.Changed(previous.Position, previous.LookVector, origin, direction) then return end
     local up = if math.abs(direction.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis
     character:SetAttribute(State.AimAttribute, CFrame.lookAt(origin, origin + direction, up))
 end

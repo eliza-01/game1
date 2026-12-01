@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0039.md",
-  "specSha256": "b0eb6410ef96b88327091a0a8c0a708bfdf158b05a73ad8e96e7d380edec705c",
+  "specSha256": "2e9d7bed948d6b56cdbb1a99d5014bcc28678ec204151a458221a98c0d0551e4",
   "dependsOn": [
     "KBN-0035",
     "KBN-0038"
   ],
-  "revision": 9,
-  "updatedAt": "2026-11-29T05:00:00+00:00",
+  "revision": 10,
+  "updatedAt": "2026-12-01T01:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0039-T01",
@@ -33,7 +33,7 @@
     },
     {
       "id": "KBN-0039-T04",
-      "title": "Priority Animation Prewarm — после M654 Published проверки",
+      "title": "M721 · Priority Animation Prewarm: FULL demand, CODE_COMPLETE; native acceptance open",
       "done": false
     },
     {
@@ -75,7 +75,7 @@
       "id": "KBN-0039-A04",
       "title": "Есть воспроизводимое сравнение cold/warm loading и памяти; отказ загрузки не зависает и корректно диагностируется",
       "status": "NOT_RUN",
-      "evidence": "M648: bounded background requests and timeout/cancellation in Lua doubles; native cold/warm time and RAM NOT_RUN."
+      "evidence": "M648: bounded background requests and timeout/cancellation in Lua doubles; native cold/warm time and RAM NOT_RUN. M721: actual demand worker and aim policy exercised in Lua doubles; native first battle/cold/warm RAM and network timing NOT_RUN."
     },
     {
       "id": "KBN-0039-A05",

@@ -625,6 +625,7 @@ local function createFirefly()
         effect:SetAttribute("Enabled", true)
         effect:SetAttribute("Color", Color3.fromRGB(255, 224, 145))
         effect:SetAttribute("Radius", 0.22)
+        effect:SetAttribute("LightEnabled", false)
         effect:SetAttribute("Brightness", 1.65)
         effect:SetAttribute("Range", 33.5)
         effect:SetAttribute("Shadows", false)
@@ -695,10 +696,6 @@ local function getPreviewPart(): BasePart?
     part.CanQuery = false
     part.CastShadow = false
     part.Locked = true
-    local light = Instance.new("PointLight")
-    light.Name = "PreviewPointLight"
-    light.Archivable = false
-    light.Parent = part
     part.Parent = camera
     previewPart = part
     return part
@@ -754,11 +751,19 @@ local function updatePreview(dt: number)
     local color = orb:GetAttribute("Color")
     part.Color = if typeof(color) == "Color3" then color else Color3.fromRGB(255, 224, 145)
     local light = part:FindFirstChildOfClass("PointLight")
-    if light then
+    if orb:GetAttribute("LightEnabled") == true then
+        if not light then
+            light = Instance.new("PointLight")
+            light.Name = "PreviewPointLight"
+            light.Archivable = false
+        end
         light.Color = part.Color
         light.Brightness = math.clamp(tonumber(orb:GetAttribute("Brightness")) or 1.65, 0, 8)
         light.Range = math.clamp(tonumber(orb:GetAttribute("Range")) or 33.5, 0, 60)
         light.Shadows = orb:GetAttribute("Shadows") == true
+        if light.Parent ~= part then light.Parent = part end
+    elseif light then
+        light:Destroy()
     end
     setPreviewHint("LIVE · Edit preview, not saved with the place")
 end
@@ -903,6 +908,7 @@ local function capturePreset(name)
     } or nil, orb = currentOrb and {
         enabled = currentOrb:GetAttribute("Enabled") == true,
         radius = currentOrb:GetAttribute("Radius"),
+        lightEnabled = currentOrb:GetAttribute("LightEnabled") == true,
         brightness = currentOrb:GetAttribute("Brightness"),
         range = currentOrb:GetAttribute("Range"),
         lift = currentOrb:GetAttribute("Lift"),
@@ -958,6 +964,8 @@ local function applyPreset(data)
         if not currentOrb then return end
         local o = data.orb
         currentOrb:SetAttribute("Enabled", o.enabled == true)
+        -- Presets predating M722 are visual-only unless explicitly opted in.
+        currentOrb:SetAttribute("LightEnabled", o.lightEnabled == true)
         for attribute, key in pairs({Radius="radius", Brightness="brightness", Range="range",
             Lift="lift", BobAmplitude="bobAmplitude", BobFrequency="bobFrequency", Drift="drift",
             RoamRadius="roamRadius", RoamSpeed="roamSpeed"}) do
@@ -1472,6 +1480,9 @@ previewHint.Parent = scroll
 addToggle("Firefly enabled",
     function() return currentOrb and currentOrb:GetAttribute("Enabled") end,
     function(value) if currentOrb then currentOrb:SetAttribute("Enabled", value) end end)
+addToggle("Firefly casts light",
+    function() if currentOrb then return currentOrb:GetAttribute("LightEnabled") == true end end,
+    function(value) if currentOrb then currentOrb:SetAttribute("LightEnabled", value) end end)
 addToggle("Firefly shadows",
     function() return currentOrb and currentOrb:GetAttribute("Shadows") end,
     function(value) if currentOrb then currentOrb:SetAttribute("Shadows", value) end end)

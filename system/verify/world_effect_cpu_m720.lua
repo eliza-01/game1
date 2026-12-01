@@ -143,12 +143,30 @@ legacy.Enabled=false; workspace.DescendantRemoving:Fire(legacy); legacy.Parent=n
 -- Orbs: source attributes and appearance writes are absent from movement.
 local orb=node('Attachment','Orb',bone); orb.WorldPosition=Vector3.zero; orb:SetAttribute('Enabled',true); tagged={orb}
 dofile(arg[2]).Start(); heartbeat:Fire(1/30)
-local folder=assert(workspace:FindFirstChild('Game1LocalBoneOrbs')); local part=assert(folder:FindFirstChild('BoneOrb')); local light=assert(part:FindFirstChildOfClass('PointLight'))
+local folder=assert(workspace:FindFirstChild('Game1LocalBoneOrbs')); local part=assert(folder:FindFirstChild('BoneOrb'))
+-- M722: missing legacy flag is OFF; appearance and movement still work.
+eq(part:FindFirstChildOfClass('PointLight'),nil)
+local posWithoutLight=part.writes.Position
+for i=1,10 do heartbeat:Fire(1/30) end
+eq(part.writes.Position,posWithoutLight+10)
+orb:SetAttribute('Brightness',2.5); eq(part:FindFirstChildOfClass('PointLight'),nil)
+orb:SetAttribute('LightEnabled',false); eq(part:FindFirstChildOfClass('PointLight'),nil)
+orb:SetAttribute('LightEnabled',true)
+local light=assert(part:FindFirstChildOfClass('PointLight')); eq(light.Brightness,2.5)
 local r=orb.attrReads; local w=light.writes.Brightness; local size=part.writes.Size; local pos=part.writes.Position
 for i=1,10 do heartbeat:Fire(1/30) end
 eq(orb.attrReads,r); eq(light.writes.Brightness,w); eq(part.writes.Size,size); eq(part.writes.Position,pos+10)
 orb:SetAttribute('Brightness',3); eq(light.Brightness,3); eq(light.writes.Brightness,w+1); eq(part.writes.Size,size)
+orb:SetAttribute('LightEnabled',false); eq(light.Parent,nil); eq(part:FindFirstChildOfClass('PointLight'),nil)
+eq(part.Parent,folder); orb:SetAttribute('Brightness',4); eq(part:FindFirstChildOfClass('PointLight'),nil)
+orb:SetAttribute('LightEnabled',true); local restored=assert(part:FindFirstChildOfClass('PointLight')); assert(restored~=light); eq(restored.Brightness,4)
+orb:SetAttribute('LightEnabled',nil); eq(restored.Parent,nil); eq(part:FindFirstChildOfClass('PointLight'),nil)
 orb:SetAttribute('Enabled',false); eq(part.Parent,nil); eq(count(orb.AttributeChanged.listeners),0)
 orb:SetAttribute('Enabled',true); heartbeat:Fire(1.3); eq(count(orb.AttributeChanged.listeners),1)
-orb.WorldPosition=vec(200,0,0); heartbeat:Fire(1.3); eq(count(orb.AttributeChanged.listeners),0)
+part=assert(folder:FindFirstChild('BoneOrb')); eq(part:FindFirstChildOfClass('PointLight'),nil)
+orb:SetAttribute('LightEnabled',true); assert(part:FindFirstChildOfClass('PointLight'))
+orb.WorldPosition=vec(200,0,0); heartbeat:Fire(1.3); eq(count(orb.AttributeChanged.listeners),0); eq(part.Parent,nil)
+orb.WorldPosition=Vector3.zero; heartbeat:Fire(1.3)
+part=assert(folder:FindFirstChild('BoneOrb')); assert(part:FindFirstChildOfClass('PointLight'))
+orb:SetAttribute('LightEnabled',false); eq(part:FindFirstChildOfClass('PointLight'),nil)
 print('M720 controller lifecycle/cache: PASS')

@@ -42,11 +42,8 @@ local function orbPart(): BasePart
     part.CanTouch = false
     part.CanQuery = false
     part.CastShadow = false
-    local light = Instance.new("PointLight")
-    light.Name = "OrbLight"
-    light.Parent = part
     part.Parent = folder
-    return part, light
+    return part
 end
 
 local function remove(attachment: Attachment)
@@ -74,6 +71,17 @@ local function configure(attachment, state)
     local authored = attachment:GetAttribute("Color")
     local color = if typeof(authored) == "Color3" then authored else Color3.fromRGB(255, 224, 145)
     if DebugAppearance.Get(part,"Color") ~= color then DebugAppearance.Set(part,"Color",color) end
+    -- Old placements without LightEnabled are intentionally visual-only.
+    -- An opt-out destroys the actual light, not just its illumination.
+    if attachment:GetAttribute("LightEnabled") ~= true then
+        if light then light:Destroy(); state.light = nil end
+        return
+    end
+    if not light then
+        light = Instance.new("PointLight")
+        light.Name = "OrbLight"
+        state.light = light
+    end
     color = DebugAppearance.Get(part,"Color")
     if light.Color ~= color then light.Color = color end
     local brightness = math.clamp(tonumber(attachment:GetAttribute("Brightness")) or 1.65, 0, 8)
@@ -82,11 +90,12 @@ local function configure(attachment, state)
     if light.Brightness ~= brightness then light.Brightness = brightness end
     if light.Range ~= range then light.Range = range end
     if light.Shadows ~= shadows then light.Shadows = shadows end
+    if light.Parent ~= part then light.Parent = part end
 end
 
 local function add(attachment, phase)
-    local part, light = orbPart()
-    local state = {part = part, light = light, phase = phase, wanderSeed = math.random(1, 100000)}
+    local part = orbPart()
+    local state = {part = part, phase = phase, wanderSeed = math.random(1, 100000)}
     active[attachment] = state
     configure(attachment, state)
     state.changed = attachment.AttributeChanged:Connect(function()

@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "5ae9ea1d03efac30db42296e5aee2fbf47d4ecb3649f2321b8333391753d5b01",
+  "specSha256": "5f97be81c33bf83c328be1f92b5d7dd2f390913062d54c7130fffa025d973e8d",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 87,
-  "updatedAt": "2026-12-01T00:46:46+00:00",
+  "revision": 88,
+  "updatedAt": "2026-12-01T01:55:48+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",
@@ -114,6 +114,11 @@
     {
       "id": "KBN-0037-T20",
       "title": "M720 · World FX CPU: проверить статичные/качающиеся факелы, VFX Low, костёр при LOD и Firefly; native timing NOT_RUN. Shadows отложены, MNPC LOD без скелетов/анимаций.",
+      "done": false
+    },
+    {
+      "id": "KBN-0037-T21",
+      "title": "M722: Firefly casts light defaults OFF; verify existing orb without PointLight, opt-in and OFF in Edit, LOD reentry in Play/DEV. Native NOT_RUN.",
       "done": false
     }
   ],

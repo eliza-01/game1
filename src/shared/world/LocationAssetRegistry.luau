@@ -857,9 +857,9 @@ return table.freeze({
 			textureAssetId = "",
 			textureUsesAlpha = nil,
 			atlasVariantId = 0,
-			bindingRevision = 3,
+			bindingRevision = 4,
 			destructible = false,
-			meshOptions = table.freeze({["crown"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#419920",["visualMaterial"]="Grass"}),["flower"]=table.freeze({["appearanceMode"]="material_atlas",["atlasVariantId"]=71,["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["texture_asset_id"]="82028913618222",["visualColor"]="#FFFFFF",["visualMaterial"]="Plastic"}),["trunk"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#875731",["visualMaterial"]="Slate"})}),
+			meshOptions = table.freeze({["crown"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#337518",["visualMaterial"]="Grass"}),["flower"]=table.freeze({["appearanceMode"]="material_atlas",["atlasVariantId"]=71,["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["texture_asset_id"]="82028913618222",["visualColor"]="#FFFFFF",["visualMaterial"]="Plastic"}),["trunk"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#875731",["visualMaterial"]="Slate"})}),
 		}),
 		["christmas_tree_01"] = table.freeze({
 			slug = "christmas_tree_01",

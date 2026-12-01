@@ -22,46 +22,11 @@ local function horizontal(vector: Vector3): Vector3
     return if flat.Magnitude > 0.001 then flat.Unit else Vector3.xAxis
 end
 
--- Shortest rotation aligning a direction with gravity. For an inverted
--- lantern choose a stable horizontal axis rather than a zero cross product.
-local function alignToGravity(vector: Vector3): CFrame
-    if vector.Magnitude < 0.015 then return CFrame.identity end
-    local direction = vector.Unit
-    local cosine = math.clamp(direction:Dot(DOWN), -1, 1)
-    if cosine >= 0.99999 then return CFrame.identity end
-    local axis = direction:Cross(DOWN)
-    if axis.Magnitude < 0.001 then axis = Vector3.xAxis end
-    return CFrame.fromAxisAngle(axis.Unit, math.acos(cosine))
-end
-
-local function rotateAround(point: Vector3, rotation: CFrame): CFrame
-    return CFrame.new(point) * rotation * CFrame.new(-point)
-end
-
-local function gravityPose(model: Model, anchor: Vector3, pivot: CFrame): CFrame
-    -- First make the rope vertical. Then align the approximate visual centre
-    -- of mass beneath the ORIGINAL rig pivot, without changing PivotOffset.
-    local rope = rotateAround(anchor, alignToGravity(pivot.Position - anchor))
-    local hanging = rope * pivot
-    local visual = model:FindFirstChild("LandscapeSwayTarget")
-    if visual and visual:IsA("BasePart") then
-        local centre = rope:PointToWorldSpace(visual.Position)
-        hanging = rotateAround(hanging.Position, alignToGravity(centre - hanging.Position)) * hanging
-    end
-    return hanging
-end
-
-local function positionLine(model: Model, anchor: Vector3, target: Vector3)
-    local line = model:FindFirstChild("LandscapeAttachmentLine")
-    if not line or not line:IsA("Part") or line:GetAttribute("Game1LandscapeAttachment") ~= true then return end
-    local delta = target - anchor
-    if delta.Magnitude <= 0.01 then return end
-    local direction = delta.Unit
-    local reference = if math.abs(direction:Dot(Vector3.yAxis)) > 0.94 then Vector3.xAxis else Vector3.yAxis
-    local back = direction:Cross(reference).Unit
-    line.Size = Vector3.new(delta.Magnitude, line.Size.Y, line.Size.Z)
-    line.CFrame = CFrame.fromMatrix((anchor + target) * 0.5, direction, back:Cross(direction).Unit, back)
-end
+-- Shared with Fire Tuner's one-shot Edit Mode suspension sync.
+local Pose = require(Shared:WaitForChild("world"):WaitForChild("LandscapeSuspensionPose"))
+local gravityPose = Pose.GravityPose
+local rotateAround = Pose.RotateAround
+local positionLine = Pose.PositionLine
 
 -- Game1 characters use RootCollider, not HumanoidRootPart. Reuse the same
 -- physical root as MovementController and CameraController; retain Roblox

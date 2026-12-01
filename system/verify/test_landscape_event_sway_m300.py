@@ -51,7 +51,8 @@ class EventSwayM300(unittest.TestCase):
         self.assertIn('RunService.RenderStepped:Connect(tickSway)',controller)
         self.assertIn('connection:Disconnect()',controller)
         self.assertIn('model:PivotTo(frame)',controller)
-        self.assertIn('LandscapeAttachmentLine',controller)
+        self.assertIn('local positionLine = Pose.PositionLine',controller)
+        self.assertIn('LandscapeAttachmentLine',load('src/shared/world/LandscapeSuspensionPose.luau'))
         self.assertIn('elseif event == "wind"',controller)
         # M301 discovers streamed pendulums at a low fixed cadence; the
         # visual render connection still disconnects outside populated zones.

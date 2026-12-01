@@ -1,4 +1,4 @@
-# Explicit opt-in installation of Fire Tuner M718. Independent from Game1Bridge.
+# Explicit opt-in installation of Fire Tuner M719. Independent from Game1Bridge.
 $ErrorActionPreference = 'Stop'
 $source = Join-Path $PSScriptRoot 'fire-tuner\fire_bone.lua'
 if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Missing Fire Tuner script: $source" }
@@ -15,13 +15,21 @@ $marker = '__GAME1_BLOCK_MODULE__'
 if ([regex]::Matches($template, $marker).Count -ne 1) { throw 'Fire Tuner module marker mismatch' }
 # Keep a single installed local plugin script, with separate authored source modules.
 $bundle = $template.Replace($marker, ('(function()' + "`n" + $factory + "`n" + 'end)()'))
+$suspension = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'fire-tuner\fire_suspension.lua'))
+$pose = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\..\src\shared\world\LandscapeSuspensionPose.luau'))
+$poseMarker = '__GAME1_SUSPENSION_POSE__'
+$suspensionMarker = '__GAME1_SUSPENSION_MODULE__'
+if ([regex]::Matches($suspension, $poseMarker).Count -ne 1 -or [regex]::Matches($bundle, $suspensionMarker).Count -ne 1) { throw 'Suspension module marker mismatch' }
+$suspension = $suspension.Replace($poseMarker, ('(function()' + "`n" + $pose + "`n" + 'end)()'))
+$bundle = $bundle.Replace($suspensionMarker, ('(function()' + "`n" + $suspension + "`n" + 'end)()'))
+
 if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA is not available' }
 $destination = Join-Path $env:LOCALAPPDATA 'Roblox\Plugins\fire_bone.lua'
 $backupRoot = Join-Path $env:LOCALAPPDATA 'Game1\FireTunerBackups'
 New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
 if (Test-Path -LiteralPath $destination -PathType Leaf) {
     New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
-    $backup = Join-Path $backupRoot ('fire_bone_before_m718_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.lua')
+    $backup = Join-Path $backupRoot ('fire_bone_before_m719_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.lua')
     Copy-Item -LiteralPath $destination -Destination $backup -ErrorAction Stop
     Write-Host "Existing Fire Tuner backed up: $backup"
 }
@@ -36,5 +44,5 @@ try {
 } finally {
     Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
 }
-Write-Host "Fire Tuner M718 installed: $destination"
+Write-Host "Fire Tuner M719 installed: $destination"
 Write-Host 'Restart Roblox Studio. This script never installs through Game1Bridge.'

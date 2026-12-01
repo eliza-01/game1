@@ -970,6 +970,29 @@ local function applyPreset(data)
     refreshAll()
 end
 
+-- One-shot authored rest pose; independent of selected Bone / light.
+local Suspension = (__GAME1_SUSPENSION_MODULE__)
+addSection("SUSPENSION · LANDSCAPE LANTERNS")
+local suspensionStatus = Instance.new("TextLabel")
+suspensionStatus.Size = UDim2.new(1,-4,0,42)
+suspensionStatus.BackgroundColor3 = ROW
+suspensionStatus.TextColor3 = MUTED
+suspensionStatus.TextWrapped = true
+suspensionStatus.Font = Enum.Font.Gotham
+suspensionStatus.TextSize = 11
+suspensionStatus.Text = "Set hanging lanterns to gravity rest pose before saving Place."
+suspensionStatus.Parent = scroll
+rounded(suspensionStatus)
+addExplicitCreate("Sync hanging lanterns", function()
+    if not RunService:IsEdit() then
+        suspensionStatus.Text = "Edit Mode only"
+        return
+    end
+    local ok, message = pcall(Suspension.Sync, Workspace, ChangeHistoryService)
+    suspensionStatus.Text = tostring(message)
+    if not ok then warn("[SuspensionSync] " .. tostring(message)) end
+end)
+
 addSection("PRESETS · FIRE / LIGHT / ORB")
 local presetRow = Instance.new("Frame")
 presetRow.Size = UDim2.new(1, -4, 0, 70)

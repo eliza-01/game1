@@ -7,7 +7,7 @@ from sqlite_connection import connect as connect_sqlite
 
 # Re-export legacy module constants and skeleton validator for existing consumers.
 from character_core.archetype_contract import (
-    SCHEMA_VERSION, PROJECT, STAT_KEYS, DEFAULT_STATS, ID_RE,
+    SCHEMA_VERSION, PROJECT, ID_RE,
     ACTIVE_KEY, RACES, GENDERS, CHARACTER_PUBLICATION_PIPELINE,
 )
 from character_core.model_workflow import CharacterModelWorkflowMixin, _assert_publication_skeleton_matches
@@ -73,6 +73,7 @@ class CharacterStore(CharacterModelWorkflowMixin, CharacterRegistryExportMixin):
                   published_at REAL NOT NULL
                 )"""
             )
+            # Historical test values only; never read for current assets or gameplay.
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS character_stats(
                   character_id TEXT NOT NULL,
@@ -105,26 +106,12 @@ class CharacterStore(CharacterModelWorkflowMixin, CharacterRegistryExportMixin):
             self._ensure_column(connection, "characters", "published_at", "REAL")
 
     def options(self):
-        return {"races": list(RACES), "genders": list(GENDERS), "statKeys": list(STAT_KEYS), "defaultStats": dict(DEFAULT_STATS)}
-
-    @staticmethod
-    def _number(value):
-        number = float(value)
-        return int(number) if number.is_integer() else number
-
-    def _stats(self, connection, character_id: str) -> dict:
-        values = dict(DEFAULT_STATS)
-        for row in connection.execute(
-            "SELECT stat_key,value FROM character_stats WHERE character_id=? ORDER BY stat_key", (character_id,)
-        ):
-            values[str(row["stat_key"])] = self._number(row["value"])
-        return values
+        return {"races": list(RACES), "genders": list(GENDERS)}
 
     def _decorate(self, connection, row):
         if row is None:
             return None
         result = dict(row)
-        result["stats"] = self._stats(connection, str(result["id"]))
         if result.get('visual_mode') == 'assembly' and self.assemblies:
             return self.assemblies.decorate(result)
         return result
@@ -137,41 +124,6 @@ class CharacterStore(CharacterModelWorkflowMixin, CharacterRegistryExportMixin):
         with self.connect() as connection:
             row = connection.execute("SELECT * FROM characters WHERE id=?", (character_id,)).fetchone()
             return self._decorate(connection, row)
-
-    @staticmethod
-    def _validate_stats(payload: dict, previous: dict | None = None) -> dict:
-        incoming = payload.get("stats") if isinstance(payload, dict) else None
-        incoming = incoming if isinstance(incoming, dict) else payload if isinstance(payload, dict) else {}
-        old = (previous or {}).get("stats") or {}
-        result = {}
-        for key, default in DEFAULT_STATS.items():
-            raw = incoming[key] if key in incoming else old.get(key, default)
-            value = float(raw)
-            if key == "Level" and value < 1:
-                raise ValueError("character Level must be at least 1")
-            if key in {"MaxHP", "Damage", "Defense", "AttackSpeed", "RunSpeed"} and value < 0:
-                raise ValueError(f"character {key} cannot be negative")
-            if key == "CritChance" and not 0 <= value <= 100:
-                raise ValueError("character CritChance must be between 0 and 100")
-            result[key] = value
-        return result
-
-    def set_stats(self, character_id: str, payload: dict):
-        row = self.get(character_id)
-        if not row:
-            raise ValueError(f"unknown character archetype: {character_id}")
-        if row.get('visual_mode') == 'assembly':
-            raise ValueError('edit starting stats in the assembly editor')
-        stats = self._validate_stats(payload, row)
-        with self.connect() as connection:
-            for key, value in stats.items():
-                connection.execute(
-                    "INSERT OR REPLACE INTO character_stats(character_id,stat_key,value) VALUES(?,?,?)",
-                    (character_id, key, value),
-                )
-            connection.execute("UPDATE characters SET updated_at=? WHERE id=?", (time.time(), character_id))
-        self.export()
-        return self.snapshot()
 
     def _profile_id(self, key):
         with self.connect() as connection:

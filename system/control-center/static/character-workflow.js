@@ -1,14 +1,8 @@
 /* Characters M172: UI state & actionable reports. Persistence and publication stay in their services. */
 (() => {
-  const STATS = [
-    ['Level','level'],['MaxHP','hp'],['Damage','damage'],['Defense','defense'],
-    ['AttackSpeed','attack-speed'],['RunSpeed','run-speed'],['CritChance','crit-chance'],
-  ];
   let busy = false;
   const byId = id => document.getElementById(id);
   const rowNow = () => selectedRow();
-  const differences = (before, after) => Object.keys(after).filter(key => Number(before[key]) !== Number(after[key]));
-  const currentStats = () => characterStatsPayload();
   const identityDirty = row => !!row && (
     byId('character-id').value.trim().toLowerCase() !== row.id ||
     byId('race').value !== row.race || byId('gender').value !== row.gender ||
@@ -16,10 +10,6 @@
   );
 
   function updateButtons(row) {
-    const changedStats = row && differences(row.stats || {}, currentStats()).length > 0;
-    const save = byId('save-character-stats');
-    save.disabled = busy || !changedStats;
-    save.classList.toggle('character-dirty', !!changedStats && !busy);
     const identity = byId('save-archetype');
     identity.disabled = busy || !identityDirty(row);
     identity.classList.toggle('character-dirty', !!identityDirty(row) && !busy);
@@ -29,7 +19,7 @@
 
   function reset() {
     if (busy) return;
-    setForm(rowNow()); // Reset unsaved values; keep selected character and its saved stats.
+    setForm(rowNow()); // Reset unsaved values; keep selected character and its saved identity.
     byId('picked-model').textContent = 'FBX chosen during Reg + Publish.';
   }
 
@@ -78,37 +68,6 @@
     if (!dlg.open) dlg.showModal();
   }
 
-  async function saveStats() {
-    const row = rowNow();
-    if (!row || busy) return;
-    const before = {...(row.stats || {})};
-    const draft = currentStats();
-    const changed = differences(before, draft);
-    if (!changed.length) return;
-    busy = true;
-    updateButtons(row);
-    openReport('Starting stats', 'Saving starting values in the project…', [{name:'Save and export',status:'pending',detail:'Waiting for registry export'}]);
-    try {
-      const snapshot = await request('/api/characters/'+encodeURIComponent(row.id)+'/stats', {
-        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stats:draft}),
-      });
-      const updated = snapshot.items.find(item => item.id === row.id);
-      if (!updated) throw Error('Saved row missing in registry response');
-      state.data = {...snapshot,publication:state.data?.publication||{}};
-      fillCharacterStats(updated);
-      renderCharacters();
-      const actual = changed.map(key => ({name:key,status:'ok',detail:`${before[key]} → ${updated.stats[key]}`}));
-      openReport('Starting stats · saved',
-        `Updated ${row.id}: ${changed.length} value(s).`, [
-          ...actual,
-          {name:'Project export',status:'ok',detail:'SQLite + assets/manifests/character-archetypes.json + src/shared/character/CharacterRegistry.luau written'},
-          {name:'Studio delivery',status:'pending',detail:'Rojo propagates generated CharacterRegistry.luau; live Studio confirmation is unavailable from this endpoint. Restart Play to apply new spawn stats.'},
-        ]);
-    } catch (error) {
-      openReport('Starting stats · failed',error.message,[{name:'Save and export',status:'error',detail:error.message}]);
-    } finally {busy=false;updateButtons(rowNow());}
-  }
-
   async function publish(forceReplacementPicker = false) {
     if (busy) return;
     const row = rowNow();
@@ -118,10 +77,6 @@
     }
     if (identityDirty(row)) {
       openReport('Save Identity first','Identity changes are a separate, potentially destructive migration. Save or Reset them before publishing.',[]);
-      return;
-    }
-    if (row && differences(row.stats || {}, currentStats()).length) {
-      openReport('Unsaved starting stats', 'Save Starting Stats or Reset before model publication, so your changes are not discarded.', []);
       return;
     }
     if (row?.model_asset_id && row.status === 'PUBLISHED' && !row.model_replacement_pending && !state.sourcePath && !forceReplacementPicker) {
@@ -150,7 +105,7 @@
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({existingId:row?.id||'',id:characterId,
           displayName:byId('display-name').value,race:byId('race').value,gender:byId('gender').value,
-          sourcePath:source,description:byId('publication-description').value,stats:currentStats()}),
+          sourcePath:source,description:byId('publication-description').value}),
       });
       state.selected = result.characterId || row?.id || null;
       if (result.characterId) state.sourcePath = '';
@@ -182,8 +137,6 @@
     } finally {busy=false;updateButtons(rowNow());}
   }
 
-  const ids = STATS.map(([,id]) => 'character-stat-'+id);
-  ids.forEach(id => byId(id).addEventListener('input',()=>updateButtons(rowNow())));
   byId('character-report-close').onclick = () => byId('character-report-dialog').close();
   const tooltip = byId('character-tooltip');
   const hideTooltip = () => {tooltip.hidden=true;};
@@ -193,6 +146,6 @@
     button.addEventListener('mouseenter',show);button.addEventListener('mousemove',place);
     button.addEventListener('mouseleave',hideTooltip);button.addEventListener('focus',show);button.addEventListener('blur',hideTooltip);
   });
-  window.game1CharacterWorkflow = {publish,saveStats,reset,updateButtons,retryStudio};
+  window.game1CharacterWorkflow = {publish,reset,updateButtons,retryStudio};
   updateButtons(rowNow());
 })();

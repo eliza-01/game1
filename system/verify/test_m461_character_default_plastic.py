@@ -90,8 +90,8 @@ class CharacterDefaultPlasticM461(unittest.TestCase):
         self.assertEqual(set(MATERIAL_SLOTS), {
             'upper', 'lower', 'gloves', 'boots', 'head', 'eye_l', 'eye_r',
             'eyebrow_l', 'eyebrow_r', 'hair'})
-        self.assertIn('character-assemblies.js?v=461',
-                      (ROOT / 'system/control-center/static/index.html').read_text(encoding='utf-8'))
+        self.assertRegex(
+                      (ROOT / 'system/control-center/static/index.html').read_text(encoding='utf-8'), r'character-assemblies\.js\?v=\d+')
 
     def test_runtime_applies_resolved_material_to_mesh_and_hair_extras(self):
         source = (ROOT / 'src/server/character/CharacterAssemblyBuilder.luau').read_text(encoding='utf-8')

@@ -74,8 +74,6 @@ def _run_unlocked(payload, *, store, publication_credentials, sync_character_to_
                 "displayName": payload.get("displayName"),
                 "sourcePath": source,
             }
-            if not before:
-                registration["stats"] = payload.get("stats") or {}
             if before and before.get("model_asset_id"):
                 registration["forceReplacement"] = True
             row = store.register(registration)

@@ -273,20 +273,22 @@ def check_character_identity(
 def check_character_starting_stats(
     ROOT: Path, err: Callable[[str], None], *, character_service_text, stats_service_text
 ) -> None:
-    # m13+ starting stats.
-    character_manifest = json.loads((ROOT / "assets/manifests/character-archetypes.json").read_text(encoding="utf-8"))
-    character_options = character_manifest.get("archetypes") or []
-    for row in character_options:
-        stats = row.get("stats") or {}
-        for key in ["Level", "MaxHP", "Damage", "Defense", "AttackSpeed", "RunSpeed", "CritChance"]:
-            if key not in stats:
-                err(f"character archetype starting stat missing {key}: {row.get('id')}")
-    character_store_m13 = "\n".join((ROOT / "system/control-center" / name).read_text(encoding="utf-8") for name in (
-        "character_store.py", "character_core/archetype_contract.py", "character_core/registry_export.py",
-    ))
-    for required in ["character_stats", "set_stats", "defaultStats", '"stats": row.get("stats")']:
-        if required not in character_store_m13:
-            err(f"character starting-stat Asset Manager contract missing {required}")
-    for required in ["row.stats", 'setBase(character, "RunSpeed", Balance.Rules.baseRunSpeed)', 'setBase(character, "AttackSpeed", Balance.Rules.baseAttackSpeed)']:
-        if required not in (stats_service_text + character_service_text):
+    # M724: Database is the sole authoring authority for player base stats.
+    manifest = json.loads((ROOT / "assets/manifests/character-archetypes.json").read_text(encoding="utf-8"))
+    if any("stats" in row for row in manifest.get("archetypes", [])):
+        err("obsolete character recipe starting stats in visual manifest")
+    ui = (ROOT / "system/control-center/static/index.html").read_text(encoding="utf-8")
+    if any(token in ui for token in ('id="save-character-stats"', 'id="activate-character"', 'class="ca-stats"')):
+        err("obsolete character startup authoring controls")
+    balance = json.loads((ROOT / "config/balance/gameplay.json").read_text(encoding="utf-8"))
+    for key in ('baseDamage', 'baseDefense', 'baseAttackSpeed', 'baseRunSpeed', 'critChance', 'critMultiplier'):
+        if key not in balance['rules']:
+            err(f"Database starting rule missing {key}")
+    for required in ('setBase(character, "Defense", Balance.Rules.baseDefense)',
+                     'setBase(character, "MaxHP", level.hp)',
+                     'setBase(character, "RunSpeed", Balance.Rules.baseRunSpeed)',
+                     'setBase(character, "AttackSpeed", Balance.Rules.baseAttackSpeed)'):
+        if required not in stats_service_text:
             err(f"character runtime starting-stat contract missing {required}")
+    if 'row.stats' in character_service_text:
+        err("visual recipe must not supply starting stats")

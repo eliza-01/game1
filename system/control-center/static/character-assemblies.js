@@ -1,4 +1,4 @@
-/* Startup/debug assembly v2. Equipment comes only from Armor Catalog. */
+/* Visual assembly v2. Startup selection and gameplay stats belong to Database. */
 (() => {
   const base='/api/characters/assemblies';
   const byId=id=>document.getElementById('ca-'+id);
@@ -53,8 +53,7 @@
         .map(slot=>[slot,byId('color-'+slot).value.toUpperCase()])),
       hair_colors:hairColors(),
       part_materials:Object.fromEntries(materialSlots.filter(slot=>byId('material-'+slot)?.value)
-        .map(slot=>[slot,byId('material-'+slot).value])),
-      stats:Object.fromEntries((data?.stats.statKeys||[]).map(key=>[key,Number(byId('stat-'+key).value)]))};
+        .map(slot=>[slot,byId('material-'+slot).value]))};
   }
   function formDirty(){return !!data&&!!original&&JSON.stringify(payload())!==original;}
   function canDiscard(){return !formDirty()||confirm('Отменить несохранённые изменения?');}
@@ -113,7 +112,6 @@
     const textures=Object.fromEntries(slots.map(slot=>[slot,String(data.armor.appearances.find(a=>a.id===r.face_parts?.[slot]?.appearanceId)?.atlas_variant_id||'')]));
     fillFaces(faces,textures,r.face_colors||{});fillHairColors(r.hair_colors||{});
     fillMaterials(r.part_materials||{});
-    for(const key of data.stats.statKeys)byId('stat-'+key).value=row.stats[key];
     original=JSON.stringify(payload());update();
     message(r.schema_version===2?(row.assembly_resolved.ready?'READY':'DRAFT: '+row.assembly_resolved.missing.join(' · ')):
       'Старый v1 рецепт отключён. Выбери новый Armor set и сохрани как v2.',r.schema_version!==2);
@@ -125,7 +123,6 @@
     byId('gender').value='female';
     byId('rig').value=data.catalog.items.find(x=>x.kind==='rig'&&x.id==='human_female')?.id||'';
     fillSets('');fillFaces();fillHairColors();fillMaterials();
-    for(const key of data.stats.statKeys)byId('stat-'+key).value=data.stats.defaultStats[key];
     original=JSON.stringify(payload());update();
     message('Базовый Human Female: выбери опубликованный rig, Armor set и голову. Глаза, брови и волосы выбираются отдельно.');
   }
@@ -141,19 +138,6 @@
       const buttons=document.createElement('td'),editButton=text('button','Edit');editButton.type='button';
       editButton.onclick=()=>{if(!busy&&canDiscard()){edit(row);render();byId('editor-summary').scrollIntoView({behavior:'smooth'});}};
       buttons.append(editButton);
-      for(const purpose of ['default','admin']){
-        const active=(purpose==='admin'?data.admin_id:data.default_id)===row.id;
-        if(active){buttons.append(text('span',purpose==='admin'?'✓ Studio admin':'✓ Default'));continue;}
-        const pick=text('button',purpose==='admin'?'Set as admin':'Set as default');
-        pick.type='button';pick.disabled=busy||!ready;
-        pick.onclick=()=>run(async()=>{
-          if(!canDiscard())return;
-          await post('/api/characters/assemblies/profile',{id:row.id,purpose});
-          await refresh();await loadCharacters();
-          message(purpose==='admin'?'Studio admin готов. Запусти новый Play.':'Базовая сборка сохранена для создания персонажа.');
-        });
-        buttons.append(pick);
-      }
       tr.append(buttons);byId('rows').append(tr);
     }
   }
@@ -257,10 +241,6 @@
     create:()=>{if(data&&!busy&&canDiscard()){newDraft();render();}}};
   request(base).then(snapshot=>{
     data=snapshot;
-    for(const key of data.stats.statKeys){
-      const label=text('label',key),input=document.createElement('input');input.type='number';input.id='ca-stat-'+key;
-      input.min=key==='Level'?'1':'0';input.step='any';label.append(input);byId('stats').append(label);input.oninput=update;
-    }
     return refresh();
   }).catch(e=>message(e.message,true));
 })();

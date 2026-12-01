@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
 <link rel="stylesheet" href="asset-manager.css?v=664">
 <link rel="stylesheet" href="m337-options.css?v=658">
-<link rel="stylesheet" href="database-history.css?v=570">
+<link rel="stylesheet" href="database-history.css?v=724">
 <link rel="stylesheet" href="atlas-library.css?v=435">
 <link rel="stylesheet" href="asset-section-order.css?v=1">
 <link rel="stylesheet" href="character-animations.css?v=469">
@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="place-registry.css?v=676">
 <link rel="stylesheet" href="lod-manager.css?v=633">
 <link rel="stylesheet" href="character-components.css?v=6">
-<link rel="stylesheet" href="character-assemblies.css?v=5">
+<link rel="stylesheet" href="character-assemblies.css?v=724">
 <link rel="stylesheet" href="character-armor.css?v=458">
 <link rel="stylesheet" href="location-category-picker.css?v=249">
 <link rel="stylesheet" href="location-alpha.css?v=250">
@@ -100,7 +100,7 @@
 <div id="characters-view">
 <div class="panel hero">
 <div><span class="eyebrow">modular characters · v2 / reusable armor</span><h2>characters</h2></div>
-<div class="metrics"><div><b id="metric-total">0</b><span>whole-model registered</span></div><div><b id="metric-published">0</b><span>whole-model published</span></div><div><b id="metric-active">0</b><span>whole-model startup</span></div></div>
+<div class="metrics"><div><b id="metric-total">0</b><span>registered assemblies</span></div><div><b id="metric-published">0</b><span>ready assemblies</span></div></div>
 </div>
 <details class="panel" id="character-hitboxes-panel"><summary>Combat hitboxes · Character components</summary>
 <div class="actions"><button id="character-hitboxes-capture" type="button">Capture Character hitboxes · Studio</button></div>
@@ -141,11 +141,11 @@
 <small class="hint">Atlas binding changes the appearance reference, not the mesh Model Asset ID. Same Atlas Registry as Location Assets: &lt;atlas_key&gt;_&lt;width&gt;x&lt;height&gt;_atlas.png. One published Image Asset ID is reused by every bound part. Solid-color eyes and eyebrows do not require an atlas.</small>
 </div>
 
-<details class="panel" id="character-assemblies-panel"><summary>Базовый персонаж и Studio admin · открыть редактор</summary>
+<details class="panel" id="character-assemblies-panel"><summary>Сборки персонажей · открыть редактор</summary>
 <div class="ca-heading"><div><span class="eyebrow">04 · Character assembly v2</span><h3>Базовая сборка персонажа</h3></div>
 <button type="button" class="character-help" aria-label="О сборках персонажей" data-character-tip="Выберите пол явно; тело берётся из Armor Catalog, а лицо — из базовых MeshParts. Сохранение не публикует модели и не меняет Startup.">?</button></div>
 <section class="ca-registry" aria-label="Зарегистрированные персонажи">
-<div class="ca-section-heading"><div><h4>Зарегистрированные персонажи</h4><small class="hint">Default — первоначальный персонаж при создании. Set as admin — тестовый персонаж в Studio Play.</small></div>
+<div class="ca-section-heading"><div><h4>Зарегистрированные персонажи</h4><small class="hint">Выбор стартовой сборки — Database → Main → Character.</small></div>
 <div class="actions"><button id="ca-new" class="primary" type="button">New character</button><button id="ca-refresh" type="button">Refresh</button></div></div>
 <div class="table-wrap"><table><thead><tr><th>character</th><th>rig</th><th>gender</th><th>armor set</th><th>readiness / missing</th><th>actions</th></tr></thead><tbody id="ca-rows"></tbody></table></div>
 </section>
@@ -156,8 +156,7 @@
 <div id="ca-parts" class="ca-parts-grid"></div>
 <div id="ca-mix" class="character-flow-note ca-outfit-state" aria-live="polite"></div>
 <div id="ca-readiness" class="character-flow-note ca-readiness-state" aria-live="polite"></div>
-<details class="ca-stats" open><summary>Starting stats</summary><p class="muted">Combat AttackSpeed and RunSpeed are owned by Database → Main → Character. The recipe value is retained for authoring compatibility only.</p><div id="ca-stats" class="ca-grid"></div></details>
-<div class="actions ca-editor-actions"><button id="ca-save" type="button" disabled>Save recipe &amp; starting stats</button><button id="ca-reset" class="character-reset" type="button">Reset edits</button><button type="button" class="character-help" aria-label="О сохранении и Startup" data-character-tip="Save сохраняет рецепт и стартовые характеристики в проект. Studio получает реестр через Rojo. Для Startup нужны опубликованные части; изменения проверяются при новом Play.">?</button></div>
+<div class="actions ca-editor-actions"><button id="ca-save" type="button" disabled>Save recipe</button><button id="ca-reset" class="character-reset" type="button">Reset edits</button><button type="button" class="character-help" aria-label="О сохранении рецепта" data-character-tip="Save сохраняет визуальный рецепт. Studio получает реестр через Rojo. Стартовые настройки находятся в Database → Main → Character.">?</button></div>
 <div id="ca-status" role="status" aria-live="polite"></div>
 </section>
 </details>
@@ -166,25 +165,14 @@
 <div class="panel runtime-card"><div id="runtime-state" class="runtime-state bootstrap"><strong>bootstrap</strong><span>loading runtime source…</span></div><div id="publication-state" class="publication-missing">open cloud: checking…</div></div>
 <div class="character-workflow">
 <div class="panel character-card">
-<span class="eyebrow">01 · identity &amp; base stats</span><h3>character setup</h3>
+<span class="eyebrow">01 · identity</span><h3>character setup</h3>
 <div class="character-grid"><label>race<select id="race"></select></label><label>gender<select id="gender"></select></label></div>
 <label>archetype id<input id="character-id" autocomplete="off" pattern="[a-z0-9][a-z0-9_-]{0,63}"></label>
 
 <label>display name<input id="display-name" autocomplete="off"></label>
 <div class="actions"><button id="save-archetype" type="button" disabled>Save Identity</button><button type="button" class="character-help" aria-label="About Save Identity" data-character-tip="Меняет ID, расу, пол и имя legacy-персонажа. Смена ID переносит пути модели и анимаций. Публикации FBX нет.">?</button></div>
 <hr class="card-separator">
-<span class="eyebrow">starting parameters</span><h3 class="subheading">character stats</h3>
-<small class="hint">base values assigned when this archetype spawns. runtime equipment/modifiers are applied on top.</small>
-<div class="character-stats-grid">
-<label>level<input id="character-stat-level" type="number" min="1" step="1" value="1"></label>
-<label>HP<input id="character-stat-hp" type="number" min="0" step="1" value="100"></label>
-<label>damage<input id="character-stat-damage" type="number" min="0" step="1" value="10"></label>
-<label>defense<input id="character-stat-defense" type="number" min="0" step="1" value="0"></label>
-<label>attack speed (authoring only; Database owns runtime)<input id="character-stat-attack-speed" type="number" min="0" step="1" value="100"></label>
-<label>run speed (authoring only; Database owns runtime)<input id="character-stat-run-speed" type="number" min="0" step="1" value="50"></label>
-<label>critical chance %<input id="character-stat-crit-chance" type="number" min="0" max="100" step="0.1" value="0"></label>
-</div>
-<div class="actions"><button id="clear-form" class="character-reset" type="button">Reset</button><button id="save-character-stats" type="button" disabled>Save Starting Stats</button><button type="button" class="character-help" aria-label="About Starting Stats" data-character-tip="Сохраняет стартовые характеристики в проект и реестр Rojo. Для проверки нужен новый Play. Публикация модели и Studio Sync не нужны.">?</button></div>
+<div class="actions"><button id="clear-form" class="character-reset" type="button">Reset</button></div>
 <div id="model-status" class="status-box"><strong>not registered</strong><span>select a character row or choose an fbx.</span></div>
 <hr class="card-separator">
 <span class="eyebrow">02 · model workflow</span><h3 class="subheading">Reg + Publish</h3>
@@ -193,11 +181,10 @@
 <small id="picked-model" class="hint">FBX chosen during Reg + Publish.</small>
 <div id="publication-hint" class="hint">Select a character or start a new one.</div>
 <hr class="card-separator">
-<span class="eyebrow">03 · startup archetype</span><div class="actions"><button id="activate-character" type="button" disabled>Set as Startup</button><span id="character-startup-badge" class="cp-published" hidden>✓ startup</span><button type="button" class="character-help" aria-label="About Startup" data-character-tip="Выбирает стартового персонажа для новых игровых сессий. Не публикует модель и не меняет характеристики.">?</button></div>
 </div>
 <div class="panel character-card">
 <div class="section-title"><div><span>published library</span><h3>registered characters</h3></div><button id="validate-view" type="button">refresh</button></div>
-<div class="table-wrap"><table><thead><tr><th>active</th><th>identity</th><th>model</th><th>skeleton</th><th>status</th><th>revision</th><th>actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>identity</th><th>model</th><th>skeleton</th><th>status</th><th>revision</th><th>actions</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="selected-details" class="details"><span class="muted">select a character.</span></div>
 </div>
 </div>
@@ -1329,14 +1316,14 @@
 <div id="app-busy-overlay" class="app-busy-overlay" hidden><div class="app-busy-card"><div class="app-busy-spinner" aria-hidden="true"></div><div id="app-busy-text">Processing…</div></div></div>
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
-<script src="character-assets.js?v=661"></script>
+<script src="character-assets.js?v=724"></script>
 <script src="interface-icons.js?v=706"></script>
 <script src="asset-section-order.js?v=1"></script>
 <script src="character-animation-ui.js?v=474"></script>
 <script src="animation-publish-queue-core.js?v=474"></script>
 <script src="animation-publish-queue.js?v=474"></script>
 <script src="native-animation-layers.js?v=688"></script>
-<script src="character-workflow.js?v=2"></script>
+<script src="character-workflow.js?v=724"></script>
 <script src="character-publications.js?v=2"></script>
 <script src="character-component-summary.js?v=1"></script>
 <script src="character-atlas-presentation.js?v=435"></script>
@@ -1345,7 +1332,7 @@
 <script src="character-components.js?v=15"></script>
 <script src="atlas-identity.js?v=435"></script>
 <script src="character-atlas-ui.js?v=435"></script>
-<script src="character-assemblies.js?v=461"></script>
+<script src="character-assemblies.js?v=724"></script>
 <script src="character-hitboxes.js?v=653"></script>
 <script src="animation-speed-catalog.js?v=1"></script>
 <script src="animation-speed-filters.js?v=1"></script>
@@ -1371,7 +1358,8 @@
 <script src="location-asset-workflow.js?v=453"></script>
 <script src="asset-audit.js?v=2"></script>
 <script src="monster-table.js?v=559"></script>
-<script src="game-balance.js?v=570"></script>
+<script src="character-startup.js?v=724"></script>
+<script src="game-balance.js?v=724"></script>
 <script src="skill-editor.js?v=557"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=435"></script>

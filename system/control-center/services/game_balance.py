@@ -27,7 +27,7 @@ FIELDS = {
     'monsters': {'level': (1, 35), 'hp': (1, 1000000), 'damage': (0, 1000000),
                  'xp': (0, 100000000), 'gold': (0, 100000000), 'critChance': (0, 50), 'attackRange': (1, 100), 'attackSpeed': (1, 400), 'runSpeed': (1, 400), 'aggroRadiusStuds': (0, 10000)},
 }
-RULES = {'baseDamage': (0, 100000), 'baseAttackSpeed': (25, 400), 'baseRunSpeed': (1, 400), 'monsterCastSeconds': (0.2, 2), 'critChance': (0, 50), 'maxCritChance': (1, 50), 'upgradePercent': (0, 100),
+RULES = {'baseDamage': (0, 100000), 'baseDefense': (0, 100000), 'baseAttackSpeed': (25, 400), 'baseRunSpeed': (1, 400), 'monsterCastSeconds': (0.2, 2), 'critChance': (0, 50), 'maxCritChance': (1, 50), 'upgradePercent': (0, 100),
          'maxUpgrade': (0, 20), 'headshotMultiplier': (1, 5), 'critMultiplier': (1, 5)}
 
 

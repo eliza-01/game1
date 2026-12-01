@@ -163,8 +163,6 @@ def route(path, body, deps):
 
     identity_suffix = "/identity"
 
-    stats_suffix = "/stats"
-
     replace_model_suffix = "/replace-model"
 
     model_suffix = "/model"
@@ -174,13 +172,6 @@ def route(path, body, deps):
     publish_suffix = "/publish"
 
     sync_suffix = "/sync"
-
-    if path.startswith(prefix) and path.endswith(stats_suffix):
-        character_id = unquote(path[len(prefix):-len(stats_suffix)].strip("/"))
-        try:
-            return out(200, store.set_stats(character_id, body()))
-        except Exception as error:
-            return out(400, {"error": str(error)})
 
     if path.startswith(prefix) and path.endswith(identity_suffix):
         character_id = unquote(path[len(prefix):-len(identity_suffix)].strip("/"))

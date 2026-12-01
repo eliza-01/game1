@@ -1,11 +1,10 @@
-"""Character debug/startup recipes v2.
+"""Character visual assembly recipes v2.
 
 Armor is resolved through its logical set and explicit character gender. This
 module never derives a set from geometry names and never owns atlas bindings.
 """
 import hashlib
 import json
-import math
 import time
 import uuid
 from character_core.part_names import TOKEN
@@ -161,6 +160,7 @@ class CharacterAssemblies:
 
     def save(self,payload):
         if not isinstance(payload,dict):raise ValueError('assembly payload must be an object')
+        if "stats" in payload:raise ValueError("Starting stats are owned by Database → Main → Character")
         key=str(payload.get('id') or '').strip()
         if not TOKEN.fullmatch(key) or len(key)>64:raise ValueError('character id must be lower_case_snake_case')
         if payload.get('gender') not in GENDERS:raise ValueError('select male or female explicitly')
@@ -230,8 +230,6 @@ class CharacterAssemblies:
             if not rig:raise ValueError('published rig revision unavailable')
             recipe['rig_revision']=pin
         else:rig=published_rig(self.components,rig_id) or rig
-        stats=self.characters._validate_stats(payload,old)
-        if not all(math.isfinite(v) for v in stats.values()):raise ValueError('starting stats must be finite')
         bones=json.loads(rig['metadata_json'])['bones']
         resolved=self.resolve(recipe)
         now=time.time()
@@ -241,7 +239,7 @@ class CharacterAssemblies:
             if (current['revision'] if current else 0)!=expected or (current and current['visual_mode']!='assembly'):
                 raise ValueError('character changed; refresh before saving')
             if old:db.execute('''INSERT INTO character_assembly_history(character_id,revision,recipe_json,stats_json,changed_at)
-                VALUES(?,?,?,?,?)''',(key,old['revision'],old['assembly_json'],json.dumps(old['stats']),now))
+                VALUES(?,?,?,?,?)''',(key,old['revision'],old['assembly_json'],'{}',now))
             db.execute('''INSERT INTO characters(id,display_name,race,gender,status,revision,created_at,updated_at,
                 armature_name,bone_count,mesh_count,skeleton_signature,skeleton_structure_signature,skeleton_json,visual_mode,assembly_json)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
@@ -255,7 +253,6 @@ class CharacterAssemblies:
                  rig_id+'_armature',len(bones),len(resolved['parts']),rig['content_sha256'],rig['content_sha256'],
                  json.dumps({'bones':[dict(name=b['name'],parent=b['parent'],matrixLocal=b['matrix']) for b in bones]}),
                  'assembly',json.dumps(recipe)))
-            for stat,value in stats.items():db.execute('INSERT OR REPLACE INTO character_stats VALUES(?,?,?)',(key,stat,value))
         self.characters.export()
         return self.snapshot()
 
@@ -285,4 +282,4 @@ class CharacterAssemblies:
                                        if self.components.part_compatible_with_rig(source, key)]
         return dict(schema_version=2,items=[r for r in self.characters.list() if r.get('visual_mode')=='assembly'],
                     admin_id=self.characters.admin_id(),default_id=self.characters.active_id(),
-                    catalog=catalog,armor=self.armor.snapshot(),stats=self.characters.options())
+                    catalog=catalog,armor=self.armor.snapshot())

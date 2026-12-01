@@ -14,15 +14,6 @@ return table.freeze({
 			status = "ASSEMBLY_READY",
 			visualMode = "assembly",
 			revision = 19,
-			stats = table.freeze({
-				Level = 2,
-				MaxHP = 100,
-				Damage = 10,
-				Defense = 0,
-				AttackSpeed = 177,
-				RunSpeed = 255,
-				CritChance = 0,
-			}),
 			model = table.freeze({
 				assetId = nil,
 				sourcePath = "",
@@ -44,15 +35,6 @@ return table.freeze({
 			status = "ASSEMBLY_READY",
 			visualMode = "assembly",
 			revision = 2,
-			stats = table.freeze({
-				Level = 1,
-				MaxHP = 100,
-				Damage = 10,
-				Defense = 0,
-				AttackSpeed = 177,
-				RunSpeed = 255,
-				CritChance = 0,
-			}),
 			model = table.freeze({
 				assetId = nil,
 				sourcePath = "",

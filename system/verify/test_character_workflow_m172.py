@@ -129,7 +129,8 @@ class CharacterWorkflowM172(unittest.TestCase):
         self.assertNotIn('id="sync-character"',html)
         self.assertIn('id="clear-form" class="character-reset"',html)
         self.assertIn('id="character-report-dialog"',html)
-        self.assertIn('Rojo propagates generated CharacterRegistry.luau',js)
+        self.assertIn('Rojo Sync / new Play required',(ROOT/'system/control-center/static/character-startup.js').read_text(encoding='utf8'))
+        self.assertNotIn('saveStats',js)
 
 
 if __name__ == '__main__':

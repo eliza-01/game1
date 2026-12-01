@@ -7,12 +7,12 @@
   "priority": "P0",
   "owner": "Owner + Codex",
   "specPath": "docs/kanban/specs/KBN-0019.md",
-  "specSha256": "b85fb29b536f8412a80f12c6f5dfc11006a40d88731f88f2d2085626f3235ada",
+  "specSha256": "6ca89b8eb63e002236d94c3e778f7aad1aa8078ef792d4cf72c9b91c7f0fb818",
   "dependsOn": [
     "KBN-0018"
   ],
-  "revision": 1,
-  "updatedAt": "2026-11-25T18:19:00+00:00",
+  "revision": 2,
+  "updatedAt": "2026-12-01T03:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0019-T01",
@@ -32,6 +32,16 @@
     {
       "id": "KBN-0019-T04",
       "title": "Определить источник истины, редактор, детерминированный экспорт, валидацию и миграцию",
+      "done": false
+    },
+    {
+      "id": "KBN-0019-T05",
+      "title": "M724: единый Database Character, убрать тестовые статы из визуальных рецептов и проверить сохранение (offline PASS).",
+      "done": true
+    },
+    {
+      "id": "KBN-0019-T06",
+      "title": "M724: Studio/DEV новый персонаж и повторный спавн существующего, сохранение XP/Gold и визуальная приёмка Database.",
       "done": false
     }
   ],

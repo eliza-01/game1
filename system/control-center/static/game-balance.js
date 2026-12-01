@@ -1,9 +1,9 @@
 /* Database authoring: stable item IDs, explicit model bindings, revision guarded save. */
 (() => {
-  let snapshot=null, tab='monsters', busy=false, dirty=false;
+  let snapshot=null, tab='rules', busy=false, dirty=false;
   const gradeNames=['Newbie','D','C','B','A','S','SS','SSS'];
   window.game1EquipmentGrade=level=>{const band=Math.max(0,Math.min(7,Math.floor(level/10)));return {name:gradeNames[band]+(level%10>=5?'+':''),required:Math.max(1,band*10)}};
-  const groups={monsters:'Monsters',skills:'Skills',weapons:'Weapons',levels:'Levels',rules:'Character',armor:'Armor',bindings:'Model bindings',spawnZones:'Spawn Zones',rescueRoutes:'Rescue Routes'};
+  const groups={rules:'Character',levels:'Levels',monsters:'Monsters',weapons:'Weapons',armor:'Armor',skills:'Skills',bindings:'Model bindings',spawnZones:'Spawn Zones',rescueRoutes:'Rescue Routes'};
   const fields={levels:['level','hp','attackBonus','xpNext'],weapons:['id','type','level','damage','price','attackSpeedDelta','critChance','radius','arc','rarity','upgradePrice'],armor:['id','level','hp','price'],monsters:['id','nameEn','nameRu','type','level','hp','damage','critChance','xp','gold','attackRange','attackSpeed','runSpeed','aggroRadiusStuds','aggressive','deathChase']};
   const names={nameEn:'EN',nameRu:'RU',aggroRadiusStuds:'Aggro · studs',aggressive:'Aggressive',deathChase:'Death Chase',runSpeed:'RunSpeed · /10 studs/s',attackSpeed:'ASPD',attackRange:'Range · studs',level:'LVL',hp:'HP',attackBonus:'Level ATK bonus',xpNext:'XP → next',damage:'ATK bonus',price:'Price',attackSpeedDelta:'ASPD Δ',critChance:'Crit %',radius:'Radius',arc:'Arc °',rarity:'Rarity',upgradePrice:'Upgrade cost',xp:'XP',gold:'Gold',id:'ID',type:'Type'};
   const labels={weapon:'Оружие',armor:'Броня',monster:'Монстр'};
@@ -12,7 +12,7 @@
   const status=(message)=>{$('balance-status').textContent=message;};
   const change=()=>{for(const row of snapshot?.balance?.weapons||[]){if(!row.recipe)continue;const source=snapshot.balance.weapons.find(w=>w.id===row.recipe.swordId);row.price=source?.price==null||row.recipe.fee==null?null:2*source.price+row.recipe.fee;const cell=document.querySelector(`[data-recipe-cost="${row.id}"]`);if(cell)cell.textContent=row.price??'—'}dirty=true;$('balance-save').disabled=busy||!snapshot;status('Unsaved changes');};
   function select(values,current,onChange){const el=node('select');for(const [value,text] of values){const option=node('option',text);option.value=value;el.append(option)}el.value=current;el.onchange=()=>onChange(el.value);return el}
-  function number(value,apply){const el=node('input');el.type='number';el.step='any';el.value=value;el.style.minWidth='64px';el.style.width='88px';el.oninput=()=>{apply(el.value===''?null:Number(el.value));change()};return el}
+  function number(value,apply){const el=node('input');el.type='number';el.step='any';el.value=value;el.oninput=()=>{apply(el.value===''?null:Number(el.value));change()};return el}
   function table(headers){const t=node('table'),head=node('thead'),tr=node('tr'),body=node('tbody');for(const h of headers)tr.append(node('th',h));head.append(tr);t.append(head,body);$('balance-content').append(t);return body}
   function cell(tr,content){const td=node('td');if(typeof content==='string')td.textContent=content;else td.append(content);tr.append(td)}
   function bindingTable(kind,models,bindings,rows){
@@ -99,7 +99,7 @@
   // Poll only clean, unfocused zones; never replace an active editor.
   setInterval(()=>{if($('database-view').hidden||$('balance-panel').hidden)return;if(tab==='spawnZones'&&!busy&&!spawnChanges.size&&!$('balance-content').contains(document.activeElement))renderSpawnZones();if(tab==='rescueRoutes')renderRescueRoutes()},3000);
   function render(){
-    $('balance-tabs').replaceChildren();$('balance-content').replaceChildren();$('balance-save').disabled=busy||!snapshot||!hasChanges();
+    $('balance-tabs').replaceChildren();$('balance-content').replaceChildren();$('balance-content').dataset.tab=tab;$('balance-save').disabled=busy||!snapshot||!hasChanges();
     for(const [key,title] of Object.entries(groups)){const b=node('button',title);b.type='button';b.className=key===tab?'primary':'';b.onclick=()=>{tab=key;$('balance-search').value='';render()};$('balance-tabs').append(b)}
     $('balance-movement-disclosure').hidden=tab!=='weapons';
     if(!snapshot)return;
@@ -109,7 +109,7 @@
     if(tab==='skills'){window.game1RenderSkills($('balance-content'),snapshot,change,applySearch);return;}
     const d=snapshot.balance;
     if(tab==='rules'){
-      const body=table(['Parameter','Value']);for(const [key,val] of Object.entries(d.rules)){const tr=node('tr');cell(tr,({baseRunSpeed:'RunSpeed · /10 studs/s',monsterCastSeconds:'Special cast · s',critChance:'Unarmed crit %',maxCritChance:'Max crit %',critMultiplier:'Crit damage ×'}[key]||key));cell(tr,number(val,v=>d.rules[key]=v));body.append(tr)}return;
+      window.game1RenderCharacterStartup($('balance-content'),d,change);return;
     }
     if(tab==='bindings'){
       bindingTable('Weapon model',snapshot.weaponModels,d.weaponBindings,d.weapons);
@@ -124,7 +124,7 @@
       for(const key of columns){
         if(key==='id'||key==='type'||(tab==='levels'&&key==='level'))cell(tr,key==='id'?label(row[key]):String(row[key]));
         else if(key==='aggressive'||key==='deathChase'){const input=node('input');input.type='checkbox';input.checked=row[key];input.dataset.row=row.id;input.dataset.field=key;input.onchange=()=>speciesEdit(row,key,input.checked,body);input.setAttribute('aria-label',`${row.nameEn||row.id} ${names[key]}`);cell(tr,input)}
-        else if(key==='nameEn'||key==='nameRu'){const input=node('input');input.type='text';input.maxLength=100;input.value=row[key];input.dataset.row=row.id;input.dataset.field=key;input.placeholder='—';input.style.minWidth='180px';input.onchange=()=>{const value=input.value.trim();speciesEdit(row,key,value,body)};cell(tr,input)}
+        else if(key==='nameEn'||key==='nameRu'){const input=node('input');input.type='text';input.maxLength=100;input.value=row[key];input.dataset.row=row.id;input.dataset.field=key;input.placeholder='—';input.onchange=()=>{const value=input.value.trim();speciesEdit(row,key,value,body)};cell(tr,input)}
         else if(key==='price'&&row.recipe){const source=d.weapons.find(w=>w.id===row.recipe.swordId);const cost=node('span',String(2*source.price+row.recipe.fee));cost.dataset.recipeCost=row.id;cell(tr,cost)}
         else if(key==='rarity')cell(tr,select(['common','uncommon','rare','mythical','legendary','immortal'].map(v=>[v,v]),row[key],v=>{row[key]=v;change()}));
         else if(key==='aggroRadiusStuds'){const input=number(row[key],v=>speciesEdit(row,key,v,body));input.dataset.row=row.id;input.dataset.field=key;cell(tr,input)}

@@ -75,3 +75,49 @@
 #balance-content .spawn-zone-table tr.spawn-dirty{box-shadow:inset 3px 0 var(--mint);background:#42d6b10d}
 #balance-status{margin-top:14px}
 @media(max-width:700px){#database-view #balance-panel{padding:15px 12px}}
+
+/* M724 · Compact Database. Scoped to Database; no global table/control changes. */
+#database-view > .panel + .panel{margin-top:8px}
+#database-view > .hero{padding:10px 14px;min-height:0}
+#database-view > .hero h2{margin:2px 0;font-size:20px}
+#database-view #balance-panel,#database-view .database-history-panel{padding:12px 14px}
+#database-view .section-title{margin:0 0 8px;gap:8px}
+#database-view .section-title h3{margin:0;font-size:17px}
+#database-view #balance-tabs{gap:4px;margin:0 0 7px}
+#database-view #balance-tabs button,#database-view .actions button{min-height:26px;padding:4px 8px;font-size:12px;line-height:1.2}
+#database-view #balance-search{margin:0 0 8px;max-width:320px;min-height:28px;padding:4px 8px;font-size:12px}
+#balance-content{max-height:none;overflow-x:auto;min-width:0}
+#balance-content table{width:max-content;max-width:none;min-width:0;font-size:12px;border-collapse:collapse}
+#balance-content table th,#balance-content table td{padding:3px 6px;vertical-align:middle;line-height:1.25;white-space:nowrap}
+#balance-content table th{font-size:11px;letter-spacing:0}
+#balance-content table input,#balance-content table select{min-width:0;width:auto;margin:0;padding:3px 5px;min-height:26px;line-height:1.2;font-size:12px;border-radius:4px;box-sizing:border-box}
+#balance-content table input[type=number]{width:9ch;min-width:64px;font-variant-numeric:tabular-nums}
+#balance-content table input:not([type]),#balance-content table input[type=text]{width:18ch;min-width:105px}
+#balance-content table input[type=checkbox]{width:14px;height:14px;min-height:0;vertical-align:middle;accent-color:var(--mint)}
+#balance-content table select{max-width:220px}
+#balance-content table label{margin:0;display:inline-flex;align-items:center;gap:4px}
+#balance-content .spawn-zone-table{min-width:0}
+#balance-content .spawn-zone-table th,#balance-content .spawn-zone-table td{padding:3px 5px}
+#balance-content .spawn-zone-table input,#balance-content .spawn-zone-table select{min-height:26px;padding:3px 5px}
+#balance-content .spawn-zone-table input[type=checkbox]{min-height:0}
+#balance-content .spawn-note{margin:0 0 6px}
+#balance-content table button{min-height:24px;padding:3px 6px;font-size:11px}
+#balance-content .monster-col-header button{min-height:0;padding:2px;box-shadow:none}
+#balance-content .db-character-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),max-content));align-items:start;gap:10px}
+#balance-content .db-character-section{border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
+#balance-content .db-character-section h4{font-size:13px;margin:0 0 4px;color:var(--mint)}
+#balance-content .db-character-section table{width:auto;max-width:100%}
+#balance-content .db-character-section th{text-align:left;color:var(--text);text-transform:none;font-weight:600;position:static}
+#balance-content .db-stat-unit{color:var(--muted);font-size:11px;white-space:normal}
+#balance-content .db-startup-profiles{margin-top:10px;width:fit-content;max-width:100%;overflow-x:auto}
+#balance-content .db-startup-profiles select{max-width:300px}
+#balance-content .db-profile-status,#balance-content .db-startup-note{margin:5px 0 0;font-size:11px;line-height:1.4}
+#database-view #balance-status{margin:6px 0 0;font-size:12px}
+#database-view .database-history-filters{margin:6px 0;gap:8px}
+#database-view .database-history-filters input,#database-view .database-history-filters select{min-height:28px;padding:4px 6px;font-size:12px}
+#database-view .database-history-list{margin:6px 0;gap:4px}
+#database-view .database-history-row{padding:5px 8px;border-radius:6px}
+#database-view .database-history-main{gap:5px;line-height:1.3}
+#database-view .database-history-meta{margin-top:3px;line-height:1.3}
+#database-view .database-history-note{margin-top:8px;padding-top:6px}
+@media(max-width:700px){#database-view #balance-panel,#database-view .database-history-panel{padding:8px}#balance-content .db-character-grid{grid-template-columns:1fr}#balance-content .db-character-section{overflow-x:auto}}

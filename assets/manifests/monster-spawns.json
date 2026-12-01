@@ -27,6 +27,29 @@
         "syncedAtUtc": "2026-10-16T12:45:16.212222Z"
       },
       "homeRadiusStuds": 150.0
+    },
+    "spawn-a319eca0-8915-46ab-84af-621071985c68": {
+      "spawnId": "spawn-a319eca0-8915-46ab-84af-621071985c68",
+      "monsterSlug": "",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 384.0184020996094,
+        "y": -54.0,
+        "z": -218.92178344726562
+      },
+      "yawDegrees": 273.1465639340409,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 150.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-01T03:36:30.699776Z",
+      "updatedAtUtc": "2026-12-01T03:36:30.699776Z",
+      "spawnRadius": 15.0,
+      "maxAlive": 6,
+      "balanceId": "monster_001",
+      "aggressive": true,
+      "deathChase": false,
+      "aggroRadiusStuds": 15
     }
   }
 }

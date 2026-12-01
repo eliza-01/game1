@@ -68,7 +68,7 @@ class CharacterAssembliesLayoutM176(unittest.TestCase):
     def test_character_help_text_in_russian(self):
         html = Markup()
         html.feed(self.html)
-        self.assertGreaterEqual(len(html.hints), 6)
+        self.assertGreaterEqual(len(html.hints), 5)  # M724 removes obsolete startup-stat tooltips
         for tip in html.hints:
             self.assertRegex(tip, r'[А-Яа-яЁё]', f'Character tooltip is not Russian: {tip[:60]}')
             self.assertLess(len(tip), 1300)

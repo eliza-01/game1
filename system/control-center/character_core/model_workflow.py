@@ -170,7 +170,6 @@ class CharacterModelWorkflowMixin:
             "updated_at": now,
         }
         values["status"] = self._status(values)
-        stats = self._validate_stats(data, old)
 
         with self.connect() as connection:
             connection.execute(
@@ -189,11 +188,6 @@ class CharacterModelWorkflowMixin:
                     values["published_sha256"], values["publication_pipeline"], values["moderation_state"], values["published_at"],
                 ),
             )
-            for key, value in stats.items():
-                connection.execute(
-                    "INSERT OR REPLACE INTO character_stats(character_id,stat_key,value) VALUES(?,?,?)",
-                    (character_id, key, value),
-                )
         self.export()
         return self.get(character_id)
 

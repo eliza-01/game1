@@ -13,7 +13,7 @@ local ok, err = pcall(function()
     local base = Balance.Rules.critChance
     local cap = Balance.Rules.maxCritChance
     local multiplier = Balance.Rules.critMultiplier
-    Stats.Initialize(character, {}, 1)
+    Stats.Initialize(character, 1)
     close(character:GetAttribute("CritChance"), math.min(base, cap))
     for _, weapon in ipairs(Balance.Weapons) do
         Stats.ApplyModifiers(character, {CritChance=weapon.critChance-base})

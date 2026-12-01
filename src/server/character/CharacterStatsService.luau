@@ -79,14 +79,14 @@ local function recompute(character: Model)
     character:SetAttribute("MoveSpeed", tonumber(character:GetAttribute("RunSpeed")) or Config.Default.RunSpeed)
 end
 
-function Service.Initialize(character: Model, _startingStats: any?, progressionLevel: number?)
+function Service.Initialize(character: Model, progressionLevel: number?)
 
     modifierSources[character] = {}
     local level = Balance.Level(progressionLevel or 1)
     setBase(character, "Level", level.level)
     setBase(character, "MaxHP", level.hp)
     setBase(character, "Damage", Balance.BaseDamageAt(level.level))
-    setBase(character, "Defense", 0)
+    setBase(character, "Defense", Balance.Rules.baseDefense)
     setBase(character, "AttackSpeed", Balance.Rules.baseAttackSpeed)
     setBase(character, "RunSpeed", Balance.Rules.baseRunSpeed)
     setBase(character, "CritChance", Balance.Rules.critChance)

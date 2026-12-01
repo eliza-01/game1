@@ -2,6 +2,7 @@
   "schemaVersion": 4,
   "rules": {
     "baseDamage": 5,
+    "baseDefense": 0,
     "baseAttackSpeed": 180,
     "critChance": 1,
     "upgradePercent": 6.67,

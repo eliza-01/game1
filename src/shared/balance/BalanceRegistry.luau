@@ -1718,6 +1718,7 @@ return table.freeze({
     ["rules"] = table.freeze({
         ["baseAttackSpeed"] = 180,
         ["baseDamage"] = 5,
+        ["baseDefense"] = 0,
         ["baseRunSpeed"] = 160,
         ["critChance"] = 1,
         ["critMultiplier"] = 2,

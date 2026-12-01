@@ -16,6 +16,7 @@ ITEMS = [
          ['CharacterRegistry.archetypes', 'CharacterStatsService'], [
              {'title': 'Работает в исходниках', 'lines': [
                  'CharacterService создаёт авторскую модель и выставляет runtime attributes для skeleton, stats, движения и анимаций.',
+                 'M724: Database → Main → Character — единственный редактор базовых статов и выбора Default / Studio admin сборки. HP первого уровня связан с Levels; уровень существующего персонажа определяется сохранённым XP. Визуальный рецепт не содержит стартовых статов.',
                  'SelectedCharacterArchetype хранится как атрибут Player текущей сессии; authoring registry — не данные пользователя.',
              ]},
              {'title': 'Недостающее / проверка', 'lines': [

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 
 import json
-from character_core.archetype_contract import SCHEMA_VERSION, PROJECT, RACES, GENDERS, DEFAULT_STATS
+from character_core.archetype_contract import SCHEMA_VERSION, PROJECT, RACES, GENDERS
 
 class CharacterRegistryExportMixin:
     def runtime_selection(self):
@@ -45,7 +45,6 @@ class CharacterRegistryExportMixin:
                     "revision": row["revision"],
                     "visualMode": row.get('visual_mode') or 'model',
                     "assembly": row.get('assembly_resolved'),
-                    "stats": row.get("stats") or dict(DEFAULT_STATS),
                     "model": {
                         "sourcePath": row["source_path"],
                         "preparedPath": row["prepared_path"],
@@ -116,9 +115,6 @@ class CharacterRegistryExportMixin:
                 f'\t\t\tstatus = {lua(row["status"])},',
                 f'\t\t\tvisualMode = {lua(row["visualMode"])},',
                 f'\t\t\trevision = {row["revision"]},',
-                "\t\t\tstats = table.freeze({",
-                *[f'\t\t\t\t{key} = {lua(value)},' for key, value in row["stats"].items()],
-                "\t\t\t}),",
                 "\t\t\tmodel = table.freeze({",
                 f'\t\t\t\tassetId = {lua(model["assetId"])},',
                 f'\t\t\t\tsourcePath = {lua(model["sourcePath"])},',

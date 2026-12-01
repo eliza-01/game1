@@ -47,12 +47,8 @@ def pin_unversioned_assemblies(db, key, published_revision):
         recipe = json.loads(character['assembly_json'])
         if recipe.get('rig_id') != key or 'rig_revision' in recipe:
             continue
-        stats = {}
-        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='character_stats'").fetchone():
-            stats = {r['stat_key']: r['value'] for r in db.execute(
-                'SELECT * FROM character_stats WHERE character_id=?', (character['id'],))}
         db.execute('''INSERT INTO character_assembly_history(character_id,revision,recipe_json,stats_json,changed_at)
-            VALUES(?,?,?,?,?)''', (character['id'],character['revision'],character['assembly_json'],json.dumps(stats),time.time()))
+            VALUES(?,?,?,?,?)''', (character['id'],character['revision'],character['assembly_json'],'{}',time.time()))
         recipe['rig_revision'] = published_revision
         db.execute('UPDATE characters SET assembly_json=?,revision=revision+1,updated_at=? WHERE id=?',
                    (json.dumps(recipe),time.time(),character['id']))

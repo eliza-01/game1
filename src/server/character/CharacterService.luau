@@ -233,7 +233,7 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
     character:SetAttribute("CombatUntilServerTime", 0)
     character:SetAttribute("MovementController", "ControllerManager")
     character:SetAttribute("VisualController", "AnimationController")
-    CharacterStatsService.Initialize(character, if row then row.stats else nil, Progression.LevelForPlayer(player))
+    CharacterStatsService.Initialize(character, Progression.LevelForPlayer(player))
     if reviveOnSpawn == true then
         -- Return-to-town spawns at full stats, but stays non-interactive until the
         -- owning client finishes the authored revive presentation. Movement, combat

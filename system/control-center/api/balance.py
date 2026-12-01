@@ -1,12 +1,23 @@
 from services import game_balance as balance
-from services import balance_patch_logs, skill_balance
+from services import balance_patch_logs, skill_balance, monster_models
 
 
 def snapshot(deps):
     data = balance.load()
     weapons = [{'slug': r['slug'], 'type': r['weapon_type']} for r in deps['weapons'].snapshot()['items']]
-    monsters = [{'slug': r['slug']} for r in deps['monsters'].snapshot()['items']]
-    return {'balance': data, 'revision': balance.digest(data), 'weaponModels': weapons, 'monsterModels': monsters, 'resolvedSkilledMonsters': skill_balance.resolve(data)}
+    def models(key, kind):
+        result = []
+        spawns = deps.get('monster_spawns' if kind == 'monster' else 'npc_spawns')
+        for r in deps[key].snapshot()['items']:
+            model = {'slug': r['slug'], 'name': r.get('name_en', r['slug']), 'status': r.get('status', ''), 'kind': kind}
+            if spawns:
+                ready = spawns.readiness(r['slug'])
+                model['ready'] = ready['ready'] and monster_models.REQUIRED_SLOTS.issubset(ready['publishedAnimationSlots'])
+            result.append(model)
+        return result
+    monsters = models('monsters', 'monster')
+    npcs = models('npcs', 'npc') if 'npcs' in deps else []
+    return {'balance': data, 'revision': balance.digest(data), 'weaponModels': weapons, 'monsterModels': monsters, 'stubModels': monsters + npcs, 'resolvedSkilledMonsters': skill_balance.resolve(data)}
 
 
 def read(path, deps):
@@ -26,6 +37,16 @@ def write(path, body, deps):
         if path == '/api/balance/monster-aggro':
             balance.sync_monster_aggro(payload.get('changes'),deps['weapons'].snapshot()['items'],deps['monsters'].snapshot()['items'])
             return 200, {'ok': True}
+        draft = balance.validate(payload.get('balance'))
+        previous = balance.load()
+        catalog = snapshot(deps)
+        allowed = {r['slug'] for r in catalog['monsterModels']}
+        for identity, slug in draft['monsterModels'].items():
+            if slug != previous['monsterModels'].get(identity) and slug not in allowed:
+                raise ValueError('Unknown monster model: ' + slug)
+        if draft['monsterStub'] != previous['monsterStub'] and draft['monsterStub'] not in {
+                r['kind'] + ':' + r['slug'] for r in catalog['stubModels']}:
+            raise ValueError('Unknown stub model')
         balance.save(payload.get('balance'),payload.get('revision'),deps['weapons'].snapshot()['items'],deps['monsters'].snapshot()['items'])
         return 200, snapshot(deps)
     except (ValueError,TypeError) as error:

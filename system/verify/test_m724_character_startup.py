@@ -23,7 +23,7 @@ class CharacterStartupM724(unittest.TestCase):
         original = copy.deepcopy(data)
         with tempfile.TemporaryDirectory() as tmp:
             source, output = Path(tmp)/'gameplay.json', Path(tmp)/'BalanceRegistry.luau'
-            data['weaponBindings'] = {}; data['monsterBindings'] = {}
+            data['weaponBindings'] = {}; data['monsterModels'] = {}
             source.write_text(json.dumps(data), encoding='utf8')
             output.write_text(game_balance.render(data), encoding='utf8')
             with patch.object(game_balance, 'SOURCE', source), patch.object(game_balance, 'OUTPUT', output):

@@ -3,9 +3,9 @@
   let snapshot=null, tab='rules', busy=false, dirty=false;
   const gradeNames=['Newbie','D','C','B','A','S','SS','SSS'];
   window.game1EquipmentGrade=level=>{const band=Math.max(0,Math.min(7,Math.floor(level/10)));return {name:gradeNames[band]+(level%10>=5?'+':''),required:Math.max(1,band*10)}};
-  const groups={rules:'Character',levels:'Levels',monsters:'Monsters',weapons:'Weapons',armor:'Armor',skills:'Skills',bindings:'Model bindings',spawnZones:'Spawn Zones',rescueRoutes:'Rescue Routes'};
-  const fields={levels:['level','hp','attackBonus','xpNext'],weapons:['id','type','level','damage','price','attackSpeedDelta','critChance','radius','arc','rarity','upgradePrice'],armor:['id','level','hp','price'],monsters:['id','nameEn','nameRu','type','level','hp','damage','critChance','xp','gold','attackRange','attackSpeed','runSpeed','aggroRadiusStuds','aggressive','deathChase']};
-  const names={nameEn:'EN',nameRu:'RU',aggroRadiusStuds:'Aggro · studs',aggressive:'Aggressive',deathChase:'Death Chase',runSpeed:'RunSpeed · /10 studs/s',attackSpeed:'ASPD',attackRange:'Range · studs',level:'LVL',hp:'HP',attackBonus:'Level ATK bonus',xpNext:'XP → next',damage:'ATK bonus',price:'Price',attackSpeedDelta:'ASPD Δ',critChance:'Crit %',radius:'Radius',arc:'Arc °',rarity:'Rarity',upgradePrice:'Upgrade cost',xp:'XP',gold:'Gold',id:'ID',type:'Type'};
+  const groups={rules:'Character',levels:'Levels',monsters:'Monsters',weapons:'Weapons',armor:'Armor',skills:'Skills',bindings:'Weapon bindings',spawnZones:'Spawn Zones',rescueRoutes:'Rescue Routes'};
+  const fields={levels:['level','hp','attackBonus','xpNext'],weapons:['id','type','level','damage','price','attackSpeedDelta','critChance','radius','arc','rarity','upgradePrice'],armor:['id','level','hp','price'],monsters:['id','nameEn','nameRu','model','type','level','hp','damage','critChance','xp','gold','attackRange','attackSpeed','runSpeed','aggroRadiusStuds','aggressive','deathChase']};
+  const names={model:'Model',nameEn:'EN',nameRu:'RU',aggroRadiusStuds:'Aggro · studs',aggressive:'Aggressive',deathChase:'Death Chase',runSpeed:'RunSpeed · /10 studs/s',attackSpeed:'ASPD',attackRange:'Range · studs',level:'LVL',hp:'HP',attackBonus:'Level ATK bonus',xpNext:'XP → next',damage:'ATK bonus',price:'Price',attackSpeedDelta:'ASPD Δ',critChance:'Crit %',radius:'Radius',arc:'Arc °',rarity:'Rarity',upgradePrice:'Upgrade cost',xp:'XP',gold:'Gold',id:'ID',type:'Type'};
   const labels={weapon:'Оружие',armor:'Броня',monster:'Монстр'};
   const label=id=>{const [kind,n]=id.split('_');return `${labels[kind]||kind}_${n}`};
   const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el};
@@ -25,7 +25,7 @@
       cell(tr,select(options,bindings[model.slug]||'',value=>{if(value)bindings[model.slug]=value;else delete bindings[model.slug];change()}));body.append(tr);
     }
   }
-  function applySearch(){const q=$('balance-search').value.trim().toLocaleLowerCase();for(const tr of $('balance-content').querySelectorAll('tbody tr')){const values=[tr.textContent,...Array.from(tr.querySelectorAll('input,select'),el=>el.value),tr.dataset.identity||''];tr.hidden=!!q&&!values.join(' ').toLocaleLowerCase().includes(q)}}
+  function applySearch(){const q=$('balance-search').value.trim().toLocaleLowerCase();for(const tr of $('balance-content').querySelectorAll('tbody tr')){const values=[...Array.from(tr.cells,td=>{const el=td.querySelector('input,select');return el?(el.tagName==='SELECT'?(el.selectedOptions[0]?.textContent||'')+' '+el.value:el.value):td.textContent}),tr.dataset.identity||''];tr.hidden=!!q&&!values.join(' ').toLocaleLowerCase().includes(q)}}
   $('balance-search').oninput=applySearch;
   function speciesEdit(row,key,value,body){const group=row.nameEn? snapshot.balance.monsters.filter(r=>r.nameEn===row.nameEn):[row];for(const r of group){r[key]=value;const input=body.querySelector(`[data-row="${r.id}"][data-field="${key}"]`);if(input){if(key==='aggressive'||key==='deathChase')input.checked=value;else if(document.activeElement!==input)input.value=value??''}}change()}
   let spawnLoadToken=0, spawnData=null;
@@ -36,13 +36,14 @@
     if(value===r[key])delete entry.changes[key];else entry.changes[key]=value;
     if(Object.keys(entry.changes).length)spawnChanges.set(r.spawnId,entry);else spawnChanges.delete(r.spawnId);
     tr.classList.toggle('spawn-dirty',spawnChanges.has(r.spawnId));
+    const del=tr.querySelector('.spawn-delete');if(del)del.disabled=busy||spawnChanges.has(r.spawnId);
     $('balance-save').disabled=busy||!hasChanges();status(hasChanges()?'Unsaved changes':'Ready');
   }
   function drawSpawnZones(){
     if(!spawnData)return;
     const content=$('balance-content');content.replaceChildren();
-    const note=node('p','Edit parameters here. Create, move or delete zones in Studio → Monster Spawns. Rojo Sync before Play.');note.className='spawn-note';content.append(note);
-    const body=table(['Monster · LVL','Place / map','Position · studs','Radius','Count','Aggressive','Aggro · studs','Pursuit mode','Home leash','Respawn · s','Enabled','Status']);
+    const note=node('p','Edit, show or delete saved zones here. Show / Delete require the matching Studio Place in Edit mode. Create / move in Studio → Monster Spawns.');note.className='spawn-note';content.append(note);
+    const body=table(['Monster · LVL','Place / map','Position · studs','Radius','Count','Aggressive','Aggro · studs','Pursuit mode','Home leash','Respawn · s','Enabled','Status','']);
     body.parentElement.className='spawn-zone-table';
     const choices=spawnData.species.flatMap(g=>g.levels.map(l=>[l.id,`${g.nameEn||g.key} · Lv.${l.level} · ${l.type}`]));
     for(const r of spawnData.records){
@@ -62,10 +63,37 @@
       const mode=select([['home','Home Leash'],['death','Death Chase']],draft.deathChase?'death':'home',v=>{set('deathChase',v==='death');leash.hidden=draft.deathChase;dash.hidden=!draft.deathChase;leash.disabled=draft.deathChase});
       leash.hidden=draft.deathChase;leash.disabled=draft.deathChase;dash.hidden=!draft.deathChase;cell(tr,mode);const holder=node('span');holder.append(leash,dash);cell(tr,holder);
       cell(tr,numeric('respawnSeconds',0,86400,'any','Respawn seconds'));cell(tr,check('enabled','Enabled'));
-      const changedModel=draft.balanceId!==r.balanceId;const ready=node('span',!draft.enabled?'Disabled':changedModel?'Save to check':r.readiness?.ready?'Ready':'Model pending');ready.className='tag';cell(tr,ready);body.append(tr);
+      const changedModel=draft.balanceId!==r.balanceId;const ready=node('span',!draft.enabled?'Disabled':changedModel?'Save to check':r.readiness?.ready?(r.stub?'Stub · '+(r.monster?.slug||''):'Ready'):'Model pending');ready.className='tag';cell(tr,ready);
+      const actions=node('span');actions.className='spawn-row-actions';
+      const show=node('button','Show');show.type='button';show.title='Select zone and focus camera in Studio';show.disabled=busy;show.onclick=()=>showSpawnZone(r);
+      const del=node('button','Delete');del.type='button';del.className='spawn-delete danger';del.title='Delete zone in Database and Studio';del.disabled=busy||spawnChanges.has(r.spawnId);del.onclick=()=>deleteSpawnZone(r);actions.append(show,del);cell(tr,actions);body.append(tr);
     }
     if(!spawnData.records.length)content.append(node('p','No saved zones.'));
     applySearch();
+  }
+  async function showSpawnZone(r){
+    if(busy)return;
+    busy=true;++spawnLoadToken;const content=$('balance-content'),tabs=$('balance-tabs');
+    content.inert=true;tabs.inert=true;$('balance-save').disabled=true;status('Showing zone in Studio…');
+    try{
+      const result=await request('/api/monster-spawns/select',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({spawnId:r.spawnId})});
+      if(!result.ok||result.selected!==true||result.spawnId!==r.spawnId)throw Error('Studio selection not confirmed');
+      status('Selected in Studio'+(hasChanges()?' · Unsaved changes preserved':''));
+    }catch(e){status(e.message)}
+    finally{busy=false;content.inert=false;tabs.inert=false;render()}
+  }
+  async function deleteSpawnZone(r){
+    if(busy||spawnChanges.has(r.spawnId))return;
+    if(!confirm(`Delete ${r.monsterName||'Monster'} · LVL ${r.level??'?'} zone ${r.spawnId.slice(-8)} from Database and Studio?`))return;
+    busy=true;++spawnLoadToken;const content=$('balance-content'),tabs=$('balance-tabs');
+    content.inert=true;tabs.inert=true;$('balance-save').disabled=true;status('Deleting in Studio…');
+    try{
+      const result=await request('/api/monster-spawns/database-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({spawnId:r.spawnId,expectedUpdatedAtUtc:r.updatedAtUtc??null})});
+      if(!result.ok||result.spawnId!==r.spawnId)throw Error('Deletion not confirmed; refresh Database');
+      spawnData.records=spawnData.records.filter(v=>v.spawnId!==r.spawnId);
+      status('Deleted from Database and Studio · Rojo Sync before Play');
+    }catch(e){status(e.message)}
+    finally{busy=false;content.inert=false;tabs.inert=false;render()}
   }
   async function renderSpawnZones(){
     if(spawnChanges.size&&spawnData){drawSpawnZones();return}
@@ -113,18 +141,20 @@
     }
     if(tab==='bindings'){
       bindingTable('Weapon model',snapshot.weaponModels,d.weaponBindings,d.weapons);
-      bindingTable('Monster model',snapshot.monsterModels,d.monsterBindings,d.monsters);return;
+      return;
     }
+    if(tab==='monsters')$('balance-content').append(window.game1MonsterModelEditor.renderStub(snapshot,()=>{change();render()}));
     const columns=tab==='monsters'?window.game1MonsterTable.columns(fields[tab]):fields[tab], headers=columns.map(k=>tab==='monsters'&&k==='damage'?'Damage':names[k]);if(tab==='levels')headers.push('Total XP');if(tab==='weapons')headers.push('Grade · required LVL','ATK +0 / max','Craft recipe · fee');
     const body=table(headers);let total=0;
     if(tab==='monsters')window.game1MonsterTable.decorate(body.parentElement.tHead.rows[0],columns,render);
-    const rows=tab==='monsters'?window.game1MonsterTable.rows(d.monsters):tab==='weapons'?[...d[tab]].sort((a,b)=>a.level-b.level||a.id.localeCompare(b.id)):d[tab];
+    const rows=tab==='monsters'?window.game1MonsterTable.rows(d.monsters,(row,key)=>key==='model'?window.game1MonsterModelEditor.label(snapshot,row):row[key]):tab==='weapons'?[...d[tab]].sort((a,b)=>a.level-b.level||a.id.localeCompare(b.id)):d[tab];
     for(const row of rows){const tr=node('tr');tr.dataset.identity=row.id||'';let derived,gradeCell;
       function updateDerived(){if(gradeCell){const g=window.game1EquipmentGrade(row.level);gradeCell.textContent=`${g.name} · ${g.required}`}if(tab==='weapons'&&derived)derived.textContent=`${d.rules.baseDamage+d.levels[row.level-1].attackBonus+row.damage} / ${d.rules.baseDamage+d.levels[row.level-1].attackBonus+Math.round(row.damage*(1+d.rules.maxUpgrade*d.rules.upgradePercent/100))}`}
       for(const key of columns){
-        if(key==='id'||key==='type'||(tab==='levels'&&key==='level'))cell(tr,key==='id'?label(row[key]):String(row[key]));
+        if(key==='model')cell(tr,window.game1MonsterModelEditor.renderModel(snapshot,row,()=>{change();render()}));
+        else if(key==='id'||key==='type'||(tab==='levels'&&key==='level'))cell(tr,key==='id'?label(row[key]):String(row[key]));
         else if(key==='aggressive'||key==='deathChase'){const input=node('input');input.type='checkbox';input.checked=row[key];input.dataset.row=row.id;input.dataset.field=key;input.onchange=()=>speciesEdit(row,key,input.checked,body);input.setAttribute('aria-label',`${row.nameEn||row.id} ${names[key]}`);cell(tr,input)}
-        else if(key==='nameEn'||key==='nameRu'){const input=node('input');input.type='text';input.maxLength=100;input.value=row[key];input.dataset.row=row.id;input.dataset.field=key;input.placeholder='—';input.onchange=()=>{const value=input.value.trim();speciesEdit(row,key,value,body)};cell(tr,input)}
+        else if(key==='nameEn'||key==='nameRu'){const input=node('input');input.type='text';input.maxLength=100;input.value=row[key];input.dataset.row=row.id;input.dataset.field=key;input.placeholder='—';input.onchange=()=>{const value=input.value.trim();speciesEdit(row,key,value,body);if(key==='nameEn')for(const el of body.querySelectorAll('select[data-model-row]')){const r=d.monsters.find(r=>r.id===el.dataset.modelRow);el.replaceWith(window.game1MonsterModelEditor.renderModel(snapshot,r,()=>{change();render()}))}};cell(tr,input)}
         else if(key==='price'&&row.recipe){const source=d.weapons.find(w=>w.id===row.recipe.swordId);const cost=node('span',String(2*source.price+row.recipe.fee));cost.dataset.recipeCost=row.id;cell(tr,cost)}
         else if(key==='rarity')cell(tr,select(['common','uncommon','rare','mythical','legendary','immortal'].map(v=>[v,v]),row[key],v=>{row[key]=v;change()}));
         else if(key==='aggroRadiusStuds'){const input=number(row[key],v=>speciesEdit(row,key,v,body));input.dataset.row=row.id;input.dataset.field=key;cell(tr,input)}
@@ -141,7 +171,7 @@
     busy=true;$('balance-save').disabled=true;const content=$('balance-content');content.inert=true;$('balance-tabs').inert=true;
     let balanceSaved=false;
     try{
-      if(dirty){snapshot=await request('/api/balance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({balance:snapshot.balance,revision:snapshot.revision})});dirty=false;balanceSaved=true}
+      if(dirty){snapshot=await request('/api/balance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({balance:snapshot.balance,revision:snapshot.revision})});dirty=false;balanceSaved=true;if(!spawnChanges.size)spawnData=null}
       if(spawnChanges.size){
         const result=await request('/api/monster-spawns/database-update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({updates:[...spawnChanges.values()]})});
         if(spawnData)for(const r of result.records){const i=spawnData.records.findIndex(v=>v.spawnId===r.spawnId);if(i>=0)spawnData.records[i]=r}

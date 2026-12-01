@@ -7,7 +7,7 @@ import math
 import re
 import uuid
 import threading
-from services import game_balance
+from services import game_balance, monster_models
 from datetime import datetime, timezone
 
 SCHEMA_VERSION = 1
@@ -39,6 +39,7 @@ class MonsterSpawnStore:
         self.root = root.resolve()
         self.monsters = monsters
         self.animations = animations
+        self.visual_stores = {kind: self}
         self.bridge = bridge
         self._lock = threading.RLock()
         self.manifest_path = self.root / f"assets/manifests/{self.kind}-spawns.json"
@@ -249,7 +250,7 @@ class MonsterSpawnStore:
                     result["deathChase"] = payload["deathChase"]
         return result
 
-    def _record_view(self, record: dict, data=None) -> dict:
+    def _record_view(self, record: dict, data=None, resolver=None) -> dict:
         value = json.loads(json.dumps(record))
         if self.kind == "npc":
             value.pop("spawnRadius", None)
@@ -258,15 +259,17 @@ class MonsterSpawnStore:
         if self.kind == "monster" and record.get("balanceId"):
             data = data if data is not None else game_balance.load(self.root)
             row = self._balance_row(record["balanceId"], data)
-            model = self._model_for_row(row, data)
+            resolver = resolver or monster_models.Resolver(data, self.visual_stores)
+            model, kind, stub, ready = resolver.resolve(row)
             value.setdefault("deathChase", row["deathChase"])
             name = row["nameEn"] or row["id"]
             value["monsterName"] = name
             value["level"] = row["level"]
             value["monster"] = {"slug": model["slug"] if model else "", "name": name,
                                 "nameRu": row["nameRu"], "status": model["status"] if model else "UNREGISTERED"}
-            value["readiness"] = self.readiness(model["slug"]) if model else {
-                "ready": False, "reasons": ["No unique model registered for this species."]}
+            value["readiness"] = ready
+            value["stub"] = stub
+            value["modelKind"] = kind
             value["syncState"] = "saved"
             return value
         monster = self._monster(record.get("monsterSlug"))
@@ -283,8 +286,8 @@ class MonsterSpawnStore:
         if self.kind == "monster":
             if data is None and (self.root / "config/balance/gameplay.json").is_file():
                 data = game_balance.load(self.root)
-            binding = data["monsterBindings"].get(monster["slug"]) if data else None
-            row = next((r for r in data["monsters"] if r["id"] == binding), None) if binding else None
+            row = monster_models.primary(data, monster["slug"]) if data else None
+            binding = row["id"] if row else None
             value["legacyBalanceId"] = binding
             value["level"] = row["level"] if row else None
             value["monsterName"] = value["monster"]["name"]
@@ -302,14 +305,7 @@ class MonsterSpawnStore:
         return row
 
     def _model_for_row(self, row, data, models=None):
-        # Existing bindings may point at test proxies (Gremlin -> Toad).
-        # For newly authored species require a matching model identity.
-        if not row["nameEn"]:
-            return None
-        candidates = [m for m in (models if models is not None else self.monsters.list())
-                      if str(m.get("name_en") or "").lower() == row["nameEn"].lower()]
-        bound = [m for m in candidates if data["monsterBindings"].get(m["slug"]) == row["id"]]
-        return bound[0] if len(bound) == 1 else candidates[0] if len(candidates) == 1 else None
+        return monster_models.direct(data, row, models if models is not None else self.monsters.list())
 
     def studio_catalog(self):
         if self.kind != "monster":
@@ -317,21 +313,20 @@ class MonsterSpawnStore:
         with self._lock:
             data = game_balance.load(self.root)
             groups = {}
-            models = self.monsters.list()
-            readiness = {}
+            resolver = monster_models.Resolver(data, self.visual_stores)
             for row in data["monsters"]:
                 key = row["nameEn"] or row["id"]
                 group = groups.setdefault(key, {"nameEn": row["nameEn"], "nameRu": row["nameRu"],
                                                 "key": key, "levels": []})
-                model = self._model_for_row(row, data, models)
-                if model and model["slug"] not in readiness:
-                    readiness[model["slug"]] = self.readiness(model["slug"])["ready"]
+                model = resolver.direct(row)
+                effective, kind, stub, ready = resolver.resolve(row)
                 group["levels"].append({**row, "modelSlug": model["slug"] if model else "",
-                                        "ready": readiness[model["slug"]] if model else False})
+                                        "effectiveModelSlug": effective["slug"] if effective else "",
+                                        "modelKind": kind, "stub": stub, "ready": ready["ready"]})
             catalog = sorted(groups.values(), key=lambda g: (not bool(g["nameEn"]), g["key"].lower()))
             for group in catalog:
                 group["levels"].sort(key=lambda r: (r["level"], r["type"], r["id"]))
-            records = [self._record_view(r, data) for r in self._load()["records"].values()]
+            records = [self._record_view(r, data, resolver) for r in self._load()["records"].values()]
             return {"species": catalog, "records": records,
                     "defaults": dict(MONSTER_SPAWN_DEFAULTS)}
 
@@ -367,6 +362,37 @@ class MonsterSpawnStore:
             # callback into the very plugin that is waiting for this request.
             self._commit({**manifest, "records": {**manifest["records"], record["spawnId"]: record}})
             return {"ok": True, "record": view}
+
+    def database_delete(self, payload):
+        """Commit only against a live, validated Studio deletion acknowledgement."""
+        if self.kind != "monster" or not isinstance(payload, dict) or set(payload) != {"spawnId", "expectedUpdatedAtUtc"}:
+            raise ValueError("Invalid Database zone deletion")
+        with self._lock:
+            manifest = self._load()
+            spawn_id = payload["spawnId"]
+            record = manifest["records"].get(spawn_id) if isinstance(spawn_id, str) else None
+            if not record or payload["expectedUpdatedAtUtc"] != record.get("updatedAtUtc"):
+                raise ValueError("Zone missing or changed; refresh Database")
+            operation_id = str(uuid.uuid4())
+            committed = False
+
+            def commit(result):
+                nonlocal committed
+                if (result.get("operationId") != operation_id or result.get("action") != "database-delete"
+                        or result.get("entityKind") != self.kind
+                        or result.get("spawnId") != spawn_id or result.get("placeId") != record["placeId"]
+                        or result.get("mapKey") != record["mapKey"] or result.get("staged") is not True
+                        or type(result.get("markerCount")) is not int or result["markerCount"] < 1):
+                    raise ValueError("Studio did not confirm the requested zone; nothing deleted")
+                self._commit({**manifest, "records": {k: v for k, v in manifest["records"].items() if k != spawn_id}})
+                committed = True
+
+            self.bridge("database-delete", operation_id=operation_id, spawn_id=spawn_id,
+                        place_id=record["placeId"], map_key=record["mapKey"], timeout_seconds=20,
+                        commit_result=commit)
+            if not committed:
+                raise RuntimeError("Studio did not confirm deletion; nothing deleted")
+            return {"ok": True, "spawnId": spawn_id}
 
     def database_update(self, payload):
         """Edit existing zone parameters only; Studio owns identity and placement."""
@@ -429,7 +455,8 @@ class MonsterSpawnStore:
                 "missingAnimationSlots": ready["missingAnimationSlots"],
                 **(game_balance.monster_spawn_defaults(data, row) if self.kind == "monster" else {}),
             })
-        records = [self._record_view(row, data) for _, row in sorted(manifest["records"].items())]
+        resolver = monster_models.Resolver(data, self.visual_stores) if data else None
+        records = [self._record_view(row, data, resolver) for _, row in sorted(manifest["records"].items())]
         if self.kind == "npc":
             records.sort(key=lambda row: (row.get("placedAtUtc") or "", row["spawnId"]), reverse=True)
         return {
@@ -526,9 +553,21 @@ class MonsterSpawnStore:
 
     def select(self, payload: dict) -> dict:
         spawn_id = str(payload.get("spawnId") or "").strip().lower()
-        if spawn_id not in self._load()["records"]:
-            raise ValueError("Monster Spawn is not registered")
-        return self.bridge("select", operation_id=str(uuid.uuid4()), spawn_id=spawn_id, timeout_seconds=30)
+        with self._lock:
+            record = self._load()["records"].get(spawn_id)
+            if not record:
+                raise ValueError("Spawn is not registered; refresh the list")
+            operation_id = str(uuid.uuid4())
+            if self.kind == "npc":
+                return self.bridge("select", operation_id=operation_id, spawn_id=spawn_id, timeout_seconds=30)
+            result = self.bridge("select", operation_id=operation_id, spawn_id=spawn_id,
+                                 place_id=record["placeId"], map_key=record["mapKey"], timeout_seconds=20)
+            if (result.get("operationId") != operation_id or result.get("action") != "select"
+                    or result.get("entityKind") != self.kind or result.get("spawnId") != spawn_id
+                    or result.get("placeId") != record["placeId"] or result.get("mapKey") != record["mapKey"]
+                    or result.get("selected") is not True or not result.get("markerPath")):
+                raise RuntimeError("Studio did not confirm the requested zone selection")
+            return {"ok": True, **result}
 
     def delete(self, payload: dict) -> dict:
         manifest = self._load()

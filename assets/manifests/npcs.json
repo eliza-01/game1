@@ -141,7 +141,7 @@
       },
       "behavior": {
         "retaliateWhenAttacked": true,
-        "attackRadiusStuds": 8.0
+        "attackRadiusStuds": 10.0
       },
       "status": "PUBLISHED",
       "publicationUpgradeAvailable": true,
@@ -197,7 +197,7 @@
       },
       "behavior": {
         "retaliateWhenAttacked": true,
-        "attackRadiusStuds": 7.0
+        "attackRadiusStuds": 10.0
       },
       "status": "PUBLISHED",
       "publicationUpgradeAvailable": true,
@@ -253,7 +253,7 @@
       },
       "behavior": {
         "retaliateWhenAttacked": true,
-        "attackRadiusStuds": 7.0
+        "attackRadiusStuds": 10.0
       },
       "status": "PUBLISHED",
       "publicationUpgradeAvailable": true,

@@ -597,6 +597,18 @@ def route(path, body, deps):
         except Exception as error:
             return out(400, {"error": str(error)})
 
+    if path == "/api/monster-spawns/select":
+        try:
+            return out(200, monster_spawns.select(body()))
+        except Exception as error:
+            return out(400, {"error": str(error)})
+
+    if path == "/api/monster-spawns/database-delete":
+        try:
+            return out(200, monster_spawns.database_delete(body()))
+        except Exception as error:
+            return out(400, {"error": str(error)})
+
     if path == "/api/monster-spawns/database-update":
         try:
             return out(200, monster_spawns.database_update(body()))

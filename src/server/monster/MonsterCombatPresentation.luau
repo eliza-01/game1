@@ -3,7 +3,8 @@
 -- Does not select targets, own AI states, calculate navigation, or apply damage.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
-local MonsterAnimationRegistry = require(Shared:WaitForChild("monster"):WaitForChild("MonsterAnimationRegistry"))
+local Catalog = require(Shared:WaitForChild("world"):WaitForChild("MnpcVisualCatalog"))
+local Identity = require(Shared:WaitForChild("world"):WaitForChild("MnpcVisualIdentity"))
 local AnimationSpeedScaling = require(Shared:WaitForChild("animation"):WaitForChild("AnimationSpeedScaling"))
 
 local MonsterCombatPresentation = {}
@@ -16,8 +17,8 @@ local function finite(value: any, fallback: number): number
     return n
 end
 
-function MonsterCombatPresentation.PublishedRows(slug: string, slot: string): {any}
-    local profile = MonsterAnimationRegistry.profiles and MonsterAnimationRegistry.profiles[slug]
+function MonsterCombatPresentation.PublishedRows(model: Model, slot: string): {any}
+    local profile = Catalog.MonsterProfile(Identity.Kind(model), Identity.Slug(model), model:GetAttribute("Game1MnpcVisualWeaponSet") or "")
     local rows = profile and profile.slots and profile.slots[slot]
     local result = {}
     for _, row in ipairs(typeof(rows) == "table" and rows or {}) do
@@ -85,11 +86,14 @@ function MonsterCombatPresentation.Stop(agent: any)
 end
 
 -- Combat AI tracks are distinct from the spawner's idle/death owner.
-function MonsterCombatPresentation.PrepareBinding(animator: Animator, runRow: any?, idleRow: any?): any
-    local binding = {animator = animator}
+function MonsterCombatPresentation.PrepareBinding(animator: Animator, runRow: any?, idleRow: any?, nativeAttackRows: {any}?): any
+    local binding = {animator = animator, nativeAttacks = {}}
     local ok, err = pcall(function()
         binding.runTrack = runRow and MonsterCombatPresentation.LoadTrack(animator, runRow, true) or nil
         binding.combatIdleTrack = idleRow and MonsterCombatPresentation.LoadTrack(animator, idleRow, true) or nil
+        for _, row in ipairs(nativeAttackRows or {}) do
+            binding.nativeAttacks[row.clipId] = MonsterCombatPresentation.LoadTrack(animator, row, false)
+        end
     end)
     if not ok then
         MonsterCombatPresentation.DestroyBinding(binding)
@@ -99,6 +103,7 @@ function MonsterCombatPresentation.PrepareBinding(animator: Animator, runRow: an
 end
 
 function MonsterCombatPresentation.DestroyBinding(binding: any)
+    for _, track in pairs(binding.nativeAttacks or {}) do pcall(function() track:Destroy() end) end
     for _, name in ipairs({"runTrack", "combatIdleTrack"}) do
         local track = binding[name]
         if track then pcall(function() track:Destroy() end) end
@@ -107,12 +112,14 @@ end
 
 function MonsterCombatPresentation.ApplyBinding(agent: any, binding: any)
     agent.animator = binding.animator
+    agent.nativeAttacks = binding.nativeAttacks
     agent.runTrack = binding.runTrack
     agent.combatIdleTrack = binding.combatIdleTrack
 end
 
 function MonsterCombatPresentation.ReleaseBinding(agent: any)
     MonsterCombatPresentation.DestroyBinding(agent)
+    agent.nativeAttacks = nil
     agent.animator = nil
     agent.runTrack = nil
     agent.combatIdleTrack = nil
@@ -168,11 +175,16 @@ function MonsterCombatPresentation.Initialize(agent: any, runRow: any?, random: 
     end
 end
 
+function MonsterCombatPresentation.AttackLength(agent: any, row: any): number?
+    local track = agent.nativeAttacks and agent.nativeAttacks[row.clipId]
+    return track and track.Length
+end
+
 function MonsterCombatPresentation.PlayAttack(agent: any, row: any, percent: number)
     stopTrack(agent.runTrack)
     stopTrack(agent.combatIdleTrack)
     stopTrack(agent.attackTrack)
-    agent.attackTrack = MonsterCombatPresentation.LoadTrack(agent.animator, row, false)
+    agent.attackTrack = (agent.nativeAttacks and agent.nativeAttacks[row.clipId]) or MonsterCombatPresentation.LoadTrack(agent.animator, row, false)
     if agent.attackTrack then agent.attackTrack:Play(0.05, 1, math.max(0.01, percent / 100)) end
     agent.model:SetAttribute("MonsterAnimationState", "attack")
     agent.model:SetAttribute("AnimationPlaybackSpeedPercent", percent)

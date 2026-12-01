@@ -21,7 +21,7 @@ class WorldDesign(unittest.TestCase):
         for name in ([],1,'a'*101,'a\nb'):
             changed=deepcopy(data);changed['monsters'][0]['nameEn']=name
             with self.assertRaises(ValueError): balance.validate(changed)
-        self.assertEqual(data['monsterBindings']['gremlin'],'monster_001') # existing production spawn unchanged
+        self.assertEqual(data['monsterModels']['monster_011'],'gremlin') # existing production spawn unchanged
         self.assertIn("else if(key==='nameEn'||key==='nameRu')",read('system/control-center/static/game-balance.js'))
     def test_design_runtime_topology_and_images(self):
         card=KanbanStore(ROOT).detail('KBN-0031');spec=card['spec']

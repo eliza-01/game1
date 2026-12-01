@@ -3,6 +3,7 @@ local Registry = require(script.Parent:WaitForChild("AnimationSpeedScalingRegist
 local Policy = {}
 
 function Policy.TargetForModel(model: Model): (string, string)
+    if model:GetAttribute("Game1MnpcVisualKind") == "NPC" then return "humanoid", "all" end
     if model:GetAttribute("Game1MonsterRuntime") == true or model:GetAttribute("MonsterSlug") ~= nil then
         return "monster", string.lower(tostring(model:GetAttribute("MonsterSlug") or ""))
     end

@@ -148,14 +148,14 @@ function Authoring.new(services)
         button("‹ Monster list", function() cancelDraft(); renderList() end)
         label((if species.nameEn ~= "" then species.nameEn else species.key) .. " · " .. species.nameRu)
         for _, row in ipairs(species.levels) do
-            button(("Lv.%d · %s · %s"):format(row.level, row.type, if row.ready then "READY" else "MODEL PENDING"), function() choose(row, existing) end)
+            button(("Lv.%d · %s · %s"):format(row.level, row.type, if row.ready then (if row.stub then "STUB" else "READY") else "MODEL PENDING"), function() choose(row, existing) end)
         end
     end
     renderForm = function()
         clear()
         button("‹ Levels / cancel draft", function() cancelDraft(); renderList() end)
         label(draft.monsterName .. " · Lv." .. selected.level .. " · " .. selected.type)
-        label(if selected.ready then "Published model and clips ready" else "Planning only · runtime waits for published model and clips", 40)
+        label(if selected.ready then (if selected.stub then "Stub · " .. tostring(selected.effectiveModelSlug) else "Published model and clips ready") else "Planning only · runtime waits for published model and clips", 40)
         local map = line(content, "TextBox", draft.mapKey, 30); map.ClearTextOnFocus = false
         map.PlaceholderText = "Map key"
         map.FocusLost:Connect(function() if draft and not busy and not runService:IsRunning() then draft.mapKey = map.Text end end)
@@ -224,7 +224,7 @@ function Authoring.new(services)
         label("SAVED ZONES · current Place", 28)
         for _, record in ipairs(catalog.records) do
             if here(record) then
-                button((record.monsterName or "Monster") .. " · " .. tostring(record.level or "?") .. " · " .. record.spawnId:sub(-8), function()
+                button((record.monsterName or "Monster") .. " · " .. tostring(record.level or "?") .. " · " .. (if record.readiness and record.readiness.ready then (if record.stub then "STUB" else "READY") else "PENDING") .. " · " .. record.spawnId:sub(-8), function()
                     for _, species in ipairs(catalog.species) do
                         for _, row in ipairs(species.levels) do
                             if row.id == record.balanceId then choose(row, record); return end
@@ -252,5 +252,16 @@ function Authoring.new(services)
     plugin.Unloading:Connect(function() if draft then markers.ClearPreview(draft.spawnId) end end)
     renderList()
     if dock.Enabled then task.defer(open) end
+    return function(id)
+        if catalog then
+            for i = #catalog.records, 1, -1 do
+                if catalog.records[i].spawnId == id then table.remove(catalog.records, i) end
+            end
+        end
+        if busy then return end -- in-flight edits still carry the revision guard
+        if draft and draft.spawnId == id then cancelDraft() end
+        if not draft and dock.Enabled then renderList() end
+        setStatus("Zone deleted from Database and Studio")
+    end
 end
 return table.freeze(Authoring)

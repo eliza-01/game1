@@ -32,7 +32,7 @@ def read(path): return (ROOT/path).read_text(encoding='utf8')
 class MonsterAggro(unittest.TestCase):
     def setUp(self):
         self.data = deepcopy(b.load())
-        self.data['monsterBindings']={'gremlin':'monster_001'}
+        self.data['monsterModels']={'monster_001':'gremlin'}
         for row in self.data['monsters']:
             if row['nameEn']=='Toad': row.update(aggressive=True, aggroRadiusStuds=22.5)
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)

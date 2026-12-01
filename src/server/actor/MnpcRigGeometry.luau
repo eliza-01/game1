@@ -69,13 +69,13 @@ function Geometry.VisibleBounds(model)
     return CFrame.new(center), size
 end
 
-function Geometry.Plan(template, rootFrame, surface, yaw, kind)
+function Geometry.Plan(template, rootFrame, surface, yaw, kind, visualKind)
     local data = describe(template)
     if not data then return nil end
     local pivot = CFrame.new(surface) * CFrame.Angles(0, yaw, 0) * data.pivot.Rotation
     local transform = pivot * data.pivot:Inverse()
     local groundParts = data.wrapperParts
-    if kind == "NPC" then groundParts = data.visualParts end
+    if (visualKind or kind) == "NPC" then groundParts = data.visualParts end
     local center, size = bounds(groundParts, transform)
     local lift = Vector3.new(0, surface.Y - (center.Y - size.Y*0.5), 0)
     local boxCenter, boxSize = bounds(data.visualParts, transform)

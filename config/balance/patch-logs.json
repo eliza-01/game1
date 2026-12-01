@@ -72,6 +72,10 @@
     {
       "patch": 557,
       "message": "Death Chase по виду: преследование до выхода из исходной территории; обычный leash при отсутствии границ. Main: Monsters, Skills, Weapons, Levels. Удалены короткие Might/Haste и их тестовые профили."
+    },
+    {
+      "patch": 725,
+      "message": "Model в Database Monsters, Gremlin LVL 11, общий выбираемый Stub из Monster/NPC. Однократно: дальность зарегистрированных MNPC <9 studs → 10, 70 строк Database без изменений."
     }
   ]
 }

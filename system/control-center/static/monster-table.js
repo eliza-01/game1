@@ -13,10 +13,10 @@
     return [...order];
   }
   function persist(){try{localStorage.setItem(storageKey,JSON.stringify({order,sortKey,descending}));}catch(_) {}}
-  function rows(source){
+  function rows(source,value=(row,key)=>row[key]){
     if(!sortKey)return [...source];
     return [...source].sort((a,b)=>{
-      const x=a[sortKey],y=b[sortKey];
+      const x=value(a,sortKey),y=value(b,sortKey);
       const empty=v=>v==null||v==='';
       if(empty(x)!==empty(y))return empty(x)?1:-1;
       const cmp=typeof x==='number'&&typeof y==='number'?x-y:

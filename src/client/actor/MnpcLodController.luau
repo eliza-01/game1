@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local World = Shared:WaitForChild("world")
 local Registry = require(World:WaitForChild("MnpcLodRegistry"))
+local Identity = require(Shared:WaitForChild("world"):WaitForChild("MnpcVisualIdentity"))
 local Policy = require(World:WaitForChild("MnpcLodPolicy"))
 local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 local AttackConfig = require(Shared:WaitForChild("combat"):WaitForChild("AttackConfig"))
@@ -143,8 +144,7 @@ function Controller:_observe(player, root)
     for model, record in pairs(self.records) do
         local actorRoot = rootOf(model, "HumanoidRootPart")
         local collider = rootOf(model, "RootCollider")
-        local slug = model:GetAttribute(record.kind == "NPC" and "NpcSlug" or "MonsterSlug")
-        local key = Policy.Key(record.kind, slug)
+        local key = Policy.Key(Identity.Kind(model), Identity.Slug(model))
         local entry = key and Registry.actors[key]
         local profile = entry and entry.profile or Registry.defaults
         local ready = actorRoot and key and model:GetAttribute("Game1MnpcKind") == record.kind

@@ -8,7 +8,7 @@ local NpcRegistry = require(Shared:WaitForChild("npc"):WaitForChild("NpcRegistry
 local NpcAnimationRegistry = require(Shared:WaitForChild("npc"):WaitForChild("NpcAnimationRegistry"))
 local AnimationSpeedScaling = require(Shared:WaitForChild("animation"):WaitForChild("AnimationSpeedScaling"))
 local NpcMovementPolicy = require(Shared:WaitForChild("npc"):WaitForChild("NpcMovementPolicy"))
-local AttackTimelineConfig = require(Shared:WaitForChild("combat"):WaitForChild("AttackTimelineConfig"))
+local AttackTiming = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorAttackTiming"))
 local WeightedAnimationChoice = require(Shared:WaitForChild("animation"):WaitForChild("WeightedAnimationChoice"))
 local DamageSignals = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("ActorDamageSignals"))
 local CombatStateService = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("CombatStateService"))
@@ -226,16 +226,8 @@ local function beginAttack(agent: any, target: Model)
     if not row then return end
     local scaling = AnimationSpeedScaling.ResolveDetailsForModel(agent.model, "attack", nil, row.animationId)
     local percent = if scaling.hasRule then scaling.percent else math.clamp(finite(agent.model:GetAttribute("AttackSpeed"), 100), 1, 400)
-    local timing = AttackTimelineConfig.ResolveRuntime(row.clipId, percent)
-    if not timing then
-        -- Current NPC clips have no authored Hit timeline. Keep the existing
-        -- midpoint fallback, based on the actual loaded one-shot clip length.
-        -- No new damage timer or synthetic clip duration is introduced.
-        local length = agent.presentation.AttackLength(row)
-        if not length or length <= 0 then return end
-        local duration = math.max(.05, length / math.max(.01, percent / 100))
-        timing = {duration = duration + AttackTimelineConfig.EndGuardSeconds, events = {Hit = {time = duration * .5}}}
-    end
+    local timing = AttackTiming.Resolve(row, percent, agent.presentation.AttackLength)
+    if not timing then return end
     Executor.Begin(agent, target, row, percent, timing, AttackMovement, AttackPolicy, timing.duration, false)
 end
 

@@ -15,7 +15,7 @@ return table.freeze({
 				aggressive = true,
 				aggroRadiusStuds = 32,
 				riseFromGround = true,
-				attackRadiusStuds = 5,
+				attackRadiusStuds = 10,
 			}),
 			stats = table.freeze({
 				["MaxHP"] = 100,

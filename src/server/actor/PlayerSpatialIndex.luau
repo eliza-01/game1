@@ -36,10 +36,35 @@ function Index.Invalidate()
     snapshot = nil
 end
 
-function Index.Query(position, radius)
+local function currentGrid()
     local grid = snapshot or build()
     if inBatch then snapshot = grid end
-    return grid:Query(position.X, position.Z, radius)
+    return grid
+end
+
+function Index.Query(position, radius)
+    return currentGrid():Query(position.X, position.Z, radius)
+end
+
+function Index.VisitPositions(visit)
+    for _, record in ipairs(currentGrid().records) do
+        visit(record.x, record.z, record.player)
+    end
+end
+
+-- Conservative eligibility: proximity only. Combat policy still validates
+-- life, territory, isolation and actual target selection.
+function Index.HasNearby(position, radius, qualifies)
+    local squared = radius * radius
+    for _, player in ipairs(Index.Query(position, radius)) do
+        local root = Root.Get(player.Character)
+        if root then
+            local dx, dz = root.Position.X - position.X, root.Position.Z - position.Z
+            local distanceSquared = dx * dx + dz * dz
+            if distanceSquared <= squared and (not qualifies or qualifies(player, distanceSquared)) then return true end
+        end
+    end
+    return false
 end
 
 Players.PlayerAdded:Connect(Index.Invalidate)

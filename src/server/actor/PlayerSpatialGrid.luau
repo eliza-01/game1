@@ -23,7 +23,7 @@ function Grid:Add(player, x, z)
         column[iz] = cell
         table.insert(self.cells, cell)
     end
-    local record = {player = player, order = #self.records + 1}
+    local record = {player = player, order = #self.records + 1, x = x, z = z}
     table.insert(self.records, record)
     table.insert(cell.records, record)
 end

@@ -17,6 +17,7 @@ require = function(key)
     if key == "PlayerSpatialIndex" then return {Query=function(_,radius) queries=queries+1; return players end} end
     if key == "ActorTargetRoot" then return {Get=function(character) return character end} end
     if key == "MnpcLodPolicy" then return policy end
+    if key == "MnpcVisualIdentity" then return dofile(arg[2]:gsub("MnpcLodPolicy.luau$", "MnpcVisualIdentity.luau")) end
     if key == "MnpcLodRegistry" then return profiles end
     if key == "AttackConfig" then return {Range=7,MaxAimDistance=420} end
     if key == "Balance" then return {Weapons={{radius=40}}} end

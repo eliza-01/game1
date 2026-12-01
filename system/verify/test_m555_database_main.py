@@ -34,7 +34,7 @@ class DatabaseMain(unittest.TestCase):
             if m['nameEn']=='Toad': m['aggroRadiusStuds']=21
         weapons={w['id']:w for w in d['weapons']}
         models=[{'slug':slug,'weapon_type':weapons[identity]['type']} for slug,identity in d['weaponBindings'].items()]
-        monsters=[{'slug':slug} for slug in d['monsterBindings']]
+        monsters=[{'slug':slug} for slug in d['monsterModels'].values()]
         with tempfile.TemporaryDirectory() as directory:
             source=Path(directory)/'gameplay.json';output=Path(directory)/'BalanceRegistry.luau'
             source.write_text(json.dumps(self.data),encoding='utf8');output.write_text(balance.render(self.data),encoding='utf8')

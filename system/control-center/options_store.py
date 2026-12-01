@@ -278,7 +278,7 @@ def normalize_monster_ai(change, base=None):
     lod = change.get('adaptiveLod', {})
     if not isinstance(lod, dict) or set(lod) - {'enabled', 'dormantSeconds'}:
         raise ValueError('invalid adaptive AI LOD fields')
-    lod_enabled = lod.get('enabled', old_lod.get('enabled', False))
+    lod_enabled = lod.get('enabled', old_lod.get('enabled', True))
     seconds = lod.get('dormantSeconds', old_lod.get('dormantSeconds', 2))
     if type(lod_enabled) is not bool:
         raise ValueError('adaptiveLod.enabled must be boolean')

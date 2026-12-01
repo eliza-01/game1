@@ -54,7 +54,7 @@ class MnpcShellGeometry(unittest.TestCase):
         self.assertLess(visual.index('    local weld = bindVisual(navigationRoot, collider'), visual.index('    collider.CanQuery = true'))
         self.assertNotIn('navigationRoot.CFrame =', visual)
         self.assertNotIn('model:PivotTo(', visual)
-        self.assertIn('groundAlign(staged, visual, surface, yaw, kind)', visual)
+        self.assertIn('groundAlign(staged, visual, surface, yaw, Identity.Kind(model))', visual)
 
 if __name__ == '__main__':
     unittest.main()

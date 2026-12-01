@@ -77,9 +77,9 @@ local function registerModel(model: Model, random: Random, stepAgent: (any) -> (
                 return
             end
             local slug = string.lower(tostring(model:GetAttribute("MonsterSlug") or ""))
-            local runRow = Presentation.PublishedRows(slug, "run")[1] or Presentation.PublishedRows(slug, "walk")[1]
-            local combatIdleRow = Presentation.PublishedRows(slug, "combat_idle")[1] or Presentation.PublishedRows(slug, "idle")[1]
-            local attackRows = Presentation.PublishedRows(slug, "attack")
+            local runRow = Presentation.PublishedRows(model, "run")[1] or Presentation.PublishedRows(model, "walk")[1]
+            local combatIdleRow = Presentation.PublishedRows(model, "combat_idle")[1] or Presentation.PublishedRows(model, "idle")[1]
+            local attackRows = Presentation.PublishedRows(model, "attack")
             if #attackRows == 0 then
                 warn("[game1][monster-ai] no published attack animation for " .. slug)
             end
@@ -103,6 +103,7 @@ local function registerModel(model: Model, random: Random, stepAgent: (any) -> (
                 attackEndsAt = 0,
                 nextAttackAt = 0,
                 nextTargetScanAt = 0,
+                aggroRadiusOf = TargetPolicy.AggroRadius,
                 attackPursuitActive = false,
                 attackPursuit = AttackExecutor.NewPursuit(root, humanoid),
                 state = "Idle",
@@ -124,7 +125,8 @@ local function registerModel(model: Model, random: Random, stepAgent: (any) -> (
                         warn("[game1][monster-ai] rig ready without Animator: " .. model.Name)
                         return
                     end
-                    local ok, tracks = pcall(Presentation.PrepareBinding, animator, runRow, combatIdleRow)
+                    local ok, tracks = pcall(Presentation.PrepareBinding, animator, runRow, combatIdleRow,
+                        if model:GetAttribute("Game1MnpcVisualKind") == "NPC" then attackRows else nil)
                     if not ok then
                         agent.poseBinding:Abort(ticket)
                         warn("[game1][monster-ai] pose preparation failed: " .. tostring(tracks))
@@ -165,11 +167,17 @@ local function registerModel(model: Model, random: Random, stepAgent: (any) -> (
             if Activity.Enabled then
                 -- Signals only change the deadline; existing damage handling
                 -- and state transitions remain the sole gameplay owners.
-                for _, attribute in ipairs({"MonsterCombatActive", "MonsterAggressive", "MonsterSpawning", "LifeState"}) do
+                for _, attribute in ipairs({"MonsterCombatActive", "MonsterAggressive", "MonsterAggroRadius", "MonsterSpawning", "LifeState"}) do
                     table.insert(agent.lifecycleConnections, model:GetAttributeChangedSignal(attribute):Connect(function()
                         Scheduler.Wake(agent)
                     end))
                 end
+                table.insert(agent.lifecycleConnections, root:GetPropertyChangedSignal("CFrame"):Connect(function()
+                    Scheduler.Wake(agent)
+                end))
+                table.insert(agent.lifecycleConnections, root:GetPropertyChangedSignal("Anchored"):Connect(function()
+                    Scheduler.Wake(agent)
+                end))
             end
             Scheduler.Register(agent, thinkInterval, thinkInterval + random:NextNumber(0, thinkInterval), stepAgent, releaseAgent, nil, if Activity.Enabled then Activity.MonsterDelay else nil)
             ready()

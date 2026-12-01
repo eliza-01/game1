@@ -100,7 +100,7 @@ local function acquireSampler(entry): boolean
 	entry.acquiring = true
 	local sampler, err
 	if os.clock() >= (entry.nativeRetryAt or 0) then
-		sampler, err = NativeLower.new(entry, "monster", tostring(entry.model:GetAttribute("MonsterSlug") or ""), runId, speed, phase)
+		sampler, err = NativeLower.new(entry, if entry.model:GetAttribute("Game1MnpcVisualKind") == "NPC" then "npc" else "monster", tostring(entry.model:GetAttribute("MonsterSlug") or ""), runId, speed, phase)
 		if err then
 			entry.nativeRetryAt = os.clock() + 10
 			warnOnce(baseKey .. "|native", "native lower fallback: " .. err)

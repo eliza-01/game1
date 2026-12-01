@@ -17,7 +17,7 @@ def read(path):
 class MonsterTypes(unittest.TestCase):
     def test_two_complete_branches(self):
         data = b.load()
-        self.assertEqual(data['schemaVersion'], 4)
+        self.assertEqual(data['schemaVersion'], 5)
         self.assertEqual(len(data['levels']), 35)
         for kind, offset in [('melee', 0), ('ranged', 35)]:
             rows = [r for r in data['monsters'] if r['type'] == kind]
@@ -32,8 +32,8 @@ class MonsterTypes(unittest.TestCase):
         draft['monsters'][35]['attackRange'] = 7
         with self.assertRaises(ValueError): b.validate(draft)
         draft = deepcopy(data)
-        draft['monsterBindings']['gremlin'] = 'monster_036'
-        self.assertEqual(b.validate(draft)['monsterBindings']['gremlin'], 'monster_036')
+        draft['monsterModels']['monster_036'] = 'gremlin'
+        self.assertEqual(b.validate(draft)['monsterModels']['monster_036'], 'gremlin')
         self.assertTrue(any(r['patch'] == 526 for r in logs.load()['entries']))
 
     def test_player_cap_and_selection(self):

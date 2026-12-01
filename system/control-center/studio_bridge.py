@@ -135,9 +135,12 @@ def run_monster_spawn_bridge(
     records: list[dict] | None = None,
     timeout_seconds: float = 45.0,
     entity_kind: str = "monster",
+    commit_result=None,
 ) -> dict:
     if entity_kind not in {"monster", "npc"}:
         raise ValueError("invalid spawn entity kind")
+    if (action == "database-delete") != (commit_result is not None):
+        raise ValueError("Database deletion requires a commit callback")
     command = {
         "entityKind": entity_kind,
         "command": "monster-spawn",
@@ -165,6 +168,11 @@ def run_monster_spawn_bridge(
     command_claimed_at: float | None = None
 
     class Handler(http.server.BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup()
+            if commit_result is not None:
+                self.connection.settimeout(3)
+
         def log_message(self, _format: str, *_args) -> None:
             return
 
@@ -209,13 +217,25 @@ def run_monster_spawn_bridge(
                     raise ValueError("unexpected monster spawn bridge result identity")
                 if str(incoming.get("operationId") or "") != str(operation_id):
                     raise ValueError("unexpected monster spawn operation id")
+                if commit_result is not None:
+                    if not command_claimed or result is not None or time.monotonic() >= deadline:
+                        raise ValueError("unexpected or repeated deletion result")
+                    if not incoming.get("error"):
+                        try:
+                            commit_result(incoming)
+                        except Exception as exc:
+                            result = {"error": str(exc)}
+                            self._json(409, {"ok": False, "error": str(exc)})
+                            return
                 result = incoming
-                self._json(200, {"ok": True})
             except Exception as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True})
 
     try:
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        server_type = http.server.HTTPServer if commit_result is not None else http.server.ThreadingHTTPServer
+        server = server_type(("127.0.0.1", PORT), Handler)
     except OSError as exc:
         raise StudioBridgeError(f"studio bridge port {PORT} is unavailable: {exc}") from exc
 

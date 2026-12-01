@@ -10,7 +10,7 @@ def read(path): return (ROOT/path).read_text(encoding='utf8')
 class SkillCatalogue(unittest.TestCase):
     def setUp(self): self.data=b.load()
     def test_catalogue_projection(self):
-        self.assertEqual(self.data['schemaVersion'],4)
+        self.assertEqual(self.data['schemaVersion'],5)
         self.assertEqual(len(self.data['monsters']),70)
         self.assertEqual({x['effect'] for x in self.data['skills']},s.DEBUFFS|(s.BUFFS-{'haste'}))
         resolved=s.resolve(self.data)

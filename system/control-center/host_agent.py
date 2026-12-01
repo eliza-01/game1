@@ -114,6 +114,9 @@ npc_equipment = NpcEquipmentStore(ROOT, npcs, weapons)
 def run_npc_spawn_bridge(action, **kwargs):
     return run_monster_spawn_bridge(action, entity_kind="npc", **kwargs)
 npc_spawns = MonsterSpawnStore(ROOT, npcs, npc_animations, run_npc_spawn_bridge, kind="npc")
+monster_spawns.visual_stores["npc"] = npc_spawns
+from services.actor_range_migration import apply as migrate_actor_range
+migrate_actor_range(monsters, npcs)
 animation_speed_scaling = AnimationSpeedScalingStore(ROOT)
 options_store = OptionsStore(ROOT)
 timelines = TimelineStore(ROOT, store, animations, monsters, monster_animations)

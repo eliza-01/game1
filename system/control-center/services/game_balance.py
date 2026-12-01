@@ -3,7 +3,7 @@ JSON is the editable source; the immutable Luau registry is its projection.
 """
 from __future__ import annotations
 from copy import deepcopy
-from services import skill_balance
+from services import skill_balance, monster_models
 import hashlib
 import json
 import math
@@ -38,7 +38,7 @@ def number(v, lo, hi, label, integral=True):
 
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) != {'schemaVersion','rules','levels','weapons','armor','monsters','weaponBindings','monsterBindings','test','skills','skilledMonsters'} or data['schemaVersion'] != 4:
+    if not isinstance(data, dict) or set(data) != {'schemaVersion','rules','levels','weapons','armor','monsters','weaponBindings','monsterModels','monsterStub','test','skills','skilledMonsters'} or data['schemaVersion'] != 5:
         raise ValueError('Invalid balance schema')
     if not isinstance(data['rules'], dict) or set(data['rules']) != set(RULES):
         raise ValueError('Invalid rules')
@@ -108,7 +108,7 @@ def validate(data):
         raise ValueError('Level ATK bonus must start at zero and not decrease')
     if any(b['hp'] < a['hp'] for a,b in zip(data['levels'], data['levels'][1:])):
         raise ValueError('Player HP cannot decrease with level')
-    for key, group in (('weaponBindings','weapons'), ('monsterBindings','monsters')):
+    for key, group in (('weaponBindings','weapons'),):
         ids = {r['id'] for r in data[group]}
         bindings = data[key]
         if not isinstance(bindings, dict) or len(bindings) > 4096:
@@ -116,6 +116,13 @@ def validate(data):
         for slug, identity in bindings.items():
             if not isinstance(slug,str) or not 1 <= len(slug) <= 64 or not all(c in 'abcdefghijklmnopqrstuvwxyz0123456789_' for c in slug) or not isinstance(identity,str) or identity not in ids:
                 raise ValueError(f'Invalid {key} binding: {slug}')
+    assignments = data['monsterModels']
+    ids = {r['id'] for r in data['monsters']}
+    if not isinstance(assignments, dict) or set(assignments) - ids or any(
+            not isinstance(slug, str) or not monster_models.SLUG.fullmatch(slug) for slug in assignments.values()):
+        raise ValueError('Invalid monster model assignments')
+    if not isinstance(data['monsterStub'], str) or not monster_models.REF.fullmatch(data['monsterStub']):
+        raise ValueError('Invalid monster stub reference')
     skill_balance.validate(data, number)
     return data
 
@@ -126,9 +133,8 @@ def check_bindings(data, models, monsters):
     for slug, identity in data['weaponBindings'].items():
         if types.get(slug) != rows[identity]['type']:
             raise ValueError(f'{slug}: missing model or incompatible weapon type')
-    known = {r['slug'] for r in monsters}
-    if set(data['monsterBindings']) - known:
-        raise ValueError('Remove unknown monster model bindings before saving')
+    # Retired visual references remain recoverable and resolve through the stub.
+    # The API restricts newly selected values to registered catalog entries.
 
 
 def _lua(value, depth=0):
@@ -163,8 +169,7 @@ def load(root=None):
 
 
 def monster_spawn_defaults(data, monster):
-    binding = data['monsterBindings'].get(monster['slug']) if data is not None else None
-    row = next((r for r in data['monsters'] if r['id'] == binding), None) if binding else None
+    row = monster_models.primary(data, monster['slug']) if data is not None else None
     behavior = row if row is not None else (monster.get('behavior') or {})
     return {'aggressive': behavior.get('aggressive') is True,
             'aggroRadiusStuds': float(behavior.get('aggroRadiusStuds', 16))}

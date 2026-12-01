@@ -31,7 +31,7 @@ class SpeciesAggro(unittest.TestCase):
         class Store:
             def __init__(self,items): self.items=items
             def snapshot(self): return {'items':self.items}
-        deps={'weapons':Store([{'slug':slug,'weapon_type':next(r['type'] for r in self.data['weapons'] if r['id']==identity)} for slug,identity in self.data['weaponBindings'].items()]),'monsters':Store([{'slug':slug} for slug in self.data['monsterBindings']])}
+        deps={'weapons':Store([{'slug':slug,'weapon_type':next(r['type'] for r in self.data['weapons'] if r['id']==identity)} for slug,identity in self.data['weaponBindings'].items()]),'monsters':Store([{'slug':slug} for slug in self.data['monsterModels'].values()])}
         with tempfile.TemporaryDirectory() as tmp:
             source=Path(tmp)/'gameplay.json';output=Path(tmp)/'BalanceRegistry.luau'
             source.write_text(json.dumps(self.data,ensure_ascii=False),encoding='utf8');output.write_text(b.render(self.data),encoding='utf8')

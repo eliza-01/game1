@@ -154,7 +154,7 @@
       "recheckSeconds": 1
     },
     "adaptiveLod": {
-      "enabled": false,
+      "enabled": true,
       "dormantSeconds": 2
     },
     "navigationBudget": {

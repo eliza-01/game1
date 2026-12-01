@@ -91,7 +91,7 @@ local original=require
 local lastWarm={}
 local warm={Update=function(distances) lastWarm=distances end}
 local identity={Resolve=function(model) return model.Name,model,model.Name end,Mark=function() end}
-require=function(key) return ({CharacterSpatialRoot=SpatialRoot,MnpcLodRegistry=registry,MnpcLodPolicy=Policy,AttackConfig={MaxAimDistance=420,Range=7},MnpcLodMask=mask,AppearanceDebugIdentity=identity,WorldAnimationPreloader=warm,MnpcLodPrototypeCache={new=function() return cache end}})[key] or original(key) end
+require=function(key) return ({CharacterSpatialRoot=SpatialRoot,MnpcLodRegistry=registry,MnpcLodPolicy=Policy,MnpcVisualIdentity=dofile(rootPath .. '/src/shared/world/MnpcVisualIdentity.luau'),AttackConfig={MaxAimDistance=420,Range=7},MnpcLodMask=mask,AppearanceDebugIdentity=identity,WorldAnimationPreloader=warm,MnpcLodPrototypeCache={new=function() return cache end}})[key] or original(key) end
 math.clamp=function(v,lo,hi) return math.min(hi,math.max(lo,v)) end
 local Controller=dofile(rootPath..'/src/client/actor/MnpcLodController.luau')
 local ctl=Controller.new()

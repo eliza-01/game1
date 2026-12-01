@@ -2,7 +2,7 @@
 local Trace = require(script.Parent:WaitForChild("MonsterNavigationTrace"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
-local AttackTimelineConfig = require(Shared:WaitForChild("combat"):WaitForChild("AttackTimelineConfig"))
+local AttackTiming = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorAttackTiming"))
 local AnimationSpeedScaling = require(Shared:WaitForChild("animation"):WaitForChild("AnimationSpeedScaling"))
 local TargetPolicy = require(script.Parent:WaitForChild("MonsterTargetPolicy"))
 local CombatState = require(script.Parent:WaitForChild("MonsterCombatState"))
@@ -44,7 +44,11 @@ function MonsterAttackExecutor.Begin(agent: any, target: Model, movement: any, r
         percent = math.clamp(percent * finite(agent.model:GetAttribute("AttackSpeed"), 100) / 100, 1, 400)
     end
     percent = math.clamp(percent * finite(agent.model:GetAttribute("SkillAttackSpeedMultiplier"), 1), 1, 400)
-    local timing = AttackTimelineConfig.ResolveRuntime(row.clipId, percent)
+    local nativeLength
+    if agent.model:GetAttribute("Game1MnpcVisualKind") == "NPC" then
+        nativeLength = function(clip) return Presentation.AttackLength(agent, clip) end
+    end
+    local timing = AttackTiming.Resolve(row, percent, nativeLength)
     if not timing then return end
 
     local cycleDuration = timing.duration

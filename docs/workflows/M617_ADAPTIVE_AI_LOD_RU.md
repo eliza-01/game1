@@ -1,5 +1,7 @@
 # M617 · Adaptive AI LOD
 
+**M728 · Spatial AI & World Effects (offline; native NOT_RUN).** Adaptive AI включён по умолчанию и в текущем options.json; дальний idle использует пространственное пробуждение в существующем ActorAIScheduler, контроль 2 с, активный бой сохраняет cadence. MNPC demand учитывает FULL и реальную дальность оружия. Windmill 350 studs / 30 Hz, только активные роторы и переходы двери. Landscape Sway / Firefly используют событийную регистрацию и локальный SpatialEnvelopeGrid, сохраняют LOD и лимиты. См. docs/workflows/M728_SPATIAL_AI_WORLD_EFFECTS_RU.md; KBN-0036/0037/0038.
+
 База M616. Только планирование периодических решений. `ActorActivityPolicy` определяет интервал после завершения прежнего шага, `ActorAIScheduleQueue` управляет deadline, `ActorAIScheduler` предоставляет Wake. M615/M616 алгоритмы выбора цели, поведения Monster и NPC, Experimental Navigation, Rescue Routes, Collision Detour, Climb, BlockedWait, HomeRecall и боевые таймеры не изменены. Урон, wandering, атаки, физика и репликация продолжают работать независимо.
 
 ## Options и режимы

@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0033.md",
-  "specSha256": "ed5fd7113f486b6e01af686047943b4558f1c1f5f33b66abc9a948ac3d492115",
+  "specSha256": "93ec0b9af30ba20f3caf88c92cf722c0f2d5bf4e2772e83c7c8e241af19e2e09",
   "dependsOn": [],
-  "revision": 14,
-  "updatedAt": "2026-11-26T23:51:07+00:00",
+  "revision": 20,
+  "updatedAt": "2026-12-01T19:35:59+00:00",
   "tasks": [
     {
       "id": "KBN-0033-T01",
@@ -55,6 +55,24 @@
     {
       "id": "KBN-0033-A03",
       "title": "Проверить оба режима преследования и незарегистрированный вид в реальном Studio Play",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0033-A04",
+      "title": "M725 Studio: Toad stub Gremlin / NPC, direct model replacement, combat and FULL/LOD re-entry; verify names, rewards, reach and unchanged zones.",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0033-A05",
+      "title": "M726: Database Delete in matching Studio Edit; offline/Play/wrong Place/missing marker retain record; rollback on failure; save Place and verify Play.",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0033-A06",
+      "title": "M727: Show selects the exact existing marker and frames its radius; offline/Play/wrong Place/missing/duplicate reject; dirty Database edits and files unchanged.",
       "status": "NOT_RUN",
       "evidence": ""
     }

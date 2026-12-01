@@ -149,8 +149,14 @@ local handleModelLoad = StudioModelLoadCommands({
     bridgeToken = BRIDGE_TOKEN,
 })
 
+local spawnAuthoring
 local handleMonsterSpawn, monsterSpawnMarkers = StudioActorSpawnCommands({
     plugin = plugin,
+    RunService = RunService,
+    agentBaseUrl = AGENT_BASE_URL, agentToken = AGENT_TOKEN,
+    onDatabaseDeleted = function(id)
+        if spawnAuthoring then spawnAuthoring(id) end
+    end,
     HttpService = HttpService,
     Selection = Selection,
     ServerStorage = ServerStorage,
@@ -160,9 +166,9 @@ local handleMonsterSpawn, monsterSpawnMarkers = StudioActorSpawnCommands({
     bridgeToken = BRIDGE_TOKEN,
 })
 
--- Monster zones are authored locally in Studio, not through a reverse browser command.
+-- Studio owns placement; Database may request a guarded deletion via the existing bridge.
 local spawnAuthoringOk, spawnAuthoringError = pcall(function()
-    require(script.Parent.modules.StudioMonsterSpawnAuthoring).new({
+    spawnAuthoring = require(script.Parent.modules.StudioMonsterSpawnAuthoring).new({
         plugin = plugin, toolbar = toolbar, RunService = RunService, HttpService = HttpService,
         agentBaseUrl = AGENT_BASE_URL, agentToken = AGENT_TOKEN, markers = monsterSpawnMarkers,
     })

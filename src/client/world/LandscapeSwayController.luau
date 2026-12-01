@@ -10,6 +10,11 @@ local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local Config = require(Shared:WaitForChild("world"):WaitForChild("LandscapeSwayConfig"))
 local Distances = require(script.Parent:WaitForChild("WorldEffectDistances"))
 local Graphics = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("GraphicsState"))
+local AnchorIndex = require(script.Parent:WaitForChild("WorldEffectAnchorIndex"))
+local index = AnchorIndex.new(function(model) return model:GetPivot().Position end)
+local registered = {}
+local boundFolder, folderConnections = nil, {}
+local started = false
 local Controller = {}
 local active: {[Model]: any} = {}
 local connection: RBXScriptConnection? = nil
@@ -80,10 +85,11 @@ local function tickSway()
     lastDraw = now
     local position = viewerPosition()
     for model, state in pairs(active) do
-        if not model.Parent or not near(model, position) or model:GetAttribute("LandscapeSwayEnabled") ~= true then
+        if not model.Parent or not near(model, position) or model:GetAttribute("LandscapeSwayEnabled") ~= true or model:GetAttribute("LandscapeTetherEnabled") ~= true then
             if model.Parent then
                 model:PivotTo(state.rest)
                 positionLine(model, state.anchor, state.rest.Position)
+                index:Invalidate(model)
             end
             active[model] = nil
         else
@@ -119,6 +125,7 @@ local function tickSway()
             local frame = rotateAround(state.anchor, angleFrame) * base
             model:PivotTo(frame)
             positionLine(model, state.anchor, frame.Position)
+            index:Invalidate(model)
         end
     end
     if not next(active) and connection then connection:Disconnect(); connection = nil end
@@ -135,8 +142,11 @@ local function scanNearby()
     local position = viewerPosition()
     if not folder or not position then return end
     local candidates = {}
-    for _, item in ipairs(folder:GetDescendants()) do
-        if item:IsA("Model") and item:GetAttribute("LandscapeSwayEnabled") == true then
+    local nearby = index:Query(position, Distances.SearchRadius("sway"))
+    for item in pairs(active) do nearby[item] = true end
+    for item in pairs(nearby) do
+        if item:IsDescendantOf(folder) and item:GetAttribute("LandscapeSwayEnabled") == true
+            and item:GetAttribute("LandscapeTetherEnabled") == true then
             local distance = (position - item:GetPivot().Position).Magnitude
             if qualityAllows(item) and Distances.InRange("sway", distance, active[item] ~= nil) then
                 table.insert(candidates, {model = item, distance = distance})
@@ -157,6 +167,7 @@ local function scanNearby()
             if model.Parent then
                 model:PivotTo(state.rest)
                 positionLine(model, state.anchor, state.rest.Position)
+                index:Invalidate(model)
             end
             active[model] = nil
         end
@@ -205,9 +216,59 @@ local function wind(strength: number, seconds: number)
     end
 end
 
+local function forget(model)
+    local connections = registered[model]
+    if not connections then return end
+    registered[model] = nil
+    for _, handle in ipairs(connections) do handle:Disconnect() end
+    index:Remove(model)
+    local state = active[model]
+    if state and model.Parent then
+        model:PivotTo(state.rest)
+        positionLine(model, state.anchor, state.rest.Position)
+    end
+    active[model] = nil
+    if not next(active) and connection then connection:Disconnect(); connection = nil end
+end
+
+local function discover(model)
+    if not boundFolder or not model:IsA("Model") or not model:IsDescendantOf(boundFolder) or registered[model] then return end
+    local function refresh()
+        if model:GetAttribute("LandscapeSwayEnabled") == true and model:GetAttribute("LandscapeTetherEnabled") == true then
+            index:Track(model)
+        else index:Remove(model) end
+    end
+    registered[model] = {
+        model:GetAttributeChangedSignal("LandscapeSwayEnabled"):Connect(refresh),
+        model:GetAttributeChangedSignal("LandscapeTetherEnabled"):Connect(refresh),
+    }
+    refresh()
+end
+
+local function bindFolder(folder)
+    if folder == boundFolder then return end
+    for _, handle in ipairs(folderConnections) do handle:Disconnect() end
+    table.clear(folderConnections)
+    for model in pairs(registered) do forget(model) end
+    boundFolder = folder
+    if not folder then return end
+    table.insert(folderConnections, folder.DescendantAdded:Connect(discover))
+    table.insert(folderConnections, folder.DescendantRemoving:Connect(forget))
+    for _, item in ipairs(folder:GetDescendants()) do discover(item) end
+end
+
 function Controller.Start()
-    -- Periodic bounded discovery supports streaming and already placed assets;
-    -- the 24 Hz visual loop is disconnected when no targets are nearby.
+    if started then return end
+    started = true
+    workspace.ChildAdded:Connect(function(item)
+        if item.Name == "Game1LandscapeDecor" then bindFolder(item) end
+    end)
+    workspace.ChildRemoved:Connect(function(item)
+        if item == boundFolder then bindFolder(nil) end
+    end)
+    bindFolder(workspace:FindFirstChild("Game1LandscapeDecor"))
+    -- Observe nearby indexed candidates; no periodic hierarchy inventory.
+    -- The 24 Hz visual loop is disconnected when no targets are nearby.
     task.spawn(function()
         while true do
             scanNearby()
@@ -221,6 +282,7 @@ function Controller.Start()
                 if model.Parent then
                     model:PivotTo(state.rest)
                     positionLine(model, state.anchor, state.rest.Position)
+                    index:Invalidate(model)
                 end
                 active[model] = nil
             end

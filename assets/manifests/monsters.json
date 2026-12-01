@@ -72,7 +72,7 @@
       "behavior": {
         "aggressive": true,
         "aggroRadiusStuds": 32.0,
-        "attackRadiusStuds": 5.0,
+        "attackRadiusStuds": 10.0,
         "riseFromGround": true
       },
       "status": "PUBLISHED",

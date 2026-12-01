@@ -32,7 +32,7 @@ math.clamp=function(x,a,b) return math.max(a,math.min(b,x)) end
 math.round=function(x) return math.floor(x+0.5) end
 math.noise=function() return 0.1 end
 local vmt={}
-local function vec(x,y,z) return setmetatable({x=x,y=y,z=z},vmt) end
+local function vec(x,y,z) return setmetatable({x=x,y=y,z=z,X=x,Y=y,Z=z},vmt) end
 vmt.__add=function(a,b) return vec(a.x+b.x,a.y+b.y,a.z+b.z) end
 vmt.__sub=function(a,b) local v=vec(a.x-b.x,a.y-b.y,a.z-b.z); v.Magnitude=math.sqrt(v.x^2+v.y^2+v.z^2); return v end
 vmt.__mul=function(a,b) return vec(a.x*b,a.y*b,a.z*b) end
@@ -49,6 +49,7 @@ Color3={fromRGB=function(r,g,b) return setmetatable({r=r,g=g,b=b,R=r/255,G=g/255
 function typeof(v) if getmetatable(v)==vmt then return 'Vector3' elseif getmetatable(v)==colorMT then return 'Color3' else return type(v) end end
 Enum={PartType={Ball=1},Material={Neon=1}}
 local Node={}
+local onAncestry
 local mt={__index=function(o,k)
     if k=='TransformedWorldCFrame' then o.reads=o.reads+1; return o.props.pose end
     return Node[k] or o.props[k]
@@ -61,6 +62,7 @@ end,__newindex=function(o,k,v)
         if old then old.children[o]=nil; old.ChildRemoved:Fire(o) end
         if v then v.children[o]=true; v.ChildAdded:Fire(o) end
         o.AncestryChanged:Fire(o,v)
+        if onAncestry then onAncestry(o,old,v) end
     end
 end}
 local function node(class,name,parent)
@@ -74,6 +76,7 @@ function Node:GetAttribute(k) self.attrReads=self.attrReads+1; return self.attrs
 function Node:SetAttribute(k,v) self.attrs[k]=v; if self.attrSignals[k] then self.attrSignals[k]:Fire() end; self.AttributeChanged:Fire(k) end
 function Node:GetAttributeChangedSignal(k) if not self.attrSignals[k] then self.attrSignals[k]=signal() end; return self.attrSignals[k] end
 function Node:FindFirstChild(name) for c in pairs(self.children) do if c.Name==name then return c end end end
+function Node:FindFirstChildWhichIsA(class,recursive) for _,c in ipairs(recursive and self:GetDescendants() or self:GetChildren()) do if c:IsA(class) then return c end end end
 function Node:FindFirstChildOfClass(class) for c in pairs(self.children) do if c.ClassName==class then return c end end end
 function Node:GetChildren() local list={}; for c in pairs(self.children) do list[#list+1]=c end; return list end
 function Node:GetDescendants() local list={}; for c in pairs(self.children) do list[#list+1]=c; for _,d in ipairs(c:GetDescendants()) do list[#list+1]=d end end; return list end
@@ -84,15 +87,44 @@ local workspace=node('Workspace','Workspace')
 local heartbeat=signal()
 local root=node('Part','RootCollider'); root.Position=Vector3.zero
 local character=node('Model','Character'); root.Parent=character
-local tagged={}
-local services={Workspace=workspace,RunService={Heartbeat=heartbeat},Players={LocalPlayer={Character=character}},CollectionService={GetTagged=function() return tagged end}}
+local tags, added, removed, tagReads = {}, signal(), signal(), 0
+local collection={}
+function collection:GetInstanceAddedSignal() return added end
+function collection:GetInstanceRemovedSignal() return removed end
+function collection:HasTag(item,tag) return tags[item]==tag end
+function collection:AddTag(item,tag)
+    assert(not item.props.destroyed)
+    if tags[item]==tag then return end
+    tags[item]=tag
+    if item.Parent then added:Fire(item) end
+end
+function collection:RemoveTag(item,tag)
+    if tags[item]~=tag then return end
+    tags[item]=nil
+    if item.Parent then removed:Fire(item) end
+end
+function collection:GetTagged(tag)
+    tagReads=tagReads+1
+    local result={}
+    for item,name in pairs(tags) do if name==tag and item.Parent then result[#result+1]=item end end
+    return result
+end
+onAncestry=function(item,old,parent)
+    if tags[item] then
+        if old and not parent then removed:Fire(item)
+        elseif parent and not old then added:Fire(item) end
+    end
+end
+local services={Workspace=workspace,RunService={Heartbeat=heartbeat},Players={LocalPlayer={Character=character}},CollectionService=collection,ReplicatedStorage={WaitForChild=function(self) return self end}}
 game={GetService=function(_,k) return assert(services[k],k) end}
 local parent={WaitForChild=function(_,name) return name end}; parent.Parent=parent
 script={Parent=parent}; parent.WaitForChild=function(_,name) if name=='dev' then return parent else return name end end
 local queue={}; task={defer=function(fn) queue[#queue+1]=fn end}
 require=function(name)
     if name=='PerformanceProbe' then return {Wrap=function(_,f) return f end} end
-    if name=='WorldEffectDistances' then return {InRange=function(_,d) return d<70 end} end
+    if name=='WorldEffectDistances' then return {InRange=function(_,d) return d<70 end,SearchRadius=function() return 70 end} end
+    if name=='WorldEffectAnchorIndex' then return dofile('src/client/world/WorldEffectAnchorIndex.luau') end
+    if name==services.ReplicatedStorage then return dofile('src/shared/world/SpatialEnvelopeGrid.luau') end
     if name=='AppearanceDebugOverrides' then return {Set=function(p,k,v) p[k]=v end,Get=function(p,k) return p[k] end} end
     error(name)
 end
@@ -143,7 +175,7 @@ local legacy=node('Fire','Legacy',bone); legacy.Heat=-5; workspace.DescendantAdd
 eq(legacy.Heat,5); eq(legacy.Parent.Name,'Game1FireDirection'); eq(count(heartbeat.listeners),0)
 legacy.Enabled=false; workspace.DescendantRemoving:Fire(legacy); legacy.Parent=nil
 -- Orbs: source attributes and appearance writes are absent from movement.
-local orb=node('Attachment','Orb',bone); orb.WorldPosition=Vector3.zero; orb:SetAttribute('Enabled',true); tagged={orb}
+local orb=node('Attachment','Orb',bone); orb.WorldPosition=Vector3.zero; orb:SetAttribute('Enabled',true); collection:AddTag(orb,'Game1LightOrb')
 dofile(arg[2]).Start(); heartbeat:Fire(1/30)
 local folder=assert(workspace:FindFirstChild('Game1LocalBoneOrbs')); local part=assert(folder:FindFirstChild('BoneOrb'))
 -- M722: missing legacy flag is OFF; appearance and movement still work.
@@ -171,17 +203,9 @@ orb.WorldPosition=vec(200,0,0); heartbeat:Fire(1.3); eq(count(orb.AttributeChang
 orb.WorldPosition=Vector3.zero; heartbeat:Fire(1.3)
 part=assert(folder:FindFirstChild('BoneOrb')); assert(part:FindFirstChildOfClass('PointLight'))
 orb:SetAttribute('LightEnabled',false); eq(part:FindFirstChildOfClass('PointLight'),nil)
+eq(tagReads,1) -- inventory is initial only, not a rescan
 print('M720 controller lifecycle/cache: PASS')
 if arg[3] then
-    local tags={}
-    local collection=services.CollectionService
-    function collection:HasTag(item,tag) return tags[item]==tag end
-    function collection:AddTag(item,tag) assert(not item.props.destroyed); tags[item]=tag end
-    function collection:GetTagged(tag)
-        local result={}
-        for item, name in pairs(tags) do if name==tag and item.Parent then result[#result+1]=item end end
-        return result
-    end
     local Orb=dofile(arg[3])(collection)
     orb:Destroy(); heartbeat:Fire(1.3); eq(part.Parent,nil)
     local a=Orb.create(bone); a.WorldPosition=Vector3.zero
@@ -191,7 +215,7 @@ if arg[3] then
     a:SetAttribute('Enabled',false); eq(part.Parent,nil)
     eq(Orb.create(bone),a); heartbeat:Fire(1.3); part=assert(folder:FindFirstChild('BoneOrb'))
     -- Explicit create repairs stripped metadata and tags, without a second marker.
-    tags[a]=nil; for k in pairs(a.attrs) do a:SetAttribute(k,nil) end
+    collection:RemoveTag(a,'Game1LightOrb'); for k in pairs(a.attrs) do a:SetAttribute(k,nil) end
     eq(Orb.create(bone),a); assert(Orb.registered(a)); eq(a:GetAttribute('Enabled'),true)
     eq(a:GetAttribute('Radius'),0.22); eq(a:GetAttribute('LightEnabled'),false)
     a:SetAttribute('Radius',0.61); a:SetAttribute('Color',Color3.fromRGB(20,40,60)); a:SetAttribute('LightEnabled',true)

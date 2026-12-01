@@ -21,15 +21,10 @@ function monsterSetForm(row){monsterState.selected=row?.slug||null;monsterState.
 function monsterRenderTree(){const host=$('monster-tree');host.innerHTML='';for(const row of monsterState.data.items){const button=document.createElement('button');button.className=row.slug===monsterState.selected?'active':'';button.innerHTML=`<span>${esc(row.name_en)}<small>${esc(row.slug)}</small></span><small>${esc(row.status)}</small>`;button.onclick=()=>monsterSetForm(row);host.appendChild(button)}if(!monsterState.data.items.length)host.innerHTML='<small class="muted">no registered monsters.</small>';$('monster-rail-count').textContent=monsterState.data.items.length}
 function monsterRenderRows(){
   const body=$('monster-rows');body.replaceChildren();
-  const models=monsterState.data.items, used=new Set();
-  const entries=[];
-  for(const species of monsterState.catalog?.species||[]){
-    const slugs=[...new Set(species.levels.map(r=>r.modelSlug).filter(Boolean))];
-    const matching=models.filter(m=>slugs.includes(m.slug));
-    if(!matching.length)entries.push({species,row:null});
-    for(const row of matching){used.add(row.slug);entries.push({species,row})}
-  }
-  for(const row of models)if(!used.has(row.slug))entries.push({species:null,row});
+  const view=window.game1MonsterRegistryView;
+  const all=view.entries(monsterState.data.items,monsterState.catalog?.species||[]);
+  const entries=view.rows(all,$('monster-registry-search')?.value||'');
+  view.decorate();$('monster-registry-count').textContent=`${entries.length}/${all.length}`;
   for(const {species,row} of entries){
     const levels=species?.levels||[],name=species?.nameEn||row?.name_en||species?.key||row?.slug;
     const ru=species?.nameRu||row?.name_ru||'—', stats=row?.stats||{}, textures=row?.textures||[];
@@ -74,3 +69,5 @@ $('monster-animation-monster').onchange=()=>monsterSelectAnimationTarget($('mons
 $('monster-name-en').oninput=monsterSyncSlug;$('new-monster').onclick=()=>monsterSetForm(null);$('refresh-monsters').onclick=monsterLoad;$('validate-monsters').onclick=monsterLoad;$('choose-monster-model').onclick=monsterChooseModel;$('choose-monster-textures').onclick=monsterChooseTextures;$('register-monster').onclick=monsterRegister;$('clear-monster-form').onclick=()=>monsterSetForm(null);$('publish-monster').onclick=()=>monsterSelected()&&monsterPublish(monsterSelected().slug);$('sync-monster').onclick=()=>monsterSelected()&&monsterSync(monsterSelected().slug);$('choose-monster-animation-folder').onclick=monsterChooseAnimationFolder;$('scan-monster-animations').onclick=monsterScanAnimations;$('publish-missing-monster-animations').onclick=monsterPublishMissingAnimations;$('check-roblox-monster-animations').onclick=()=>window.game1CheckRobloxAnimations&&window.game1CheckRobloxAnimations();$('refresh-monster-animations').onclick=monsterLoadAnimations;initMonsterFilenameDisclosure();
 
 if (typeof game1SyncPublicationDescription === "function" && typeof $("monster-name-en").addEventListener === "function") $("monster-name-en").addEventListener("input", () => game1SyncPublicationDescription("monster-publication-description", "Monster", $("monster-name-en").value));
+
+window.game1MonsterRegistryView.bind(()=>{if(monsterState.data)monsterRenderRows()});

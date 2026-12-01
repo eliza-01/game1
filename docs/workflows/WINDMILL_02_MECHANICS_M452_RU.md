@@ -1,5 +1,7 @@
 # M452 · Windmill 02 — Rotation + Door
 
+**M728 · Spatial AI & World Effects (offline; native NOT_RUN).** Adaptive AI включён по умолчанию и в текущем options.json; дальний idle использует пространственное пробуждение в существующем ActorAIScheduler, контроль 2 с, активный бой сохраняет cadence. MNPC demand учитывает FULL и реальную дальность оружия. Windmill 350 studs / 30 Hz, только активные роторы и переходы двери. Landscape Sway / Firefly используют событийную регистрацию и локальный SpatialEnvelopeGrid, сохраняют LOD и лимиты. См. docs/workflows/M728_SPATIAL_AI_WORLD_EFFECTS_RU.md; KBN-0036/0037/0038.
+
 **M663 · Plot Activation Ownership (offline; native NOT_RUN).** Plot Volume принадлежит конкретному участку, не типу дома: `group="$plot"` ссылается на существующий `Workspace.Plots/NN/plot_NN_volume`. Для дома принадлежность определяется каноническим `Plots/NN/Houses/<model>`, для Location Asset — явным предком Plot. Существующий Part задаёт мировые CFrame/Size без масштаба дома. Один Plot group на участок, локальные House/Custom группы остаются на корне/кости ассета. USE/AIM, визуал и механики M662 не меняются. AM/RS различают existing Plot и Local; нет nearest/fallback или копирования Plot geometry. Если ранее был создан локальный Plot, явно переназначить сокеты и удалить ненужную группу, автоматических догадок нет. Native Edit/Play/DEV и авторская настройка открыты. См. `docs/workflows/M661_M662_SOCKET_VOLUMES_SPEC_RU.md` §9.
 
 

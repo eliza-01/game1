@@ -8,6 +8,12 @@ local Workspace = game:GetService("Workspace")
 
 local DebugAppearance = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugOverrides"))
 local Distances = require(script.Parent:WaitForChild("WorldEffectDistances"))
+local AnchorIndex = require(script.Parent:WaitForChild("WorldEffectAnchorIndex"))
+local index = AnchorIndex.new(function(item)
+    if item.Parent and item.Parent:IsA("Bone") then return item.WorldPosition end
+    return nil
+end)
+local markers = {}
 local Controller = {}
 local TAG = "Game1LightOrb"
 local MAX_ACTIVE = 32
@@ -108,6 +114,25 @@ local function add(attachment, phase)
     end)
 end
 
+local function forgetMarker(item)
+    local connection = markers[item]
+    if not connection then return end
+    markers[item] = nil
+    connection:Disconnect()
+    index:Remove(item)
+    remove(item)
+end
+
+local function trackMarker(item)
+    if item.ClassName ~= "Attachment" or markers[item] then return end
+    local function refresh()
+        if item:GetAttribute("Enabled") == true then index:Track(item)
+        else index:Remove(item); remove(item) end
+    end
+    markers[item] = item:GetAttributeChangedSignal("Enabled"):Connect(refresh)
+    refresh()
+end
+
 local function rescan()
     local origin = rootPosition()
     if not origin then
@@ -115,7 +140,9 @@ local function rescan()
         return
     end
     local candidates = {}
-    for _, item in ipairs(CollectionService:GetTagged(TAG)) do
+    local nearby = index:Query(origin, Distances.SearchRadius("firefly"))
+    for item in pairs(active) do nearby[item] = true end
+    for item in pairs(nearby) do
         if item.ClassName == "Attachment" and item.Parent and item.Parent:IsA("Bone")
             and item:IsDescendantOf(Workspace) and item:GetAttribute("Enabled") == true then
             local distance = (item.WorldPosition - origin).Magnitude
@@ -175,6 +202,9 @@ end
 function Controller.Start()
     if started then return end
     started = true
+    CollectionService:GetInstanceAddedSignal(TAG):Connect(trackMarker)
+    CollectionService:GetInstanceRemovedSignal(TAG):Connect(forgetMarker)
+    for _, item in ipairs(CollectionService:GetTagged(TAG)) do trackMarker(item) end
     local scanOrbs = PerformanceProbe.Wrap("World.BoneOrbScan", rescan)
     local animateOrbs = PerformanceProbe.Wrap("World.BoneOrbAnimate", animate)
     local acc, scan = 0, RESCAN

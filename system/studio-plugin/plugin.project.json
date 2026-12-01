@@ -199,6 +199,12 @@
       "StudioRealEstatePlacedPhysicsGuard": {
         "$path": "modules/StudioRealEstatePlacedPhysicsGuard.luau"
       },
+      "StudioSpawnDeletion": {
+        "$path": "modules/StudioSpawnDeletion.luau"
+      },
+      "StudioSpawnSelection": {
+        "$path": "modules/StudioSpawnSelection.luau"
+      },
       "StudioActorSpawnCommands": {
         "$path": "modules/StudioActorSpawnCommands.luau"
       },

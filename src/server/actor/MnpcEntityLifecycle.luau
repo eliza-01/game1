@@ -1,3 +1,4 @@
+local Identity = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("world"):WaitForChild("MnpcVisualIdentity"))
 -- Shared MNPC construction boundary. Entity identity/physics exist before any
 -- visual clone. Population, combat readiness and death remain domain-owned.
 local CollectionService = game:GetService("CollectionService")
@@ -44,7 +45,7 @@ function Lifecycle.PrepareShell(model: Model, navigationRoot: BasePart, template
     assert(model:GetAttribute("Game1MnpcKind") == kind, "MNPC rig kind mismatch")
     assert(model:FindFirstChild("RootCollider") == nil and model:FindFirstChild("ImportedRig") == nil, "MNPC shell already prepared")
     assert(model:GetAttribute("Damageable") ~= true, "MNPC shell cannot be damageable without pose")
-    local plan = Geometry.Plan(template, navigationRoot.CFrame, surface, yaw, kind)
+    local plan = Geometry.Plan(template, navigationRoot.CFrame, surface, yaw, kind, Identity.Kind(model))
     if not plan then return nil end
     local collider = Shell.CreateQueryCollider(model, navigationRoot, navigationRoot.CFrame * plan.colliderOffset, plan.colliderSize)
     return table.freeze({geometry = plan, root = navigationRoot, collider = collider})

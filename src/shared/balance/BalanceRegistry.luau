@@ -262,9 +262,10 @@ return table.freeze({
             ["xpNext"] = 0,
         }),
     }),
-    ["monsterBindings"] = table.freeze({
-        ["gremlin"] = "monster_001",
+    ["monsterModels"] = table.freeze({
+        ["monster_011"] = "gremlin",
     }),
+    ["monsterStub"] = "monster:gremlin",
     ["monsters"] = table.freeze({
         table.freeze({
             ["aggressive"] = true,
@@ -1728,7 +1729,7 @@ return table.freeze({
         ["monsterCastSeconds"] = 0.7,
         ["upgradePercent"] = 6.67,
     }),
-    ["schemaVersion"] = 4,
+    ["schemaVersion"] = 5,
     ["skilledMonsters"] = table.freeze({
         table.freeze({
             ["id"] = "skilled_poison",

@@ -8,14 +8,14 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0038.md",
-  "specSha256": "a93588f3e4d8eea7a5b4319dff7a815cd26e9b02c273a39404e82b8b263d0fc2",
+  "specSha256": "7d2ab3d2497aba9572c1fdebaadd7319b12f67ac40b3743a2c4eb2441ac4fe39",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036",
     "KBN-0037"
   ],
-  "revision": 6,
-  "updatedAt": "2026-11-28T00:00:00+00:00",
+  "revision": 7,
+  "updatedAt": "2026-12-01T21:45:23+00:00",
   "tasks": [
     {
       "id": "KBN-0038-T01",
@@ -41,6 +41,11 @@
       "id": "KBN-0038-T05",
       "title": "Профилировать число агентов, кандидатов, навигационных запросов и CPU под нагрузкой",
       "done": false
+    },
+    {
+      "id": "KBN-0038-T06",
+      "title": "M728 · M728: adaptiveLod.enabled=true, dormantSeconds=2; ActorSpatialWake наблюдает локальные клетки игроков каждые 0,1 с в существующем Heartbeat. Агрессивный idle вне envelope спит до 2 с, margin 4 studs только для пробуждения. FULL demand и реальный weapon reach учтены. Движущиеся/oversized агенты сохраняют обычную cadence; combat/chase/return/navigation/damage без изменения. Lua mock: 300 дальних агентов, proximity/weapon wake, cleanup; native NOT_RUN.",
+      "done": true
     }
   ],
   "acceptance": [
@@ -67,6 +72,12 @@
       "title": "Есть сравнение до/после на нескольких численностях сущностей и игроков, включая DEV с 2+ клиентами",
       "status": "NOT_RUN",
       "evidence": ""
+    },
+    {
+      "id": "KBN-0038-A05",
+      "title": "M728 · Studio/DEV: M728: adaptiveLod.enabled=true, dormantSeconds=2; ActorSpatialWake наблюдает локальные клетки игроков каждые 0,1 с в существующем Heartbeat. Агрессивный idle вне envelope спит до 2 с, margin 4 studs только для пробуждения. FULL demand и реальный weapon reach учтены. Движущиеся/oversized агенты сохраняют обычную cadence; combat/chase/return/navigation/damage без изменения. Lua mock: 300 дальних агентов, proximity/weapon wake, cleanup; native NOT_RUN.",
+      "status": "NOT_RUN",
+      "evidence": "Offline Lua mocks/source tests PASS; native NOT_RUN."
     }
   ]
 }

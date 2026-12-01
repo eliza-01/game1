@@ -35,7 +35,7 @@ class WorldSocketRuntime(unittest.TestCase):
     def test_independent_visuals_and_debug(self):
         self.assertIn('return (Registry.socketRuntime or {}).enabled ~= false',read('src/shared/GameOptions.luau'))
         wind=read('src/client/world/WindmillVisualController.luau')
-        self.assertIn('if socketsEnabled then Door.Bind(model) else nil',wind)
+        self.assertIn('socketsEnabled and Door.Bind(model) or nil',wind)
         self.assertIn('Rotor.Update(rotor, now, settings.secondsPerRevolution)',wind)
         self.assertFalse((ROOT/'src/client/world/DoorInteractionRaycast.luau').exists())
         self.assertIn('if socketsEnabled then\n        local HouseSocketDebugController',read('src/client/dev/TestLoadoutController.luau'))

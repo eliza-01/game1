@@ -15,6 +15,7 @@ Balance.Armors = Registry.armor
 Balance.Grade = require(script.Parent:WaitForChild("EquipmentGrade"))
 local weapons: {[string]: any} = {}
 local monsters: {[string]: any} = {}
+local primaryMonsterByModel: {[string]: any} = {}
 local monstersByType: {[string]: {[number]: any}} = {melee={}, ranged={}}
 local armor: {[string]: any} = {}
 local thresholds: {number} = {0}
@@ -22,6 +23,8 @@ for _, row in ipairs(Registry.weapons) do weapons[row.id] = row end
 for _, row in ipairs(Registry.monsters) do
     monsters[row.id] = row
     monstersByType[row.type][row.level] = row
+    local slug = Registry.monsterModels[row.id]
+    if slug and not primaryMonsterByModel[slug] then primaryMonsterByModel[slug] = row end
 end
 for _, row in ipairs(Registry.resolvedSkilledMonsters) do monsters[row.id] = row end
 for _, row in ipairs(Registry.armor) do armor[row.id] = row end
@@ -73,7 +76,15 @@ function Balance.WeaponDamage(row: any, upgrade: number): number
     return math.floor(row.damage * (1 + rank * Registry.rules.upgradePercent / 100) + 0.5)
 end
 function Balance.MonsterForModel(slug: string): any?
-    return monsters[Registry.monsterBindings[slug] or ""]
+    return primaryMonsterByModel[slug]
+end
+function Balance.MonsterModel(id: string): string?
+    return Registry.monsterModels[id]
+end
+function Balance.MonsterStub(): (string, string)
+    local kind, slug = string.match(Registry.monsterStub, "^(%a+):(.+)$")
+    local actorKind = if kind == "npc" then "NPC" else "Monster"
+    return actorKind, slug or ""
 end
 function Balance.Armor(id: string): any?
     return armor[id]

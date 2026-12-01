@@ -25,7 +25,8 @@ class StudioSpawnTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.data = balance.load(ROOT)
-        self.data['monsterBindings'] = {'gremlin': 'monster_001'}
+        self.data['monsterModels'] = {'monster_011': 'gremlin'}
+        self.data['monsterStub'] = 'monster:missing'
         self.source = self.root / 'config/balance/gameplay.json'
         self.source.parent.mkdir(parents=True)
         self.source.write_text(json.dumps(self.data), encoding='utf8')

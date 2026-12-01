@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "rules": {
     "baseDamage": 5,
     "baseDefense": 0,
@@ -2002,9 +2002,6 @@
     "guards_sword_01": "weapon_001",
     "warsmiths_hummer_01": "weapon_001"
   },
-  "monsterBindings": {
-    "gremlin": "monster_001"
-  },
   "test": {
     "x": 236.646,
     "y": -53.76,
@@ -2194,5 +2191,9 @@
         }
       ]
     }
-  ]
+  ],
+  "monsterModels": {
+    "monster_011": "gremlin"
+  },
+  "monsterStub": "monster:gremlin"
 }

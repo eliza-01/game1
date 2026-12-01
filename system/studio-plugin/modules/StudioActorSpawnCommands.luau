@@ -2,6 +2,8 @@
 -- Both kinds intentionally share marker lifecycle; NPC preview gesture remains in NpcSpawnPlacement.
 local NpcSpawnPreview = require(script.Parent.NpcSpawnPreview)
 local NpcSpawnPlacement = require(script.Parent.NpcSpawnPlacement)
+local SpawnDeletion = require(script.Parent.StudioSpawnDeletion)
+local SpawnSelection = require(script.Parent.StudioSpawnSelection)
 
 return function(services)
     local plugin = services.plugin
@@ -29,6 +31,21 @@ return function(services)
         if not response.Success then
             error("game1 Monster Spawn result bridge rejected response: " .. tostring(response.StatusCode))
         end
+    end
+
+    -- Only needed when the commit acknowledgement is lost. The saved manifest is authoritative.
+    local function deletionCommitted(spawnId: string): boolean?
+        local ok, response = pcall(HttpService.RequestAsync, HttpService, {
+            Url = services.agentBaseUrl .. "/api/monster-spawns/catalog", Method = "GET",
+            Headers = { ["X-Control-Token"] = services.agentToken },
+        })
+        if not ok or not response.Success then return nil end
+        local decoded, catalog = pcall(HttpService.JSONDecode, HttpService, response.Body)
+        if not decoded or type(catalog) ~= "table" or type(catalog.records) ~= "table" then return nil end
+        for _, record in ipairs(catalog.records) do
+            if record.spawnId == spawnId then return false end
+        end
+        return true
     end
 
     local function monsterSpawnMarkerFolder(kind: string?): Folder
@@ -325,12 +342,23 @@ return function(services)
             placeName = game.Name,
             mapKey = tostring(data.mapKey or "main"),
         }
+        local staged = nil
         local ok, operationError = xpcall(function()
-            if tostring(data.project or "") ~= "game1" or tonumber(data.schemaVersion) ~= 1 or kind ~= "npc" then
+            local isDatabaseCommand = kind == "monster" and (data.action == "database-delete" or data.action == "select")
+            if tostring(data.project or "") ~= "game1" or tonumber(data.schemaVersion) ~= 1 or (kind ~= "npc" and not isDatabaseCommand) then
                 error("invalid game1 actor spawn command")
             end
             local action = tostring(data.action or "")
-            if action == "place" then
+            if action == "database-delete" then
+                assert(kind == "monster" and not services.RunService:IsRunning(), "Stop Play before deleting zones")
+                assert(tonumber(data.placeId) == game.PlaceId, "Open the zone's Place before deleting")
+                local root = Workspace:FindFirstChild(MONSTER_SPAWN_AUTHORING_ROOT)
+                local folder = root and root:FindFirstChild(MONSTER_SPAWN_MARKER_FOLDER)
+                staged = SpawnDeletion.stage(folder, data)
+                result.entityKind = kind
+                result.markerCount = staged.markerCount
+                result.staged = true
+            elseif action == "place" then
                 local placed = monsterSpawnPlacementResult(data)
                 for key, value in pairs(placed) do
                     result[key] = value
@@ -344,16 +372,20 @@ return function(services)
                 result.markerPath = marker:GetFullName()
                 result.synchronized = true
             elseif action == "select" then
-                local marker = findMonsterSpawnMarker(tostring(data.spawnId or ""), kind)
-                if not marker then
-                    error("registered Monster Spawn marker was not found in Studio")
+                local marker
+                if kind == "monster" then
+                    assert(not services.RunService:IsRunning(), "Stop Play before showing zones")
+                    assert(tonumber(data.placeId) == game.PlaceId, "Open the zone's Place before showing")
+                    local root = Workspace:FindFirstChild(MONSTER_SPAWN_AUTHORING_ROOT)
+                    local folder = root and root:FindFirstChild(MONSTER_SPAWN_MARKER_FOLDER)
+                    marker = SpawnSelection.find(folder, data)
+                else
+                    marker = findMonsterSpawnMarker(tostring(data.spawnId or ""), kind)
+                    assert(marker, "Registered NPC Spawn marker was not found in Studio")
                 end
-                Selection:Set({ marker })
-                local root = marker.PrimaryPart
-                local camera = Workspace.CurrentCamera
-                if root and camera then
-                    camera.CFrame = CFrame.lookAt(root.Position + Vector3.new(9, 7, 9), root.Position)
-                end
+                SpawnSelection.focus(marker, Selection, Workspace.CurrentCamera, kind == "monster")
+                result.entityKind = kind
+                result.selected = true
                 result.markerPath = marker:GetFullName()
                 result.synchronized = true
             elseif action == "delete" then
@@ -403,6 +435,20 @@ return function(services)
             warn("[game1 plugin] Monster Spawn command failed: " .. tostring(operationError))
         end
         local postOk, postError = pcall(postMonsterSpawnResult, result)
+        if staged then
+            -- The host sends success only after both source files commit.
+            -- If the response was lost, reconcile with the authoritative manifest.
+            local committed = ok and postOk
+            if ok and not postOk then
+                local reconciled = deletionCommitted(result.spawnId)
+                committed = reconciled == true
+                if reconciled == nil then
+                    warn("[game1] Zone deletion not confirmed; Refresh Database / restore markers before Play")
+                end
+            end
+            SpawnDeletion.finish(staged, committed)
+            if committed and services.onDatabaseDeleted then services.onDatabaseDeleted(result.spawnId) end
+        end
         if not postOk then
             warn("[game1 plugin] failed to report Monster Spawn result: " .. tostring(postError))
         end

@@ -3,6 +3,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local GameOptions = require(Shared:WaitForChild("GameOptions"))
 local World = Shared:WaitForChild("world")
+local Identity = require(Shared:WaitForChild("world"):WaitForChild("MnpcVisualIdentity"))
 local Policy = require(World:WaitForChild("MnpcLodPolicy"))
 local Registry = require(World:WaitForChild("MnpcLodRegistry"))
 local Attack = require(Shared:WaitForChild("combat"):WaitForChild("AttackConfig"))
@@ -21,8 +22,7 @@ local function enabled()
 end
 
 local function profileOf(model)
-    local kind = model:GetAttribute("Game1MnpcKind")
-    local key = Policy.Key(kind, model:GetAttribute(kind == "NPC" and "NpcSlug" or "MonsterSlug"))
+    local key = Policy.Key(Identity.Kind(model), Identity.Slug(model))
     local entry = key and Registry.actors[key]
     return key and (entry and entry.profile or Registry.defaults), key
 end
@@ -45,23 +45,32 @@ end
 -- The spatial query is a conservative candidate envelope only. Each player
 -- is tested against the same 3D LOD policy and their own current attack reach.
 -- Aggro radius is not a visual radius: actual engagement is protected by pinned().
-local function nearest(model, root, profile, full)
+local function candidateRadius(model, profile)
     local collider = model:FindFirstChild("RootCollider")
     local extent = collider and collider.Size.Magnitude * 0.5 or 0
-    local radius = math.max(profile.full + profile.hysteresis,
-        Policy.AttackReach(Attack.MaxAimDistance, extent, Attack.Range, Attack.MaxAimDistance))
+    return math.max(profile.full + profile.hysteresis,
+        Policy.AttackReach(Attack.MaxAimDistance, extent, Attack.Range, Attack.MaxAimDistance)), extent
+end
+
+local function playerDemand(player, position, profile, previous, extent, margin)
+    local character = player.Character
+    local other = Root.Get(character)
+    if not other then return nil end
+    local distance = (other.Position - position).Magnitude
+    local reach = Policy.AttackReach(character:GetAttribute("AttackRadius"), extent, Attack.Range, Attack.MaxAimDistance)
+    if Policy.Resolve(math.max(0, distance - margin), previous, profile, distance <= reach + margin) == "FULL" then
+        return distance
+    end
+    return nil
+end
+
+local function nearest(model, root, profile, full)
+    local radius, extent = candidateRadius(model, profile)
     local previous = full and "FULL" or "LOD1"
     local result = math.huge
     for _, player in ipairs(PlayerIndex.Query(root.Position, radius)) do
-        local character = player.Character
-        local other = Root.Get(character)
-        if other then
-            local distance = (other.Position - root.Position).Magnitude
-            local reach = Policy.AttackReach(character:GetAttribute("AttackRadius"), extent, Attack.Range, Attack.MaxAimDistance)
-            if Policy.Resolve(distance, previous, profile, distance <= reach) == "FULL" then
-                result = math.min(result, distance)
-            end
-        end
+        local distance = playerDemand(player, root.Position, profile, previous, extent, 0)
+        if distance then result = math.min(result, distance) end
     end
     return result
 end
@@ -140,6 +149,29 @@ local function need(agent, full)
     local distance = nearest(agent.model, agent.root, profile, full)
     if pinned(agent) then return true, distance == math.huge and 0 or distance end
     return distance < math.huge, distance
+end
+
+-- Cadence owner may sleep idle AI, but shell admission must be woken by
+-- the same conservative radius used by demand, including live weapon reach.
+function Demand.WakeRadius(agent)
+    local record = records[agent.model]
+    if not record then return nil, false end
+    if record.stage == "preparing" or record.stage == "loading" then return nil, true end
+    if record.stage ~= "shell" or not enabled() then return nil, false end
+    local profile = profileOf(agent.model)
+    if not Policy.Valid(profile) or not profile.enabled then return nil, true end
+    local radius, extent = candidateRadius(agent.model, profile)
+    -- The outer envelope includes maximum aim reach, but only a player whose
+    -- real weapon reach / FULL threshold qualifies actually wakes this shell.
+    return radius, false, function(player, margin)
+        return playerDemand(player, agent.root.Position, profile, "LOD1", extent, margin) ~= nil
+    end, math.max(profile.full + profile.hysteresis, extent + 8)
+end
+
+function Demand.PlayerWakeReach(player)
+    local character = player.Character
+    if not character then return 0 end
+    return Policy.AttackReach(character:GetAttribute("AttackRadius"), 0, Attack.Range, Attack.MaxAimDistance)
 end
 
 function Demand.Step(agent, now)

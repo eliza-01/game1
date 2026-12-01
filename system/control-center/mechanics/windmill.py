@@ -10,6 +10,7 @@ ITEMS = [
                 'Options → Rotations → Windmill 02 задаёт enabled и secondsPerRevolution (по умолчанию 3).',
                 'Client визуально поворачивает blades + fabric на одинаковый угол вокруг центра fabric; физика неподвижна.',
                 'Не требуется windmill_rotation_socket: жёсткий ротор не зависит от FBX Skin.',
+                'M728: локальная выборка 0,25 с, LOD 350 studs, активный ротор и переход двери до 30 Hz; стабильная дверь не обновляется, пустая очередь отключает RenderStepped.',
             ]},
             {'title': 'Door', 'lines': [
                 'windmill_door_socket — авторский деформирующий hinge Bone для door.',
@@ -24,6 +25,6 @@ ITEMS = [
             ]},
         ],
         'sources': ['socket-volume-plan','windmill-rotation-client','windmill-door-client','windmill-observer-client',
-                    'windmill-door-server','windmill-options','windmill-doc','socket-spatial-registry','spatial-envelope-grid'],
+                    'windmill-door-server','windmill-options','windmill-doc','world-effect-anchor-index','m728-spatial-guide','socket-spatial-registry','spatial-envelope-grid'],
     },
 ]

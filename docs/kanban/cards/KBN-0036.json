@@ -8,12 +8,12 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0036.md",
-  "specSha256": "930d875d7ced5d19a0cfb95c70e134aa945c8cbfc27a0f5a39401408d172c363",
+  "specSha256": "59e0050935be62ef0735c7247b50066dd0ef2d556db3a174174dfdbd1f88ea85",
   "dependsOn": [
     "KBN-0035"
   ],
-  "revision": 9,
-  "updatedAt": "2026-11-29T03:30:00+00:00",
+  "revision": 10,
+  "updatedAt": "2026-12-01T21:45:23+00:00",
   "tasks": [
     {
       "id": "KBN-0036-T01",
@@ -54,6 +54,11 @@
       "id": "KBN-0036-T08",
       "title": "M663 · общий Plot group (offline code); проверить one index entry, streaming/reparent/cleanup в Studio и DEV",
       "done": false
+    },
+    {
+      "id": "KBN-0036-T09",
+      "title": "M728 · Общий SpatialEnvelopeGrid.QueryRadius (дедупликация, bounded broadphase), отдельные server/client владельцы. WorldEffectAnchorIndex: статичные якоря индексируются один раз, streaming/топология/перемещение инвалидируют записи; физические и анимируемые якоря обновляются по cadence. Lua: 300 сравнений с эталоном и 1000 статичных эффектов; native NOT_RUN.",
+      "done": true
     }
   ],
   "acceptance": [
@@ -74,6 +79,12 @@
       "title": "Серверные и клиентские владельцы независимы; streaming, respawn и удаление освобождают записи",
       "status": "NOT_RUN",
       "evidence": ""
+    },
+    {
+      "id": "KBN-0036-A04",
+      "title": "M728 · Studio/DEV: Общий SpatialEnvelopeGrid.QueryRadius (дедупликация, bounded broadphase), отдельные server/client владельцы. WorldEffectAnchorIndex: статичные якоря индексируются один раз, streaming/топология/перемещение инвалидируют записи; физические и анимируемые якоря обновляются по cadence. Lua: 300 сравнений с эталоном и 1000 статичных эффектов; native NOT_RUN.",
+      "status": "NOT_RUN",
+      "evidence": "Offline Lua mocks/source tests PASS; native NOT_RUN."
     }
   ]
 }

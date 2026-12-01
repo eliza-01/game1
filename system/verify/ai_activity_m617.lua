@@ -8,7 +8,7 @@ local function agent()
     local attrs={LifeState='Alive',MonsterAggressive=true}
     local model={Parent=true,GetAttribute=function(_,k) return attrs[k] end}
     local pos=setmetatable({}, {__sub=function() return {Magnitude=0} end})
-    return {active=true,model=model,state='Idle',nextTargetScanAt=.3,root={Anchored=true,Position=pos},home={Position=pos},recovery={Pending=function() return false end}},attrs
+    return {active=true,model=model,state='Idle',nextTargetScanAt=.3,aggroRadiusOf=function() return 16 end,root={Anchored=true,Position=pos},home={Position=pos},recovery={Pending=function() return false end}},attrs
 end
 local m,a=agent()
 assert(Policy.Enabled and Policy.MonsterDelay(m,0,.1)==.3)

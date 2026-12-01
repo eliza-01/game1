@@ -262,7 +262,7 @@ return table.freeze({
 			recheckSeconds = 1,
 		}),
 		adaptiveLod = table.freeze({
-			enabled = false,
+			enabled = true,
 			dormantSeconds = 2,
 		}),
 		navigationBudget = table.freeze({

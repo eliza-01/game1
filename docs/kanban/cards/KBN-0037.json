@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "13b92ac4e510bdb80d10b11b5a5fa727da59eca5a91340db0ace6f93ed2ff196",
+  "specSha256": "a9b9a3d29454925575e810b4a98726f91f0e0e1b6968c241402bbff207b3ac43",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 89,
-  "updatedAt": "2026-12-01T02:12:27+00:00",
+  "revision": 90,
+  "updatedAt": "2026-12-01T21:45:23+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",
@@ -125,6 +125,11 @@
       "id": "KBN-0037-T22",
       "title": "M723 Firefly lifecycle: native Edit create / delete all / recreate / save / replace preset; Play near/far/near. Offline handlers + runtime doubles PASS; native NOT_RUN.",
       "done": false
+    },
+    {
+      "id": "KBN-0037-T23",
+      "title": "M728 · M728: Windmill — локальная очередь, 350 studs, 30 Hz, наблюдение 0,25 с, неподвижная дверь без повторных Transform; Sway — 70 studs/24 Hz, выборка 2,5 с; Firefly — 70 studs/30 Hz, выборка 1,25 с. Сохраняются текущие настройки, гистерезис, лимиты и opt-in PointLight. Native Studio/DEV и frame/RAM замеры NOT_RUN.",
+      "done": true
     }
   ],
   "acceptance": [
@@ -175,6 +180,12 @@
       "title": "MNPC M645: одиночная функциональная приёмка red dummy / FULL / UNLOADED, освобождение рига и восстановление боя",
       "status": "PASS",
       "evidence": "Нативные наблюдения владельца (28.11.2026, LD → MNPC status): M644: 20 наблюдаемых (3 Monster, 17 NPC), 20 server FULL, 0 shell, 37 клиентских MeshPart, 1442 Bone, 20 Animator, 1235 серверных OBB. M645: 1 FULL / 8 LOD1 / 11 Hidden, server FULL 1 / shell 19, 2 MeshPart / 75 Bone / 1 Animator, 63 OBB, release audit 19/19. Второй снимок: 3 FULL / 12 LOD1 / 5 Hidden, server FULL 3 / shell 17, 6 MeshPart / 225 Bone / 3 Animator, 189 OBB, audit 17/17. Gremlin в LOD1: 0 MeshPart / 0 Bone / 0 Animator, H0 на последнем переходе. После просьбы проверить бой на восстановленном монстре владелец подтвердил «да, всё работает». Это подтверждение функциональности и сокращения количества компонентов в наблюдаемой сцене, не замер FPS/CPU/RAM и не двухклиентная приёмка. Серверный audit — снимок последнего стабильного перехода, не live scan; клиентские counts не включают отдельно owned red dummy."
+    },
+    {
+      "id": "KBN-0037-A09",
+      "title": "M728 · Studio/DEV: M728: Windmill — локальная очередь, 350 studs, 30 Hz, наблюдение 0,25 с, неподвижная дверь без повторных Transform; Sway — 70 studs/24 Hz, выборка 2,5 с; Firefly — 70 studs/30 Hz, выборка 1,25 с. Сохраняются текущие настройки, гистерезис, лимиты и opt-in PointLight. Native Studio/DEV и frame/RAM замеры NOT_RUN.",
+      "status": "NOT_RUN",
+      "evidence": "Offline Lua mocks/source tests PASS; native NOT_RUN."
     }
   ]
 }

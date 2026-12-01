@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
 <link rel="stylesheet" href="asset-manager.css?v=664">
 <link rel="stylesheet" href="m337-options.css?v=658">
-<link rel="stylesheet" href="database-history.css?v=724">
+<link rel="stylesheet" href="database-history.css?v=727">
 <link rel="stylesheet" href="atlas-library.css?v=435">
 <link rel="stylesheet" href="asset-section-order.css?v=1">
 <link rel="stylesheet" href="character-animations.css?v=469">
@@ -1123,8 +1123,8 @@
 <small id="monster-publication-hint" class="hint">select a registered monster.</small>
 </div>
 <div class="panel character-card">
-<div class="section-title"><div><span>versioned registry</span><h3>registered monsters</h3></div><button id="validate-monsters" type="button">refresh</button></div>
-<div class="table-wrap weapon-table-wrap"><table><thead><tr><th>Icon</th><th>monster</th><th>stats</th><th>skeleton</th><th>assets</th><th>status</th><th>actions</th></tr></thead><tbody id="monster-rows"></tbody></table></div>
+<div class="section-title"><div><span>versioned registry</span><h3>registered monsters <small class="muted" id="monster-registry-count"></small></h3></div><div class="weapon-list-actions"><input id="monster-registry-search" type="search" placeholder="search monsters…" aria-label="Search registered monsters"><button id="validate-monsters" type="button">refresh</button></div></div>
+<div class="table-wrap weapon-table-wrap"><table id="monster-registry-table"><thead><tr><th><button type="button" class="registry-sort" data-sort="icon" data-label="Icon">Icon</button></th><th><button type="button" class="registry-sort" data-sort="name" data-label="monster">monster</button></th><th><button type="button" class="registry-sort" data-sort="hp" data-label="stats" title="Sort by minimum HP">stats</button></th><th><button type="button" class="registry-sort" data-sort="skeleton" data-label="skeleton">skeleton</button></th><th><button type="button" class="registry-sort" data-sort="assets" data-label="assets">assets</button></th><th><button type="button" class="registry-sort" data-sort="status" data-label="status">status</button></th><th>actions</th></tr></thead><tbody id="monster-rows"></tbody></table></div>
 <div id="monster-details" class="details"><span class="muted">select a monster.</span></div>
 </div>
 </div>
@@ -1357,9 +1357,10 @@
 <script src="lod-reuse-picker.js?v=411"></script>
 <script src="location-asset-workflow.js?v=453"></script>
 <script src="asset-audit.js?v=2"></script>
-<script src="monster-table.js?v=559"></script>
+<script src="monster-table.js?v=725"></script>
 <script src="character-startup.js?v=724"></script>
-<script src="game-balance.js?v=724"></script>
+<script src="monster-model-editor.js?v=725"></script>
+<script src="game-balance.js?v=727"></script>
 <script src="skill-editor.js?v=557"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=435"></script>
@@ -1371,7 +1372,8 @@
 <script src="weapon-assets.js?v=514"></script>
 <script src="weapon-workflow.js?v=555"></script>
 <script src="arrow-assets.js?v=437"></script>
-<script src="monster-assets.js?v=560"></script>
+<script src="monster-registry-view.js?v=725"></script>
+<script src="monster-assets.js?v=725"></script>
 <script src="npc-assets.js?v=437"></script>
 <script src="npc-spawns.js?v=337"></script>
 <script src="real-estate.js?v=435&visual=400&runtime=387&rig=186&atlas=202&physics=232&reuse=411"></script>

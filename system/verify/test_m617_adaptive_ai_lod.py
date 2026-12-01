@@ -20,7 +20,7 @@ class AdaptiveAIM617(unittest.TestCase):
             old['monsterAi'].pop('adaptiveLod')
             store.manifest_path.write_text(json.dumps(old),encoding='utf-8')
             store=OptionsStore(Path(tmp))
-            self.assertEqual(store.snapshot()['monsterAi']['adaptiveLod'],{'enabled':False,'dormantSeconds':2})
+            self.assertEqual(store.snapshot()['monsterAi']['adaptiveLod'],{'enabled':True,'dormantSeconds':2})
             new=store.update({'monsterAi':{'adaptiveLod':{'enabled':True,'dormantSeconds':1}}})
             self.assertEqual(new['monsterAi']['experimentalNavigation'],old['monsterAi']['experimentalNavigation'])
             self.assertEqual(store.snapshot()['monsterAi']['adaptiveLod'],{'enabled':True,'dormantSeconds':1})

@@ -1,13 +1,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
-local MonsterShared = Shared:WaitForChild("monster")
-local MonsterRegistry = require(MonsterShared:WaitForChild("MonsterRegistry"))
-local MonsterAnimationRegistry = require(MonsterShared:WaitForChild("MonsterAnimationRegistry"))
+local VisualResolver = require(script.Parent:WaitForChild("MonsterVisualResolver"))
 local CombatRoot = script.Parent.Parent:WaitForChild("combat")
 local EntityHitboxService = require(CombatRoot:WaitForChild("EntityHitboxService"))
 local DeathLifecycleService = require(CombatRoot:WaitForChild("DeathLifecycleService"))
@@ -15,6 +12,8 @@ local DeathLifecycleService = require(CombatRoot:WaitForChild("DeathLifecycleSer
 local MnpcLifecycle = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcEntityLifecycle"))
 local Demand = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcDemandLifecycle"))
 local MonsterAgentLifecycle = require(script.Parent:WaitForChild("MonsterAgentLifecycle"))
+local NpcEquipment = require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("NpcEquipmentService"))
+local NpcRigBinding = require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("NpcAnimationRigBinding"))
 local MonsterRigBuilder = require(script.Parent:WaitForChild("MonsterRigBuilder"))
 local MonsterSpawnGeometry = require(script.Parent:WaitForChild("MonsterSpawnGeometry"))
 local MonsterAnimationTrackFactory = require(script.Parent:WaitForChild("MonsterAnimationTrackFactory"))
@@ -46,30 +45,6 @@ local function ensureMonstersFolder(): Folder
 end
 
 local spawnGeometry = MonsterSpawnGeometry.new(spawnRandom, ensureMonstersFolder)
-
-local function resolvePath(path: string): Instance?
-    local parts = string.split(path, ".")
-    local current: Instance? = nil
-    for index, segment in ipairs(parts) do
-        if index == 1 then
-            if segment ~= "ServerStorage" then
-                return nil
-            end
-            current = ServerStorage
-        else
-            current = current and current:FindFirstChild(segment) or nil
-            if not current then
-                return nil
-            end
-        end
-    end
-    return current
-end
-
-local function monsterDefinition(slug: string): any?
-    local monsters = MonsterRegistry.monsters
-    return monsters and monsters[slug] or nil
-end
 
 -- The same RNG is shared with spawn geometry and wander. Presentation consumes it
 -- only on idle loop events, preserving M90/M91 random-draw ordering.
@@ -161,50 +136,25 @@ local function releaseLivePose(model, entry)
     return true
 end
 
+local function prepareVisual(model, visual, lease, resolved)
+    if resolved.kind == "NPC" then
+        local set = NpcEquipment.Equip(model, resolved.definition.slug, resolved.equipment, lease)
+        if set ~= resolved.equipment.weaponSet then return false end
+        return NpcRigBinding.Align(visual, resolved.definition.slug, resolved.profile, set)
+    end
+    model:SetAttribute("RuntimeAnimationRootBridgeCount", MonsterRigBuilder.EnsureRuntimeAnimationRoot(visual))
+    return true
+end
+
 local function spawnOne(state: any): Model?
     local record = state.record
-    local slug = tostring(record.monsterSlug or "")
-    local definition = monsterDefinition(slug)
-    if record.balanceId and not record.testOwner then
-        local row = Balance.Monster(record.balanceId)
-        local matched, bound, matches, bindings = nil, nil, 0, 0
-        if row and row.nameEn ~= "" then
-            for key, candidate in pairs(MonsterRegistry.monsters or {}) do
-                if string.lower(candidate.nameEn or "") == string.lower(row.nameEn or "") then
-                    matched = candidate; matches += 1
-                    local binding = Balance.MonsterForModel(key)
-                    if binding and binding.id == row.id then bound = candidate; bindings += 1 end
-                end
-            end
-        end
-        definition = if bindings == 1 then bound elseif matches == 1 then matched else nil
-        if not definition then
-            warn("[game1][monster-spawn] pending model for Database row " .. tostring(record.balanceId))
-            return nil
-        end
-        slug = definition.slug
-        local profile = MonsterAnimationRegistry.profiles and MonsterAnimationRegistry.profiles[slug]
-        for _, slot in ipairs({"walk", "run", "combat_idle", "attack", "death"}) do
-            local clips = profile and profile.slots and profile.slots[slot]
-            if not clips or #clips == 0 then
-                warn("[game1][monster-spawn] pending animations for " .. slug .. " · " .. slot)
-                return nil
-            end
-        end
-    end
-    if not definition then
-        warn("[game1][monster-spawn] unknown monster slug in runtime registry: " .. slug)
+    local resolved = VisualResolver.Resolve(record)
+    if not resolved then
+        warn("[game1][monster-spawn] no usable model/stub for " .. tostring(record.balanceId or record.monsterSlug))
         return nil
     end
-    if tostring(definition.status or "") ~= "PUBLISHED" then
-        warn("[game1][monster-spawn] monster is not published: " .. slug)
-        return nil
-    end
-    local template = resolvePath(tostring(definition.serverStoragePath or ""))
-    if not template or not template:IsA("Model") then
-        warn("[game1][monster-spawn] Studio template missing for " .. slug .. " at " .. tostring(definition.serverStoragePath))
-        return nil
-    end
+    local definition, template, profile = resolved.definition, resolved.template, resolved.profile
+    local slug = definition.slug
 
     local instanceId = tostring(record.spawnId or "spawn") .. "-" .. tostring(math.floor(os.clock() * 1000)) .. "-" .. tostring(spawnRandom:NextInteger(1000, 9999))
     local surface = if record.testOwner then record.testSurface else spawnGeometry:RandomSpawnPoint(record)
@@ -212,11 +162,18 @@ local function spawnOne(state: any): Model?
     local model, navigationRoot, humanoid = MnpcLifecycle.Create(slug .. "_" .. instanceId:sub(-4), surface, yaw, "Monster")
     MnpcLifecycle.CopyTemplateMetadata(model, template)
     if record.testOwner then state.testConstructing = model end
+    -- NPC template metadata must never reclassify this gameplay monster.
+    model:SetAttribute("NpcSlug", nil)
+    model:SetAttribute("Game1NpcRuntime", nil)
     MonsterInitialAttributes.Apply(model, definition, record, instanceId)
+    model:SetAttribute("Game1MnpcVisualKind", resolved.kind)
+    model:SetAttribute("Game1MnpcVisualSlug", slug)
+    model:SetAttribute("Game1MnpcVisualWeaponSet", resolved.equipment and resolved.equipment.weaponSet or nil)
+    model:SetAttribute("Game1MonsterVisualStub", resolved.stub == true)
     model:SetAttribute("Game1MnpcFullModelId", tostring(definition.modelAssetId or ""))
     model:SetAttribute("Damageable", false)
     local prepared = MnpcLifecycle.PrepareShell(model, navigationRoot, template, surface, yaw, "Monster")
-    local riseFromGround = not record.testOwner and definition.behavior and definition.behavior.riseFromGround == true
+    local riseFromGround = not record.testOwner and not resolved.stub and definition.behavior and definition.behavior.riseFromGround == true
     local initialShell = prepared ~= nil and not record.testOwner and not riseFromGround
         and Demand.CanSpawnShell(model, navigationRoot, template)
     local visual, rigLease
@@ -227,7 +184,11 @@ local function spawnOne(state: any): Model?
             warn("[game1][monster-spawn] monster contains no usable visual rig: " .. slug)
             return nil
         end
-        model:SetAttribute("RuntimeAnimationRootBridgeCount", MonsterRigBuilder.EnsureRuntimeAnimationRoot(visual))
+        if not prepareVisual(model, visual, rigLease, resolved) then
+            rigLease:Release()
+            model:Destroy()
+            return nil
+        end
     end
     -- The GP inspection mode keeps its existing per-player persistent proxy.
     local persistentOwner = if RunService:IsStudio() and Workspace.StreamingEnabled
@@ -269,7 +230,7 @@ local function spawnOne(state: any): Model?
             return nil
         end
         entry = MonsterAnimationTrackFactory.Load(
-            MonsterAnimationRegistry.profiles and MonsterAnimationRegistry.profiles[slug], model, visual
+            profile, model, visual
         )
     end
     entry.visual = visual
@@ -373,12 +334,12 @@ local function spawnOne(state: any): Model?
                 local nextVisual, nextLease = MnpcLifecycle.AttachRig(model, navigationRoot, template, surface, yaw, "Monster", prepared)
                 if not nextVisual then return false end
                 entry.visual, entry.rigLease = nextVisual, nextLease
-                model:SetAttribute("RuntimeAnimationRootBridgeCount", MonsterRigBuilder.EnsureRuntimeAnimationRoot(nextVisual))
+                if not prepareVisual(model, nextVisual, nextLease, resolved) then return false end
                 local nextHitbox = EntityHitboxService.Attach(model, nextVisual)
                 if not alive() then pcall(EntityHitboxService.Detach, model); return false end
                 if nextHitbox.count <= 0 then return false, nextHitbox.error end
                 local nextTracks = MonsterAnimationTrackFactory.Load(
-                    MonsterAnimationRegistry.profiles and MonsterAnimationRegistry.profiles[slug], model, nextVisual)
+                    profile, model, nextVisual)
                 if not alive() then
                     -- The rig owner may already have destroyed its Animator.
                     return false
@@ -407,8 +368,8 @@ end
 population = MonsterPopulationController.new(spawnOne)
 
 function MonsterSpawnerService.TestTemplateSize(): Vector3?
-    local definition = monsterDefinition("gremlin")
-    local template = definition and resolvePath(tostring(definition.serverStoragePath or ""))
+    local visual = VisualResolver.Resolve({monsterSlug="gremlin"})
+    local template = visual and visual.template
     return if template and template:IsA("Model") then template:GetExtentsSize() else nil
 end
 function MonsterSpawnerService.AddTest(record: any): any

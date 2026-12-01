@@ -50,7 +50,7 @@ class BalanceDatabase(unittest.TestCase):
     def test_api_save_backup_conflict_and_rollback(self):
         with tempfile.TemporaryDirectory() as tmp:
             source=Path(tmp)/'gameplay.json';output=Path(tmp)/'registry.luau'
-            baseline=deepcopy(self.data);baseline['weaponBindings']={};baseline['monsterBindings']={}
+            baseline=deepcopy(self.data);baseline['weaponBindings']={};baseline['monsterModels']={}
             source.write_text(json.dumps(baseline),encoding='utf8');output.write_text(b.render(baseline),encoding='utf8')
             with patch.object(b,'SOURCE',source),patch.object(b,'OUTPUT',output):
                 code,initial=api.read('/api/balance',self.deps);self.assertEqual(code,200)
@@ -83,4 +83,4 @@ class BalanceDatabase(unittest.TestCase):
         self.assertIn('record.xp = xp; record.gold = gold',progression)
         self.assertIn('Balance.MonsterForModel',src('src/server/monster/MonsterInitialAttributes.luau'))
         self.assertNotIn('weapon-stat-damage',src('system/control-center/static/index.html'))
-        self.assertIn('Model bindings',src('system/control-center/static/game-balance.js'))
+        self.assertIn('Weapon bindings',src('system/control-center/static/game-balance.js'))

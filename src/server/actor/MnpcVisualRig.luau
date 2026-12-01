@@ -1,3 +1,4 @@
+local Identity = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("world"):WaitForChild("MnpcVisualIdentity"))
 -- Attach a published rig to an already existing navigation shell.
 -- All geometry preparation is isolated in a staging clone; never PivotTo the entity.
 -- Returns a presentation lease for exact geometry/equipment ownership.
@@ -86,7 +87,7 @@ function VisualRig.Attach(model: Model, navigationRoot: BasePart, template: Mode
         staged:PivotTo(navigationRoot.CFrame * prepared.geometry.pivotOffset)
     else
         -- Explicit compatibility path for unsupported template geometry.
-        groundAlign(staged, visual, surface, yaw, kind)
+        groundAlign(staged, visual, surface, yaw, Identity.Kind(model))
         boxCFrame, boxSize = Geometry.VisibleBounds(visual)
     end
     local owned = {}

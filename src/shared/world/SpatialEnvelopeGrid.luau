@@ -61,4 +61,32 @@ function Grid:Query(x, z)
     return column and column[math.floor(z/self.size)] or nil
 end
 
+-- Query a bounded neighborhood (also works with point entries). Deduplicate
+-- overlapping envelopes. For huge authoring radii visit occupied cells only.
+function Grid:QueryRadius(x, z, radius)
+    local result = {}
+    if radius <= 0 or radius ~= radius or radius == math.huge then return result end
+    local size = self.size
+    local x0, x1 = math.floor((x-radius)/size), math.floor((x+radius)/size)
+    local z0, z1 = math.floor((z-radius)/size), math.floor((z+radius)/size)
+    local function append(bucket)
+        if bucket then for value in pairs(bucket) do result[value] = true end end
+    end
+    if (x1-x0+1)*(z1-z0+1) > math.max(256, self.count * 4) then
+        for ix, column in pairs(self.columns) do
+            if ix >= x0 and ix <= x1 then
+                for iz, bucket in pairs(column) do
+                    if iz >= z0 and iz <= z1 then append(bucket) end
+                end
+            end
+        end
+    else
+        for ix = x0, x1 do
+            local column = self.columns[ix]
+            if column then for iz = z0, z1 do append(column[iz]) end end
+        end
+    end
+    return result
+end
+
 return Grid

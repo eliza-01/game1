@@ -25,7 +25,8 @@ class LightTunerM718(unittest.TestCase):
         self.assertIn('currentLight.Angle =',ui)
         self.assertIn('currentLight.Face = face',ui)
         self.assertIn('if currentBone and (type(data.block)',ui)
-        self.assertIn('if currentBone and type(data.orb)',ui)
+        self.assertIn('if currentBone then\n        -- Explicit preset selection',ui)
+        self.assertIn('if type(data.orb) == "table" then',ui)
 
     def test_part_lights_preserved_in_runtime_xml(self):
         # Reuse actual compiler fixture rather than a second mock compiler.

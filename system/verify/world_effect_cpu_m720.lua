@@ -29,6 +29,7 @@ local function eq(a,b) assert(a==b,tostring(a)..' ~= '..tostring(b)) end
 local function clear(t) for k in pairs(t) do t[k]=nil end end
 table.clear=clear; table.freeze=function(x) return x end
 math.clamp=function(x,a,b) return math.max(a,math.min(b,x)) end
+math.round=function(x) return math.floor(x+0.5) end
 math.noise=function() return 0.1 end
 local vmt={}
 local function vec(x,y,z) return setmetatable({x=x,y=y,z=z},vmt) end
@@ -44,7 +45,7 @@ fmt.__mul=function(a,b) return frame(a.r+b.r,a.Position+b.Position) end
 fmt.__eq=function(a,b) return a.r==b.r and a.Position==b.Position end
 CFrame={new=function(v) return frame(0,v) end}
 local colorMT={__eq=function(a,b) return a.r==b.r and a.g==b.g and a.b==b.b end}
-Color3={fromRGB=function(r,g,b) return setmetatable({r=r,g=g,b=b},colorMT) end}
+Color3={fromRGB=function(r,g,b) return setmetatable({r=r,g=g,b=b,R=r/255,G=g/255,B=b/255},colorMT) end}
 function typeof(v) if getmetatable(v)==vmt then return 'Vector3' elseif getmetatable(v)==colorMT then return 'Color3' else return type(v) end end
 Enum={PartType={Ball=1},Material={Neon=1}}
 local Node={}
@@ -74,6 +75,7 @@ function Node:SetAttribute(k,v) self.attrs[k]=v; if self.attrSignals[k] then sel
 function Node:GetAttributeChangedSignal(k) if not self.attrSignals[k] then self.attrSignals[k]=signal() end; return self.attrSignals[k] end
 function Node:FindFirstChild(name) for c in pairs(self.children) do if c.Name==name then return c end end end
 function Node:FindFirstChildOfClass(class) for c in pairs(self.children) do if c.ClassName==class then return c end end end
+function Node:GetChildren() local list={}; for c in pairs(self.children) do list[#list+1]=c end; return list end
 function Node:GetDescendants() local list={}; for c in pairs(self.children) do list[#list+1]=c; for _,d in ipairs(c:GetDescendants()) do list[#list+1]=d end end; return list end
 function Node:Destroy() self.Parent=nil; self.props.destroyed=true end
 function Node:WaitForChild(name) return name end
@@ -170,3 +172,56 @@ orb.WorldPosition=Vector3.zero; heartbeat:Fire(1.3)
 part=assert(folder:FindFirstChild('BoneOrb')); assert(part:FindFirstChildOfClass('PointLight'))
 orb:SetAttribute('LightEnabled',false); eq(part:FindFirstChildOfClass('PointLight'),nil)
 print('M720 controller lifecycle/cache: PASS')
+if arg[3] then
+    local tags={}
+    local collection=services.CollectionService
+    function collection:HasTag(item,tag) return tags[item]==tag end
+    function collection:AddTag(item,tag) assert(not item.props.destroyed); tags[item]=tag end
+    function collection:GetTagged(tag)
+        local result={}
+        for item, name in pairs(tags) do if name==tag and item.Parent then result[#result+1]=item end end
+        return result
+    end
+    local Orb=dofile(arg[3])(collection)
+    orb:Destroy(); heartbeat:Fire(1.3); eq(part.Parent,nil)
+    local a=Orb.create(bone); a.WorldPosition=Vector3.zero
+    eq(a.Parent,bone); eq(a.Archivable,true); eq(a:GetAttribute('Enabled'),true); eq(a:GetAttribute('LightEnabled'),false)
+    assert(Orb.registered(a)); eq(Orb.create(bone),a)
+    heartbeat:Fire(1.3); part=assert(folder:FindFirstChild('BoneOrb')); eq(part:FindFirstChildOfClass('PointLight'),nil)
+    a:SetAttribute('Enabled',false); eq(part.Parent,nil)
+    eq(Orb.create(bone),a); heartbeat:Fire(1.3); part=assert(folder:FindFirstChild('BoneOrb'))
+    -- Explicit create repairs stripped metadata and tags, without a second marker.
+    tags[a]=nil; for k in pairs(a.attrs) do a:SetAttribute(k,nil) end
+    eq(Orb.create(bone),a); assert(Orb.registered(a)); eq(a:GetAttribute('Enabled'),true)
+    eq(a:GetAttribute('Radius'),0.22); eq(a:GetAttribute('LightEnabled'),false)
+    a:SetAttribute('Radius',0.61); a:SetAttribute('Color',Color3.fromRGB(20,40,60)); a:SetAttribute('LightEnabled',true)
+    local profile=Orb.capture(a); eq(profile.radius,0.61); eq(profile.color[1],20); eq(profile.lightEnabled,true)
+    a:Destroy(); eq(Orb.find(bone),nil)
+    local b=Orb.apply(bone,profile); b.WorldPosition=Vector3.zero; assert(b~=a); eq(b.Parent,bone)
+    eq(b:GetAttribute('Radius'),0.61); eq(b:GetAttribute('Color'),Color3.fromRGB(20,40,60)); eq(b:GetAttribute('LightEnabled'),true)
+    heartbeat:Fire(1.3); part=assert(folder:FindFirstChild('BoneOrb')); assert(part:FindFirstChildOfClass('PointLight'))
+    -- A partial old preset resets omitted fields and light opt-in, not inherited values.
+    eq(Orb.apply(bone,{radius=0.4}),b); eq(b:GetAttribute('Enabled'),true); eq(b:GetAttribute('LightEnabled'),false)
+    eq(b:GetAttribute('Radius'),0.4); eq(b:GetAttribute('Color'),Color3.fromRGB(255,224,145)); eq(part:FindFirstChildOfClass('PointLight'),nil)
+    -- Duplicate markers cannot produce double orbs; explicit authoring deduplicates.
+    local duplicate=node('Attachment','Game1OrbEffect',bone); duplicate.WorldPosition=Vector3.zero; duplicate:SetAttribute('Enabled',true); collection:AddTag(duplicate,'Game1LightOrb')
+    heartbeat:Fire(1.3); eq(#folder:GetChildren(),1)
+    b=Orb.create(bone); b.WorldPosition=Vector3.zero; eq(#collection:GetTagged('Game1LightOrb'),1)
+    heartbeat:Fire(1.3); part=assert(folder:FindFirstChild('BoneOrb')); eq(#folder:GetChildren(),1)
+    part:Destroy(); heartbeat:Fire(1.3); assert(folder:FindFirstChild('BoneOrb')~=part)
+    part=assert(folder:FindFirstChild('BoneOrb')); Orb.remove(bone); eq(Orb.find(bone),nil); heartbeat:Fire(1.3); eq(part.Parent,nil)
+    local c=Orb.create(bone); c.WorldPosition=Vector3.zero; heartbeat:Fire(1.3); part=assert(folder:FindFirstChild('BoneOrb'))
+    local disabled=Orb.capture(c); disabled.enabled=false; Orb.apply(bone,disabled); eq(part.Parent,nil)
+    Orb.create(bone); heartbeat:Fire(1.3); part=assert(folder:FindFirstChild('BoneOrb'))
+    c.WorldPosition=vec(200,0,0); heartbeat:Fire(1.3); eq(part.Parent,nil)
+    c.WorldPosition=Vector3.zero; heartbeat:Fire(1.3); part=assert(folder:FindFirstChild('BoneOrb')); eq(part:FindFirstChildOfClass('PointLight'),nil)
+    -- Applying a saved profile to another Bone creates independent metadata.
+    local secondBone=node('Bone','secondSocket',carrier)
+    local second=Orb.apply(secondBone,profile); second.WorldPosition=Vector3.zero
+    eq(second.Parent,secondBone); eq(second:GetAttribute('Radius'),0.61); eq(second:GetAttribute('LightEnabled'),true)
+    heartbeat:Fire(1.3); eq(#folder:GetChildren(),2)
+    Orb.remove(secondBone); heartbeat:Fire(1.3); eq(#folder:GetChildren(),1)
+    local other=node('Attachment','Unrelated',bone); Orb.remove(bone); eq(other.Parent,bone)
+    print('M723 authoring / runtime lifecycle: PASS')
+    if arg[4] then dofile('system/verify/firefly_editor_m723.lua')(dofile(arg[4]),Orb,collection,workspace,bone,node) end
+end

@@ -53,6 +53,10 @@ local currentBlock = nil
 local blockBusy = false
 local currentLight = nil
 local currentOrb = nil
+local targetConnections = {}
+local refreshQueued = false
+local valueRefreshQueued = false
+local orbConnection = nil
 
 local valueRefreshers = {}
 
@@ -615,33 +619,59 @@ local function createLight(className)
     return light
 end
 
-local function createFirefly()
-    if not currentBone then return end
-    local effect = currentOrb
-    if not effect then
-        effect = Instance.new("Attachment")
-        effect.Name = "Game1OrbEffect"
-        -- Defaults apply ONLY after the explicit Create Firefly action.
-        effect:SetAttribute("Enabled", true)
-        effect:SetAttribute("Color", Color3.fromRGB(255, 224, 145))
-        effect:SetAttribute("Radius", 0.22)
-        effect:SetAttribute("LightEnabled", false)
-        effect:SetAttribute("Brightness", 1.65)
-        effect:SetAttribute("Range", 33.5)
-        effect:SetAttribute("Shadows", false)
-        effect:SetAttribute("Lift", 0.4)
-        effect:SetAttribute("BobAmplitude", 0.12)
-        effect:SetAttribute("BobFrequency", 0.35)
-        effect:SetAttribute("Drift", 0.08)
-        effect:SetAttribute("RoamRadius", 0.8)
-        effect:SetAttribute("RoamSpeed", 0.5)
-        effect.Parent = currentBone
-        currentOrb = effect
+-- Firefly authoring is independent of Fire and Light creation.
+local Orb = (__GAME1_ORB_MODULE__)(CollectionService)
+local function validTarget()
+    return currentTarget and currentTarget:IsDescendantOf(Workspace)
+end
+local function queueEffectRefresh()
+    if valueRefreshQueued then return end
+    valueRefreshQueued = true
+    task.defer(function()
+        valueRefreshQueued = false
+        refreshAll()
+    end)
+end
+local function resolveEffects()
+    currentFire = currentBone and validTarget() and findEffect(currentBone,"Fire") or nil
+    currentBlock = currentBone and validTarget() and Block.find(currentBone) or nil
+    local orb = currentBone and validTarget() and Orb.find(currentBone) or nil
+    if currentOrb ~= orb then
+        if orbConnection then orbConnection:Disconnect(); orbConnection = nil end
+        currentOrb = orb
+        if orb then
+            orbConnection = orb.AttributeChanged:Connect(queueEffectRefresh)
+        end
     end
-    if not CollectionService:HasTag(effect, "Game1LightOrb") then
-        CollectionService:AddTag(effect, "Game1LightOrb")
+    if not activeLight() then
+        currentLight = nil
+        if validTarget() then
+            for _, className in ipairs(LIGHT_CLASSES) do
+                currentLight = findEffect(currentTarget,className)
+                if currentLight then break end
+            end
+        end
     end
+    targetLabel.Text = if validTarget() then "Target: " .. currentTarget:GetFullName()
+        .. (if currentBlock or currentFire or currentLight or currentOrb then " · existing effects" else " · no effects")
+        else "Target: none · select a Bone or Part"
+end
+local function editOrb(operation, profile)
+    if not RunService:IsEdit() or not currentBone or not validTarget() then
+        warn("Use Selected Bone in Edit Mode")
+        return false
+    end
+    local recording = ChangeHistoryService:TryBeginRecording("Firefly " .. operation)
+    if not recording then warn("Finish active Studio edit first"); return false end
+    local ok, reason = pcall(Orb[operation],currentBone,profile)
+    ChangeHistoryService:FinishRecording(recording, if ok then Enum.FinishRecordingOperation.Commit else Enum.FinishRecordingOperation.Cancel)
+    resolveEffects()
     refreshAll()
+    if not ok then warn("[Firefly] " .. tostring(reason)) end
+    return ok
+end
+local function createFirefly()
+    editOrb("create")
 end
 
 -- ============================================================
@@ -674,6 +704,7 @@ local function hasPreviewTarget(): boolean
         and currentBone ~= nil and currentBone:IsDescendantOf(Workspace)
         and currentOrb ~= nil and currentOrb:IsA("Attachment")
         and currentOrb.Parent == currentBone
+        and Orb.registered(currentOrb)
         and currentOrb:GetAttribute("Enabled") == true
 end
 
@@ -713,7 +744,7 @@ local function updatePreview(dt: number)
         elseif not currentBone then
             setPreviewHint("Use Selected Bone to inspect its Firefly")
         else
-            setPreviewHint("No enabled Firefly · create or enable it above")
+            setPreviewHint("No registered, enabled Firefly · use Create or enable above")
         end
         return
     end
@@ -835,20 +866,23 @@ local function bindSelected()
     end
     currentTarget = target
     currentBone = if target:IsA("Bone") then target else nil
-    currentFire = currentBone and findEffect(currentBone, "Fire") or nil
-    currentBlock = currentBone and Block.find(currentBone) or nil
+    for _, connection in ipairs(targetConnections) do connection:Disconnect() end
+    table.clear(targetConnections)
     currentLight = selectedLight
-    if not currentLight then
-        for _, className in ipairs(LIGHT_CLASSES) do
-            currentLight = findEffect(target,className)
-            if currentLight then break end
-        end
+    resolveEffects()
+    local function changed()
+        if refreshQueued then return end
+        refreshQueued = true
+        task.defer(function()
+            refreshQueued = false
+            -- Resolve the current target, not a stale captured Instance.
+            resolveEffects()
+            refreshAll()
+        end)
     end
-    currentOrb = nil
-    if currentBone then currentOrb = currentBone:FindFirstChild("Game1OrbEffect") end
-    if currentOrb and not currentOrb:IsA("Attachment") then currentOrb = nil end
-    targetLabel.Text = "Target: " .. target:GetFullName()
-        .. (if currentBlock or currentFire or currentLight then " · existing effects" else " · no effects")
+    table.insert(targetConnections,target.DescendantAdded:Connect(changed))
+    table.insert(targetConnections,target.DescendantRemoving:Connect(changed))
+    table.insert(targetConnections,target.AncestryChanged:Connect(changed))
     refreshAll()
 end
 
@@ -894,6 +928,7 @@ local function fromRgb(values)
     return Color3.fromRGB(math.clamp(values[1], 0, 255), math.clamp(values[2], 0, 255), math.clamp(values[3], 0, 255))
 end
 local function capturePreset(name)
+    resolveEffects()
     return {name = name, block = currentBlock and currentBlock.Parent and Block.capture(currentBlock) or nil, fire = currentFire and {
         enabled = currentFire.Enabled, size = currentFire.Size, heat = currentFire.Heat,
         timeScale = currentFire.TimeScale, color = rgb(currentFire.Color),
@@ -905,24 +940,21 @@ local function capturePreset(name)
         enabled = currentLight.Enabled, shadows = currentLight.Shadows,
         brightness = currentLight.Brightness, range = currentLight.Range,
         color = rgb(currentLight.Color),
-    } or nil, orb = currentOrb and {
-        enabled = currentOrb:GetAttribute("Enabled") == true,
-        radius = currentOrb:GetAttribute("Radius"),
-        lightEnabled = currentOrb:GetAttribute("LightEnabled") == true,
-        brightness = currentOrb:GetAttribute("Brightness"),
-        range = currentOrb:GetAttribute("Range"),
-        lift = currentOrb:GetAttribute("Lift"),
-        bobAmplitude = currentOrb:GetAttribute("BobAmplitude"),
-        bobFrequency = currentOrb:GetAttribute("BobFrequency"),
-        drift = currentOrb:GetAttribute("Drift"),
-        roamRadius = currentOrb:GetAttribute("RoamRadius"),
-        roamSpeed = currentOrb:GetAttribute("RoamSpeed"),
-        shadows = currentOrb:GetAttribute("Shadows") == true,
-        color = rgb(currentOrb:GetAttribute("Color") or Color3.new(1, 1, 1)),
-    } or nil}
+    } or nil, orb = Orb.capture(currentOrb) or false}
 end
 local function applyPreset(data)
-    if not currentTarget or not RunService:IsEdit() or type(data) ~= "table" then return end
+    if not validTarget() or not RunService:IsEdit() or type(data) ~= "table" then return end
+    resolveEffects()
+    if blockBusy then warn("Finish active Fire edit first"); return end
+    if currentBone then
+        -- Explicit preset selection replaces the Firefly component. Older
+        -- presets without an orb are also no-orb snapshots.
+        if type(data.orb) == "table" then
+            if not editOrb("apply",data.orb) then return end
+        elseif currentOrb then
+            if not editOrb("remove") then return end
+        end
+    end
     local fire, light = data.fire, data.light
     if currentBone and (type(data.block) == "table" or type(fire) == "table") then
         if blockBusy or not RunService:IsEdit() then return end
@@ -942,11 +974,11 @@ local function applyPreset(data)
             createBlock(currentBone,profile.settings,profile.enabled == true)
         end)
         blockBusy = false
-        if not ok then warn("[M715] " .. tostring(reason)); return end
+        if not ok then warn("[M723] Preset Fire component failed (Firefly handled independently): " .. tostring(reason)) end
     end
     if type(light) == "table" then
         local className = light.class or "PointLight" -- legacy preset contract
-        if not createLight(className) then return end
+        if not createLight(className) then warn("[M723] Preset Light component not applied"); return end
         currentLight.Enabled = light.enabled == true
         currentLight.Shadows = light.shadows == true
         currentLight.Brightness = math.clamp(tonumber(light.brightness) or currentLight.Brightness, 0, 20)
@@ -958,22 +990,6 @@ local function applyPreset(data)
                 if face.Name == light.face then currentLight.Face = face; break end
             end
         end
-    end
-    if currentBone and type(data.orb) == "table" then
-        createFirefly() -- explicit preset application also registers an existing effect
-        if not currentOrb then return end
-        local o = data.orb
-        currentOrb:SetAttribute("Enabled", o.enabled == true)
-        -- Presets predating M722 are visual-only unless explicitly opted in.
-        currentOrb:SetAttribute("LightEnabled", o.lightEnabled == true)
-        for attribute, key in pairs({Radius="radius", Brightness="brightness", Range="range",
-            Lift="lift", BobAmplitude="bobAmplitude", BobFrequency="bobFrequency", Drift="drift",
-            RoamRadius="roamRadius", RoamSpeed="roamSpeed"}) do
-            local value = tonumber(o[key])
-            if value and value == value then currentOrb:SetAttribute(attribute, value) end
-        end
-        currentOrb:SetAttribute("Color", fromRgb(o.color) or currentOrb:GetAttribute("Color"))
-        if type(o.shadows) == "boolean" then currentOrb:SetAttribute("Shadows", o.shadows) end
     end
     refreshAll()
 end
@@ -1082,6 +1098,7 @@ savePreset.MouseButton1Click:Connect(function()
     for _, entry in ipairs(builtin) do
         if entry.name == name then warn("Builtin preset cannot be overwritten"); return end
     end
+    resolveEffects()
     if not currentBlock and not currentFire and not currentLight and not currentOrb then warn("No effects on this target to save"); return end
     local data = capturePreset(name)
     for i = #userPresets, 1, -1 do
@@ -1461,6 +1478,7 @@ addColorChannel(
 
 addSection("FIREFLY · LIGHT OF HEART")
 addExplicitCreate("Create / register Firefly on selected Bone", createFirefly)
+addExplicitCreate("Remove Firefly from selected Bone", function() editOrb("remove") end)
 addToggle("Live Preview · Studio Edit",
     function() return previewEnabled end,
     function(enabled)
@@ -1478,19 +1496,22 @@ previewHint.Text = "Select a Bone with Firefly to preview in Edit"
 previewHint.Parent = scroll
 
 addToggle("Firefly enabled",
-    function() return currentOrb and currentOrb:GetAttribute("Enabled") end,
-    function(value) if currentOrb then currentOrb:SetAttribute("Enabled", value) end end)
+    function() if currentOrb then return currentOrb:GetAttribute("Enabled") == true end end,
+    function(value)
+        if value then editOrb("create")
+        elseif RunService:IsEdit() and currentOrb and currentOrb.Parent == currentBone then currentOrb:SetAttribute("Enabled", false) end
+    end)
 addToggle("Firefly casts light",
     function() if currentOrb then return currentOrb:GetAttribute("LightEnabled") == true end end,
-    function(value) if currentOrb then currentOrb:SetAttribute("LightEnabled", value) end end)
+    function(value) if RunService:IsEdit() and currentOrb and currentOrb.Parent == currentBone then currentOrb:SetAttribute("LightEnabled", value) end end)
 addToggle("Firefly shadows",
     function() return currentOrb and currentOrb:GetAttribute("Shadows") end,
-    function(value) if currentOrb then currentOrb:SetAttribute("Shadows", value) end end)
+    function(value) if RunService:IsEdit() and currentOrb and currentOrb.Parent == currentBone then currentOrb:SetAttribute("Shadows", value) end end)
 
 local function fireflyNumber(name, key, step, minimum, maximum, format)
     addNumber(name,
         function() return currentOrb and currentOrb:GetAttribute(key) end,
-        function(value) if currentOrb then currentOrb:SetAttribute(key, value) end end,
+        function(value) if RunService:IsEdit() and currentOrb and currentOrb.Parent == currentBone then currentOrb:SetAttribute(key, value) end end,
         step, minimum, maximum, format)
 end
 fireflyNumber("Orb radius", "Radius", 0.05, 0.06, 1.5, "%.2f")
@@ -1511,7 +1532,7 @@ for _, channel in ipairs({"R", "G", "B"}) do
             return math.round(color[channel] * 255)
         end,
         function(value)
-            if not currentOrb then return end
+            if not RunService:IsEdit() or not currentOrb or currentOrb.Parent ~= currentBone then return end
             local color = currentOrb:GetAttribute("Color")
             if typeof(color) ~= "Color3" then return end
             local r, g, b = math.round(color.R * 255), math.round(color.G * 255), math.round(color.B * 255)
@@ -1896,6 +1917,8 @@ end)
 
 plugin.Unloading:Connect(function()
     previewConnection:Disconnect()
+    for _, connection in ipairs(targetConnections) do connection:Disconnect() end
+    if orbConnection then orbConnection:Disconnect() end
     discardPreview()
 end)
 

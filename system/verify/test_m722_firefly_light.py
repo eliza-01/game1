@@ -15,14 +15,14 @@ class FireflyLightM722(unittest.TestCase):
     def test_opt_in_and_preview_contract(self):
         ui = read('system/studio-plugin/fire-tuner/fire_bone.lua')
         runtime = read('src/client/world/BoneOrbController.luau')
-        create = ui.split('local function createFirefly()', 1)[1].split('local previewEnabled', 1)[0]
+        authoring = read('system/studio-plugin/fire-tuner/fire_orb.lua')
         preview_part = ui.split('local function getPreviewPart()', 1)[1].split('local function updatePreview', 1)[0]
         preview = ui.split('local function updatePreview', 1)[1].split('local previewAccumulator', 1)[0]
-        self.assertIn('effect:SetAttribute("LightEnabled", false)', create)
+        self.assertIn('marker:SetAttribute("LightEnabled", profile.lightEnabled == true)', authoring)
         self.assertIn('addToggle("Firefly casts light"', ui)
         self.assertIn('currentOrb:SetAttribute("LightEnabled", value)', ui)
-        self.assertIn('lightEnabled = currentOrb:GetAttribute("LightEnabled") == true', ui)
-        self.assertIn('currentOrb:SetAttribute("LightEnabled", o.lightEnabled == true)', ui)
+        self.assertIn('lightEnabled = marker:GetAttribute("LightEnabled") == true', authoring)
+        self.assertIn('Orb.capture(currentOrb)', ui)
         self.assertNotIn('Instance.new("PointLight")', preview_part)
         self.assertLess(preview.index('orb:GetAttribute("LightEnabled") == true'), preview.index('Instance.new("PointLight")'))
         self.assertIn('elseif light then\n        light:Destroy()', preview)

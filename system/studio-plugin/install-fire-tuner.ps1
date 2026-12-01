@@ -1,4 +1,4 @@
-# Explicit opt-in installation of Fire Tuner M722. Independent from Game1Bridge.
+# Explicit opt-in installation of Fire Tuner M723. Independent from Game1Bridge.
 $ErrorActionPreference = 'Stop'
 $source = Join-Path $PSScriptRoot 'fire-tuner\fire_bone.lua'
 if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Missing Fire Tuner script: $source" }
@@ -23,13 +23,18 @@ if ([regex]::Matches($suspension, $poseMarker).Count -ne 1 -or [regex]::Matches(
 $suspension = $suspension.Replace($poseMarker, ('(function()' + "`n" + $pose + "`n" + 'end)()'))
 $bundle = $bundle.Replace($suspensionMarker, ('(function()' + "`n" + $suspension + "`n" + 'end)()'))
 
+$orb = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'fire-tuner\fire_orb.lua'))
+$orbMarker = '__GAME1_ORB_MODULE__'
+if ([regex]::Matches($bundle, $orbMarker).Count -ne 1) { throw 'Firefly module marker mismatch' }
+$bundle = $bundle.Replace($orbMarker, ('(function()' + "`n" + $orb + "`n" + 'end)()'))
+
 if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA is not available' }
 $destination = Join-Path $env:LOCALAPPDATA 'Roblox\Plugins\fire_bone.lua'
 $backupRoot = Join-Path $env:LOCALAPPDATA 'Game1\FireTunerBackups'
 New-Item -ItemType Directory -Force -Path (Split-Path $destination) | Out-Null
 if (Test-Path -LiteralPath $destination -PathType Leaf) {
     New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
-    $backup = Join-Path $backupRoot ('fire_bone_before_m722_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.lua')
+    $backup = Join-Path $backupRoot ('fire_bone_before_m723_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.lua')
     Copy-Item -LiteralPath $destination -Destination $backup -ErrorAction Stop
     Write-Host "Existing Fire Tuner backed up: $backup"
 }
@@ -44,5 +49,5 @@ try {
 } finally {
     Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
 }
-Write-Host "Fire Tuner M722 installed: $destination"
+Write-Host "Fire Tuner M723 installed: $destination"
 Write-Host 'Restart Roblox Studio. This script never installs through Game1Bridge.'

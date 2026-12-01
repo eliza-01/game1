@@ -65,6 +65,9 @@ local function configure(attachment, state)
     state.roamRadius = math.clamp(tonumber(attachment:GetAttribute("RoamRadius")) or 0, 0, 10)
     state.roamSpeed = math.clamp(tonumber(attachment:GetAttribute("RoamSpeed")) or 0.5, 0.05, 3) * 0.4
     local part, light = state.part, state.light
+    if light and light.Parent ~= part then
+        light:Destroy(); state.light = nil; light = nil
+    end
     local radius = math.clamp(tonumber(attachment:GetAttribute("Radius")) or 0.22, 0.06, 1.5)
     local size = Vector3.new(radius * 2, radius * 2, radius * 2)
     if part.Size ~= size then part.Size = size end
@@ -122,12 +125,19 @@ local function rescan()
         end
     end
     table.sort(candidates, function(a, b) return a.distance < b.distance end)
-    local keep = {}
-    for i = 1, math.min(MAX_ACTIVE, #candidates) do
-        local attachment = candidates[i].attachment
-        keep[attachment] = true
-        if not active[attachment] then
-            add(attachment, i * 1.17)
+    local keep, bones = {}, {}
+    local count = 0
+    for _, candidate in ipairs(candidates) do
+        local attachment = candidate.attachment
+        local bone = attachment.Parent
+        if not bones[bone] then
+            bones[bone] = true
+            count = count + 1
+            keep[attachment] = true
+            local state = active[attachment]
+            if state and (not folder.Parent or state.part.Parent ~= folder) then remove(attachment) end
+            if not active[attachment] then add(attachment, count * 1.17) end
+            if count >= MAX_ACTIVE then break end
         end
     end
     for attachment in pairs(active) do
@@ -138,7 +148,7 @@ end
 local function animate()
     local now = os.clock()
     for attachment, state in pairs(active) do
-        if not attachment.Parent or attachment.Parent.ClassName ~= "Bone"
+        if not folder.Parent or state.part.Parent ~= folder or not attachment.Parent or attachment.Parent.ClassName ~= "Bone"
             or not attachment:IsDescendantOf(Workspace) then
             remove(attachment)
         else

@@ -20,7 +20,8 @@ class FireflyTests(unittest.TestCase):
         for forbidden in ('createFirefly()', 'createFire()', 'createLight()',
                           'CollectionService:AddTag', ':SetAttribute('):
             self.assertNotIn(forbidden, selected)
-        self.assertIn('currentOrb = currentBone:FindFirstChild("Game1OrbEffect")', selected)
+        self.assertIn('resolveEffects()', selected)
+        self.assertIn('Orb.find(currentBone)', tuner)
         self.assertIn('PRESET_KEY', tuner)
         self.assertIn('FIRE · BONE HEAD / WORLD UP', tuner)
 
@@ -28,7 +29,9 @@ class FireflyTests(unittest.TestCase):
         tuner = source('system/studio-plugin/fire-tuner/fire_bone.lua')
         runtime = source('src/client/world/BoneOrbController.luau')
         self.assertIn('Create / register Firefly', tuner)
-        self.assertIn('CollectionService:AddTag(effect, "Game1LightOrb")', tuner)
+        authoring = source('system/studio-plugin/fire-tuner/fire_orb.lua')
+        self.assertIn('CollectionService:AddTag(marker,TAG)', authoring)
+        self.assertIn('"Game1LightOrb"', authoring)
         self.assertIn('GetTagged(TAG)', runtime)
         for attribute in ('RoamRadius', 'RoamSpeed', 'BobAmplitude', 'BobFrequency',
                           'Brightness', 'Range', 'Color', 'Shadows'):

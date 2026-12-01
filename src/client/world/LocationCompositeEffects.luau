@@ -58,13 +58,18 @@ local function addEffect(self, state, obj)
     local parent = obj.Parent
     while parent and parent ~= state.root do
         if parent.Name == "__Game1RuntimeVisuals" then return end
-        if (obj:IsA("ParticleEmitter") or obj:IsA("PointLight"))
+        if (obj:IsA("ParticleEmitter") or obj:IsA("Light"))
             and (parent.Name == "fire_socket" or parent.Name == "fireplace_01_socket") then gameplay = true end
         parent = parent.Parent
     end
     local entry = {}
     state.entries[obj] = entry
     count(self, "compositeEffectEvents")
+    if self.distanceEffects and self.distanceEffects:Owns(obj) then
+        entry.distanceOwned = true
+        self.distanceEffects:SetGeometry(obj,state,state.active)
+        return
+    end
     if gameplay then
         local function reconcile()
             if state.entries[obj] ~= entry then return end
@@ -77,7 +82,8 @@ local function addEffect(self, state, obj)
     if not state.active then hide(self, state, obj, entry) end
 end
 
-local function release(self,obj,entry)
+local function release(self,obj,entry,state)
+    if entry.distanceOwned then self.distanceEffects:ReleaseGeometry(obj,state); return end
     if entry.gameplayConnection then entry.gameplayConnection:Disconnect() end
     restore(self,obj,entry)
 end
@@ -86,7 +92,7 @@ local function removeEffect(self, state, obj)
     local entry = state.entries[obj]
     if not entry then return end
     state.entries[obj] = nil
-    release(self,obj,entry)
+    release(self,obj,entry,state)
     count(self, "compositeEffectEvents")
 end
 
@@ -97,7 +103,7 @@ local function unbindRoot(self, state)
     state.root = nil
     for obj, entry in pairs(state.entries) do
         state.entries[obj] = nil
-        release(self,obj,entry)
+        release(self,obj,entry,state)
     end
 end
 
@@ -130,8 +136,8 @@ local function bindRoot(self, state, root)
     end
 end
 
-function Effects.new(workspace, records, diagnostics, paths)
-    local self = setmetatable({states={}, diagnostics=diagnostics, ownsPaths=not paths}, Effects)
+function Effects.new(workspace, records, diagnostics, paths, distanceEffects)
+    local self = setmetatable({states={}, diagnostics=diagnostics, ownsPaths=not paths, distanceEffects=distanceEffects}, Effects)
     self.paths=paths or Paths.new(function() count(self,"compositePathEvents") end)
     for _, record in ipairs(records) do
         local state = {record=record, entries={}, active=false}
@@ -152,7 +158,8 @@ function Effects:ActualChanged(record)
     state.active = active
     for obj, entry in pairs(state.entries) do
         count(self, "compositeEffectVisits")
-        if active then restore(self, obj, entry) else hide(self, state, obj, entry) end
+        if entry.distanceOwned then self.distanceEffects:SetGeometry(obj,state,active)
+        elseif active then restore(self, obj, entry) else hide(self, state, obj, entry) end
     end
 end
 

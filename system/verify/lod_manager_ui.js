@@ -61,6 +61,15 @@ vm.runInNewContext(fs.readFileSync('system/control-center/static/lod-manager.js'
   assert(!get('lod-rows').innerHTML.includes('value="full"'));
   assert(get('lod-rows').innerHTML.includes('value="lod1" selected'));
   assert.strictEqual(get('lod-workspace-target-radius').value,'1024');
+  get('lod-tab-light').on_click();
+  assert(!get('lod-light-panel').hidden && get('lod-location-panel').hidden);
+  assert.strictEqual(get('lod-light-light').value,'80');
+  get('lod-light-light').value='65';
+  get('lod-light-sway').value='0';
+  await get('lod-save-light').on_click();
+  assert.deepStrictEqual(savedSettings,{light:{light:65,fire:100,sway:0,firefly:70}});
+  assert(get('lod-light-status').textContent.includes('Сохранено'));
+  get('lod-tab-location').on_click();
   assert(!html.includes('id="lod-distance-hide"'));
   assert(get('lod-rows').innerHTML.includes('data-asset-distance-save="stone_fence_02"'));
   const panel={dataset:{assetDistanceSlug:'stone_fence_02'},querySelector:()=>({value:'',textContent:''})};

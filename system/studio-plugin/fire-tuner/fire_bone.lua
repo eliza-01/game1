@@ -16,7 +16,7 @@ local toolbar = plugin:CreateToolbar("Game1 Tools")
 
 local toolbarButton = toolbar:CreateButton(
 	"Fire Tuner",
-	"Настройка огня и света на выбранной кости",
+	"Настройка огня и света на Bone / Part",
 	""
 )
 
@@ -46,6 +46,7 @@ widget.Title = "Fire Bone Tuner"
 -- STATE
 -- ============================================================
 
+local currentTarget = nil -- Bone or BasePart; fire/orb remain Bone-only
 local currentBone = nil
 local currentFire = nil
 local currentBlock = nil
@@ -117,7 +118,7 @@ selectButton.Position = UDim2.fromOffset(12, 59)
 selectButton.Size = UDim2.new(1, -24, 0, 26)
 selectButton.BackgroundColor3 = ACCENT
 selectButton.BorderSizePixel = 0
-selectButton.Text = "USE SELECTED BONE"
+selectButton.Text = "USE SELECTED BONE / PART / LIGHT"
 selectButton.TextColor3 = Color3.new(1, 1, 1)
 selectButton.Font = Enum.Font.GothamBold
 selectButton.TextSize = 12
@@ -308,7 +309,7 @@ local function addNumber(
 
 	local function change(direction)
 
-		if not currentBone then
+		if not currentTarget then
 			return
 		end
 
@@ -332,7 +333,7 @@ local function addNumber(
     if editable then
         value.FocusLost:Connect(function()
             local n = tonumber(value.Text)
-            if n and n == n and math.abs(n) < math.huge and currentBone then
+            if n and n == n and math.abs(n) < math.huge and currentTarget then
                 setter(math.clamp(n,minimum,maximum))
             end
             refresh()
@@ -387,7 +388,7 @@ local function addToggle(name, getter, setter)
 
 	local function refresh()
 
-		if not currentBone then
+		if not currentTarget then
 			button.Text = "—"
 			button.BackgroundColor3 = BUTTON
 			return
@@ -411,7 +412,7 @@ local function addToggle(name, getter, setter)
 
 	button.MouseButton1Click:Connect(function()
 
-		if not currentBone then
+		if not currentTarget then
 			return
 		end
 
@@ -456,7 +457,7 @@ local function addColorChannel(
 		end,
 
 		function(value)
-
+            if not RunService:IsEdit() then return end
 			local object = objectGetter()
 
 			if not object then
@@ -501,11 +502,11 @@ end
 
 -- Selecting a Bone is a read-only inspection, NEVER an effect creation.
 -- Only explicit Create / preset actions may author new instances.
-local function findEffect(bone: Bone, className: string): Instance?
+local function findEffect(bone: Instance, className: string): Instance?
     local effect = bone:FindFirstChildOfClass(className)
     if effect then return effect end
     for _, child in ipairs(bone:GetChildren()) do
-        if child:IsA("Attachment") then
+        if child.ClassName == "Attachment" then
             local nested = child:FindFirstChildOfClass(className)
             if nested then return nested end
         end
@@ -572,16 +573,46 @@ local function createFire()
     refreshAll()
 end
 
-local function createLight()
-    if not currentBone or currentLight then return end
-    local light = Instance.new("PointLight")
-    light.Name = "FireLight"
+local LIGHT_CLASSES = {"PointLight", "SpotLight", "SurfaceLight"}
+local function directional(light)
+    return light and (light:IsA("SpotLight") or light:IsA("SurfaceLight"))
+end
+local function activeLight()
+    return currentLight and currentTarget and currentLight:IsDescendantOf(currentTarget)
+        and currentLight:IsDescendantOf(Workspace) and currentLight or nil
+end
+local function createLight(className)
+    local target = currentTarget
+    if not RunService:IsEdit() or not target or not target:IsDescendantOf(Workspace) then return end
+    className = className or "PointLight"
+    if not table.find(LIGHT_CLASSES,className) then return end
+    local existing = if target:IsA("BasePart") then target:FindFirstChildOfClass(className) else findEffect(target,className)
+    if activeLight() and currentLight.ClassName == className
+        and (not target:IsA("BasePart") or currentLight.Parent == target) then existing = currentLight end
+    if existing then
+        currentLight = existing
+        refreshAll()
+        return existing
+    end
+    local recording = ChangeHistoryService:TryBeginRecording("Create " .. className)
+    if not recording then warn("Finish active Studio edit first"); return end
+    local light = Instance.new(className)
+    light.Name = if className == "PointLight" then "FireLight" else className
     light.Brightness = 2
     light.Range = 18
     light.Color = Color3.fromRGB(255, 145, 70)
-    light.Parent = currentBone
+    light.Shadows = false
+    if directional(light) then
+        light.Face = Enum.NormalId.Bottom
+        light.Angle = if className == "SurfaceLight" then 120 else 90
+    end
+    -- A Part-mounted SurfaceLight must remain directly on the Part.
+    if target:IsA("BasePart") then light:SetAttribute("Game1PlacedPartLight",true) end
+    light.Parent = target
     currentLight = light
+    ChangeHistoryService:FinishRecording(recording,Enum.FinishRecordingOperation.Commit)
     refreshAll()
+    return light
 end
 
 local function createFirefly()
@@ -779,21 +810,39 @@ local function addExplicitCreate(labelText: string, action)
     button.Parent = scroll
     rounded(button)
     button.MouseButton1Click:Connect(action)
+    return button
 end
 
 local function bindSelected()
     local selected = Selection:Get()
-    if #selected ~= 1 or not selected[1]:IsA("Bone") then
-        warn("Select exactly one Bone")
+    if #selected ~= 1 then warn("Select exactly one Bone, Part or Light"); return end
+    local target = selected[1]
+    local selectedLight = nil
+    if target:IsA("Light") then
+        selectedLight = target
+        target = target.Parent
+        while target and target.ClassName == "Attachment" do target = target.Parent end
+    end
+    if not target or not (target:IsA("Bone") or target:IsA("BasePart"))
+        or not target:IsDescendantOf(Workspace) then
+        warn("Select a Bone, BasePart or its Light in Workspace")
         return
     end
-    currentBone = selected[1]
-    currentFire = findEffect(currentBone, "Fire")
-    currentBlock = Block.find(currentBone)
-    currentLight = findEffect(currentBone, "PointLight")
-    currentOrb = currentBone:FindFirstChild("Game1OrbEffect")
+    currentTarget = target
+    currentBone = if target:IsA("Bone") then target else nil
+    currentFire = currentBone and findEffect(currentBone, "Fire") or nil
+    currentBlock = currentBone and Block.find(currentBone) or nil
+    currentLight = selectedLight
+    if not currentLight then
+        for _, className in ipairs(LIGHT_CLASSES) do
+            currentLight = findEffect(target,className)
+            if currentLight then break end
+        end
+    end
+    currentOrb = nil
+    if currentBone then currentOrb = currentBone:FindFirstChild("Game1OrbEffect") end
     if currentOrb and not currentOrb:IsA("Attachment") then currentOrb = nil end
-    targetLabel.Text = "Target: " .. currentBone:GetFullName()
+    targetLabel.Text = "Target: " .. target:GetFullName()
         .. (if currentBlock or currentFire or currentLight then " · existing effects" else " · no effects")
     refreshAll()
 end
@@ -844,7 +893,10 @@ local function capturePreset(name)
         enabled = currentFire.Enabled, size = currentFire.Size, heat = currentFire.Heat,
         timeScale = currentFire.TimeScale, color = rgb(currentFire.Color),
         secondary = rgb(currentFire.SecondaryColor),
-    } or nil, light = currentLight and {
+    } or nil, light = activeLight() and {
+        class = currentLight.ClassName,
+        angle = directional(currentLight) and currentLight.Angle or nil,
+        face = directional(currentLight) and currentLight.Face.Name or nil,
         enabled = currentLight.Enabled, shadows = currentLight.Shadows,
         brightness = currentLight.Brightness, range = currentLight.Range,
         color = rgb(currentLight.Color),
@@ -864,9 +916,9 @@ local function capturePreset(name)
     } or nil}
 end
 local function applyPreset(data)
-    if not currentBone or type(data) ~= "table" then return end
+    if not currentTarget or not RunService:IsEdit() or type(data) ~= "table" then return end
     local fire, light = data.fire, data.light
-    if type(data.block) == "table" or type(fire) == "table" then
+    if currentBone and (type(data.block) == "table" or type(fire) == "table") then
         if blockBusy or not RunService:IsEdit() then return end
         blockBusy = true
         local ok, reason = pcall(function()
@@ -887,15 +939,21 @@ local function applyPreset(data)
         if not ok then warn("[M715] " .. tostring(reason)); return end
     end
     if type(light) == "table" then
-        if not currentLight then createLight() end
-        if not currentLight then return end
-    currentLight.Enabled = light.enabled == true
-    currentLight.Shadows = light.shadows == true
-    currentLight.Brightness = math.clamp(tonumber(light.brightness) or currentLight.Brightness, 0, 20)
-    currentLight.Range = math.clamp(tonumber(light.range) or currentLight.Range, 0, 60)
-    currentLight.Color = fromRgb(light.color) or currentLight.Color
+        local className = light.class or "PointLight" -- legacy preset contract
+        if not createLight(className) then return end
+        currentLight.Enabled = light.enabled == true
+        currentLight.Shadows = light.shadows == true
+        currentLight.Brightness = math.clamp(tonumber(light.brightness) or currentLight.Brightness, 0, 20)
+        currentLight.Range = math.clamp(tonumber(light.range) or currentLight.Range, 0, 60)
+        currentLight.Color = fromRgb(light.color) or currentLight.Color
+        if directional(currentLight) then
+            currentLight.Angle = math.clamp(tonumber(light.angle) or currentLight.Angle,0,180)
+            for _, face in ipairs(Enum.NormalId:GetEnumItems()) do
+                if face.Name == light.face then currentLight.Face = face; break end
+            end
+        end
     end
-    if type(data.orb) == "table" then
+    if currentBone and type(data.orb) == "table" then
         createFirefly() -- explicit preset application also registers an existing effect
         if not currentOrb then return end
         local o = data.orb
@@ -978,7 +1036,7 @@ local function showPresets()
         button.Parent = presetChoices
         rounded(button)
         button.MouseButton1Click:Connect(function()
-            if not currentBone then warn("Select a Bone first"); return end
+            if not currentTarget then warn("Select a Bone or Part first"); return end
             selectedPresetName = value.name
             presetName.Text = value.name
             applyPreset(value)
@@ -987,13 +1045,13 @@ local function showPresets()
     end
 end
 savePreset.MouseButton1Click:Connect(function()
-    if not currentBone then warn("Select a Bone first"); return end
+    if not currentTarget then warn("Select a Bone or Part first"); return end
     local name = presetName.Text:match("^%s*(.-)%s*$")
     if #name < 1 or #name > 48 then warn("Preset name must have 1–48 characters"); return end
     for _, entry in ipairs(builtin) do
         if entry.name == name then warn("Builtin preset cannot be overwritten"); return end
     end
-    if not currentBlock and not currentFire and not currentLight and not currentOrb then warn("No effects on this Bone to save"); return end
+    if not currentBlock and not currentFire and not currentLight and not currentOrb then warn("No effects on this target to save"); return end
     local data = capturePreset(name)
     for i = #userPresets, 1, -1 do
         if userPresets[i].name == name then table.remove(userPresets, i) end
@@ -1238,18 +1296,58 @@ end)
 -- LIGHT
 -- ============================================================
 
-addSection("POINT LIGHT")
-addExplicitCreate("Create PointLight on selected Bone", createLight)
+addSection("LIGHT · BONE / PART")
+for _, className in ipairs(LIGHT_CLASSES) do
+    addExplicitCreate("Create / edit " .. className, function() createLight(className) end)
+end
+local lightHint = Instance.new("TextLabel")
+lightHint.Size = UDim2.new(1,-4,0,36)
+lightHint.BackgroundTransparency = 1
+lightHint.TextColor3 = MUTED
+lightHint.Font = Enum.Font.Gotham
+lightHint.TextSize = 11
+lightHint.TextWrapped = true
+lightHint.Parent = scroll
+local function refreshLightHint()
+    local light = activeLight()
+    lightHint.Text = if not light then "No light selected" elseif light:IsA("SurfaceLight") and not light.Parent:IsA("BasePart")
+        then "SurfaceLight · Attachment / Bone acts as SpotLight. Select Part for area light."
+        else light.ClassName .. " · " .. light.Name
+end
+table.insert(valueRefreshers,refreshLightHint)
+refreshLightHint()
+local faceButton
+faceButton = addExplicitCreate("Face: —",function()
+    local light = activeLight()
+    if not RunService:IsEdit() or not directional(light) then return end
+    local faces = Enum.NormalId:GetEnumItems()
+    local index = table.find(faces,light.Face) or 0
+    light.Face = faces[index % #faces + 1]
+    refreshAll()
+end)
+local function refreshFace()
+    local light = activeLight()
+    faceButton.Text = if directional(light) then "Face: " .. light.Face.Name .. " (click to change)" else "Face: —"
+end
+table.insert(valueRefreshers,refreshFace)
+refreshFace()
+addNumber("Angle",function()
+    local light = activeLight()
+    return if directional(light) then light.Angle else nil
+end,function(value)
+    local light = activeLight()
+    if RunService:IsEdit() and directional(light) then light.Angle = value end
+end,5,0,180,"%.1f",true)
 
 addToggle(
 	"Enabled",
 
 	function()
-		return currentLight and currentLight.Enabled
+		return activeLight() and currentLight.Enabled
 	end,
 
 	function(v)
-        if currentLight then currentLight.Enabled = v end
+        if RunService:IsEdit() and activeLight() then currentLight.Enabled = v end
 	end
 )
 
@@ -1257,11 +1355,11 @@ addToggle(
 	"Shadows",
 
 	function()
-		return currentLight and currentLight.Shadows
+		return activeLight() and currentLight.Shadows
 	end,
 
 	function(v)
-        if currentLight then currentLight.Shadows = v end
+        if RunService:IsEdit() and activeLight() then currentLight.Shadows = v end
 	end
 )
 
@@ -1269,11 +1367,11 @@ addNumber(
 	"Brightness",
 
 	function()
-		return if currentLight then currentLight.Brightness else nil
+		return if RunService:IsEdit() and activeLight() then currentLight.Brightness else nil
 	end,
 
 	function(v)
-        if currentLight then currentLight.Brightness = v end
+        if RunService:IsEdit() and activeLight() then currentLight.Brightness = v end
 	end,
 
 	0.1,
@@ -1286,11 +1384,11 @@ addNumber(
 	"Range",
 
 	function()
-		return if currentLight then currentLight.Range else nil
+		return if RunService:IsEdit() and activeLight() then currentLight.Range else nil
 	end,
 
 	function(v)
-        if currentLight then currentLight.Range = v end
+        if RunService:IsEdit() and activeLight() then currentLight.Range = v end
 	end,
 
 	1,
@@ -1307,21 +1405,21 @@ addSection("LIGHT COLOR")
 
 addColorChannel(
 	"Light R",
-	function() return currentLight end,
+	activeLight,
 	"Color",
 	"R"
 )
 
 addColorChannel(
 	"Light G",
-	function() return currentLight end,
+	activeLight,
 	"Color",
 	"G"
 )
 
 addColorChannel(
 	"Light B",
-	function() return currentLight end,
+	activeLight,
 	"Color",
 	"B"
 )
@@ -1749,7 +1847,7 @@ toolbarButton.Click:Connect(function()
 		local selected = Selection:Get()
 
 		if #selected == 1
-			and selected[1]:IsA("Bone")
+			and (selected[1]:IsA("Bone") or selected[1]:IsA("BasePart") or selected[1]:IsA("Light"))
 
 		then
 			bindSelected()

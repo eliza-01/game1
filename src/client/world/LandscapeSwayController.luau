@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local Config = require(Shared:WaitForChild("world"):WaitForChild("LandscapeSwayConfig"))
+local Distances = require(script.Parent:WaitForChild("WorldEffectDistances"))
+local Graphics = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("GraphicsState"))
 local Controller = {}
 local active: {[Model]: any} = {}
 local connection: RBXScriptConnection? = nil
@@ -73,12 +75,20 @@ local function viewerPosition(): Vector3?
     return if root and root:IsA("BasePart") then root.Position else nil
 end
 
+local function qualityAllows(model: Model): boolean
+    local slug = model:GetAttribute("LandscapeAssetSlug") or model:GetAttribute("Game1DecoAssetSlug")
+    if type(slug) ~= "string" then slug = model.Name end
+    local lantern = string.match(string.lower(slug), "^lantern") ~= nil
+    return not lantern or Graphics.Vfx() == "High"
+end
+
 local function near(model: Model, position: Vector3?): boolean
-    return position ~= nil and (position - model:GetPivot().Position).Magnitude <= Config.Radius
+    return position ~= nil and qualityAllows(model)
+        and Distances.InRange("sway", (position - model:GetPivot().Position).Magnitude, active[model] ~= nil)
 end
 
 local function add(model: Model)
-    if active[model] or model:GetAttribute("LandscapeSwayEnabled") ~= true
+    if active[model] or not qualityAllows(model) or model:GetAttribute("LandscapeSwayEnabled") ~= true
         or model:GetAttribute("LandscapeTetherEnabled") ~= true then return end
     local anchor = model:GetAttribute("LandscapeSurfacePoint")
     if typeof(anchor) ~= "Vector3" then return end
@@ -163,7 +173,7 @@ local function scanNearby()
     for _, item in ipairs(folder:GetDescendants()) do
         if item:IsA("Model") and item:GetAttribute("LandscapeSwayEnabled") == true then
             local distance = (position - item:GetPivot().Position).Magnitude
-            if distance <= Config.Radius then
+            if qualityAllows(item) and Distances.InRange("sway", distance, active[item] ~= nil) then
                 table.insert(candidates, {model = item, distance = distance})
             end
         end
@@ -238,6 +248,20 @@ function Controller.Start()
             scanNearby()
             task.wait(Config.AmbientScanSeconds)
         end
+    end)
+    -- Apply Low immediately to currently moving lanterns; no new render loop.
+    Graphics.Changed:Connect(function()
+        for model, state in pairs(active) do
+            if not qualityAllows(model) then
+                if model.Parent then
+                    model:PivotTo(state.rest)
+                    positionLine(model, state.anchor, state.rest.Position)
+                end
+                active[model] = nil
+            end
+        end
+        if not next(active) and connection then connection:Disconnect(); connection = nil end
+        if Graphics.Vfx() == "High" then scanNearby() end
     end)
     local remote = ReplicatedStorage:WaitForChild("Game1Remotes"):WaitForChild("LandscapeSwayEvent")
     remote.OnClientEvent:Connect(function(event, one, two)

@@ -17372,9 +17372,9 @@
         },
         "walls_inside": {
           "part_name": "walls_inside",
-          "lod1": 40,
-          "hide": 80,
-          "revision": 2
+          "lod1": 150,
+          "hide": 200,
+          "revision": 3
         },
         "walls_outside": {
           "part_name": "walls_outside",

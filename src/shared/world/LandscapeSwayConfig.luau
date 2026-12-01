@@ -1,6 +1,5 @@
 -- Anchored, locally animated pendulums; no continuously simulated physics.
 return table.freeze({
-    Radius = 140,
     AmbientMaxTargets = 48,
     AmbientScanSeconds = 2.5,
     PresentationHz = 24,

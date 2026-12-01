@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local State = require(script.Parent:WaitForChild("LanguageState"))
+local GraphicsView = require(script.Parent:WaitForChild("GraphicsSettingsView"))
 local FullScreenLayer = require(script.Parent.Parent:WaitForChild("FullScreenLayer"))
 local Catalog = require(ReplicatedStorage:WaitForChild("Game1Shared")
     :WaitForChild("localization"):WaitForChild("GameTextCatalog"))
@@ -148,6 +149,7 @@ function Controller.Start()
         corner(item, 7)
         settingsTabs[tab] = item
     end
+    local graphics = GraphicsView.new(panel)
     local details = label(panel, "SettingsDescription", "", 16, 90)
     details.Position = UDim2.fromOffset(18, 174)
     details.Size = UDim2.new(1, -36, 0, 90)
@@ -223,7 +225,8 @@ function Controller.Start()
         list.Visible = current
         confirm.Visible = current
         subtitle.Visible = current and panel.AbsoluteSize.Y >= 360
-        details.Visible = not current
+        graphics:SetVisible(settingsTab == "graphics")
+        details.Visible = not current and settingsTab ~= "graphics"
         settingsAction.Visible = settingsTab == "character"
         for tab, item in pairs(settingsTabs) do
             item.Text = State.Translate("settings." .. tab)
@@ -233,7 +236,7 @@ function Controller.Start()
         if settingsTab == "character" then
             details.Text = State.Translate("settings.character_hint")
             settingsAction.Text = State.Translate("settings.change_character")
-        elseif settingsTab == "graphics" or settingsTab == "sound" then
+        elseif settingsTab == "sound" then
             details.Text = State.Translate("settings.coming_soon")
         end
     end
@@ -338,6 +341,7 @@ function Controller.Start()
         list.Position = UDim2.fromOffset(13, top)
         list.Size = UDim2.new(1, -26, 0, math.max(1, height - top - footer))
         local available = math.max(1, height - top - footer)
+        graphics:Resize(top, available)
         details.Position = UDim2.fromOffset(18, top)
         details.Size = UDim2.new(1, -36, 0, if settingsTab == "character" then math.max(1, available - 38) else available)
         details.TextScaled = compact

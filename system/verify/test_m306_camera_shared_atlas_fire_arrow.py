@@ -112,7 +112,8 @@ class StudioSourceContracts(unittest.TestCase):
         lua=self.text('system/studio-plugin/fire-tuner/fire_bone.lua')
         selected=lua.split('local function bindSelected()',1)[1].split('selectButton.MouseButton1Click',1)[0]
         self.assertIn('findEffect(currentBone, "Fire")',selected)
-        self.assertIn('findEffect(currentBone, "PointLight")',selected)
+        self.assertIn('findEffect(target,className)',selected)
+        self.assertIn('ipairs(LIGHT_CLASSES)',selected)
         self.assertNotIn('createFire()',selected)
         self.assertNotIn('createLight()',selected)
         self.assertIn('plugin:SetSetting(PRESET_KEY',lua)

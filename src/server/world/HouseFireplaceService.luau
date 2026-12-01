@@ -21,7 +21,7 @@ type State = {
     visualDiscovered: boolean,
     visualMode: string?,
     fireAuthored: boolean,
-    lightAuthored: boolean,
+    authoredLights: {Light},
     runtimeFolder: Folder,
     primaryPrompt: ProximityPrompt?,
     alternatePrompt: ProximityPrompt?,
@@ -32,7 +32,7 @@ type State = {
     fuelInstance: Instance?,
     fireAnchor: Attachment?,
     fire: ParticleEmitter?,
-    light: PointLight?,
+    light: PointLight?, -- fallback only, no authored light present
     potInstance: Instance?,
     potSocket: Attachment?,
     steam: ParticleEmitter?,
@@ -75,7 +75,7 @@ end
 
 local function ensureFireVisual(state: State, enabled: boolean)
     local fire = state.fire
-    -- Reuse authored Block Fire/PointLight from Fire Tuner when present; never
+    -- Reuse authored Block Fire/native lights from Fire Tuner when present; never
     -- duplicate them. Gameplay mode owns the actual visual preset now.
     if not state.visualDiscovered then
         state.visualDiscovered = true
@@ -102,9 +102,8 @@ local function ensureFireVisual(state: State, enabled: boolean)
                 else
                     child:Destroy()
                 end
-            elseif child:IsA("PointLight") and not state.light then
-                state.light = child
-                state.lightAuthored = true
+            elseif child:IsA("Light") then
+                table.insert(state.authoredLights,child)
             end
         end
         fire = state.fire
@@ -115,6 +114,20 @@ local function ensureFireVisual(state: State, enabled: boolean)
     local mode = if referenceMode then "campfire" else "fireplace"
     local lightPreset = if referenceMode then Config.CampfireLight else Config.Light
     local light = state.light
+    local function applyLight(target: Light)
+        target.Brightness = lightPreset.Brightness
+        -- All native Light subclasses expose Range; retain Face / Angle.
+        if target:IsA("PointLight") or target:IsA("SpotLight") or target:IsA("SurfaceLight") then
+            target.Range = lightPreset.Range
+        end
+        target.Color = lightPreset.Color
+        target.Shadows = lightPreset.Shadows
+        target:SetAttribute("Game1GameplayFireEnabled",enabled and lightPreset.Enabled)
+        target.Enabled = enabled and lightPreset.Enabled
+    end
+    for _, authored in ipairs(state.authoredLights) do
+        if authored.Parent then applyLight(authored) end
+    end
     -- Cold, unauthored sources allocate nothing. Authored visuals are disabled
     -- immediately on registration; keep their identity across all transitions.
     if not enabled and not fire then
@@ -145,6 +158,7 @@ local function ensureFireVisual(state: State, enabled: boolean)
     if fire.Parent ~= anchor then fire.Parent = anchor end
     if not enabled then fire:Clear() end
     fire.Enabled = enabled
+    if #state.authoredLights > 0 then return end
     if not light then
         if not enabled then return end
         light = Instance.new("PointLight")
@@ -154,12 +168,7 @@ local function ensureFireVisual(state: State, enabled: boolean)
         light.Parent = state.socket
         state.light = light
     end
-    light.Brightness = lightPreset.Brightness
-    light.Range = lightPreset.Range
-    light.Color = lightPreset.Color
-    light.Shadows = lightPreset.Shadows
-    light:SetAttribute("Game1GameplayFireEnabled",enabled and lightPreset.Enabled)
-    light.Enabled = enabled and lightPreset.Enabled
+    applyLight(light)
 end
 
 local function ensureSteam(state: State, enabled: boolean)
@@ -396,7 +405,7 @@ local function register(house: Model, socket: Attachment, potSocket: Attachment,
         visualDiscovered = false,
         visualMode = nil,
         fireAuthored = false,
-        lightAuthored = false,
+        authoredLights = {},
         runtimeFolder = folder,
         primaryPrompt = nil,
         alternatePrompt = nil,
@@ -461,11 +470,13 @@ function Service.Unregister(house: Model)
         state.fire.Enabled = false
         state.fire:Clear()
     end
-    if state.lightAuthored and state.light then
-        state.light:SetAttribute("Game1GameplayFireEnabled",false)
-        state.light.Enabled = false
+    for _, light in ipairs(state.authoredLights) do
+        if light.Parent then
+            light:SetAttribute("Game1GameplayFireEnabled",false)
+            light.Enabled = false
+        end
     end
-    if not state.lightAuthored and state.light then state.light:Destroy() end
+    if state.light then state.light:Destroy() end
     if state.fireAnchor then state.fireAnchor:Destroy() end
     if state.runtimeFolder then state.runtimeFolder:Destroy() end
     local socket = state.socket

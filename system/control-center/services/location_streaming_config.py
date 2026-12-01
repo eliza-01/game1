@@ -18,11 +18,13 @@ from .model_lod_common import distances_valid
 
 DEFAULT_DISTANCES = {'lod1': 120, 'lod2': 260, 'hide': 400}
 DEFAULT_HYSTERESIS = 10
+DEFAULT_LIGHT = {'light': 80, 'fire': 100, 'sway': 70, 'firefly': 70}
 DEFAULT_SETTINGS = {
     'schemaVersion': 2,
     'modes': {'stone_fence_02': 'lod1', 'stone_pillar_03': 'lod1'},
     'assetDistances': {},
     'hysteresis': DEFAULT_HYSTERESIS,
+    'light': DEFAULT_LIGHT.copy(),
     'workspace': {
         'streamingEnabled': True,
         'minRadius': 64, 'targetRadius': 1024,
@@ -98,10 +100,17 @@ def normalize_distances(value, mode, h):
 
 
 def validate_settings(settings):
-    if not isinstance(settings, dict) or set(settings) != {'schemaVersion', 'modes', 'assetDistances', 'workspace', 'hysteresis'} or settings['schemaVersion'] != 2:
+    fields = {'schemaVersion', 'modes', 'assetDistances', 'workspace', 'hysteresis'}
+    if isinstance(settings, dict) and set(settings) == fields:
+        settings = {**settings, 'light': DEFAULT_LIGHT.copy()}
+    if not isinstance(settings, dict) or set(settings) != fields | {'light'} or settings['schemaVersion'] != 2:
         raise ValueError('Invalid location streaming settings version/fields')
     if type(settings['hysteresis']) is not int or not 0 <= settings['hysteresis'] <= 100:
         raise ValueError('Hysteresis must be an integer from 0 to 100')
+    light = settings['light']
+    if not isinstance(light, dict) or set(light) != set(DEFAULT_LIGHT) or any(
+            type(v) is not int or not 0 <= v <= 10000 for v in light.values()):
+        raise ValueError('Light distances must be integer studs, 0..10000')
     modes = settings['modes']
     if not isinstance(modes, dict) or len(modes) > 5000:
         raise ValueError('Invalid Location Asset selection')
@@ -158,9 +167,9 @@ class LocationStreamingConfig:
                 value['schemaVersion'] = 2
                 value['assetDistances'] = {slug: normalize_distances(old, runtime_mode(value, slug), value['hysteresis'])
                                            for slug in set(known_slugs) | set(value['modes'])}
-                validate_settings(value)
+                value = validate_settings(value)
                 self._write(value)
-            validate_settings(value)
+            value = validate_settings(value)
             missing = set(known_slugs or ()) - set(value['assetDistances'])
             if missing:
                 for slug in missing:
@@ -174,8 +183,8 @@ class LocationStreamingConfig:
             return self._save(patch, set(known_slugs), available_modes)
 
     def _save(self, patch, known, available_modes=None):
-        if not isinstance(patch, dict) or not patch or set(patch) - {'modes', 'assetDistances', 'workspace', 'hysteresis'}:
-            raise ValueError('Expected modes / assetDistances / hysteresis / workspace settings')
+        if not isinstance(patch, dict) or not patch or set(patch) - {'modes', 'assetDistances', 'workspace', 'hysteresis', 'light'}:
+            raise ValueError('Expected modes / assetDistances / hysteresis / workspace / light settings')
         current = copy.deepcopy(self.read(known))
         for section, values in patch.items():
             if section == 'hysteresis':

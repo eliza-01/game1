@@ -82,8 +82,8 @@ local windmillOk, windmillError = pcall(function()
     require(script:WaitForChild("world"):WaitForChild("WindmillVisualController")).Start()
 end)
 if not windmillOk then warn("[game1][client] windmill visuals failed: " .. tostring(windmillError)) end
-require(script:WaitForChild("world"):WaitForChild("LandscapeSwayController")).Start()
 require(script:WaitForChild("world"):WaitForChild("LocationWorldStreamer")).Start()
+require(script:WaitForChild("world"):WaitForChild("LandscapeSwayController")).Start()
 -- Lightweight foliage contact visual; independent of World LOD transitions.
 local floraOk, floraError = pcall(function()
     require(script:WaitForChild("world"):WaitForChild("FloraLeafBurstController")).Start()

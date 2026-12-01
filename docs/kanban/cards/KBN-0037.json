@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "9b8abb7b9cd2d0375de3f4f5150e8ce13d658a18859c85cb98bbf4bdf7eebf80",
+  "specSha256": "ee13ea62e03cd9f55ffaf6231afdc13b67c0d540618809ff3f1908448ad3bb22",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 82,
-  "updatedAt": "2026-11-30T18:48:10+00:00",
+  "revision": 85,
+  "updatedAt": "2026-11-30T23:39:00+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",
@@ -99,6 +99,11 @@
     {
       "id": "KBN-0037-T17",
       "title": "M669 · PC / Mobile DEV: одинаковые HUD icons; retarget после смерти, autoattack range OFF без сброса aim; обычный бег назад вне атаки",
+      "done": false
+    },
+    {
+      "id": "KBN-0037-T18",
+      "title": "M717 · Studio/DEV: Light/Fire/Sway/Firefly radii, VFX Low/High only lanterns, extinguished campfire remains off after LOD return; mobile GPU measurement later",
       "done": false
     }
   ],

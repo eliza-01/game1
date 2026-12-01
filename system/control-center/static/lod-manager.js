@@ -4,12 +4,13 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g,
     c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function savedDomain() {
-    try {const v=window.localStorage?.getItem('game1.lod.domain');return ['location','house','mnpc'].includes(v)?v:'location';}
+    try {const v=window.localStorage?.getItem('game1.lod.domain');return ['location','house','mnpc','light'].includes(v)?v:'location';}
     catch (_) {return 'location';}
   }
   const state = {overview:null, busy:false, filter:'all', term:'', preflight:null, domain:savedDomain(),
     expandedHouses:new Set(), collapsedGroups:new Set(), houseTerm:'', houseFilter:'all',
     partEdits:new Map(), partMessages:new Map(), assetEdits:new Map(), assetMessages:new Map()};
+  const lightDefaults = {light:80,fire:100,sway:70,firefly:70};
   const defaultSettings = {
     hysteresis:10,
     workspace:{streamingEnabled:true,minRadius:64,targetRadius:1024,
@@ -20,6 +21,7 @@
     'lod-workspace-model','lod-workspace-integrity','lod-workspace-streamout'];
   function fillSettings(settings) {
     const w=settings.workspace;
+    if(settings.light)for(const key of Object.keys(lightDefaults))$('lod-light-'+key).value=String(settings.light[key]);
     $('lod-distance-hysteresis').value=String(settings.hysteresis);
     $('lod-workspace-enabled').checked=w.streamingEnabled;
     $('lod-workspace-min-radius').value=String(w.minRadius); $('lod-workspace-target-radius').value=String(w.targetRadius);
@@ -200,10 +202,13 @@
     $('lod-location-panel').hidden = state.domain !== 'location';
     $('lod-house-panel').hidden = state.domain !== 'house';
     $('lod-mnpc-panel').hidden = state.domain !== 'mnpc';
+    $('lod-light-panel').hidden = state.domain !== 'light';
+    $('lod-save-light').disabled = state.busy || !data;
+    $('lod-tab-light').setAttribute('aria-selected', String(state.domain === 'light'));
     $('lod-tab-location').setAttribute('aria-selected', String(state.domain === 'location'));
     $('lod-tab-house').setAttribute('aria-selected', String(state.domain === 'house'));
     $('lod-tab-mnpc').setAttribute('aria-selected', String(state.domain === 'mnpc'));
-    $('lod-active-domain-title').textContent = ({house:'Real Estate',location:'Location Assets',mnpc:'MNPC'})[state.domain];
+    $('lod-active-domain-title').textContent = ({house:'Real Estate',location:'Location Assets',mnpc:'MNPC',light:'Light'})[state.domain];
     if (!data) return;
     $('lod-tab-location').textContent = `Location Assets · ${data.items.length} видов`;
     $('lod-tab-house').textContent = `Real Estate · ${(data.realEstate?.items||[]).length} видов`;
@@ -353,7 +358,7 @@
     state.busy=true;render();
     try {
       state.overview = await request('/api/lod-manager',{cache:'no-store'});
-      fillSettings(state.overview.settings);
+      fillSettings({...state.overview.settings,light:state.overview.settings.light||lightDefaults});
       render();
       $('lod-status').textContent = 'Показан последний сохранённый снимок. Для проверки изменений в Studio нажми Scan.';
     } catch(error) { $('lod-status').textContent = `LOD Manager: ${error.message}`; }
@@ -400,6 +405,7 @@
         ` · защищённых объектов не трогаем: ${plan.protectedNotModified}` +
         ` · Индивидуальные дистанции: ${Object.keys(plan.assetDistances||{}).length} типов` +
         ` · Block Fire: ${plan.blockFireCount||0} · Image ID: ${(plan.blockFireTextureIds||[]).join(", ")||"—"}` +
+        (plan.light ? ` · Light/Fire/Sway/Firefly: ${[plan.light.light,plan.light.fire,plan.light.sway,plan.light.firefly].join(" / ")} studs` : '') +
         ` · Workspace Target ${plan.workspace.targetRadius} studs · SHA256 исходника: ${plan.sourceSha256}` +
         (plan.scriptSha256 ? ` · Rojo scripts: ${plan.scriptCount} verified · ${plan.scriptSha256.slice(0,16)}…` : '') +
         (exclusions.length ? `\nНЕ ВКЛЮЧЕНЫ В RUNTIME STREAMING (${omitted} домов, ${unselectedLocations.reduce((n,x)=>n+x.count,0)} Location):\n${exclusions.join('\n')}` : '');
@@ -442,7 +448,7 @@
       render();
     }
   }
-  for (const domain of ['location','house','mnpc']) {
+  for (const domain of ['location','house','mnpc','light']) {
     $(`lod-tab-${domain}`).addEventListener('click', () => {
       state.domain=domain;
       try {window.localStorage?.setItem('game1.lod.domain',domain);} catch (_) {}
@@ -574,6 +580,18 @@
     const modes={};
     for(const item of state.overview.items)modes[item.slug]='off';
     saveSettings({modes});
+  });
+  $('lod-save-light').addEventListener('click', async () => {
+    if(state.busy || !state.overview)return;
+    const light={};
+    for(const key of Object.keys(lightDefaults)) {
+      const raw=$('lod-light-'+key).value.trim(), n=Number(raw);
+      if(!raw || !Number.isSafeInteger(n) || n<0 || n>10000){$('lod-light-status').textContent='Введите целые 0–10000 studs';return;}
+      light[key]=n;
+    }
+    $('lod-light-status').textContent='Сохранение…';
+    const ok=await saveSettings({light});
+    $('lod-light-status').textContent=ok?'Сохранено · новый Preflight для Runtime.':$('lod-settings-status').textContent;
   });
   $('lod-preset-default').addEventListener('click', () => {
     fillSettings(defaultSettings);

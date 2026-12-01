@@ -3,6 +3,7 @@
 local HttpService = game:GetService("HttpService")
 local Contract = {}
 local Policy = require(script.Parent:WaitForChild("LocationLodDistancePolicy"))
+local EffectPolicy = require(script.Parent:WaitForChild("WorldEffectDistancePolicy"))
 Contract.Kind = "game1-location-visual-stream-v1"
 Contract.MarkerName = "Game1LocationRuntimeManifest"
 Contract.TemplateFolder = "Game1LocationLodTemplates"
@@ -168,6 +169,7 @@ function Contract.Validate(manifest, registry)
         or type(manifest.modes) ~= "table" then
         return false, "invalid runtime manifest envelope"
     end
+    if manifest.light ~= nil and not EffectPolicy.Valid(manifest.light) then return false, "invalid Light distances" end
     if manifest.houses ~= nil then
         local okay, why = validHouseData(manifest.houses, manifest.hysteresis)
         if not okay then return false, why end

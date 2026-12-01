@@ -947,6 +947,7 @@
         <button id="lod-tab-location" type="button" role="tab" aria-selected="true" aria-controls="lod-location-panel">Location Assets</button>
         <button id="lod-tab-house" type="button" role="tab" aria-selected="false" aria-controls="lod-house-panel">Real Estate</button>
         <button id="lod-tab-mnpc" type="button" role="tab" aria-selected="false" aria-controls="lod-mnpc-panel">MNPC</button>
+        <button id="lod-tab-light" type="button" role="tab" aria-selected="false" aria-controls="lod-light-panel">Light</button>
       </div>
     </div>
     <div id="lod-location-panel" role="tabpanel" aria-labelledby="lod-tab-location">
@@ -968,6 +969,17 @@
             <option value="ready">Готовы к Preflight</option><option value="review">Требуют проверки</option></select></div></div>
       <div id="lod-house-rows" class="lm-house-cards"><p class="lm-house-empty">Загрузка домов…</p></div>
       <p id="lod-house-message" class="lm-note" role="status" aria-live="polite"></p>
+    </div>
+    <div id="lod-light-panel" role="tabpanel" aria-labelledby="lod-tab-light" hidden>
+      <p class="lm-note">Дистанция от персонажа · studs. 0 — отключить эффект. Range источника и геометрия не меняются.</p>
+      <div class="lm-setting-grid">
+        <label>Light · all world lights<input id="lod-light-light" type="number" min="0" max="10000" step="1"></label>
+        <label>Fire · flame<input id="lod-light-fire" type="number" min="0" max="10000" step="1"></label>
+        <label>Sway<input id="lod-light-sway" type="number" min="0" max="10000" step="1"></label>
+        <label>Firefly<input id="lod-light-firefly" type="number" min="0" max="10000" step="1"></label>
+      </div>
+      <div class="actions"><button id="lod-save-light" class="primary" type="button">Save Light distances</button></div>
+      <p id="lod-light-status" class="lm-note" role="status"></p>
     </div>
     <div id="lod-mnpc-panel" role="tabpanel" aria-labelledby="lod-tab-mnpc" hidden>
       <div class="lm-list-head"><div><h4>MNPC <small id="mnpc-lod-count" class="lm-note"></small></h4>
@@ -1352,7 +1364,7 @@
 <script src="location-instance-manager.js?v=351&geometry=2&collision=1&review=354"></script>
 <script src="place-registry.js?v=676"></script>
 <script src="mnpc-lod-manager.js?v=651"></script>
-<script src="lod-manager.js?v=713"></script>
+<script src="lod-manager.js?v=717"></script>
 <script src="location-publication-state.js?v=253"></script>
 <script src="location-sync-grouping.js?v=262"></script>
 <script src="lod-reuse-picker.js?v=411"></script>

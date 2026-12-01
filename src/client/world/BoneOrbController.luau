@@ -7,9 +7,9 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local DebugAppearance = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugOverrides"))
+local Distances = require(script.Parent:WaitForChild("WorldEffectDistances"))
 local Controller = {}
 local TAG = "Game1LightOrb"
-local RADIUS = 140
 local MAX_ACTIVE = 32
 local TICK = 1 / 30
 local RESCAN = 1.25
@@ -68,7 +68,7 @@ local function rescan()
         if item.ClassName == "Attachment" and item.Parent and item.Parent:IsA("Bone")
             and item:IsDescendantOf(Workspace) and item:GetAttribute("Enabled") == true then
             local distance = (item.WorldPosition - origin).Magnitude
-            if distance < RADIUS then
+            if Distances.InRange("firefly", distance, active[item] ~= nil) then
                 table.insert(candidates, {attachment = item, distance = distance})
             end
         end

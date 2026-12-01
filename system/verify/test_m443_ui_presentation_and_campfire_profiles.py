@@ -161,7 +161,7 @@ class UiPresentationIntegrationM443(unittest.TestCase):
         self.assertIn('if referenceMode then "campfire" else "fireplace"',engine)
         self.assertIn('BlockProfile.load(Workspace,HttpService,mode)',engine)
         self.assertIn('if referenceMode then Config.CampfireLight else Config.Light',engine)
-        self.assertIn('light.Enabled = enabled and lightPreset.Enabled',engine)
+        self.assertIn('target.Enabled = enabled and lightPreset.Enabled',engine)
         # Both transitions update the visuals while conserving fuelEndsAt/fuelRevision.
         start=engine.index('local function removePot')
         end=engine.index('local function finishCooking')

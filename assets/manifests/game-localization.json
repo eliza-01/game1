@@ -2550,6 +2550,66 @@
           "ja-jp": "設定は今後追加予定",
           "ko-kr": "설정은 추후 지원 예정"
         }
+      },
+      "settings.vfx": {
+        "source": "Визуальные эффекты",
+        "translations": {
+          "ru-ru": "Визуальные эффекты",
+          "en-us": "VFX",
+          "de-de": "Visuelle Effekte",
+          "zh-cn": "视觉特效",
+          "it-it": "Effetti visivi",
+          "es-es": "Efectos visuales",
+          "fr-fr": "Effets visuels",
+          "pt-br": "Efeitos visuais",
+          "ja-jp": "視覚効果",
+          "ko-kr": "시각 효과"
+        }
+      },
+      "settings.vfx_low": {
+        "source": "Низкие",
+        "translations": {
+          "ru-ru": "Низкие",
+          "en-us": "Low",
+          "de-de": "Niedrig",
+          "zh-cn": "低",
+          "it-it": "Bassi",
+          "es-es": "Bajos",
+          "fr-fr": "Faibles",
+          "pt-br": "Baixos",
+          "ja-jp": "低",
+          "ko-kr": "낮음"
+        }
+      },
+      "settings.vfx_high": {
+        "source": "Высокие",
+        "translations": {
+          "ru-ru": "Высокие",
+          "en-us": "High",
+          "de-de": "Hoch",
+          "zh-cn": "高",
+          "it-it": "Alti",
+          "es-es": "Altos",
+          "fr-fr": "Élevés",
+          "pt-br": "Altos",
+          "ja-jp": "高",
+          "ko-kr": "높음"
+        }
+      },
+      "settings.shadows_stub": {
+        "source": "Тени · скоро",
+        "translations": {
+          "ru-ru": "Тени · скоро",
+          "en-us": "Shadows · coming soon",
+          "de-de": "Schatten · demnächst",
+          "zh-cn": "阴影 · 即将推出",
+          "it-it": "Ombre · prossimamente",
+          "es-es": "Sombras · próximamente",
+          "fr-fr": "Ombres · bientôt",
+          "pt-br": "Sombras · em breve",
+          "ja-jp": "影 · 近日追加",
+          "ko-kr": "그림자 · 추후 지원"
+        }
       }
     }
   }

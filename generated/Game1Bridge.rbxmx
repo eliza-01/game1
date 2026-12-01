@@ -14489,7 +14489,7 @@ return table.freeze(Adopt)
       <Item class="ModuleScript" referent="76">
         <Properties>
           <string name="Name">StudioPlacedRigBoneEffects</string>
-          <string name="Source"><![CDATA[-- Placement-owned visual decorations attached to authored Bones. Accept either
+          <string name="Source"><![CDATA[-- Placement-owned visual decorations attached to authored Bones / Parts. Accept either
 -- leaf effects directly under a Bone or one Attachment under a Bone containing
 -- ONLY leaf effects. Keep the Attachment as a unit: its CFrame/Axis and its
 -- children's properties must survive the managed rig swap unchanged.
@@ -14516,7 +14516,13 @@ end
 -- intentionally NOT portable on its own, so it is never cloned twice or
 -- detached from the authored Attachment transform.
 function BoneEffects.IsPortable(item: Instance): boolean
-    if item.Parent == nil or not item.Parent:IsA("Bone") then return false end
+    if item.Parent == nil then return false end
+    -- Part-mounted lights are portable only as direct, leaf decorations.
+    if item.Parent:IsA("BasePart") then
+        return item:IsA("Light") and #item:GetChildren() == 0
+            and item:GetAttribute("Game1PlacedPartLight") == true
+    end
+    if not item.Parent:IsA("Bone") then return false end
     if isLeafEffect(item) then return true end
     -- Bone inherits Attachment in Roblox: accept only the concrete class.
     -- Otherwise a nested Bone with effects could be mistaken for decoration.
@@ -14553,6 +14559,35 @@ local function bones(roots: {Instance}): {[string]: Bone}
     return result
 end
 
+-- Named physical part path within the staged roots, not MeshId (which changes
+-- on publication). Duplicate or missing paths fail closed before commit.
+local function partKey(part: Instance, roots: {Instance}): string?
+    local names = {}
+    local cursor: Instance? = part
+    while cursor do
+        table.insert(names, 1, cursor.ClassName .. ":" .. cursor.Name)
+        if table.find(roots,cursor) then return table.concat(names,"\0") end
+        cursor = cursor.Parent
+    end
+    return nil
+end
+
+local function partOwners(roots: {Instance})
+    local result = {}
+    local function add(item: Instance)
+        if not item:IsA("BasePart") then return end
+        local key = partKey(item,roots)
+        if key then
+            if result[key] ~= nil then result[key] = false else result[key] = item end
+        end
+    end
+    for _, root in ipairs(roots) do
+        add(root)
+        for _, item in ipairs(root:GetDescendants()) do add(item) end
+    end
+    return result
+end
+
 -- Called only AFTER StudioPublishedMeshHistory.VerifyChildren has proved the
 -- outgoing physical rig and its non-effect descendants. This clones, never
 -- moves, each top-level effect/Attachment onto the staged rig. Until the
@@ -14578,43 +14613,54 @@ function BoneEffects.CopyToIncoming(outgoing: {Instance}, incoming: {Instance}):
     -- Do not inspect/match Bone paths for ordinary rigs without decorations.
     local oldBones = bones(outgoing)
     local newBones = bones(incoming)
+    local oldParts, newParts
     local copied = 0
     for _, item in ipairs(portable) do
-        local parent = item.Parent :: Bone
-        local key = boneKey(parent)
-        if oldBones[key] ~= parent then
-            error("ambiguous placed Bone effect owner: " .. parent.Name)
-        end
-        local destination = newBones[key]
-        if not destination then
-            local alias = BONE_ALIASES[parent.Name]
-            if alias then
-                local aliasMatches = {}
-                for candidateKey, candidate in pairs(newBones) do
-                    if candidate.Name == alias then
-                        table.insert(aliasMatches, {key = candidateKey, bone = candidate})
+        local parent = item.Parent
+        local destination
+        if parent:IsA("BasePart") then
+            if not oldParts then oldParts, newParts = partOwners(outgoing), partOwners(incoming) end
+            local key = partKey(parent,outgoing)
+            if not key or oldParts[key] ~= parent or not newParts[key] then
+                error("missing or ambiguous placed Part light owner: " .. parent.Name .. "; no Place geometry modified")
+            end
+            destination = newParts[key]
+        else
+            local key = boneKey(parent)
+            if oldBones[key] ~= parent then
+                error("ambiguous placed Bone effect owner: " .. parent.Name)
+            end
+            destination = newBones[key]
+            if not destination then
+                local alias = BONE_ALIASES[parent.Name]
+                if alias then
+                    local aliasMatches = {}
+                    for candidateKey, candidate in pairs(newBones) do
+                        if candidate.Name == alias then
+                            table.insert(aliasMatches, {key = candidateKey, bone = candidate})
+                        end
+                    end
+                    if #aliasMatches == 1 then
+                        destination = aliasMatches[1].bone
+                    elseif #aliasMatches > 1 then
+                        error("ambiguous Bone alias " .. parent.Name .. " -> " .. alias
+                            .. "; no Place geometry modified")
                     end
                 end
-                if #aliasMatches == 1 then
-                    destination = aliasMatches[1].bone
-                elseif #aliasMatches > 1 then
-                    error("ambiguous Bone alias " .. parent.Name .. " -> " .. alias
-                        .. "; no Place geometry modified")
-                end
+            end
+            if not destination then
+                error("placed Bone decoration " .. item.Name .. " cannot follow missing Bone "
+                    .. parent.Name .. "; no Place geometry modified")
             end
         end
-        if not destination then
-            error("placed Bone decoration " .. item.Name .. " cannot follow missing Bone "
-                .. parent.Name .. "; no Place geometry modified")
-        end
         if destination:FindFirstChild(item.Name) then
-            error("placed Bone decoration name conflicts with new publication: " .. item.Name
+            error("placed effect name conflicts with new publication: " .. item.Name
                 .. "; no Place geometry modified")
         end
         copied += 1
         local clone = item:Clone()
         if not clone then
-            error("placed Bone decoration is not cloneable: " .. item.Name
+            error("placed effect is not cloneable: " .. item.Name
                 .. "; no Place geometry modified")
         end
         clone.Parent = destination

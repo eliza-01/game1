@@ -1,6 +1,7 @@
 -- Studio-only transport contract; compiled runtime manifest is independent.
 local HttpService = game:GetService("HttpService")
 local Policy = require(script.Parent:WaitForChild("LocationLodDistancePolicy"))
+local EffectPolicy = require(script.Parent:WaitForChild("WorldEffectDistancePolicy"))
 local Contract = {Marker = "Game1StudioLodPreview", Cache = "Game1StudioLodTemplates"}
 local function id(value)
     return type(value) == "string" and (value == "" or (value:match("^[1-9]%d*$") ~= nil
@@ -13,6 +14,7 @@ function Contract.Read(marker)
         or not Policy.ValidHysteresis(data.hysteresis)
         or type(data.digest) ~= "string"
         or type(data.locations) ~= "table" or type(data.houses) ~= "table" then return nil end
+    if data.light ~= nil and not EffectPolicy.Valid(data.light) then return nil end
     local ids = {}
     local function add(value)
         if value ~= "" then ids[value] = true end

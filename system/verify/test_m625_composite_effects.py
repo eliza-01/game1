@@ -26,7 +26,7 @@ class CompositeEffectsM625(unittest.TestCase):
         self.assertNotIn('compositeVisits', source)
         self.assertNotIn('deferredEffects', source)
         self.assertEqual(source.count('RunService.Heartbeat:Connect'), 1)
-        self.assertIn('LocationCompositeEffects.new(Workspace, composites, diagnostics, paths)', source)
+        self.assertIn('LocationCompositeEffects.new(Workspace, composites, diagnostics, paths, worldEffects)', source)
         self.assertIn('state.compositeEffects:Destroy()', source)
         self.assertEqual(source.count('compositeEffects:ActualChanged(record)'), 2)
         commit = source.split('function callbacks.commit', 1)[1].split('local function sampleWork', 1)[0]

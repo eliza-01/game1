@@ -35,6 +35,8 @@ local LodDiagnostics = require(script.Parent:WaitForChild("LodDiagnostics"))
 local Appearance = require(World:WaitForChild("RuntimeVisualAppearance"))
 local MnpcLodController = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcLodController"))
 local DebugIdentity = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugIdentity"))
+local EffectDistances = require(script.Parent:WaitForChild("WorldEffectDistances"))
+local WorldEffectLod = require(script.Parent:WaitForChild("WorldEffectLod"))
 local Streamer = {}
 local started = false
 local active = nil
@@ -251,7 +253,10 @@ function Streamer.Start()
             end
         end)
     end
-    local compositeEffects = if manifest then LocationCompositeEffects.new(Workspace, composites, diagnostics, paths) else nil
+    EffectDistances.Configure(manifest)
+    local worldEffects = WorldEffectLod.new(Workspace)
+    local observeEffects = PerformanceProbe.Wrap("World.EffectDistance", function(position) worldEffects:Observe(position) end)
+    local compositeEffects = if manifest then LocationCompositeEffects.new(Workspace, composites, diagnostics, paths, worldEffects) else nil
     local houseAdapter = nil
     if manifest and manifest.houses then
         houseAdapter = HouseVisualAdapter.new(manifest.houses, prototypeCache, manifest.hysteresis, records, paths, markDirty)
@@ -566,6 +571,7 @@ function Streamer.Start()
         local observe,forced,skipped=checkMovement(root,position,now,warp)
         if skipped and diagnostics.enabled then diagnostics:Add("movementSkips") end
         if not root then
+            worldEffects:Observe(nil)
             runtimeWork:Cancel()
             local cleaned=runtimeWork:Cleanup(runtimeWork.CleanupBudget)
             sampleWork(dt,{cleanup=cleaned},captureStart)
@@ -577,12 +583,14 @@ function Streamer.Start()
         if preview then
             -- Preview inventory/marker changes are independent of movement.
             local refreshed=preview:Refresh()
+            if refreshed then EffectDistances.Configure(preview.data) end
             if observe or refreshed then preview:Resolve(priorityPosition) end
             if readinessDue or observe or refreshed then preview:Step(MAX_CHANGES_PER_TICK) end
             preview:FollowMoving()
             if refreshed and not observe then sampleDistanceVisuals(priorityPosition,preview,diagnostics,true) end
         end
         if observe or next(visualDirty) then sampleDistanceVisuals(priorityPosition,preview,diagnostics,observe) end
+        if observe or readinessDue then observeEffects(position) end
         if not manifest then return end
         local pending=next(queue.entries)~=nil or next(localState.retry)~=nil or loadPriority.frontier~=nil
         local dirty=next(localState.dirty)~=nil
@@ -619,7 +627,7 @@ function Streamer.Start()
         visualRemovedConnection = visualRemovedConnection, prototypeCache = prototypeCache,
         prototypeChangedConnection = prototypeChangedConnection, houseAdapter = houseAdapter,
         folder = folder, records = records, compositeEffects = compositeEffects, preview = preview, runtimeWork = runtimeWork,
-        diagnostics = diagnostics, queue = queue, candidates = candidates, manifest = manifest, paths=paths, settings=settings}
+        diagnostics = diagnostics, queue = queue, candidates = candidates, manifest = manifest, paths=paths, settings=settings, worldEffects=worldEffects}
     if manifest then
         print(("[game1][LOD] client visual streamer active | %d placements | snapshot %s")
             :format(#records, tostring(manifest.snapshotRevision)))
@@ -722,6 +730,7 @@ function Streamer.Stop()
         record.actualPrototypeGeneration = nil
     end
     if state.compositeEffects then state.compositeEffects:Destroy() end
+    if state.worldEffects then state.worldEffects:Destroy() end
     for part in pairs(visuals) do removeVisual(part) end
     if state.folder then state.folder:Destroy() end
 end

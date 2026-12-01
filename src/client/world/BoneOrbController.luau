@@ -46,15 +46,54 @@ local function orbPart(): BasePart
     light.Name = "OrbLight"
     light.Parent = part
     part.Parent = folder
-    return part
+    return part, light
 end
 
 local function remove(attachment: Attachment)
     local state = active[attachment]
     if state then
-        if state.part then state.part:Destroy() end
         active[attachment] = nil
+        if state.changed then state.changed:Disconnect() end
+        if state.part then state.part:Destroy() end
     end
+end
+
+-- Cache authored parameters at activation and on actual attribute edits.
+-- The movement loop never writes immutable appearance or looks up the light.
+local function configure(attachment, state)
+    state.frequency = math.clamp(tonumber(attachment:GetAttribute("BobFrequency")) or 0.35, 0, 3) * math.pi * 2
+    state.lift = math.clamp(tonumber(attachment:GetAttribute("Lift")) or 0.4, -3, 6)
+    state.amplitude = math.clamp(tonumber(attachment:GetAttribute("BobAmplitude")) or 0.12, 0, 2)
+    state.drift = math.clamp(tonumber(attachment:GetAttribute("Drift")) or 0.08, 0, 2)
+    state.roamRadius = math.clamp(tonumber(attachment:GetAttribute("RoamRadius")) or 0, 0, 10)
+    state.roamSpeed = math.clamp(tonumber(attachment:GetAttribute("RoamSpeed")) or 0.5, 0.05, 3) * 0.4
+    local part, light = state.part, state.light
+    local radius = math.clamp(tonumber(attachment:GetAttribute("Radius")) or 0.22, 0.06, 1.5)
+    local size = Vector3.new(radius * 2, radius * 2, radius * 2)
+    if part.Size ~= size then part.Size = size end
+    local authored = attachment:GetAttribute("Color")
+    local color = if typeof(authored) == "Color3" then authored else Color3.fromRGB(255, 224, 145)
+    if DebugAppearance.Get(part,"Color") ~= color then DebugAppearance.Set(part,"Color",color) end
+    color = DebugAppearance.Get(part,"Color")
+    if light.Color ~= color then light.Color = color end
+    local brightness = math.clamp(tonumber(attachment:GetAttribute("Brightness")) or 1.65, 0, 8)
+    local range = math.clamp(tonumber(attachment:GetAttribute("Range")) or 33.5, 0, 60)
+    local shadows = attachment:GetAttribute("Shadows") == true
+    if light.Brightness ~= brightness then light.Brightness = brightness end
+    if light.Range ~= range then light.Range = range end
+    if light.Shadows ~= shadows then light.Shadows = shadows end
+end
+
+local function add(attachment, phase)
+    local part, light = orbPart()
+    local state = {part = part, light = light, phase = phase, wanderSeed = math.random(1, 100000)}
+    active[attachment] = state
+    configure(attachment, state)
+    state.changed = attachment.AttributeChanged:Connect(function()
+        if active[attachment] ~= state then return end
+        if attachment:GetAttribute("Enabled") ~= true then remove(attachment)
+        else configure(attachment, state) end
+    end)
 end
 
 local function rescan()
@@ -79,8 +118,7 @@ local function rescan()
         local attachment = candidates[i].attachment
         keep[attachment] = true
         if not active[attachment] then
-            active[attachment] = {part = orbPart(), phase = i * 1.17,
-                wanderSeed = math.random(1, 100000)}
+            add(attachment, i * 1.17)
         end
     end
     for attachment in pairs(active) do
@@ -89,46 +127,28 @@ local function rescan()
 end
 
 local function animate()
+    local now = os.clock()
     for attachment, state in pairs(active) do
         if not attachment.Parent or attachment.Parent.ClassName ~= "Bone"
-            or attachment:GetAttribute("Enabled") ~= true then
+            or not attachment:IsDescendantOf(Workspace) then
             remove(attachment)
         else
             local bone = attachment.Parent :: Bone
             local frame = bone.TransformedWorldCFrame * attachment.CFrame
-            local t = os.clock() * math.pi * 2
-                * math.clamp(tonumber(attachment:GetAttribute("BobFrequency")) or 0.35, 0, 3)
-                + state.phase
-            local pos = frame.Position + Vector3.yAxis * (
-                math.clamp(tonumber(attachment:GetAttribute("Lift")) or 0.4, -3, 6)
-                + math.sin(t) * math.clamp(tonumber(attachment:GetAttribute("BobAmplitude")) or 0.12, 0, 2))
-                + frame.RightVector * math.sin(t * 0.73) *
-                    math.clamp(tonumber(attachment:GetAttribute("Drift")) or 0.08, 0, 2)
-            -- Smooth, non-physics wandering inside the authored roam radius.
-            -- Noise avoids per-frame random impulses and never drifts unboundedly.
-            local roamRadius = math.clamp(tonumber(attachment:GetAttribute("RoamRadius")) or 0, 0, 10)
-            if roamRadius > 0 then
-                local speed = math.clamp(tonumber(attachment:GetAttribute("RoamSpeed")) or 0.5, 0.05, 3)
-                local sampleTime = os.clock() * speed * 0.4
+            local t = now * state.frequency + state.phase
+            local pos = frame.Position + Vector3.yAxis * (state.lift + math.sin(t) * state.amplitude)
+                + frame.RightVector * math.sin(t * 0.73) * state.drift
+            if state.roamRadius > 0 then
+                local sampleTime = now * state.roamSpeed
                 local seed = state.wanderSeed
                 local wander = Vector3.new(
                     math.noise(seed, sampleTime, 0),
                     math.noise(seed, sampleTime, 17),
                     math.noise(seed, sampleTime, 37)
                 )
-                pos += wander * roamRadius
+                pos += wander * state.roamRadius
             end
-            local part = state.part
-            local radius = math.clamp(tonumber(attachment:GetAttribute("Radius")) or 0.22, 0.06, 1.5)
-            part.Size = Vector3.new(radius * 2, radius * 2, radius * 2)
-            part.Position = pos
-            local color = attachment:GetAttribute("Color")
-            DebugAppearance.Set(part,"Color",if typeof(color) == "Color3" then color else Color3.fromRGB(255, 224, 145))
-            local light = part:FindFirstChildOfClass("PointLight")
-            light.Color = DebugAppearance.Get(part,"Color")
-            light.Brightness = math.clamp(tonumber(attachment:GetAttribute("Brightness")) or 1.65, 0, 8)
-            light.Range = math.clamp(tonumber(attachment:GetAttribute("Range")) or 33.5, 0, 60)
-            light.Shadows = attachment:GetAttribute("Shadows") == true
+            state.part.Position = pos
         end
     end
 end
@@ -143,7 +163,10 @@ function Controller.Start()
         acc += dt
         scan += dt
         if scan >= RESCAN then scan = 0; scanOrbs() end
-        if acc >= TICK then acc %= TICK; animateOrbs() end
+        if acc >= TICK then
+            acc %= TICK
+            if next(active) then animateOrbs() end
+        end
     end))
 end
 

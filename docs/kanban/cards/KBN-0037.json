@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "33b975420feea8d7fb21ff979f75ef20b14ade90ebf7f9ba3603842ae2a0ab8f",
+  "specSha256": "5ae9ea1d03efac30db42296e5aee2fbf47d4ecb3649f2321b8333391753d5b01",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 86,
-  "updatedAt": "2026-12-01T00:33:39+00:00",
+  "revision": 87,
+  "updatedAt": "2026-12-01T00:46:46+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",
@@ -109,6 +109,11 @@
     {
       "id": "KBN-0037-T19",
       "title": "M719: Sync hanging lanterns in Edit, Undo, save/rescan/build, verify far and VFX Low/High; native NOT_RUN",
+      "done": false
+    },
+    {
+      "id": "KBN-0037-T20",
+      "title": "M720 · World FX CPU: проверить статичные/качающиеся факелы, VFX Low, костёр при LOD и Firefly; native timing NOT_RUN. Shadows отложены, MNPC LOD без скелетов/анимаций.",
       "done": false
     }
   ],

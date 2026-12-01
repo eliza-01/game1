@@ -60,7 +60,10 @@ class BoneFireWorldUpContract(unittest.TestCase):
         self.assertIn('Workspace:GetDescendants()', source)  # one-time scan
         callback = source.split('RunService.Heartbeat:Connect(PerformanceProbe.Wrap("World.BoneFire", function(dt)', 1)[1].split('\n    end))\nend', 1)[0]
         self.assertNotIn('GetDescendants()', callback)
-        self.assertIn('if count == 0 and connection then', source)
+        self.assertIn('if not next(dirty) and not next(moving) and connection then', source)
+        self.assertIn('pairs(pending)', callback)
+        self.assertIn('pairs(moving)', callback)
+        self.assertNotIn('pairs(tracked)', callback)
         self.assertIn('if tracked[fire]', source)
         self.assertIn('if current:IsA("BasePart") then return nil end', source)
         self.assertIn('if not current:IsA("Attachment") then return nil end', source)

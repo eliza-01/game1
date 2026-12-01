@@ -10,8 +10,9 @@ local STEP = 1 / 30
 local ANCHOR_NAME = "Game1FireDirection"
 
 type Flame = Fire | ParticleEmitter
-local tracked: {[Flame]: {bone: Bone, anchor: Attachment, offset: Vector3, dynamicOffset: boolean, lastRotation: CFrame?, expectedLocalFrame: CFrame?}} = {}
-local count = 0
+local tracked: {[Flame]: any} = {}
+local dirty = {}
+local moving = {}
 local connection: RBXScriptConnection? = nil
 local started = false
 
@@ -27,26 +28,44 @@ local function ownerBone(fire: Flame): Bone?
     return nil
 end
 
-local function forget(fire: Flame)
-    if tracked[fire] then
-        tracked[fire] = nil
-        count -= 1
-        if count == 0 and connection then
-            connection:Disconnect()
-            connection = nil
-        end
+-- Only active, dirty or continuously animated sources are admitted to the
+-- existing 30 Hz loop. Static sources have no recurring orientation work.
+local function stopIfIdle()
+    if not next(dirty) and not next(moving) and connection then
+        connection:Disconnect()
+        connection = nil
     end
 end
 
+local function disconnectAll(list)
+    for _, handle in ipairs(list) do handle:Disconnect() end
+    table.clear(list)
+end
+
+local function deactivate(fire, state)
+    state.active = false
+    dirty[fire] = nil
+    moving[fire] = nil
+    disconnectAll(state.poseConnections)
+    stopIfIdle()
+end
+
+local function forget(fire: Flame)
+    local state = tracked[fire]
+    if not state then return end
+    tracked[fire] = nil
+    deactivate(fire, state)
+    disconnectAll(state.connections)
+end
+
+local function valid(fire, state)
+    return fire:IsDescendantOf(Workspace) and state.bone:IsDescendantOf(Workspace)
+        and fire.Parent == state.anchor and state.anchor.Parent == state.bone
+end
+
 local function update(fire: Flame, state)
-    if not fire:IsDescendantOf(Workspace) or not state.bone:IsDescendantOf(Workspace)
-        or fire.Parent ~= state.anchor or state.anchor.Parent ~= state.bone then
-        forget(fire)
-        return
-    end
-    -- Disabled/LOD-hidden emitters do not need orientation work.
-    if not fire.Enabled then return end
-    -- Cancel Bone rotation, preserve the authored world-space offset from its HEAD.
+    if not valid(fire, state) then forget(fire); return end
+    if not fire.Enabled then deactivate(fire, state); return end
     local rotation = state.bone.TransformedWorldCFrame.Rotation
     local offset = state.offset
     if state.dynamicOffset then
@@ -61,25 +80,107 @@ local function update(fire: Flame, state)
     if state.anchor.CFrame ~= state.expectedLocalFrame then
         state.anchor.CFrame = state.expectedLocalFrame
     end
-    -- Negative Heat reverses native Fire's emission direction.
     if fire:IsA("Fire") then
         if fire.Heat < 0 then fire.Heat = -fire.Heat end
     end
 end
 
--- No heartbeat at all until at least one bone-mounted Fire is present.
 local accumulator = 0
 local function ensureLoop()
-    if connection then return end
+    if connection or (not next(dirty) and not next(moving)) then return end
     accumulator = 0
     connection = RunService.Heartbeat:Connect(PerformanceProbe.Wrap("World.BoneFire", function(dt)
         accumulator += dt
         if accumulator < STEP then return end
         accumulator %= STEP
-        for fire, state in pairs(tracked) do
-            update(fire, state)
+        -- Swap the dirty set: invalidations arriving during a correction
+        -- belong to the next tick, not this iteration.
+        local pending = dirty
+        dirty = {}
+        for fire, state in pairs(pending) do
+            if tracked[fire] == state and state.active and not moving[fire] then update(fire, state) end
         end
+        for fire, state in pairs(moving) do
+            if tracked[fire] == state and state.active then update(fire, state) end
+        end
+        stopIfIdle()
     end))
+end
+
+local function invalidate(fire, state)
+    if tracked[fire] ~= state or not state.active or not fire.Enabled then return end
+    if not moving[fire] then dirty[fire] = state end
+    ensureLoop()
+end
+
+-- Physics/Animator can change the effective world frame without property
+-- signals. Those rigs retain the existing cadence while Enabled. Anchored
+-- map rigs (including sway PivotTo and explicit Bone.Transform edits) use
+-- property invalidation instead. Watch controller topology while active.
+local function bindPose(fire, state)
+    disconnectAll(state.poseConnections)
+    local function watch(signal, callback)
+        table.insert(state.poseConnections, signal:Connect(callback))
+    end
+    local function changed() invalidate(fire, state) end
+    local function rebind()
+        if tracked[fire] == state and state.active then
+            bindPose(fire, state)
+            invalidate(fire, state)
+            stopIfIdle()
+        end
+    end
+    local carrier = state.bone
+    while carrier and carrier:IsA("Bone") do
+        watch(carrier:GetPropertyChangedSignal("CFrame"), changed)
+        watch(carrier:GetPropertyChangedSignal("Transform"), changed)
+        carrier = carrier.Parent
+    end
+    local continuous = false
+    if carrier and carrier:IsA("BasePart") then
+        continuous = not carrier.Anchored
+        watch(carrier:GetPropertyChangedSignal("CFrame"), changed)
+        watch(carrier:GetPropertyChangedSignal("Anchored"), rebind)
+        local ancestor = carrier.Parent
+        while ancestor and ancestor ~= Workspace do
+            if ancestor:IsA("Model") then
+                if ancestor:FindFirstChildOfClass("AnimationController") or ancestor:FindFirstChildOfClass("Humanoid") then
+                    continuous = true
+                end
+                local function controllerChanged(child)
+                    if child:IsA("AnimationController") or child:IsA("Humanoid") then rebind() end
+                end
+                watch(ancestor.ChildAdded, controllerChanged)
+                watch(ancestor.ChildRemoved, controllerChanged)
+            end
+            ancestor = ancestor.Parent
+        end
+    else
+        -- Unknown hierarchy: preserve correctness instead of assuming static.
+        continuous = true
+    end
+    moving[fire] = if continuous then state else nil
+    watch(state.anchor:GetAttributeChangedSignal("Game1FireOffset"), changed)
+    watch(state.anchor:GetPropertyChangedSignal("CFrame"), function()
+        if state.anchor.CFrame ~= state.expectedLocalFrame then changed() end
+    end)
+    if fire:IsA("Fire") then
+        watch(fire:GetPropertyChangedSignal("Heat"), function() if fire.Heat < 0 then changed() end end)
+    end
+end
+
+local function refresh(fire, state)
+    if tracked[fire] ~= state then return end
+    if not valid(fire, state) then forget(fire); return end
+    if not fire.Enabled then deactivate(fire, state); return end
+    -- A deferred false/true pair can arrive after Enabled is true again.
+    if state.active then invalidate(fire, state); return end
+    state.active = true
+    -- Re-read the current pose after LOD or gameplay re-enables the flame.
+    update(fire, state)
+    if not state.active then return end
+    bindPose(fire, state)
+    ensureLoop()
 end
 
 local function track(fire: Flame)
@@ -119,12 +220,25 @@ local function track(fire: Flame)
             anchor.Parent = bone
         end
     end
-    local state = {bone = bone, anchor = anchor :: Attachment, offset = offset, dynamicOffset = bone.Name == "fire_socket" or bone.Name == "fireplace_01_socket", lastRotation = nil, expectedLocalFrame = nil}
+    local state = {bone = bone, anchor = anchor :: Attachment, offset = offset,
+        dynamicOffset = fire:IsA("ParticleEmitter"), lastRotation = nil, expectedLocalFrame = nil,
+        active = false, connections = {}, poseConnections = {}}
     tracked[fire] = state
-    count += 1
     if fire:IsA("Fire") and fire.Parent ~= anchor then fire.Parent = anchor end
-    update(fire, state)
-    ensureLoop()
+    if tracked[fire] ~= state then return end
+    table.insert(state.connections, fire:GetPropertyChangedSignal("Enabled"):Connect(function() refresh(fire, state) end))
+    table.insert(state.connections, fire.AncestryChanged:Connect(function()
+        if tracked[fire] ~= state then return end
+        -- An ancestor can be replaced without a new Workspace descendant.
+        if not valid(fire, state) then
+            forget(fire)
+            task.defer(function() track(fire) end)
+        elseif state.active then
+            bindPose(fire, state)
+            invalidate(fire, state)
+        end
+    end))
+    refresh(fire, state)
 end
 
 function Controller.Start()
@@ -134,6 +248,14 @@ function Controller.Start()
     -- catches streaming, new placements, and monster/character respawns.
     Workspace.DescendantAdded:Connect(function(item)
         if item:IsA("Fire") or (item:IsA("ParticleEmitter") and item:GetAttribute("Game1BlockFire") == true) then track(item) end
+    end)
+    Workspace.DescendantRemoving:Connect(function(item)
+        if tracked[item] then
+            forget(item)
+            -- DescendantRemoving may run before Parent changes. A move
+            -- within Workspace must reacquire against the final hierarchy.
+            task.defer(function() track(item) end)
+        end
     end)
     for _, item in ipairs(Workspace:GetDescendants()) do
         if item:IsA("Fire") or (item:IsA("ParticleEmitter") and item:GetAttribute("Game1BlockFire") == true) then track(item) end

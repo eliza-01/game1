@@ -145,7 +145,7 @@ class BlockFireM713(unittest.TestCase):
         self.assertEqual(runtime.count('RunService.Heartbeat:Connect'),1)
         self.assertIn('fire:GetAttribute("Game1BlockFire")',runtime)
         self.assertIn('CFrame.new(state.offset)',runtime)
-        self.assertIn('if not fire.Enabled then return end',runtime)
+        self.assertIn('if not fire.Enabled then deactivate(fire, state); return end',runtime)
         self.assertIn('obj:IsA("ParticleEmitter")',read('src/client/world/LocationCompositeEffects.luau'))
 
 if __name__ == '__main__':

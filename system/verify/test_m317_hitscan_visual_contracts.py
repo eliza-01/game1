@@ -22,8 +22,8 @@ class HitscanServerContracts(unittest.TestCase):
         self.assertEqual(client.count('bowAimRemote:FireServer({'), 1)
         self.assertEqual(attack.count('BowHitscanService.Capture('), 1)
         self.assertEqual(attack.count('BowHitscanService.Release('), 1)
-        self.assertIn('CaptureLeadSeconds = 0.10', config)
-        self.assertIn('CaptureGraceSeconds = 0.20', config)
+        self.assertNotIn('CaptureLeadSeconds', config)
+        self.assertIn('CaptureGraceSeconds = 0.35', config)
         self.assertNotIn('aimPoseController.UpdateTarget(point)', client)
 
     def test_gameplay_hit_only_by_server_ray_and_weapon_range(self):
@@ -34,8 +34,8 @@ class HitscanServerContracts(unittest.TestCase):
         self.assertIn('endPoint = from + delta.Unit * math.min(delta.Magnitude, bowRange)', server)
         self.assertEqual(server.count('DamageService.Apply('), 1)
         self.assertIn('headshot = snapshot.zone == "head"', server)
-        self.assertIn('publish(payload)', server)
-        self.assertLess(server.index('publish(payload)'), server.index('DamageService.Apply(character, target'))
+        self.assertIn('publish(payload, player)', server)
+        self.assertLess(server.index('publish(payload, player)'), server.index('DamageService.Apply(character, target'))
         self.assertNotIn('RunService.Heartbeat:Connect', server)
         self.assertNotIn('state.velocity', server)
         self.assertNotIn('Instance.new("Part")', server)

@@ -26,14 +26,14 @@ class BowDrawFacing(unittest.TestCase):
         self.assertIn('aimPoseController.BeginAttack(presentationTarget, attackDuration)',attack)
         self.assertNotIn('aimPoseController.UpdateTarget(point)',attack)
         self.assertEqual(attack.count('bowAimRemote:FireServer({'),1)
-        render=attack.split('RunService.RenderStepped:Connect(function(_deltaTime)',1)[1].split('local function attemptAttack()',1)[0]
+        render=attack.split('RunService.RenderStepped:Connect(function(_deltaTime)',1)[1].split('attemptAttack = function()',1)[0]
         self.assertNotIn('GetAimPosition',render)
         self.assertNotIn('bowAimRemote',render)
 
-    def test_100ms_capture_does_not_shorten_server_window(self):
+    def test_release_capture_has_bounded_server_window(self):
         cfg = src('src/shared/combat/BowProjectileConfig.luau')
-        self.assertIn('CaptureLeadSeconds = 0.10', cfg)
-        self.assertIn('CaptureWindowSeconds = 0.50', cfg)
+        self.assertNotIn('CaptureLeadSeconds', cfg)
+        self.assertIn('CaptureWindowSeconds = 0.20', cfg)
         attack = src('src/server/combat/AttackService.luau')
         self.assertIn('finishBowRelease(player, pending)', attack)
         self.assertIn('capture_timeout', attack)

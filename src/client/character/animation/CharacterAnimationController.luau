@@ -957,6 +957,7 @@ function CharacterAnimationController.PlayAction(slot: string)
         playbackSpeed = playbackSpeed,
         animationSpeedPercent = timeline.animationSpeedPercent,
         durationSeconds = runtimeDuration,
+        startedAt = actionStartedAt,
         endsAt = currentActionLockedUntil,
         timeline = timeline,
         upperBodyComposed = false,

@@ -70,7 +70,7 @@ class LiveBowAim(unittest.TestCase):
     def test_camera_pose_tracks_through_complete_clip_but_damage_is_one_shot(self):
         attack = read('src/client/combat/AttackController.luau')
         movement = read('src/client/character/MovementController.luau')
-        self.assertIn('bowPresentationUntil = os.clock() + attackDuration', attack)
+        self.assertIn('bowPresentationUntil = action.endsAt', attack)
         self.assertIn('aimPoseController.UpdateTarget(target, direction)', attack)
         self.assertIn('movementController.UpdateAimFacingCompensation(target - root.Position)', attack)
         self.assertIn('attackDuration, AttackConfig.TorsoYawLimit, true', attack)

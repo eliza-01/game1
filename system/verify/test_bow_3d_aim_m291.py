@@ -53,7 +53,7 @@ class Bow3DAimContracts(unittest.TestCase):
         server=read('src/server/combat/AttackService.luau')
         hit=read('src/server/combat/BowHitscanService.luau')
         self.assertIn('BowProjectileConfig.ReleaseEvent',server)
-        self.assertIn('task.delay(releaseTime',server)
+        self.assertIn('task.delay(math.max(0, pending.releaseAt - os.clock())',server)
         self.assertIn('BowHitscanService.Release(player, character',server)
         self.assertIn('AttackSessionStore.IsCoolingDown(player, now)',server)
         self.assertIn('DamageService.Apply(character, target',hit)

@@ -10,6 +10,8 @@ local Pipeline = {}
 local activeComposers = {}
 local localComposer -- read-only owner for optional Studio trace
 local started = false
+-- One local player attack can own a one-shot post-pose release.
+local afterPose = nil
 local function holdSourceTerminalPose(dt: number)
     AimPoseController.BeforeAnimation()
     for _, callbacks in pairs(activeComposers) do callbacks.hold(dt) end
@@ -20,6 +22,11 @@ local function step(dt: number)
     if PoseTrace.enabled then PoseTrace.AfterComposition(localComposer) end
     AimPoseController.AfterAnimation(dt)
     if PoseTrace.enabled then PoseTrace.AfterAim(AimPoseController) end
+    local pending = afterPose
+    if pending and os.clock() >= pending.at then
+        afterPose = nil -- consume before invoking; never run twice
+        pending.callback()
+    end
 end
 function Pipeline.Start(traceReader)
     if started then return end
@@ -29,6 +36,14 @@ function Pipeline.Start(traceReader)
     RunService.PreAnimation:Connect(holdSourceTerminalPose)
     step = PerformanceProbe.Wrap("Animation.UpperBody", step)
     RunService.PreSimulation:Connect(step)
+end
+
+function Pipeline.ScheduleAfterPose(owner, at: number, callback)
+    afterPose = {owner = owner, at = at, callback = callback}
+end
+
+function Pipeline.CancelAfterPose(owner)
+    if afterPose and afterPose.owner == owner then afterPose = nil end
 end
 
 function Pipeline.Register(owner, hold, compose)

@@ -192,7 +192,7 @@ local function canReach(character: Model, from: Vector3, point: Vector3, target:
     return false, blocking
 end
 
-local function publish(payload: any)
+local function publish(payload: any, shooter: Player)
     if not remote then return end
     local center = payload.origin
     local finish = payload.point
@@ -200,7 +200,9 @@ local function publish(payload: any)
     for _, player in ipairs(Players:GetPlayers()) do
         local character = player.Character
         local root = character and (character:FindFirstChild("RootCollider") or character:FindFirstChild("NavigationRoot"))
-        if root and root:IsA("BasePart") then
+        if player == shooter then
+            remote:FireClient(player, payload) -- confirmation is never distance culled
+        elseif root and root:IsA("BasePart") then
             local d0 = (root.Position - center).Magnitude
             local d1 = (root.Position - finish).Magnitude
             if math.min(d0 * d0, d1 * d1) <= rangeSquared then
@@ -212,7 +214,7 @@ end
 
 -- Server applies damage immediately at the authored Release; the visual arrow
 -- subsequently flies toward the FROZEN point with no collision polling.
-function Service.Release(player: Player, character: Model, snapshot: any): (boolean, number)
+function Service.Release(player: Player, character: Model, snapshot: any, clientAttackId: number): (boolean, number)
     local root = character:FindFirstChild("RootCollider")
     if not root or not root:IsA("BasePart") or player.Character ~= character
         or character:GetAttribute("LifeState") ~= "Alive"
@@ -265,6 +267,8 @@ function Service.Release(player: Player, character: Model, snapshot: any): (bool
     local payload = {
         schemaVersion = 1,
         shotId = shotSerial,
+        shooterUserId = player.UserId,
+        clientAttackId = clientAttackId,
         origin = from,
         point = endPoint,
         launchedAt = Workspace:GetServerTimeNow(),
@@ -279,7 +283,7 @@ function Service.Release(player: Player, character: Model, snapshot: any): (bool
         zone = if target then snapshot.zone else nil,
     }
     -- Send visual coordinates BEFORE damage can initiate Death/rig cleanup.
-    publish(payload)
+    publish(payload, player)
     local damageDealt = 0
     if target then
         local headshot = snapshot.zone == "head"
@@ -302,6 +306,13 @@ function Service.Release(player: Player, character: Model, snapshot: any): (bool
                 if hitPart then hitPart.Name else "no-embedded-arrow"))
     end
     return true, damageDealt
+end
+
+function Service.RejectVisual(player: Player, clientAttackId: number)
+    if remote and player.Parent == Players then
+        remote:FireClient(player, {schemaVersion = 1, shooterUserId = player.UserId,
+            clientAttackId = clientAttackId, rejected = true})
+    end
 end
 
 function Service.Start()

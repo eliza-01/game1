@@ -16,6 +16,9 @@ local BowProjectileConfig = require(CombatShared:WaitForChild("BowProjectileConf
 local UiInputGuard = require(script.Parent.Parent:WaitForChild("UiInputGuard"))
 local RigidMount = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
     :WaitForChild("rig"):WaitForChild("RigidEquipmentMount"))
+local BowVisual = require(script.Parent:WaitForChild("BowShotVisualController"))
+local PosePipeline = require(script.Parent.Parent:WaitForChild("character")
+    :WaitForChild("animation"):WaitForChild("PlayerPosePipeline"))
 local AttackController = {}
 local started = false
 local Targeting = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("MobileAutoAimTargeting"))
@@ -93,6 +96,7 @@ local function finishPresentation(sequence: number)
             movementController.EndAttackMovement()
         end
     end
+    PosePipeline.CancelAfterPose(AttackController)
     bowCaptureSequence = 0
     bowPresentationUntil = 0
     bowPresentationCharacter = nil
@@ -298,7 +302,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
         end
 
 
-        task.delay(attackDuration, function()
+        task.delay(if isBow then math.max(0, action.endsAt - os.clock()) else attackDuration, function()
             finishPresentation(sequence)
         end)
 
@@ -311,17 +315,21 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
                 aimOrigin = bowAimOrigin,
                 aimDirection = bowAimDirection,
             })
-            -- Exactly one late capture for SERVER damage. Presentation tracks
-            -- the CAMERA ray each render frame; the bounded cosmetic channel is independent.
+            -- Sample after authored composition AND live torso aim, on the first
+            -- pose frame at Release. No anticipation and no second frame loop.
             bowCaptureSequence = sequence
-            bowPresentationUntil = os.clock() + attackDuration
+            bowPresentationUntil = action.endsAt
             bowPresentationCharacter = character
-            local lead = math.min(BowProjectileConfig.CaptureLeadSeconds, damagePoseStart * 0.5)
-            task.delay(math.max(0.025, damagePoseStart - lead), function()
+            local weaponId = character:GetAttribute("EquippedWeaponBalanceId")
+            local stunEpoch = character:GetAttribute("SkillStunEpoch")
+            PosePipeline.ScheduleAfterPose(AttackController, action.startedAt + damagePoseStart, function()
                 if sequence ~= bowCaptureSequence or sequence ~= attackSequence or player.Character ~= character
-                    or character:GetAttribute("LifeState") ~= "Alive" or character:GetAttribute("SkillStunned") == true then return end
+                    or character:GetAttribute("LifeState") ~= "Alive" or character:GetAttribute("SkillStunned") == true
+                    or character:GetAttribute("SkillStunEpoch") ~= stunEpoch
+                    or character:GetAttribute("EquippedWeaponType") ~= "bow"
+                    or character:GetAttribute("EquippedWeaponBalanceId") ~= weaponId then return end
                 local origin, direction = aimPoseController.GetAimRay()
-                if not origin or not direction then return end
+                if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or direction.Magnitude <= 1e-6 then return end
                 local launchOrigin = RigidMount.GetBowReleaseOrigin(character)
                 bowAimRemote:FireServer({
                     clientAttackId = sequence,
@@ -329,8 +337,12 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
                     aimDirection = direction,
                     launchOrigin = launchOrigin,
                 })
-                -- Capture is gameplay-only. Never snap the torso to a close
-                -- surface at Release: the live camera ray still owns the pose.
+                -- Prediction is cosmetic only; the server supplies all contact,
+                -- damage, embedding and correction data on the existing channel.
+                if launchOrigin then
+                    local ok, err = pcall(BowVisual.Predict, character, sequence, launchOrigin, origin, direction)
+                    if not ok then warn("[game1][bow] visual prediction failed: " .. tostring(err)) end
+                end
             end)
             return
         end

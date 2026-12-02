@@ -90,7 +90,7 @@ class BowMovementM319(unittest.TestCase):
         self.assertIn('local backwardActive = backwardLocomotion(moveDirection)', movement)
         attack = source('src/client/combat/AttackController.luau')
         self.assertEqual(attack.count('bowAimRemote:FireServer({'), 1)
-        self.assertIn('bowPresentationUntil = os.clock() + attackDuration', attack)
+        self.assertIn('bowPresentationUntil = action.endsAt', attack)
         self.assertIn('finishPresentation(sequence)', attack)
         self.assertIn('aimPoseController.UpdateTarget(target, direction)', attack)
         self.assertNotIn('CameraController.SetTouchLookAxis(', movement)

@@ -24,7 +24,7 @@ class PlayerPosePipeline(unittest.TestCase):
     def test_scheduler_orders_aim_once_even_after_release(self):
         source=(ANIM/'PlayerPosePipeline.luau').read_text()
         # Execute the entire production scheduling core and registration API.
-        scheduler='local Pipeline = {}'+source.split('local Pipeline = {}',1)[1].replace('(dt: number)','(dt)').replace('return table.freeze(Pipeline)','')
+        scheduler='local Pipeline = {}'+source.split('local Pipeline = {}',1)[1].replace('(dt: number)','(dt)').replace('at: number', 'at').replace('return table.freeze(Pipeline)','')
         fixture='''local events, expectedOwner={}, {}
 local function record(event) events[#events+1]=event end
 local AimPoseController={BeforeAnimation=function() record('restore') end,

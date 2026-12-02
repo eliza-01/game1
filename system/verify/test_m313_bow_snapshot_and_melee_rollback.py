@@ -29,22 +29,23 @@ class MeleePreservation(unittest.TestCase):
 
     def test_no_bow_per_frame_raycasts_or_network_updates(self):
         source_text = source("src/client/combat/AttackController.luau")
-        section = source_text.split("RunService.RenderStepped:Connect(function(deltaTime)")[1].split(
-            "local function attemptAttack()")[0]
+        section = source_text.split("RunService.RenderStepped:Connect(function(_deltaTime)")[1].split(
+            "attemptAttack = function()")[0]
         self.assertNotIn("bowAimRemote", section)
         self.assertNotIn("GetAimPosition", section)
         self.assertEqual(source_text.count("bowAimRemote:FireServer("), 1)
-        self.assertIn("BowProjectileConfig.CaptureLeadSeconds", source_text)
+        self.assertNotIn("BowProjectileConfig.CaptureLeadSeconds", source_text)
+        self.assertIn("PosePipeline.ScheduleAfterPose", source_text)
         self.assertIn("bowCaptureSequence", source_text)
 
 class BowSnapshot(unittest.TestCase):
     def test_server_only_once_near_release_and_frozen_world_point(self):
         attack=source('src/server/combat/AttackService.luau')
         hit=source('src/server/combat/BowHitscanService.luau')
-        self.assertIn('if pending.snapshot or now > pending.releaseAt + BowProjectileConfig.CaptureGraceSeconds then return end',attack)
+        self.assertIn('if pending.sample or now > pending.releaseAt + BowProjectileConfig.CaptureGraceSeconds then return end',attack)
         self.assertIn('now < pending.releaseAt - BowProjectileConfig.CaptureWindowSeconds',attack)
-        self.assertIn('pending.snapshot = BowHitscanService.Capture(',attack)
-        self.assertIn('BowHitscanService.Release(player, character, pending.snapshot)',attack)
+        self.assertIn('local snapshot = BowHitscanService.Capture(',attack)
+        self.assertIn('BowHitscanService.Release(player, character, snapshot, pending.clientAttackId)',attack)
         self.assertIn('local point = if actor then actor.hitPosition',hit)
         self.assertIn('point = point',hit)
         self.assertIn('local headshot = snapshot.zone == "head"',hit)

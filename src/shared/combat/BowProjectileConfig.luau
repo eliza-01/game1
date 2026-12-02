@@ -1,12 +1,14 @@
--- Final pre-Release hitscan policy, plus cosmetic shot presentation budgets.
+-- Authored Release hitscan policy, plus cosmetic shot presentation budgets.
 -- Damage is validated once on the server; only the clients animate arrow models.
 return table.freeze({
     DefaultSpeed = 145,
     MaxDistance = 420,
     MinSpawnDistance = 1,
-    CaptureLeadSeconds = 0.10,
-    CaptureWindowSeconds = 0.50,
-    CaptureGraceSeconds = 0.20,
+    -- Early arrival is network jitter, not an earlier gameplay capture.
+    CaptureWindowSeconds = 0.20,
+    CaptureGraceSeconds = 0.35,
+    PredictionTimeoutSeconds = 1.0,
+    PredictionCorrectionLimit = 3.0,
     MaxLaunchOffset = 6,
     MaxLaunchSocketError = 4,
     ReleaseEvent = "Release",

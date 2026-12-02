@@ -97,7 +97,7 @@ function CombatFloatingText.ShowDamage(target: any, fallbackPosition: Vector3, a
     label.BackgroundTransparency = 1
     label.Size = UDim2.fromScale(1, 1)
     label.Font = Enum.Font.GothamBold
-    label.Text = tostring(math.max(1, math.floor(amount + 0.5)))
+    label.Text = tostring(math.max(0, math.floor(amount + 0.5)))
     label.TextColor3 = if incoming
         then Color3.fromRGB(255, 82, 82)
         else (critical and Color3.fromRGB(255, 196, 82) or Color3.fromRGB(255, 225, 145))

@@ -87,7 +87,8 @@ class MeleeFeedbackTests(unittest.TestCase):
         self.assertIn('session.damageDealt = true', session)
         self.assertIn('EntityHitboxService.RaycastAimRegions(', targeting)
         self.assertIn('not unobstructed(character, candidate.model, origin, candidate.hitPosition)', targeting)
-        self.assertEqual(attack.count('CombatFeedbackService.PublishAttackOutcome('), 2)
+        self.assertEqual(attack.count('CombatFeedbackService.PublishAttackOutcome('), 1)
+        self.assertEqual(source('src/server/combat/BowHitscanService.luau').count('CombatFeedbackService.PublishAttackOutcome('), 1)
 
 
 if __name__ == '__main__':

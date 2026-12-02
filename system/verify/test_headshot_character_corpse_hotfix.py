@@ -16,8 +16,8 @@ class HeadshotCharacterDeathHotfixTest(unittest.TestCase):
         feedback = read("src/server/combat/CombatFeedbackService.luau")
         self.assertIn("DamageService.Apply(character, model, rawDamage, isHeadshot)", resolver)
         self.assertIn("headshot: boolean?", damage)
-        self.assertIn("PublishDamage(attacker, target, finalDamage, critical, headshot == true)", damage)
-        self.assertIn("headshot = headshot == true", feedback)
+        self.assertIn("PublishDamage(attacker, target, finalDamage, critical, headshot == true, showZero)", damage)
+        self.assertIn("headshot = damage > 0 and headshot == true", feedback)
         self.assertIn('incoming.relation = "incoming"', feedback)
         self.assertIn('outgoing.relation = "outgoing"', feedback)
 

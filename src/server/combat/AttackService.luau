@@ -127,7 +127,7 @@ local function scheduleMeleeArc(player: Player, character: Model, root: BasePart
                 local range = math.clamp(tonumber(character:GetAttribute("AttackRadius")) or Config.Range,
                     1, Config.MaxAimDistance)
                 local aimedState = AttackFeedbackTargeting.Evaluate(character, currentRoot,
-                    completed.lastAimOrigin, completed.lastAimDirection, range, false)
+                    completed.lastAimOrigin, completed.lastAimDirection, range)
                 CombatFeedbackService.PublishAttackOutcome(character, aimedState, false)
                 if Config.DebugLogs then
                     print(("[game1][attack] zero_damage player=%s serial=%d source=melee_arc HitEnd")
@@ -271,15 +271,9 @@ local function finishBowRelease(player: Player, pending: any): boolean
                 if pending.captureReceivedAt > pending.releaseAt then "late" else "on_time",
                 math.max(0, (pending.captureReceivedAt - pending.releaseAt) * 1000)))
     end
-    local released, damageDealt = BowHitscanService.Release(player, character, snapshot, pending.clientAttackId)
+    local released = BowHitscanService.Release(player, character, snapshot, pending.clientAttackId)
     if not released then
         BowHitscanService.RejectVisual(player, pending.clientAttackId)
-    elseif damageDealt <= 0 then
-        local range = math.clamp(tonumber(character:GetAttribute("AttackRadius")) or Config.Range,
-            1, Config.MaxAimDistance)
-        local aimedState = AttackFeedbackTargeting.Evaluate(character, root,
-            sample.origin, sample.direction, range, true)
-        CombatFeedbackService.PublishAttackOutcome(character, aimedState, true)
     end
     return released
 end

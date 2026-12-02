@@ -16,8 +16,8 @@ local Balance = require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
 local CRITICAL_DAMAGE_MULTIPLIER = Balance.Rules.critMultiplier
 local Critical = require(Shared:WaitForChild("balance"):WaitForChild("CriticalStats"))
 
-function DamageService.Apply(attacker: Model?, target: Model, rawDamage: number, headshot: boolean?, periodic: boolean?): (number, boolean)
-    if not Isolation.Allows(attacker, target) then return 0, false end
+function DamageService.Apply(attacker: Model?, target: Model, rawDamage: number, headshot: boolean?, periodic: boolean?, showZero: boolean?): (number, boolean, boolean)
+    if not Isolation.Allows(attacker, target) then return 0, false, false end
     if target:GetAttribute("Damageable") ~= true or target:GetAttribute("LifeState") ~= "Alive" then
         if AttackConfig.DebugLogs then
             print(("[game1][DAMAGE] REJECT target=%s damageable=%s lifeState=%s"):format(
@@ -26,7 +26,7 @@ function DamageService.Apply(attacker: Model?, target: Model, rawDamage: number,
                 tostring(target:GetAttribute("LifeState"))
             ))
         end
-        return 0, false
+        return 0, false, false
     end
 
     local defense = if periodic then 0 else math.max(0, tonumber(target:GetAttribute("Defense")) or 0)
@@ -66,7 +66,7 @@ function DamageService.Apply(attacker: Model?, target: Model, rawDamage: number,
     -- Only HP actually removed (not overkill) contributes to lifesteal.
     if not periodic then Healing.OnDamage(attacker, target, hp - newHP) end
     ActorDamageSignals.Publish(attacker, target, normalizedRawDamage, finalDamage, killed)
-    CombatFeedbackService.PublishDamage(attacker, target, finalDamage, critical, headshot == true)
+    CombatFeedbackService.PublishDamage(attacker, target, finalDamage, critical, headshot == true, showZero)
 
     if AttackConfig.DebugLogs then
         print(("[game1][DAMAGE] target=%s raw=%d crit=%s chance=%.1f defense=%d final=%d hp=%.1f->%.1f killed=%s"):format(
@@ -82,7 +82,7 @@ function DamageService.Apply(attacker: Model?, target: Model, rawDamage: number,
         ))
     end
 
-    return finalDamage, killed
+    return finalDamage, killed, true
 end
 
 return DamageService

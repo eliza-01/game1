@@ -33,8 +33,8 @@ local function rootOf(model: Model?): BasePart?
     return if root and root:IsA("BasePart") then root else nil
 end
 
-function CombatFeedbackService.PublishDamage(attacker: Model?, target: Model, damage: number, critical: boolean, headshot: boolean?)
-    if not started or not remote or damage <= 0 then return end
+function CombatFeedbackService.PublishDamage(attacker: Model?, target: Model, damage: number, critical: boolean, headshot: boolean?, showZero: boolean?)
+    if not started or not remote or damage < 0 or (damage == 0 and not showZero) then return end
     local root = rootOf(target)
     if not root then return end
     local payload = {
@@ -42,8 +42,8 @@ function CombatFeedbackService.PublishDamage(attacker: Model?, target: Model, da
         target = target,
         position = root.Position,
         damage = damage,
-        critical = critical == true,
-        headshot = headshot == true,
+        critical = damage > 0 and critical == true,
+        headshot = damage > 0 and headshot == true,
     }
     local sent = {}
     local attackerPlayer = attacker and Players:GetPlayerFromCharacter(attacker) or nil

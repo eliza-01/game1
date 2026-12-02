@@ -73,7 +73,7 @@ class ArrowTests(unittest.TestCase):
         self.assertIn('rayHeadEllipsoidDistance',spatial)
         self.assertIn('projectilePrecision: boolean?',spatial)
         self.assertIn('else HitboxSpatialQueries.AimContact(binding, rayOrigin, direction, distanceLimit, frameSerial)',hitbox)
-        self.assertIn('hit.Instance.Name == "RootCollider"',server)
+        self.assertIn('Contact.ActorAncestor(hit.Instance)',server)
 
     def test_stuck_arrows_follow_skeleton_and_rigid_props(self):
         server=source('src/server/combat/BowHitscanService.luau')

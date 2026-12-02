@@ -229,9 +229,9 @@ function HitboxSpatialQueries.AimContact(
     for index, bodyBox in ipairs(binding.bodyBoxes) do
         local worldCFrame = binding.worldBodyCFrames[index]
         if worldCFrame then
-            local boxSize = if projectilePrecision
-                then bodyBox.size * 0.90 else bodyBox.size
-            local distance = rayBoxDistance(rayOrigin, rayDirection, maxDistance, worldCFrame, boxSize)
+            -- Use the authored body bounds for both weapon modes. The smaller
+            -- head ellipsoid remains the intentional headshot precision rule.
+            local distance = rayBoxDistance(rayOrigin, rayDirection, maxDistance, worldCFrame, bodyBox.size)
             if distance ~= nil
                 and distance < bestDistance - SAT_EPSILON then
                 bestDistance = distance

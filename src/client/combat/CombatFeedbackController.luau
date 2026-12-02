@@ -36,8 +36,8 @@ function CombatFeedbackController.Start()
         end
         if payload.kind ~= "damage" then return end
         local position = payload.position
-        local damage = tonumber(payload.damage) or 0
-        if typeof(position) ~= "Vector3" or damage <= 0 then
+        local damage = tonumber(payload.damage)
+        if typeof(position) ~= "Vector3" or not damage or damage < 0 then
             return
         end
 

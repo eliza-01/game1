@@ -12,8 +12,10 @@ local Geometry = require(CombatShared:WaitForChild("BowAimGeometry"))
 local Range = require(CombatShared:WaitForChild("BowRangeGeometry"))
 local AttackConfig = require(CombatShared:WaitForChild("AttackConfig"))
 local Factory = require(CombatShared:WaitForChild("ArrowVisualFactory"))
+local Contact = require(CombatShared:WaitForChild("BowContactPolicy"))
 local EntityHitboxService = require(script.Parent:WaitForChild("EntityHitboxService"))
 local DamageService = require(script.Parent:WaitForChild("DamageService"))
+local CombatFeedbackService = require(script.Parent:WaitForChild("CombatFeedbackService"))
 local HitEffectService = require(script.Parent:WaitForChild("HitEffectService"))
 local Surface = require(script.Parent:WaitForChild("ArrowSurfaceContact"))
 
@@ -37,42 +39,68 @@ local function rayParams(character: Model): RaycastParams
     return params
 end
 
-local function damageableAncestor(part: Instance?, shooter: Model): Model?
-    local cursor = part
-    while cursor and cursor ~= Workspace do
-        if cursor:IsA("Model") and cursor ~= shooter and cursor:GetAttribute("Damageable") == true then
-            return cursor
-        end
-        cursor = cursor.Parent
-    end
-    return nil
-end
-
--- Ignore movement proxies and the overlarge Landscape Painter aim proxy.
--- The latter is resolved once against its actual mesh; no pivot/box fallback.
-local function worldContact(character: Model, origin: Vector3, displacement: Vector3): any?
-    if displacement.Magnitude <= 1e-6 then return nil end
+-- World obstruction is geometry, not an actor's queryable shell. Exclude an
+-- entire encountered actor once (even a corpse or temporarily invulnerable rig).
+-- Retain the nearest actor-shell contact for Miss feedback only. A bounded
+-- filter budget fails closed rather than shooting through unexamined walls.
+local function worldContact(character: Model, origin: Vector3, displacement: Vector3): (any?, any?, boolean)
+    if displacement.Magnitude <= 1e-6 then return nil, nil, false end
     local params = rayParams(character)
     local excluded = params.FilterDescendantsInstances
     local proxyContact = nil
+    local actorContact = nil
     for _ = 1, 12 do
         local hit = Workspace:Raycast(origin, displacement, params)
-        if not hit then return proxyContact end
-        if hit.Instance.Name == "LandscapeSwayTarget"
+        if not hit then return proxyContact, actorContact, false end
+        if proxyContact and proxyContact.Distance <= hit.Distance then
+            return proxyContact, actorContact, false
+        end
+        local owner = Contact.ActorAncestor(hit.Instance)
+        if owner then
+            if not actorContact and owner:GetAttribute("LifeState") == "Alive"
+                and owner:GetAttribute("Damageable") == true and TestIsolation.Allows(character, owner) then
+                actorContact = hit
+            end
+            table.insert(excluded, owner)
+        elseif hit.Instance.Name == "LandscapeSwayTarget"
             and hit.Instance:GetAttribute("Game1LandscapeSwayTarget") == true then
             local surface = Surface.Resolve(hit.Instance, origin, displacement)
-            if surface and (not proxyContact or surface.Distance < proxyContact.Distance) then
+            if surface and not Contact.ActorAncestor(surface.Instance)
+                and (not proxyContact or surface.Distance < proxyContact.Distance) then
                 proxyContact = surface
             end
             table.insert(excluded, hit.Instance)
-        elseif hit.Instance.Name == "RootCollider" and damageableAncestor(hit.Instance, character) then
-            table.insert(excluded, hit.Instance)
         else
-            return if proxyContact and proxyContact.Distance <= hit.Distance then proxyContact else hit
+            return hit, actorContact, false
         end
         params.FilterDescendantsInstances = excluded
     end
-    return proxyContact
+    return nil, actorContact, true
+end
+
+local function aimedState(character: Model, root: BasePart, candidate: any, range: number): string?
+    if not candidate or not candidate.model or candidate.model:GetAttribute("LifeState") ~= "Alive"
+        or candidate.model:GetAttribute("Damageable") ~= true
+        or not TestIsolation.Allows(character, candidate.model) then return nil end
+    if Range.Within(root.Position, candidate.hitPosition, range) then return "in_range" end
+    if candidate.model:GetAttribute("Game1MonsterRuntime") == true then return "out_of_range_monster" end
+    return nil
+end
+
+-- Only an otherwise empty near shot needs the existing long-distance Far
+-- check. Query the remaining segment, not the already tested near hitboxes.
+-- If no distant hitbox is found, no additional world ray is necessary.
+local function distantOutcome(character: Model, root: BasePart, origin: Vector3,
+    direction: Vector3, castDistance: number, range: number): string?
+    local remaining = math.min(AttackConfig.MaxAimDistance, Policy.MaxDistance) - castDistance
+    if remaining <= 1e-6 then return nil end
+    local farOrigin = origin + direction * castDistance
+    local candidate = EntityHitboxService.RaycastAimRegions(character, farOrigin, direction, remaining, true)
+    local state = aimedState(character, root, candidate, range)
+    if not state then return nil end
+    local world, _, exhausted = worldContact(character, farOrigin, direction * candidate.distance)
+    if exhausted or (world and world.Distance < candidate.distance - Policy.OcclusionTolerance) then return nil end
+    return state
 end
 
 local function safeLocalContact(part: BasePart?, position: Vector3?): Vector3?
@@ -94,16 +122,23 @@ function Service.Capture(character: Model, cameraOrigin: Vector3,
     -- advertised AttackRadius. Cast far enough to find a surface, then gate
     -- gameplay contact against the authoritative character-centered radius.
     local castDistance = Range.CastDistance(root.Position, origin, range, Policy.MaxDistance)
-    local world = worldContact(character, origin, direction * castDistance)
+    local world, shell, exhausted = worldContact(character, origin, direction * castDistance)
+    if exhausted then return nil end
     local actor = EntityHitboxService.RaycastAimRegions(character, origin, direction, castDistance, true)
-    if actor and not Range.Within(root.Position, actor.hitPosition, range) then actor = nil end
-    -- Keep out-of-range walls for line-of-sight blocking. They must not
-    -- become ranged contacts, but must still block targets behind them.
+    -- Keep out-of-range walls for line-of-sight blocking. Actor shells are
+    -- already excluded, so only a real world surface can occlude a hitbox.
     local worldWithinRange = world ~= nil and Range.Within(root.Position, world.Position, range)
     local blocked = if world then world.Distance else castDistance
-    local sameActor = if world then damageableAncestor(world.Instance, character) else nil
-    if actor and actor.distance > blocked + Policy.OcclusionTolerance and sameActor ~= actor.model then
-        actor = nil
+    if actor and actor.distance > blocked + Policy.OcclusionTolerance then actor = nil end
+    local feedback = aimedState(character, root, actor, range)
+    if not actor and not world then
+        feedback = distantOutcome(character, root, origin, direction, castDistance, range)
+    end
+    if actor and feedback ~= "in_range" then actor = nil end
+    -- Shell evidence is strictly presentation feedback, never hit authorization.
+    if not feedback and shell and shell.Distance <= blocked + Policy.OcclusionTolerance
+        and Range.Within(root.Position, shell.Position, range) then
+        feedback = "in_range"
     end
 
     local point = if actor then actor.hitPosition elseif worldWithinRange then world.Position else origin + direction * range
@@ -117,6 +152,9 @@ function Service.Capture(character: Model, cameraOrigin: Vector3,
         surface = world
     end
     local part = surface and surface.Instance or nil
+    if part and (not part:IsA("BasePart") or not Contact.CanEmbed(part, actor and actor.model)) then
+        part = nil
+    end
     local localContact = if part and part:IsA("BasePart") then safeLocalContact(part, surface.Position) else nil
     -- Preserve the impacted hitbox bone, not the nearest bone chosen AFTER
     -- Death moved the skeleton. This avoids head arrows reattaching to legs.
@@ -139,6 +177,7 @@ function Service.Capture(character: Model, cameraOrigin: Vector3,
     end
     return {
         point = point,
+        aimedState = feedback,
         target = if actor then actor.model else nil,
         zone = if actor then actor.zone else nil,
         contactPart = part,
@@ -165,9 +204,9 @@ local function releaseOrigin(character: Model, root: BasePart, localPoint: any):
         end
         if candidate then
             local safeStart = root.Position + Vector3.yAxis * 1.3
-            if (candidate - safeStart).Magnitude > 0.01
-                and worldContact(character, safeStart, candidate - safeStart) then
-                candidate = nil
+            if (candidate - safeStart).Magnitude > 0.01 then
+                local blocking, _, exhausted = worldContact(character, safeStart, candidate - safeStart)
+                if blocking or exhausted then candidate = nil end
             end
         end
     end
@@ -178,11 +217,9 @@ local function canReach(character: Model, from: Vector3, point: Vector3, target:
     expectedPart: BasePart?): (boolean, any?)
     local delta = point - from
     if delta.Magnitude < 0.01 then return false, nil end
-    local blocking = worldContact(character, from, delta)
+    local blocking, _, exhausted = worldContact(character, from, delta)
+    if exhausted then return false, nil end
     if not blocking or blocking.Distance >= delta.Magnitude - Policy.OcclusionTolerance then
-        return true, nil
-    end
-    if target and damageableAncestor(blocking.Instance, character) == target then
         return true, nil
     end
     -- The same static surface may be seen from a different offset by the bow.
@@ -236,6 +273,7 @@ function Service.Release(player: Player, character: Model, snapshot: any, client
         then snapshot.target else nil
     local allowed, blocker = canReach(character, from, endPoint, target,
         if snapshot.contactPart and snapshot.contactPart:IsA("BasePart") then snapshot.contactPart else nil)
+    if not allowed and not blocker then return false end
     if not allowed and blocker then
         endPoint = blocker.Position
         target = nil
@@ -261,6 +299,12 @@ function Service.Release(player: Player, character: Model, snapshot: any, client
         localPoint = if hitPart then safeLocalContact(hitPart, blocker.Position) else nil
     end
 
+    -- Final ownership guard covers world contacts and bow-side blockers alike.
+    if hitPart and not Contact.CanEmbed(hitPart, target) then
+        hitPart = nil
+        localPoint = nil
+    end
+
     local slug, arrowRow, speed = Factory.ActiveDefinition()
     shotSerial += 1
     local flightSeconds = math.max(0.02, (endPoint - from).Magnitude / speed)
@@ -282,18 +326,36 @@ function Service.Release(player: Player, character: Model, snapshot: any, client
         target = target,
         zone = if target then snapshot.zone else nil,
     }
-    -- Send visual coordinates BEFORE damage can initiate Death/rig cleanup.
-    publish(payload, player)
+    -- Coordinates and hit bone were captured before damage can initiate Death.
+    -- Publish actor attachment only after the damage authority accepts contact.
     local damageDealt = 0
+    local accepted = false
     if target then
         local headshot = snapshot.zone == "head"
         local damage = math.max(0, tonumber(character:GetAttribute("Damage")) or 0)
-        damageDealt = DamageService.Apply(character, target,
-            damage * (if headshot then AttackConfig.HeadshotDamageMultiplier else 1), headshot)
-        target:SetAttribute("LastHitZone", if headshot then "head" else "body")
-        target:SetAttribute("LastHeadshot", headshot)
-        HitEffectService.Publish(character, target, target:GetAttribute("LastCritical") == true, snapshot.point)
-    elseif hitPart and LandscapeSwayService then
+        local _killed
+        damageDealt, _killed, accepted = DamageService.Apply(character, target,
+            damage * (if headshot then AttackConfig.HeadshotDamageMultiplier else 1), headshot, false, true)
+        if accepted then
+            target:SetAttribute("LastHitZone", if headshot then "head" else "body")
+            target:SetAttribute("LastHeadshot", headshot)
+            HitEffectService.Publish(character, target, target:GetAttribute("LastCritical") == true, snapshot.point)
+        else
+            target = nil
+            hitPart = nil
+            payload.target = nil
+            payload.zone = nil
+            payload.hitPart = nil
+            payload.hitLocal = nil
+            payload.hitBone = nil
+            payload.hitBoneLocal = nil
+        end
+    end
+    publish(payload, player)
+    if not accepted then
+        CombatFeedbackService.PublishAttackOutcome(character, snapshot.aimedState, true)
+    end
+    if not target and hitPart and LandscapeSwayService then
         task.delay(flightSeconds, function()
             if hitPart and hitPart.Parent then
                 LandscapeSwayService.Impact(hitPart, endPoint, delta.Unit)

@@ -85,7 +85,7 @@ class WorldEndpointCollision(unittest.TestCase):
         self.assertIn('local actor = EntityHitboxService.RaycastAimRegions(',hitscan)
         self.assertIn('localContact = if part',hitscan)
         self.assertIn('if not part or not part:IsA("BasePart") or not part.Parent', visual)
-        self.assertIn('or typeof(localContact) ~= "Vector3" then', visual)
+        self.assertIn('or typeof(localContact) ~= "Vector3" or not Contact.CanEmbed(part, entry.target) then', visual)
         self.assertIn('visual:Destroy()',visual)
         self.assertNotIn('RunService.Heartbeat:Connect',hitscan)
         self.assertIn('DamageService.Apply(character, target',hitscan)

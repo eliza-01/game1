@@ -1,12 +1,11 @@
 -- Read-only authoritative reticle query for Miss/Far presentation.
--- This never contributes a hit, modifies HP, or affects the M317 bow snapshot.
+-- Melee only. Bow outcomes are owned by BowHitscanService.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("combat")
 local Config = require(Shared:WaitForChild("AttackConfig"))
 local Aim = require(Shared:WaitForChild("AttackAimGeometry"))
-local BowRange = require(Shared:WaitForChild("BowRangeGeometry"))
 local EntityHitboxService = require(script.Parent:WaitForChild("EntityHitboxService"))
 
 local AttackFeedbackTargeting = {}
@@ -44,20 +43,17 @@ function AttackFeedbackTargeting.Evaluate(
     root: BasePart,
     aimOrigin: any,
     aimDirection: any,
-    attackRadius: number,
-    isBow: boolean
+    attackRadius: number
 ): string?
     local origin, direction = Aim.Normalize(root.Position, aimOrigin, aimDirection)
     if not origin or not direction then return nil end
     local candidate = EntityHitboxService.RaycastAimRegions(character, origin, direction,
-        Config.MaxAimDistance, isBow)
+        Config.MaxAimDistance)
     if not candidate or not candidate.model or candidate.model:GetAttribute("LifeState") ~= "Alive"
         or not unobstructed(character, candidate.model, origin, candidate.hitPosition) then
         return nil
     end
-    local within = if isBow
-        then BowRange.Within(root.Position, candidate.hitPosition, attackRadius)
-        else Aim.HitWithinAttackRadius(root.Position, candidate.hitPosition, attackRadius)
+    local within = Aim.HitWithinAttackRadius(root.Position, candidate.hitPosition, attackRadius)
     if within then return "in_range" end
     if candidate.model:GetAttribute("Game1MonsterRuntime") == true then
         return "out_of_range_monster"

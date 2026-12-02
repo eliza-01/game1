@@ -63,7 +63,7 @@ class IntegrationContracts(unittest.TestCase):
         self.assertIn('EntityHitboxService.RaycastAimRegions(', resolver)
         self.assertIn('not unobstructed(character, candidate.model, origin, candidate.hitPosition)', resolver)
         self.assertIn('Game1MonsterRuntime', resolver)
-        self.assertIn('BowRange.Within(', resolver)
+        self.assertIn('Range.Within(', source('src/server/combat/BowHitscanService.luau'))
         self.assertIn('Aim.HitWithinAttackRadius(', resolver)
         self.assertNotIn('DamageService.Apply(', resolver)
 
@@ -75,7 +75,8 @@ class IntegrationContracts(unittest.TestCase):
         text = source("src/client/combat/CombatFloatingText.luau")
         self.assertIn('if reportMiss and not finished.damageDealt', server)
         self.assertIn('if released and damageDealt <= 0', server)
-        self.assertEqual(server.count('CombatFeedbackService.PublishAttackOutcome('), 2)
+        self.assertEqual(server.count('CombatFeedbackService.PublishAttackOutcome('), 1)
+        self.assertEqual(source('src/server/combat/BowHitscanService.luau').count('CombatFeedbackService.PublishAttackOutcome('), 1)
         self.assertIn('AttackSessionStore.SetAim(', server)
         self.assertIn('function AttackSessionStore.SetAim(', store)
         self.assertIn('aimOrigin = meleeAimOrigin', client)

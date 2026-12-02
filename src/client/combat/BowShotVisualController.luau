@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Combat = ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("combat")
 local Factory = require(Combat:WaitForChild("ArrowVisualFactory"))
 local Policy = require(Combat:WaitForChild("BowProjectileConfig"))
+local Contact = require(Combat:WaitForChild("BowContactPolicy"))
 local Range = require(Combat:WaitForChild("BowRangeGeometry"))
 local Geometry = require(Combat:WaitForChild("BowAimGeometry"))
 local Catalog = require(ReplicatedStorage:WaitForChild("Game1Shared")
@@ -101,14 +102,14 @@ local function finish(entry: any)
     local localContact: Vector3? = entry.hitLocal
     -- Never invent a surface from an actor's broad hitbox or its root pivot.
     if not part or not part:IsA("BasePart") or not part.Parent
-        or typeof(localContact) ~= "Vector3" then
+        or typeof(localContact) ~= "Vector3" or not Contact.CanEmbed(part, entry.target) then
         visual:Destroy()
         return
     end
     local contact = part.CFrame:PointToWorldSpace(localContact)
     local chosenBone: Bone? = nil
     if entry.target and entry.target.Parent and entry.hitBone and entry.hitBone:IsA("Bone")
-        and entry.hitBone.Parent and typeof(entry.hitBoneLocal) == "Vector3" then
+        and entry.hitBone:IsDescendantOf(entry.target) and typeof(entry.hitBoneLocal) == "Vector3" then
         -- Server captured a hitbox bone BEFORE damage triggered the Death pose;
         -- use that bone's actual local visual pose at the end of the flight.
         chosenBone = entry.hitBone

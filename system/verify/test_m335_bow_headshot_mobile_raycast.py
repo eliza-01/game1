@@ -42,7 +42,8 @@ class BowHeadshotMobileM335(unittest.TestCase):
         self.assertNotIn('root_bounds_fallback', q)
         self.assertIn('distance < bestDistance - SAT_EPSILON', q)
         self.assertIn('rayHeadEllipsoidDistance(', q)
-        self.assertIn('bodyBox.size * 0.90', q)
+        self.assertIn('maxDistance, worldCFrame, bodyBox.size)', q)
+        self.assertNotIn('bodyBox.size * 0.90', q)
 
     def test_mobile_and_desktop_use_same_ray_to_authoritative_hitscan(self):
         camera = source('src/client/character/CameraController.luau')

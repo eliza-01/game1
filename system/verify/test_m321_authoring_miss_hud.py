@@ -58,8 +58,9 @@ class MissTests(unittest.TestCase):
         attack = source('src/server/combat/AttackService.luau')
         self.assertEqual(bow.count('DamageService.Apply('), 1)
         self.assertIn('return true, damageDealt', bow)
-        self.assertIn('local released, damageDealt = BowHitscanService.Release(', attack)
-        self.assertIn('elseif damageDealt <= 0', attack)
+        self.assertIn('local released = BowHitscanService.Release(', attack)
+        self.assertIn('if not accepted then', bow)
+        self.assertIn('CombatFeedbackService.PublishAttackOutcome(character, snapshot.aimedState, true)', bow)
         self.assertNotIn('CombatFeedbackService.PublishMissOverPlayer', source('src/server/combat/BowHitscanService.luau'))
 
     def test_monster_and_npc_misses_are_sent_to_victim_only(self):

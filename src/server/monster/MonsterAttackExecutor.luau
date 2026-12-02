@@ -52,13 +52,17 @@ function MonsterAttackExecutor.Begin(agent: any, target: Model, movement: any, r
     if not timing then return end
 
     local cycleDuration = timing.duration
-    if Retreat.IsRanged(agent.model) then
+    local ranged = Retreat.IsRanged(agent.model)
+    if ranged then
         -- Reserve a portion of the existing cycle, not a new cooldown.
         local fittedPercent = Retreat.FitPercent(timing, percent)
-        timing = AttackTimelineConfig.ResolveRuntime(row.clipId, fittedPercent)
-        percent = fittedPercent
+        local fittedTiming = AttackTiming.Resolve(row, fittedPercent, nativeLength)
+        if fittedTiming then
+            timing = fittedTiming
+            percent = fittedPercent
+        end
     end
-    return Executor.Begin(agent, target, row, percent, timing, movement, Policy, cycleDuration, Retreat.IsRanged(agent.model))
+    return Executor.Begin(agent, target, row, percent, timing, movement, Policy, cycleDuration, ranged)
 end
 
 MonsterAttackExecutor.NewPursuit = Executor.NewPursuit

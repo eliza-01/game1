@@ -3,18 +3,18 @@
   "id": "KBN-0037",
   "title": "Client Performance · sampler, attachments, LOD, UI",
   "domain": "Performance",
-  "status": "IN_PROGRESS",
+  "status": "ON_HOLD",
   "priority": "P0",
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "34f76b27598811cc88f6b1e296092ac9cd755858eeb1757204110d6499f9b935",
+  "specSha256": "d45f71d8265092342f768585fde1216cf17cde5244f4db6dcb83547e4648309f",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 92,
-  "updatedAt": "2026-12-02T03:00:00+00:00",
+  "revision": 93,
+  "updatedAt": "2026-12-02T04:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",

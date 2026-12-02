@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "id": "KBN-0040",
+  "title": "Native Animation LOD · согласование процедурной позы",
+  "domain": "Performance",
+  "status": "ON_HOLD",
+  "priority": "P2",
+  "owner": "Owner + Codex",
+  "favorite": false,
+  "specPath": "docs/kanban/specs/KBN-0040.md",
+  "specSha256": "dd735de0d10cbfa68bc2315d347e03128c03e037047d542104c1cbb12a11e7b5",
+  "dependsOn": [],
+  "revision": 1,
+  "updatedAt": "2026-12-02T04:00:00+00:00",
+  "tasks": [
+    {
+      "id": "KBN-0040-T01",
+      "title": "Проверить нативный Animator LOD и фактическую доступность API на целевой версии Roblox",
+      "done": false
+    },
+    {
+      "id": "KBN-0040-T02",
+      "title": "Аудит PlayerPosePipeline, Aim, Face, native/sampler, MNPC и observer pose: владельцы трансформаций и порядок кадров",
+      "done": false
+    },
+    {
+      "id": "KBN-0040-T03",
+      "title": "При доказанном выигрыше согласовать вычисления, зависящие от новой позы, с EvaluationThrottled; обеспечить сброс delta и корректное восстановление",
+      "done": false
+    },
+    {
+      "id": "KBN-0040-T04",
+      "title": "Проверить реальную частоту, визуальную эквивалентность и CPU на многолюдной сцене",
+      "done": false
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "KBN-0040-A01",
+      "title": "Собственный персонаж, remote игроки, MNPC FULL; при throttling нет накопления Bone.Transform, рывков, потери aim или неверной фазы атаки",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0040-A02",
+      "title": "Два клиента, streaming, экипировка, respawn, Jump и попадания без регрессий; сравнимый профиль CPU",
+      "status": "NOT_RUN",
+      "evidence": ""
+    }
+  ]
+}

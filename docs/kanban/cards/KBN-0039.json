@@ -3,18 +3,18 @@
   "id": "KBN-0039",
   "title": "Asset Pipeline · hitboxes и приоритетный прогрев",
   "domain": "Performance",
-  "status": "IN_PROGRESS",
+  "status": "ON_HOLD",
   "priority": "P1",
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0039.md",
-  "specSha256": "d6ebf98801260474dc56c95f8b5a7bdbc87bc69a728aff2ee79593859ff8ca39",
+  "specSha256": "fec8c0b2ff4f0f59bc9f8454d147e18e34811c0360f373602a35fad748e8b596",
   "dependsOn": [
     "KBN-0035",
     "KBN-0038"
   ],
-  "revision": 11,
-  "updatedAt": "2026-12-02T00:00:00+00:00",
+  "revision": 12,
+  "updatedAt": "2026-12-02T04:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0039-T01",

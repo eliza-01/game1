@@ -3,7 +3,7 @@
   "id": "KBN-0010",
   "title": "Проверки производительности на устройствах",
   "domain": "Performance",
-  "status": "PROPOSED",
+  "status": "ON_HOLD",
   "priority": "P1",
   "owner": "Owner + Codex",
   "specPath": "docs/kanban/specs/KBN-0010.md",
@@ -47,7 +47,8 @@
       "evidence": ""
     }
   ],
-  "revision": 2,
-  "updatedAt": "2026-11-22T18:37:09+00:00",
-  "specSha256": "ba50d23eb01a4f440202d19632c9383307efe7ef64334d2a346f2f47dfb9203a"
+  "revision": 3,
+  "updatedAt": "2026-12-02T04:00:00+00:00",
+  "specSha256": "a10eaa584e5890a199907b601715d2452cc087b3a3fea63476689b98a7dd89ab",
+  "favorite": false
 }

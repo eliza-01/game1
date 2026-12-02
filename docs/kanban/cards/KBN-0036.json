@@ -3,17 +3,17 @@
   "id": "KBN-0036",
   "title": "Spatial Index · общая инфраструктура",
   "domain": "Performance",
-  "status": "IN_PROGRESS",
+  "status": "ON_HOLD",
   "priority": "P0",
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0036.md",
-  "specSha256": "519a2b44e4179914b82d5eb106129d80e6299a9a0f07160e9ec09426cce08331",
+  "specSha256": "65da7b44703157370436a434786f79273d8f401cce9ae1ba5f7805d1dec37df5",
   "dependsOn": [
     "KBN-0035"
   ],
-  "revision": 11,
-  "updatedAt": "2026-12-02T00:00:00+00:00",
+  "revision": 12,
+  "updatedAt": "2026-12-02T04:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0036-T01",

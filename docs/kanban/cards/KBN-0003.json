@@ -3,7 +3,7 @@
   "id": "KBN-0003",
   "title": "Базовые замеры на Android",
   "domain": "Performance",
-  "status": "PROPOSED",
+  "status": "ON_HOLD",
   "priority": "P0",
   "owner": "Owner",
   "specPath": "docs/kanban/specs/KBN-0003.md",
@@ -44,7 +44,8 @@
       "evidence": ""
     }
   ],
-  "revision": 2,
-  "updatedAt": "2026-11-22T18:37:09+00:00",
-  "specSha256": "c51742a0be5df19aa8e836d61c830abd4d4096201080b879d4f76777f4e2908a"
+  "revision": 3,
+  "updatedAt": "2026-12-02T04:00:00+00:00",
+  "specSha256": "1c29c9bdffdbf65139ea92e6bf1d8f6332e975480480cb22cd6ff4c17b486847",
+  "favorite": false
 }

@@ -3,19 +3,19 @@
   "id": "KBN-0038",
   "title": "Server Performance · combat, AI, navigation",
   "domain": "Performance",
-  "status": "IN_PROGRESS",
+  "status": "ON_HOLD",
   "priority": "P0",
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0038.md",
-  "specSha256": "c6a7f821a689a60e2646f53a18431450601c4780a5ff7e1440185355d1bce811",
+  "specSha256": "58f778fcd3688240884b55d74a2788ade2786e735493e8beebbcbc59735f2f9e",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036",
     "KBN-0037"
   ],
-  "revision": 8,
-  "updatedAt": "2026-12-02T00:00:00+00:00",
+  "revision": 9,
+  "updatedAt": "2026-12-02T04:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0038-T01",

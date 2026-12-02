@@ -1,6 +1,20 @@
 -- Studio owns the draft and map gesture. The host owns saved records and projection.
 local Authoring = {}
 
+local function speciesCaption(species)
+    local name = species.nameEn ~= "" and species.nameEn or species.key
+    local levels, seen = {}, {}
+    for _, row in ipairs(species.levels) do
+        if not seen[row.level] then
+            seen[row.level] = true
+            table.insert(levels, row.level)
+        end
+    end
+    table.sort(levels)
+    if #levels == 0 then return name end
+    return name .. " Lvl " .. table.concat(levels, "/")
+end
+
 function Authoring.new(services)
     local plugin, runService, http = services.plugin, services.RunService, services.HttpService
     local markers = services.markers
@@ -219,7 +233,7 @@ function Authoring.new(services)
         if not catalog then return end
         label("MONSTERS · choose species", 28)
         for _, species in ipairs(catalog.species) do
-            button((if species.nameEn ~= "" then species.nameEn else species.key) .. " · " .. #species.levels .. " levels", function() levels(species) end)
+            button(speciesCaption(species), function() levels(species) end)
         end
         label("SAVED ZONES · current Place", 28)
         for _, record in ipairs(catalog.records) do
@@ -233,7 +247,7 @@ function Authoring.new(services)
                     -- Legacy records retain their model/binding until explicitly re-authored.
                     clear(); label("Legacy zone · choose Database identity to edit", 40)
                     for _, species in ipairs(catalog.species) do
-                        button(if species.nameEn ~= "" then species.nameEn else species.key, function() levels(species, record) end)
+                        button(speciesCaption(species), function() levels(species, record) end)
                     end
                     button("Cancel", renderList)
                 end)

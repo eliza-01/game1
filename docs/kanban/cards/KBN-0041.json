@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "KBN-0041",
+  "title": "Published Runtime · минимальная мобильная приёмка M730",
+  "domain": "Tooling",
+  "status": "VALIDATING",
+  "priority": "P0",
+  "owner": "Owner + Codex",
+  "favorite": true,
+  "specPath": "docs/kanban/specs/KBN-0041.md",
+  "specSha256": "1f071505397f9472a65dc3e7d0c2eee9f32c9812b65f2b6c756bd51a9105de56",
+  "dependsOn": [],
+  "revision": 1,
+  "updatedAt": "2026-12-02T04:00:00+00:00",
+  "tasks": [
+    {
+      "id": "KBN-0041-T01",
+      "title": "Свежий saved Place → Preflight → Runtime Build → Publish DEV; проверить актуальность скриптов и версию",
+      "done": false
+    },
+    {
+      "id": "KBN-0041-T02",
+      "title": "Один короткий проход на физическом телефоне: вход, маршрут/LOD/эффекты, бой, отход и возврат",
+      "done": false
+    },
+    {
+      "id": "KBN-0041-T03",
+      "title": "Зафиксировать результат владельца; исправить только блокирующий дефект; перейти к KBN-0031",
+      "done": false
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "KBN-0041-A01",
+      "title": "Опубликованный Runtime M730 на телефоне: загрузка, управление, меч/лук, MNPC/спавн/LOD, эффекты и повторный вход без блокирующего дефекта",
+      "status": "NOT_RUN",
+      "evidence": ""
+    }
+  ]
+}

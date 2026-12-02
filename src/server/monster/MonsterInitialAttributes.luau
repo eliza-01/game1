@@ -55,9 +55,8 @@ local function applyMonsterAttributes(model: Model, definition: any, record: any
     model:SetAttribute("Defense", if balance then 0 else math.max(0, finite(stats.Defense, 0)))
     local aggressive = if balance then balance.aggressive == true else behavior.aggressive == true
     local aggroRadius = math.clamp(finite(if balance then balance.aggroRadiusStuds else behavior.aggroRadiusStuds, 16), 0, 10000)
-    -- A concrete spawn overrides its bound Database row. False and zero are valid overrides.
+    -- A zone may override the aggressive flag, never the species detection radius.
     if type(record.aggressive) == "boolean" then aggressive = record.aggressive end
-    if record.aggroRadiusStuds ~= nil then aggroRadius = math.clamp(finite(record.aggroRadiusStuds, aggroRadius), 0, 10000) end
     if record.testOwner then
         model:SetAttribute("Game1GameplayTestOwner", record.testOwner)
         model:SetAttribute("GameplayTestKind", record.testKind)

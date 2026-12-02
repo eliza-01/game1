@@ -30,6 +30,7 @@
       const isBuff=buffs.has(s.effect);cell(tr,num(s.duration,v=>s.duration=v,.5,isBuff?3600:20));cell(tr,num(s.cooldown,v=>s.cooldown=v,1.5,isBuff?7200:120));
       cell(tr,['poison','bleed'].includes(s.effect)?num(s.tick,v=>s.tick=v,.5,20):'—');cell(tr,s.id);body.append(tr);
     }
+    window.game1DatabaseTable.attach(body,'skills-'+kind,['name','effect','power','unit','duration','cooldown','tick','id']);
     const hint=el('small',kind==='buff'?'D = Hub buffer variant. Cooldown applies to combat casts; shop refreshes active buffs.':'Shared effects · no actor ownership.');hint.className='muted';root.append(hint);
   }
   function renderProfiles(){
@@ -49,6 +50,7 @@
         cell(tr,isBuff?select([['attacked','Was attacked'],['hpBelow','HP below'],['expired','Effect expired']],a.trigger,v=>{a.trigger=v;queueMicrotask(()=>{renderSkills();applySearch()})}):'Independent cast');
         cell(tr,isBuff&&a.trigger==='hpBelow'?num(a.hpBelow,v=>a.hpBelow=v,1,99,1):'—');cell(tr,action('−',()=>{if(p.skills.length===1)return;p.skills=p.skills.filter(x=>x!==a);change();renderSkills();applySearch()}));body.append(tr);
       }
+      window.game1DatabaseTable.attach(body,'skill-assignments-'+p.id,['skill','downgrade','trigger','hpBelow','actions']);
       const actions=el('div');actions.className='actions';for(const isBuff of [false,true]){const b=action(isBuff?'+ Buff':'+ Debuff',()=>{const s=data.skills.find(x=>buffs.has(x.effect)===isBuff&&!p.skills.some(a=>data.skills.find(y=>y.id===a.skillId)?.effect===x.effect));if(!s||p.skills.length>=8)return;p.skills.push({skillId:s.id,downgrade:true,trigger:isBuff?'hpBelow':'cast',hpBelow:50});change();renderSkills();applySearch()});b.disabled=p.skills.length>=8||!data.skills.some(x=>buffs.has(x.effect)===isBuff&&!p.skills.some(a=>data.skills.find(y=>y.id===a.skillId)?.effect===x.effect));actions.append(b)}panel.append(actions);profileRoot.append(panel);
     }
   }

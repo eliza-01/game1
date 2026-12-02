@@ -58,7 +58,13 @@ class MonsterSpawnStore:
         # Idempotent upgrade: leash is per spawn for both NPCs and monsters.
         # Preserve the authored markers and keep a recoverable pre-upgrade file.
         changed = False
+        removed_aggro = False
         for record in manifest["records"].values():
+            # M732: species owns aggro radius; retire old per-zone overrides.
+            if self.kind == "monster" and "aggroRadiusStuds" in record:
+                del record["aggroRadiusStuds"]
+                removed_aggro = True
+                changed = True
             if "homeRadiusStuds" not in record:
                 default = 16.0 if self.kind == "npc" else 150.0
                 if self.monsters is not None:
@@ -66,7 +72,7 @@ class MonsterSpawnStore:
                 record["homeRadiusStuds"] = default
                 changed = True
         if changed:
-            backup = self.manifest_path.with_suffix(".m396.backup.json")
+            backup = self.manifest_path.with_suffix(".m732.backup.json" if removed_aggro else ".m396.backup.json")
             if not backup.exists():
                 backup.write_bytes(self.manifest_path.read_bytes())
             self._commit(manifest)
@@ -109,15 +115,12 @@ class MonsterSpawnStore:
                 result["deathChase"] = record["deathChase"]
             if "aggressive" in record:
                 result["aggressive"] = record["aggressive"]
-            if "aggroRadiusStuds" in record:
-                result["aggroRadiusStuds"] = float(record["aggroRadiusStuds"])
         return result
 
     def _fingerprint(self, record: dict) -> str:
         marker = self._core(record, npc=self.kind == "npc")
         marker.pop("homeRadiusStuds", None)
         marker.pop("aggressive", None)
-        marker.pop("aggroRadiusStuds", None)
         source = json.dumps(marker, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(source.encode("utf-8")).hexdigest()
 
@@ -137,9 +140,7 @@ class MonsterSpawnStore:
         aggressive = payload.get('aggressive', defaults['aggressive'])
         if type(aggressive) is not bool:
             raise ValueError('Aggressive must be a boolean')
-        radius = game_balance.number(payload.get('aggroRadiusStuds', defaults['aggroRadiusStuds']),
-                                     0, 10000, 'Aggro Radius', False)
-        return {'aggressive': aggressive, 'aggroRadiusStuds': radius}
+        return {'aggressive': aggressive}
 
     def readiness(self, slug: str) -> dict:
         monster = self._monster(slug)
@@ -239,9 +240,6 @@ class MonsterSpawnStore:
                     if type(value) is not bool:
                         raise ValueError(f"{key} must be a boolean")
                     result[key] = value
-                result["aggroRadiusStuds"] = game_balance.number(
-                    payload.get("aggroRadiusStuds", balance_row["aggroRadiusStuds"]),
-                    0, 10000, "Aggro Radius", False)
             else:
                 result.update(self._spawn_behavior(monster, payload))
                 if "deathChase" in payload:
@@ -252,6 +250,7 @@ class MonsterSpawnStore:
 
     def _record_view(self, record: dict, data=None, resolver=None) -> dict:
         value = json.loads(json.dumps(record))
+        value.pop("aggroRadiusStuds", None)
         if self.kind == "npc":
             value.pop("spawnRadius", None)
             value.pop("maxAlive", None)
@@ -274,8 +273,7 @@ class MonsterSpawnStore:
             return value
         monster = self._monster(record.get("monsterSlug"))
         if self.kind == "monster":
-            for key, default in self._behavior_defaults(monster, data).items():
-                value.setdefault(key, default)
+            value.setdefault("aggressive", self._behavior_defaults(monster, data)["aggressive"])
         value["monster"] = {
             "slug": str(monster["slug"]),
             "name": str(monster.get("name_en") or monster["slug"]),
@@ -401,7 +399,7 @@ class MonsterSpawnStore:
         updates = payload.get("updates")
         if not isinstance(updates, list) or not updates:
             raise ValueError("No zone changes")
-        editable = {"balanceId", "spawnRadius", "maxAlive", "aggressive", "aggroRadiusStuds",
+        editable = {"balanceId", "spawnRadius", "maxAlive", "aggressive",
                     "deathChase", "homeRadiusStuds", "respawnSeconds", "enabled"}
         with self._lock:
             manifest = self._load()
@@ -433,6 +431,7 @@ class MonsterSpawnStore:
                 merged = {**existing, **changes}
                 validated = self._validate(merged)
                 record = {**existing, **validated}
+                record.pop("aggroRadiusStuds", None)
                 records[spawn_id] = record
                 views.append(self._record_view(record))
             self._commit({**manifest, "records": records})
@@ -514,6 +513,7 @@ class MonsterSpawnStore:
             draft["spawnRadius"] = float(payload.get("spawnRadius", existing.get("spawnRadius", 0)))
             draft["maxAlive"] = int(payload.get("maxAlive", existing.get("maxAlive", 1)))
             draft.update(behavior)
+            draft.pop("aggroRadiusStuds", None)
         return {"ok": True, "draft": draft, "studio": result, "readiness": ready}
 
     def register(self, payload: dict) -> dict:
@@ -643,6 +643,9 @@ class MonsterSpawnStore:
         )
 
     def _commit(self, manifest: dict):
+        if self.kind == "monster":
+            for record in manifest["records"].values():
+                record.pop("aggroRadiusStuds", None)
         previous = self.manifest_path.read_text(encoding="utf-8")
         game_balance.atomic(self.manifest_path, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         try:

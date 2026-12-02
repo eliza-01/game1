@@ -50,7 +50,7 @@ class StudioSpawnTests(unittest.TestCase):
         before = self.source.read_bytes()
         saved = self.store.studio_apply(self.payload)['record']
         self.assertEqual(saved['level'], self.toad['level'])
-        self.assertEqual(saved['aggroRadiusStuds'], self.toad['aggroRadiusStuds'])
+        self.assertNotIn('aggroRadiusStuds', saved)
         self.assertEqual((saved['spawnRadius'], saved['maxAlive'], saved['respawnSeconds']), (15, 3, 10))
         self.assertFalse(saved['readiness']['ready'])
         with self.assertRaises(ValueError): self.store.studio_apply({**self.payload, 'spawnId': self.payload['spawnId'].upper()})
@@ -58,7 +58,7 @@ class StudioSpawnTests(unittest.TestCase):
                   'aggroRadiusStuds': 0, 'deathChase': True, 'maxAlive': 4}
         with self.assertRaises(ValueError): self.store.studio_apply({**update, 'placeId': 43})
         saved = self.store.studio_apply(update)['record']
-        self.assertFalse(saved['aggressive']); self.assertEqual(saved['aggroRadiusStuds'], 0)
+        self.assertFalse(saved['aggressive']); self.assertNotIn('aggroRadiusStuds', saved)
         self.assertTrue(saved['deathChase']); self.assertEqual(saved['maxAlive'], 4)
         registry = self.store.registry_path.read_text()
         self.assertIn('"balanceId":"' + self.toad['id'] + '"', registry)

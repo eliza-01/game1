@@ -1,4 +1,4 @@
-"""M549: Database owns species defaults, spawn owns overrides, GP uses Database."""
+"""M549: Database owns species defaults, spawn owns aggressive flag only (M732), GP uses Database."""
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -54,37 +54,38 @@ class MonsterAggro(unittest.TestCase):
         self.assertEqual((rows['gremlin']['aggressive'],rows['gremlin']['aggroRadiusStuds']),(True,22.5))
         self.assertEqual((rows['unbound']['aggressive'],rows['unbound']['aggroRadiusStuds']),(False,17.5))
         draft=self.store.place({'monsterSlug':'gremlin'})['draft']
-        self.assertTrue(draft['aggressive']);self.assertEqual(draft['aggroRadiusStuds'],22.5)
+        self.assertTrue(draft['aggressive']);self.assertNotIn('aggroRadiusStuds',draft)
         draft.update(aggressive=False,aggroRadiusStuds=0)
         record=self.store.register(draft)['record']
-        self.assertFalse(record['aggressive']);self.assertEqual(record['aggroRadiusStuds'],0)
+        self.assertFalse(record['aggressive']);self.assertNotIn('aggroRadiusStuds',record)
         persisted=self.store._load()['records'][record['spawnId']]
-        self.assertEqual(self.store._core(persisted)['aggroRadiusStuds'],0)
+        self.assertNotIn('aggroRadiusStuds',persisted);self.assertNotIn('aggroRadiusStuds',self.store._core(persisted))
         self.assertIs(self.store._core(persisted)['aggressive'],False)
         registry=(self.root/'src/server/monster/MonsterSpawnRegistry.luau').read_text()
-        self.assertIn('"aggressive":false',registry);self.assertIn('"aggroRadiusStuds":0.0',registry)
+        self.assertIn('"aggressive":false',registry);self.assertNotIn('aggroRadiusStuds',registry)
         self.assertEqual(self.store._fingerprint(persisted),self.store._fingerprint({**persisted,'aggroRadiusStuds':99,'aggressive':True}))
         for row in self.data['monsters']:
             if row['nameEn']=='Toad': row['aggroRadiusStuds']=50
         self.project(self.data)
-        self.assertEqual(self.store.snapshot()['records'][0]['aggroRadiusStuds'],0)
-        self.assertEqual(self.store.place({'monsterSlug':'gremlin'})['draft']['aggroRadiusStuds'],50)
-        for bad in ({'aggressive':'false'},{'aggroRadiusStuds':-1},{'aggroRadiusStuds':None}):
+        self.assertNotIn('aggroRadiusStuds',self.store.snapshot()['records'][0])
+        self.assertNotIn('aggroRadiusStuds',self.store.place({'monsterSlug':'gremlin'})['draft'])
+        self.assertEqual(b.load(self.root)['monsters'][0]['aggroRadiusStuds'],50)
+        for bad in ({'aggressive':'false'},):
             with self.assertRaises(ValueError):self.store.place({'monsterSlug':'gremlin',**bad})
     def test_legacy_unoverridden_spawn_and_npc(self):
         row=self.store.place({'monsterSlug':'gremlin'})['draft']
-        row.pop('aggressive');row.pop('aggroRadiusStuds')
+        row.pop('aggressive');row['aggroRadiusStuds']=99
         manifest=self.store._load();manifest['records'][row['spawnId']]=row;self.store._commit(manifest)
         self.assertNotIn('aggroRadiusStuds',self.store._core(row))
-        self.assertEqual(self.store.snapshot()['records'][0]['aggroRadiusStuds'],22.5)
+        self.assertNotIn('aggroRadiusStuds',self.store.snapshot()['records'][0])
         self.assertNotIn('aggroRadiusStuds',self.store._core({**row,'aggroRadiusStuds':0},npc=True))
     def test_runtime_and_hud_contract(self):
         runtime=read('src/server/monster/MonsterInitialAttributes.luau')
-        for token in ('balance.aggressive','balance.aggroRadiusStuds','type(record.aggressive) == "boolean"','record.aggroRadiusStuds ~= nil','record.testKind ~= "zone"','record.testZone == 8'):
+        for token in ('balance.aggressive','balance.aggroRadiusStuds','type(record.aggressive) == "boolean"','record.testKind ~= "zone"','record.testZone == 8'):
             self.assertIn(token,runtime)
         self.assertNotIn('HuntingPlan.Aggro',read('src/server/dev/GameplayTestLayout.luau'))
         self.assertNotIn('testAggroRadius',read('src/server/dev/GameplayTestArena.luau'))
         self.assertEqual(sum(s['duration']==600 and s['id'].endswith('_d') for s in b.load()['skills']),4)
         self.assertIn('string.format("%d:%02d"',read('src/client/combat/BuffHud.luau'))
         self.assertIn("input.type='checkbox';input.checked=row[key]",read('system/control-center/static/game-balance.js'))
-        self.assertIn('numberField("Aggro radius · studs", "aggroRadiusStuds"',read('system/studio-plugin/modules/StudioMonsterSpawnAuthoring.luau'))
+        self.assertNotIn('numberField("Aggro radius · studs", "aggroRadiusStuds"',read('system/studio-plugin/modules/StudioMonsterSpawnAuthoring.luau'))

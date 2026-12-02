@@ -1,5 +1,7 @@
 # game1 — действующая карта архитектуры
 
+**M732 · Monster Spawns — live placement / species-owned aggro (offline verified; Studio/DEV NOT_RUN).** Placement has independent gesture ownership: live draft edits, cancel via Esc or button, commit position on viewport click and save only on Apply. Turquoise spawn ring and amber Home Leash ring (absent in Death Chase), editor-only adornments. Zone aggro radius removed from Studio, Database, manifest and generated registry; startup migration backs up existing manifest, preserves all other values; runtime reads current monster balance/model behavior and acquires targets from monster root. Aggressive and pursuit zone settings unchanged. KBN-0041 and deferred optimization statuses unchanged.
+
 ## Действующий приоритет · 02.12.2026 · после M730
 
 **Решение владельца: этап активной оптимизации закрыт.** Кодовая база M730; M730a — только документация и Kanban. Единственная оставшаяся обязательная работа перед развитием мира — минимальная функциональная приёмка свежего опубликованного DEV Runtime на физическом телефоне ([KBN-0041](../kanban/specs/KBN-0041.md)). После неё — разработка мира и контента по [KBN-0031](../kanban/specs/KBN-0031.md). Не начинать новый performance-спринт, расширенную матрицу, A/B или нагрузочные замеры; исправлять только конкретные блокирующие дефекты. Закрытие этапа не означает DONE всех карточек или доказанный прирост FPS.

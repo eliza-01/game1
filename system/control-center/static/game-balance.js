@@ -14,6 +14,8 @@
   function select(values,current,onChange){const el=node('select');for(const [value,text] of values){const option=node('option',text);option.value=value;el.append(option)}el.value=current;el.onchange=()=>onChange(el.value);return el}
   function number(value,apply){const el=node('input');el.type='number';el.step='any';el.value=value;el.oninput=()=>{apply(el.value===''?null:Number(el.value));change()};return el}
   function table(headers){const t=node('table'),head=node('thead'),tr=node('tr'),body=node('tbody');for(const h of headers)tr.append(node('th',h));head.append(tr);t.append(head,body);$('balance-content').append(t);return body}
+  const tableView=(body,scope,keys)=>window.game1DatabaseTable.attach(body,scope,keys);
+  const editing=()=>{const content=$('balance-content');return content.contains(document.activeElement)||!!content.querySelector('[data-column-dragging]')};
   function cell(tr,content){const td=node('td');if(typeof content==='string')td.textContent=content;else td.append(content);tr.append(td)}
   function bindingTable(kind,models,bindings,rows){
     const body=table([kind,'Balance ID']);
@@ -24,6 +26,7 @@
       if(bindings[model.slug]&&!options.some(v=>v[0]===bindings[model.slug]))options.push([bindings[model.slug],`${label(bindings[model.slug])} · incompatible / retired`]);
       cell(tr,select(options,bindings[model.slug]||'',value=>{if(value)bindings[model.slug]=value;else delete bindings[model.slug];change()}));body.append(tr);
     }
+    tableView(body,'bindings',['model','balanceId']);
   }
   function applySearch(){const q=$('balance-search').value.trim().toLocaleLowerCase();for(const tr of $('balance-content').querySelectorAll('tbody tr')){const values=[...Array.from(tr.cells,td=>{const el=td.querySelector('input,select');return el?(el.tagName==='SELECT'?(el.selectedOptions[0]?.textContent||'')+' '+el.value:el.value):td.textContent}),tr.dataset.identity||''];tr.hidden=!!q&&!values.join(' ').toLocaleLowerCase().includes(q)}}
   $('balance-search').oninput=applySearch;
@@ -43,7 +46,7 @@
     if(!spawnData)return;
     const content=$('balance-content');content.replaceChildren();
     const note=node('p','Edit, show or delete saved zones here. Show / Delete require the matching Studio Place in Edit mode. Create / move in Studio → Monster Spawns.');note.className='spawn-note';content.append(note);
-    const body=table(['Monster · LVL','Place / map','Position · studs','Radius','Count','Aggressive','Aggro · studs','Pursuit mode','Home leash','Respawn · s','Enabled','Status','']);
+    const body=table(['Monster · LVL','Place','Position · studs','Radius','Count','Aggressive','Pursuit mode','Home leash','Respawn · s','Enabled','Status','']);
     body.parentElement.className='spawn-zone-table';
     const choices=spawnData.species.flatMap(g=>g.levels.map(l=>[l.id,`${g.nameEn||g.key} · Lv.${l.level} · ${l.type}`]));
     for(const r of spawnData.records){
@@ -53,12 +56,12 @@
       const set=(key,value)=>{draft[key]=value;spawnChange(r,key,value,tr)};
       const opts=r.balanceId?choices:[['',`${r.monsterName||r.monster?.name} · Lv.${r.level??'?'} · legacy`],...choices];
       cell(tr,select(opts,draft.balanceId||'',v=>set('balanceId',v||r.balanceId)));
-      cell(tr,`${r.placeId} / ${r.mapKey}`);
+      cell(tr,String(r.placeId));
       const p=r.position||{};const pos=node('span',[p.x,p.y,p.z].map(v=>Number.isFinite(v)?Number(v.toFixed(2)):'—').join(', '));pos.title=`${p.x}, ${p.y}, ${p.z}`;cell(tr,pos);
       const numeric=(key,min,max,step,label)=>{const el=node('input');el.type='number';el.min=min;el.max=max;el.step=step;el.value=draft[key]??'';el.setAttribute('aria-label',label);el.oninput=()=>set(key,el.value===''?null:Number(el.value));return el};
       const check=(key,label)=>{const el=node('input');el.type='checkbox';el.checked=!!draft[key];el.setAttribute('aria-label',label);el.onchange=()=>set(key,el.checked);return el};
       cell(tr,numeric('spawnRadius',0,10000,'any','Spawn radius'));cell(tr,numeric('maxAlive',1,1000,1,'Monster count'));
-      cell(tr,check('aggressive','Aggressive'));cell(tr,numeric('aggroRadiusStuds',0,10000,'any','Aggro radius'));
+      cell(tr,check('aggressive','Aggressive'));
       const leash=numeric('homeRadiusStuds',1,10000,'any','Home leash');const dash=node('span','—');
       const mode=select([['home','Home Leash'],['death','Death Chase']],draft.deathChase?'death':'home',v=>{set('deathChase',v==='death');leash.hidden=draft.deathChase;dash.hidden=!draft.deathChase;leash.disabled=draft.deathChase});
       leash.hidden=draft.deathChase;leash.disabled=draft.deathChase;dash.hidden=!draft.deathChase;cell(tr,mode);const holder=node('span');holder.append(leash,dash);cell(tr,holder);
@@ -68,6 +71,7 @@
       const show=node('button','Show');show.type='button';show.title='Select zone and focus camera in Studio';show.disabled=busy;show.onclick=()=>showSpawnZone(r);
       const del=node('button','Delete');del.type='button';del.className='spawn-delete danger';del.title='Delete zone in Database and Studio';del.disabled=busy||spawnChanges.has(r.spawnId);del.onclick=()=>deleteSpawnZone(r);actions.append(show,del);cell(tr,actions);body.append(tr);
     }
+    tableView(body,'spawnZones',['balanceId','placeId','position','spawnRadius','maxAlive','aggressive','pursuit','homeRadiusStuds','respawnSeconds','enabled','status','actions']);
     if(!spawnData.records.length)content.append(node('p','No saved zones.'));
     applySearch();
   }
@@ -101,17 +105,20 @@
     try{
       const data=await request('/api/monster-spawns/catalog');
       if(token!==spawnLoadToken||tab!=='spawnZones'||busy||spawnChanges.size)return;
-      if($('balance-content').contains(document.activeElement))return;
+      if(editing())return;
       const same=JSON.stringify(data)===JSON.stringify(spawnData);spawnData=data;
-      if((!same||!$('balance-content').querySelector('.spawn-zone-table'))&&!$('balance-content').contains(document.activeElement))drawSpawnZones();
+      if((!same||!$('balance-content').querySelector('.spawn-zone-table'))&&!editing())drawSpawnZones();
     }catch(e){if(token===spawnLoadToken&&tab==='spawnZones')status(e.message)}
   }
-  let rescueLoadToken=0;
+  let rescueLoadToken=0, rescueFingerprint=null;
   async function renderRescueRoutes(){
     const token=++rescueLoadToken;
     try{
       const data=await request('/api/rescue-routes');
-      if(token!==rescueLoadToken||tab!=='rescueRoutes')return;
+      if(token!==rescueLoadToken||tab!=='rescueRoutes'||editing())return;
+      const fingerprint=JSON.stringify(data);
+      if(fingerprint===rescueFingerprint&&$('balance-content').querySelector('table'))return;
+      rescueFingerprint=fingerprint;
       $('balance-content').replaceChildren();
       $('balance-content').append(node('p','Studio → game1 → Rescue Routes. Read-only mirror of last synchronized Place.'));
       const body=table(['Place','Map ID','Catalog','Name','Route ID','Points','Length · studs']);
@@ -120,12 +127,13 @@
         for(const value of [map.placeId,map.mapId||id,route.catalog||'Unsorted',route.name||route.id,route.id,route.points.length,route.lengthStuds])cell(tr,String(value));
         body.append(tr);
       }
+      tableView(body,'rescueRoutes',['placeId','mapId','catalog','name','routeId','points','length']);
       if(!body.rows.length)$('balance-content').append(node('p','No synchronized routes.'));
       applySearch();
     }catch(e){if(token===rescueLoadToken&&tab==='rescueRoutes')$('balance-content').replaceChildren(node('p',e.message))}
   }
   // Poll only clean, unfocused zones; never replace an active editor.
-  setInterval(()=>{if($('database-view').hidden||$('balance-panel').hidden)return;if(tab==='spawnZones'&&!busy&&!spawnChanges.size&&!$('balance-content').contains(document.activeElement))renderSpawnZones();if(tab==='rescueRoutes')renderRescueRoutes()},3000);
+  setInterval(()=>{if($('database-view').hidden||$('balance-panel').hidden)return;if(tab==='spawnZones'&&!busy&&!spawnChanges.size&&!editing())renderSpawnZones();if(tab==='rescueRoutes'&&!editing())renderRescueRoutes()},3000);
   function render(){
     $('balance-tabs').replaceChildren();$('balance-content').replaceChildren();$('balance-content').dataset.tab=tab;$('balance-save').disabled=busy||!snapshot||!hasChanges();
     for(const [key,title] of Object.entries(groups)){const b=node('button',title);b.type='button';b.className=key===tab?'primary':'';b.onclick=()=>{tab=key;$('balance-search').value='';render()};$('balance-tabs').append(b)}
@@ -144,12 +152,12 @@
       return;
     }
     if(tab==='monsters')$('balance-content').append(window.game1MonsterModelEditor.renderStub(snapshot,()=>{change();render()}));
-    const columns=tab==='monsters'?window.game1MonsterTable.columns(fields[tab]):fields[tab], headers=columns.map(k=>tab==='monsters'&&k==='damage'?'Damage':names[k]);if(tab==='levels')headers.push('Total XP');if(tab==='weapons')headers.push('Grade · required LVL','ATK +0 / max','Craft recipe · fee');
+    const columns=fields[tab], headers=columns.map(k=>tab==='monsters'&&k==='damage'?'Damage':names[k]);if(tab==='levels')headers.push('Total XP');if(tab==='weapons')headers.push('Grade · required LVL','ATK +0 / max','Craft recipe · fee');
     const body=table(headers);let total=0;
-    if(tab==='monsters')window.game1MonsterTable.decorate(body.parentElement.tHead.rows[0],columns,render);
-    const rows=tab==='monsters'?window.game1MonsterTable.rows(d.monsters,(row,key)=>key==='model'?window.game1MonsterModelEditor.label(snapshot,row):row[key]):tab==='weapons'?[...d[tab]].sort((a,b)=>a.level-b.level||a.id.localeCompare(b.id)):d[tab];
+    const xpCells=new Map();
+    const rows=tab==='weapons'?[...d[tab]].sort((a,b)=>a.level-b.level||a.id.localeCompare(b.id)):d[tab];
     for(const row of rows){const tr=node('tr');tr.dataset.identity=row.id||'';let derived,gradeCell;
-      function updateDerived(){if(gradeCell){const g=window.game1EquipmentGrade(row.level);gradeCell.textContent=`${g.name} · ${g.required}`}if(tab==='weapons'&&derived)derived.textContent=`${d.rules.baseDamage+d.levels[row.level-1].attackBonus+row.damage} / ${d.rules.baseDamage+d.levels[row.level-1].attackBonus+Math.round(row.damage*(1+d.rules.maxUpgrade*d.rules.upgradePercent/100))}`}
+      function updateDerived(){if(gradeCell){const g=window.game1EquipmentGrade(row.level);gradeCell.textContent=`${g.name} · ${g.required}`;gradeCell.parentElement.dataset.sortValue=String(row.level)}if(tab==='weapons'&&derived){derived.parentElement.dataset.sortValue=String(d.rules.baseDamage+d.levels[row.level-1].attackBonus+row.damage);derived.textContent=`${d.rules.baseDamage+d.levels[row.level-1].attackBonus+row.damage} / ${d.rules.baseDamage+d.levels[row.level-1].attackBonus+Math.round(row.damage*(1+d.rules.maxUpgrade*d.rules.upgradePercent/100))}`}}
       for(const key of columns){
         if(key==='model')cell(tr,window.game1MonsterModelEditor.renderModel(snapshot,row,()=>{change();render()}));
         else if(key==='id'||key==='type'||(tab==='levels'&&key==='level'))cell(tr,key==='id'?label(row[key]):String(row[key]));
@@ -158,12 +166,16 @@
         else if(key==='price'&&row.recipe){const source=d.weapons.find(w=>w.id===row.recipe.swordId);const cost=node('span',String(2*source.price+row.recipe.fee));cost.dataset.recipeCost=row.id;cell(tr,cost)}
         else if(key==='rarity')cell(tr,select(['common','uncommon','rare','mythical','legendary','immortal'].map(v=>[v,v]),row[key],v=>{row[key]=v;change()}));
         else if(key==='aggroRadiusStuds'){const input=number(row[key],v=>speciesEdit(row,key,v,body));input.dataset.row=row.id;input.dataset.field=key;cell(tr,input)}
-        else cell(tr,number(row[key],v=>{row[key]=v;updateDerived();if(tab==='levels'&&key==='xpNext'){let sum=0;for(const [i,r] of d.levels.entries()){body.rows[i].lastElementChild.textContent=String(sum);sum+=r.xpNext||0}}}));
+        else cell(tr,number(row[key],v=>{row[key]=v;updateDerived();if(tab==='levels'&&key==='xpNext'){let sum=0;for(const r of d.levels){xpCells.get(r).textContent=String(sum);sum+=r.xpNext||0}}}));
       }
-      if(tab==='levels'){cell(tr,String(total));total+=row.xpNext||0}
+      if(tab==='levels'){cell(tr,String(total));xpCells.set(row,tr.lastElementChild);total+=row.xpNext||0}
       if(tab==='weapons'){gradeCell=node('span');cell(tr,gradeCell);derived=node('span');cell(tr,derived);updateDerived();const recipe=node('span');if(row.recipe){recipe.textContent=`2 × ${label(row.recipe.swordId)} + `;recipe.append(number(row.recipe.fee,v=>{row.recipe.fee=v}));}cell(tr,recipe)}
       body.append(tr);
     }
+    const keys=[...columns];
+    if(tab==='levels')keys.push('totalXp');
+    if(tab==='weapons')keys.push('grade','derivedAttack','recipe');
+    tableView(body,tab,keys);
   }
   async function load(force=false){if(busy)return;if(hasChanges()&&!force){render();return}if(hasChanges()&&!confirm('Discard unsaved Database changes?'))return;busy=true;status('Loading…');try{snapshot=await request('/api/balance');dirty=false;spawnChanges.clear();spawnData=null;status('Ready')}catch(e){status(e.message)}finally{busy=false;render()}}
   async function save(){

@@ -1,6 +1,39 @@
 -- Studio owns the draft and map gesture. The host owns saved records and projection.
 local Authoring = {}
 
+-- List-only keys: never reorder or mutate the Database catalog itself.
+local function speciesName(species)
+    return species.nameEn ~= "" and species.nameEn or species.key
+end
+
+local function minimumLevel(species)
+    local minimum
+    for _, row in ipairs(species.levels) do
+        if not minimum or row.level < minimum then minimum = row.level end
+    end
+    return minimum
+end
+
+local function matchesName(name, query)
+    return string.find(string.lower(name), query, 1, true) ~= nil
+end
+
+local function sortEntries(entries, key, descending)
+    table.sort(entries, function(a, b)
+        if key == "level" and a.level ~= b.level then
+            if a.level == nil then return false end
+            if b.level == nil then return true end
+            if descending then return a.level > b.level end
+            return a.level < b.level
+        end
+        if a.name ~= b.name then
+            if key == "name" and descending then return a.name > b.name end
+            return a.name < b.name
+        end
+        return a.id < b.id
+    end)
+end
+
 local function speciesCaption(species)
     local name = species.nameEn ~= "" and species.nameEn or species.key
     local levels, seen = {}, {}
@@ -50,7 +83,18 @@ function Authoring.new(services)
     content.AutomaticSize = Enum.AutomaticSize.Y; content.LayoutOrder = 1; content.Parent = canvas
     local catalog, draft, group, selected = nil, nil, nil, nil
     local busy = false
+    local searchText, sortKey, descending = "", "name", false
+    local placement = nil
+    local function redrawPreview()
+        if not draft then return end
+        if placement then placement.Update(draft)
+        elseif draft.position then markers.UpdatePreview(draft) end
+    end
     local renderList, renderForm
+    local function escape(input)
+        if placement and input.KeyCode == Enum.KeyCode.Escape then placement.Cancel() end
+    end
+    canvas.InputBegan:Connect(escape)
     local function setStatus(text) status.Text = tostring(text) end
     local function guard()
         assert(not runService:IsRunning(), "Stop Play before editing monster spawn zones")
@@ -85,6 +129,7 @@ function Authoring.new(services)
         item.BackgroundColor3 = Color3.fromRGB(43, 52, 63); item.BorderSizePixel = 0
         item.Text = text; item.TextColor3 = Color3.fromRGB(231, 238, 243); item.TextSize = 15
         item.Font = Enum.Font.SourceSans; item.Parent = parent
+        if item:IsA("GuiButton") or item:IsA("TextBox") then item.InputBegan:Connect(escape) end
         return item
     end
     local function label(text, height)
@@ -100,7 +145,72 @@ function Authoring.new(services)
         end)
         return item
     end
+    -- Reuse the list rows: typing only toggles visibility; sorting only changes LayoutOrder.
+    -- The search field is never rebuilt while it has keyboard focus.
+    local function pickerControls()
+        local search = line(content, "TextBox", searchText, 32)
+        search.PlaceholderText = "Search monster name…"
+        search.ClearTextOnFocus = false
+        local row = Instance.new("Frame")
+        order += 1; row.LayoutOrder = order; row.Size = UDim2.new(1,0,0,30)
+        row.BackgroundTransparency = 1; row.Parent = content
+        local nameButton = line(row, "TextButton", "", 30)
+        nameButton.Size = UDim2.new(0.5,-3,1,0)
+        local levelButton = line(row, "TextButton", "", 30)
+        levelButton.Size = UDim2.new(0.5,-3,1,0); levelButton.Position = UDim2.new(0.5,3,0,0)
+        local sections = {}
+        local function applySort()
+            local arrow = descending and " ↓" or " ↑"
+            nameButton.Text = "Name" .. (sortKey == "name" and arrow or "")
+            levelButton.Text = "Level (min)" .. (sortKey == "level" and arrow or "")
+            for _, section in ipairs(sections) do
+                sortEntries(section.entries, sortKey, descending)
+                for i, entry in ipairs(section.entries) do
+                    entry.button.LayoutOrder = section.start + i
+                end
+            end
+        end
+        local function applySearch()
+            local query = string.lower(searchText):match("^%s*(.-)%s*$")
+            for _, section in ipairs(sections) do
+                local visible = 0
+                for _, entry in ipairs(section.entries) do
+                    local show = matchesName(entry.name, query)
+                    entry.button.Visible = show
+                    if show then visible += 1 end
+                end
+                section.empty.Visible = visible == 0
+            end
+        end
+        local function selectSort(key)
+            if busy or runService:IsRunning() then return end
+            descending = sortKey == key and not descending
+            sortKey = key
+            applySort()
+        end
+        nameButton.Activated:Connect(function() selectSort("name") end)
+        levelButton.Activated:Connect(function() selectSort("level") end)
+        search:GetPropertyChangedSignal("Text"):Connect(function()
+            if not search.Parent then return end
+            searchText = search.Text
+            applySearch()
+        end)
+        local function section(title)
+            label(title, 28)
+            local section = {start = order, entries = {}}
+            table.insert(sections, section)
+            return section
+        end
+        local function add(section, item, name, level, id)
+            table.insert(section.entries, {button = item, name = string.lower(name), level = level, id = id})
+        end
+        local function finish(section)
+            section.empty = label("No matching monsters", 24)
+        end
+        return section, add, finish, function() applySort(); applySearch() end
+    end
     local function numberField(title, key, step, lo, hi, integer)
+        local fieldDraft = draft
         label(title)
         local row = Instance.new("Frame")
         order += 1; row.LayoutOrder = order; row.Size = UDim2.new(1,0,0,30); row.BackgroundTransparency = 1; row.Parent = content
@@ -109,7 +219,7 @@ function Authoring.new(services)
         input.Size = UDim2.new(1,-84,0,30); input.Position = UDim2.fromOffset(42,0)
         local plus = line(row,"TextButton","+",30); plus.Size = UDim2.fromOffset(36,30); plus.Position = UDim2.new(1,-36,0,0)
         local function set(v)
-            if not draft or not input.Parent then return end
+            if draft ~= fieldDraft or not input.Parent then return end
             if busy or runService:IsRunning() then input.Text = tostring(draft[key]); return end
             local n = tonumber(v)
             if n and n == n and n ~= math.huge and n ~= -math.huge then
@@ -117,18 +227,32 @@ function Authoring.new(services)
                 draft[key] = n
             end
             input.Text = tostring(draft[key])
-            if draft.position then markers.Draw(draft, true) end
+            redrawPreview()
         end
-        minus.Activated:Connect(function() set(draft[key]-step) end)
-        plus.Activated:Connect(function() set(draft[key]+step) end)
+        minus.Activated:Connect(function() if draft == fieldDraft then set(draft[key]-step) end end)
+        plus.Activated:Connect(function() if draft == fieldDraft then set(draft[key]+step) end end)
+        -- Preview valid typed values immediately; do not rewrite a partial number.
+        input:GetPropertyChangedSignal("Text"):Connect(function()
+            if draft ~= fieldDraft or not input.Parent or busy or runService:IsRunning() then return end
+            local n = tonumber(input.Text)
+            if n and n == n and n >= lo and n <= hi and (not integer or n == math.floor(n)) and draft[key] ~= n then
+                draft[key] = n
+                redrawPreview()
+            end
+        end)
         input.FocusLost:Connect(function() set(input.Text) end)
     end
     local function toggle(title, key)
         local b
         local function caption() return (if draft[key] then "☑  " else "☐  ") .. title end
-        b = button(caption(), function() draft[key] = not draft[key]; b.Text = caption() end)
+        b = button(caption(), function() draft[key] = not draft[key]; b.Text = caption(); redrawPreview() end)
     end
     local function cancelDraft()
+        if placement then
+            local old = placement
+            placement = nil -- suppress the finish callback for a discarded draft
+            old.Cancel()
+        end
         if draft then markers.ClearPreview(draft.spawnId) end
         draft, group, selected = nil, nil, nil
     end
@@ -153,8 +277,8 @@ function Authoring.new(services)
         draft.balanceId = row.id; draft.level = row.level; draft.monsterName = if row.nameEn ~= "" then row.nameEn else row.id
         draft.monsterSlug = ""; draft.aggressive = if existing and type(existing.aggressive) == "boolean" then existing.aggressive else row.aggressive
         draft.deathChase = if existing and type(existing.deathChase) == "boolean" then existing.deathChase else row.deathChase
-        draft.aggroRadiusStuds = if existing and existing.aggroRadiusStuds ~= nil then existing.aggroRadiusStuds else row.aggroRadiusStuds
         draft.expectedUpdatedAtUtc = if existing then existing.updatedAtUtc else nil
+        redrawPreview()
         renderForm()
     end
     local function levels(species, existing)
@@ -169,38 +293,54 @@ function Authoring.new(services)
         clear()
         button("‹ Levels / cancel draft", function() cancelDraft(); renderList() end)
         label(draft.monsterName .. " · Lv." .. selected.level .. " · " .. selected.type)
+        if placement then
+            button("Cancel placement · Esc", function() placement.Cancel() end)
+            label("Click terrain to confirm position. All parameters remain editable.", 38)
+        else
+            button(if draft.position then "Move spawn zone" else "Place spawn zone", function()
+                local current = draft
+                local ok, err = pcall(function()
+                    guard()
+                    placement = markers.Place(current, function(point, reason)
+                        if not placement or draft ~= current then return end
+                        placement = nil
+                        if point then
+                            draft.position, draft.yawDegrees = point.position, point.yawDegrees
+                        end
+                        if not dock.Enabled or runService:IsRunning() then cancelDraft(); return end
+                        redrawPreview()
+                        renderForm()
+                        setStatus(if point then "Position selected · Apply to save to Database" else (reason or "Placement cancelled") .. " · Parameters retained")
+                    end)
+                    renderForm()
+                    setStatus("Click a world surface · Esc or Cancel stops placement")
+                end)
+                if not ok then setStatus(err) end
+            end)
+        end
         label(if selected.ready then (if selected.stub then "Stub · " .. tostring(selected.effectiveModelSlug) else "Published model and clips ready") else "Planning only · runtime waits for published model and clips", 40)
-        local map = line(content, "TextBox", draft.mapKey, 30); map.ClearTextOnFocus = false
-        map.PlaceholderText = "Map key"
-        map.FocusLost:Connect(function() if draft and not busy and not runService:IsRunning() then draft.mapKey = map.Text end end)
+        local spawnLabel = label("Spawn radius · turquoise ring")
+        spawnLabel.TextColor3 = Color3.fromRGB(66, 214, 177)
         numberField("Spawn radius · studs", "spawnRadius", 5, 0, 10000, false)
         numberField("Monsters in zone", "maxAlive", 1, 1, 1000, true)
-        numberField("Aggro radius · studs", "aggroRadiusStuds", 5, 0, 10000, false)
         toggle("Aggressive", "aggressive")
         label("Pursuit mode · choose one")
         button((if draft.deathChase then "●  " else "○  ") .. "Death Chase", function()
-            draft.deathChase = true; renderForm()
+            draft.deathChase = true; redrawPreview(); renderForm()
         end)
         button((if not draft.deathChase then "●  " else "○  ") .. "Home Leash", function()
-            draft.deathChase = false; renderForm()
+            draft.deathChase = false; redrawPreview(); renderForm()
         end)
         if draft.deathChase then
             label("No home radius or damage timeout. Territory boundary if authored.", 40)
         else
+            local leashLabel = label("Home Leash · amber ring")
+            leashLabel.TextColor3 = Color3.fromRGB(255, 180, 65)
             numberField("Home Leash · studs", "homeRadiusStuds", 10, 1, 10000, false)
         end
         numberField("Respawn · sec", "respawnSeconds", 1, 0, 86400, false)
         toggle("Enabled", "enabled")
-        button(if draft.position then "Move spawn zone" else "Place spawn zone", function()
-            run(function()
-                guard(); setStatus("Click a world surface · Esc cancels")
-                local point = markers.Place(table.clone(draft), function() return not dock.Enabled or runService:IsRunning() end)
-                draft.position, draft.yawDegrees = point.position, point.yawDegrees
-                setStatus("Position selected · Apply to save to Database")
-                renderForm()
-            end)
-        end)
-        if draft.position then
+        if draft.position and not placement then
             label(("Position: %.1f / %.1f / %.1f"):format(draft.position.x,draft.position.y,draft.position.z))
             button("Apply · Save to Database", function()
                 run(function()
@@ -214,7 +354,7 @@ function Authoring.new(services)
                 end)
             end)
         end
-        if draft.expectedUpdatedAtUtc then
+        if draft.expectedUpdatedAtUtc and not placement then
             button("Delete saved zone", function()
                 -- Separate confirm action, never delete just by opening a form.
                 clear(); label("Delete this spawn zone?", 32)
@@ -231,14 +371,17 @@ function Authoring.new(services)
         clear()
         button("Refresh Database / restore markers", function() run(function() guard(); cancelDraft(); refresh(true); renderList() end) end)
         if not catalog then return end
-        label("MONSTERS · choose species", 28)
+        local section, add, finish, update = pickerControls()
+        local speciesSection = section("MONSTERS · choose species")
         for _, species in ipairs(catalog.species) do
-            button(speciesCaption(species), function() levels(species) end)
+            add(speciesSection, button(speciesCaption(species), function() levels(species) end),
+                speciesName(species), minimumLevel(species), species.key)
         end
-        label("SAVED ZONES · current Place", 28)
+        finish(speciesSection)
+        local savedSection = section("SAVED ZONES · current Place")
         for _, record in ipairs(catalog.records) do
             if here(record) then
-                button((record.monsterName or "Monster") .. " · " .. tostring(record.level or "?") .. " · " .. (if record.readiness and record.readiness.ready then (if record.stub then "STUB" else "READY") else "PENDING") .. " · " .. record.spawnId:sub(-8), function()
+                local item = button((record.monsterName or "Monster") .. " · " .. tostring(record.level or "?") .. " · " .. (if record.readiness and record.readiness.ready then (if record.stub then "STUB" else "READY") else "PENDING") .. " · " .. record.spawnId:sub(-8), function()
                     for _, species in ipairs(catalog.species) do
                         for _, row in ipairs(species.levels) do
                             if row.id == record.balanceId then choose(row, record); return end
@@ -246,13 +389,19 @@ function Authoring.new(services)
                     end
                     -- Legacy records retain their model/binding until explicitly re-authored.
                     clear(); label("Legacy zone · choose Database identity to edit", 40)
-                    for _, species in ipairs(catalog.species) do
-                        button(speciesCaption(species), function() levels(species, record) end)
-                    end
                     button("Cancel", renderList)
+                    local legacySection, legacyAdd, legacyFinish, legacyUpdate = pickerControls()
+                    local choices = legacySection("MONSTERS · choose species")
+                    for _, species in ipairs(catalog.species) do
+                        legacyAdd(choices, button(speciesCaption(species), function() levels(species, record) end),
+                            speciesName(species), minimumLevel(species), species.key)
+                    end
+                    legacyFinish(choices); legacyUpdate()
                 end)
+                add(savedSection, item, record.monsterName or "Monster", tonumber(record.level), record.spawnId)
             end
         end
+        finish(savedSection); update()
     end
     local function open()
         if runService:IsRunning() then setStatus("Stop Play before editing spawn zones"); return end
@@ -263,7 +412,10 @@ function Authoring.new(services)
         toolbarButton:SetActive(dock.Enabled)
         if dock.Enabled then open() elseif not busy then cancelDraft() end
     end)
-    plugin.Unloading:Connect(function() if draft then markers.ClearPreview(draft.spawnId) end end)
+    runService:GetPropertyChangedSignal("RunState"):Connect(function()
+        if runService:IsRunning() and not busy then cancelDraft(); renderList() end
+    end)
+    plugin.Unloading:Connect(cancelDraft)
     renderList()
     if dock.Enabled then task.defer(open) end
     return function(id)

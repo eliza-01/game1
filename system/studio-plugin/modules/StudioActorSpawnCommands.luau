@@ -17,6 +17,7 @@ return function(services)
 
     local MONSTER_SPAWN_AUTHORING_ROOT = "Game1Authoring"
     local MONSTER_SPAWN_MARKER_FOLDER = "MonsterSpawns"
+    local monsterDraftMarker = nil
 
     local function postMonsterSpawnResult(payload: any)
         local response = HttpService:RequestAsync({
@@ -126,6 +127,55 @@ return function(services)
         return string.format("%s_%s", name, shortId)
     end
 
+    -- Editor-only rings: no physical geometry, no raycast interference and no
+    -- BasePart size limit. Point's local X is world-up; adornment axis is Z.
+    local function setZoneRing(point, name, radius, color, width, offset, zIndex)
+        local ring = point:FindFirstChild(name)
+        if radius <= 0 then
+            if ring then ring:Destroy() end
+            return
+        end
+        if not ring then
+            ring = Instance.new("CylinderHandleAdornment")
+            ring.Name = name
+            ring.Adornee = point
+            ring.Height = 0.06
+            ring.DoubleSided = true
+            ring.AlwaysOnTop = true
+            ring.ZIndex = zIndex
+            ring.Color3 = color
+            ring.Transparency = 0.15
+            ring.CFrame = CFrame.new(offset, 0, 0) * CFrame.Angles(0, math.pi / 2, 0)
+        end
+        -- Reset inner radius first when shrinking a ring.
+        ring.InnerRadius = 0
+        ring.Radius = radius
+        ring.InnerRadius = math.max(0, radius - width)
+        ring.Parent = point
+    end
+
+    local function updateMonsterZone(marker, data)
+        local point = marker.PrimaryPart
+        local radius = math.max(0, tonumber(data.spawnRadius) or 0)
+        local home = if data.deathChase then 0 else math.max(0, tonumber(data.homeRadiusStuds) or 150)
+        marker:SetAttribute("MapKey", tostring(data.mapKey or "main"))
+        marker:SetAttribute("SpawnRadius", radius)
+        marker:SetAttribute("MaxAlive", tonumber(data.maxAlive) or 1)
+        marker:SetAttribute("BalanceId", data.balanceId)
+        marker:SetAttribute("Level", data.level)
+        marker:SetAttribute("Aggressive", data.aggressive)
+        marker:SetAttribute("DeathChase", data.deathChase)
+        marker:SetAttribute("PursuitMode", if data.deathChase then "DeathChase" else "HomeLeash")
+        marker:SetAttribute("HomeRadiusStuds", if data.deathChase then nil else home)
+        marker:SetAttribute("RespawnSeconds", data.respawnSeconds)
+        marker:SetAttribute("Enabled", data.enabled ~= false)
+        setZoneRing(point, "SpawnRadiusRing", radius, Color3.fromRGB(66, 214, 177), math.clamp(radius * 0.025, 0.2, 4), 0.18, 2)
+        setZoneRing(point, "HomeLeashRing", home, Color3.fromRGB(255, 180, 65), math.clamp(home * 0.035, 0.45, 8), 0.10, 1)
+        local text = marker.Label:FindFirstChildWhichIsA("TextLabel")
+        local pursuit = if data.deathChase then "Death Chase" else string.format("Leash %g", home)
+        text.Text = string.format("%s%s\n%d alive · Spawn %g · %s%s", tostring(data.monsterName or data.monsterSlug or "Monster"), if data.level then " · Lv." .. tostring(data.level) else "", tonumber(data.maxAlive) or 1, radius, pursuit, if marker:GetAttribute("SpawnState") == "preview" then " · PREVIEW" else "")
+    end
+
     local function createMonsterSpawnMarker(data: any, markerState: string, actorKind: string?): Model
         local spawnId = tostring(data.spawnId or "")
         if not spawnId:match("^spawn%-%w[%w%-]+$") then
@@ -160,29 +210,12 @@ return function(services)
         marker:SetAttribute("MapKey", tostring(data.mapKey or "main"))
         marker:SetAttribute("PlaceId", tonumber(data.placeId) or game.PlaceId)
         marker:SetAttribute("YawDegrees", tonumber(data.yawDegrees) or 0)
-        if kind == "monster" then
-            marker:SetAttribute("SpawnRadius", tonumber(data.spawnRadius) or 0)
-            marker:SetAttribute("MaxAlive", tonumber(data.maxAlive) or 1)
-            marker:SetAttribute("BalanceId", data.balanceId)
-            marker:SetAttribute("Level", data.level)
-            marker:SetAttribute("Aggressive", data.aggressive)
-            marker:SetAttribute("DeathChase", data.deathChase)
-            marker:SetAttribute("PursuitMode", if data.deathChase then "DeathChase" else "HomeLeash")
-            marker:SetAttribute("HomeRadiusStuds", if data.deathChase then nil else data.homeRadiusStuds)
-            marker:SetAttribute("RespawnSeconds", data.respawnSeconds)
-        end
         marker:SetAttribute("Enabled", data.enabled ~= false)
         marker.Parent = folder
 
         local point = safeMonsterSpawnMarkerPart(marker, "Point", Vector3.new(0.12, 2.2, 2.2), world * CFrame.Angles(0, 0, math.rad(90)), color, 0.18)
         point.Shape = Enum.PartType.Cylinder
         safeMonsterSpawnMarkerPart(marker, "Direction", Vector3.new(0.22, 0.12, 3.2), world * CFrame.new(0, 0.18, -1.6), color, 0.12)
-        local radius = math.max(0, tonumber(data.spawnRadius) or 0)
-        if kind == "monster" and radius > 0.01 then
-            local area = safeMonsterSpawnMarkerPart(marker, "Radius", Vector3.new(0.06, radius * 2, radius * 2), world * CFrame.Angles(0, 0, math.rad(90)), color, 0.84)
-            area.Shape = Enum.PartType.Cylinder
-        end
-
         local billboard = Instance.new("BillboardGui")
         billboard.Name = "Label"
         billboard.Adornee = point
@@ -202,8 +235,6 @@ return function(services)
         text.TextWrapped = true
         if kind == "npc" then
             text.Text = string.format("%s\n%s%s", tostring(data.monsterName or data.monsterSlug or "NPC"), tostring(data.spawnId or ""), preview and " · PREVIEW" or "")
-        else
-            text.Text = string.format("%s%s\n%d alive · R %g%s", tostring(data.monsterName or data.monsterSlug or "Monster"), if data.level then " · Lv." .. tostring(data.level) else "", tonumber(data.maxAlive) or 1, radius, preview and " · PREVIEW" or "")
         end
         text.Parent = billboard
         local corner = Instance.new("UICorner")
@@ -211,6 +242,11 @@ return function(services)
         corner.Parent = text
 
         marker.PrimaryPart = point
+        if kind == "monster" then
+            local ok, err = pcall(updateMonsterZone, marker, data)
+            if not ok then marker:Destroy(); error(err) end
+            if preview then monsterDraftMarker = marker end
+        end
         if preview and kind == "npc" then
             -- Only the unregistered, short-lived draft holds a rendered NPC.
             -- Registered markers remain lightweight regardless of population size.
@@ -223,7 +259,7 @@ return function(services)
                 error(attachError)
             end
         end
-        Selection:Set({ marker })
+        if not preview or kind == "npc" then Selection:Set({ marker }) end
         return marker
     end
 
@@ -238,10 +274,6 @@ return function(services)
         local direction = marker:FindFirstChild("Direction")
         if direction and direction:IsA("BasePart") then
             direction.CFrame = world * CFrame.new(0, 0.18, -1.6)
-        end
-        local radius = marker:FindFirstChild("Radius")
-        if radius and radius:IsA("BasePart") then
-            radius.CFrame = world * CFrame.Angles(0, 0, math.rad(90))
         end
     end
 
@@ -269,63 +301,74 @@ return function(services)
             })
         end
 
-        local mouse = plugin:GetMouse()
-        local initial = data.position
-        local startPosition = Vector3.new(0, 0, 0)
-        if typeof(initial) == "table" and tonumber(initial.x) and tonumber(initial.y) and tonumber(initial.z) then
-            startPosition = Vector3.new(tonumber(initial.x), tonumber(initial.y), tonumber(initial.z))
-        elseif mouse.Target then
-            startPosition = mouse.Hit.Position
-        end
-        local yaw = monsterSpawnCameraYaw()
-        data.position = { x = startPosition.X, y = startPosition.Y, z = startPosition.Z }
-        data.yawDegrees = yaw
-        data.placeId = game.PlaceId
-        local preview = createMonsterSpawnMarker(data, "preview", tostring(data.entityKind or "monster"))
-        local finished = false
-        local cancelled = false
-        local chosenPosition = startPosition
-        local targetName = ""
+        error("Monster zones are placed through Studio Monster Spawns")
+    end
 
-        plugin:Activate(true)
-        local moveConnection = mouse.Move:Connect(function()
-            if mouse.Target then
-                chosenPosition = mouse.Hit.Position
-                yaw = monsterSpawnCameraYaw()
-                moveMonsterSpawnMarker(preview, chosenPosition, yaw)
+    -- Placement owns only the viewport gesture, not the form or Database save.
+    -- Draft position is committed by the caller only after a world click.
+    local function beginMonsterPlacement(data, onFinish)
+        local mouse = plugin:GetMouse()
+        local position = data.position
+        local chosen = if position then Vector3.new(position.x, position.y, position.z)
+            elseif mouse.Target then mouse.Hit.Position else Vector3.zero
+        local yaw = data.yawDegrees or monsterSpawnCameraYaw()
+        local initial = table.clone(data)
+        initial.position = {x = chosen.X, y = chosen.Y, z = chosen.Z}
+        initial.yawDegrees = yaw
+        local preview = createMonsterSpawnMarker(initial, "preview", "monster")
+        local connections = {}
+        local closed = false
+        local session = {}
+        local function finish(result, reason, deactivated)
+            if closed then return end
+            closed = true
+            for _, connection in ipairs(connections) do connection:Disconnect() end
+            if not deactivated then plugin:Deactivate() end
+            if not result then
+                if monsterDraftMarker == preview then monsterDraftMarker = nil end
+                preview:Destroy()
             end
-        end)
-        local clickConnection = mouse.Button1Down:Connect(function()
-            if mouse.Target then
-                chosenPosition = mouse.Hit.Position
-                targetName = mouse.Target:GetFullName()
-                moveMonsterSpawnMarker(preview, chosenPosition, yaw)
-                finished = true
-            end
-        end)
-        local inputConnection = UserInputService.InputBegan:Connect(function(input, processed)
-            if not processed and input.KeyCode == Enum.KeyCode.Escape then
-                cancelled = true
-            end
-        end)
-        local deadline = os.clock() + 295
-        repeat
-            task.wait(0.05)
-        until finished or cancelled or (shouldCancel and shouldCancel()) or os.clock() >= deadline
-        moveConnection:Disconnect()
-        clickConnection:Disconnect()
-        inputConnection:Disconnect()
-        plugin:Deactivate()
-        if not finished then
-            preview:Destroy()
-            error(cancelled and "Monster Spawn placement was cancelled" or "Monster Spawn placement timed out")
+            onFinish(result, reason)
         end
-        return {
-            position = { x = chosenPosition.X, y = chosenPosition.Y, z = chosenPosition.Z },
-            yawDegrees = yaw,
-            target = targetName,
-            markerPath = preview:GetFullName(),
-        }
+        function session.Cancel(reason)
+            finish(nil, reason or "Placement cancelled")
+        end
+        function session.Update(current)
+            if not closed and preview.Parent then updateMonsterZone(preview, current) end
+        end
+        local function move()
+            if not mouse.Target or not preview.Parent then return false end
+            chosen = mouse.Hit.Position
+            yaw = monsterSpawnCameraYaw()
+            moveMonsterSpawnMarker(preview, chosen, yaw)
+            return true
+        end
+        local ok, err = pcall(function()
+            plugin:Activate(true)
+            table.insert(connections, mouse.Move:Connect(move))
+            table.insert(connections, mouse.Button1Down:Connect(function()
+                if move() then
+                    finish({position = {x = chosen.X, y = chosen.Y, z = chosen.Z}, yawDegrees = yaw})
+                end
+            end))
+            table.insert(connections, UserInputService.InputBegan:Connect(function(input)
+                -- Studio may already have consumed Escape; cancellation still wins.
+                if input.KeyCode == Enum.KeyCode.Escape then session.Cancel() end
+            end))
+            table.insert(connections, plugin.Deactivation:Connect(function()
+                finish(nil, "Placement cancelled", true)
+            end))
+            table.insert(connections, services.RunService:GetPropertyChangedSignal("RunState"):Connect(function()
+                if services.RunService:IsRunning() then session.Cancel("Stop Play before editing spawn zones") end
+            end))
+        end)
+        if not ok then
+            for _, connection in ipairs(connections) do connection:Disconnect() end
+            preview:Destroy()
+            plugin:Deactivate()
+            error(err)
+        end
+        return session
     end
 
     local function handleMonsterSpawn(data: any)
@@ -456,9 +499,20 @@ return function(services)
 
 
     return handleMonsterSpawn, {
-        Place = monsterSpawnPlacementResult,
+        Place = beginMonsterPlacement,
+        UpdatePreview = function(data)
+            local marker = monsterDraftMarker
+            if marker and marker.Parent and marker:GetAttribute("PreviewForSpawnId") == data.spawnId then
+                updateMonsterZone(marker, data)
+            elseif data.position then
+                createMonsterSpawnMarker(data, "preview", "monster")
+            end
+        end,
         Draw = function(data, preview) return createMonsterSpawnMarker(data, if preview then "preview" else "registered", "monster") end,
         ClearPreview = function(id)
+            if monsterDraftMarker and monsterDraftMarker:GetAttribute("PreviewForSpawnId") == id then
+                monsterDraftMarker = nil
+            end
             for _, child in ipairs(monsterSpawnMarkerFolder("monster"):GetChildren()) do
                 if child:IsA("Model") and child:GetAttribute("PreviewForSpawnId") == id then child:Destroy() end
             end

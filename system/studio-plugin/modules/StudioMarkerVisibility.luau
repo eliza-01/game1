@@ -68,7 +68,7 @@ local function visualProperty(instance: Instance): (string?, any, any)
         return "Enabled", false, true
     elseif instance:IsA("Highlight") then
         return "Enabled", false, true
-    elseif instance:IsA("SelectionBox") or instance:IsA("SphereHandleAdornment") or instance:IsA("BoxHandleAdornment") then
+    elseif instance:IsA("SelectionBox") or instance:IsA("SphereHandleAdornment") or instance:IsA("BoxHandleAdornment") or instance:IsA("CylinderHandleAdornment") then
         return "Visible", false, true
     end
     return nil, nil, nil
@@ -84,6 +84,7 @@ function Visibility:_setItem(instance: Instance, marker: Instance)
     if not property then return end
     local shown = if marker:GetAttribute("Game1NpcSpawnMarker") == true
         then self.npcVisible else self.visible
+    if marker:GetAttribute("Game1MonsterSpawnMarker") == true and marker:GetAttribute("SpawnState") == "preview" then shown = true end
     if not shown then
         if self.original[instance] == nil then
             local ok, old = pcall(function() return (instance :: any)[property] end)

@@ -44,17 +44,17 @@
 #balance-content tr[hidden]{display:none}
 #balance-movement-disclosure[hidden]{display:none}
 
-/* Monster table: sort labels and dedicated drag grips. */
-#balance-content .monster-col-header{display:flex;align-items:center;gap:5px;white-space:nowrap}
-#balance-content .monster-col-header button{border:0;background:transparent;padding:2px 3px;margin:0;color:inherit;font:inherit;box-shadow:none}
-#balance-content .monster-col-grip{cursor:grab;opacity:.55;touch-action:none}
-#balance-content .monster-col-grip:active{cursor:grabbing}
-#balance-content .monster-col-grip:hover,#balance-content .monster-col-grip:focus-visible{opacity:1}
-#balance-content .monster-col-sort{cursor:pointer;text-align:left}
-#balance-content th[aria-sort=ascending] .monster-col-sort,#balance-content th[aria-sort=descending] .monster-col-sort{font-weight:700}
-#balance-content th.monster-col-before{box-shadow:inset 3px 0 #55b9a7}
-#balance-content th.monster-col-after{box-shadow:inset -3px 0 #55b9a7}
-#balance-content th.monster-col-dragging{opacity:.5}
+/* Database tables: sort labels and dedicated drag grips. */
+#balance-content .db-col-header{display:flex;align-items:center;gap:5px;white-space:nowrap}
+#balance-content .db-col-header button{border:0;background:transparent;padding:2px 3px;margin:0;color:inherit;font:inherit;box-shadow:none}
+#balance-content .db-col-grip{cursor:grab;opacity:.55;touch-action:none}
+#balance-content .db-col-grip:active{cursor:grabbing}
+#balance-content .db-col-grip:hover,#balance-content .db-col-grip:focus-visible{opacity:1}
+#balance-content .db-col-sort{cursor:pointer;text-align:left}
+#balance-content th[aria-sort=ascending] .db-col-sort,#balance-content th[aria-sort=descending] .db-col-sort{font-weight:700}
+#balance-content th.db-col-before{box-shadow:inset 3px 0 #55b9a7}
+#balance-content th.db-col-after{box-shadow:inset -3px 0 #55b9a7}
+#balance-content th.db-col-dragging{opacity:.5}
 
 /* Main / Spawn Zones: align with the other Database panels. */
 #database-view #balance-panel{padding:22px 24px;min-width:0}
@@ -102,7 +102,7 @@
 #balance-content .spawn-zone-table input[type=checkbox]{min-height:0}
 #balance-content .spawn-note{margin:0 0 6px}
 #balance-content table button{min-height:24px;padding:3px 6px;font-size:11px}
-#balance-content .monster-col-header button{min-height:0;padding:2px;box-shadow:none}
+#balance-content .db-col-header button{min-height:0;padding:2px;box-shadow:none}
 #balance-content .db-character-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),max-content));align-items:start;gap:10px}
 #balance-content .db-character-section{border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
 #balance-content .db-character-section h4{font-size:13px;margin:0 0 4px;color:var(--mint)}

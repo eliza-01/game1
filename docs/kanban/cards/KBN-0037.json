@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "a9b9a3d29454925575e810b4a98726f91f0e0e1b6968c241402bbff207b3ac43",
+  "specSha256": "34f76b27598811cc88f6b1e296092ac9cd755858eeb1757204110d6499f9b935",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
   ],
-  "revision": 90,
-  "updatedAt": "2026-12-01T21:45:23+00:00",
+  "revision": 92,
+  "updatedAt": "2026-12-02T03:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0037-T01",
@@ -130,6 +130,16 @@
       "id": "KBN-0037-T23",
       "title": "M728 · M728: Windmill — локальная очередь, 350 studs, 30 Hz, наблюдение 0,25 с, неподвижная дверь без повторных Transform; Sway — 70 studs/24 Hz, выборка 2,5 с; Firefly — 70 studs/30 Hz, выборка 1,25 с. Сохраняются текущие настройки, гистерезис, лимиты и opt-in PointLight. Native Studio/DEV и frame/RAM замеры NOT_RUN.",
       "done": true
+    },
+    {
+      "id": "KBN-0037-T24",
+      "title": "M729 · FaceCadence independent from head follow; native tracks unchanged. Own/near full, 15/5 Hz beyond 15/35, procedural expression off beyond 60.",
+      "done": true
+    },
+    {
+      "id": "KBN-0037-T25",
+      "title": "M730 · Observer Character LOD profile, shared visibility ownership, hide and face/attack cleanup; offline code complete",
+      "done": true
     }
   ],
   "acceptance": [
@@ -186,6 +196,18 @@
       "title": "M728 · Studio/DEV: M728: Windmill — локальная очередь, 350 studs, 30 Hz, наблюдение 0,25 с, неподвижная дверь без повторных Transform; Sway — 70 studs/24 Hz, выборка 2,5 с; Firefly — 70 studs/30 Hz, выборка 1,25 с. Сохраняются текущие настройки, гистерезис, лимиты и opt-in PointLight. Native Studio/DEV и frame/RAM замеры NOT_RUN.",
       "status": "NOT_RUN",
       "evidence": "Offline Lua mocks/source tests PASS; native NOT_RUN."
+    },
+    {
+      "id": "KBN-0037-A10",
+      "title": "M729 · Two-client facial expressions, attack head follow and distance crossings; compare CPU with baseline.",
+      "status": "NOT_RUN",
+      "evidence": "Offline Lua doubles; native Studio/DEV and CPU/RAM/network measurement NOT_RUN."
+    },
+    {
+      "id": "KBN-0037-A11",
+      "title": "M730 · Two-client Character LOD distance/streaming/attack recovery; own player, weapon reach and gameplay unchanged",
+      "status": "NOT_RUN",
+      "evidence": "Lua doubles observer/mask lifecycle and config/preview/runtime XML transport; native Studio/DEV and performance measurements NOT_RUN."
     }
   ]
 }

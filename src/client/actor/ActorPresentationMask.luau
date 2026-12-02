@@ -1,5 +1,5 @@
--- Cache exact streamed descendants only while a local MNPC is reduced.
-local Visibility = require(script.Parent:WaitForChild("MnpcLocalVisibility"))
+-- Reversible local presentation mask for streamed actors (MNPC and players).
+local Visibility = require(script.Parent:WaitForChild("ActorLocalVisibility"))
 local Mask = {}
 Mask.__index = Mask
 local function effect(node)

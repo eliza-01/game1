@@ -78,9 +78,9 @@ assert(#p.idle==8 and next(p.active)==nil)
 assert(p:Acquire({fail=true},{},nil,{},8)==nil and next(p.active)==nil)
 p:Clear();assert(#p.idle==0 and made==destroyed)
 -- Registry is the actual module; no GUI ever created by registration.
-local Vis=dofile(arg[1]..'/src/client/actor/MnpcLocalVisibility.luau')
+local Vis=dofile(arg[1]..'/src/client/actor/ActorLocalVisibility.luau')
 local node={};node.Parent=node;function node:WaitForChild(k) if k=="actor" then return self end; return k end
-script={Parent=node};require=function(k) assert(k=='MnpcLocalVisibility');return Vis end
+script={Parent=node};require=function(k) assert(k=='ActorLocalVisibility');return Vis end
 local deferred={};task={defer=function(fn) deferred[#deferred+1]=fn end}
 local function flush() local q=deferred;deferred={};for _,fn in ipairs(q) do fn() end end
 local function signal()
@@ -90,9 +90,10 @@ local function signal()
  return s
 end
 local function instance(class,name)
- local o=model({});o.class=class;o.Name=name;o.children={}
+ local o=model({});o.class=class;o.Name=name;o.children={};o.properties={};o.Anchored=false;o.Size={Magnitude=4}
  for _,s in ipairs({'ChildAdded','ChildRemoved','AttributeChanged','DescendantAdded','DescendantRemoving'}) do o[s]=signal() end
  function o:IsA(c) return self.class==c or (c=='BasePart' and (self.class=='Part' or self.class=='MeshPart')) end
+ function o:GetPropertyChangedSignal(k) self.properties[k]=self.properties[k] or signal();return self.properties[k] end
  function o:FindFirstChild(n) return self.children[n] end
  function o:GetChildren() local list={};for _,x in pairs(self.children) do list[#list+1]=x end;return list end
  function o:FindFirstChildWhichIsA(c,recursive) for _,x in pairs(self.children) do if x:IsA(c) then return x end;if recursive then local found=x:FindFirstChildWhichIsA(c,true);if found then return found end end end end
@@ -169,15 +170,16 @@ if arg[2] then
  local profile={nameRadiusStuds=70,healthRadiusStuds=70};local style={monster={enabled=true,maxDistanceStuds=100},self={enabled=true}}
  local changed=signal();local settings={Current=function()return style end,RuntimeDevice=function()return 'desktop' end,
   ShowAllMonsters=function()return false end,IsPreviewing=function()return false end,Changed=function(fn)return changed:Connect(fn)end}
- local run={Heartbeat=signal()};local shared={WaitForChild=function(self,k)if k=='GameOptions' or k=='CharacterSpatialRoot' then return k end;return self end}
+ local run={Heartbeat=signal()};local shared={WaitForChild=function(self,k)if k=='GameOptions' or k=='CharacterSpatialRoot' or k=='SpatialEnvelopeGrid' then return k end;return self end}
  game={GetService=function(_,k)return ({Players={LocalPlayer=player},RunService=run,Workspace=workspace,ReplicatedStorage=shared})[k]end}
  RaycastParams={new=function()return {}end};Enum={RaycastFilterType={Exclude='Exclude'}};math.clamp=function(x,a,b)return math.max(a,math.min(x,b)) end
- local modules={GameOptions={NpcOverheadSettings=function()return profile end},CharacterSpatialRoot={Get=function()return rootPart end},
+ local modules={SpatialEnvelopeGrid=dofile(arg[1].."/src/shared/world/SpatialEnvelopeGrid.luau"),GameOptions={NpcOverheadSettings=function()return profile end},CharacterSpatialRoot={Get=function()return rootPart end},
   HealthBarView={Create=create},HealthUiSettings=settings,CameraController={GetAimRay=function()return vec(0,0,0),vec(1,0,0)end,AutoAimTarget=function()return nil end},
   MnpcOverheadRegistry=R,OverheadVisibilityPolicy=Policy,OverheadViewPool=Pool,
   PerformanceProbe={Wrap=function(_,callback)return callback end}}
- local scriptNode={};scriptNode.Parent=scriptNode;function scriptNode:WaitForChild(k)if k=='character' then return self end;return k end
+ local scriptNode={};scriptNode.Parent=scriptNode;function scriptNode:WaitForChild(k)if k=='character' or k=='actor' then return self end;return k end
  script={Parent=scriptNode};require=function(k)return assert(modules[k],k) end
+ modules.MnpcClientSpatialIndex=dofile(arg[1].."/src/client/actor/MnpcClientSpatialIndex.luau")
  modules.SelfOverhead=dofile(root..'SelfOverhead.luau')
  local controller=assert(loadfile(controllerPath))()
  local time=0;local oldClock=os.clock;os.clock=function()return time end
@@ -196,6 +198,12 @@ if arg[2] then
  local bound=views[monster];assert(bound);local oldOffset=offsetRefresh
  imported:Add(instance('MeshPart','late1'));imported:Add(instance('MeshPart','late2'));tick(.1)
  assert(views[monster]==bound and offsetRefresh==oldOffset+1);tick(.1);assert(offsetRefresh==oldOffset+1)
+ -- GP same-zone icon remains eligible outside normal range.
+ character:SetAttribute('GameplayTestZone',2);distant:SetAttribute('GameplayTestZone',2);distant:SetAttribute('Game1GameplayTestOwner',42)
+ tick(.1);tick(.1);assert(views[distant] and views[distant].icon)
+ distant:SetAttribute('Game1GameplayTestOwner',nil);tick(.1);assert(not views[distant])
+ local moved=actors[1]:FindFirstChild('RootCollider');moved.Position=vec(1000,0,0);tick(.1);assert(not views[actors[1]])
+ moved.Position=vec(20,0,0);tick(.1);assert(views[actors[1]] and views[actors[1]].hp)
  -- GUI replacement releases all leases and creates fresh trees for the new owner.
  player:Remove(playerGui);assert(next(views)==nil);local replacementGui=instance('PlayerGui','PlayerGui');player:Add(replacementGui);tick(.1);tick(.1)
  assert(views[monster] and views[monster].parent==replacementGui and views[actors[1]].hp)

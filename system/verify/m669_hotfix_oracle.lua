@@ -40,10 +40,17 @@ local function v(x,y,z) return setmetatable({X=x,Y=y or 0,Z=z or 0},vmt) end
 vmt.__sub=function(a,b) return v(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
 vmt.__index={Dot=function(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end}
 function typeof(x) return getmetatable(x)==vmt and 'Vector3' or type(x) end
-local world={CurrentCamera={CFrame={Position=v(0,2,0)}}}
+local function signal()
+    local s={listeners={}}
+    function s:Connect(fn) self.listeners[fn]=true;return {Disconnect=function() self.listeners[fn]=nil end} end
+    function s:Fire(x) local copy={};for fn in pairs(self.listeners) do copy[#copy+1]=fn end;for _,fn in ipairs(copy) do fn(x) end end
+    return s
+end
+local world={CurrentCamera={CFrame={Position=v(0,2,0)}},ChildAdded=signal(),ChildRemoved=signal()}
 local visits, rays, boneWalks=0,0,0
 local function folder(name)
-    local f={Name=name,Parent=world,children={}}
+    local f={Name=name,Parent=world,children={},ChildAdded=signal(),ChildRemoved=signal()}
+    function f:IsA(kind) return kind=="Folder" end
     function f:GetChildren() visits=visits+1; return self.children end
     world[name]=f
     return f
@@ -56,28 +63,37 @@ function world:Raycast(origin,ray,params)
 end
 local function actor(parent,x,y,z)
     local m={Parent=parent,attrs={LifeState='Alive',Damageable=true,AttackRadius=7}}
-    m.root={Position=v(x,y,z),IsA=function(_,name) return name=='BasePart' end}
+    m.ChildAdded=signal();m.ChildRemoved=signal()
+    m.root={Parent=m,Position=v(x,y,z),Size={Magnitude=4},Anchored=false,IsA=function(_,name) return name=='BasePart' end}
+    function m.root:GetPropertyChangedSignal(_) return signal() end
     m.bone={Name='neck',TransformedWorldCFrame={Position=v(x,(y or 0)+1,z)},IsA=function(_,name) return name=='Bone' end,IsDescendantOf=function(_,candidate) return candidate==m end}
     function m:IsA(name) return name=='Model' end
     function m:GetAttribute(name) return self.attrs[name] end
     function m:FindFirstChild(name) return name=='RootCollider' and self.root or nil end
     function m:GetDescendants() boneWalks=boneWalks+1; return {self.bone} end
-    if parent and parent.children then parent.children[#parent.children+1]=m end
+    if parent and parent.children then parent.children[#parent.children+1]=m;parent.ChildAdded:Fire(m) end
     return m
 end
 local shared={WaitForChild=function(_,name) return name end}
 local replicated={WaitForChild=function(_,name) return shared end}
 -- GetCombat folder is represented by the same tiny shared proxy.
-function shared:WaitForChild(name) if name=='combat' then return self end; return name end
+function shared:WaitForChild(name) if name=='combat' or name=='world' then return self end; return name end
 local realRequire=require
+local spatial
+local node={WaitForChild=function(_,name) if name=="actor" then return node else return name end end}
+node.WaitForChild=function(self,name) if name=="actor" then return self else return name end end
+node.Parent=node;script={Parent=node}
 function require(name)
-    if name=='AttackConfig' then return {Range=7,MaxAimDistance=420} end
+    if name=='SpatialEnvelopeGrid' then return dofile('src/shared/world/SpatialEnvelopeGrid.luau') end
+    if name=='MnpcClientSpatialIndex' then return spatial end
+    if name=='AttackConfig'  then return {Range=7,MaxAimDistance=420} end
     if name=='BowRangeGeometry' then return assert(loadfile(arg[2]))() end
     return realRequire(name)
 end
 game={GetService=function(_,name) if name=='Workspace' then return world else return replicated end end}
 RaycastParams={new=function() return {} end}
 Enum={RaycastFilterType={Exclude='exclude'}}
+spatial=dofile("src/client/actor/MnpcClientSpatialIndex.luau")
 local targeting=assert(loadfile(arg[1]))()
 local player=actor(world,0)
 local a,b,c=actor(monsters,6),actor(monsters,3),actor(npcs,5)
@@ -110,11 +126,11 @@ a.root.Position=v(4,6,0)
 assert(not targeting.HasAttackTarget(player))
 a.root.Position=v(4,0,0)
 assert(targeting.HasAttackTarget(player))
-a.Parent=npcs -- stale positive witness must be rejected immediately
+a.Parent=npcs;monsters.ChildRemoved:Fire(a);npcs.children[#npcs.children+1]=a;npcs.ChildAdded:Fire(a) -- stale positive witness must be rejected immediately
 assert(not targeting.HasAttackTarget(player))
 assert(targeting.Point(a,a.bone)==nil)
 assert(targeting.Acquire(player,50)==nil)
-world.Monsters=nil
+world.Monsters=nil;monsters.Parent=nil;world.ChildRemoved:Fire(monsters)
 assert(not targeting.HasAttackTarget(player))
 assert(targeting.Acquire(player,50)==nil)
 targeting.ClearAttackWitness()

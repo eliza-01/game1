@@ -176,7 +176,7 @@ local function registerModel(model: Model, random: Random, stepAgent: (any) -> (
                     Scheduler.Wake(agent)
                 end))
                 table.insert(agent.lifecycleConnections, root:GetPropertyChangedSignal("Anchored"):Connect(function()
-                    Scheduler.Wake(agent)
+                    if not agent.physicalSleep or not root.Anchored then Scheduler.Wake(agent) end
                 end))
             end
             Scheduler.Register(agent, thinkInterval, thinkInterval + random:NextNumber(0, thinkInterval), stepAgent, releaseAgent, nil, if Activity.Enabled then Activity.MonsterDelay else nil)

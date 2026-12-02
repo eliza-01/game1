@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Contract = require(ReplicatedStorage:WaitForChild("Game1Shared")
     :WaitForChild("weapon"):WaitForChild("WeaponPresentationContract"))
 
-local LocalVisibility = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcLocalVisibility"))
+local LocalVisibility = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorLocalVisibility"))
 local NpcWeaponVisibilityController = {}
 local started = false
 local boundFolder: Folder? = nil

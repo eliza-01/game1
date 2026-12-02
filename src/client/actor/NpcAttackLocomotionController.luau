@@ -10,7 +10,7 @@ local Sampler = require(script.Parent:WaitForChild("ActorLocomotionSampler"))
 local Pool = require(script.Parent:WaitForChild("ActorSamplerPool"))
 local LowerBodyPose = require(script.Parent:WaitForChild("ActorLowerBodyPose"))
 
-local LocalVisibility = require(script.Parent:WaitForChild("MnpcLocalVisibility"))
+local LocalVisibility = require(script.Parent:WaitForChild("ActorLocalVisibility"))
 local RigObserver = require(script.Parent:WaitForChild("MnpcRigObserver"))
 local NativeLower = require(script.Parent:WaitForChild("NativeActorLowerTrack"))
 local Controller = {}

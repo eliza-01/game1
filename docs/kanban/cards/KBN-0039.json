@@ -8,13 +8,13 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0039.md",
-  "specSha256": "2e9d7bed948d6b56cdbb1a99d5014bcc28678ec204151a458221a98c0d0551e4",
+  "specSha256": "d6ebf98801260474dc56c95f8b5a7bdbc87bc69a728aff2ee79593859ff8ca39",
   "dependsOn": [
     "KBN-0035",
     "KBN-0038"
   ],
-  "revision": 10,
-  "updatedAt": "2026-12-01T01:00:00+00:00",
+  "revision": 11,
+  "updatedAt": "2026-12-02T00:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0039-T01",
@@ -50,6 +50,11 @@
       "id": "KBN-0039-T07",
       "title": "M654 · Animation Playback Reliability CODE_COMPLETE; Published acceptance open",
       "done": false
+    },
+    {
+      "id": "KBN-0039-T08",
+      "title": "M729 · Detached MNPC LOD prototype retention: 24 idle records, 90 s TTL, active keys pinned, 5 s maintenance; existing request cancellation. Does not promise Roblox engine cache eviction.",
+      "done": true
     }
   ],
   "acceptance": [
@@ -82,6 +87,12 @@
       "title": "Published Death/Revive/Idle без RestPose у владельца и наблюдателей, при сетевой задержке и смене персонажа",
       "status": "NOT_RUN",
       "evidence": "M654 code and Lua doubles only; native owner and observer verification pending."
+    },
+    {
+      "id": "KBN-0039-A06",
+      "title": "M729 · Stress different visual types, unload/re-enter and inspect retained prototypes, asset requests and memory.",
+      "status": "NOT_RUN",
+      "evidence": "Offline Lua doubles; native Studio/DEV and CPU/RAM/network measurement NOT_RUN."
     }
   ]
 }

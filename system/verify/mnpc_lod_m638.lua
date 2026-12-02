@@ -1,7 +1,8 @@
 table.freeze = function(t) return t end
+table.clear = function(t) for k in pairs(t) do t[k]=nil end end
 local rootPath = arg[1]
 local Policy = dofile(rootPath .. '/src/shared/world/MnpcLodPolicy.luau')
-local Visibility = dofile(rootPath .. '/src/client/actor/MnpcLocalVisibility.luau')
+local Visibility = dofile(rootPath .. '/src/client/actor/ActorLocalVisibility.luau')
 local p = {enabled=true,full=100,hide=200,hysteresis=10}
 assert(Policy.Valid(p))
 assert(Policy.Key('Monster','same') ~= Policy.Key('NPC','same'))
@@ -25,17 +26,17 @@ Visibility.Set(v,b,false); assert(v.LocalTransparencyModifier==.3)
 local function signal()
     local s={listeners={}}
     function s:Connect(fn) self.listeners[fn]=true; return {Disconnect=function() self.listeners[fn]=nil end} end
-    function s:Fire(x) for fn in pairs(self.listeners) do fn(x) end end
+    function s:Fire(x) local snapshot={};for fn in pairs(self.listeners) do snapshot[#snapshot+1]=fn end;for _,fn in ipairs(snapshot) do if self.listeners[fn] then fn(x) end end end
     return s
 end
 local vectorMT={__sub=function(a,b) return {Magnitude=math.abs(a.x-b.x)} end}
-Vector3={new=function(x,y,z) return setmetatable({x=x,Magnitude=math.sqrt(x*x+y*y+z*z)},vectorMT) end}
+Vector3={new=function(x,y,z) return setmetatable({x=x,X=x,Y=y,Z=z,Magnitude=math.sqrt(x*x+y*y+z*z)},vectorMT) end}
 local function vec(x) return Vector3.new(x,0,0) end
 local frame={__mul=function(a,b) return a end};CFrame={new=function() return setmetatable({},frame) end}
 Color3={fromRGB=function(r,g,b) return {r,g,b} end}
 Enum={Material={SmoothPlastic='smooth'}}
 local function instance(class,name)
-    local i={class=class,Name=name,children={},attrs={},ChildAdded=signal(),ChildRemoved=signal(),Parent=true,Position=vec(0),CFrame=CFrame.new(),Size=Vector3.new(2,4,2)}
+    local i={class=class,Name=name,children={},attrs={},ChildAdded=signal(),ChildRemoved=signal(),AttributeChanged=signal(),properties={},Parent=true,Anchored=false,Position=vec(0),CFrame=CFrame.new(),Size=Vector3.new(2,4,2)}
     function i:IsA(c) return c==self.class or (c=='BasePart' and (self.class=='Part' or self.class=='MeshPart')) end
     function i:GetChildren() local out={};for _,c in pairs(self.children) do out[#out+1]=c end;return out end
     function i:GetDescendants()
@@ -46,7 +47,8 @@ local function instance(class,name)
     function i:FindFirstChildOfClass(c) return self:FindFirstChildWhichIsA(c) end
     function i:IsDescendantOf(parent) return self.Parent ~= nil end
     function i:GetAttribute(k) return self.attrs[k] end
-    function i:SetAttribute(k,v) self.attrs[k]=v end
+    function i:SetAttribute(k,v) self.attrs[k]=v; self.AttributeChanged:Fire(k) end
+    function i:GetPropertyChangedSignal(k) self.properties[k]=self.properties[k] or signal(); return self.properties[k] end
     function i:Destroy() self.Parent=nil;self.destroyed=true end
     function i:Clone() return instance(self.class,self.Name) end
     return i
@@ -58,7 +60,7 @@ local function actor(kind,slug,x)
     local r=instance('Part','HumanoidRootPart');r.Position=vec(x)
     local c=instance('Part','RootCollider');c.Position=vec(x)
     local rig=instance('Model','ImportedRig');rig.children.mesh=instance('MeshPart','mesh')
-    a.children={HumanoidRootPart=r,RootCollider=c,ImportedRig=rig};return a
+    a.children={HumanoidRootPart=r,RootCollider=c,ImportedRig=rig};r.Parent=a;c.Parent=a;rig.Parent=a;return a
 end
 local player={UserId=42,Character=actor('Monster','self',0)}
 -- Real custom ControllerManager avatar has no HumanoidRootPart or Humanoid.
@@ -69,7 +71,7 @@ player.Character.PrimaryPart=player.Character.children.RootCollider
 local ws=instance('Workspace','Workspace')
 local m,n=actor('Monster','same',130),actor('NPC','same',140)
 local monsters,npcs=instance('Folder','Monsters'),instance('Folder','NPCs')
-monsters.children.m=m;npcs.children.n=n;ws.children={Monsters=monsters,NPCs=npcs}
+monsters.children.m=m;npcs.children.n=n;m.Parent=monsters;n.Parent=npcs;monsters.Parent=ws;npcs.Parent=ws;ws.children={Monsters=monsters,NPCs=npcs}
 local spec={meshId='50',imageId='60',size={1,2,3},rootCFrame={0,0,0,1,0,0,0,1,0,0,0,1},fullModelId='101'}
 local registry={defaults=p,actors={['npc:same']={profile=p,asset=spec}}}
 local prototype=nil
@@ -88,11 +90,35 @@ rootSource=rootSource:gsub('player: Player','player'):gsub('%): boolean',')'):gs
 rootSource=rootSource:gsub('return if root and root:IsA%("BasePart"%) then root else nil','if root and root:IsA("BasePart") then return root end; return nil')
 local SpatialRoot=assert(load(rootSource))()
 local original=require
+local spatial
 local lastWarm={}
 local warm={Update=function(distances) lastWarm=distances end}
 local identity={Resolve=function(model) return model.Name,model,model.Name end,Mark=function() end}
-require=function(key) return ({CharacterSpatialRoot=SpatialRoot,MnpcLodRegistry=registry,MnpcLodPolicy=Policy,MnpcVisualIdentity=dofile(rootPath .. '/src/shared/world/MnpcVisualIdentity.luau'),AttackConfig={MaxAimDistance=420,Range=7},MnpcLodMask=mask,AppearanceDebugIdentity=identity,WorldAnimationPreloader=warm,MnpcLodPrototypeCache={new=function() return cache end}})[key] or original(key) end
+require=function(key) return ({SpatialEnvelopeGrid=dofile(rootPath .. "/src/shared/world/SpatialEnvelopeGrid.luau"),MnpcClientSpatialIndex=spatial,CharacterSpatialRoot=SpatialRoot,MnpcLodRegistry=registry,MnpcLodPolicy=Policy,MnpcVisualIdentity=dofile(rootPath .. '/src/shared/world/MnpcVisualIdentity.luau'),AttackConfig={MaxAimDistance=420,Range=7},ActorPresentationMask=mask,AppearanceDebugIdentity=identity,WorldAnimationPreloader=warm,MnpcLodPrototypeCache={new=function() return cache end}})[key] or original(key) end
 math.clamp=function(v,lo,hi) return math.min(hi,math.max(lo,v)) end
+spatial=dofile(rootPath.."/src/client/actor/MnpcClientSpatialIndex.luau")
+-- M729: 1000 stationary far shells, actual shared spatial index. Track
+-- root reads to prove a local query never revisits unchanged static shells.
+local static,reads={},0
+local function track(part)
+    local pos=part.Position; part.Position=nil
+    setmetatable(part,{__index=function(_,k) if k=='Position' then reads=reads+1;return pos end end,
+        __newindex=function(t,k,v) if k=='Position' then pos=v else rawset(t,k,v) end end})
+end
+for i=1,1000 do
+    local a=actor('Monster','static'..i,2000+i*16); a.Parent=monsters
+    for _,k in ipairs({'HumanoidRootPart','RootCollider'}) do local r=a.children[k];r.Anchored=true;track(r) end
+    monsters.children[a.Name]=a; static[i]=a
+end
+spatial.Query(vec(0),30); assert(reads==2000)
+reads=0; for i=1,100 do assert(next(spatial.Query(vec(0),30))==nil) end; assert(reads==0)
+local probe=static[1]; local r,c=probe.children.HumanoidRootPart,probe.children.RootCollider
+r.Position=vec(20);c.Position=vec(20);r:GetPropertyChangedSignal('CFrame'):Fire()
+assert(spatial.Query(vec(0),30)[probe] and reads==2)
+r.Anchored=false;r:GetPropertyChangedSignal('Anchored'):Fire(); r.Position=vec(3000);c.Position=vec(3000)
+assert(not spatial.Query(vec(0),30)[probe])
+for _,a in ipairs(static) do monsters.children[a.Name]=nil;a.Parent=nil;monsters.ChildRemoved:Fire(a) end
+print('M729 shared index: 1000 static shells, 100 queries with zero repeated static position reads; moving and property wake passed')
 local Controller=dofile(rootPath..'/src/client/actor/MnpcLodController.luau')
 local ctl=Controller.new()
 local custom=player.Character; player.Character=nil
@@ -128,7 +154,7 @@ assert(m.hidden and ctl.records[m].part.Name=='MNPC_LOD1_RED_DUMMY')
 assert(lastWarm['monster:same']==0, 'pending FULL rig can prewarm')
 m.attrs.Game1MnpcRigReady=true;m.attrs.Game1MnpcDemandStage="preparing";ctl:Step(.25);assert(m.hidden and ctl.records[m].part)
 m.attrs.Game1MnpcDemandStage="full";ctl:Step(.25);assert(not m.hidden and not ctl.records[m].part)
-player.Character.children.RootCollider.Position=vec(0);ctl:Step(.25);monsters.ChildRemoved:Fire(m)
+player.Character.children.RootCollider.Position=vec(0);ctl:Step(.25);monsters.children.m=nil;m.Parent=nil;monsters.ChildRemoved:Fire(m)
 assert(not ctl.records[m] and not m.hidden and not m.attrs.Game1MnpcLocalLod)
 -- Replacement with a standard Humanoid, and temporarily absent player root.
 player.Character=nil;ctl:Step(.25);assert(next(lastWarm)==nil);assert(ctl:Describe().waitingForPlayerRoot and ctl:Describe().rows[1].reason=='waiting for player root')

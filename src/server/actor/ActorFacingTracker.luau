@@ -5,7 +5,7 @@ local RunService = game:GetService("RunService")
 
 local Tracker = {}
 local active: {[Model]: any} = {}
-local connected = false
+local connection: RBXScriptConnection? = nil
 
 local TURN_RESPONSE = 12
 local MAX_TURN_RATE = math.rad(420)
@@ -24,6 +24,7 @@ local function stop(model: Model)
     if not entry then return end
     active[model] = nil
     release(entry)
+    if not next(active) and connection then connection:Disconnect(); connection = nil end
 end
 
 local function updateGoal(entry, targetRoot: BasePart)
@@ -31,7 +32,11 @@ local function updateGoal(entry, targetRoot: BasePart)
     local flat = Vector3.new(delta.X, 0, delta.Z)
     if flat.Magnitude > 0.01 then
         -- Only the constraint goal rotates; the solver owns the physical root.
-        entry.align.CFrame = CFrame.lookAlong(Vector3.zero, flat.Unit, Vector3.yAxis)
+        local direction = flat.Unit
+        if entry.lastDirection ~= direction then
+            entry.align.CFrame = CFrame.lookAlong(Vector3.zero, direction, Vector3.yAxis)
+            entry.lastDirection = direction
+        end
     end
 end
 
@@ -57,7 +62,7 @@ function Tracker.Track(model: Model, root: BasePart, humanoid: Humanoid, target:
         else
             entry.target = target
             entry.resolve = resolver
-            entry.align.RigidityEnabled = rigid == true
+            if entry.align.RigidityEnabled ~= (rigid == true) then entry.align.RigidityEnabled = rigid == true end
             if rigid then
                 local targetRoot = resolver(target)
                 if targetRoot and targetRoot.Parent then updateGoal(entry, targetRoot) end
@@ -88,10 +93,7 @@ function Tracker.Track(model: Model, root: BasePart, humanoid: Humanoid, target:
         local targetRoot = resolver(target)
         if targetRoot and targetRoot.Parent then updateGoal(active[model], targetRoot) end
     end
-    if not connected then
-        connected = true
-        RunService.Heartbeat:Connect(step)
-    end
+    if not connection then connection = RunService.Heartbeat:Connect(step) end
 end
 
 Tracker.Stop = stop

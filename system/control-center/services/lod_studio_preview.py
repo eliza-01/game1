@@ -35,7 +35,7 @@ def snapshot(manager):
     if len(active_ids) > 256:
         raise ValueError('Studio LOD preview exceeds 256 active LOD prototypes')
     payload = {'schemaVersion': 2, 'hysteresis': settings['hysteresis'],
-               'locations': locations, 'houses': houses, 'light': settings['light']}
+               'locations': locations, 'houses': houses, 'light': settings['light'], 'characters': settings['characters']}
     encoded = json.dumps(payload, sort_keys=True, separators=(',', ':'))
     payload['digest'] = hashlib.sha256(encoded.encode()).hexdigest()
     if len(encoded) > 170000:

@@ -24,7 +24,7 @@ class MnpcDemandM632(unittest.TestCase):
         self.assertIn('GameOptions.MnpcDemandEnabled()', demand)
         self.assertNotIn('Game1MnpcDemandEnabled', demand)
         self.assertIn('PlayerIndex.Query(root.Position, radius)', demand)
-        self.assertIn('Demand.Step(current, now)', scheduler)
+        self.assertIn('Demand.Step(current, now, Activity.Enabled)', scheduler)
         self.assertEqual(scheduler.count('RunService.Heartbeat:Connect'), 1)
         for forbidden in ('Heartbeat:Connect', 'task.wait(', 'RemoteEvent', 'GetPlayers('):
             self.assertNotIn(forbidden, demand)

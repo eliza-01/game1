@@ -4,12 +4,13 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g,
     c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function savedDomain() {
-    try {const v=window.localStorage?.getItem('game1.lod.domain');return ['location','house','mnpc','light'].includes(v)?v:'location';}
+    try {const v=window.localStorage?.getItem('game1.lod.domain');return ['location','house','mnpc','characters','light'].includes(v)?v:'location';}
     catch (_) {return 'location';}
   }
   const state = {overview:null, busy:false, filter:'all', term:'', preflight:null, domain:savedDomain(),
     expandedHouses:new Set(), collapsedGroups:new Set(), houseTerm:'', houseFilter:'all',
     partEdits:new Map(), partMessages:new Map(), assetEdits:new Map(), assetMessages:new Map()};
+  const characterFields = ['faceFull','faceMedium','faceFar','hide','hysteresis'];
   const lightDefaults = {light:80,fire:100,sway:70,firefly:70};
   const defaultSettings = {
     hysteresis:10,
@@ -21,6 +22,7 @@
     'lod-workspace-model','lod-workspace-integrity','lod-workspace-streamout'];
   function fillSettings(settings) {
     const w=settings.workspace;
+    if(settings.characters)for(const key of characterFields)$('lod-characters-'+key).value=String(settings.characters[key]);
     if(settings.light)for(const key of Object.keys(lightDefaults))$('lod-light-'+key).value=String(settings.light[key]);
     $('lod-distance-hysteresis').value=String(settings.hysteresis);
     $('lod-workspace-enabled').checked=w.streamingEnabled;
@@ -203,12 +205,15 @@
     $('lod-house-panel').hidden = state.domain !== 'house';
     $('lod-mnpc-panel').hidden = state.domain !== 'mnpc';
     $('lod-light-panel').hidden = state.domain !== 'light';
+    $('lod-characters-panel').hidden = state.domain !== 'characters';
+    $('lod-save-characters').disabled = state.busy || !data;
+    $('lod-tab-characters').setAttribute('aria-selected', String(state.domain === 'characters'));
     $('lod-save-light').disabled = state.busy || !data;
     $('lod-tab-light').setAttribute('aria-selected', String(state.domain === 'light'));
     $('lod-tab-location').setAttribute('aria-selected', String(state.domain === 'location'));
     $('lod-tab-house').setAttribute('aria-selected', String(state.domain === 'house'));
     $('lod-tab-mnpc').setAttribute('aria-selected', String(state.domain === 'mnpc'));
-    $('lod-active-domain-title').textContent = ({house:'Real Estate',location:'Location Assets',mnpc:'MNPC',light:'Light'})[state.domain];
+    $('lod-active-domain-title').textContent = ({house:'Real Estate',location:'Location Assets',mnpc:'MNPC',characters:'Characters',light:'Light'})[state.domain];
     if (!data) return;
     $('lod-tab-location').textContent = `Location Assets · ${data.items.length} видов`;
     $('lod-tab-house').textContent = `Real Estate · ${(data.realEstate?.items||[]).length} видов`;
@@ -406,6 +411,7 @@
         ` · Индивидуальные дистанции: ${Object.keys(plan.assetDistances||{}).length} типов` +
         ` · Block Fire: ${plan.blockFireCount||0} · Image ID: ${(plan.blockFireTextureIds||[]).join(", ")||"—"}` +
         (plan.light ? ` · Light/Fire/Sway/Firefly: ${[plan.light.light,plan.light.fire,plan.light.sway,plan.light.firefly].join(" / ")} studs` : '') +
+        (plan.characters ? ` · Characters Full/Medium/Far/Hide/Hysteresis: ${characterFields.map(key=>plan.characters[key]).join(' / ')} studs` : '') +
         ` · Workspace Target ${plan.workspace.targetRadius} studs · SHA256 исходника: ${plan.sourceSha256}` +
         (plan.scriptSha256 ? ` · Rojo scripts: ${plan.scriptCount} verified · ${plan.scriptSha256.slice(0,16)}…` : '') +
         (exclusions.length ? `\nНЕ ВКЛЮЧЕНЫ В RUNTIME STREAMING (${omitted} домов, ${unselectedLocations.reduce((n,x)=>n+x.count,0)} Location):\n${exclusions.join('\n')}` : '');
@@ -448,7 +454,7 @@
       render();
     }
   }
-  for (const domain of ['location','house','mnpc','light']) {
+  for (const domain of ['location','house','mnpc','characters','light']) {
     $(`lod-tab-${domain}`).addEventListener('click', () => {
       state.domain=domain;
       try {window.localStorage?.setItem('game1.lod.domain',domain);} catch (_) {}
@@ -580,6 +586,22 @@
     const modes={};
     for(const item of state.overview.items)modes[item.slug]='off';
     saveSettings({modes});
+  });
+  $('lod-save-characters').addEventListener('click', async () => {
+    if(state.busy || !state.overview)return;
+    const characters={};
+    const status=$('lod-characters-status');
+    for(const key of characterFields) {
+      const raw=$('lod-characters-'+key).value.trim(), n=Number(raw);
+      if(!raw || !Number.isSafeInteger(n) || n<(key==='hysteresis'?0:1) || n>(key==='hysteresis'?100:10000)){status.textContent='Некорректная дистанция';return;}
+      characters[key]=n;
+    }
+    if(!(characters.faceFull<characters.faceMedium && characters.faceMedium<characters.faceFar && characters.faceFar+characters.hysteresis<characters.hide)){
+      status.textContent='Full < Medium < Far < Hide - Hysteresis';return;
+    }
+    status.textContent='Сохранение…';
+    const ok=await saveSettings({characters});
+    status.textContent=ok?'Сохранено · новый Preflight для Runtime.':$('lod-settings-status').textContent;
   });
   $('lod-save-light').addEventListener('click', async () => {
     if(state.busy || !state.overview)return;

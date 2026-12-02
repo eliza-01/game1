@@ -19,12 +19,14 @@ from .model_lod_common import distances_valid
 DEFAULT_DISTANCES = {'lod1': 120, 'lod2': 260, 'hide': 400}
 DEFAULT_HYSTERESIS = 10
 DEFAULT_LIGHT = {'light': 80, 'fire': 100, 'sway': 70, 'firefly': 70}
+DEFAULT_CHARACTERS = {'faceFull': 15, 'faceMedium': 35, 'faceFar': 60, 'hide': 200, 'hysteresis': 10}
 DEFAULT_SETTINGS = {
     'schemaVersion': 2,
     'modes': {'stone_fence_02': 'lod1', 'stone_pillar_03': 'lod1'},
     'assetDistances': {},
     'hysteresis': DEFAULT_HYSTERESIS,
     'light': DEFAULT_LIGHT.copy(),
+    'characters': DEFAULT_CHARACTERS.copy(),
     'workspace': {
         'streamingEnabled': True,
         'minRadius': 64, 'targetRadius': 1024,
@@ -101,9 +103,12 @@ def normalize_distances(value, mode, h):
 
 def validate_settings(settings):
     fields = {'schemaVersion', 'modes', 'assetDistances', 'workspace', 'hysteresis'}
-    if isinstance(settings, dict) and set(settings) == fields:
-        settings = {**settings, 'light': DEFAULT_LIGHT.copy()}
-    if not isinstance(settings, dict) or set(settings) != fields | {'light'} or settings['schemaVersion'] != 2:
+    if isinstance(settings, dict):
+        if 'light' not in settings:
+            settings = {**settings, 'light': DEFAULT_LIGHT.copy()}
+        if 'characters' not in settings:
+            settings = {**settings, 'characters': DEFAULT_CHARACTERS.copy()}
+    if not isinstance(settings, dict) or set(settings) != fields | {'light', 'characters'} or settings['schemaVersion'] != 2:
         raise ValueError('Invalid location streaming settings version/fields')
     if type(settings['hysteresis']) is not int or not 0 <= settings['hysteresis'] <= 100:
         raise ValueError('Hysteresis must be an integer from 0 to 100')
@@ -111,6 +116,13 @@ def validate_settings(settings):
     if not isinstance(light, dict) or set(light) != set(DEFAULT_LIGHT) or any(
             type(v) is not int or not 0 <= v <= 10000 for v in light.values()):
         raise ValueError('Light distances must be integer studs, 0..10000')
+    characters = settings['characters']
+    if (not isinstance(characters, dict) or set(characters) != set(DEFAULT_CHARACTERS)
+            or any(type(v) is not int or not (0 <= v <= 100 if k == 'hysteresis' else 1 <= v <= 10000)
+                   for k, v in characters.items())
+            or not characters['faceFull'] < characters['faceMedium'] < characters['faceFar']
+            or characters['faceFar'] + characters['hysteresis'] >= characters['hide']):
+        raise ValueError('Characters: expected Full < Medium < Far < Hide - Hysteresis')
     modes = settings['modes']
     if not isinstance(modes, dict) or len(modes) > 5000:
         raise ValueError('Invalid Location Asset selection')
@@ -183,8 +195,8 @@ class LocationStreamingConfig:
             return self._save(patch, set(known_slugs), available_modes)
 
     def _save(self, patch, known, available_modes=None):
-        if not isinstance(patch, dict) or not patch or set(patch) - {'modes', 'assetDistances', 'workspace', 'hysteresis', 'light'}:
-            raise ValueError('Expected modes / assetDistances / hysteresis / workspace / light settings')
+        if not isinstance(patch, dict) or not patch or set(patch) - {'modes', 'assetDistances', 'workspace', 'hysteresis', 'light', 'characters'}:
+            raise ValueError('Expected modes / assetDistances / hysteresis / workspace / light / characters settings')
         current = copy.deepcopy(self.read(known))
         for section, values in patch.items():
             if section == 'hysteresis':

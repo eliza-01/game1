@@ -1,12 +1,12 @@
 -- Identity and FULL readiness only. No GUI/HP subscriptions.
-local Visibility = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcLocalVisibility"))
+local Visibility = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorLocalVisibility"))
 local Registry = {}
 Registry.__index = Registry
 local ATTRIBUTES = {Game1MonsterRuntime=true, Game1NpcRuntime=true, MonsterSlug=true, NpcSlug=true,
-    LifeState=true, Game1MnpcKind=true, Game1MnpcRigReady=true, Game1MnpcDemandStage=true, Game1MnpcLocalLod=true}
+    LifeState=true, Game1MnpcKind=true, Game1MnpcRigReady=true, Game1MnpcDemandStage=true, Game1MnpcLocalLod=true, Game1GameplayTestOwner=true}
 local FOLDERS = {Monsters="Monster", NPCs="NPC"}
 function Registry.new(workspace, changed)
-    return setmetatable({workspace=workspace, changed=changed, records={}, ready={}, readyMonsters={}, folders={}, connections={}, epoch=0}, Registry)
+    return setmetatable({workspace=workspace, changed=changed, records={}, ready={}, readyMonsters={}, readyTests={}, folders={}, connections={}, epoch=0}, Registry)
 end
 local function disconnect(connections)
     for _, connection in ipairs(connections) do connection:Disconnect() end
@@ -26,6 +26,7 @@ function Registry:_refresh(record)
         and (demand == nil or demand == "full")
         and ((rigReady == nil and model:GetAttribute("Game1MnpcKind") == nil) or (rigReady == true and rig and rig:IsA("Model") and rig:FindFirstChildWhichIsA("MeshPart", true)))
     if not ready then anchor, rig = nil, nil end
+    self.readyTests[model] = anchor and model:GetAttribute("Game1GameplayTestOwner") ~= nil and record or nil
     if record.anchor == anchor and record.rig == rig then return end
     record.anchor, record.rig = anchor, rig
     self.ready[model] = anchor and record or nil
@@ -63,7 +64,7 @@ function Registry:_add(model, kind, folder)
             -- DescendantRemoving fires before parent changes. Invalidate now;
             -- refresh after the tree mutation, guarding the record generation.
             record.anchor, record.rig = nil, nil
-            self.ready[model], self.readyMonsters[model] = nil, nil
+            self.ready[model], self.readyMonsters[model], self.readyTests[model] = nil, nil, nil
             self.changed(model)
             task.defer(refresh)
         end
@@ -73,7 +74,7 @@ end
 function Registry:_remove(model)
     local record = self.records[model]
     if not record then return end
-    self.records[model], self.ready[model], self.readyMonsters[model] = nil, nil, nil
+    self.records[model], self.ready[model], self.readyMonsters[model], self.readyTests[model] = nil, nil, nil, nil
     disconnect(record.connections)
     self.changed(model)
 end

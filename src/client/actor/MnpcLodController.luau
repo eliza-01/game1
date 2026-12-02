@@ -9,7 +9,8 @@ local Identity = require(Shared:WaitForChild("world"):WaitForChild("MnpcVisualId
 local Policy = require(World:WaitForChild("MnpcLodPolicy"))
 local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 local AttackConfig = require(Shared:WaitForChild("combat"):WaitForChild("AttackConfig"))
-local Mask = require(script.Parent:WaitForChild("MnpcLodMask"))
+local Mask = require(script.Parent:WaitForChild("ActorPresentationMask"))
+local Spatial = require(script.Parent:WaitForChild("MnpcClientSpatialIndex"))
 local Cache = require(script.Parent:WaitForChild("MnpcLodPrototypeCache"))
 local DebugIdentity = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugIdentity"))
 local WorldAnimations = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("animation"):WaitForChild("WorldAnimationPreloader"))
@@ -18,6 +19,14 @@ Controller.__index = Controller
 local INTERVAL = 0.25
 local TRANSITIONS = 4 -- one static part per operation; independent capped lane
 local FOLDERS = {Monsters = "Monster", NPCs = "NPC"}
+local maxHide = Registry.defaults.hide + Registry.defaults.hysteresis
+for _, entry in pairs(Registry.actors) do
+    if Policy.Valid(entry.profile) then maxHide = math.max(maxHide, entry.profile.hide + entry.profile.hysteresis) end
+end
+local OBSERVE_ATTRIBUTES = {Game1MnpcVisualKind=true, Game1MnpcVisualSlug=true, Game1MnpcKind=true,
+    MonsterSlug=true, NpcSlug=true, LifeState=true, Game1MnpcFullModelId=true, Game1MnpcRigReady=true,
+    Game1MnpcDemandStage=true, MonsterSpawning=true, MonsterTargetUserId=true, NpcTargetUserId=true,
+    Game1GameplayTestOwner=true}
 local function destroyPart(record)
     if record.part then record.part:Destroy(); record.part = nil end
     record.asset = nil
@@ -90,14 +99,26 @@ end
 function Controller:_remove(model)
     local record = self.records[model]
     if not record then return end
-    self.records[model] = nil
+    self.records[model], self.observe[model] = nil, nil
+    for _, connection in ipairs(record.connections) do connection:Disconnect() end
     destroyPart(record)
     unmask(record)
     model:SetAttribute("Game1MnpcLocalLod", nil)
 end
 function Controller:_add(model, kind)
     if not model:IsA("Model") or self.records[model] then return end
-    self.records[model] = {model = model, kind = kind}
+    local record = {model = model, kind = kind, connections = {}}
+    self.records[model], self.observe[model] = record, true
+    local function dirty()
+        if self.records[model] == record then self.observe[model] = true end
+    end
+    local function topology(child)
+        if child.Name == "HumanoidRootPart" or child.Name == "RootCollider" or child.Name == "ImportedRig" then dirty() end
+    end
+    record.connections = {
+        model.AttributeChanged:Connect(function(attribute) if OBSERVE_ATTRIBUTES[attribute] then dirty() end end),
+        model.ChildAdded:Connect(topology), model.ChildRemoved:Connect(topology),
+    }
 end
 function Controller:_watch(folder, kind)
     if self.folders[kind] then self:_unwatch(kind) end
@@ -117,7 +138,7 @@ function Controller:_unwatch(kind)
     end
 end
 function Controller.new()
-    local self = setmetatable({records = {}, folders = {}, elapsed = INTERVAL, pending = {}, cursor = 1,
+    local self = setmetatable({records = {}, observe = {}, folders = {}, elapsed = INTERVAL, pending = {}, cursor = 1,
         cache = Cache.new()}, Controller)
     self.folder = Instance.new("Folder")
     self.folder.Name = "Game1MnpcClientVisuals"
@@ -141,50 +162,58 @@ function Controller:_observe(player, root)
     self.cursor = 1
     local wantedKeys = {}
     local warmDistances = {}
-    for model, record in pairs(self.records) do
-        local actorRoot = rootOf(model, "HumanoidRootPart")
-        local collider = rootOf(model, "RootCollider")
-        local key = Policy.Key(Identity.Kind(model), Identity.Slug(model))
-        local entry = key and Registry.actors[key]
-        local profile = entry and entry.profile or Registry.defaults
-        local ready = actorRoot and key and model:GetAttribute("Game1MnpcKind") == record.kind
-            and model:GetAttribute("LifeState") ~= nil and Policy.Valid(profile)
-        if not ready then
-            record.distance = actorRoot and (actorRoot.Position - root.Position).Magnitude or nil
-            record.reason = not actorRoot and "missing root" or not key and "missing slug"
-                or model:GetAttribute("Game1MnpcKind") ~= record.kind and "kind mismatch"
-                or model:GetAttribute("LifeState") == nil and "missing life state" or "invalid profile"
-            record.profile = profile
-            record.target = nil
-            destroyPart(record); unmask(record); setStage(record, nil)
-            record.desired = nil
-        else
-            local distance = (actorRoot.Position - root.Position).Magnitude
-            local pin = pinReason(record, player, distance, profile, collider)
-            local desired = Policy.Resolve(distance, record.desired, profile, pin ~= nil)
-            record.reason = not profile.enabled and "profile disabled" or pin or "distance"
-            record.profile = profile
-            record.desired, record.distance = desired, distance
-            record.root, record.collider, record.key = actorRoot, collider, key
-            -- Keep a visible placeholder if server is still building FULL.
-            -- Explicit opt-out/test actors remain on their original FULL path.
-            local actual = desired
-            if desired == "FULL" and profile.enabled and model:GetAttribute("Game1GameplayTestOwner") == nil
-                and model:GetAttribute("LifeState") == "Alive" and model:GetAttribute("MonsterSpawning") ~= true
-                and not fullReady(model) then actual = "LOD1"; record.reason = "waiting for FULL" end
-            -- Demand can precede rig readiness; no warm for LOD-only actors.
-            if desired == "FULL" and (profile.enabled or distance <= profile.full + profile.hysteresis or pin) then
-                warmDistances[key] = math.min(warmDistances[key] or math.huge, distance)
-            end
-            record.target = actual
-            record.lifeState = model:GetAttribute("LifeState")
-            local asset = entry and entry.asset
-            if asset and tostring(model:GetAttribute("Game1MnpcFullModelId") or "") ~= asset.fullModelId then asset = nil end
-            record.wantedAsset = asset
-            if actual == "LOD1" and asset then wantedKeys[key] = true end
-            if actual ~= record.actual or (actual == "LOD1" and (record.boundRoot ~= actorRoot
-                or record.boundCollider ~= collider or not record.part or (asset and record.asset ~= asset) or (not asset and record.asset))) then
-                self.pending[#self.pending + 1] = record
+    local reach = Policy.AttackReach(player.Character:GetAttribute("AttackRadius"), 0, AttackConfig.Range, AttackConfig.MaxAimDistance)
+    local candidates = Spatial.Query(root.Position, math.max(maxHide, reach))
+    for model in pairs(self.observe) do candidates[model] = true end
+    for model in pairs(candidates) do
+        local record = self.records[model]
+        if record then
+            local actorRoot = rootOf(model, "HumanoidRootPart")
+            local collider = rootOf(model, "RootCollider")
+            local key = Policy.Key(Identity.Kind(model), Identity.Slug(model))
+            local entry = key and Registry.actors[key]
+            local profile = entry and entry.profile or Registry.defaults
+            local ready = actorRoot and key and model:GetAttribute("Game1MnpcKind") == record.kind
+                and model:GetAttribute("LifeState") ~= nil and Policy.Valid(profile)
+            if not ready then
+                record.distance = actorRoot and (actorRoot.Position - root.Position).Magnitude or nil
+                record.reason = not actorRoot and "missing root" or not key and "missing slug"
+                    or model:GetAttribute("Game1MnpcKind") ~= record.kind and "kind mismatch"
+                    or model:GetAttribute("LifeState") == nil and "missing life state" or "invalid profile"
+                record.profile = profile
+                record.target = nil
+                destroyPart(record); unmask(record); setStage(record, nil)
+                record.desired = nil
+                self.observe[model] = true
+            else
+                local distance = (actorRoot.Position - root.Position).Magnitude
+                local pin = pinReason(record, player, distance, profile, collider)
+                local desired = Policy.Resolve(distance, record.desired, profile, pin ~= nil)
+                record.reason = not profile.enabled and "profile disabled" or pin or "distance"
+                record.profile = profile
+                record.desired, record.distance = desired, distance
+                record.root, record.collider, record.key = actorRoot, collider, key
+                -- Keep a visible placeholder if server is still building FULL.
+                -- Explicit opt-out/test actors remain on their original FULL path.
+                local actual = desired
+                if desired == "FULL" and profile.enabled and model:GetAttribute("Game1GameplayTestOwner") == nil
+                    and model:GetAttribute("LifeState") == "Alive" and model:GetAttribute("MonsterSpawning") ~= true
+                    and not fullReady(model) then actual = "LOD1"; record.reason = "waiting for FULL" end
+                -- Demand can precede rig readiness; no warm for LOD-only actors.
+                if desired == "FULL" and (profile.enabled or distance <= profile.full + profile.hysteresis or pin) then
+                    warmDistances[key] = math.min(warmDistances[key] or math.huge, distance)
+                end
+                record.target = actual
+                self.observe[model] = (actual ~= "UNLOADED" or record.actual ~= "UNLOADED") and true or nil
+                record.lifeState = model:GetAttribute("LifeState")
+                local asset = entry and entry.asset
+                if asset and tostring(model:GetAttribute("Game1MnpcFullModelId") or "") ~= asset.fullModelId then asset = nil end
+                record.wantedAsset = asset
+                if actual == "LOD1" and asset then wantedKeys[key] = true end
+                if actual ~= record.actual or (actual == "LOD1" and (record.boundRoot ~= actorRoot
+                    or record.boundCollider ~= collider or not record.part or (asset and record.asset ~= asset) or (not asset and record.asset))) then
+                    self.pending[#self.pending + 1] = record
+                end
             end
         end
     end
@@ -199,6 +228,8 @@ function Controller:Step(dt)
         if self.playerRoot then WorldAnimations.Update({}) end
         self.playerRoot = nil
         self.waitingForPlayerRoot = true
+        self.elapsed = self.elapsed + dt
+        if self.elapsed >= INTERVAL then self.elapsed = 0; self.cache:YieldOutside({}) end
         return
     end
     self.waitingForPlayerRoot = false
@@ -251,7 +282,9 @@ function Controller:Describe()
             if node:IsA("Bone") then bones = bones + 1 end
             if node:IsA("Animator") then animators = animators + 1 end
         end
-        local row = {name = model.Name, kind = record.kind, distance = record.distance,
+        local actorRoot = rootOf(model, "HumanoidRootPart")
+        local distance = self.playerRoot and actorRoot and (actorRoot.Position - self.playerRoot.Position).Magnitude or record.distance
+        local row = {name = model.Name, kind = record.kind, distance = distance,
             meshes = meshes, bones = bones, animators = animators,
             audit = model:GetAttribute("Game1MnpcResourceAudit"),
             hitboxes = tonumber(model:GetAttribute("CombatHitboxCount")) or 0,

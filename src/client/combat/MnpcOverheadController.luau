@@ -9,6 +9,7 @@ local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("Chara
 local HealthBarView = require(script.Parent:WaitForChild("HealthBarView"))
 local HealthUiSettings = require(script.Parent:WaitForChild("HealthUiSettings"))
 local CameraController = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CameraController"))
+local Spatial = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcClientSpatialIndex"))
 local Registry = require(script.Parent:WaitForChild("MnpcOverheadRegistry"))
 local Policy = require(script.Parent:WaitForChild("OverheadVisibilityPolicy"))
 local Pool = require(script.Parent:WaitForChild("OverheadViewPool"))
@@ -25,6 +26,7 @@ local connections = {}
 local pool, registry, own, style, currentGui
 local started = false
 local epoch = 0
+local previousCandidates = {}
 local function reticleTarget(radius)
     local origin, direction = CameraController.GetAimRay()
     if not origin or not direction then return nil end
@@ -84,32 +86,46 @@ local function refresh()
     }
     local level = if character then tonumber(character:GetAttribute("Level")) or 1 else 1
     local pending = {}
-    for model, record in pairs(registry.ready) do
-        local distSq = math.huge
-        if playerRoot then
-            local delta = record.anchor.Position - playerRoot.Position
-            distSq = delta:Dot(delta)
+    local candidates = playerRoot and Spatial.Query(playerRoot.Position, math.max(radius, profile.nameRadiusStuds, profile.healthRadiusStuds)) or {}
+    for model in pairs(registry.readyTests) do candidates[model] = true end
+    for model in pairs(pool.active) do candidates[model] = true end
+    -- Retire leases and pending priority from the previous neighborhood once.
+    for model in pairs(previousCandidates) do
+        if not candidates[model] then
+            local record = registry.ready[model]
+            if record then record.waitSince = nil end
         end
-        local name, hp, icon
-        if record.kind == "Monster" then
-            name, hp, icon = Policy.Monster(model, context, distSq <= radius * radius)
-        else
-            name, hp, icon = Policy.Npc(model, context, distSq)
-        end
-        local view = pool.active[model]
-        if view and not view.IsAttached(currentGui) then
-            pool:Release(model, now, true)
-            view = nil
-        end
-        if not (name or hp or icon) then
-            pool:Release(model, now)
-            record.waitSince = nil
-        elseif view then
-            show(record, view, name, hp, icon, level, now)
-            record.waitSince = nil
-        elseif not record.retryAt or now >= record.retryAt then
-            record.waitSince = record.waitSince or now
-            table.insert(pending, {record=record, name=name, hp=hp, icon=icon, distance=distSq})
+    end
+    previousCandidates = candidates
+    for model in pairs(candidates) do
+        local record = registry.ready[model]
+        if record then
+            local distSq = math.huge
+            if playerRoot then
+                local delta = record.anchor.Position - playerRoot.Position
+                distSq = delta:Dot(delta)
+            end
+            local name, hp, icon
+            if record.kind == "Monster" then
+                name, hp, icon = Policy.Monster(model, context, distSq <= radius * radius)
+            else
+                name, hp, icon = Policy.Npc(model, context, distSq)
+            end
+            local view = pool.active[model]
+            if view and not view.IsAttached(currentGui) then
+                pool:Release(model, now, true)
+                view = nil
+            end
+            if not (name or hp or icon) then
+                pool:Release(model, now)
+                record.waitSince = nil
+            elseif view then
+                show(record, view, name, hp, icon, level, now)
+                record.waitSince = nil
+            elseif not record.retryAt or now >= record.retryAt then
+                record.waitSince = record.waitSince or now
+                table.insert(pending, {record=record, name=name, hp=hp, icon=icon, distance=distSq})
+            end
         end
     end
     -- Allocate only for the current eligibility snapshot. Existing idle views
@@ -198,6 +214,7 @@ function Controller.Stop()
     registry:Stop()
     pool:Clear()
     own:Clear()
+    previousCandidates = {}
     registry, pool, own, currentGui, style = nil, nil, nil, nil, nil
 end
 return table.freeze(Controller)

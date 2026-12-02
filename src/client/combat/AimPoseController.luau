@@ -242,6 +242,10 @@ end
 
 -- Only accepted remote attacks (and their short release fade) are registered.
 -- The same bridge maths follows native/legacy authored composition on each viewer.
+function AimPoseController.DropObserver(model: Model)
+    observers[model] = nil
+end
+
 function AimPoseController.SetObserver(model: Model, active: boolean)
     local entry = observers[model]
     if active then

@@ -11,7 +11,7 @@ local MonsterLocomotionSampler = require(script.Parent:WaitForChild("MonsterLoco
 local Pool = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorSamplerPool"))
 local ActorLowerBodyPose = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorLowerBodyPose"))
 
-local LocalVisibility = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcLocalVisibility"))
+local LocalVisibility = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorLocalVisibility"))
 local RigObserver = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcRigObserver"))
 local NativeLower = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("NativeActorLowerTrack"))
 local Controller = {}

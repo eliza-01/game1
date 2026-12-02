@@ -10,6 +10,7 @@ local Composer = require(script.Parent:WaitForChild("AttackUpperBodyComposer"))
 local AimPose = require(script.Parent.Parent.Parent:WaitForChild("combat"):WaitForChild("AimPoseController"))
 local NativePlayerLower = require(script.Parent:WaitForChild("NativePlayerLowerTrack"))
 local Probe = require(script.Parent.Parent.Parent:WaitForChild("PerformanceProbe"))
+local RemoteLod = require(script.Parent.Parent:WaitForChild("RemoteCharacterLod"))
 local Controller = {}
 local function coverage(state, path)
     if Probe.IsCapturing() then
@@ -37,11 +38,11 @@ local function stop(entry)
     entry.track = nil
     entry.native = false
     entry.composer.End()
-    AimPose.SetObserver(entry.model, false)
+    if RemoteLod.Visible(entry.model) then AimPose.SetObserver(entry.model, false) else AimPose.DropObserver(entry.model) end
 end
 
 local function eligible(entry): boolean
-    return entry.player.Character == entry.model and entry.model.Parent ~= nil
+    return RemoteLod.Visible(entry.model) and entry.player.Character == entry.model and entry.model.Parent ~= nil
         and entry.model:GetAttribute("LifeState") == "Alive"
         and entry.model:GetAttribute("SkillStunned") ~= true
 end
@@ -61,8 +62,12 @@ local function align(entry)
 end
 
 local function refresh(entry)
+    if not eligible(entry) then
+        if entry.state then stop(entry) end
+        return
+    end
     local state = decode(entry.model)
-    if not eligible(entry) or not state or state.endAt <= Workspace:GetServerTimeNow() then stop(entry); return end
+    if not state or state.endAt <= Workspace:GetServerTimeNow() then stop(entry); return end
     if entry.state and entry.state.serial == state.serial then
         -- Bounce is the only same-serial update. If loading is in progress,
         -- the completion callback will align against the latest snapshot.
@@ -167,6 +172,9 @@ local function bind(player, model)
         table.insert(entry.connections, model:GetAttributeChangedSignal(attribute):Connect(fn))
     end
     watch(ATTRIBUTE, function() refresh(entry) end)
+    watch(RemoteLod.Attribute, function()
+        if RemoteLod.Visible(entry.model) then refresh(entry) else stop(entry) end
+    end)
     watch("LifeState", function() if not eligible(entry) then stop(entry) else refresh(entry) end end)
     watch("SkillStunned", function() if not eligible(entry) then stop(entry) end end)
     watch("EquippedWeaponType", function() if entry.state and entry.weapon ~= model:GetAttribute("EquippedWeaponType") then stop(entry) end end)

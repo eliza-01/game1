@@ -6,6 +6,13 @@
     "sway": 70,
     "firefly": 70
   },
+  "characters": {
+    "faceFull": 15,
+    "faceMedium": 35,
+    "faceFar": 60,
+    "hide": 200,
+    "hysteresis": 10
+  },
   "modes": {
     "stone_fence_02": "lod1",
     "stone_pillar_03": "lod1",

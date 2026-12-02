@@ -8,6 +8,9 @@ local Timeline=require(Shared:WaitForChild("AnimationEventTimeline"))
 local Contract=require(Shared:WaitForChild("FaceEmotionContract"))
 local Resolver=require(script.Parent:WaitForChild("AnimationResolver"))
 local Presenter=require(script.Parent:WaitForChild("FacePresentation"))
+local Cadence=require(script.Parent:WaitForChild("FaceCadence"))
+local Distances=require(script.Parent.Parent:WaitForChild("CharacterLodDistances"))
+local RemoteLod=require(script.Parent.Parent:WaitForChild("RemoteCharacterLod"))
 local Idle=require(Shared:WaitForChild("FaceIdleDefaults"))
 local Controller={}
 local started=false
@@ -19,6 +22,7 @@ end
 
 function Controller.Bind(character: Model, descriptors: {any}?)
     if sessions[character] then return sessions[character] end
+    if not RemoteLod.Visible(character) then return nil end
     local presenter=Presenter.new(character)
     local animator=character:FindFirstChildWhichIsA("Animator",true)
     if not presenter or not animator then
@@ -143,27 +147,68 @@ function Controller.StepSession(self,delta: number)
     self.presenter:Step(presentationDelta,faceEntry==nil)
 end
 
+local function spatialRoot(character)
+    if not character then return nil end
+    local root=character:FindFirstChild("RootCollider") or character:FindFirstChild("NavigationRoot") or character.PrimaryPart
+    return root and root:IsA("BasePart") and root or nil
+end
+
+local function distanceOf(session, localRoot)
+    local root=spatialRoot(session.character)
+    if not root or not localRoot then return nil end
+    local distance=(root.Position-localRoot.Position).Magnitude
+    local camera=workspace.CurrentCamera
+    return camera and math.min(distance,(root.Position-camera.CFrame.Position).Magnitude) or distance
+end
+
+function Controller.StepLod(session, delta, localCharacter, localRoot)
+    Cadence.Step(session,delta,session.character==localCharacter,localRoot,distanceOf,Controller.StepSession,Distances.Interval)
+end
+
 function Controller.Start()
     if started then return end
     started=true
     local links={}
     local function watchPlayer(player)
+        if links[player] then return end
         local characterLinks={}
         local function bind(character)
+            if characterLinks[character] then return end
             local pending=false
             local function tryBind()
-                if pending then return end
+                if pending or not RemoteLod.Visible(character) then return end
                 pending=true
                 task.defer(function()
                     pending=false
-                    if character.Parent and not sessions[character] then Controller.Bind(character) end
+                    if player.Character==character and character.Parent and RemoteLod.Visible(character) and not sessions[character] then Controller.Bind(character) end
                 end)
             end
-            characterLinks[character]=character.DescendantAdded:Connect(tryBind)
+            local function changed(node)
+                local session=sessions[character]
+                -- Streaming can deliver the rig in several pieces. Retry incomplete
+                -- binds, but do not rebuild an active face on unrelated equipment.
+                if not session then tryBind(); return end
+                local slot=node:IsA("MeshPart") and node:GetAttribute("CharacterPartSlot") or nil
+                local relevant=node:IsA("Animator") or node.Name=="rig_carrier"
+                    or slot=="eye_l" or slot=="eye_r" or slot=="brow_l" or slot=="brow_r"
+                    or (node:IsA("Bone") and string.sub(node.Name,1,5)=="face_")
+                if not relevant then return end
+                session:Destroy()
+                tryBind()
+            end
+            characterLinks[character]={character.DescendantAdded:Connect(changed),
+                character:GetAttributeChangedSignal(RemoteLod.Attribute):Connect(function()
+                    if not RemoteLod.Visible(character) then
+                        if sessions[character] then sessions[character]:Destroy() end
+                    else tryBind() end
+                end),character.DescendantRemoving:Connect(changed)}
             tryBind()
         end
         links[player]={player.CharacterAdded:Connect(bind),player.CharacterRemoving:Connect(function(character)
-            if characterLinks[character] then characterLinks[character]:Disconnect();characterLinks[character]=nil end
+            if characterLinks[character] then
+                for _,connection in characterLinks[character] do connection:Disconnect() end
+                characterLinks[character]=nil
+            end
             if sessions[character] then sessions[character]:Destroy() end
         end)}
         links[player].characterLinks=characterLinks
@@ -174,8 +219,8 @@ function Controller.Start()
         local link=links[player]
         if not link then return end
         for _,connection in ipairs(link) do connection:Disconnect() end
-        for character,connection in link.characterLinks do
-            connection:Disconnect();if sessions[character] then sessions[character]:Destroy() end
+        for character,connections in link.characterLinks do
+            for _,connection in connections do connection:Disconnect() end;if sessions[character] then sessions[character]:Destroy() end
         end
         links[player]=nil
     end)
@@ -187,7 +232,9 @@ function Controller.Start()
     -- Face display meshes are world-space anchored copies: render their CFrames
     -- after that pose, otherwise eyes can trail the head during an attack.
     RunService.PostSimulation:Connect(PerformanceProbe.Wrap("Animation.FacePost", function(delta)
-        for _,session in sessions do Controller.StepSession(session,delta) end
+        local character=Players.LocalPlayer and Players.LocalPlayer.Character
+        local root=spatialRoot(character)
+        for _,session in sessions do Controller.StepLod(session,delta,character,root) end
     end))
 end
 return Controller

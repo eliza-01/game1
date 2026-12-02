@@ -36,6 +36,8 @@ local Appearance = require(World:WaitForChild("RuntimeVisualAppearance"))
 local MnpcLodController = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcLodController"))
 local DebugIdentity = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugIdentity"))
 local EffectDistances = require(script.Parent:WaitForChild("WorldEffectDistances"))
+local RemoteCharacterLod = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("RemoteCharacterLod"))
+local CharacterDistances = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CharacterLodDistances"))
 local WorldEffectLod = require(script.Parent:WaitForChild("WorldEffectLod"))
 local Streamer = {}
 local started = false
@@ -254,6 +256,7 @@ function Streamer.Start()
         end)
     end
     EffectDistances.Configure(manifest)
+    CharacterDistances.Configure(manifest)
     local worldEffects = WorldEffectLod.new(Workspace)
     local observeEffects = PerformanceProbe.Wrap("World.EffectDistance", function(position) worldEffects:Observe(position) end)
     local compositeEffects = if manifest then LocationCompositeEffects.new(Workspace, composites, diagnostics, paths, worldEffects) else nil
@@ -552,7 +555,17 @@ function Streamer.Start()
     local checkMovement=PerformanceProbe.Wrap("LOD.MovementGate",function(root,position,now,warp)
         return gate:Check(root,position,now,warp)
     end)
+    local characterLodEnabled = true
+    local observeCharacters = PerformanceProbe.Wrap("LOD.Characters", RemoteCharacterLod.Observe)
     local heartbeatConnection = RunService.Heartbeat:Connect(PerformanceProbe.Wrap("LOD.Heartbeat", function(dt)
+        if characterLodEnabled then
+            local ok, reason = pcall(observeCharacters, dt)
+            if not ok then
+                characterLodEnabled = false
+                RemoteCharacterLod.Reset()
+                warn("[game1][Characters LOD] disabled after presentation error: " .. tostring(reason))
+            end
+        end
         PerformanceProbe.Frame(dt)
         if mnpc then
             local ok, reason = pcall(stepMnpc, mnpc, dt)
@@ -583,7 +596,10 @@ function Streamer.Start()
         if preview then
             -- Preview inventory/marker changes are independent of movement.
             local refreshed=preview:Refresh()
-            if refreshed then EffectDistances.Configure(preview.data) end
+            if refreshed then
+                EffectDistances.Configure(preview.data)
+                CharacterDistances.Configure(preview.data)
+            end
             if observe or refreshed then preview:Resolve(priorityPosition) end
             if readinessDue or observe or refreshed then preview:Step(MAX_CHANGES_PER_TICK) end
             preview:FollowMoving()
@@ -716,6 +732,7 @@ function Streamer.Stop()
         state.prototypeChangedConnection}) do
         if connection then pcall(function() connection:Disconnect() end) end
     end
+    RemoteCharacterLod.Reset()
     if state.mnpc then state.mnpc:Destroy() end
     if state.runtimeWork then state.runtimeWork:Destroy() end
     if state.paths then state.paths:Destroy() end

@@ -8,12 +8,12 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0036.md",
-  "specSha256": "59e0050935be62ef0735c7247b50066dd0ef2d556db3a174174dfdbd1f88ea85",
+  "specSha256": "519a2b44e4179914b82d5eb106129d80e6299a9a0f07160e9ec09426cce08331",
   "dependsOn": [
     "KBN-0035"
   ],
-  "revision": 10,
-  "updatedAt": "2026-12-01T21:45:23+00:00",
+  "revision": 11,
+  "updatedAt": "2026-12-02T00:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0036-T01",
@@ -59,6 +59,11 @@
       "id": "KBN-0036-T09",
       "title": "M728 · Общий SpatialEnvelopeGrid.QueryRadius (дедупликация, bounded broadphase), отдельные server/client владельцы. WorldEffectAnchorIndex: статичные якоря индексируются один раз, streaming/топология/перемещение инвалидируют записи; физические и анимируемые якоря обновляются по cadence. Lua: 300 сравнений с эталоном и 1000 статичных эффектов; native NOT_RUN.",
       "done": true
+    },
+    {
+      "id": "KBN-0036-T10",
+      "title": "M729 · Shared client MNPC spatial broadphase: static indexed by events, moving refresh on query; LOD/overhead/autoaim retain exact range and pin policies.",
+      "done": true
     }
   ],
   "acceptance": [
@@ -85,6 +90,12 @@
       "title": "M728 · Studio/DEV: Общий SpatialEnvelopeGrid.QueryRadius (дедупликация, bounded broadphase), отдельные server/client владельцы. WorldEffectAnchorIndex: статичные якоря индексируются один раз, streaming/топология/перемещение инвалидируют записи; физические и анимируемые якоря обновляются по cadence. Lua: 300 сравнений с эталоном и 1000 статичных эффектов; native NOT_RUN.",
       "status": "NOT_RUN",
       "evidence": "Offline Lua mocks/source tests PASS; native NOT_RUN."
+    },
+    {
+      "id": "KBN-0036-A05",
+      "title": "M729 · Compare client LOD, name/HP and autoaim through FULL/LOD1/UNLOADED transitions, streaming, GP pins and crowded battle.",
+      "status": "NOT_RUN",
+      "evidence": "Offline Lua doubles; native Studio/DEV and CPU/RAM/network measurement NOT_RUN."
     }
   ]
 }

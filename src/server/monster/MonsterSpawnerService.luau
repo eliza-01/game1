@@ -326,6 +326,12 @@ local function spawnOne(state: any): Model?
     if not initialShell then MnpcLifecycle.MarkRigReady(model) end
     if prepared and not record.testOwner and (initialShell or (hitbox and hitbox.count > 0 and entry.deathTrack)) then
         Demand.Register(model, {
+            pauseWander = function() return wanderController:Pause(entry) end,
+            resumeWander = function()
+                if state.instances[model] == entry and model.Parent and not entry.dying then
+                    wanderController:Start(state, model, entry)
+                end
+            end,
             canRelease = function()
                 return model:GetAttribute("Damageable") == true and MonsterAgentLifecycle.HasPose(model)
             end,

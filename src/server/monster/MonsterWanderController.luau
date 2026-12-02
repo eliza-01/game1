@@ -101,6 +101,7 @@ function MonsterWanderController.new(spawnRandom: Random, spawnGeometry: any, pr
     end
 
     local function startWanderLoop(state: any, model: Model, entry: any)
+        if entry.wanderThread and coroutine.status(entry.wanderThread) ~= "dead" then return end
         local radius = math.max(0, finite(state.record.spawnRadius, 0))
         if radius <= 0 or not entry.humanoid or not entry.navigationRoot then
             model:SetAttribute("MonsterWanderEnabled", false)
@@ -200,10 +201,16 @@ function MonsterWanderController.new(spawnRandom: Random, spawnGeometry: any, pr
     function controller:Stop(entry: any)
         stopWanderMovement(entry)
     end
+    function controller:Pause(entry: any): boolean
+        -- Do not interrupt an actual route; wait for its natural idle pause.
+        if entry.wandering or entry.dying then return false end
+        controller:Dispose(entry)
+        return true
+    end
     function controller:Dispose(entry: any)
         stopWanderMovement(entry)
         -- The task may be inside its initial delay or between wander attempts.
-        -- Cancellation is reserved for final release; combat pauses never cancel it.
+        -- Physical sleep and final release cancel the worker; combat pauses do not.
         local thread = entry.wanderThread
         entry.wanderThread = nil
         if thread and coroutine.status(thread) ~= "dead" then

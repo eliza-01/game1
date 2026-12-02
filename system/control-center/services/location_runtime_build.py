@@ -461,7 +461,7 @@ def _runtime_payload(rows, *, snapshot_id, catalog_digest, settings=None, houses
         raise ValueError('Runtime manifest exceeds 5000 placements')
     payload = {
         'schemaVersion': 4, 'hysteresis': settings['hysteresis'], 'kind': RUNTIME_MANIFEST_KIND,
-        'light': settings['light'],
+        'light': settings['light'], 'characters': settings['characters'],
         'snapshotRevision': snapshot_id, 'catalogDigest': catalog_digest,
         'publishAllowed': False, 'targets': targets,
         'modes': {slug: runtime_mode(settings, slug) for slug in targets},
@@ -819,7 +819,7 @@ class RuntimePlaceBuilder:
                 **{k: meta[k] for k in ('scriptCount', 'scriptSha256', 'gameplayAtlasId') if k in meta},
                 'targets': runtime_payload['targets'], 'modes': runtime_payload['modes'],
                 'assetDistances': runtime_payload['assetDistances'], 'hysteresis': settings['hysteresis'], 'workspace': settings['workspace'],
-                'light': settings['light'],
+                'light': settings['light'], 'characters': settings['characters'],
                 'removedVisualMeshParts': sum(len(x) if isinstance(x, list) else 1 for _row, _model, x in matched),
                 'convertedHouseVisualMeshParts': converted_house_parts,
                 'housePlacements': len(selected_houses),
@@ -842,7 +842,7 @@ class RuntimePlaceBuilder:
                 'blockFireCount': meta['blockFireCount'], 'blockFireTextureIds': meta['blockFireTextureIds'],
                 'runtimeVisualMarker': RUNTIME_MANIFEST_NAME,
                 'removedAuthoringInstances': len(authored_refs),
-                'streamingModes': runtime_payload['modes'], 'workspace': settings['workspace'], 'light': settings['light'],
+                'streamingModes': runtime_payload['modes'], 'workspace': settings['workspace'], 'light': settings['light'], 'characters': settings['characters'],
                 'publishAllowed': False,
                 'note': 'Draft only: bounded client FULL/LOD1 pilot embedded; Studio and mobile validation NOT_RUN; publish gate closed',
             }, ensure_ascii=False, indent=2), encoding='utf-8')

@@ -10,6 +10,7 @@ local Attack = require(Shared:WaitForChild("combat"):WaitForChild("AttackConfig"
 local DebugAccess = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 local PlayerIndex = require(script.Parent:WaitForChild("PlayerSpatialIndex"))
 local Root = require(script.Parent:WaitForChild("ActorTargetRoot"))
+local PhysicalSleep = require(script.Parent:WaitForChild("ActorPhysicalSleep"))
 local Demand = {}
 local records, pending = {}, {}
 local activeBuild = nil
@@ -109,6 +110,7 @@ end
 function Demand.Remove(model)
     local record = records[model]
     if not record then return end
+    PhysicalSleep.Wake(record, false)
     records[model], pending[record] = nil, nil
     if activeBuild == record and record.stage ~= "loading" then activeBuild = nil end
     -- Keep the single admission slot until any yielding preparation returns.
@@ -163,9 +165,22 @@ function Demand.WakeRadius(agent)
     local radius, extent = candidateRadius(agent.model, profile)
     -- The outer envelope includes maximum aim reach, but only a player whose
     -- real weapon reach / FULL threshold qualifies actually wakes this shell.
-    return radius, false, function(player, margin)
+    local sleepRadius = record.motion and record.sleepRadius or 0
+    return math.max(radius, sleepRadius), false, function(player, margin)
+        if sleepRadius > 0 then
+            local other = Root.Get(player.Character)
+            if other then
+                local delta = other.Position - agent.root.Position
+                if delta.X * delta.X + delta.Z * delta.Z <= (sleepRadius + margin)^2 then return true end
+            end
+        end
         return playerDemand(player, agent.root.Position, profile, "LOD1", extent, margin) ~= nil
-    end, math.max(profile.full + profile.hysteresis, extent + 8)
+    end, math.max(profile.full + profile.hysteresis, extent + 8, sleepRadius)
+end
+
+function Demand.WakePhysical(model)
+    local record = records[model]
+    if record then PhysicalSleep.Wake(record, true) end
 end
 
 function Demand.PlayerWakeReach(player)
@@ -174,7 +189,7 @@ function Demand.PlayerWakeReach(player)
     return Policy.AttackReach(character:GetAttribute("AttackRadius"), 0, Attack.Range, Attack.MaxAimDistance)
 end
 
-function Demand.Step(agent, now)
+function Demand.Step(agent, now, adaptive)
     local model = agent.model
     local record = records[model]
     if not record or not current(model, record) or record.stage == "fault" then return end
@@ -196,6 +211,25 @@ function Demand.Step(agent, now)
     -- Disabled ordinary FULL path incurs no additional spatial query.
     if not enabled() and record.stage == "full" then record.farSince = nil; return end
     local wanted, distance = need(agent, record.stage == "full")
+    -- Physical sleep is stricter than rig release: retain movement throughout
+    -- the visible LOD1 ring, and wake early before any player reaches it.
+    if record.stage == "shell" and record.callbacks.pauseWander then
+        local profile = profileOf(model)
+        local valid = adaptive and enabled() and Policy.Valid(profile) and profile.enabled
+        local radius = valid and profile.hide + profile.hysteresis + 12 or 0
+        if valid and model:GetAttribute("MonsterAggressive") == true and agent.aggroRadiusOf then
+            radius = math.max(radius, agent.aggroRadiusOf(agent) + 12)
+        end
+        local mustWake = not valid or wanted or pinned(agent)
+            or (record.motion and not agent.root.Anchored)
+            or PlayerIndex.HasNearby(agent.root.Position, radius)
+        if mustWake then
+            PhysicalSleep.Wake(record, true)
+        elseif not record.motion then
+            record.sleepRadius = radius
+            PhysicalSleep.Try(record, agent)
+        end
+    end
     if record.stage == "full" then
         if wanted or not record.callbacks.canRelease() then record.farSince = nil; return end
         -- Qualification is established only after native readiness and the

@@ -934,6 +934,7 @@
         <button id="lod-tab-location" type="button" role="tab" aria-selected="true" aria-controls="lod-location-panel">Location Assets</button>
         <button id="lod-tab-house" type="button" role="tab" aria-selected="false" aria-controls="lod-house-panel">Real Estate</button>
         <button id="lod-tab-mnpc" type="button" role="tab" aria-selected="false" aria-controls="lod-mnpc-panel">MNPC</button>
+        <button id="lod-tab-characters" type="button" role="tab" aria-selected="false" aria-controls="lod-characters-panel">Characters</button>
         <button id="lod-tab-light" type="button" role="tab" aria-selected="false" aria-controls="lod-light-panel">Light</button>
       </div>
     </div>
@@ -956,6 +957,26 @@
             <option value="ready">Готовы к Preflight</option><option value="review">Требуют проверки</option></select></div></div>
       <div id="lod-house-rows" class="lm-house-cards"><p class="lm-house-empty">Загрузка домов…</p></div>
       <p id="lod-house-message" class="lm-note" role="status" aria-live="polite"></p>
+    </div>
+    <div id="lod-characters-panel" role="tabpanel" aria-labelledby="lod-tab-characters" hidden>
+      <h4>Characters · Player presentation</h4>
+      <div class="lm-table"><table><thead><tr><th>Component</th><th>Readiness</th></tr></thead><tbody>
+        <tr><td>Model / rig / equipment</td><td>FULL / HIDDEN · LOD1 asset not available</td></tr>
+        <tr><td>Procedural facial animation</td><td>Distance LOD · active</td></tr>
+        <tr><td>Remote attack composition / aim</td><td>Visible only · server phase restored on return</td></tr>
+        <tr><td>Native Animator / physics / replication</td><td>Engine-owned · retained</td></tr>
+      </tbody></table></div>
+      <p class="lm-note">Другие игроки · максимальная дистанция каждого режима (studs). Свой персонаж и следование глаз за головой — без ограничения.</p>
+      <div class="lm-setting-grid">
+        <label>Full · every frame<input id="lod-characters-faceFull" type="number" min="1" max="10000" step="1"></label>
+        <label>Medium · 15 Hz<input id="lod-characters-faceMedium" type="number" min="1" max="10000" step="1"></label>
+        <label>Far · 5 Hz<input id="lod-characters-faceFar" type="number" min="1" max="10000" step="1"></label>
+        <label>Hide · studs<input id="lod-characters-hide" type="number" min="1" max="10000" step="1"></label>
+        <label>Hysteresis · studs<input id="lod-characters-hysteresis" type="number" min="0" max="100" step="1"></label>
+      </div>
+      <p class="lm-note">Дальше Far — мимика отключена. За Hide — локально скрыты модель, экипировка и встроенные эффекты, освобождены face copies и observer sampler. Камера, дистанция оружия и собственный персонаж защищены. Скелет, физика и репликация не выгружаются.</p>
+      <div class="actions"><button id="lod-save-characters" class="primary" type="button">Save Character distances</button></div>
+      <p id="lod-characters-status" class="lm-note" role="status" aria-live="polite"></p>
     </div>
     <div id="lod-light-panel" role="tabpanel" aria-labelledby="lod-tab-light" hidden>
       <p class="lm-note">Дистанция от персонажа · studs. 0 — отключить эффект. Range источника и геометрия не меняются.</p>
@@ -1351,7 +1372,7 @@
 <script src="location-instance-manager.js?v=351&geometry=2&collision=1&review=354"></script>
 <script src="place-registry.js?v=676"></script>
 <script src="mnpc-lod-manager.js?v=651"></script>
-<script src="lod-manager.js?v=717"></script>
+<script src="lod-manager.js?v=730"></script>
 <script src="location-publication-state.js?v=253"></script>
 <script src="location-sync-grouping.js?v=262"></script>
 <script src="lod-reuse-picker.js?v=411"></script>

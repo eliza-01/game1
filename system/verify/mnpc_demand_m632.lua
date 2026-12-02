@@ -3,9 +3,12 @@ table.freeze = function(t) return t end
 math.clamp = function(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 local now, enabled, queries = 0, false, 0
 local players, queued = {}, {}
+local ground = true
+local support = {Anchored=true,IsA=function(_,k) return k=="BasePart" end}
 local tree = {WaitForChild=function(self,key) if key=='Game1Shared' or key=='world' or key=='combat' or key=='balance' or key=='dev' then return self end return key end}
 game = {GetService=function(_, key)
     if key == "ReplicatedStorage" then return tree end
+    if key == "Workspace" then return {Raycast=function() if ground then return {Instance=support,Normal={Y=1}} end end} end
     error("Unexpected service: " .. key)
 end}
 script = {Parent={WaitForChild=function(_, key) return key end}}
@@ -13,8 +16,9 @@ local policy = dofile(arg[2])
 local profiles = {defaults={enabled=true,full=100,hide=200,hysteresis=10},actors={['npc:disabled']={profile={enabled=false,full=100,hide=200,hysteresis=10}},['npc:long']={profile={enabled=true,full=300,hide=500,hysteresis=10}}}}
 local originalRequire = require
 require = function(key)
+    if key == "ActorPhysicalSleep" then return dofile(arg[1]:gsub("MnpcDemandLifecycle.luau$", "ActorPhysicalSleep.luau")) end
     if key == "GameOptions" then return {MnpcDemandEnabled=function() return enabled end} end
-    if key == "PlayerSpatialIndex" then return {Query=function(_,radius) queries=queries+1; return players end} end
+    if key == "PlayerSpatialIndex" then return {Query=function(_,radius) queries=queries+1; return players end, HasNearby=function(p,r) for _,v in ipairs(players) do local q=v.Character.Position; if (p.X-q.X)^2+(p.Z-q.Z)^2<=r*r then return true end end return false end} end
     if key == "ActorTargetRoot" then return {Get=function(character) return character end} end
     if key == "MnpcLodPolicy" then return policy end
     if key == "MnpcVisualIdentity" then return dofile(arg[2]:gsub("MnpcLodPolicy.luau$", "MnpcVisualIdentity.luau")) end
@@ -34,12 +38,15 @@ local function player(x,z,reach,y)
         assert(key=="AttackRadius"); return reach
     end}}
 end
+Vector3={new=function(x,y,z) return vec(x,z,y) end,zero={Magnitude=0}}
+RaycastParams={new=function() return {} end}
+Enum={RaycastFilterType={Exclude="Exclude"}}
 os.clock=function() return now end
 warn=function() end
 task={spawn=function(f) table.insert(queued,f) end}
 local function dispatch() local f=table.remove(queued,1); assert(f); f() end
 local Demand = dofile(arg[1])
-local function actor(kind,x,slug,initial,template)
+local function actor(kind,x,slug,initial,template,physical)
     local attrs={LifeState="Alive", Damageable=not initial, HP=77,Game1MnpcKind=kind}
     attrs[kind=='NPC' and 'NpcSlug' or 'MonsterSlug']=slug or 'same'
     local function node(class) return {IsA=function(_,name) return class==name end} end
@@ -50,9 +57,16 @@ local function actor(kind,x,slug,initial,template)
         FindFirstChild=function(_,k) assert(k=='RootCollider'); return {Size={Magnitude=10}} end}
     local a={model=model,root={Position=vec(x,0)},state="Idle",kind=kind}
     local data={release=0,acquire=0,ready=true,allow=true,fail=false}
+    if physical then
+        a.root.Parent=true; a.root.Anchored=false; a.root.Size={Y=2}; a.root.AssemblyLinearVelocity=Vector3.zero; a.root.AssemblyAngularVelocity=Vector3.zero
+        a.root.SetNetworkOwner=function() data.owner=(data.owner or 0)+1 end
+        a.humanoid={Parent=true,HipHeight=2}; data.pause=0; data.resume=0; data.allowPause=true
+    end
     if initial then assert(Demand.CanSpawnShell(model,a.root,template)) end
     Demand.Register(model,{
         canRelease=function() return data.allow end,
+        pauseWander=physical and function() if not data.allowPause then return false end; data.pause=data.pause+1; return true end or nil,
+        resumeWander=physical and function() data.resume=data.resume+1 end or nil,
         release=function() data.release=data.release+1; attrs.Damageable=false; descendants={};attrs.CombatHitboxCount=nil; return true end,
         acquire=function(alive) data.acquire=data.acquire+1; if data.cancel then data.cancel(); assert(not alive()) end; if not data.fail then descendants={node("MeshPart"),node("Bone"),node("Animator")};attrs.CombatHitboxCount=5 end; return not data.fail end,
         ready=function() return data.ready end,
@@ -119,3 +133,24 @@ b.target=nil; step(b,131); step(b,136); assert(bd.release==2)
 local v,va,vd=actor('Monster',0)
 players={player(0,0,9,120)}; step(v,137); step(v,142); assert(vd.release==1)
 print('M645 demand oracle: shared FULL thresholds, live per-player reach, mixed admission, 3D distance, pins, retries, timeout and cancellation passed')
+
+-- M729: actual physical sleep on a qualified shell, not a visual-only LOD.
+local f,fa,fd=actor('Monster',10000,nil,true,template,true)
+players={}; now=150; Demand.Step(f,now,true)
+assert(f.root.Anchored and f.physicalSleep and fd.pause==1 and fa.HP==77)
+local radius,pin,qualify=Demand.WakeRadius(f)
+assert(radius>=222 and not pin and qualify(player(10180,0,9),0) and not qualify(player(10500,0,9),0))
+players={player(10180,0,9)}; Demand.Step(f,151,true)
+assert(not f.root.Anchored and not f.physicalSleep and fd.resume==1 and fa.Game1MnpcDemandStage=='shell')
+players={}; fd.allowPause=false; Demand.Step(f,152,true); assert(not f.root.Anchored)
+fd.allowPause=true; ground=false; Demand.Step(f,153,true); assert(not f.root.Anchored)
+ground=true; f.root.AssemblyLinearVelocity={Magnitude=4}; Demand.Step(f,154,true); assert(not f.root.Anchored)
+f.root.AssemblyLinearVelocity=Vector3.zero; Demand.Step(f,155,true); assert(f.root.Anchored)
+Demand.WakePhysical(f.model); assert(not f.root.Anchored and fd.resume==2)
+fa.MonsterAggressive=true; f.aggroRadiusOf=function() return 300 end
+players={player(10280,0,9)}; Demand.Step(f,156,true); assert(not f.root.Anchored)
+players={}; Demand.Step(f,157,true); assert(f.root.Anchored)
+Demand.Step(f,158,false); assert(not f.root.Anchored and fd.resume==3)
+Demand.Step(f,159,true); assert(f.root.Anchored)
+Demand.Remove(f.model); assert(not f.root.Anchored and fd.resume==3 and fd.owner==4 and fa.HP==77)
+print('M729 physical sleep: visible ring, support/velocity/route gates, aggro, damage wake, disable and removal passed')

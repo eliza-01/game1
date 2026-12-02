@@ -3,6 +3,7 @@ local Trace=require(script.Parent:WaitForChild("MonsterNavigationTrace"))
 -- Contract: Aggro -> Chase -> Attack. While an authored attack is still active,
 -- a target that leaves weapon range is pursued directly without cancelling the
 -- attack; the live target position is validated again on the Hit timeline event.
+local Demand = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcDemandLifecycle"))
 local Facing = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorFacingTracker"))
 local TargetPolicy = require(script.Parent:WaitForChild("MonsterTargetPolicy"))
 local CombatState = require(script.Parent:WaitForChild("MonsterCombatState"))
@@ -143,6 +144,7 @@ local function onDamaged(attacker: Model?, monster: Model, attempted: number, ap
     if not TargetPolicy.IsValid(attacker) or monster:GetAttribute("LifeState") ~= "Alive" then return end
     local agent = Lifecycle.Find(monster)
     if not agent or not agent.active or HomeRecall.Active(agent) or not TargetPolicy.AllowsTarget(agent, attacker) then return end
+    Demand.WakePhysical(monster)
     if agent.target ~= attacker or agent.returning then
         Retreat.Clear(agent)
         CombatState.Enter(agent, attacker)

@@ -26,7 +26,7 @@ end
 function ActorAIScheduler.Register(agent, interval, delay, step, onStop, phaseLocked, cadence)
     local registered = queue:Register(agent, interval, delay, function(current, now)
         sleeping:Remove(current)
-        Demand.Step(current, now)
+        Demand.Step(current, now, Activity.Enabled)
         return step(current, now)
     end, onStop, phaseLocked, cadence and function(current, now, base)
         return decisionCadence(cadence, current, now, base)

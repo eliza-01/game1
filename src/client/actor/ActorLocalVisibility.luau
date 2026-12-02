@@ -1,4 +1,4 @@
--- Compose independent local visibility reasons (LOD and NPC weapon policy).
+-- Compose local visibility reasons (actor LOD, face copies and NPC weapons).
 -- Never modify replicated Transparency/physics or overwrite another owner.
 local Visibility = {}
 local states = setmetatable({}, {__mode = "k"})

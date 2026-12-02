@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local Config = require(Shared:WaitForChild("combat"):WaitForChild("AttackConfig"))
 local BowRange = require(Shared:WaitForChild("combat"):WaitForChild("BowRangeGeometry"))
+local Spatial = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcClientSpatialIndex"))
 local Targeting = {}
 -- Folder membership is the canonical local monster identity, including cached
 -- witnesses and an already acquired target. NPC combat state is irrelevant.
@@ -39,16 +40,13 @@ function Targeting.Point(model: Model, bone: Bone): Vector3?
     return bone.TransformedWorldCFrame.Position
 end
 
--- One bounded folder walk, no per-frame workspace/rig scans. A predicate
--- can stop at the first valid target (auto attack range) or retain the nearest.
-local function visit(character: Model, callback)
-    local folder = Workspace:FindFirstChild("Monsters")
-    if folder then
-        for _, candidate in ipairs(folder:GetChildren()) do
-            if candidate ~= character and candidate:IsA("Model") and eligible(candidate) then
-                local root = anchor(candidate)
-                if root and callback(candidate, root) then return true end
-            end
+-- Shared spatial candidates, with the original exact Monster-only predicate
+-- and registration order for equal-distance target selection.
+local function visit(character: Model, position: Vector3, radius: number, callback)
+    for _, candidate in ipairs(Spatial.Ordered(position, radius)) do
+        if candidate ~= character and eligible(candidate) then
+            local root = anchor(candidate)
+            if root and callback(candidate, root) then return true end
         end
     end
     return false
@@ -76,7 +74,7 @@ function Targeting.HasAttackTarget(character: Model): boolean
         if targetRoot and within(targetRoot) then return true end
     end
     rangeWitness = nil
-    return visit(character, function(candidate, targetRoot)
+    return visit(character, position, radius + 0.15, function(candidate, targetRoot)
         if not within(targetRoot) then return false end
         rangeWitness = candidate
         return true
@@ -94,7 +92,7 @@ function Targeting.Acquire(character: Model, maxDistance: number): (Model?, Bone
     params.FilterType = Enum.RaycastFilterType.Exclude
     params.RespectCanCollide = false
     local position = playerRoot.Position
-    visit(character, function(candidate, root)
+    visit(character, position, maxDistance, function(candidate, root)
         local delta = root.Position - position
         local squared = delta:Dot(delta)
         if squared <= bestSquared then

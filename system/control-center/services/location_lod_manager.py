@@ -80,7 +80,7 @@ class LocationLodManager:
                     'streamingModes': {slug: runtime_mode(settings, slug) for slug in inspected['counts']},
                     'houseModes': {slug: data['profile']['mode'] for slug,data in selected_houses.items()},
                     'assetDistances': {slug: distance_profile(settings, slug) for slug in inspected['counts']}, 'workspace': settings['workspace'],
-                    'light': settings['light'],
+                    'light': settings['light'], 'characters': settings['characters'],
                     **inspected, 'backupRequired': True, 'publishAllowed': False,
                     'protectedNotModified': overview['summary']['protectedExternal'],
                     'untouchedLocations': [

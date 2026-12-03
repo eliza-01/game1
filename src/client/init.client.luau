@@ -90,6 +90,10 @@ end)
 if not floraOk then warn("[game1][client] flora effect startup failed: " .. tostring(floraError)) end
 require(script:WaitForChild("world"):WaitForChild("BoneOrbController")).Start()
 require(script:WaitForChild("world"):WaitForChild("BoneFireController")).Start()
+local waterOk,waterError = pcall(function()
+    require(script:WaitForChild("world"):WaitForChild("WaterSurfaceController")).Start()
+end)
+if not waterOk then warn("[game1][water] startup failed: "..tostring(waterError)) end
 -- Debug modules are optional: Studio or global published debug enabled.
 -- GP shares the authorized published debug policy; AG stays Studio-only.
 local DebugAccess = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))

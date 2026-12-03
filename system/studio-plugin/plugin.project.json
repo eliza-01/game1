@@ -295,6 +295,21 @@
       "StudioRescueRoutes": {
         "$path": "modules/StudioRescueRoutes.luau"
       },
+      "WaterProfile": {
+        "$path": "../../src/shared/world/WaterProfile.luau"
+      },
+      "WaterTextures": {
+        "$path": "../../src/shared/world/WaterTextures.luau"
+      },
+      "WaterSurfaceRenderer": {
+        "$path": "../../src/shared/world/WaterSurfaceRenderer.luau"
+      },
+      "StudioColorPalette": {
+        "$path": "modules/StudioColorPalette.luau"
+      },
+      "StudioWaterTuner": {
+        "$path": "modules/StudioWaterTuner.luau"
+      },
       "StudioMonsterSpawnAuthoring": {
         "$path": "modules/StudioMonsterSpawnAuthoring.luau"
       },

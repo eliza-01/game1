@@ -31,5 +31,29 @@ return table.freeze({
 				}),
 			}),
 		}),
+		["wooden_guardian"] = table.freeze({
+			slug = "wooden_guardian",
+			nameEn = "Wooden Guardian",
+			nameRu = "Деревянный страж",
+			status = "PUBLISHED",
+			modelAssetId = "134697766203090",
+			serverStoragePath = "ServerStorage.monsters.wooden_guardian.model.wooden_guardian",
+			skeletonSignature = "e292240d66d0cb7df28996b07825f831ea3e4e4850c0fc56ae5a5c57daf37709",
+			behavior = table.freeze({
+				aggressive = false,
+				aggroRadiusStuds = 16,
+				riseFromGround = false,
+				attackRadiusStuds = 30,
+			}),
+			stats = table.freeze({
+				["MaxHP"] = 100,
+				["Damage"] = 10,
+				["AttackSpeed"] = 100,
+				["RunSpeed"] = 50,
+				["CritChance"] = 0,
+			}),
+			textures = table.freeze({
+			}),
+		}),
 	}),
 })

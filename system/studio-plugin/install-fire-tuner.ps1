@@ -28,6 +28,11 @@ $orbMarker = '__GAME1_ORB_MODULE__'
 if ([regex]::Matches($bundle, $orbMarker).Count -ne 1) { throw 'Firefly module marker mismatch' }
 $bundle = $bundle.Replace($orbMarker, ('(function()' + "`n" + $orb + "`n" + 'end)()'))
 
+$palette = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'modules\StudioColorPalette.luau'))
+$paletteMarker = '__GAME1_COLOR_PALETTE__'
+if ([regex]::Matches($bundle, $paletteMarker).Count -ne 1) { throw 'Color palette module marker mismatch' }
+$bundle = $bundle.Replace($paletteMarker, ('(function()' + "`n" + $palette + "`n" + 'end)()'))
+
 if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA is not available' }
 $destination = Join-Path $env:LOCALAPPDATA 'Roblox\Plugins\fire_bone.lua'
 $backupRoot = Join-Path $env:LOCALAPPDATA 'Game1\FireTunerBackups'
@@ -49,5 +54,5 @@ try {
 } finally {
     Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
 }
-Write-Host "Fire Tuner M723 installed: $destination"
+Write-Host "Fire Tuner M743 installed: $destination"
 Write-Host 'Restart Roblox Studio. This script never installs through Game1Bridge.'

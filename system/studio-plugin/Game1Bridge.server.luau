@@ -175,6 +175,11 @@ local spawnAuthoringOk, spawnAuthoringError = pcall(function()
 end)
 if not spawnAuthoringOk then warn("[game1 plugin] Monster Spawns: " .. tostring(spawnAuthoringError)) end
 
+local waterOk,waterError=pcall(function()
+    require(script.Parent.modules.StudioWaterTuner).new(plugin,toolbar)
+end)
+if not waterOk then warn("[game1 plugin] Water Tuner: "..tostring(waterError)) end
+
 local rescueOk,rescueError=pcall(function()
     require(script.Parent.modules.StudioRescueRoutes).new(plugin,toolbar)
 end)

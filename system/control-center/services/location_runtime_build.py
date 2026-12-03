@@ -642,6 +642,8 @@ class RuntimePlaceBuilder:
         scripts = self._verify_scripts(tree)
         from .torch_runtime_validation import inventory as torch_inventory
         torches = torch_inventory(tree)
+        from .water_runtime_validation import inventory as water_inventory
+        waters = water_inventory(tree)
         _, authoring_root, authoring_refs = _authoring_marker_root(tree)
         targets = sorted({row['slug'] for row in rows})
         selected = _verify(tree, rows, targets)
@@ -674,6 +676,7 @@ class RuntimePlaceBuilder:
                 'counts': {slug: sum(r['slug'] == slug for r in rows) for slug in targets},
                 'sourceBytes': source.stat().st_size,
                 'authoringMarkersToStrip': len(authoring_refs),
+                'waterSurfaceCount': len(waters),
                 'blockFireCount': len(torches),
                 'blockFireTextureIds': sorted({value[0] for value in torches.values()}), **scripts}
 
@@ -692,6 +695,8 @@ class RuntimePlaceBuilder:
             raise ValueError('Runtime scripts changed during preparation; run Preflight again')
         from .torch_runtime_validation import inventory as torch_inventory
         source_torches = torch_inventory(tree)
+        from .water_runtime_validation import inventory as water_inventory
+        source_waters = water_inventory(tree)
         matched = _verify(tree, rows, sorted({r['slug'] for r in rows}))
         from .house_runtime_compilation import inspect as inspect_houses, transform as transform_houses, payload as house_payload
         selected_houses = inspect_houses(tree, house_inputs or {})
@@ -741,6 +746,8 @@ class RuntimePlaceBuilder:
             rebuilt = _parse(runtime)
             if torch_inventory(rebuilt) != source_torches:
                 raise RuntimeError('Block Fire properties/texture lost during Runtime compilation')
+            if water_inventory(rebuilt) != source_waters:
+                raise RuntimeError('Water surface tags/profile lost during Runtime compilation')
             if self._verify_scripts(rebuilt) != {k: meta[k] for k in ('scriptCount', 'scriptSha256', 'gameplayAtlasId') if k in meta}:
                 raise RuntimeError('Runtime script integrity mismatch')
             # Reopen the result and ensure every Workspace setting was serialized

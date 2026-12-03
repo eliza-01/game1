@@ -184,6 +184,11 @@ local spawnAuthoringOk, spawnAuthoringError = pcall(function()
 end)
 if not spawnAuthoringOk then warn("[game1 plugin] Monster Spawns: " .. tostring(spawnAuthoringError)) end
 
+local waterOk,waterError=pcall(function()
+    require(script.Parent.modules.StudioWaterTuner).new(plugin,toolbar)
+end)
+if not waterOk then warn("[game1 plugin] Water Tuner: "..tostring(waterError)) end
+
 local rescueOk,rescueError=pcall(function()
     require(script.Parent.modules.StudioRescueRoutes).new(plugin,toolbar)
 end)
@@ -5718,6 +5723,131 @@ return table.freeze(TestStand)
       </Item>
       <Item class="ModuleScript" referent="30">
         <Properties>
+          <string name="Name">StudioColorPalette</string>
+          <string name="Source"><![CDATA[-- Shared, editor-only color picker. Draft changes do not touch authored data
+-- until Apply. A target identity prevents a stale picker editing another object.
+local Palette = {}
+function Palette.Hex(color)
+    return string.format("%02X%02X%02X",math.round(color.R*255),math.round(color.G*255),math.round(color.B*255))
+end
+function Palette.Parse(value)
+    local hex=value:match("^%s*#?(%x%x%x%x%x%x)%s*$")
+    if hex then return Color3.fromRGB(tonumber(hex:sub(1,2),16),tonumber(hex:sub(3,4),16),tonumber(hex:sub(5,6),16)) end
+    local r,g,b=value:match("^%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$")
+    if r and tonumber(r)<=255 and tonumber(g)<=255 and tonumber(b)<=255 then
+        return Color3.fromRGB(tonumber(r),tonumber(g),tonumber(b))
+    end
+    return nil
+end
+function Palette.Create(parent,title,getColor,commit,getTarget,theme)
+    local row=Instance.new("Frame")
+    row.Name="ColorPalette_"..title
+    row.BackgroundTransparency=1
+    row.Size=UDim2.new(1,0,0,30)
+    row.LayoutOrder=#parent:GetChildren()
+    row.Parent=parent
+    local function text(owner,class,caption,x,y,background)
+        local obj=Instance.new(class)
+        obj.BorderSizePixel=0
+        obj.BackgroundColor3=background or theme.panel
+        obj.TextColor3=theme.text
+        obj.Font=Enum.Font.SourceSans
+        obj.TextSize=14
+        obj.Text=caption
+        obj.Position=x;obj.Size=y
+        obj.Parent=owner
+        return obj
+    end
+    local function control(owner,class,caption,x,y,w,h,background)
+        return text(owner,class,caption,UDim2.new(x,0,0,y),UDim2.new(w,-2,0,h),background)
+    end
+    local name=control(row,"TextLabel",title,0,0,0.54,30)
+    name.BackgroundTransparency=1;name.TextXAlignment=Enum.TextXAlignment.Left;name.TextTruncate=Enum.TextTruncate.AtEnd
+    local swatch=control(row,"TextButton","",0.54,2,0.14,26)
+    local open=control(row,"TextButton","—",0.68,2,0.32,26)
+    local panel,identity,original,draft,entry,preview,hue
+    local function close()
+        if panel then panel:Destroy();panel=nil end
+        row.Size=UDim2.new(1,0,0,30)
+        identity=nil;original=nil
+    end
+    local function refresh()
+        local color=getColor()
+        local target=getTarget()
+        if panel and (target~=identity or not color or Palette.Hex(color)~=original) then close() end
+        swatch.BackgroundColor3=color or theme.panel
+        open.Text=color and ("#"..Palette.Hex(color).."  ▾") or "—"
+    end
+    local function start()
+        if panel then close();return end
+        local color=getColor();local target=getTarget()
+        if not color or not target then return end
+        identity=target;original=Palette.Hex(color);draft=color
+        hue=color:ToHSV()
+        row.Size=UDim2.new(1,0,0,238)
+        panel=Instance.new("Frame")
+        panel.BackgroundColor3=theme.panel;panel.BorderSizePixel=0
+        panel.Position=UDim2.fromOffset(0,32);panel.Size=UDim2.new(1,0,0,204);panel.Parent=row
+        local heading=control(panel,"TextLabel","Hue",0,0,1,18);heading.BackgroundTransparency=1
+        local cells={}
+        local function setDraft(value)
+            draft=value
+            preview.BackgroundColor3=value;entry.Text="#"..Palette.Hex(value)
+        end
+        local function fill()
+            heading.Text=string.format("Hue · %d°  /  saturation & brightness",math.round(hue*360))
+            for i,cell in ipairs(cells) do
+                local s=((i-1)%6)/5
+                local v=1-math.floor((i-1)/6)/5
+                cell.BackgroundColor3=Color3.fromHSV(hue,s,v)
+            end
+        end
+        for i=0,11 do
+            local h=i/12
+            local button=control(panel,"TextButton","",i/12,19,1/12,23,Color3.fromHSV(h,1,1))
+            button.Name="Hue_"..i
+            button.Activated:Connect(function() hue=h;fill() end)
+        end
+        for j=0,5 do
+            for i=0,5 do
+                local cell=control(panel,"TextButton","",i/6,46+j*17,1/6,16)
+                cell.Name="Shade_"..j.."_"..i
+                cells[#cells+1]=cell
+                cell.Activated:Connect(function() setDraft(cell.BackgroundColor3) end)
+            end
+        end
+        preview=control(panel,"TextLabel","",0,151,0.20,24,draft)
+        entry=control(panel,"TextBox","#"..original,0.20,151,0.80,24,theme.background)
+        entry.ClearTextOnFocus=false
+        local function readEntry()
+            local value=Palette.Parse(entry.Text)
+            if not value then entry.Text="#"..Palette.Hex(draft);return false end
+            setDraft(value);hue=value:ToHSV();fill();return true
+        end
+        entry.FocusLost:Connect(function() readEntry() end)
+        local cancel=control(panel,"TextButton","Cancel",0,179,0.5,23,theme.background)
+        local apply=control(panel,"TextButton","Apply color",0.5,179,0.5,23,theme.accent)
+        cancel.Activated:Connect(function() close();refresh() end)
+        apply.Activated:Connect(function()
+            if getTarget()~=identity or not getColor() or Palette.Hex(getColor())~=original then close();refresh();return end
+            if not readEntry() then return end
+            local result=draft
+            close()
+            if Palette.Hex(result)~=Palette.Hex(color) then commit(result) end
+            refresh()
+        end)
+        fill()
+    end
+    swatch.Activated:Connect(start);open.Activated:Connect(start)
+    refresh()
+    return refresh
+end
+return Palette
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="31">
+        <Properties>
           <string name="Name">StudioCommonLowerTrial</string>
           <string name="Source"><![CDATA[-- Player common Lower authoring and native cloud parity. No gameplay controllers.
 local Trial = {}
@@ -6082,7 +6212,7 @@ return table.freeze(Trial)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="31">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">StudioDebugPreferenceBridge</string>
           <string name="Source"><![CDATA[-- Studio-only persistence bridge for Test Loadout preferences.
@@ -6202,7 +6332,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">StudioDecoSyncCommands</string>
           <string name="Source"><![CDATA[-- M238: protocol 8 adds read-only per-row Studio selection and COL atlas exclusion.
@@ -6289,7 +6419,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">StudioHitboxAssetCapture</string>
           <string name="Source"><![CDATA[-- Offline capture of the exact Runtime MNPC assembly and the production
@@ -6381,7 +6511,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="34">
+      <Item class="ModuleScript" referent="35">
         <Properties>
           <string name="Name">StudioHitboxAssetCodec</string>
           <string name="Source"><![CDATA[-- Serialize and roundtrip through the actual runtime decoder.
@@ -6448,7 +6578,7 @@ return table.freeze(Codec)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="35">
+      <Item class="ModuleScript" referent="36">
         <Properties>
           <string name="Name">StudioHitboxAssetCommand</string>
           <string name="Source"><![CDATA[-- One-shot authenticated command through the existing Edit bridge.
@@ -6480,7 +6610,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="37">
         <Properties>
           <string name="Name">StudioHitboxAuthoring</string>
           <string name="Source"><![CDATA[-- Detached Studio Edit authoring only. Never registers combat targets.
@@ -6556,7 +6686,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="38">
         <Properties>
           <string name="Name">StudioHitboxDefinitionBuilder</string>
           <string name="Source"><![CDATA[-- Studio Edit geometry oracle, excluded from the game Rojo tree.
@@ -6758,7 +6888,7 @@ return table.freeze(Builder)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="38">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">StudioHitboxMeshGeometryCache</string>
           <string name="Source"><![CDATA[-- Source-mesh reader and per-MeshId in-flight cache. The EditableMesh exists only
@@ -6878,7 +7008,7 @@ return table.freeze(HitboxMeshGeometryCache)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">StudioHousePlacementCapture</string>
           <string name="Source"><![CDATA[-- Read-only plot pivot authoring. Model identity is only a measurement aid;
@@ -6985,7 +7115,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="40">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">StudioHousePlacementPreview</string>
           <string name="Source"><![CDATA[-- Explicitly authored house preview in Workspace.Plots/NN/Houses.
@@ -7422,7 +7552,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="41">
+      <Item class="ModuleScript" referent="42">
         <Properties>
           <string name="Name">StudioLocationCollisionAuthoring</string>
           <string name="Source"><![CDATA[-- M343B1: multi-selection Collision Capture. No authoring folders or pivot edits.
@@ -7838,7 +7968,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="42">
+      <Item class="ModuleScript" referent="43">
         <Properties>
           <string name="Name">StudioLocationCollisionParts</string>
           <string name="Source"><![CDATA[-- M343C: collision geometry from the saved Location Asset Blueprint.
@@ -8078,7 +8208,7 @@ return table.freeze(Collision)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="43">
+      <Item class="ModuleScript" referent="44">
         <Properties>
           <string name="Name">StudioLocationCollisionTransform</string>
           <string name="Source"><![CDATA[-- M350: reconstruct Collision Blueprint from the published visual MeshPart frame.
@@ -8277,7 +8407,7 @@ return table.freeze(Transform)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="44">
+      <Item class="ModuleScript" referent="45">
         <Properties>
           <string name="Name">StudioLocationInstanceCollisionPreview</string>
           <string name="Source"><![CDATA[-- Instance Manager: disposable collision inspection overlay, never a placed asset.
@@ -8429,7 +8559,7 @@ return table.freeze(Preview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="45">
+      <Item class="ModuleScript" referent="46">
         <Properties>
           <string name="Name">StudioLocationInstanceLegacyGeometry</string>
           <string name="Source"><![CDATA[-- M351: provenance-based placement frame and manual MeshPart.Size transfer.
@@ -8586,7 +8716,7 @@ return table.freeze(Legacy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="46">
+      <Item class="ModuleScript" referent="47">
         <Properties>
           <string name="Name">StudioLocationInstanceReplace</string>
           <string name="Source"><![CDATA[-- Studio-only, explicit Location Asset whole-Model replacement.
@@ -9356,7 +9486,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="47">
+      <Item class="ModuleScript" referent="48">
         <Properties>
           <string name="Name">StudioLocationMeshNames</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -9389,7 +9519,7 @@ return Naming
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="48">
+      <Item class="ModuleScript" referent="49">
         <Properties>
           <string name="Name">StudioLocationPainterIntegrity</string>
           <string name="Source"><![CDATA[-- Shared, read-only integrity contract for LandscapePainter-owned Location Assets.
@@ -9574,7 +9704,7 @@ return table.freeze(Integrity)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="49">
+      <Item class="ModuleScript" referent="50">
         <Properties>
           <string name="Name">StudioLocationPlacedGeometry</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -9760,7 +9890,7 @@ return table.freeze(Geometry)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="50">
+      <Item class="ModuleScript" referent="51">
         <Properties>
           <string name="Name">StudioLocationPlacementHistory</string>
           <string name="Source"><![CDATA[-- Per-placement, bounded authoring audit for Location repair and sync.
@@ -9801,7 +9931,7 @@ return table.freeze(History)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="51">
+      <Item class="ModuleScript" referent="52">
         <Properties>
           <string name="Name">StudioLocationPlacementOwner</string>
           <string name="Source"><![CDATA[-- M243: one placement-ownership rule for Location Find and scoped Sync.
@@ -9863,7 +9993,7 @@ return table.freeze(Owner)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="52">
+      <Item class="ModuleScript" referent="53">
         <Properties>
           <string name="Name">StudioLocationPublishedGeometry</string>
           <string name="Source"><![CDATA[-- Published-model provenance and shape policy for Location Assets.
@@ -9936,7 +10066,7 @@ return table.freeze(Published)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="53">
+      <Item class="ModuleScript" referent="54">
         <Properties>
           <string name="Name">StudioLocationPublishedRigNormalize</string>
           <string name="Source"><![CDATA[-- Location-only normalization of Roblox importer scaffolding on a FRESH,
@@ -10046,7 +10176,7 @@ return table.freeze(Normalize)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="54">
+      <Item class="ModuleScript" referent="55">
         <Properties>
           <string name="Name">StudioLocationRigCarrier</string>
           <string name="Source"><![CDATA[-- Canonical Location-only rig carrier policy. Imported FBX mesh; never synthetic.
@@ -10284,7 +10414,7 @@ return table.freeze(Carrier)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="55">
+      <Item class="ModuleScript" referent="56">
         <Properties>
           <string name="Name">StudioLocationVisualAppearance</string>
           <string name="Source"><![CDATA[-- Visual-only Location Asset appearance. Surface sound classification is separate.
@@ -10430,7 +10560,7 @@ return table.freeze(Visual)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="56">
+      <Item class="ModuleScript" referent="57">
         <Properties>
           <string name="Name">StudioLodPreviewBridge</string>
           <string name="Source"><![CDATA[-- Read-only local Host Agent -> replicated Studio Play configuration.
@@ -10500,7 +10630,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="57">
+      <Item class="ModuleScript" referent="58">
         <Properties>
           <string name="Name">StudioManagedRigSwap</string>
           <string name="Source"><![CDATA[-- Shared Studio mechanism for replacing AUTHORING-MANAGED child rigs while
@@ -10696,7 +10826,7 @@ return table.freeze(RigSwap)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="58">
+      <Item class="ModuleScript" referent="59">
         <Properties>
           <string name="Name">StudioMarkerVisibility</string>
           <string name="Source"><![CDATA[-- Studio-only presentation toggle. No movement of markers, no metadata edits.
@@ -10873,7 +11003,7 @@ return table.freeze(Visibility)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="59">
+      <Item class="ModuleScript" referent="60">
         <Properties>
           <string name="Name">StudioMeshPhysicsCore</string>
           <string name="Source"><![CDATA[-- Shared visual MeshPart physics writer; special COL meshes are retired.
@@ -11085,7 +11215,7 @@ return table.freeze(Core)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="60">
+      <Item class="ModuleScript" referent="61">
         <Properties>
           <string name="Name">StudioMnpcAlignmentCommand</string>
           <string name="Source"><![CDATA[-- Existing Edit bridge, separate result type and identity from assembly capture.
@@ -11117,7 +11247,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="61">
+      <Item class="ModuleScript" referent="62">
         <Properties>
           <string name="Name">StudioMnpcAssemblyCapture</string>
           <string name="Source"><![CDATA[-- Authoring-only capture of a disposable clone of the synchronized FULL asset.
@@ -11311,7 +11441,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="62">
+      <Item class="ModuleScript" referent="63">
         <Properties>
           <string name="Name">StudioMnpcCaptureCommand</string>
           <string name="Source"><![CDATA[-- Edit-mode one-shot command. No polling loop; uses the existing Bridge.
@@ -11345,7 +11475,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="63">
+      <Item class="ModuleScript" referent="64">
         <Properties>
           <string name="Name">StudioMnpcGeometryCapture</string>
           <string name="Source"><![CDATA[-- Edit-only read of actual published mesh topology/skin weights. No runtime dependency.
@@ -11457,7 +11587,7 @@ return table.freeze(Geometry)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="64">
+      <Item class="ModuleScript" referent="65">
         <Properties>
           <string name="Name">StudioMnpcIdlePose</string>
           <string name="Source"><![CDATA[-- Offline, one complete authored keyframe. No Animator, guessing rest pose,
@@ -11556,7 +11686,7 @@ return table.freeze(IdlePose)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="65">
+      <Item class="ModuleScript" referent="66">
         <Properties>
           <string name="Name">StudioMnpcImportAlignment</string>
           <string name="Source"><![CDATA[-- Detached published Model inspection. Never parent to Workspace or retain a clone.
@@ -11613,7 +11743,7 @@ return table.freeze(Alignment)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="66">
+      <Item class="ModuleScript" referent="67">
         <Properties>
           <string name="Name">StudioModelLoadCommands</string>
           <string name="Source"><![CDATA[-- Studio model-sync command: validates and imports Character, Monster/NPC and Weapon models.
@@ -12190,7 +12320,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="67">
+      <Item class="ModuleScript" referent="68">
         <Properties>
           <string name="Name">StudioMonsterSpawnAuthoring</string>
           <string name="Source"><![CDATA[-- Studio owns the draft and map gesture. The host owns saved records and projection.
@@ -12629,7 +12759,7 @@ return table.freeze(Authoring)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="68">
+      <Item class="ModuleScript" referent="69">
         <Properties>
           <string name="Name">StudioNativeLayerValidation</string>
           <string name="Source"><![CDATA[-- One explicit Edit-mode action. Plugin-only clip retrieval must never run in gameplay.
@@ -13030,7 +13160,7 @@ return table.freeze(Validation)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="69">
+      <Item class="ModuleScript" referent="70">
         <Properties>
           <string name="Name">StudioOptionsDraftBridge</string>
           <string name="Source"><![CDATA[--!strict
@@ -13102,7 +13232,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="70">
+      <Item class="ModuleScript" referent="71">
         <Properties>
           <string name="Name">StudioPlaceRegistryCommands</string>
           <string name="Source"><![CDATA[-- M240: separate Studio Bridge controller, NOT an extension of DecoManager.
@@ -13246,7 +13376,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="71">
+      <Item class="ModuleScript" referent="72">
         <Properties>
           <string name="Name">StudioPlaceRegistryExternalOwners</string>
           <string name="Source"><![CDATA[-- Explicit ownership for published-mesh matches that do NOT belong to DecoManager.
@@ -13293,7 +13423,7 @@ return table.freeze(ExternalOwners)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="72">
+      <Item class="ModuleScript" referent="73">
         <Properties>
           <string name="Name">StudioPlaceRegistryInventory</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -14064,7 +14194,7 @@ return Inventory
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="73">
+      <Item class="ModuleScript" referent="74">
         <Properties>
           <string name="Name">StudioPlaceRegistryRepair</string>
           <string name="Source"><![CDATA[-- Metadata-only Repair for canonical Location FBX placements.
@@ -14229,7 +14359,7 @@ return Repair
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="74">
+      <Item class="ModuleScript" referent="75">
         <Properties>
           <string name="Name">StudioPlaceRegistrySync</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -14653,7 +14783,7 @@ return Sync
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="75">
+      <Item class="ModuleScript" referent="76">
         <Properties>
           <string name="Name">StudioPlaceRegistryTransform</string>
           <string name="Source"><![CDATA[-- Explicit per-placement transform adoption. The edited MeshPart is the source
@@ -14770,7 +14900,7 @@ return table.freeze(Adopt)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="76">
+      <Item class="ModuleScript" referent="77">
         <Properties>
           <string name="Name">StudioPlacedRigBoneEffects</string>
           <string name="Source"><![CDATA[-- Placement-owned visual decorations attached to authored Bones / Parts. Accept either
@@ -14956,7 +15086,7 @@ return table.freeze(BoneEffects)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="77">
+      <Item class="ModuleScript" referent="78">
         <Properties>
           <string name="Name">StudioPlotsCatalog</string>
           <string name="Source"><![CDATA[-- Read-only discovery contract for authored Workspace.Plots/01..50.
@@ -15016,7 +15146,7 @@ return table.freeze(Catalog)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="78">
+      <Item class="ModuleScript" referent="79">
         <Properties>
           <string name="Name">StudioPlotsPartPolicy</string>
           <string name="Source"><![CDATA[-- Reversible, Studio-only properties for Plots visibility and playtest preview.
@@ -15101,7 +15231,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="79">
+      <Item class="ModuleScript" referent="80">
         <Properties>
           <string name="Name">StudioPlotsSelectionFilter</string>
           <string name="Source"><![CDATA[-- Studio viewport hit-test filter for hidden Plots authoring geometry.
@@ -15191,7 +15321,7 @@ return table.freeze(Filter)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="80">
+      <Item class="ModuleScript" referent="81">
         <Properties>
           <string name="Name">StudioPlotsVisibility</string>
           <string name="Source"><![CDATA[-- Studio-only Plots preview: hidden -> volumes -> volumes + numbers -> hidden.
@@ -15485,7 +15615,7 @@ return table.freeze(PlotsVisibility)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="81">
+      <Item class="ModuleScript" referent="82">
         <Properties>
           <string name="Name">StudioPublishedMeshHistory</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -15983,7 +16113,7 @@ return table.freeze(Inventory)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="82">
+      <Item class="ModuleScript" referent="83">
         <Properties>
           <string name="Name">StudioRealEstateAppearance</string>
           <string name="Source"><![CDATA[-- Per-MeshPart visual authoring. No atlas and no SurfaceAppearance by default.
@@ -16006,7 +16136,7 @@ return table.freeze(Appearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="83">
+      <Item class="ModuleScript" referent="84">
         <Properties>
           <string name="Name">StudioRealEstateCollisionPolicy</string>
           <string name="Source"><![CDATA[-- M342: Real Estate visual-mesh authoring. Collision Blueprint Parts are separate.
@@ -16040,7 +16170,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="84">
+      <Item class="ModuleScript" referent="85">
         <Properties>
           <string name="Name">StudioRealEstateHouseFrame</string>
           <string name="Source"><![CDATA[-- Authored house pivot is always the original Model pivot, never a visual
@@ -16065,7 +16195,7 @@ return table.freeze(HouseFrame)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="85">
+      <Item class="ModuleScript" referent="86">
         <Properties>
           <string name="Name">StudioRealEstateModel</string>
           <string name="Source"><![CDATA[-- Studio assembly for any number of independent Real Estate MeshPart rigs.
@@ -16465,7 +16595,7 @@ return table.freeze(StudioRealEstateModel)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="86">
+      <Item class="ModuleScript" referent="87">
         <Properties>
           <string name="Name">StudioRealEstatePartPlacement</string>
           <string name="Source"><![CDATA[-- Restore source-FBX mesh centres after independent Model Asset import.
@@ -16664,7 +16794,7 @@ return table.freeze(Placement)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="87">
+      <Item class="ModuleScript" referent="88">
         <Properties>
           <string name="Name">StudioRealEstatePartSync</string>
           <string name="Source"><![CDATA[-- Atomic, single-rig refresh of a managed Real Estate template.
@@ -16921,7 +17051,7 @@ return table.freeze(PartSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="88">
+      <Item class="ModuleScript" referent="89">
         <Properties>
           <string name="Name">StudioRealEstatePlacedPhysicsGuard</string>
           <string name="Source"><![CDATA[-- M342: remove retired COL geometry from pasted/placed managed Real Estates.
@@ -16983,7 +17113,7 @@ return table.freeze(Guard)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="89">
+      <Item class="ModuleScript" referent="90">
         <Properties>
           <string name="Name">StudioRealEstatePlacedTargets</string>
           <string name="Source"><![CDATA[-- One authoritative definition of a placed Real Estate instance.
@@ -17028,7 +17158,7 @@ return table.freeze(Targets)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="90">
+      <Item class="ModuleScript" referent="91">
         <Properties>
           <string name="Name">StudioRealEstatePlacedVisualSync</string>
           <string name="Source"><![CDATA[-- Full Real Estate sync for a NEW publication of the same stable house type.
@@ -17174,7 +17304,7 @@ return table.freeze(VisualSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="91">
+      <Item class="ModuleScript" referent="92">
         <Properties>
           <string name="Name">StudioRealEstateRigValidation</string>
           <string name="Source"><![CDATA[-- Validate an already-published Real Estate Model Asset as actually loaded by Roblox.
@@ -17333,7 +17463,7 @@ return table.freeze(Validation)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="92">
+      <Item class="ModuleScript" referent="93">
         <Properties>
           <string name="Name">StudioRescueRoutes</string>
           <string name="Source"><![CDATA[-- Edit-mode authoring. Selection belongs to this dock, never to Explorer.
@@ -17626,7 +17756,7 @@ return Routes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="93">
+      <Item class="ModuleScript" referent="94">
         <Properties>
           <string name="Name">StudioRetiredColMeshCleanup</string>
           <string name="Source"><![CDATA[-- M342: remove retired dedicated COL meshes from managed templates and placements.
@@ -17763,7 +17893,7 @@ return table.freeze(Cleanup)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="94">
+      <Item class="ModuleScript" referent="95">
         <Properties>
           <string name="Name">StudioSkinnedMeshConnection</string>
           <string name="Source"><![CDATA[--!strict
@@ -17833,7 +17963,7 @@ return table.freeze(Connection)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="95">
+      <Item class="ModuleScript" referent="96">
         <Properties>
           <string name="Name">StudioSocketVolumeAuthoring</string>
           <string name="Source"><![CDATA[-- Native Edit Mode Parts only; persistence through the authenticated agent.
@@ -18251,7 +18381,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="96">
+      <Item class="ModuleScript" referent="97">
         <Properties>
           <string name="Name">StudioSpawnDeletion</string>
           <string name="Source"><![CDATA[-- Stage only owned markers of the exact zone. No asset / gameplay objects are touched.
@@ -18299,7 +18429,7 @@ return Deletion
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="97">
+      <Item class="ModuleScript" referent="98">
         <Properties>
           <string name="Name">StudioSpawnSelection</string>
           <string name="Source"><![CDATA[-- Read-only lookup for Database Show. Never creates, restores or edits markers.
@@ -18346,7 +18476,7 @@ return SpawnSelection
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="98">
+      <Item class="ModuleScript" referent="99">
         <Properties>
           <string name="Name">StudioTextureAppearance</string>
           <string name="Source"><![CDATA[-- Shared Studio-side material binding for all authored MeshParts.
@@ -18609,7 +18739,7 @@ return table.freeze(StudioTextureAppearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="99">
+      <Item class="ModuleScript" referent="100">
         <Properties>
           <string name="Name">StudioTimelineEditorCommands</string>
           <string name="Source"><![CDATA[-- Timeline authoring session: validates requests, binds UI events and reports results.
@@ -18922,7 +19052,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="100">
+      <Item class="ModuleScript" referent="101">
         <Properties>
           <string name="Name">StudioTimelinePoseSampler</string>
           <string name="Source"><![CDATA[-- Offline pose extraction and interpolation for a preview rig. No UI or HTTP dependencies.
@@ -19101,7 +19231,7 @@ return table.freeze(StudioTimelinePoseSampler)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="101">
+      <Item class="ModuleScript" referent="102">
         <Properties>
           <string name="Name">StudioTimelinePreview</string>
           <string name="Source"><![CDATA[-- Owns the isolated ViewportFrame rig, camera interaction and animation-asset retrieval.
@@ -19405,7 +19535,7 @@ return table.freeze(StudioTimelinePreview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="102">
+      <Item class="ModuleScript" referent="103">
         <Properties>
           <string name="Name">StudioTimelineTransport</string>
           <string name="Source"><![CDATA[-- HTTP boundary for the Timeline editor. No UI, animation or Studio model access.
@@ -19463,7 +19593,7 @@ return table.freeze(StudioTimelineTransport)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="103">
+      <Item class="ModuleScript" referent="104">
         <Properties>
           <string name="Name">StudioTimelineWidget</string>
           <string name="Source"><![CDATA[-- Timeline editor view. Builds the dock widget and exposes only its controls.
@@ -19661,6 +19791,1139 @@ function StudioTimelineWidget.new(plugin)
 end
 
 return table.freeze(StudioTimelineWidget)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="105">
+        <Properties>
+          <string name="Name">StudioWaterTuner</string>
+          <string name="Source"><![CDATA[-- M742 · Water Tuner. Authoring owns persisted profiles; preview owns only
+-- non-archivable render objects. The same renderer runs on gameplay clients.
+local Palette = require(script.Parent.StudioColorPalette)
+local Profile = require(script.Parent.WaterProfile)
+local Renderer = require(script.Parent.WaterSurfaceRenderer)
+local Selection = game:GetService("Selection")
+local Collection = game:GetService("CollectionService")
+local History = game:GetService("ChangeHistoryService")
+local Http = game:GetService("HttpService")
+local Run = game:GetService("RunService")
+local Tuner = {}
+local ORIGINAL = {"Color","Material","MaterialVariant","Transparency","Reflectance","CastShadow","Anchored","CanCollide","CanTouch","CanQuery"}
+local function saveOriginal(part)
+    if part:GetAttribute("Game1WaterOriginalMaterial") then
+        -- M740/M741 did not change MaterialVariant or store it. Capture it
+        -- on the first M742 save before clearing it.
+        if part:GetAttribute("Game1WaterOriginalMaterialVariant")==nil then
+            part:SetAttribute("Game1WaterOriginalMaterialVariant",part.MaterialVariant)
+        end
+        return
+    end
+    for _,key in ipairs(ORIGINAL) do
+        local value=part[key]
+        if key=="Material" then value=value.Name end
+        part:SetAttribute("Game1WaterOriginal"..key,value)
+    end
+end
+local function restoreOriginal(part)
+    local collision=part:GetAttribute("Game1WaterOriginalCanCollide")
+    for _,key in ipairs(ORIGINAL) do
+        local attr="Game1WaterOriginal"..key
+        local value=part:GetAttribute(attr)
+        if value~=nil then
+            if key=="Material" then part.Material=Enum.Material[value]
+            elseif key~="CanCollide" then part[key]=value end
+            part:SetAttribute(attr,nil)
+        end
+    end
+    if collision~=nil then part.CanCollide=collision end
+end
+-- Saved groups are discoverable independently of Studio Selection. Existing
+-- M740 groups have no name; use their first Part name until explicitly saved.
+local function savedGroups()
+    local groups={}
+    for _,part in ipairs(Collection:GetTagged(Profile.Tag)) do
+        local id=part:GetAttribute(Profile.GroupAttribute)
+        if part:IsDescendantOf(workspace) and type(id)=="string" and id~="" then
+            local group=groups[id]
+            if not group then
+                group={id=id,parts={},raw=part:GetAttribute(Profile.DataAttribute),name=part:GetAttribute(Profile.NameAttribute),fallback=part.Name}
+                groups[id]=group
+            end
+            if group.raw~=part:GetAttribute(Profile.DataAttribute) then group.conflict=true end
+            if part.Name<group.fallback then group.fallback=part.Name end
+            group.parts[#group.parts+1]=part
+        end
+    end
+    for _,group in pairs(groups) do
+        if type(group.name)~="string" or group.name=="" then group.name=group.fallback end
+    end
+    return groups
+end
+local function selectedParts(existing)
+    local parts,seen={},{}
+    for _,part in ipairs(existing or {}) do parts[#parts+1]=part;seen[part]=true end
+    local selection=Selection:Get()
+    if #selection==0 then return nil,"Select one or more water Parts in Workspace" end
+    for _,part in ipairs(selection) do
+        if not part:IsA("Part") then return nil,"Select block Parts, not Models or folders" end
+        if not seen[part] then parts[#parts+1]=part;seen[part]=true end
+    end
+    local ok,reason=Profile.ValidateParts(parts)
+    if not ok then return nil,reason end
+    return parts
+end
+local function checkSurface(parts)
+    return Profile.ValidateParts(parts)
+end
+-- Replace only visual children attached to this Part's top face. Other
+-- faces, attachments, scripts, geometry and unrelated children are untouched.
+local function topVisual(part,child)
+    if child:IsA("Decal") then return child.Face==Enum.NormalId.Top end
+    return child:IsA("SurfaceGui") and child.Face==Enum.NormalId.Top
+        and (not child.Adornee or child.Adornee==part)
+end
+local function liveVisual(child)
+    return not child.Archivable and (child.Name=="Game1WaterLiveBase" or child.Name=="Game1WaterLivePattern"
+        or child.Name=="Game1WaterLiveRipples")
+end
+local function clearTop(part)
+    for _,child in ipairs(part:GetChildren()) do
+        if topVisual(part,child) then child:Destroy() end
+    end
+end
+local function apply(parts,p,id,name,previous)
+    local encoded=Http:JSONEncode(p)
+    History:SetWaypoint("Before Water Tuner apply")
+    local keep={}
+    for _,part in ipairs(parts) do keep[part]=true end
+    for _,part in ipairs(previous or {}) do
+        if not keep[part] and part.Parent and part:GetAttribute(Profile.GroupAttribute)==id then
+            Collection:RemoveTag(part,Profile.Tag)
+            part:SetAttribute(Profile.GroupAttribute,nil)
+            part:SetAttribute(Profile.DataAttribute,nil)
+            part:SetAttribute(Profile.NameAttribute,nil)
+            restoreOriginal(part)
+        end
+    end
+    for _,part in ipairs(parts) do
+        saveOriginal(part)
+        clearTop(part)
+        part.Material=Enum.Material.SmoothPlastic
+        part.MaterialVariant=""
+        part.Color=Profile.Color(p.waterColor)
+        part.Transparency=0
+        part.Reflectance=0
+        part.CastShadow=false
+        part.Anchored=true
+        part.CanCollide=false
+        part.CanTouch=false
+        part.CanQuery=false
+        part:SetAttribute(Profile.GroupAttribute,id)
+        part:SetAttribute(Profile.DataAttribute,encoded)
+        part:SetAttribute(Profile.NameAttribute,name)
+        Collection:AddTag(part,Profile.Tag)
+    end
+    History:SetWaypoint("Water Tuner apply")
+end
+local function remove(parts)
+    History:SetWaypoint("Before Water Tuner remove")
+    for _,part in ipairs(parts) do
+        if Collection:HasTag(part,Profile.Tag) then
+            Collection:RemoveTag(part,Profile.Tag)
+            part:SetAttribute(Profile.GroupAttribute,nil)
+            part:SetAttribute(Profile.DataAttribute,nil)
+            part:SetAttribute(Profile.NameAttribute,nil)
+            restoreOriginal(part)
+        end
+    end
+    History:SetWaypoint("Water Tuner remove")
+end
+function Tuner.new(plugin,toolbar)
+    local button=toolbar:CreateButton("Game1WaterTuner","Author water groups in Studio","","Water Tuner")
+    button.ClickableWhenViewportHidden=true
+    local dock=plugin:CreateDockWidgetPluginGui("Game1WaterTuner_v1",DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,380,660,300,360))
+    dock.Title="game1 · Water Tuner"
+    local bg=Color3.fromRGB(26,31,39)
+    local panel=Color3.fromRGB(43,52,63)
+    local fg=Color3.fromRGB(231,238,243)
+    local accent=Color3.fromRGB(187,219,211)
+    local primary=Color3.fromRGB(36,95,96)
+    local root=Instance.new("Frame")
+    root.Size=UDim2.fromScale(1,1);root.BackgroundColor3=bg;root.BorderSizePixel=0;root.Parent=dock
+    local function stack(parent,spacing)
+        local l=Instance.new("UIListLayout");l.SortOrder=Enum.SortOrder.LayoutOrder;l.Padding=UDim.new(0,spacing or 5);l.Parent=parent
+    end
+    local function text(parent,class,value,height)
+        local obj=Instance.new(class)
+        obj.Size=UDim2.new(1,0,0,height or 30);obj.BackgroundColor3=panel;obj.BorderSizePixel=0
+        obj.Text=value;obj.TextColor3=fg;obj.Font=Enum.Font.SourceSans;obj.TextSize=15
+        obj.LayoutOrder=#parent:GetChildren();obj.Parent=parent
+        return obj
+    end
+    local function label(parent,value,height)
+        local obj=text(parent,"TextLabel",value,height or 26)
+        obj.BackgroundTransparency=1;obj.TextXAlignment=Enum.TextXAlignment.Left;obj.TextWrapped=true
+        return obj
+    end
+    local status=label(root,"Water groups",48);status.Position=UDim2.fromOffset(9,4);status.Size=UDim2.new(1,-18,0,48);status.TextColor3=accent
+    local scroll=Instance.new("ScrollingFrame");scroll.Position=UDim2.fromOffset(9,56);scroll.Size=UDim2.new(1,-18,1,-110);scroll.BackgroundTransparency=1;scroll.BorderSizePixel=0;scroll.ScrollBarThickness=6;scroll.CanvasSize=UDim2.new();scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;scroll.Parent=root
+    local pad=Instance.new("UIPadding");pad.PaddingRight=UDim.new(0,9);pad.PaddingBottom=UDim.new(0,8);pad.Parent=scroll
+    local content=Instance.new("Frame");content.BackgroundTransparency=1;content.Size=UDim2.new(1,0,0,0);content.AutomaticSize=Enum.AutomaticSize.Y;content.Parent=scroll;stack(content,6)
+    local footer=Instance.new("Frame");footer.BackgroundTransparency=1;footer.Position=UDim2.new(0,9,1,-48);footer.Size=UDim2.new(1,-18,0,40);footer.Parent=root
+    local action=text(footer,"TextButton","Preview · ON",36);action.BackgroundColor3=primary
+    local target=nil
+    local lastProfile=Profile.Normalize()
+    local renderers={}
+    -- Temporary visual suppression is reversible on discard/close. Actual
+    -- deletion is only part of the explicit Save transaction (Studio Undo).
+    local suppressed={}
+    local previewEnabled=true
+    local revision,busy,clockRunning,unloaded=0,false,false,false
+    local renderList,renderEditor,requestPreview
+    local backButton
+    local function guard()
+        if Run:IsRunning() then status.Text="Stop Play before editing water";return false end
+        return true
+    end
+    local function click(parent,caption,callback,highlight)
+        local item=text(parent,"TextButton",caption,32)
+        if highlight then item.BackgroundColor3=primary end
+        item.Activated:Connect(function() if guard() then callback() end end)
+        return item
+    end
+    local function clear()
+        content:ClearAllChildren();stack(content,6);scroll.CanvasPosition=Vector2.zero
+    end
+    local function restoreSuppressed(partSet)
+        for child,state in pairs(suppressed) do
+            if not partSet or partSet[state.part] then
+                if child.Parent then child[state.property]=state.value end
+                suppressed[child]=nil
+            end
+        end
+    end
+    local function syncSuppressed()
+        local visible={}
+        -- Suppress conflicts only on the group being edited, not on all
+        -- other saved groups that happen to be displayed in the preview.
+        local entry=target and renderers[target.id]
+        if entry then for part in pairs(entry.geometry) do visible[part]=true end end
+        for child,state in pairs(suppressed) do
+            if not child.Parent or not visible[state.part] or child.Parent~=state.part then
+                if child.Parent then child[state.property]=state.value end
+                suppressed[child]=nil
+            end
+        end
+        for part in pairs(visible) do
+            for _,child in ipairs(part:GetChildren()) do
+                if topVisual(part,child) and not liveVisual(child) and not suppressed[child] then
+                    local property,value
+                    if child:IsA("Decal") then property,value="LocalTransparencyModifier",1 else property,value="Enabled",false end
+                    suppressed[child]={part=part,property=property,value=child[property]}
+                    child[property]=value
+                end
+            end
+        end
+    end
+    local function stopPreview()
+        for id,entry in pairs(renderers) do entry.renderer:Destroy();renderers[id]=nil end
+        restoreSuppressed()
+    end
+    local function detachViews(parts)
+        local set={}
+        for _,part in ipairs(parts) do set[part]=true end
+        for _,entry in pairs(renderers) do
+            for part in pairs(set) do
+                if entry.geometry[part] then entry.renderer:Remove(part);entry.geometry[part]=nil end
+            end
+        end
+        restoreSuppressed(set)
+    end
+    local function canPreview()
+        return previewEnabled and dock.Enabled and not Run:IsRunning() and not unloaded
+    end
+    local function startClock()
+        if clockRunning then return end
+        clockRunning=true
+        task.spawn(function()
+            while next(renderers) and canPreview() do
+                local now=os.clock()
+                local camera=workspace.CurrentCamera
+                local point=camera and camera.CFrame.Position
+                for id,entry in pairs(renderers) do
+                    local ok,err=pcall(entry.renderer.Step,entry.renderer,now,point)
+                    if not ok then entry.renderer:Destroy();renderers[id]=nil;syncSuppressed();status.Text="Preview stopped: "..tostring(err) end
+                end
+                task.wait(1/30)
+            end
+            if not canPreview() then stopPreview() end
+            clockRunning=false
+        end)
+    end
+    local keys={}
+    for _,section in ipairs(Profile.Sections) do for _,field in ipairs(section.fields) do keys[#keys+1]=field[1] end end
+    local function syncViews(entry,parts)
+        local keep={}
+        for _,part in ipairs(parts) do
+            keep[part]=true
+            local old=entry.geometry[part]
+            if old and (old.cf~=part.CFrame or old.size~=part.Size) then entry.renderer:Remove(part);old=nil end
+            if not old then
+                entry.renderer:Add(part,os.clock())
+                entry.geometry[part]={cf=part.CFrame,size=part.Size}
+            end
+        end
+        for part in pairs(entry.geometry) do
+            if not keep[part] then entry.renderer:Remove(part);entry.geometry[part]=nil end
+        end
+    end
+    requestPreview=function()
+        revision+=1
+        if not canPreview() then stopPreview();return end
+        if busy then return end
+        busy=true
+        task.spawn(function()
+            while canPreview() do
+                local token=revision
+                local groups=savedGroups()
+                if target then
+                    local claimed={}
+                    for _,part in ipairs(target.parts) do claimed[part]=true end
+                    -- A draft temporarily owns its selected Parts. Exclude
+                    -- them from former saved groups in preview, but do not
+                    -- mutate the stored group until Save.
+                    for id,group in pairs(groups) do
+                        if id~=target.id then
+                            local remaining={}
+                            for _,part in ipairs(group.parts) do if not claimed[part] then remaining[#remaining+1]=part end end
+                            if #remaining==0 then groups[id]=nil else group.parts=remaining end
+                        end
+                    end
+                    groups[target.id]={parts=table.clone(target.parts),profile=Profile.Normalize(target.profile),name=target.name}
+                end
+                -- Remove obsolete memberships before adding new views, so
+                -- transferring a Part never leaves two live renderers on it.
+                for id,entry in pairs(renderers) do
+                    local group=groups[id]
+                    if not group then entry.renderer:Destroy();renderers[id]=nil
+                    else
+                        local keep={};for _,part in ipairs(group.parts) do keep[part]=true end
+                        for part in pairs(entry.geometry) do
+                            if not keep[part] then entry.renderer:Remove(part);entry.geometry[part]=nil end
+                        end
+                    end
+                end
+                for id,group in pairs(groups) do
+                    if token~=revision or not canPreview() then break end
+                    local p=group.profile or Profile.Decode(Http,group.raw,group.parts[1])
+                    local ok,reason=checkSurface(group.parts)
+                    if not p or group.conflict or not ok then
+                        local old=renderers[id];if old then old.renderer:Destroy();renderers[id]=nil end
+                        status.Text=group.name..": "..tostring(reason or "Invalid saved profile")
+                    else
+                        local signature=Profile.Key(p,keys)
+                        local entry=renderers[id]
+                        if not entry or entry.signature~=signature then
+                            local built,result=pcall(Renderer.new,p)
+                            if token~=revision or not canPreview() then
+                                if built then result:Destroy() end
+                                break
+                            end
+                            if built then
+                                if entry then entry.renderer:Destroy() end
+                                entry={renderer=result,signature=signature,geometry={}}
+                                renderers[id]=entry
+                            else status.Text="Preview failed: "..tostring(result) end
+                        end
+                        if entry then
+                            local updated,err=pcall(syncViews,entry,group.parts)
+                            if not updated then entry.renderer:Destroy();renderers[id]=nil;status.Text="Preview failed: "..tostring(err) end
+                        end
+                    end
+                end
+                syncSuppressed()
+                startClock()
+                if token==revision then break end
+            end
+            busy=false
+        end)
+    end
+    local function openGroup(group)
+        local p,reason=Profile.Decode(Http,group.raw,group.parts[1])
+        if not p or group.conflict then status.Text=reason or "Conflicting saved profiles";return end
+        local ok,err=checkSurface(group.parts)
+        if not ok then status.Text=err;return end
+        previewEnabled=true
+        target={id=group.id,name=group.name,parts=table.clone(group.parts),profile=p,saved=true,dirty=false}
+        Selection:Set(group.parts)
+        renderEditor();requestPreview()
+    end
+    renderList=function()
+        target=nil;clear()
+        action.Text=previewEnabled and "Preview · ON" or "Preview · OFF"
+        local groups=savedGroups()
+        local rows={};for _,group in pairs(groups) do rows[#rows+1]=group end
+        table.sort(rows,function(a,b) if a.name==b.name then return a.id<b.id end;return a.name:lower()<b.name:lower() end)
+        status.Text=#rows.." saved water group(s) · select Parts to create"
+        click(content,"+  New water from selection",function()
+            local parts,err=selectedParts()
+            if not parts then status.Text=err;return end
+            local ok,reason=checkSurface(parts);if not ok then status.Text=reason;return end
+            previewEnabled=true
+            target={id=Http:GenerateGUID(false),name=parts[1].Name,parts=parts,profile=Profile.Normalize(lastProfile),saved=false,dirty=true}
+            renderEditor();requestPreview()
+        end,true)
+        click(content,"Open selected water",function()
+            local selection=Selection:Get()
+            local id=selection[1] and selection[1]:GetAttribute(Profile.GroupAttribute)
+            local group=id and savedGroups()[id]
+            if not group then status.Text="Select a saved water Part first";return end
+            openGroup(group)
+        end)
+        click(content,"Refresh groups / geometry",function() renderList();requestPreview() end)
+        local search=text(content,"TextBox","",30);search.PlaceholderText="Search water groups…";search.ClearTextOnFocus=false
+        label(content,"SAVED WATER",24)
+        local buttons={}
+        for _,group in ipairs(rows) do
+            local item=click(content,group.name.."  ·  "..#group.parts.." Parts  ›",function() openGroup(group) end)
+            item.TextTruncate=Enum.TextTruncate.AtEnd
+            buttons[#buttons+1]={item=item,name=group.name:lower()}
+        end
+        search:GetPropertyChangedSignal("Text"):Connect(function()
+            local q=search.Text:lower()
+            for _,row in ipairs(buttons) do row.item.Visible=string.find(row.name,q,1,true)~=nil end
+        end)
+        if #rows==0 then label(content,"Select a Part in the map, then create water. Save it before creating the next one.",54) end
+    end
+    local function markDirty()
+        target.dirty=true;action.Text="Save water group *"
+        if backButton then backButton.Text="‹  Discard changes / Back" end
+        status.Text=#target.parts.." Parts · unsaved changes"..(target.overlap and " · overlap may flicker" or "")
+    end
+    renderEditor=function()
+        clear()
+        local current=target
+        action.Text=current.dirty and "Save water group *" or "Save water group"
+        current.overlap=Profile.HasOverlap(current.parts)
+        status.Text=#current.parts.." Parts · "..(current.dirty and "unsaved changes" or "saved")..(current.overlap and " · overlap may flicker" or "")
+        backButton=click(content,current.dirty and "‹  Discard changes / Back" or "‹  Back to water groups",function() renderList();requestPreview() end)
+        label(content,"WATER GROUP",23)
+        local name=text(content,"TextBox",current.name,32);name.ClearTextOnFocus=false;name.PlaceholderText="Water group name"
+        name.FocusLost:Connect(function()
+            if target~=current then return end
+            local value=name.Text:match("^%s*(.-)%s*$")
+            if #value==0 or #value>64 then name.Text=current.name;status.Text="Name must be 1–64 characters";return end
+            if value~=current.name then current.name=value;markDirty() end
+        end)
+        local function updateMembership(parts)
+            local ok,reason=checkSurface(parts)
+            if not ok then status.Text=reason;return end
+            current.parts=parts;current.dirty=true;renderEditor();requestPreview()
+        end
+        click(content,"+  Add selected Parts",function()
+            local parts,err=selectedParts(current.parts)
+            if not parts then status.Text=err;return end
+            updateMembership(parts)
+        end,true)
+        click(content,"Select all "..#current.parts.." group Parts",function() Selection:Set(current.parts) end)
+        click(content,"Remove selected Parts from group",function()
+            local selected={};for _,part in ipairs(Selection:Get()) do selected[part]=true end
+            local remaining={};for _,part in ipairs(current.parts) do if not selected[part] then remaining[#remaining+1]=part end end
+            if #remaining==#current.parts then status.Text="Select group members to remove";return end
+            if #remaining==0 then status.Text="Use Delete water group to remove all members";return end
+            updateMembership(remaining)
+        end)
+        click(content,"Refresh geometry",function() renderEditor();requestPreview() end)
+        local replaced,transferred=0,0
+        for _,part in ipairs(current.parts) do
+            for _,child in ipairs(part:GetChildren()) do
+                if topVisual(part,child) and not liveVisual(child) then replaced+=1 end
+            end
+            if Collection:HasTag(part,Profile.Tag) and part:GetAttribute(Profile.GroupAttribute)~=current.id then transferred+=1 end
+        end
+        if replaced>0 or transferred>0 then
+            label(content,"Save replaces "..replaced.." old top-face visual(s) and moves "..transferred.." Part(s) from other water groups. Undo is available.",62)
+        end
+        label(content,"SETTINGS",23)
+        local fields,colorRefreshers={},{}
+        local function refreshFields()
+            for key,box in pairs(fields) do box.Text=tostring(current.profile[key]) end
+            for _,refresh in ipairs(colorRefreshers) do refresh() end
+        end
+        local function change(field,value)
+            if target~=current or Run:IsRunning() then return end
+            current.profile[field[1]]=value;refreshFields();markDirty();requestPreview()
+        end
+        for index,section in ipairs(Profile.Sections) do
+            local group=Instance.new("Frame");group.BackgroundTransparency=1;group.Size=UDim2.new(1,0,0,0);group.AutomaticSize=Enum.AutomaticSize.Y;group.LayoutOrder=#content:GetChildren();group.Parent=content;stack(group,4)
+            local heading=text(group,"TextButton",(index==1 and "▾  " or "▸  ")..section.name,30);heading.TextXAlignment=Enum.TextXAlignment.Left
+            local body=Instance.new("Frame");body.Size=UDim2.new(1,0,0,0);body.AutomaticSize=Enum.AutomaticSize.Y;body.BackgroundTransparency=1;body.LayoutOrder=1;body.Parent=group;stack(body,3);body.Visible=index==1
+            heading.Activated:Connect(function() body.Visible=not body.Visible;heading.Text=(body.Visible and "▾  " or "▸  ")..section.name end)
+            for _,field in ipairs(section.fields) do
+                if type(field[3])=="string" then
+                    local refresh=Palette.Create(body,(field[2]:gsub(" · HEX","")),
+                        function() return Profile.Color(current.profile[field[1]]) end,
+                        function(color) change(field,Palette.Hex(color)) end,
+                        function() return target==current and not Run:IsRunning() and current or nil end,
+                        {panel=panel,text=fg,background=bg,accent=primary})
+                    colorRefreshers[#colorRefreshers+1]=refresh
+                else
+                    local row=Instance.new("Frame");row.BackgroundTransparency=1;row.Size=UDim2.new(1,0,0,28);row.LayoutOrder=#body:GetChildren();row.Parent=body
+                    local title=label(row,field[2],28);title.Size=UDim2.new(0.58,0,1,0);title.TextWrapped=false;title.TextTruncate=Enum.TextTruncate.AtEnd
+                    local box=text(row,"TextBox",tostring(current.profile[field[1]]),28);box.ClearTextOnFocus=false;fields[field[1]]=box
+                    box.Position=UDim2.new(0.58,25,0,0);box.Size=UDim2.new(0.42,-50,1,0)
+                    local minus=text(row,"TextButton","−",28);minus.Position=UDim2.new(0.58,0,0,0);minus.Size=UDim2.fromOffset(23,28)
+                    local plus=text(row,"TextButton","+",28);plus.Position=UDim2.new(1,-23,0,0);plus.Size=UDim2.fromOffset(23,28)
+                    local function increment(direction)
+                        local n=math.clamp(current.profile[field[1]]+direction*field[6],field[4],field[5]);change(field,math.round(n*1000)/1000)
+                    end
+                    minus.Activated:Connect(function() increment(-1) end);plus.Activated:Connect(function() increment(1) end)
+                    box.FocusLost:Connect(function()
+                        local value=Profile.ParseField(field,box.Text)
+                        if value==nil then status.Text="Invalid: "..field[2];box.Text=tostring(current.profile[field[1]]);return end
+                        if value~=current.profile[field[1]] then change(field,value) end
+                    end)
+                end
+            end
+        end
+        local presetHeading=text(content,"TextButton","▸  Presets",32)
+        local presets=Instance.new("Frame");presets.BackgroundTransparency=1;presets.Size=UDim2.new(1,0,0,0);presets.AutomaticSize=Enum.AutomaticSize.Y;presets.LayoutOrder=#content:GetChildren();presets.Parent=content;stack(presets,4);presets.Visible=false
+        presetHeading.Activated:Connect(function() presets.Visible=not presets.Visible;presetHeading.Text=presets.Visible and "▾  Presets" or "▸  Presets" end)
+        local presetName=text(presets,"TextBox","River",30);presetName.ClearTextOnFocus=false
+        local function presetMap() local raw=plugin:GetSetting("Game1WaterPresets_v1");return type(raw)=="table" and raw or {} end
+        click(presets,"Save named preset",function()
+            if #presetName.Text<1 or #presetName.Text>48 then status.Text="Preset name must be 1–48 characters";return end
+            local all=presetMap();all[presetName.Text]=Profile.Normalize(current.profile);plugin:SetSetting("Game1WaterPresets_v1",all);status.Text="Preset saved"
+        end)
+        click(presets,"Load named preset",function()
+            local p=presetMap()[presetName.Text];if not p then status.Text="Preset not found";return end
+            current.profile=Profile.Normalize(p);refreshFields();markDirty();requestPreview()
+        end)
+        click(presets,"Reset to Preview 03 defaults",function() current.profile=Profile.Normalize();refreshFields();markDirty();requestPreview() end)
+        if current.saved then
+            local confirm=false
+            local delete
+            delete=click(content,"Delete water group…",function()
+                if not confirm then confirm=true;delete.Text="Confirm delete water group";return end
+                local group=savedGroups()[current.id]
+                if group then revision+=1;detachViews(group.parts);remove(group.parts) end
+                renderList();requestPreview();status.Text="Water removed · original properties restored"
+            end)
+        end
+    end
+    action.Activated:Connect(function()
+        if not guard() then return end
+        if not target then
+            previewEnabled=not previewEnabled;action.Text=previewEnabled and "Preview · ON" or "Preview · OFF";requestPreview();return
+        end
+        local ok,reason=checkSurface(target.parts)
+        if not ok then status.Text=reason;return end
+        local previous=savedGroups()[target.id]
+        revision+=1
+        detachViews(target.parts)
+        apply(target.parts,Profile.Normalize(target.profile),target.id,target.name,previous and previous.parts)
+        lastProfile=Profile.Normalize(target.profile)
+        target.saved=true;target.dirty=false
+        renderEditor();requestPreview();status.Text="Saved · "..#target.parts.." Parts · Save Place"..(target.overlap and " · overlap may flicker" or "")
+    end)
+    button.Click:Connect(function() dock.Enabled=not dock.Enabled end)
+    dock:GetPropertyChangedSignal("Enabled"):Connect(function()
+        button:SetActive(dock.Enabled)
+        if dock.Enabled then renderList();requestPreview() else target=nil;revision+=1;stopPreview() end
+    end)
+    local function onHistory() if dock.Enabled and not Run:IsRunning() then renderList();requestPreview() end end
+    local undo=History.OnUndo:Connect(onHistory)
+    local redo=History.OnRedo:Connect(onHistory)
+    plugin.Unloading:Connect(function() unloaded=true;revision+=1;stopPreview();undo:Disconnect();redo:Disconnect() end)
+    if dock.Enabled then renderList();requestPreview() end
+end
+return Tuner
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="106">
+        <Properties>
+          <string name="Name">WaterProfile</string>
+          <string name="Source"><![CDATA[-- M740: shared authoring/runtime contract. No temporary image references are saved.
+local Profile = {}
+Profile.Tag = "Game1WaterSurface"
+Profile.GroupAttribute = "Game1WaterGroup"
+Profile.DataAttribute = "Game1WaterProfile"
+Profile.NameAttribute = "Game1WaterName"
+Profile.Version = 2
+
+Profile.Sections = {
+    {name = "Surface · Preview 03", fields = {
+        {"tileU", "World tile · studs", 64, 4, 256, 4},
+        {"tileV", "Wave length · approx. studs", 64, 4, 256, 4},
+        {"contrast", "Wave contrast", 0.55, 0, 1, 0.05},
+        {"highlight", "Wave highlights", 0.22, 0, 1, 0.05},
+        {"deepColor", "Deep color · HEX", "183742"},
+        {"waterColor", "Water color · HEX", "2C5862"},
+        {"flowColor", "Highlight color · HEX", "4E7A80"},
+    }},
+    {name = "Flow · world direction", fields = {
+        {"angle", "Direction · degrees (0 = world +Z)", 0, -180, 180, 5},
+        {"speed", "Surface speed · studs/s", 1.10, 0, 12, 0.1},
+        {"drift", "Ripple drift · flow multiplier", 0.62, 0, 2, 0.05},
+    }},
+    {name = "Preview 03 · moving ripple layer", fields = {
+        {"patternTile", "Ripple tile · studs", 72, 8, 256, 4},
+        {"patternSpeed", "Ripple layer speed · studs/s", 0.62, 0, 12, 0.05},
+        {"patternStrength", "Layer strength · 0 = off", 0.42, 0, 1, 0.05},
+        {"patternCount", "Ripples per tile", 14, 1, 32, 1},
+    }},
+    {name = "Dynamic ripples · arcs & circles", fields = {
+        {"maxRipples", "Max active · per group", 6, 0, 16, 1},
+        {"spawnInterval", "Mean spawn interval · s", 0.65, 0.15, 8, 0.05},
+        {"life", "Mean lifetime · s", 2.8, 0.5, 8, 0.2},
+        {"diameter", "Mean diameter · studs", 5, 0.5, 30, 0.5},
+        {"arcAngle", "Symmetric arc · degrees", 145, 30, 300, 5},
+        {"circleChance", "Circle fraction", 0.3, 0, 1, 0.05},
+        {"opacity", "Opacity", 0.42, 0, 1, 0.05},
+        {"thickness", "Ring thickness", 0.018, 0.006, 0.06, 0.002},
+        {"rippleColor", "Ripple color · HEX", "96BCBE"},
+    }},
+    {name = "Visibility", fields = {
+        {"distance", "Animation distance · studs", 180, 20, 600, 10},
+        {"frequency", "Update rate · Hz", 24, 10, 30, 2},
+    }},
+}
+local function validHex(value)
+    return type(value) == "string" and #value == 6 and value:match("^%x%x%x%x%x%x$") ~= nil
+end
+function Profile.Normalize(raw)
+    raw = type(raw) == "table" and raw or {}
+    local result = {version = Profile.Version}
+    for _, section in ipairs(Profile.Sections) do
+        for _, field in ipairs(section.fields) do
+            local key, default = field[1], field[3]
+            local value = raw[key]
+            if type(default) == "number" then
+                if type(value) ~= "number" or value ~= value or math.abs(value) == math.huge then value = default end
+                value = math.clamp(value, field[4], field[5])
+                if key == "maxRipples" or key == "frequency" or key == "patternCount" then value = math.round(value) end
+            else
+                value = validHex(value) and string.upper(value) or default
+            end
+            result[key] = value
+        end
+    end
+    return result
+end
+function Profile.ParseField(field, text)
+    if type(field[3]) == "number" then
+        local n = tonumber(text)
+        if not n or n ~= n or n < field[4] or n > field[5] then return nil end
+        if (field[1] == "maxRipples" or field[1] == "frequency" or field[1] == "patternCount") and n % 1 ~= 0 then return nil end
+        return n
+    end
+    local hex = string.gsub(text, "^#", "")
+    return validHex(hex) and string.upper(hex) or nil
+end
+function Profile.Color(hex)
+    return Color3.fromRGB(tonumber(hex:sub(1,2),16), tonumber(hex:sub(3,4),16), tonumber(hex:sub(5,6),16))
+end
+function Profile.Decode(http, value, part)
+    if type(value) ~= "string" then return nil, "Missing water profile" end
+    local ok, raw = pcall(http.JSONDecode, http, value)
+    if not ok or type(raw) ~= "table" or (raw.version ~= 1 and raw.version ~= Profile.Version) then return nil, "Invalid water profile version" end
+    local p=Profile.Normalize(raw)
+    -- M740 stored a direction relative to a common Part yaw. Convert once
+    -- on decode, then save v2 in the world frame; no authoring mutation on read.
+    if raw.version==1 then
+        if not part or not part:IsA("Part") then return nil,"Missing v1 water orientation" end
+        p.angle=(p.angle+Profile.Bounds(part).rotation+180)%360-180
+    end
+    return p
+end
+function Profile.Key(p, keys)
+    local values = {}
+    for _, key in ipairs(keys) do values[#values+1] = tostring(p[key]) end
+    return table.concat(values, "|")
+end
+function Profile.Direction(p)
+    local a = math.rad(p.angle)
+    return math.sin(a), math.cos(a)
+end
+-- World XZ coordinates, independent of each Part's yaw. The local canvas
+-- uses +X (right), +Z (down). Both the base and ripples share this transform.
+function Profile.Bounds(part)
+    local cf, size = part.CFrame, part.Size
+    return {u=cf.Position.X,v=cf.Position.Z,width=size.X,length=size.Z,
+        y=cf.Position.Y+size.Y/2,rx=cf.RightVector.X,rz=cf.RightVector.Z,
+        dx=-cf.LookVector.X,dz=-cf.LookVector.Z,
+        rotation=math.deg(math.atan2(-cf.LookVector.X,cf.RightVector.X))}
+end
+function Profile.ToLocal(b,u,v)
+    local x,z=u-b.u,v-b.v
+    return x*b.rx+z*b.rz,x*b.dx+z*b.dz
+end
+function Profile.ToWorld(b,x,z)
+    return b.u+x*b.rx+z*b.dx,b.v+x*b.rz+z*b.dz
+end
+function Profile.Intersects(b,u,v,r)
+    local x,z=Profile.ToLocal(b,u,v)
+    return math.abs(x)<=b.width/2+r and math.abs(z)<=b.length/2+r
+end
+-- Different elevations share a profile but not transient ripples.
+function Profile.SameLevel(a,b)
+    return math.abs(a-b)<=0.005
+end
+function Profile.ValidatePart(part)
+    if not part:IsA("Part") or part.Shape ~= Enum.PartType.Block or not part:IsDescendantOf(workspace) then
+        return false, "Only rectangular Parts in Workspace are supported"
+    end
+    if part.CFrame.UpVector:Dot(Vector3.yAxis)<0.999999 then return false,"Water must be horizontal" end
+    return true
+end
+function Profile.Near(part,point,distance)
+    if not point then return true end
+    local localPoint=part.CFrame:PointToObjectSpace(point)
+    local size=part.Size
+    local dx=math.max(0,math.abs(localPoint.X)-size.X/2)
+    local dz=math.max(0,math.abs(localPoint.Z)-size.Z/2)
+    local dy=localPoint.Y-size.Y/2
+    return dx*dx+dy*dy+dz*dz<=distance*distance
+end
+function Profile.ValidateParts(parts)
+    if #parts==0 then return false,"Select one or more block Parts" end
+    for _,part in ipairs(parts) do
+        local ok,reason=Profile.ValidatePart(part)
+        if not ok then return false,reason end
+    end
+    return true
+end
+-- SAT for rotated rectangles. Positive area overlaps are allowed, but the
+-- authoring UI warns about coplanar depth fighting; it never changes geometry.
+function Profile.HasOverlap(parts)
+    for i,a in ipairs(parts) do
+        local x=Profile.Bounds(a)
+        for j=i+1,#parts do
+            local y=Profile.Bounds(parts[j])
+            local separated=false
+            for _,axis in ipairs({{x.rx,x.rz},{x.dx,x.dz},{y.rx,y.rz},{y.dx,y.dz}}) do
+                local u,v=axis[1],axis[2]
+                local distance=math.abs((x.u-y.u)*u+(x.v-y.v)*v)
+                local function extent(b)
+                    return math.abs(b.rx*u+b.rz*v)*b.width/2+math.abs(b.dx*u+b.dz*v)*b.length/2
+                end
+                if distance>=extent(x)+extent(y)-0.005 then separated=true;break end
+            end
+            if not separated and Profile.SameLevel(x.y,y.y) then return true end
+        end
+    end
+    return false
+end
+-- Native Texture projection. Both physical tile axes use the SAME scale so
+-- arbitrary yaw cannot shear the texture. Wave length is baked into the
+-- periodic spectrum rather than non-uniformly scaling rotated UV axes.
+-- The renderer uses the clockwise UV rotation and offset in the pre-rotation
+-- coordinate frame. Do modulo in the flow frame, NOT the rotated Part frame.
+function Profile.NativeTransform(b,p,tile)
+    local a=math.rad(p.angle)
+    local c,s=math.cos(a),math.sin(a)
+    local x,z=Profile.ToWorld(b,-b.width/2,-b.length/2)
+    local rotation=p.angle-b.rotation
+    local rad=math.rad(rotation)
+    return {tile=tile,rotation=rotation,c=math.cos(rad),s=math.sin(rad),
+        u=x*c-z*s,v=x*s+z*c}
+end
+function Profile.NativePhase(transform,elapsed,speed,cross)
+    local tile=transform.tile
+    local half=tile/2
+    local u=(transform.u-elapsed*cross)%tile-half
+    local v=(transform.v-elapsed*speed)%tile-half
+    return u*transform.c+v*transform.s+half,-u*transform.s+v*transform.c+half
+end
+function Profile.Smooth(a,b,x)
+    local t = math.clamp((x-a)/(b-a),0,1)
+    return t*t*(3-2*t)
+end
+-- Arc mask has mirror symmetry about the downstream axis; circles omit it.
+function Profile.RippleAlpha(x,y,p,circle)
+    local r = math.sqrt(x*x+y*y)
+    local band = math.exp(-((r-0.36)/p.thickness)^2)
+        + 0.35*math.exp(-((r-0.27)/(p.thickness*1.4))^2)
+    if not circle and r > 0.00001 then
+        local u,v = Profile.Direction(p)
+        local angle = math.acos(math.clamp((x*u+y*v)/r,-1,1))
+        local half = math.rad(p.arcAngle/2)
+        band = band*(1-Profile.Smooth(half*0.72,half,angle))
+    end
+    return math.clamp(band,0,1)
+end
+return Profile
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="107">
+        <Properties>
+          <string name="Name">WaterSurfaceRenderer</string>
+          <string name="Source"><![CDATA[-- Shared Edit/Play renderer. One pool of ripple states per water group; each
+-- surface only projects the states intersecting its rectangular top face.
+local Profile = require(script.Parent.WaterProfile)
+local Textures = require(script.Parent.WaterTextures)
+local Renderer = {}
+Renderer.__index = Renderer
+local function localObject(class, name, parent)
+    local obj = Instance.new(class)
+    obj.Name = name
+    obj.Archivable = false -- never serialize session-only EditableImage references
+    obj.Parent = parent
+    return obj
+end
+local function labelFor(view, index, image, color)
+    local label = view.labels[index]
+    if label then return label end
+    label = localObject("ImageLabel", "Ripple_"..index, view.gui)
+    label.BackgroundTransparency = 1
+    label.ZIndex = 2
+    label.Rotation = view.bounds.rotation
+    label.AnchorPoint = Vector2.new(0.5,0.5)
+    label.ImageContent = Content.fromObject(image)
+    label.ImageColor3 = color
+    label.ImageRectSize = Vector2.new(128,128)
+    label.Visible = false
+    view.labels[index] = label
+    return label
+end
+function Renderer.new(p)
+    local self = setmetatable({profile=p,views={},ripples={},rng=Random.new(),nextSpawn=0,nextTick=0,destroyed=false},Renderer)
+    self.images = Textures.Acquire(p)
+    self.rippleColor = Profile.Color(p.rippleColor)
+    self.flowU,self.flowV = Profile.Direction(p)
+    return self
+end
+-- Native repeating Texture never depends on a finite GUI rectangle, a
+-- rotated ImageLabel or GUI clipping for full surface coverage.
+local function nativeLayer(part,name,image,transform,zindex,transparency)
+    local layer=localObject("Texture",name,nil)
+    layer.Face=Enum.NormalId.Top
+    layer.ColorMapContent=Content.fromObject(image)
+    layer.StudsPerTileU=transform.tile
+    layer.StudsPerTileV=transform.tile
+    layer.Rotation=transform.rotation
+    layer.ZIndex=zindex
+    layer.Transparency=transparency
+    layer.Parent=part
+    return layer
+end
+local function moveLayers(view,p,now)
+    local u,v=Profile.NativePhase(view.baseTransform,now,p.speed,p.speed*0.04/1.10)
+    view.texture.OffsetStudsU=u
+    view.texture.OffsetStudsV=v
+    if view.pattern then
+        u,v=Profile.NativePhase(view.patternTransform,now,p.patternSpeed,-p.patternSpeed*0.07/0.62)
+        view.pattern.OffsetStudsU=u
+        view.pattern.OffsetStudsV=v
+    end
+end
+function Renderer:Add(part, now)
+    if self.views[part] or self.destroyed then return end
+    local p=self.profile
+    local view={bounds=Profile.Bounds(part),labels={}}
+    self.views[part]=view
+    self.nextVisibility=nil
+    local b=view.bounds
+    view.baseTransform=Profile.NativeTransform(b,p,p.tileU)
+    view.texture=nativeLayer(part,"Game1WaterLiveBase",self.images.base,view.baseTransform,0,0)
+    if self.images.pattern then
+        view.patternTransform=Profile.NativeTransform(b,p,p.patternTile)
+        view.pattern=nativeLayer(part,"Game1WaterLivePattern",self.images.pattern,view.patternTransform,1,0.18)
+    end
+    moveLayers(view,p,self.lastPhase or now or os.clock())
+    if not self.images.ripple then return end
+    -- Only sparse transient rings use UI; the two water layers never do.
+    local scale=math.min(16,1024/math.max(b.width,b.length))
+    local gui=localObject("SurfaceGui","Game1WaterLiveRipples",nil)
+    view.gui=gui
+    gui.Face=Enum.NormalId.Top
+    gui.Enabled=true
+    gui.AlwaysOnTop=false
+    gui.LightInfluence=1
+    gui.ClipsDescendants = true
+    gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud
+    gui.PixelsPerStud=scale
+    gui.MaxDistance=0
+    gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+    gui.Parent=part
+end
+function Renderer:Remove(part)
+    local view = self.views[part]
+    if not view then return end
+    self.views[part] = nil
+    self.nextVisibility=nil
+    if view.texture then view.texture:Destroy() end
+    if view.pattern then view.pattern:Destroy() end
+    if view.gui then view.gui:Destroy() end
+end
+function Renderer:Destroy()
+    if self.destroyed then return end
+    self.destroyed = true
+    for part in pairs(self.views) do self:Remove(part) end
+    table.clear(self.ripples)
+    self.images.release()
+end
+function Renderer:Spawn(now, candidates, point)
+    local p = self.profile
+    local slot
+    for i=1,p.maxRipples do
+        if not self.ripples[i] then slot=i; break end
+    end
+    if not slot or #candidates==0 then return end
+    local rng = self.rng
+    local chosen = candidates[rng:NextInteger(1,#candidates)]
+    local b = chosen.view.bounds
+    local x,z=rng:NextNumber(-b.width/2,b.width/2),rng:NextNumber(-b.length/2,b.length/2)
+    if point then
+        local cx,cz=Profile.ToLocal(b,point.X,point.Z)
+        local reach=math.min(p.distance*0.55,70)
+        x=math.clamp(cx+rng:NextNumber(-reach,reach),-b.width/2,b.width/2)
+        z=math.clamp(cz+rng:NextNumber(-reach,reach),-b.length/2,b.length/2)
+    end
+    local u,v=Profile.ToWorld(b,x,z)
+    self.ripples[slot] = {u=u,v=v,y=b.y,start=now,life=p.life*rng:NextNumber(0.75,1.25),
+        diameter=p.diameter*rng:NextNumber(0.65,1.35),circle=rng:NextNumber()<p.circleChance,
+        opacity=p.opacity*rng:NextNumber(0.7,1)}
+end
+function Renderer:Step(now, point)
+    if self.destroyed or now<self.nextTick then return end
+    local p = self.profile
+    self.nextTick = now+1/p.frequency
+    -- Refresh activation at 4 Hz. Keep native texture phases coherent for
+    -- the whole active group; only the sparse ripple GUIs are updated per
+    -- nearby face. Otherwise a near/far boundary can itself create a seam.
+    if not self.nextVisibility or now>=self.nextVisibility then
+        self.nextVisibility=now+0.25
+        local candidates={}
+        for part,view in pairs(self.views) do
+            if part.Parent then
+                view.near=Profile.Near(part,point,p.distance+(view.near and 12 or 0))
+                if view.near then candidates[#candidates+1]={part=part,view=view}
+                else for _,label in pairs(view.labels) do if label.Visible then label.Visible=false end end end
+            else
+                self:Remove(part)
+            end
+        end
+        self.candidates=candidates
+    end
+    local candidates=self.candidates or {}
+    if #candidates==0 then
+        if not self.sleeping then
+            self.sleeping=true
+            table.clear(self.ripples)
+            for _,view in pairs(self.views) do
+                for _,label in pairs(view.labels) do label.Visible=false end
+            end
+        end
+        return
+    end
+    self.sleeping=false
+    self.lastPhase=now
+    for _,view in pairs(self.views) do
+        moveLayers(view,p,now)
+    end
+    for i,r in pairs(self.ripples) do if now-r.start>=r.life then self.ripples[i]=nil end end
+    if now>=self.nextSpawn and p.maxRipples>0 then
+        self:Spawn(now,candidates,point)
+        self.nextSpawn=now+p.spawnInterval*self.rng:NextNumber(0.65,1.35)
+    end
+    local rendered={}
+    for i,r in pairs(self.ripples) do
+        local age=now-r.start
+        local t=math.clamp(age/r.life,0,1)
+        local diameter=r.diameter*(0.2+0.8*(1-(1-t)^2))
+        local opacity=r.opacity*Profile.Smooth(0,0.15,t)*(1-Profile.Smooth(0.35,1,t))
+        local drift=age*p.speed*p.drift
+        rendered[i]={u=r.u+self.flowU*drift,v=r.v+self.flowV*drift,y=r.y,diameter=diameter,opacity=opacity,circle=r.circle}
+    end
+    for _,candidate in ipairs(candidates) do
+        local view=candidate.view
+        local b=view.bounds
+        if view.gui then
+            -- Project one shared ripple state into each intersected Part. The
+            -- GUI clips at the edge; no random restart or duplicated wave.
+            for i=1,p.maxRipples do
+                local r=rendered[i]
+                local label=view.labels[i]
+                if r and Profile.SameLevel(b.y,r.y) and Profile.Intersects(b,r.u,r.v,r.diameter/2) then
+                    label=labelFor(view,i,self.images.ripple,self.rippleColor)
+                    if label.ImageRectOffset.X~=(r.circle and 128 or 0) then
+                        label.ImageRectOffset=Vector2.new(r.circle and 128 or 0,0)
+                    end
+                    local lx,lz=Profile.ToLocal(b,r.u,r.v)
+                    label.Position=UDim2.fromScale(0.5+lx/b.width,0.5+lz/b.length)
+                    label.Size=UDim2.fromScale(r.diameter/b.width,r.diameter/b.length)
+                    label.ImageTransparency=1-r.opacity
+                    label.Visible=true
+                elseif label and label.Visible then label.Visible=false end
+            end
+        end
+    end
+end
+return Renderer
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="108">
+        <Properties>
+          <string name="Name">WaterTextures</string>
+          <string name="Source"><![CDATA[-- Procedural assets, shared by matching profiles and released with the last consumer.
+local Profile = require(script.Parent.WaterProfile)
+local AssetService = game:GetService("AssetService")
+local Textures = {}
+local cache = {}
+local BASE_KEYS = {"contrast","highlight","deepColor","waterColor","flowColor"}
+local PATTERN_KEYS = {"patternStrength","patternCount","arcAngle","circleChance","thickness","rippleColor"}
+local RIPPLE_KEYS = {"angle","arcAngle","thickness"}
+local function imageFromBuffer(size, pixels)
+    local image = assert(AssetService:CreateEditableImage({Size = size}), "EditableImage allocation failed")
+    local ok, err = pcall(image.WritePixelsBuffer, image, Vector2.zero, size, pixels)
+    if not ok then image:Destroy(); error(err) end
+    return image
+end
+local function base(p)
+    local n = 256
+    local pixels = buffer.create(n*n*4)
+    local rng = Random.new(41027)
+    local waves = {}
+    local tau = 2*math.pi
+    local deep,water,light = Profile.Color(p.deepColor),Profile.Color(p.waterColor),Profile.Color(p.flowColor)
+    for i=1,18 do
+        local x,y = rng:NextInteger(-3,3),rng:NextInteger(5,18)
+        -- Integer wave vectors preserve seamless wrapping at both tile borders.
+        waves[i] = {x=x,y=math.clamp(math.round(y*p.tileU/p.tileV),1,64),phase=rng:NextNumber(0,tau),amp=rng:NextNumber(0.35,1)}
+    end
+    -- Exact Preview 03 broad shading away from the border. Crossfade only
+    -- the final eighth of the tile to its periodic copy: the original demo
+    -- used fractional frequencies, which would otherwise leave tile seams.
+    local function broadAt(u,v)
+        return 0.5*math.sin(v*1.3+u*0.7)+0.5*math.cos(v*2.1-u*0.4)
+    end
+    local function broad(u,v)
+        local a,b=Profile.Smooth(0.875,1,u/tau),Profile.Smooth(0.875,1,v/tau)
+        return (broadAt(u,v)*(1-a)+broadAt(u-tau,v)*a)*(1-b)
+            +(broadAt(u,v-tau)*(1-a)+broadAt(u-tau,v-tau)*a)*b
+    end
+    for y=0,n-1 do
+        local v = y/n*tau
+        for x=0,n-1 do
+            local u,h,slope = x/n*tau,0,0
+            for _,w in ipairs(waves) do
+                local phase = u*w.x+v*w.y+w.phase
+                h += math.sin(phase)*w.amp
+                slope += math.cos(phase)*w.amp
+            end
+            local broad = broad(u,v)
+            local shade = math.clamp(0.48+h*0.06*p.contrast+broad*0.10,0,1)
+            local color = deep:Lerp(water,shade):Lerp(light,Profile.Smooth(0.45,0.95,slope*0.12+broad*0.2)*p.highlight)
+            local i=(y*n+x)*4
+            buffer.writeu8(pixels,i,math.floor(color.R*255))
+            buffer.writeu8(pixels,i+1,math.floor(color.G*255))
+            buffer.writeu8(pixels,i+2,math.floor(color.B*255))
+            buffer.writeu8(pixels,i+3,255)
+        end
+        if y%32==31 then task.wait() end -- bounded generation slices, never per frame after creation
+    end
+    return imageFromBuffer(Vector2.new(n,n),pixels)
+end
+-- Preview 03 second layer: the same seed, radius/width/amplitude ranges,
+-- dual Gaussian bands, colour and alpha curve. Updated only to honour the
+-- later request: arcs are symmetric downstream, circles fully closed.
+local function pattern(p)
+    local n=256
+    local pixels=buffer.create(n*n*4)
+    local rng=Random.new(9193)
+    local sources={}
+    for i=1,p.patternCount do
+        sources[i]={x=rng:NextNumber(),y=rng:NextNumber(),radius=rng:NextNumber(0.06,0.16),
+            width=rng:NextNumber(0.010,0.022)*p.thickness/0.018,amp=rng:NextNumber(0.65,1),
+            circle=rng:NextNumber()<p.circleChance,stretch=rng:NextNumber(0.65,1.2)}
+    end
+    local color=Profile.Color(p.rippleColor)
+    local half=math.rad(p.arcAngle/2)
+    for y=0,n-1 do
+        for x=0,n-1 do
+            local alpha=0
+            for _,r in ipairs(sources) do
+                local dx=(x/n-r.x+0.5)%1-0.5
+                local dy=((y/n-r.y+0.5)%1-0.5)*(r.circle and 1 or r.stretch)
+                local d=math.sqrt(dx*dx+dy*dy)
+                local band=math.exp(-((d-r.radius)/r.width)^2)
+                    +0.45*math.exp(-((d-r.radius-r.width*2.3)/(r.width*1.35))^2)
+                if not r.circle and d>0.00001 then
+                    local angle=math.acos(math.clamp(dy/d,-1,1))
+                    band = band*(1-Profile.Smooth(half*0.72,half,angle))
+                end
+                alpha += band*r.amp
+            end
+            alpha=math.clamp(alpha*p.patternStrength,0,0.72)
+            alpha *= Profile.Smooth(0.018,0.72,alpha)
+            local i=(y*n+x)*4
+            buffer.writeu8(pixels,i,math.floor(color.R*255))
+            buffer.writeu8(pixels,i+1,math.floor(color.G*255))
+            buffer.writeu8(pixels,i+2,math.floor(color.B*255))
+            buffer.writeu8(pixels,i+3,math.floor(alpha*255))
+        end
+        if y%32==31 then task.wait() end
+    end
+    return imageFromBuffer(Vector2.new(n,n),pixels)
+end
+local function ripples(p)
+    local n = 128
+    local pixels = buffer.create(n*n*2*4)
+    for y=0,n-1 do
+        for x=0,2*n-1 do
+            local alpha = Profile.RippleAlpha(((x%n)+0.5)/n-0.5,(y+0.5)/n-0.5,p,x>=n)
+            local i=(y*2*n+x)*4
+            buffer.writeu8(pixels,i,255)
+            buffer.writeu8(pixels,i+1,255)
+            buffer.writeu8(pixels,i+2,255)
+            buffer.writeu8(pixels,i+3,math.floor(alpha*255))
+        end
+    end
+    return imageFromBuffer(Vector2.new(n*2,n),pixels)
+end
+local function acquire(key, factory, p)
+    local entry = cache[key]
+    if not entry then
+        entry = {refs=1, creating=true}
+        cache[key] = entry
+        local ok, value = pcall(factory,p)
+        entry.creating = false
+        if ok then entry.image = value else entry.error = value end
+    else
+        entry.refs += 1
+        while entry.creating do task.wait() end
+    end
+    if not entry.image then
+        if cache[key] == entry then cache[key] = nil end
+        error(entry.error or "Water texture unavailable")
+    end
+    return {key=key,entry=entry,image=entry.image}
+end
+local function release(lease)
+    if not lease then return end
+    local entry = lease.entry
+    entry.refs -= 1
+    if entry.refs == 0 then
+        if cache[lease.key] == entry then cache[lease.key] = nil end
+        entry.image:Destroy()
+    end
+end
+function Textures.Acquire(p)
+    local a=acquire("base|"..Profile.Key(p,BASE_KEYS).."|"..tostring(p.tileU/p.tileV),base,p)
+    local b,c
+    local ok,err=pcall(function()
+        if p.patternStrength>0 then b=acquire("pattern|"..Profile.Key(p,PATTERN_KEYS),pattern,p) end
+        if p.maxRipples>0 then c=acquire("ripple|"..Profile.Key(p,RIPPLE_KEYS),ripples,p) end
+    end)
+    if not ok then release(c);release(b);release(a);error(err) end
+    return {base=a.image,pattern=b and b.image or nil,ripple=c and c.image or nil,
+        release=function() release(c);release(b);release(a) end}
+end
+return Textures
 ]]></string>
         </Properties>
       </Item>

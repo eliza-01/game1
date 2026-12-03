@@ -433,71 +433,23 @@ end
 -- COLOR CHANNEL
 -- ============================================================
 
-local function addColorChannel(
-	name,
-	objectGetter,
-	property,
-	channel
-)
-
-	addNumber(
-		name,
-
-		function()
-
-			local object = objectGetter()
-
-            if not object then return nil end
-
-			local c = object[property]
-
-			if channel == "R" then
-				return math.round(c.R * 255)
-			elseif channel == "G" then
-				return math.round(c.G * 255)
-			else
-				return math.round(c.B * 255)
-			end
-		end,
-
-		function(value)
-            if not RunService:IsEdit() then return end
-			local object = objectGetter()
-
-			if not object then
-				return
-			end
-
-			local c = object[property]
-
-			local r = math.round(c.R * 255)
-			local g = math.round(c.G * 255)
-			local b = math.round(c.B * 255)
-
-			value =
-				math.clamp(
-					math.round(value),
-					0,
-					255
-				)
-
-			if channel == "R" then
-				r = value
-			elseif channel == "G" then
-				g = value
-			else
-				b = value
-			end
-
-			object[property] =
-				Color3.fromRGB(r, g, b)
-		end,
-
-		10, -- normal ±10; ALT = 1; SHIFT = 100
-		0,
-		255,
-		"%d"
-	)
+local Palette = __GAME1_COLOR_PALETTE__
+local function addPalette(name,getColor,commit,getTarget)
+    local refresh=Palette.Create(scroll,name,getColor,commit,getTarget,
+        {panel=ROW,text=TEXT,background=BG,accent=BUTTON})
+    table.insert(valueRefreshers,refresh)
+end
+local function addObjectColor(name,objectGetter,property)
+    local function target()
+        local object=objectGetter()
+        if RunService:IsEdit() and object and object:IsDescendantOf(Workspace) then return object end
+        return nil
+    end
+    addPalette(name,function() local object=target();return object and object[property] end,
+        function(color)
+            local object=target()
+            if object then object[property]=color;refreshAll() end
+        end,target)
 end
 
 -- ============================================================
@@ -1253,55 +1205,12 @@ for i = 1,7 do blockNumber(Block.fields[i]) end
 addSection("BLOCK · COLOR / LIGHT")
 for _, stage in ipairs(Block.stages) do
     local key = "Color" .. stage[1]
-    local row = Instance.new("Frame")
-    row.Size = UDim2.new(1,-4,0,34)
-    row.BackgroundColor3 = ROW
-    row.Parent = scroll
-    rounded(row)
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(0.42,-8,1,0)
-    label.Position = UDim2.fromOffset(8,0)
-    label.BackgroundTransparency = 1
-    label.Text = stage[1] .. " color"
-    label.TextColor3 = TEXT
-    label.Font = Enum.Font.Gotham
-    label.TextSize = 12
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.Parent = row
-    local swatch = Instance.new("Frame")
-    swatch.Size = UDim2.fromOffset(26,24)
-    swatch.Position = UDim2.new(0.42,0,0,5)
-    swatch.Parent = row
-    rounded(swatch)
-    local entry = Instance.new("TextBox")
-    entry.Size = UDim2.new(0.48,-8,0,24)
-    entry.Position = UDim2.new(0.52,0,0,5)
-    entry.BackgroundColor3 = BG
-    entry.TextColor3 = TEXT
-    entry.Font = Enum.Font.Code
-    entry.TextSize = 12
-    entry.ClearTextOnFocus = false
-    entry.Parent = row
-    rounded(entry)
-    local function refreshColor()
-        local color = blockValue(key)
-        swatch.BackgroundColor3 = color or BUTTON
-        if not entry:IsFocused() then
-            entry.Text = if color then string.format("#%02X%02X%02X",math.round(color.R*255),math.round(color.G*255),math.round(color.B*255)) else "—"
-        end
+    local function target()
+        if RunService:IsEdit() and not blockBusy and currentBlock and currentBlock.Parent then return currentBlock end
+        return nil
     end
-    table.insert(valueRefreshers,refreshColor)
-    entry.FocusLost:Connect(function()
-        local hex = entry.Text:match("^%s*#?(%x%x%x%x%x%x)%s*$")
-        local r,g,b = entry.Text:match("^%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$")
-        if hex then
-            setBlockValue(key,Color3.fromRGB(tonumber(hex:sub(1,2),16),tonumber(hex:sub(3,4),16),tonumber(hex:sub(5,6),16)))
-        elseif r and g and b then
-            setBlockValue(key,Color3.fromRGB(math.clamp(tonumber(r),0,255),math.clamp(tonumber(g),0,255),math.clamp(tonumber(b),0,255)))
-        end
-        refreshColor()
-    end)
-    refreshColor()
+    addPalette(stage[1] .. " color",function() return target() and blockValue(key) end,
+        function(color) setBlockValue(key,color) end,target)
 end
 for i = 17,19 do blockNumber(Block.fields[i]) end
 local function collapsedSection(name, build)
@@ -1451,26 +1360,7 @@ addNumber(
 
 addSection("LIGHT COLOR")
 
-addColorChannel(
-	"Light R",
-	activeLight,
-	"Color",
-	"R"
-)
-
-addColorChannel(
-	"Light G",
-	activeLight,
-	"Color",
-	"G"
-)
-
-addColorChannel(
-	"Light B",
-	activeLight,
-	"Color",
-	"B"
-)
+addObjectColor("Light color",activeLight,"Color")
 
 -- ============================================================
 -- FIREFLY · LIGHT OF HEART (existing Game1OrbEffect renderer)
@@ -1523,24 +1413,19 @@ fireflyNumber("Levitation frequency", "BobFrequency", 0.05, 0, 3, "%.2f")
 fireflyNumber("Side drift", "Drift", 0.05, 0, 2, "%.2f")
 fireflyNumber("Random roam radius", "RoamRadius", 0.1, 0, 10, "%.2f")
 fireflyNumber("Random roam speed", "RoamSpeed", 0.05, 0.05, 3, "%.2f")
-for _, channel in ipairs({"R", "G", "B"}) do
-    addNumber("Firefly color " .. channel,
-        function()
-            if not currentOrb then return nil end
-            local color = currentOrb:GetAttribute("Color")
-            if typeof(color) ~= "Color3" then return nil end
-            return math.round(color[channel] * 255)
-        end,
-        function(value)
-            if not RunService:IsEdit() or not currentOrb or currentOrb.Parent ~= currentBone then return end
-            local color = currentOrb:GetAttribute("Color")
-            if typeof(color) ~= "Color3" then return end
-            local r, g, b = math.round(color.R * 255), math.round(color.G * 255), math.round(color.B * 255)
-            local v = math.round(value)
-            if channel == "R" then r = v elseif channel == "G" then g = v else b = v end
-            currentOrb:SetAttribute("Color", Color3.fromRGB(r, g, b))
-        end, 10, 0, 255, "%d")
+local function orbColorTarget()
+    if RunService:IsEdit() and currentOrb and currentOrb.Parent == currentBone then return currentOrb end
+    return nil
 end
+addPalette("Firefly color",function()
+    local orb=orbColorTarget()
+    local color=orb and orb:GetAttribute("Color")
+    if typeof(color)=="Color3" then return color end
+    return nil
+end,function(color)
+    local orb=orbColorTarget()
+    if orb then orb:SetAttribute("Color",color);refreshAll() end
+end,orbColorTarget)
 
 -- ============================================================
 -- WORLD TIME
@@ -1832,47 +1717,8 @@ addNumber(
 
 addSection("FIRE COLOR")
 
-addColorChannel(
-	"Primary R",
-	function() return currentFire end,
-	"Color",
-	"R"
-)
-
-addColorChannel(
-	"Primary G",
-	function() return currentFire end,
-	"Color",
-	"G"
-)
-
-addColorChannel(
-	"Primary B",
-	function() return currentFire end,
-	"Color",
-	"B"
-)
-
-addColorChannel(
-	"Secondary R",
-	function() return currentFire end,
-	"SecondaryColor",
-	"R"
-)
-
-addColorChannel(
-	"Secondary G",
-	function() return currentFire end,
-	"SecondaryColor",
-	"G"
-)
-
-addColorChannel(
-	"Secondary B",
-	function() return currentFire end,
-	"SecondaryColor",
-	"B"
-)
+addObjectColor("Primary color",function() return currentFire end,"Color")
+addObjectColor("Secondary color",function() return currentFire end,"SecondaryColor")
 
 end)
 

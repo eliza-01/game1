@@ -52,4 +52,20 @@ art.Atlas = table.freeze({
         ["slot.sword"] = table.freeze({256, 256, 128, 128}),
     }),
 })
+art.DefaultSprites = table.freeze({
+    AppearanceLockClosed = "badge.lock_closed",
+    AppearanceLockOpen = "badge.lock_open",
+    Attack = "badge.sword",
+    Coins = "badge.coins",
+    DoorClosed = "badge.door_closed",
+    DoorOpen = "badge.door_open",
+    Jump = "badge.run",
+    LockClosed = "badge.lock_closed",
+    LockOpen = "badge.lock_open",
+    WeaponMenu = "badge.sword",
+    bigsword = "badge.bigsword",
+    bow = "badge.bow",
+    dagger = "badge.dagger",
+    sword = "badge.sword",
+})
 return table.freeze(art)

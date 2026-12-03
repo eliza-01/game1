@@ -5,10 +5,17 @@ from services.shared_asset_retirement import SharedAssetRetirement
 
 def route(parsed, sources, info):
     path = parsed.path
+    if path == '/api/interface-icons/library':
+        try:
+            from services.gameplay_icon_library import overview
+            return 200, overview(sources['location_assets'].atlases)
+        except (ValueError, OSError, KeyError, TypeError) as error:
+            return 400, {'error': str(error)}
     if path == '/api/interface-icons/gameplay':
         try:
             from services.interface_icon_catalog import gameplay_catalog
-            return 200, gameplay_catalog(sources['location_assets'].atlases)
+            query = parse_qs(parsed.query)
+            return 200, gameplay_catalog(sources['location_assets'].atlases, **({'name': query['atlas'][0]} if 'atlas' in query else {}))
         except (ValueError, OSError, KeyError, TypeError) as error:
             return 400, {'error': str(error)}
     if path == "/api/socket-volumes":

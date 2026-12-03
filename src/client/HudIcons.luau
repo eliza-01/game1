@@ -5,47 +5,69 @@ local ContentProvider = game:GetService("ContentProvider")
 local PressFeedback = require(script.Parent:WaitForChild("HudPressFeedback"))
 local Registry = Art.Atlas
 local warnedRegistry = false
-local diagnosticsStarted = false
-local readyLogged = false
+local timeoutLogged = {}
+local readyLogged = {}
+local preloadStarted = {}
 
-local function diagnostic()
-    if diagnosticsStarted then return end
-    diagnosticsStarted = true
-    task.delay(8, function()
-        if readyLogged then return end
-        local ok, status = pcall(function()
-            return ContentProvider:GetAssetFetchStatus(Registry.Image)
+-- Preload each used atlas once, without
+-- yielding UI construction or depending on the lifetime of the first button.
+local function preloadAtlas(id)
+    if preloadStarted[id] then return end
+    preloadStarted[id] = true
+    task.spawn(function()
+        local probe = Instance.new("ImageLabel")
+        probe.Image = id
+        local ok, err = pcall(function()
+            ContentProvider:PreloadAsync({probe})
         end)
-        warn("[game1][interface] Gameplay atlas not rendered: " .. Registry.Image
-            .. " · fetch=" .. (ok and tostring(status) or "unavailable")
-            .. " · verify image moderation/access in Creator Dashboard")
+        probe:Destroy()
+        if not ok then
+            warn("[game1][interface] Gameplay atlas preload failed: " .. tostring(err))
+        end
     end)
 end
 
--- Some native image loads do not deliver an IsLoaded change notification.
--- One bounded shared readiness check covers that path. A valid sprite never
--- has text painted on top of it; on timeout the fallback is exclusive.
+local function diagnostic(id)
+    if timeoutLogged[id] then return end
+    timeoutLogged[id] = true
+    local ok, status = pcall(function()
+        return ContentProvider:GetAssetFetchStatus(id)
+    end)
+    warn("[game1][interface] Gameplay atlas waiting: " .. id
+        .. " · fetch=" .. (ok and tostring(status) or "unavailable")
+        .. " · fallback is temporary; verify image moderation/access if it persists")
+end
+
+-- Native IsLoaded notifications can be missed. Timeout only changes the
+-- presentation, never the readiness contract. A single shared timer slows
+-- down after timeout and stops when the last unresolved sprite is removed.
 local pending = {}
 local checking = false
-local function scheduleCheck()
-    if checking then return end
+local function scheduleCheck(delaySeconds)
+    if checking or not next(pending) then return end
     checking = true
-    task.delay(0.15, function()
+    task.delay(delaySeconds, function()
         checking = false
         local now = os.clock()
+        local fast = false
         for image, state in pairs(pending) do
             if not image.Parent or state.loaded() then
                 pending[image] = nil
-            elseif now >= state.deadline then
-                pending[image] = nil
-                state.fallback()
+            elseif state.deadline then
+                if now >= state.deadline then
+                    state.deadline = nil
+                    state.fallback()
+                    diagnostic(state.id)
+                else
+                    fast = true
+                end
             end
         end
-        if next(pending) then scheduleCheck() end
+        scheduleCheck(fast and 0.15 or 1)
     end)
 end
 
-local function bindSprite(image, sprite, state, color)
+local function bindSprite(image, sprite, state, color, binding)
     local label = Instance.new("TextLabel")
     label.Name = "AtlasUnavailable"
     label.Active = false
@@ -63,8 +85,8 @@ local function bindSprite(image, sprite, state, color)
         image.ImageTransparency = 1
         label.Visible = true
     end
-    if type(Registry) ~= "table" or type(Registry.Image) ~= "string"
-        or not string.match(Registry.Image, "^rbxassetid://[1-9]%d*$") or type(Registry.Sprites) ~= "table" then
+    local id = binding and binding.Image or (type(Registry) == "table" and Registry.Image)
+    if type(id) ~= "string" or not string.match(id, "^rbxassetid://[1-9]%d*$") then
         fallback()
         if not warnedRegistry then
             warnedRegistry = true
@@ -72,7 +94,7 @@ local function bindSprite(image, sprite, state, color)
         end
         return
     end
-    local rect = Registry.Sprites[sprite]
+    local rect = binding and binding.Rect or (type(Registry) == "table" and type(Registry.Sprites) == "table" and Registry.Sprites[sprite])
     if type(rect) ~= "table" or type(rect[1]) ~= "number" or type(rect[2]) ~= "number"
         or type(rect[3]) ~= "number" or type(rect[4]) ~= "number" then
         fallback()
@@ -83,14 +105,14 @@ local function bindSprite(image, sprite, state, color)
     image.ImageRectSize = Vector2.new(rect[3],rect[4])
     local connection
     local function loaded()
-        if not image.IsLoaded then return false end
+        if not image.Parent or not image.IsLoaded then return false end
         pending[image] = nil
         if connection then connection:Disconnect(); connection = nil end
         if label.Parent then label:Destroy() end
         image.ImageTransparency = 0
-        if not readyLogged then
-            readyLogged = true
-            print("[game1][interface] Gameplay atlas rendered: " .. Registry.Image)
+        if not readyLogged[id] then
+            readyLogged[id] = true
+            print("[game1][interface] Gameplay atlas rendered: " .. id)
         end
         return true
     end
@@ -100,23 +122,20 @@ local function bindSprite(image, sprite, state, color)
         if connection then connection:Disconnect(); connection = nil end
         if label.Parent then label:Destroy() end
     end)
-    image.Image = Registry.Image
+    image.Image = id
     if not loaded() then
-        pending[image] = {loaded = loaded, fallback = fallback, deadline = os.clock() + 8}
-        scheduleCheck()
-        if not readyLogged then diagnostic() end
+        pending[image] = {loaded = loaded, fallback = fallback, deadline = os.clock() + 8, id = id}
+        preloadAtlas(id)
+        scheduleCheck(0.15)
     end
 end
-local Sprites = table.freeze({
-    Attack = "badge.sword", Jump = "badge.run", Coins = "badge.coins",
-    dagger = "badge.dagger", sword = "badge.sword", bigsword = "badge.bigsword", bow = "badge.bow",
-    DoorClosed = "badge.door_closed", DoorOpen = "badge.door_open",
-    LockClosed = "badge.lock_closed", LockOpen = "badge.lock_open",
-})
+local Sprites = Art.DefaultSprites
+local Bindings = Art.Bindings or {}
 local Icons = {}
 local INK = Color3.fromRGB(244,246,249)
 function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: number?, position: UDim2?)
-    local sprite = Sprites[state]
+    local binding = Bindings[state]
+    local sprite = Sprites[state] or (binding and state)
     local paths = if sprite then nil else assert(Art[state], "Unknown HUD icon: " .. state)
     local old = parent:FindFirstChild("HudIcon")
     if old then old:Destroy() end
@@ -144,7 +163,7 @@ function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: nu
         image.Image = ""
         image.ScaleType = Enum.ScaleType.Fit
         image.Parent = canvas
-        bindSprite(image, sprite, state, color or INK)
+        bindSprite(image, sprite, state, color or INK, binding)
         return function(newColor: Color3)
             local label = canvas:FindFirstChild("AtlasUnavailable")
             if label then label.TextColor3 = newColor end
@@ -176,7 +195,7 @@ function Icons.Apply(button: TextButton, state: string, color: Color3?, scale: n
     button.Text=""
     button.TextTransparency = 1
     button.TextStrokeTransparency = 1
-    if Sprites[state] then
+    if Sprites[state] or Bindings[state] then
         button.BackgroundTransparency = 1
         button.AutoButtonColor = false
     end
@@ -187,7 +206,17 @@ end
 function Icons.AtlasStatus()
     local id = type(Registry) == "table" and Registry.Image or ""
     local ok, status = pcall(function() return ContentProvider:GetAssetFetchStatus(id) end)
-    return {image=id, rendered=readyLogged, fetch=ok and tostring(status) or "unavailable"}
+    local atlases = {}
+    local seen = {}
+    for _, binding in pairs(Bindings) do
+        local other = binding.Image
+        if not seen[other] then
+            seen[other] = true
+            local fetched, value = pcall(function() return ContentProvider:GetAssetFetchStatus(other) end)
+            atlases[other] = {rendered=readyLogged[other] == true, fetch=fetched and tostring(value) or "unavailable"}
+        end
+    end
+    return {image=id, rendered=readyLogged[id] == true, fetch=ok and tostring(status) or "unavailable", atlases=atlases}
 end
-function Icons.Has(state: string): boolean return Sprites[state] ~= nil or (state ~= "Atlas" and Art[state] ~= nil) end
+function Icons.Has(state: string): boolean return Sprites[state] ~= nil or Bindings[state] ~= nil or (state ~= "Atlas" and state ~= "DefaultSprites" and state ~= "Bindings" and Art[state] ~= nil) end
 return table.freeze(Icons)

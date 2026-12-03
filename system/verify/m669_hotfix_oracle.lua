@@ -20,7 +20,7 @@ local art = assert(loadfile('src/client/HudIconArt.luau'))()
 local seen={}
 for name,paths in pairs(art) do
     -- M672+ carries atlas metadata alongside the vector fallback paths.
-    if name ~= "Atlas" then
+    if name ~= "Atlas" and name ~= "DefaultSprites" and name ~= "Bindings" then
     local signature={}
     assert(#paths>0,name)
     for _,path in ipairs(paths) do
@@ -33,6 +33,7 @@ for name,paths in pairs(art) do
     end
 end
 assert(art.Aim and art.Settings and not art.AP)
+assert(art.DefaultSprites.Attack=="badge.sword" and art.DefaultSprites.Jump=="badge.run")
 assert(not art.LockClosed and not art.Attack and not art.Jump) -- authored atlas owns these since M672
 
 local vmt={}

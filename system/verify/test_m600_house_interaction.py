@@ -10,7 +10,7 @@ def read(path):
 
 class M600(unittest.TestCase):
     def test_shared_house_icon_art(self):
-        data = read('src/client/HudIcons.luau')
+        data = read('src/client/HudIconArt.luau')
         for state, sprite in [('LockClosed','lock_closed'), ('LockOpen','lock_open'), ('DoorClosed','door_closed'), ('DoorOpen','door_open')]:
             self.assertIn(f'{state} = "badge.{sprite}"', data)
         self.assertIn('Icons.Apply(action, iconState)', read('src/client/world/HouseSocketPromptController.luau'))

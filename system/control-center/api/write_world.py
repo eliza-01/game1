@@ -114,7 +114,7 @@ def route(path, body, deps):
         except (ValueError, OSError, RuntimeError, KeyError) as error:
             return 400, {'error': str(error)}
 
-    if not path.startswith(('/api/texture-atlases', '/api/location-assets', '/api/npc-spawns', '/api/monster-spawns', '/api/options', '/api/locations', '/api/timelines',)):
+    if not path.startswith(('/api/interface-icons/', '/api/texture-atlases', '/api/location-assets', '/api/npc-spawns', '/api/monster-spawns', '/api/options', '/api/locations', '/api/timelines',)):
         return None
 
     def out(status, payload):
@@ -154,13 +154,22 @@ def route(path, body, deps):
         except (ValueError, OSError, RuntimeError, KeyError) as error:
             return out(400, {'error': str(error)})
 
+    if path in ('/api/interface-icons/import', '/api/interface-icons/assignments'):
+        try:
+            from services.gameplay_icon_library import import_atlas, save
+            operation = import_atlas if path.endswith('/import') else save
+            return out(200, operation(location_assets.atlases, body()))
+        except (ValueError, OSError, RuntimeError, KeyError, TypeError) as error:
+            return out(400, {'error': str(error)})
+
     if path == '/api/texture-atlases/gameplay-moderation':
         try:
-            if body() != {}:
-                raise ValueError('Gameplay moderation check accepts an empty request only')
+            payload = body()
+            if not isinstance(payload, dict) or set(payload) - {'atlas'}:
+                raise ValueError('Gameplay moderation accepts atlas name only')
             from services.interface_icon_catalog import refresh_gameplay_moderation
             credentials = publication_credentials('game1 gameplay atlas moderation check')
-            return out(200, refresh_gameplay_moderation(location_assets.atlases, api_key=credentials['apiKey']))
+            return out(200, refresh_gameplay_moderation(location_assets.atlases, api_key=credentials['apiKey'], **({'name': payload['atlas']} if 'atlas' in payload else {})))
         except (ValueError, OSError, RuntimeError, KeyError) as error:
             return out(400, {'error': str(error)})
 

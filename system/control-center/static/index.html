@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="kanban.css?v=539">
 <link rel="stylesheet" href="mechanics.css?v=442">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
+<link rel="stylesheet" href="interface-icons.css?v=739">
 </head>
 <body>
 <header>
@@ -445,9 +446,22 @@
 <button id="interface-nav-buffs" type="button" aria-pressed="false">Skills / Buffs</button>
 </div>
 <section id="interface-gameplay-panel" class="panel character-card">
-<div class="section-title"><div><span>Interface / Icons</span><h3>Gameplay atlas</h3></div><span id="gameplay-atlas-state" class="pill">Loading…</span></div>
-<div class="character-grid"><div><b id="gameplay-atlas-filename"></b><p id="gameplay-atlas-meta" class="muted"></p><label>Roblox Image ID<input id="gameplay-atlas-id" readonly placeholder="Not published"></label><p id="gameplay-atlas-moderation" class="muted"></p><div class="actions"><button id="gameplay-atlas-publish" class="primary" type="button" disabled>Publish atlas</button><button id="gameplay-atlas-refresh" type="button">Refresh</button></div><p id="gameplay-atlas-status" role="status" aria-live="polite"></p></div><img id="gameplay-atlas-preview" alt="Gameplay atlas preview" style="width:100%;max-width:640px;height:auto;align-self:start" hidden></div>
-<div id="gameplay-atlas-tiles" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px"></div>
+<div class="section-title"><div><span>Interface / Icons</span><h3>Gameplay icon assignments</h3></div><span id="gameplay-atlas-state" class="pill">Loading…</span></div>
+<div class="actions icon-editor-toolbar"><button id="gameplay-atlas-save" class="primary" disabled>Save assignments</button><button id="gameplay-atlas-discard" disabled>Discard changes</button><button id="gameplay-atlas-refresh" type="button">Refresh</button><span id="gameplay-atlas-dirty" class="muted"></span></div>
+<p id="gameplay-atlas-status" role="status" aria-live="polite"></p>
+<div class="icon-editor-layout">
+  <div class="icon-editor-column"><h4>01 · Buttons &amp; HUD</h4><label>Search controls<input id="gameplay-atlas-control-search" type="search" placeholder="Attack, weapon, door…"></label><div id="gameplay-atlas-controls" class="icon-editor-controls" role="group" aria-label="Select a control"></div></div>
+  <div class="icon-editor-column"><h4>02 · Atlas library</h4><div id="gameplay-atlas-selection" class="icon-editor-selection" aria-live="polite"></div>
+  <label>Atlas<select id="gameplay-atlas-library"></select></label>
+  <div class="actions"><button id="gameplay-atlas-publish" class="primary" type="button" disabled>Publish atlas</button><button id="gameplay-atlas-moderation-check" type="button" disabled>Check moderation</button><button id="gameplay-atlas-reset" type="button" disabled>Use default icon</button></div>
+  <p id="gameplay-atlas-meta" class="muted"></p><p id="gameplay-atlas-moderation" class="muted"></p>
+  <label>Find icon<input id="gameplay-atlas-sprite-search" type="search" placeholder="Icon name or cell…"></label>
+  <div id="gameplay-atlas-tiles" class="icon-editor-tiles" role="group" aria-label="Choose an icon"></div>
+  <details><summary>Atlas details</summary><b id="gameplay-atlas-filename"></b><label>Roblox Image ID<input id="gameplay-atlas-id" readonly placeholder="Not published"></label><img id="gameplay-atlas-preview" alt="Full atlas preview" style="width:100%;max-width:640px;height:auto" hidden></details>
+  </div>
+</div>
+<details class="icon-editor-import"><summary>+ Import new atlas</summary><div class="actions"><label>PNG file<input id="gameplay-atlas-file" type="file" accept=".png,image/png"></label><label>Square cell size<select id="gameplay-atlas-cell"><option>32</option><option>64</option><option selected>128</option><option>256</option></select></label><button id="gameplay-atlas-import" type="button">Import &amp; slice</button></div><p class="muted">RGBA PNG · transparent background · max 1024 × 1024 · full square cells · max 256 cells · 4 MB. Empty cells skipped. Keep 4 px transparent padding inside each cell. New version for each changed atlas. Import does not publish.</p><code>interface_actions_02_512x512_atlas.png</code></details>
+<details><summary>Atlas creation &amp; usage standards</summary><p>Prefer 64 px cells (128 px for detailed icons), consistent silhouette, contrast and visual weight. Draw one icon per cell, no text, no overlaps, no external margins or gaps. Leave transparent padding on every edge; no baked background unless intentional. Use lowercase canonical names with a two-digit version and exact dimensions. Assign only published images, then Save assignments → Rojo Sync → rebuild DEV. Monsters / Buffs / Studio debug artwork remain separate.</p></details>
 </section>
 <section id="interface-monsters-panel" class="panel" style="padding:20px" hidden><span class="eyebrow">Interface / Icons</span><h3>Monsters</h3>
 <p class="muted">Pixel atlas · 16 × 16 px per tile · local source · gameplay preview</p>
@@ -1338,7 +1352,7 @@
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
 <script src="character-assets.js?v=724"></script>
-<script src="interface-icons.js?v=706"></script>
+<script src="interface-icons.js?v=739"></script>
 <script src="asset-section-order.js?v=1"></script>
 <script src="character-animation-ui.js?v=474"></script>
 <script src="animation-publish-queue-core.js?v=474"></script>

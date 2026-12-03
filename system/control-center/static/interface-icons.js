@@ -36,69 +36,131 @@
     return cardFor(`${tile.name} · ${tile.grade}`, icon);
   };
   const node = id => document.getElementById(`gameplay-atlas-${id}`);
-  let gameplayBusy = false;
-  let gameplayData = null;
+  let gameplayBusy = false, gameplayData = null, library = null, draft = {}, selected = 'Attack', atlasName = '';
+  const labels = {Attack:'Attack · mobile',Jump:'Jump · mobile',Aim:'Auto aim · mobile',WeaponMenu:'Weapon menu · desktop',dagger:'Weapon slot · dagger',sword:'Weapon slot · sword',bigsword:'Weapon slot · greatsword',bow:'Weapon slot · bow',DoorClosed:'Door · closed',DoorOpen:'Door · open',LockClosed:'Door lock · closed',LockOpen:'Door lock · open',AppearanceLockClosed:'Appearance · locked',AppearanceLockOpen:'Appearance · unlocked',Settings:'Settings',Save:'Appearance · save',Coins:'Wallet · coins',wood:'Resource · wood',carrot:'Resource · carrot',onion:'Resource · onion',potato:'Resource · potato',meal:'Resource · meal',Skill1:'Skill slot 1',Skill2:'Skill slot 2',Skill3:'Skill slot 3',Skill4:'Skill slot 4'};
+  const post = (url, body) => request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const clone = obj => JSON.parse(JSON.stringify(obj));
+  const equal = (a,b) => JSON.stringify(a??null)===JSON.stringify(b??null);
+  const changes = () => library ? Object.keys(library.defaults).filter(k=>!equal(draft[k],library.assignments[k])).length : 0;
+  const atlasFor = name => library?.atlases.find(a=>a.name===name);
+  const defaultRef = k => library.defaults[k] ? {atlas:library.atlases[0].name,sprite:library.defaults[k]} : null;
+  const currentRef = k => draft[k] || defaultRef(k);
+  const canAssign = a => a?.publication?.current && !['Rejected','Blocked'].includes(a.publication.moderationState);
+  const spriteView = (ref,size=44) => {
+    const icon=document.createElement('span'); icon.className='icon-editor-sprite';
+    icon.style.width=icon.style.height=`${size}px`;
+    const a=atlasFor(ref?.atlas), rect=a?.atlas.sprites[ref?.sprite];
+    if (!rect || !a.preview) {icon.textContent=ref?'—':'Default';return icon;}
+    const [x,y]=rect.offset,[w,h]=rect.size,scale=size/Math.max(w,h);
+    icon.style.width=`${w*scale}px`;icon.style.height=`${h*scale}px`;
+    icon.style.backgroundImage=`var(--icon-atlas-${a.name})`;
+    icon.style.backgroundSize=`${a.atlas.width*scale}px ${a.atlas.height*scale}px`;
+    icon.style.backgroundPosition=`-${x*scale}px -${y*scale}px`;
+    return icon;
+  };
   const controls = () => {
-    node('publish').disabled = gameplayBusy || !gameplayData || gameplayData.conflict || gameplayData.review.replacementRequired || Boolean(gameplayData.publication?.current);
-    node('refresh').disabled = gameplayBusy;
+    const a=atlasFor(atlasName),dirty=changes();
+    node('publish').disabled=gameplayBusy||!gameplayData||gameplayData.conflict||gameplayData.review.replacementRequired||Boolean(gameplayData.publication?.current);
+    node('moderation-check').disabled=gameplayBusy||!a?.publication?.current;
+    node('refresh').disabled=gameplayBusy;
+    node('import').disabled=gameplayBusy;
+    node('library').disabled=gameplayBusy;
+    node('save').disabled=gameplayBusy||!dirty;
+    node('discard').disabled=gameplayBusy||!dirty;
+    node('reset').disabled=gameplayBusy||!draft[selected];
+    node('dirty').textContent=dirty?`${dirty} unsaved change${dirty===1?'':'s'}`:'All changes saved';
   };
-  const drawGameplay = (data) => {
-    gameplayData = data;
-    const {atlas, review, publication} = data;
-    node('filename').textContent = review.filename;
-    node('meta').textContent = `${atlas.width} × ${atlas.height} px · ${Object.keys(atlas.sprites).length} icons · ${atlas.cell} px / cell`;
-    node('id').value = publication?.assetId || '';
-    node('moderation').textContent = publication?.assetId ? `Moderation: ${publication.moderationState || 'not reported'}` : '';
-    node('state').textContent = data.conflict ? 'Source conflict' : publication?.current ? (publication.moderationState === 'Approved' ? 'Approved · check DEV access' : 'Published · moderation not confirmed') : 'Not published';
-    node('preview').src = data.preview;
-    node('preview').hidden = false;
-    node('tiles').style.setProperty('--gameplay-atlas-image', `url("${data.preview}")`);
-    node('tiles').replaceChildren(...Object.entries(atlas.sprites).map(([name, rect]) => {
-      const icon = document.createElement('span');
-      const [x,y] = rect.offset, [w,h] = rect.size;
-      const scale = 64 / Math.max(w,h);
-      icon.style.cssText = `display:block;width:${w*scale}px;height:${h*scale}px;background-size:${atlas.width*scale}px ${atlas.height*scale}px;background-position:-${x*scale}px -${y*scale}px;background-repeat:no-repeat`;
-      icon.style.backgroundImage = 'var(--gameplay-atlas-image)';
-      return cardFor(name, icon);
+  function drawAssignments() {
+    if(!library)return;
+    const search=node('control-search').value.trim().toLowerCase();
+    const rows=Object.keys(library.defaults).filter(k=>`${labels[k]||k} ${k}`.toLowerCase().includes(search));
+    node('controls').replaceChildren(...rows.map(k=>{
+      const button=document.createElement('button');button.type='button';button.className='icon-editor-row';button.setAttribute('aria-pressed',String(k===selected));
+      const title=document.createElement('b');title.textContent=labels[k]||k;
+      const caption=document.createElement('small');caption.textContent=(currentRef(k)?.sprite||'Built-in / empty')+(draft[k]?' · custom':' · default')+(!equal(draft[k],library.assignments[k])?' · unsaved':'');
+      const text=document.createElement('span');text.append(title,caption);button.append(spriteView(currentRef(k),36),text);
+      button.onclick=()=>{selected=k;drawAssignments();drawTiles();node('controls').querySelector('[aria-pressed=true]')?.focus();};return button;
     }));
+    if(!rows.length)node('controls').textContent='No matching controls';
+    const title=document.createElement('div');const ref=currentRef(selected);title.textContent=`${labels[selected]||selected} · ${ref?.sprite||'Built-in / empty'}`;
+    node('selection').replaceChildren(spriteView(ref,56),title);
     controls();
-  };
-  async function refreshGameplay(message = '') {
-    drawGameplay(await request('/api/interface-icons/gameplay', {cache:'no-store'}));
-    node('status').textContent = message || (gameplayData.conflict ? 'Source differs from the registered variant. Use a new atlas version; no automatic replacement.' : '');
+  }
+  function drawTiles() {
+    const a=atlasFor(atlasName);if(!a)return;
+    const search=node('sprite-search').value.trim().toLowerCase();
+    const ref=currentRef(selected);
+    node('tiles').replaceChildren(...Object.keys(a.atlas.sprites).filter(k=>k.toLowerCase().includes(search)).map(k=>{
+      const button=document.createElement('button');button.type='button';button.className='icon-editor-tile';button.disabled=gameplayBusy||!canAssign(a);
+      button.setAttribute('aria-pressed',String(ref?.atlas===a.name&&ref.sprite===k));
+      button.title=canAssign(a)?`Assign ${k} to ${labels[selected]||selected}`:'Publish atlas before assigning';
+      const text=document.createElement('small');text.textContent=k;button.append(spriteView({atlas:a.name,sprite:k},48),text);
+      button.onclick=()=>{if(gameplayBusy||!canAssign(a))return;const next={atlas:a.name,sprite:k};if(equal(next,defaultRef(selected)))delete draft[selected];else draft[selected]=next;drawAssignments();drawTiles();node('tiles').querySelector('[aria-pressed=true]')?.focus();};return button;
+    }));
+    if(!node('tiles').children.length)node('tiles').textContent='No matching icons';
+  }
+  function drawAtlas() {
+    const a=atlasFor(atlasName);if(!a)return;
+    node('filename').textContent=a.atlas.image;
+    node('meta').textContent=`${a.atlas.width} × ${a.atlas.height} px · ${Object.keys(a.atlas.sprites).length} icons · ${a.atlas.cell} px / cell`;
+    node('id').value=a.publication?.assetId||'';
+    node('moderation').textContent=a.error|| (a.publication?`Moderation: ${a.publication.moderationState||'not reported'}`:'Local atlas · publish before assigning');
+    node('state').textContent=a.publication?.current?'Published':'Not published';
+    node('preview').hidden=!a.preview;if(a.preview)node('preview').src=a.preview;else node('preview').removeAttribute('src');
+    drawTiles();controls();
+  }
+  async function selectAtlas(name) {
+    atlasName=name;gameplayData=null;drawAtlas();
+    try {gameplayData=await request('/api/interface-icons/gameplay?atlas='+encodeURIComponent(name),{cache:'no-store'});}
+    catch(error){node('status').textContent=error.message;}
+    controls();
+  }
+  async function refreshGameplay(message='',replaceDraft=false,preferred='') {
+    const data=await request('/api/interface-icons/library',{cache:'no-store'});
+    if(!library||replaceDraft||!changes())draft=clone(data.assignments);
+    else if(data.revision!==library.revision)throw Error('Assignments changed elsewhere. Discard local changes or reload before saving.');
+    const panel=document.getElementById('interface-gameplay-panel');
+    for(const a of library?.atlases||[])panel.style.removeProperty(`--icon-atlas-${a.name}`);
+    library=data;
+    for(const a of data.atlases)if(a.preview)panel.style.setProperty(`--icon-atlas-${a.name}`,`url("${a.preview}")`);
+    node('library').replaceChildren(...data.atlases.map(a=>{const option=document.createElement('option');option.value=a.name;option.textContent=a.name+(a.publication?.current?' · published':' · local');return option;}));
+    node('library').value=atlasFor(preferred)?preferred:atlasFor(atlasName)?atlasName:data.atlases[0].name;
+    drawAssignments();await selectAtlas(node('library').value);if(message)node('status').textContent=message;
   }
   async function runGameplay(task) {
-    if (gameplayBusy) return;
-    gameplayBusy = true; controls();
-    try { await task(); }
-    catch (error) { gameplayData = null; node('status').textContent = error.message + ' · Refresh to check the recorded publication before retrying.'; }
-    finally { gameplayBusy = false; controls(); }
+    if(gameplayBusy)return;gameplayBusy=true;controls();drawTiles();
+    try {await task();}catch(error){node('status').textContent=error.message;}
+    finally{gameplayBusy=false;controls();drawTiles();}
   }
-  node('refresh').onclick = () => runGameplay(async () => {
-    await refreshGameplay();
-    if (!gameplayData.publication?.current) return;
-    node('status').textContent = 'Checking existing Image in Roblox (no upload)…';
-    const result = await request('/api/texture-atlases/gameplay-moderation', {
-      method:'POST', headers:{'Content-Type':'application/json'}, body:'{}',
-    });
-    drawGameplay(result);
-    node('status').textContent = result.publication.moderationState === 'Approved'
-      ? 'Roblox Approved. If missing in DEV, verify this Image is permitted for the DEV experience in Creator Dashboard. No new upload required.'
-      : `Roblox moderation: ${result.publication.moderationState}. Published players may not see this image yet. Do not republish the same atlas.`;
+  node('control-search').oninput=drawAssignments;
+  node('sprite-search').oninput=drawTiles;
+  node('library').onchange=()=>runGameplay(()=>selectAtlas(node('library').value));
+  node('reset').onclick=()=>{delete draft[selected];drawAssignments();drawTiles();};
+  node('discard').onclick=()=>runGameplay(()=>refreshGameplay('Unsaved changes discarded.',true));
+  node('save').onclick=()=>runGameplay(async()=>{
+    await post('/api/interface-icons/assignments',{revision:library.revision,assignments:draft});
+    await refreshGameplay('Saved · sync Rojo, restart Play or rebuild DEV.',true);
   });
-  node('publish').onclick = () => runGameplay(async () => {
-    const plan = gameplayData?.review;
-    if (!plan || gameplayData.conflict || plan.replacementRequired || gameplayData.publication?.current) return;
-    node('status').textContent = 'Publishing via Atlas Registry…';
-    const result = await request('/api/texture-atlases/publish-reviewed', {
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-        sourcePath:plan.sourcePath,sha256:plan.sha256,
-        expectedVariantId:plan.existing?.id || 0,expectedPublishedId:plan.existing?.publishedId || '',
-        approveReplacement:false,
-      }),
+  node('refresh').onclick=()=>runGameplay(()=>refreshGameplay('Library refreshed.'));
+  node('moderation-check').onclick=()=>runGameplay(async()=>{
+    const result=await post('/api/texture-atlases/gameplay-moderation',{atlas:atlasName});
+    await refreshGameplay(`Roblox moderation: ${result.publication.moderationState}. Verify DEV experience access.`);
+  });
+  node('publish').onclick=()=>runGameplay(async()=>{
+    const plan=gameplayData?.review;
+    if(!plan||gameplayData.conflict||plan.replacementRequired||gameplayData.publication?.current)return;
+    node('status').textContent='Publishing via Atlas Registry…';
+    const result=await post('/api/texture-atlases/publish-reviewed',{
+      sourcePath:plan.sourcePath,sha256:plan.sha256,expectedVariantId:plan.existing?.id||0,
+      expectedPublishedId:plan.existing?.publishedId||'',approveReplacement:false,
     });
-    node('id').value = result.publishedAssetId || '';
-    await refreshGameplay([result.exportWarnings?.length ? 'Image ID recorded. Check export warnings.' : 'Image ID recorded. Runtime registry exported; sync Rojo and restart Play.', ...(result.exportWarnings || [])].join(' · '));
+    await refreshGameplay(['Image ID recorded. Choose icons, then Save assignments.',...(result.exportWarnings||[])].join(' · '));
+  });
+  node('import').onclick=()=>runGameplay(async()=>{
+    const file=node('file').files[0];if(!file)throw Error('Choose a PNG atlas');if(file.size>4*1024*1024)throw Error('PNG must be at most 4 MB');
+    const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Cannot read PNG'));reader.readAsDataURL(file);});
+    await post('/api/interface-icons/import',{filename:file.name,cell:Number(node('cell').value),png:url.split(',')[1]});
+    node('file').value='';await refreshGameplay('Imported · inspect cells and publish when ready.',false,file.name.slice(0,-4));
   });
   const load = (section) => {
     if (section === 'gameplay') { runGameplay(() => refreshGameplay()); return; }

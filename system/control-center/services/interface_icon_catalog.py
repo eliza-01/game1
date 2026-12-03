@@ -9,20 +9,23 @@ from services.atlas_source_review import AtlasSourceReview
 GAMEPLAY_ATLAS = 'interface_gameplay_01_640x512_atlas'
 
 
-def refresh_gameplay_moderation(registry, *, api_key):
-    data = gameplay_catalog(registry)
+def refresh_gameplay_moderation(registry, *, api_key, name=GAMEPLAY_ATLAS):
+    data = gameplay_catalog(registry, name)
     publication = data.get('publication') or {}
     if not publication.get('current') or not publication.get('assetId'):
         raise ValueError('Gameplay atlas has no current published Image ID')
     registry.refresh_moderation(data['review']['existing']['id'],
         expected_asset_id=publication['assetId'], api_key=api_key)
-    return gameplay_catalog(registry)
+    return gameplay_catalog(registry, name)
 
 
-def gameplay_catalog(registry):
+def gameplay_catalog(registry, name=GAMEPLAY_ATLAS):
+    from services.gameplay_icon_library import names
+    if name not in names(registry.root):
+        raise ValueError("Unknown gameplay atlas")
     folder = registry.root / 'assets/authoring/ui'
-    image = folder / (GAMEPLAY_ATLAS + '.png')
-    data = json.loads((folder / (GAMEPLAY_ATLAS + '.json')).read_text(encoding='utf-8'))
+    image = folder / (name + '.png')
+    data = json.loads((folder / (name + '.json')).read_text(encoding='utf-8'))
     review = AtlasSourceReview(registry).inspect(str(image))
     if data['image'] != image.name or (data['width'], data['height']) != (review['width'], review['height']):
         raise ValueError('Gameplay atlas image and rectangle map do not match')

@@ -50,7 +50,8 @@ local function scenario(mode)
     objects = {}; now=0
     initialLoaded = mode=='ready'
     local delayed, warnings = {}, {}
-    task = {delay=function(t,fn) table.insert(delayed,{at=now+t,fn=fn}) end}
+    task = {delay=function(t,fn) table.insert(delayed,{at=now+t,fn=fn}) end,
+        spawn=function(fn) table.insert(delayed,{at=now,fn=fn}) end}
     local function advance(t)
         while true do
             local i,best=nil,nil
@@ -61,14 +62,24 @@ local function scenario(mode)
         now=t
     end
     warn = function(msg) table.insert(warnings,msg) end
-    local statusCalls=0
-    local provider = {GetAssetFetchStatus=function(_,id) statusCalls=statusCalls+1; assert(id:match('^rbxassetid://')); return 'Failure' end}
+    local statusCalls, preloadCalls = 0, 0
+    local probe
+    local provider = {
+        GetAssetFetchStatus=function(_,id) statusCalls=statusCalls+1; assert(id:match('^rbxassetid://')); return 'Failure' end,
+        PreloadAsync=function(_,items)
+            preloadCalls=preloadCalls+1
+            assert(#items==1 and items[1].Name=='ImageLabel' and items[1].Image:match('^rbxassetid://'))
+            probe=items[1]
+            if mode=='preload_error' then error('mock preload failure') end
+        end,
+    }
     local inputService = {WindowFocusReleased=signal()}
     local tweenService = {Create=function(_,scale,info,goal)
         return {Play=function() scale.Scale=goal.Scale end,Cancel=function() end}
     end}
     game={GetService=function(_,name) return assert(({ContentProvider=provider,UserInputService=inputService,TweenService=tweenService})[name]) end}
     local art=assert(loadfile(artSource))()
+    if mode=='multi_atlas' then art.Bindings={Attack={Image='rbxassetid://987654321',Rect={64,128,64,64}},Skill1={Image='rbxassetid://987654321',Rect={0,0,64,64}}} end
     if mode=='missing' then art.Atlas=nil end
     if mode=='invalid' then art.Atlas={Image='',Sprites={}} end
     local tokens={HudIconArt={},HudPressFeedback={}}
@@ -77,6 +88,25 @@ local function scenario(mode)
     require=function(module) if module==tokens.HudIconArt then return art elseif module==tokens.HudPressFeedback then return feedback end; error('unexpected module') end
     local Icons=assert(loadfile(source))()
     assert(#delayed==0 and #warnings==0, 'module import must not fetch atlas')
+    if mode=='multi_atlas' then
+        local _,attack=Icons.Apply(make('TextButton'),'Attack')
+        local _,jump=Icons.Apply(make('TextButton'),'Jump')
+        local _,skill=Icons.Apply(make('TextButton'),'Skill1')
+        local first=attack:FindFirstChild('AtlasSprite')
+        local second=jump:FindFirstChild('AtlasSprite')
+        local third=skill:FindFirstChild('AtlasSprite')
+        assert(first.Image=='rbxassetid://987654321' and first.ImageRectOffset[1]==64 and first.ImageRectOffset[2]==128)
+        assert(second.Image==art.Atlas.Image and third.Image==first.Image and third.ImageRectOffset[1]==0)
+        assert(Icons.Has('Skill1') and not Icons.Has('Skill2'))
+        advance(0); assert(preloadCalls==2 and #delayed==1)
+        second.IsLoaded=true; second:GetPropertyChangedSignal('IsLoaded'):Fire()
+        advance(8.5); assert(attack:FindFirstChild('AtlasUnavailable').Visible and skill:FindFirstChild('AtlasUnavailable').Visible)
+        assert(not jump:FindFirstChild('AtlasUnavailable') and statusCalls==1)
+        first.IsLoaded=true; third.IsLoaded=true
+        advance(21); assert(not attack:FindFirstChild('AtlasUnavailable') and not skill:FindFirstChild('AtlasUnavailable'))
+        assert(#delayed==0 and preloadCalls==2)
+        return
+    end
     local plain=make('TextButton'); local _,plainCanvas=Icons.Apply(plain,'Aim')
     assert(#delayed==0, 'independent icons must not need atlas')
     local function gesture(kind, state)
@@ -114,17 +144,35 @@ local function scenario(mode)
         assert(not label() and image:GetPropertyChangedSignal('IsLoaded'):Count()==0 and #delayed==0)
     else
         assert(label() and not label().Visible and image:GetPropertyChangedSignal('IsLoaded'):Count()==1 and #delayed==2)
-        if mode=='failure' then
+        advance(0)
+        assert(preloadCalls==1 and probe.destroyed, 'one independent shared preload, cleaned up')
+        if mode=='failure' or mode=='silent_after_timeout' or mode=='permanent_failure' or mode=='mixed' then
+            if mode=='mixed' then
+                local third=make('TextButton'); local _,thirdCanvas=Icons.Apply(third,'Jump')
+                local thirdImage=thirdCanvas:FindFirstChild('AtlasSprite')
+                thirdImage.IsLoaded=true; thirdImage:GetPropertyChangedSignal('IsLoaded'):Fire()
+                assert(not thirdCanvas:FindFirstChild('AtlasUnavailable'))
+            end
             advance(8.2)
             assert(#warnings==1 and statusCalls==1 and label().Visible and image.ImageTransparency==1)
-            assert(#delayed==0, 'bounded readiness check must stop')
+            assert(#delayed==1, 'fallback must retain one shared slow check')
+            advance(20)
+            assert(#delayed==1 and preloadCalls==1 and statusCalls==1, 'no repeated fetch or warnings')
+            if mode=='permanent_failure' then
+                canvas:Destroy(); advance(22)
+                assert(#delayed==0 and image:GetPropertyChangedSignal('IsLoaded'):Count()==0, 'destroy drains queue')
+                return
+            end
         end
         image.IsLoaded=true
-        if mode=='silent' then advance(.2) else image:GetPropertyChangedSignal('IsLoaded'):Fire() end
+        if mode=='silent' then advance(.2)
+        elseif mode=='silent_after_timeout' or mode=='mixed' then advance(21.1)
+        else image:GetPropertyChangedSignal('IsLoaded'):Fire() end
         assert(not label() and image.ImageTransparency==0 and image:GetPropertyChangedSignal('IsLoaded'):Count()==0)
-        if mode=='late' or mode=='silent' then
-            advance(9); assert(#warnings==0 and statusCalls==0 and #delayed==0)
-        end
+        advance(math.max(now+2,9))
+        assert(#delayed==0 and preloadCalls==1, 'ready queue must stop')
+        if mode=='late' or mode=='silent' then assert(#warnings==0 and statusCalls==0) end
+        if mode=='preload_error' then assert(#warnings==1 and statusCalls==0) end
     end
     initialLoaded=true
     local _,new=Icons.Apply(second,'Jump')
@@ -145,5 +193,5 @@ local function scenario(mode)
         weapon:Destroy()
     end
 end
-for _,mode in ipairs({'ready','late','silent','failure','missing','invalid'}) do scenario(mode) end
-print('M680: 6 actual renderer + press scenarios passed')
+for _,mode in ipairs({'ready','late','silent','failure','silent_after_timeout','permanent_failure','mixed','preload_error','missing','invalid','multi_atlas'}) do scenario(mode) end
+print('M739: 11 actual renderer + press scenarios passed')

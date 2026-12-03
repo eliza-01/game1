@@ -123,7 +123,12 @@ timelines = TimelineStore(ROOT, store, animations, monsters, monster_animations)
 locations = LocationStore(ROOT, run_location_authoring_bridge)
 location_assets = LocationAssetStore(ROOT)
 from services.gameplay_icon_runtime import export as export_gameplay_icons
-export_gameplay_icons(location_assets.atlases)
+try:
+    export_gameplay_icons(location_assets.atlases)
+except (ValueError, OSError, KeyError, TypeError, RuntimeError) as error:
+    # Keep authoring accessible so an unavailable assigned atlas can be reset.
+    # Runtime preflight rejects the stale projection instead of shipping it.
+    print(f'[game1][interface] Gameplay icon export failed; repair Interface / Icons before Runtime Build: {error}', flush=True)
 location_collision_authoring = LocationCollisionAuthoring(location_assets, run_location_collision_bridge)
 # Weapon and Arrow atlases are consumers of the ONE shared published atlas catalog.
 # Switching a variant updates authoring only; Sync Studio remains an explicit action.
@@ -337,6 +342,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.out(401, {"error": "unauthorized"})
         try:
             path = self.parsed().path
+            if path == '/api/interface-icons/import' and not 0 < int(self.headers.get('Content-Length', '0')) <= 6 * 1024 * 1024:
+                return self.out(413, {'error': 'atlas request too large or empty'})
             if path.startswith('/api/animations/native-layers/') and not 0 < int(self.headers.get('Content-Length', '0')) <= 16 * 1024 * 1024:
                 return self.out(413, {'error': 'native layer request too large or empty'})
             status, payload = dispatch_write_request(path, self.body, WRITE_SOURCES)

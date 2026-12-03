@@ -38,7 +38,7 @@ local function lockButton(parent: Instance, order: number, locked: boolean, togg
     button.TextColor3 = if locked then GOLD else INK
     button.Font = Enum.Font.GothamBold
     button.TextSize = 19
-    Icons.Apply(button, if locked then "LockClosed" else "LockOpen", button.TextColor3)
+    Icons.Apply(button, if locked then "AppearanceLockClosed" else "AppearanceLockOpen", button.TextColor3)
     button.AutoButtonColor = toggle ~= nil
     button.Active = toggle ~= nil
     button.Parent = parent

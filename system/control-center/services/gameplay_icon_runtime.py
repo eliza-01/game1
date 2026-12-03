@@ -1,58 +1,38 @@
 """Compile the registered gameplay PNG into the single runtime sprite map."""
 import json
 import re
-import hashlib
-import os
-import tempfile
 from services.interface_icon_catalog import GAMEPLAY_ATLAS
-from services.texture_atlas_registry import parse_filename
-from PIL import Image
+from services import gameplay_icon_library as library
 
 CONSUMER = ('interface', 'gameplay')
 
 
 def export(registry):
-    folder = registry.root / 'assets/authoring/ui'
-    image = folder / (GAMEPLAY_ATLAS + '.png')
-    data = json.loads((folder / (GAMEPLAY_ATLAS + '.json')).read_text(encoding='utf-8'))
-    sha = hashlib.sha256(image.read_bytes()).hexdigest()
-    with Image.open(image) as png:
-        if png.format != 'PNG' or png.size != (data['width'], data['height']):
-            raise ValueError('Gameplay atlas dimensions mismatch')
-    if data['image'] != image.name:
-        raise ValueError('Gameplay atlas filename mismatch')
-    sprites = data['sprites']
-    for name, rect in sprites.items():
-        x, y = rect['offset']; w, h = rect['size']
-        if any(type(v) is not int for v in (x,y,w,h)) or min(x,y)<0 or min(w,h)<=0 or x+w>data['width'] or y+h>data['height']:
-            raise ValueError(f'Invalid gameplay sprite {name}')
-    variants = [v for family in registry.catalog(parse_filename(image.name)['atlasKey'])
-                for v in family['variants'] if v['filename'] == image.name]
-    if len(variants)>1:
-        raise ValueError('Ambiguous gameplay atlas variant')
-    variant = variants[0] if variants else None
-    asset_id = ''
-    if variant and variant['current'] and variant['source_sha256'] == sha:
-        asset_id = str(variant['published_id'])
-        if not asset_id.isascii() or not asset_id.isdigit() or int(asset_id)<=0:
-            raise ValueError('Invalid gameplay Image Asset ID')
-        registry.bind(*CONSUMER, variant['id'])
-    content = render(registry.root, asset_id)
+    with library.LOCK:
+        return _export(registry)
+
+def _export(registry):
+    variant = library.published(registry, GAMEPLAY_ATLAS)
+    asset_id = str(variant['published_id']) if variant else ''
+    if variant: registry.bind(*CONSUMER, variant['id'])
+    values = library.assignments(registry.root)
+    variants = library.resolved(registry, values)
+    content = render(registry.root, asset_id, variants=variants)
+    # Protect referenced extra atlases against retirement in the shared registry.
+    active = {"gameplay:" + name for name in variants if name != GAMEPLAY_ATLAS}
+    for name, variant in variants.items():
+        if name != GAMEPLAY_ATLAS: registry.bind("interface", "gameplay:" + name, variant["id"])
+    for consumer in registry.active_revisions("interface"):
+        if consumer.startswith("gameplay:") and consumer not in active:
+            registry.unbind("interface", consumer)
     path = registry.root / 'src/client/HudIconArt.luau'
-    path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists() or path.read_text(encoding='utf-8') != content:
-        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', dir=path.parent, delete=False) as stream:
-            tmp = stream.name
-            stream.write(content)
-        try:
-            os.replace(tmp, path)
-        finally:
-            if os.path.exists(tmp): os.unlink(tmp)
+        library.atomic(path, content.encode('utf-8'))
     return asset_id
 
 
 def runtime_image_id(root):
-    """Read the generated projection; no local PNG or cloud call at build time."""
+    """Validate the generated projection; no cloud calls at build time."""
     path = root / 'src/client/HudIconArt.luau'
     source = path.read_text(encoding='utf-8')
     match = re.search(r'Image = "rbxassetid://([1-9][0-9]*)"', source)
@@ -61,10 +41,10 @@ def runtime_image_id(root):
     return match.group(1)
 
 
-def render(root, asset_id):
+def render(root, asset_id, *, variants=None):
     """One client data module: authored glyphs + published atlas projection."""
     folder = root / 'assets/authoring/ui'
-    data = json.loads((folder / (GAMEPLAY_ATLAS + '.json')).read_text(encoding='utf-8'))
+    data = library.read_map(root, GAMEPLAY_ATLAS)
     source = (folder / 'hud_icon_glyphs.luau').read_text(encoding='utf-8')
     footer = 'return table.freeze(art)'
     if not source.rstrip().endswith(footer):
@@ -80,5 +60,23 @@ def render(root, asset_id):
         if any(type(v) is not int for v in (x,y,w,h)) or min(x,y)<0 or min(w,h)<=0 or x+w>data['width'] or y+h>data['height']:
             raise ValueError(f'Invalid gameplay sprite {name}')
         lines.append(f'        [{json.dumps(name)}] = table.freeze({{{x}, {y}, {w}, {h}}}),')
-    lines.extend(['    }),', '})', footer, ''])
+    lines.extend(['    }),', '})', 'art.DefaultSprites = table.freeze({'])
+    for state, sprite in sorted(library.DEFAULTS.items()):
+        if sprite: lines.append(f'    {state} = {json.dumps(sprite)},')
+    lines.append('})')
+    values = library.assignments(root)
+    if values:
+        if variants is None:
+            from services.texture_atlas_registry import AtlasRegistry
+            variants = library.resolved(AtlasRegistry(root), values)
+        maps = {name:library.read_map(root,name) for name in variants}
+        lines.append('art.Bindings = table.freeze({')
+        for state, ref in sorted(values.items()):
+            name = ref['atlas']
+            rect = maps[name]['sprites'][ref['sprite']]
+            coords = ', '.join(map(str, rect['offset'] + rect['size']))
+            image = str(variants[name]['published_id'])
+            lines.append(f'    [{json.dumps(state)}] = table.freeze({{Image = "rbxassetid://{image}", Rect = table.freeze({{{coords}}})}}),')
+        lines.append('})')
+    lines.extend([footer, ''])
     return '\n'.join(lines)

@@ -86,7 +86,7 @@ function Controller.Start()
         launcher.AnchorPoint = Vector2.zero
         launcher.Position = UDim2.fromOffset(14, 58)
         launcher.Size = UDim2.fromOffset(42, 42)
-        Icons.Apply(launcher, "Attack")
+        Icons.Apply(launcher, "WeaponMenu")
 
         local panel = Instance.new("Frame")
         panel.Name = "WeaponMenuPanel"

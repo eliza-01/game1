@@ -78,6 +78,7 @@ local function makeAction(gui: ScreenGui, name: string): TextButton
     corner.Parent = button
     if isSkill then
         stroke(button, ACTION_COLORS.Skill, 0.32, 2)
+        if Icons.Has(name) then Icons.Apply(button, name) end
     else
         Icons.Apply(button, name)
     end

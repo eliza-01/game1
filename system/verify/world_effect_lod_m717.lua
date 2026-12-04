@@ -8,8 +8,14 @@ local Effects = dofile('src/client/world/LocationCompositeEffects.luau')
 require=originalRequire
 table.freeze = table.freeze or function(x) return x end
 local Policy = dofile('src/shared/world/WorldEffectDistancePolicy.luau')
-local profile = Policy.Defaults
-require=function(name) assert(name=='WorldEffectDistances'); return {InRange=function(key,d,previous) return Policy.InRange(d,profile[key],10,previous) end} end
+local handle=assert(io.open('src/client/world/WorldEffectDistances.luau','r'))
+local code=handle:read('*a');handle:close()
+code=code:gsub('local Shared = game:GetService[^\n]*','')
+code=code:gsub('local Policy = require[^\n]*','')
+code=code:gsub('profile = if data and Policy.Valid%(data.light%) then data.light else Policy.Defaults','profile = data and Policy.Valid(data.light) and data.light or Policy.Defaults')
+code=code:gsub('band = if data then data.hysteresis else 10','band = data and data.hysteresis or 10')
+local Distances=assert(load(code,'WorldEffectDistances','t',setmetatable({Policy=Policy},{__index=_G})))()
+require=function(name) assert(name=='WorldEffectDistances'); return Distances end
 local WorldEffects=dofile('src/client/world/WorldEffectLod.luau')
 require=originalRequire
 local Capture = dofile('src/client/world/LodDiagnostics.luau')
@@ -152,12 +158,24 @@ local function scenario(useDeferred)
     world:Observe(vector(150)); flush(); assert(not surface.Enabled and flash.Enabled and actorLight.Enabled)
     local newLight=add(separate,node('PointLight','late',true)); flush(); assert(not newLight.Enabled)
     world:Observe(vector(0)); flush(); assert(newLight.Enabled and surface.Enabled)
-    profile={light=0,fire=100,sway=70,firefly=70}; world:Observe(vector(0)); flush(); assert(not light.Enabled and not surface.Enabled and fire.Enabled)
-    profile=Policy.Defaults
+    Distances.Configure({light={light=0,fire=100,sway=70,firefly=70},hysteresis=10}); world:Observe(vector(0)); flush(); assert(not light.Enabled and not surface.Enabled and fire.Enabled)
+    Distances.Configure(nil)
     -- Long surface face should be visible at its edge, even 150 studs from center.
     separate.Size=vector(300,2,2); world:Observe(vector(149,-1,0)); flush(); assert(surface.Enabled and not newLight.Enabled)
     world:Observe(vector(250,-1,0)); flush(); assert(not surface.Enabled)
     world:Observe(vector(149,-1,0)); flush(); assert(surface.Enabled)
+    -- Each Extra effect range is independent and still respects authored,
+    -- gameplay and composite gates, including the default off profile.
+    newLight:SetAttribute('Game1ExtraRangeHide',900)
+    oldFire:SetAttribute('Game1ExtraRangeHide',600)
+    world:Observe(vector(500));flush();assert(newLight.Enabled and oldFire.Enabled and not light.Enabled and not fire.Enabled)
+    world:Observe(vector(700));flush();assert(newLight.Enabled and not oldFire.Enabled)
+    Distances.Configure({light={light=0,fire=100,sway=70,firefly=70},hysteresis=10})
+    world:Observe(vector(0));flush();assert(not newLight.Enabled)
+    Distances.Configure(nil)
+    world:Observe(vector(920));flush();assert(not newLight.Enabled)
+    newLight:SetAttribute('Game1ExtraRangeHide',nil);oldFire:SetAttribute('Game1ExtraRangeHide',nil)
+    world:Observe(vector(150));flush();assert(not newLight.Enabled and not oldFire.Enabled)
     -- Gameplay-owned directional light remains off after returning to its socket.
     spot:SetAttribute('Game1GameplayFireEnabled',false); spot.Enabled=false; flush()
     world:Observe(vector(0)); flush(); assert(not spot.Enabled and boneSurface.Enabled)

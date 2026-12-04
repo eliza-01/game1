@@ -19,7 +19,12 @@ function State.SearchRadius(kind)
     local radius = radiusOf(kind)
     return radius + math.min(band, radius * 0.5)
 end
-function State.InRange(kind, distance, previous)
-    return Policy.InRange(distance, radiusOf(kind), band, previous)
+function State.InRange(kind, distance, previous, authoredRange)
+    local radius = radiusOf(kind)
+    if radius > 0 and type(authoredRange) == "number" and authoredRange % 1 == 0
+        and authoredRange >= 20 and authoredRange <= 10000 then
+        radius = authoredRange
+    end
+    return Policy.InRange(distance, radius, band, previous)
 end
 return table.freeze(State)

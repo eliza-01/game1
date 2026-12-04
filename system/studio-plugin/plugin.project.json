@@ -55,6 +55,9 @@
       "DecoPlacedAssetSync": {
         "$path": "modules/DecoPlacedAssetSync.luau"
       },
+      "StudioExtraRange": {
+        "$path": "modules/StudioExtraRange.luau"
+      },
       "StudioPlacementAppearanceOverride": {
         "$path": "modules/StudioPlacementAppearanceOverride.luau"
       },

@@ -29,6 +29,10 @@ local AGENT_BASE_URL = "http://127.0.0.1:43821"
 local AGENT_TOKEN = "Game1LocalControlV1"
 local toolbar = plugin:CreateToolbar("game1")
 require(script.Parent.modules.StudioPlacementAppearanceOverride).Install(toolbar, Selection, RunService, ChangeHistoryService)
+local rangeOk, rangeError = pcall(function()
+    require(script.Parent.modules.StudioExtraRange).Install(plugin, toolbar, Selection, RunService, ChangeHistoryService)
+end)
+if not rangeOk then warn("[game1] Extra Range unavailable: "..tostring(rangeError)) end
 local nativeTrialOk, nativeTrialError = pcall(function()
     require(script.Parent.modules.StudioNativeLayerValidation).Install(plugin, toolbar, AGENT_BASE_URL, AGENT_TOKEN)
 end)

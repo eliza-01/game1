@@ -46,11 +46,14 @@ local READINESS_INTERVAL = 0.25 -- bounded dependency/queue retry, not distance 
 local EMPTY_STATS = {}
 local MAX_CHANGES_PER_TICK = 8 -- Studio authoring preview only; Runtime uses per-frame work units
 local VISUAL_TAG = "Game1DistanceVisual"
+local EXTRA_VISUAL_TAG = "Game1ExtraRangeVisual"
+local EXTRA_HIDE = "Game1ExtraRangeHide"
 local visualDirty = {} -- authored visibility changes, independent of movement
 
 local visuals = {} -- CollectionService-maintained, never rescanned in Heartbeat
 local function addVisual(part)
-    if not part:IsA("MeshPart") or not part:IsDescendantOf(Workspace) then return end
+    if not part:IsDescendantOf(Workspace) then return end
+    if not part:IsA("MeshPart") and not (part:IsA("BasePart") and CollectionService:HasTag(part, EXTRA_VISUAL_TAG)) then return end
     if visuals[part] ~= nil then return end
     local record = {visible = nil, original = part.LocalTransparencyModifier, connections={}}
     visuals[part] = record
@@ -59,6 +62,7 @@ local function addVisual(part)
     record.connections[2]=part.AncestryChanged:Connect(dirty)
     record.connections[3]=part:GetPropertyChangedSignal("Size"):Connect(dirty)
     record.connections[4]=part:GetPropertyChangedSignal("CFrame"):Connect(dirty)
+    record.connections[5]=part:GetAttributeChangedSignal(EXTRA_HIDE):Connect(dirty)
     -- Distance tags are authored static meshes. Movable house parts are
     -- resolved by the Studio preview or Runtime proxy adapter.
     dirty()
@@ -84,8 +88,12 @@ local function sampleVisuals(position, preview, diagnostics, full)
             continue
         end
         if preview and preview:Owns(part) then record.visible = nil; continue end
-        local distanceLimit = part:GetAttribute("Game1VisualDistanceStuds")
-        if typeof(distanceLimit) ~= "number" or distanceLimit < 20 or distanceLimit > 1000 then
+        local extra = CollectionService:HasTag(part, EXTRA_VISUAL_TAG)
+        local distanceLimit = part:GetAttribute(EXTRA_HIDE)
+        local extraValid = extra and type(distanceLimit) == "number" and distanceLimit % 1 == 0
+            and distanceLimit >= 20 and distanceLimit <= 10000
+        if not extraValid then distanceLimit = part:GetAttribute("Game1VisualDistanceStuds") end
+        if typeof(distanceLimit) ~= "number" or distanceLimit < 20 or distanceLimit > (extraValid and 10000 or 1000) then
             -- StreamingEnabled may replicate the tag before its attributes.
             -- Keep the subscription alive until the authoritative range arrives.
             if record.visible == false then
@@ -100,7 +108,8 @@ local function sampleVisuals(position, preview, diagnostics, full)
         local delta = Vector3.new(math.max(math.abs(localPosition.X) - half.X, 0),
             math.max(math.abs(localPosition.Y) - half.Y, 0),
             math.max(math.abs(localPosition.Z) - half.Z, 0))
-        local visible = Policy.VisualWithin(delta.Magnitude, record.visible, distanceLimit)
+        local visible = if extraValid then Policy.WithinRange(delta.Magnitude, record.visible, distanceLimit, 10)
+            else Policy.VisualWithin(delta.Magnitude, record.visible, distanceLimit)
         if record.visible ~= visible then
             part.LocalTransparencyModifier = if visible then record.original else 1
             record.visible = visible
@@ -175,8 +184,24 @@ function Streamer.Start()
     -- Shared visual distance owner: CollectionService supplies exact MeshParts,
     -- while Location LOD continues to use its existing manifest snapshot.
     local visualAddedConnection = CollectionService:GetInstanceAddedSignal(VISUAL_TAG):Connect(addVisual)
-    local visualRemovedConnection = CollectionService:GetInstanceRemovedSignal(VISUAL_TAG):Connect(removeVisual)
+    local function tagRemoved(part, otherTag)
+        if part:IsDescendantOf(Workspace) and CollectionService:HasTag(part, otherTag) then
+            local record = visuals[part]
+            if record then visualDirty[part] = record end
+        else removeVisual(part) end
+    end
+    local visualRemovedConnection = CollectionService:GetInstanceRemovedSignal(VISUAL_TAG):Connect(function(part)
+        tagRemoved(part, EXTRA_VISUAL_TAG)
+    end)
+    local extraAddedConnection = CollectionService:GetInstanceAddedSignal(EXTRA_VISUAL_TAG):Connect(function(part)
+        addVisual(part)
+        if visuals[part] then visualDirty[part] = visuals[part] end
+    end)
+    local extraRemovedConnection = CollectionService:GetInstanceRemovedSignal(EXTRA_VISUAL_TAG):Connect(function(part)
+        tagRemoved(part, VISUAL_TAG)
+    end)
     for _, part in ipairs(CollectionService:GetTagged(VISUAL_TAG)) do addVisual(part) end
+    for _, part in ipairs(CollectionService:GetTagged(EXTRA_VISUAL_TAG)) do addVisual(part) end
 
     local manifest = nil
     local marker = ReplicatedStorage:FindFirstChild(Contract.MarkerName)
@@ -640,7 +665,8 @@ function Streamer.Start()
         end
     end))
     active = {mnpc = mnpc, heartbeatConnection = heartbeatConnection, visualAddedConnection = visualAddedConnection,
-        visualRemovedConnection = visualRemovedConnection, prototypeCache = prototypeCache,
+        visualRemovedConnection = visualRemovedConnection, extraAddedConnection = extraAddedConnection,
+        extraRemovedConnection = extraRemovedConnection, prototypeCache = prototypeCache,
         prototypeChangedConnection = prototypeChangedConnection, houseAdapter = houseAdapter,
         folder = folder, records = records, compositeEffects = compositeEffects, preview = preview, runtimeWork = runtimeWork,
         diagnostics = diagnostics, queue = queue, candidates = candidates, manifest = manifest, paths=paths, settings=settings, worldEffects=worldEffects}
@@ -729,7 +755,7 @@ function Streamer.Stop()
     active = nil
     if not state then return end
     for _, connection in ipairs({state.heartbeatConnection, state.visualAddedConnection, state.visualRemovedConnection,
-        state.prototypeChangedConnection}) do
+        state.extraAddedConnection, state.extraRemovedConnection, state.prototypeChangedConnection}) do
         if connection then pcall(function() connection:Disconnect() end) end
     end
     RemoteCharacterLod.Reset()

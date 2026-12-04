@@ -60,7 +60,7 @@ end
 function Renderer:Add(part, now)
     if self.views[part] or self.destroyed then return end
     local p=self.profile
-    local view={bounds=Profile.Bounds(part),labels={}}
+    local view={bounds=Profile.Bounds(part),labels={},extraFull=Profile.ExtraAnimationDistance(part,p)}
     self.views[part]=view
     self.nextVisibility=nil
     local b=view.bounds
@@ -71,13 +71,17 @@ function Renderer:Add(part, now)
         view.pattern=nativeLayer(part,"Game1WaterLivePattern",self.images.pattern,view.patternTransform,1,0.18)
     end
     moveLayers(view,p,self.lastPhase or now or os.clock())
+    if view.extraFull then
+        view.texture.LocalTransparencyModifier=1
+        if view.pattern then view.pattern.LocalTransparencyModifier=1 end
+    end
     if not self.images.ripple then return end
     -- Only sparse transient rings use UI; the two water layers never do.
     local scale=math.min(16,1024/math.max(b.width,b.length))
     local gui=localObject("SurfaceGui","Game1WaterLiveRipples",nil)
     view.gui=gui
     gui.Face=Enum.NormalId.Top
-    gui.Enabled=true
+    gui.Enabled=not view.extraFull
     gui.AlwaysOnTop=false
     gui.LightInfluence=1
     gui.ClipsDescendants = true
@@ -137,7 +141,24 @@ function Renderer:Step(now, point)
         local candidates={}
         for part,view in pairs(self.views) do
             if part.Parent then
-                view.near=Profile.Near(part,point,p.distance+(view.near and 12 or 0))
+                local hadExtra=view.extraFull~=nil
+                view.extraFull=Profile.ExtraAnimationDistance(part,p)
+                view.near=Profile.Near(part,point,(view.extraFull or p.distance)+(view.near and 12 or 0))
+                if view.extraFull then
+                    -- Hide generated layers (not the native authored base Part)
+                    -- beyond FULL. Explicit layer visibility also covers the
+                    -- client's part distance gate, without changing its state.
+                    local visible=view.near and part.LocalTransparencyModifier~=1
+                    local mask=visible and 0 or 1
+                    if view.texture.LocalTransparencyModifier~=mask then view.texture.LocalTransparencyModifier=mask end
+                    if view.pattern and view.pattern.LocalTransparencyModifier~=mask then view.pattern.LocalTransparencyModifier=mask end
+                    if view.gui and view.gui.Enabled~=visible then view.gui.Enabled=visible end
+                    view.near=visible
+                elseif hadExtra then
+                    view.texture.LocalTransparencyModifier=0
+                    if view.pattern then view.pattern.LocalTransparencyModifier=0 end
+                    if view.gui then view.gui.Enabled=true end
+                end
                 if view.near then candidates[#candidates+1]={part=part,view=view}
                 else for _,label in pairs(view.labels) do if label.Visible then label.Visible=false end end end
             else
@@ -160,7 +181,7 @@ function Renderer:Step(now, point)
     self.sleeping=false
     self.lastPhase=now
     for _,view in pairs(self.views) do
-        moveLayers(view,p,now)
+        if not view.extraFull or view.near then moveLayers(view,p,now) end
     end
     for i,r in pairs(self.ripples) do if now-r.start>=r.life then self.ripples[i]=nil end end
     if now>=self.nextSpawn and p.maxRipples>0 then

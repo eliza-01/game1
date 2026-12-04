@@ -26,6 +26,8 @@ local function saveOriginal(part)
     end
 end
 local function restoreOriginal(part)
+    -- FULL is water-specific; an independent Extra Hide range survives removal.
+    part:SetAttribute("Game1ExtraRangeFull",nil)
     local collision=part:GetAttribute("Game1WaterOriginalCanCollide")
     for _,key in ipairs(ORIGINAL) do
         local attr="Game1WaterOriginal"..key

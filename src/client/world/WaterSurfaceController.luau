@@ -74,7 +74,7 @@ local function wake()
                         else active=active or not group.renderer.sleeping end
                     elseif canCheck and not generating and not group.failed and not group.pending then
                         for part in pairs(group.parts) do
-                            if Profile.Near(part,point,group.profile.distance+12) then generate(id,group);break end
+                            if Profile.Near(part,point,Profile.AnimationDistance(part,group.profile)+12) then generate(id,group);break end
                         end
                     end
                 end

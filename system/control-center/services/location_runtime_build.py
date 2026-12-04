@@ -663,6 +663,8 @@ class RuntimePlaceBuilder:
         torches = torch_inventory(tree)
         from .water_runtime_validation import inventory as water_inventory
         waters = water_inventory(tree)
+        from .landmark_runtime_validation import inventory as landmark_inventory
+        landmark_ranges, landmark_residents = landmark_inventory(tree, (row['path'] for row in rows))
         _, authoring_root, authoring_refs = _authoring_marker_root(tree)
         targets = sorted({row['slug'] for row in rows})
         selected = _verify(tree, rows, targets)
@@ -696,6 +698,7 @@ class RuntimePlaceBuilder:
                 'sourceBytes': source.stat().st_size,
                 'authoringMarkersToStrip': len(authoring_refs),
                 'waterSurfaceCount': len(waters),
+                'landmarkRangeCount': len(landmark_ranges), 'landmarkResidentCount': len(landmark_residents),
                 'blockFireCount': len(torches),
                 'blockFireTextureIds': sorted({value[0] for value in torches.values()}), **scripts}
 
@@ -716,6 +719,8 @@ class RuntimePlaceBuilder:
         source_torches = torch_inventory(tree)
         from .water_runtime_validation import inventory as water_inventory
         source_waters = water_inventory(tree)
+        from .landmark_runtime_validation import inventory as landmark_inventory
+        source_landmarks = landmark_inventory(tree, (row['path'] for row in rows))
         matched = _verify(tree, rows, sorted({r['slug'] for r in rows}))
         from .house_runtime_compilation import inspect as inspect_houses, transform as transform_houses, payload as house_payload
         selected_houses = inspect_houses(tree, house_inputs or {})
@@ -767,6 +772,8 @@ class RuntimePlaceBuilder:
                 raise RuntimeError('Block Fire properties/texture lost during Runtime compilation')
             if water_inventory(rebuilt) != source_waters:
                 raise RuntimeError('Water surface tags/profile lost during Runtime compilation')
+            if landmark_inventory(rebuilt) != source_landmarks:
+                raise RuntimeError('Extra Range / resident landmark lost during Runtime compilation')
             if self._verify_scripts(rebuilt) != {k: meta[k] for k in ('scriptCount', 'scriptSha256', 'gameplayAtlasId') if k in meta}:
                 raise RuntimeError('Runtime script integrity mismatch')
             # Reopen the result and ensure every Workspace setting was serialized
@@ -851,6 +858,7 @@ class RuntimePlaceBuilder:
                 'housePlacements': len(selected_houses),
                 'untouchedHouseCounts': meta['untouchedHouseCounts'],
                 'blockFireCount': meta['blockFireCount'], 'blockFireTextureIds': meta['blockFireTextureIds'],
+                'landmarkRangeCount': meta['landmarkRangeCount'], 'landmarkResidentCount': meta['landmarkResidentCount'],
                 'retainedCollisionModels': sum(any(n.get('class') in COLLISION_CLASSES for n in row['hierarchy']) for row in rows),
                 'retainedPlacementRoots': len(rows),
                 'removedAuthoringInstances': len(authored_refs), 'publishAllowed': False,
@@ -866,6 +874,7 @@ class RuntimePlaceBuilder:
                 'convertedHouseVisualMeshParts': converted_house_parts,
                 'untouchedHouseCounts': meta['untouchedHouseCounts'],
                 'blockFireCount': meta['blockFireCount'], 'blockFireTextureIds': meta['blockFireTextureIds'],
+                'landmarkRangeCount': meta['landmarkRangeCount'], 'landmarkResidentCount': meta['landmarkResidentCount'],
                 'runtimeVisualMarker': RUNTIME_MANIFEST_NAME,
                 'removedAuthoringInstances': len(authored_refs),
                 'streamingModes': runtime_payload['modes'], 'workspace': settings['workspace'], 'light': settings['light'], 'characters': settings['characters'],
@@ -879,6 +888,7 @@ class RuntimePlaceBuilder:
                     'housePlacements': len(selected_houses),
                     'untouchedHouseCounts': meta['untouchedHouseCounts'],
                 'blockFireCount': meta['blockFireCount'], 'blockFireTextureIds': meta['blockFireTextureIds'],
+                'landmarkRangeCount': meta['landmarkRangeCount'], 'landmarkResidentCount': meta['landmarkResidentCount'],
                     'removedAuthoringInstances': len(authored_refs),
                     'publishAllowed': False}
         except Exception:

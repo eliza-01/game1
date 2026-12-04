@@ -409,6 +409,7 @@
         ` · зарегистрированные Plot-пивоты не требуют совпадения с домами Workspace` +
         ` · защищённых объектов не трогаем: ${plan.protectedNotModified}` +
         ` · Индивидуальные дистанции: ${Object.keys(plan.assetDistances||{}).length} типов` +
+        ` · Extra Range: ${plan.landmarkRangeCount||0} · Resident landmarks: ${plan.landmarkResidentCount||0}` +
         ` · Block Fire: ${plan.blockFireCount||0} · Image ID: ${(plan.blockFireTextureIds||[]).join(", ")||"—"}` +
         (plan.light ? ` · Light/Fire/Sway/Firefly: ${[plan.light.light,plan.light.fire,plan.light.sway,plan.light.firefly].join(" / ")} studs` : '') +
         (plan.characters ? ` · Characters Full/Medium/Far/Hide/Hysteresis: ${characterFields.map(key=>plan.characters[key]).join(' / ')} studs` : '') +
@@ -438,7 +439,7 @@
         body:JSON.stringify({token})});
       const remaining=Object.entries(result.untouchedHouseCounts||{});
       $('lod-build-status').textContent = `Runtime draft создан: Location ${result.removedVisualMeshParts} MeshParts удалены · Real Estate ${result.housePlacements||0} домов / ${result.convertedHouseVisualMeshParts||0} MeshParts заменены прокси.` +
-        ` Block Fire: ${result.blockFireCount||0} сохранено.` +
+        ` Block Fire: ${result.blockFireCount||0} сохранено. Extra Range: ${result.landmarkRangeCount||0} · Resident: ${result.landmarkResidentCount||0}.` +
         (remaining.length ? ` ВНИМАНИЕ: ${remaining.map(([slug,n])=>`${slug} × ${n}`).join(', ')} остались FULL в Workspace.` : '') +
         ' Публикация ЗАБЛОКИРОВАНА до Studio / мобильной проверки.';
       $('lod-build-preview').innerHTML = `<div>Backup: ${escape(result.backupPath)}</div>

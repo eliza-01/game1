@@ -66,7 +66,8 @@ end
 function Effects:_distance(obj, entry)
     local pos = self.origin and positionOf(obj, self.origin)
     if pos then
-        entry.near = Distances.InRange(entry.kind, (pos-self.origin).Magnitude, entry.near)
+        entry.near = Distances.InRange(entry.kind, (pos-self.origin).Magnitude, entry.near,
+            obj:GetAttribute("Game1ExtraRangeHide"))
     end
     reconcile(obj,entry)
 end

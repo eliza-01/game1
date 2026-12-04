@@ -143,6 +143,20 @@ function Profile.ValidatePart(part)
     end
     return true
 end
+-- Per-surface Extra ranges never modify the shared group profile. In the
+-- far band the authored flat Part is the inexpensive representation.
+function Profile.ExtraAnimationDistance(part,p)
+    local full = part:GetAttribute("Game1ExtraRangeFull")
+    local hide = part:GetAttribute("Game1ExtraRangeHide")
+    if type(hide) ~= "number" or hide % 1 ~= 0 or hide < 20 or hide > 10000 then return nil end
+    if type(full) == "number" and full % 1 == 0 and full >= 20 and hide-full >= 25 then return full end
+    -- A static Part can later become a water surface. Retain its Hide
+    -- override and inherit a bounded animation range until explicitly edited.
+    return p and math.min(p.distance,hide) or nil
+end
+function Profile.AnimationDistance(part,p)
+    return Profile.ExtraAnimationDistance(part,p) or p.distance
+end
 function Profile.Near(part,point,distance)
     if not point then return true end
     local localPoint=part.CFrame:PointToObjectSpace(point)

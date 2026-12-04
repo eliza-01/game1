@@ -88,6 +88,7 @@ local function findName(node,name)
     for _,child in ipairs(node:GetChildren()) do local hit=findName(child,name);if hit then return hit end end
 end
 local a,b,c=part(0,0,10,14),part(10,0,14,14,1,37),part(80,0,20,20)
+pitch(a,35);pitch(b,90)
 a.Name='River';b.Name='Bend';c.Name='Pond'
 Tuner.new(plugin,toolbar)
 selection.items={a};toolbarButton.Click:Fire()

@@ -61,7 +61,9 @@ class WaterTunerM740(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);source,rows=fixture(root)
             tree=ET.parse(source);ws=tree.getroot().find("Item[@class='Workspace']")
-            water=part(ws,'Water','Part',sample_cframe(100),[17,0.2,12],referent='RBX_WATER')
+            # Vertical Top face: verify exact orientation and properties survive Runtime Build.
+            cframe=[100,20,30,1,0,0,0,0,-1,0,1,0]
+            water=part(ws,'Water','Part',cframe,[17,0.2,12],referent='RBX_WATER')
             props=water.find('Properties')
             ET.SubElement(props,'BinaryString',name='Tags').text=base64.b64encode(b'Other\0Game1WaterSurface').decode()
             # AttributesSerialize is opaque to this compiler; names are length-prefixed in actual Roblox XML.

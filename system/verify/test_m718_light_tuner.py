@@ -24,7 +24,7 @@ class LightTunerM718(unittest.TestCase):
         self.assertIn('local className = light.class or "PointLight"',ui)
         self.assertIn('currentLight.Angle =',ui)
         self.assertIn('currentLight.Face = face',ui)
-        self.assertIn('if currentBone and (type(data.block)',ui)
+        self.assertIn('if validTarget() and (type(data.block)',ui)
         self.assertIn('if currentBone then\n        -- Explicit preset selection',ui)
         self.assertIn('if type(data.orb) == "table" then',ui)
 

@@ -16,8 +16,8 @@ Profile.Sections = {
         {"waterColor", "Water color · HEX", "2C5862"},
         {"flowColor", "Highlight color · HEX", "4E7A80"},
     }},
-    {name = "Flow · world direction", fields = {
-        {"angle", "Direction · degrees (0 = world +Z)", 0, -180, 180, 5},
+    {name = "Flow · surface direction", fields = {
+        {"angle", "Direction · degrees (0 = projected +Z)", 0, -180, 180, 5},
         {"speed", "Surface speed · studs/s", 1.10, 0, 12, 0.1},
         {"drift", "Ripple drift · flow multiplier", 0.62, 0, 2, 0.05},
     }},
@@ -100,14 +100,25 @@ function Profile.Direction(p)
     local a = math.rad(p.angle)
     return math.sin(a), math.cos(a)
 end
--- World XZ coordinates, independent of each Part's yaw. The local canvas
--- uses +X (right), +Z (down). Both the base and ripples share this transform.
+-- Orthonormal plane coordinates shared by coplanar Top faces, regardless of
+-- Part yaw, pitch or roll. Horizontal water retains the original world XZ
+-- frame. When +Z is nearly normal to the surface, use projected world down.
 function Profile.Bounds(part)
     local cf, size = part.CFrame, part.Size
-    return {u=cf.Position.X,v=cf.Position.Z,width=size.X,length=size.Z,
-        y=cf.Position.Y+size.Y/2,rx=cf.RightVector.X,rz=cf.RightVector.Z,
-        dx=-cf.LookVector.X,dz=-cf.LookVector.Z,
-        rotation=math.deg(math.atan2(-cf.LookVector.X,cf.RightVector.X))}
+    local normal = cf.UpVector
+    local reference = math.abs(normal.Z)>0.99 and Vector3.new(0,-1,0) or Vector3.new(0,0,1)
+    local axisV = (reference-normal*reference:Dot(normal)).Unit
+    local axisU = normal:Cross(axisV).Unit
+    local center = cf.Position+normal*(size.Y/2)
+    local right,down = cf.RightVector,-cf.LookVector
+    local rx,rz = right:Dot(axisU),right:Dot(axisV)
+    local dx,dz = down:Dot(axisU),down:Dot(axisV)
+    return {u=center:Dot(axisU),v=center:Dot(axisV),width=size.X,length=size.Z,
+        axisU=axisU,axisV=axisV,normal=normal,center=center,
+        rx=rx,rz=rz,dx=dx,dz=dz,rotation=math.deg(math.atan2(dx,rx))}
+end
+function Profile.Project(b,point)
+    return point:Dot(b.axisU),point:Dot(b.axisV)
 end
 function Profile.ToLocal(b,u,v)
     local x,z=u-b.u,v-b.v
@@ -120,15 +131,16 @@ function Profile.Intersects(b,u,v,r)
     local x,z=Profile.ToLocal(b,u,v)
     return math.abs(x)<=b.width/2+r and math.abs(z)<=b.length/2+r
 end
--- Different elevations share a profile but not transient ripples.
-function Profile.SameLevel(a,b)
-    return math.abs(a-b)<=0.005
+-- Separate planes may share a profile and clock, never a transient ripple.
+function Profile.SamePlane(a,b)
+    return (a.normal-b.normal).Magnitude<=0.00001
+        and (a.axisV-b.axisV).Magnitude<=0.0001
+        and math.abs((a.center-b.center):Dot(a.normal))<=0.005
 end
 function Profile.ValidatePart(part)
     if not part:IsA("Part") or part.Shape ~= Enum.PartType.Block or not part:IsDescendantOf(workspace) then
         return false, "Only rectangular Parts in Workspace are supported"
     end
-    if part.CFrame.UpVector:Dot(Vector3.yAxis)<0.999999 then return false,"Water must be horizontal" end
     return true
 end
 function Profile.Near(part,point,distance)
@@ -151,20 +163,23 @@ end
 -- SAT for rotated rectangles. Positive area overlaps are allowed, but the
 -- authoring UI warns about coplanar depth fighting; it never changes geometry.
 function Profile.HasOverlap(parts)
-    for i,a in ipairs(parts) do
-        local x=Profile.Bounds(a)
-        for j=i+1,#parts do
-            local y=Profile.Bounds(parts[j])
-            local separated=false
-            for _,axis in ipairs({{x.rx,x.rz},{x.dx,x.dz},{y.rx,y.rz},{y.dx,y.dz}}) do
-                local u,v=axis[1],axis[2]
-                local distance=math.abs((x.u-y.u)*u+(x.v-y.v)*v)
-                local function extent(b)
-                    return math.abs(b.rx*u+b.rz*v)*b.width/2+math.abs(b.dx*u+b.dz*v)*b.length/2
+    local bounds={}
+    for i,part in ipairs(parts) do bounds[i]=Profile.Bounds(part) end
+    for i,x in ipairs(bounds) do
+        for j=i+1,#bounds do
+            local y=bounds[j]
+            if Profile.SamePlane(x,y) then
+                local separated=false
+                for _,axis in ipairs({{x.rx,x.rz},{x.dx,x.dz},{y.rx,y.rz},{y.dx,y.dz}}) do
+                    local u,v=axis[1],axis[2]
+                    local distance=math.abs((x.u-y.u)*u+(x.v-y.v)*v)
+                    local function extent(b)
+                        return math.abs(b.rx*u+b.rz*v)*b.width/2+math.abs(b.dx*u+b.dz*v)*b.length/2
+                    end
+                    if distance>=extent(x)+extent(y)-0.005 then separated=true;break end
                 end
-                if distance>=extent(x)+extent(y)-0.005 then separated=true;break end
+                if not separated then return true end
             end
-            if not separated and Profile.SameLevel(x.y,y.y) then return true end
         end
     end
     return false

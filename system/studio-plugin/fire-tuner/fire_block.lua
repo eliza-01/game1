@@ -41,7 +41,8 @@ do
     function Block.align(bone, anchor)
         local offset = anchor:GetAttribute("Game1FireOffset")
         if typeof(offset) ~= "Vector3" then offset = Vector3.zero end
-        local desired = bone.TransformedWorldCFrame.Rotation:Inverse() * CFrame.new(offset)
+        local frame = if bone:IsA("Bone") then bone.TransformedWorldCFrame else bone.CFrame
+        local desired = frame.Rotation:Inverse() * CFrame.new(offset)
         if anchor.CFrame ~= desired then anchor.CFrame = desired end
     end
     function Block.apply(emitter, bone, anchor, settings)
@@ -76,7 +77,7 @@ do
         return found
     end
     function Block.gameplay(bone)
-        return bone.Name == "fire_socket" or bone.Name == "fireplace_01_socket"
+        return bone:IsA("Bone") and (bone.Name == "fire_socket" or bone.Name == "fireplace_01_socket")
     end
     local normalizedTexture = Profile.texture
     function Block.texture()
@@ -143,12 +144,13 @@ do
         end
         return previews
     end
-    -- Explicit creation on one selected Bone; never recreate a saved emitter.
+    -- Explicit creation on one selected Bone or Part; never recreate a saved emitter.
     -- Studio owns asset fetching, just as for other authored native effects.
     function Block.create(bone, settings, enabled)
-        assert(RunService:IsEdit() and bone:IsDescendantOf(Workspace), "Choose a Bone in Edit Mode")
+        assert(RunService:IsEdit() and (bone:IsA("Bone") or bone:IsA("BasePart"))
+            and bone:IsDescendantOf(Workspace), "Choose a Bone or Part in Edit Mode")
         local existing, count, anchors = Block.find(bone)
-        assert(count <= 1 and anchors == count, "Duplicate or incomplete Block Fire on one Bone: resolve manually")
+        assert(count <= 1 and anchors == count, "Duplicate or incomplete Block Fire on one Bone / Part: resolve manually")
         if existing then
             if settings then Block.apply(existing,bone,existing.Parent,settings) end
             if enabled ~= nil then existing.Enabled = enabled end
@@ -156,7 +158,7 @@ do
         end
         local texture = assert(normalizedTexture(Block.texture()), "Enter a published Image Asset ID first (no rbxtemp).")
         local old = Block.legacy(bone)
-        assert(#old <= 1, "Multiple legacy Fires on one Bone: resolve manually")
+        assert(#old <= 1, "Multiple legacy Fires on one Bone / Part: resolve manually")
         local previews = Block.previewAnchors(bone)
         if enabled == nil then
             enabled = if #previews > 0 then previews[1].Flame.Enabled elseif old[1] then old[1].Enabled else true
@@ -179,7 +181,7 @@ do
             ChangeHistoryService:FinishRecording(recording,Enum.FinishRecordingOperation.Cancel)
             error(reason,0)
         end
-        -- One visual per socket. Only the explicitly selected Bone is affected.
+        -- One visual per socket. Only the explicitly selected Bone or Part is affected.
         -- No mass migration, no cloud preflight gate; Studio Undo restores the prior visual.
         local committed, commitError = pcall(function()
             for _, fire in ipairs(old) do

@@ -40,13 +40,13 @@ local widget = plugin:CreateDockWidgetPluginGuiAsync(
 	widgetInfo
 )
 
-widget.Title = "Fire Bone Tuner"
+widget.Title = "Fire Tuner"
 
 -- ============================================================
 -- STATE
 -- ============================================================
 
-local currentTarget = nil -- Bone or BasePart; fire/orb remain Bone-only
+local currentTarget = nil -- Bone or BasePart; Firefly and legacy authoring remain Bone-only
 local currentBone = nil
 local currentFire = nil
 local currentBlock = nil
@@ -98,7 +98,7 @@ local title = Instance.new("TextLabel")
 title.Position = UDim2.fromOffset(12, 8)
 title.Size = UDim2.new(1, -24, 0, 22)
 title.BackgroundTransparency = 1
-title.Text = "Fire Bone Tuner"
+title.Text = "Fire Tuner"
 title.TextColor3 = TEXT
 title.Font = Enum.Font.GothamBold
 title.TextSize = 16
@@ -586,7 +586,7 @@ local function queueEffectRefresh()
 end
 local function resolveEffects()
     currentFire = currentBone and validTarget() and findEffect(currentBone,"Fire") or nil
-    currentBlock = currentBone and validTarget() and Block.find(currentBone) or nil
+    currentBlock = validTarget() and Block.find(currentTarget) or nil
     local orb = currentBone and validTarget() and Orb.find(currentBone) or nil
     if currentOrb ~= orb then
         if orbConnection then orbConnection:Disconnect(); orbConnection = nil end
@@ -757,16 +757,16 @@ local previewConnection = RunService.Heartbeat:Connect(function(dt)
     -- Keep a selected authored fire upright while its Bone is manipulated in
     -- Studio Edit. Merely selecting a legacy Bone remains read-only; explicit
     -- Create / Align marks the anchor as using the new world-up contract.
-    if widget.Enabled and RunService:IsEdit() and currentBone and (currentBlock or currentFire) then
+    if widget.Enabled and RunService:IsEdit() and validTarget() and (currentBlock or currentFire) then
         local activeFire = currentBlock or currentFire
         local axis = activeFire.Parent
-        if axis and axis:IsA("Attachment") and axis.Parent == currentBone
+        if axis and axis:IsA("Attachment") and axis.Parent == currentTarget
             and axis:GetAttribute(FIRE_WORLD_UP) == true then
             fireDirectionAccumulator += dt
             if fireDirectionAccumulator >= 1 / 30 then
                 fireDirectionAccumulator %= 1 / 30
                 if activeFire == currentBlock then
-                    Block.align(currentBone,axis)
+                    Block.align(currentTarget,axis)
                 else
                     local desired = currentBone.TransformedWorldCFrame.Rotation:Inverse()
                     if axis.CFrame ~= desired then axis.CFrame = desired end
@@ -843,9 +843,9 @@ selectButton.MouseButton1Click:Connect(
 )
 
 local function createBlock(bone, settings, enabled)
-    assert(RunService:IsEdit() and currentBone == bone and bone.Parent, "Use Selected Bone in Edit Mode")
+    assert(RunService:IsEdit() and currentTarget == bone and validTarget(), "Use Selected Bone / Part in Edit Mode")
     currentBlock = Block.create(bone,settings,enabled)
-    currentFire = findEffect(bone,"Fire")
+    currentFire = currentBone and findEffect(currentBone,"Fire") or nil
     refreshAll()
 end
 
@@ -908,7 +908,7 @@ local function applyPreset(data)
         end
     end
     local fire, light = data.fire, data.light
-    if currentBone and (type(data.block) == "table" or type(fire) == "table") then
+    if validTarget() and (type(data.block) == "table" or type(fire) == "table") then
         if blockBusy or not RunService:IsEdit() then return end
         blockBusy = true
         local ok, reason = pcall(function()
@@ -923,7 +923,7 @@ local function applyPreset(data)
                     ColorFire=fire.color,ColorEmber=fire.secondary,ColorEnd=fire.secondary,
                 }}
             end
-            createBlock(currentBone,profile.settings,profile.enabled == true)
+            createBlock(currentTarget,profile.settings,profile.enabled == true)
         end)
         blockBusy = false
         if not ok then warn("[M723] Preset Fire component failed (Firefly handled independently): " .. tostring(reason)) end
@@ -1085,7 +1085,7 @@ blockStatus.TextColor3 = MUTED
 blockStatus.TextWrapped = true
 blockStatus.Font = Enum.Font.Gotham
 blockStatus.TextSize = 11
-blockStatus.Text = "Enter the published Texture ID, or publish the shared 32×32 image once."
+blockStatus.Text = "Select a Bone or Part, then Create Fire. Shared texture is reused. Part origin: center; adjust world offsets below."
 blockStatus.Parent = scroll
 rounded(blockStatus)
 local textureInput = Instance.new("TextBox")
@@ -1131,18 +1131,18 @@ addExplicitCreate("Publish shared block texture (once)", function()
         return "Texture ID saved. Save Place."
     end)
 end)
-addExplicitCreate("Create Fire at Head (world up)", function()
+addExplicitCreate("Create Fire on Bone / Part (world up)", function()
     blockAction(function()
-        local bone = assert(currentBone,"Use Selected Bone first")
+        local bone = assert(validTarget() and currentTarget,"Use Selected Bone / Part first")
         createBlock(bone,nil,nil)
         return "Fire ready · edit parameters & save Place"
     end)
 end)
-addExplicitCreate("Align existing Block Fire at Head (world up)", function()
+addExplicitCreate("Align existing Block Fire (world up)", function()
     blockAction(function()
         assert(currentBlock and currentBlock.Parent, "Create Fire first")
         local recording = assert(ChangeHistoryService:TryBeginRecording("Align Fire"),"Finish active Studio edit first")
-        Block.align(currentBone,currentBlock.Parent)
+        Block.align(currentTarget,currentBlock.Parent)
         ChangeHistoryService:FinishRecording(recording,Enum.FinishRecordingOperation.Commit)
         return "Fire aligned"
     end)
@@ -1164,7 +1164,7 @@ for _, mode in ipairs({"campfire","fireplace"}) do
     local label = if mode == "campfire" then "Campfire · open" else "Fireplace / under pot"
     addExplicitCreate("Load · " .. label, function()
         blockAction(function()
-            local bone = assert(currentBone,"Use Selected Bone first")
+            local bone = assert(validTarget() and currentTarget,"Use Selected Bone / Part first")
             createBlock(bone,Block.loadGameplay(mode),true)
             return "Profile loaded for preview"
         end)
@@ -1189,10 +1189,10 @@ local function blockValue(key)
     return Block.value(currentBlock,key)
 end
 local function setBlockValue(key,value)
-    if not RunService:IsEdit() or blockBusy or not currentBlock or not currentBlock.Parent then return end
+    if not RunService:IsEdit() or blockBusy or not validTarget() or not currentBlock or not currentBlock.Parent then return end
     local s = Block.read(currentBlock)
     s[key] = value
-    Block.apply(currentBlock,currentBone,currentBlock.Parent,s)
+    Block.apply(currentBlock,currentTarget,currentBlock.Parent,s)
     refreshAll()
 end
 local function blockNumber(field)
@@ -1636,7 +1636,7 @@ refreshTime()
 -- Native Fire stays opt-in, collapsed below every current tool.
 collapsedSection("LEGACY · ROBLOX FIRE",function()
 addSection("FIRE · BONE HEAD / WORLD UP")
-addExplicitCreate("Create legacy Fire at Head (world up)", createFire)
+addExplicitCreate("Create legacy Fire at Head (world up) · Bone only", createFire)
 addExplicitCreate("Align existing Fire at Head (world up)", function()
     if not currentBone or not currentFire or not RunService:IsEdit() then return end
     local recording = ChangeHistoryService:TryBeginRecording("Game1 World Up Fire")

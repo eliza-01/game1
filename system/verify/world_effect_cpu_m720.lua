@@ -174,6 +174,28 @@ eq(count(smoke:GetPropertyChangedSignal('Enabled').listeners),0)
 local legacy=node('Fire','Legacy',bone); legacy.Heat=-5; workspace.DescendantAdded:Fire(legacy)
 eq(legacy.Heat,5); eq(legacy.Parent.Name,'Game1FireDirection'); eq(count(heartbeat.listeners),0)
 legacy.Enabled=false; workspace.DescendantRemoving:Fire(legacy); legacy.Parent=nil
+-- M752: canonical Block Fire directly on a BasePart uses the existing
+-- dirty/moving loop, while ordinary native Part Fire remains untouched.
+local ground=node('Part','FirePlatform',workspace)
+ground.CFrame=frame(3)
+local partAnchor=node('Attachment','Game1FireDirectionBlock',ground)
+local partFire=node('ParticleEmitter','Game1BlockFire',partAnchor)
+partFire:SetAttribute('Game1BlockFire',true)
+workspace.DescendantAdded:Fire(partFire)
+eq(partAnchor.CFrame.r,-3); eq(count(heartbeat.listeners),0)
+ground.CFrame=frame(7); eq(count(heartbeat.listeners),1)
+heartbeat:Fire(1/30); eq(partAnchor.CFrame.r,-7); eq(count(heartbeat.listeners),0)
+partFire.Enabled=false; ground.CFrame=frame(8)
+eq(count(heartbeat.listeners),0); eq(count(ground:GetPropertyChangedSignal('CFrame').listeners),0)
+partFire.Enabled=true; eq(partAnchor.CFrame.r,-8)
+ground.Anchored=false; eq(count(heartbeat.listeners),1)
+ground.CFrame=frame(9); heartbeat:Fire(1/30); eq(partAnchor.CFrame.r,-9)
+ground.Anchored=true; heartbeat:Fire(1/30); eq(count(heartbeat.listeners),0)
+partFire.Enabled=false; workspace.DescendantRemoving:Fire(partFire); partFire.Parent=nil
+local nativePartFire=node('Fire','NativePartFire',ground); nativePartFire.Heat=-5
+workspace.DescendantAdded:Fire(nativePartFire)
+eq(nativePartFire.Parent,ground); eq(nativePartFire.Heat,-5)
+eq(count(nativePartFire:GetPropertyChangedSignal('Enabled').listeners),0)
 -- Orbs: source attributes and appearance writes are absent from movement.
 local orb=node('Attachment','Orb',bone); orb.WorldPosition=Vector3.zero; orb:SetAttribute('Enabled',true); collection:AddTag(orb,'Game1LightOrb')
 dofile(arg[2]).Start(); heartbeat:Fire(1/30)

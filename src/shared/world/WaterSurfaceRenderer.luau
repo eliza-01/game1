@@ -115,13 +115,13 @@ function Renderer:Spawn(now, candidates, point)
     local b = chosen.view.bounds
     local x,z=rng:NextNumber(-b.width/2,b.width/2),rng:NextNumber(-b.length/2,b.length/2)
     if point then
-        local cx,cz=Profile.ToLocal(b,point.X,point.Z)
+        local cx,cz=Profile.ToLocal(b,Profile.Project(b,point))
         local reach=math.min(p.distance*0.55,70)
         x=math.clamp(cx+rng:NextNumber(-reach,reach),-b.width/2,b.width/2)
         z=math.clamp(cz+rng:NextNumber(-reach,reach),-b.length/2,b.length/2)
     end
     local u,v=Profile.ToWorld(b,x,z)
-    self.ripples[slot] = {u=u,v=v,y=b.y,start=now,life=p.life*rng:NextNumber(0.75,1.25),
+    self.ripples[slot] = {u=u,v=v,plane=b,start=now,life=p.life*rng:NextNumber(0.75,1.25),
         diameter=p.diameter*rng:NextNumber(0.65,1.35),circle=rng:NextNumber()<p.circleChance,
         opacity=p.opacity*rng:NextNumber(0.7,1)}
 end
@@ -174,7 +174,7 @@ function Renderer:Step(now, point)
         local diameter=r.diameter*(0.2+0.8*(1-(1-t)^2))
         local opacity=r.opacity*Profile.Smooth(0,0.15,t)*(1-Profile.Smooth(0.35,1,t))
         local drift=age*p.speed*p.drift
-        rendered[i]={u=r.u+self.flowU*drift,v=r.v+self.flowV*drift,y=r.y,diameter=diameter,opacity=opacity,circle=r.circle}
+        rendered[i]={u=r.u+self.flowU*drift,v=r.v+self.flowV*drift,plane=r.plane,diameter=diameter,opacity=opacity,circle=r.circle}
     end
     for _,candidate in ipairs(candidates) do
         local view=candidate.view
@@ -185,7 +185,7 @@ function Renderer:Step(now, point)
             for i=1,p.maxRipples do
                 local r=rendered[i]
                 local label=view.labels[i]
-                if r and Profile.SameLevel(b.y,r.y) and Profile.Intersects(b,r.u,r.v,r.diameter/2) then
+                if r and Profile.SamePlane(b,r.plane) and Profile.Intersects(b,r.u,r.v,r.diameter/2) then
                     label=labelFor(view,i,self.images.ripple,self.rippleColor)
                     if label.ImageRectOffset.X~=(r.circle and 128 or 0) then
                         label.ImageRectOffset=Vector2.new(r.circle and 128 or 0,0)

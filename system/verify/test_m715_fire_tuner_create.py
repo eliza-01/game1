@@ -18,9 +18,9 @@ class TextureAuthoringM715(unittest.TestCase):
         self.assertIn('Block.apply(existing,bone,existing.Parent,settings)',fn)
     def test_normal_editor_workflow(self):
         text = (ROOT/'system/studio-plugin/fire-tuner/fire_bone.lua').read_text(encoding='utf-8')
-        self.assertIn('addExplicitCreate("Create Fire at Head (world up)"',text)
+        self.assertIn('addExplicitCreate("Create Fire on Bone / Part (world up)"',text)
         self.assertIn('createBlock(bone,nil,nil)',text)
-        self.assertIn('createBlock(currentBone,profile.settings,profile.enabled == true)',text)
+        self.assertIn('createBlock(currentTarget,profile.settings,profile.enabled == true)',text)
         for removed in ('replacePlacedTorches','Create / replace selected torch Fire','Replace all placed ground torch Fires','Apply selected profile to ALL placed torches','Block.verifyTexture'):
             self.assertNotIn(removed,text)
 if __name__ == '__main__': unittest.main()

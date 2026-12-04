@@ -54,5 +54,5 @@ try {
 } finally {
     Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
 }
-Write-Host "Fire Tuner M743 installed: $destination"
+Write-Host "Fire Tuner M752 installed: $destination"
 Write-Host 'Restart Roblox Studio. This script never installs through Game1Bridge.'

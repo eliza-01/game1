@@ -26,10 +26,20 @@ end
 -- detached from the authored Attachment transform.
 function BoneEffects.IsPortable(item: Instance): boolean
     if item.Parent == nil then return false end
-    -- Part-mounted lights are portable only as direct, leaf decorations.
+    -- Only explicitly authored Part decorations may follow a managed rig swap.
     if item.Parent:IsA("BasePart") then
-        return item:IsA("Light") and #item:GetChildren() == 0
-            and item:GetAttribute("Game1PlacedPartLight") == true
+        if item:IsA("Light") and #item:GetChildren() == 0
+            and item:GetAttribute("Game1PlacedPartLight") == true then return true end
+        if item.ClassName ~= "Attachment" or item.Name ~= "Game1FireDirectionBlock" then return false end
+        local flames = 0
+        for _, child in ipairs(item:GetChildren()) do
+            if not isLeafEffect(child) then return false end
+            if child:IsA("ParticleEmitter") and child.Name == "Game1BlockFire"
+                and child:GetAttribute("Game1BlockFire") == true then
+                flames += 1
+            end
+        end
+        return flames == 1
     end
     if not item.Parent:IsA("Bone") then return false end
     if isLeafEffect(item) then return true end
@@ -131,7 +141,7 @@ function BoneEffects.CopyToIncoming(outgoing: {Instance}, incoming: {Instance}):
             if not oldParts then oldParts, newParts = partOwners(outgoing), partOwners(incoming) end
             local key = partKey(parent,outgoing)
             if not key or oldParts[key] ~= parent or not newParts[key] then
-                error("missing or ambiguous placed Part light owner: " .. parent.Name .. "; no Place geometry modified")
+                error("missing or ambiguous placed Part effect owner: " .. parent.Name .. "; no Place geometry modified")
             end
             destination = newParts[key]
         else

@@ -66,7 +66,10 @@ end
 local function update(fire: Flame, state)
     if not valid(fire, state) then forget(fire); return end
     if not fire.Enabled then deactivate(fire, state); return end
-    local rotation = state.bone.TransformedWorldCFrame.Rotation
+    local owner = state.bone
+    local rotation
+    if owner:IsA("Bone") then rotation = owner.TransformedWorldCFrame.Rotation
+    else rotation = owner.CFrame.Rotation end
     local offset = state.offset
     if state.dynamicOffset then
         local authored = state.anchor:GetAttribute("Game1FireOffset")
@@ -186,9 +189,15 @@ end
 local function track(fire: Flame)
     if tracked[fire] or not fire:IsDescendantOf(Workspace) then return end
     local bone = ownerBone(fire)
-    if not bone then return end
     local anchor: Attachment?
     local parent = fire.Parent
+    -- Only canonical tagged Block Fire opts a BasePart into world-up tracking.
+    -- Native Fire on a Part remains untouched.
+    if not bone and fire:IsA("ParticleEmitter") and parent and parent.ClassName == "Attachment"
+        and parent.Parent and parent.Parent:IsA("BasePart") then
+        bone = parent.Parent
+    end
+    if not bone then return end
     local offset = Vector3.zero
     if fire:IsA("ParticleEmitter") then
         -- Only the explicitly authored Block Fire contract. Never move smoke,

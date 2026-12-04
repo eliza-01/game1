@@ -5,10 +5,18 @@ math.round=function(x) return math.floor(x+0.5) end
 math.atan2=math.atan
 function table.clear(t) for k in pairs(t) do t[k]=nil end end
 local vec={}
-vec.__index=vec
+vec.__index=function(self,key)
+    if key=='Magnitude' then return math.sqrt(self:Dot(self)) end
+    if key=='Unit' then return self*(1/self.Magnitude) end
+    return vec[key]
+end
 function vec:Dot(v) return self.X*v.X+self.Y*v.Y+self.Z*v.Z end
 function vec.__unm(v) return setmetatable({X=-v.X,Y=-v.Y,Z=-v.Z},vec) end
 local function v3(x,y,z) return setmetatable({X=x,Y=y,Z=z},vec) end
+function vec.__add(a,b) return v3(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+function vec.__sub(a,b) return v3(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+function vec.__mul(a,b) return v3(a.X*b,a.Y*b,a.Z*b) end
+function vec:Cross(b) return v3(self.Y*b.Z-self.Z*b.Y,self.Z*b.X-self.X*b.Z,self.X*b.Y-self.Y*b.X) end
 Vector3={new=v3,yAxis=v3(0,1,0)}
 Vector2={new=function(x,y) return {X=x,Y=y} end,zero={X=0,Y=0}}
 UDim2={new=function(a,b,c,d) return {X={Scale=a,Offset=b},Y={Scale=c,Offset=d}} end,fromScale=function(x,y) return {X={Scale=x,Offset=0},Y={Scale=y,Offset=0}} end,fromOffset=function(x,y) return {X={Scale=0,Offset=x},Y={Scale=0,Offset=y}} end}
@@ -27,8 +35,8 @@ local function part(x,z,w,l,y,yaw)
     local c,s=math.cos(a),math.sin(a)
     local cf={Position=v3(x,y or 0,z),RightVector=v3(c,0,-s),LookVector=v3(-s,0,-c),UpVector=Vector3.yAxis}
     function cf:PointToObjectSpace(point)
-        local delta=v3(point.X-x,point.Y-(y or 0),point.Z-z)
-        return v3(delta:Dot(self.RightVector),delta.Y,delta:Dot(-self.LookVector))
+        local delta=point-self.Position
+        return v3(delta:Dot(self.RightVector),delta:Dot(self.UpVector),delta:Dot(-self.LookVector))
     end
     local p={Name='Water',CFrame=cf,Size=v3(w,0.2,l),Parent=workspace,Shape='Block',attrs={},tags={},children={},MaterialVariant='OldVariant',
         Color=Color3.fromRGB(100,100,100),Material={Name='Plastic'},Transparency=0.3,Reflectance=0.1,CastShadow=true,Anchored=false,CanCollide=true,CanTouch=true,CanQuery=true}
@@ -39,6 +47,19 @@ local function part(x,z,w,l,y,yaw)
     function p:GetChildren()
         local out={};for _,child in ipairs(self.children) do if child.Parent==self then out[#out+1]=child end end;return out
     end
+    return p
+end
+-- Rotate the entire rectangle around world X (including its existing yaw).
+local function pitch(p,degrees,origin)
+    local a=math.rad(degrees)
+    local c,s=math.cos(a),math.sin(a)
+    local function rotate(v) return v3(v.X,c*v.Y-s*v.Z,s*v.Y+c*v.Z) end
+    local cf=p.CFrame
+    origin=origin or v3(0,0,0)
+    cf.Position=origin+rotate(cf.Position-origin)
+    cf.RightVector=rotate(cf.RightVector)
+    cf.UpVector=rotate(cf.UpVector)
+    cf.LookVector=rotate(cf.LookVector)
     return p
 end
 Enum={PartType={Block='Block'},NormalId={Top='Top'},SurfaceGuiSizingMode={FixedSize='FixedSize',PixelsPerStud='PixelsPerStud'},ZIndexBehavior={Sibling='Sibling'},ScaleType={Tile='Tile'},Material={SmoothPlastic={Name='SmoothPlastic'},Plastic={Name='Plastic'}}}
@@ -114,8 +135,8 @@ assert(not Profile.HasOverlap({a,part(40,0,10,14,0,65)}))
 local elevated=part(5,0,10,14,1)
 assert(Profile.ValidateParts({a,elevated}))
 assert(not Profile.HasOverlap({a,elevated}))
-assert(Profile.SameLevel(Profile.Bounds(a).y,Profile.Bounds(b).y))
-assert(not Profile.SameLevel(Profile.Bounds(a).y,Profile.Bounds(elevated).y))
+assert(Profile.SamePlane(Profile.Bounds(a),Profile.Bounds(b)))
+assert(not Profile.SamePlane(Profile.Bounds(a),Profile.Bounds(elevated)))
 local ba,bb=Profile.Bounds(a),Profile.Bounds(rotated)
 local function modClose(a,b,period) close(math.min((a-b)%period,(b-a)%period),0) end
 -- Independent reference sampling model: Texture rotates local UV clockwise
@@ -176,7 +197,7 @@ assert(#images==3)
 renderer:Add(a,0);renderer:Add(rotated,0)
 renderer.nextSpawn=100
 renderer:Add(elevated,0)
-renderer.ripples[1]={u=9.8,v=0,y=Profile.Bounds(a).y,start=0,life=4,diameter=5,circle=false,opacity=0.42}
+renderer.ripples[1]={u=9.8,v=0,plane=Profile.Bounds(a),start=0,life=4,diameter=5,circle=false,opacity=0.42}
 renderer:Step(1,nil)
 local left,right=renderer.views[a],renderer.views[rotated]
 local l,r=left.labels[1],right.labels[1]

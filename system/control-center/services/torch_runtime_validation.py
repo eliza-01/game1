@@ -5,6 +5,10 @@ import re
 ANCHOR = 'Game1FireDirectionBlock'
 EMITTER = 'Game1BlockFire'
 PREVIEWS = {'TorchBlockPreview', 'TorchFlipbookPreview'}
+# Concrete BasePart classes serialized by Studio (including imported meshes/CSG).
+FIRE_OWNERS = {'Bone', 'Part', 'MeshPart', 'WedgePart', 'CornerWedgePart',
+               'TrussPart', 'UnionOperation', 'IntersectOperation', 'NegateOperation',
+               'Seat', 'VehicleSeat', 'SpawnLocation', 'SkateboardPlatform', 'FlagStand'}
 
 
 def name(node):
@@ -40,17 +44,17 @@ def inventory(tree):
     result = {}
     def walk(node, parent=None, grandparent=None):
         cls, label = node.get('class'), name(node)
-        if cls == 'Attachment' and label in PREVIEWS and parent is not None and parent.get('class') == 'Bone':
+        if cls == 'Attachment' and label in PREVIEWS and parent is not None and parent.get('class') in FIRE_OWNERS:
             raise ValueError(f'Temporary torch preview {label} must be replaced in Fire Tuner before Runtime build')
         if cls == 'ParticleEmitter' and label == EMITTER:
             if (parent is None or parent.get('class') != 'Attachment' or name(parent) != ANCHOR
-                    or grandparent is None or grandparent.get('class') != 'Bone'):
-                raise ValueError('Block Fire must be mounted under the canonical Bone Attachment')
+                    or grandparent is None or grandparent.get('class') not in FIRE_OWNERS):
+                raise ValueError('Block Fire must be mounted under the canonical Bone / Part Attachment')
             ref = node.get('referent')
             if not ref or ref in result:
                 raise ValueError('Block Fire requires a unique saved XML referent')
             result[ref] = (image_id(node), ET.tostring(node.find('Properties'), encoding='unicode'))
-        if cls == 'Bone':
+        if cls in FIRE_OWNERS:
             anchors = [n for n in node.findall('Item') if n.get('class') == 'Attachment' and name(n) == ANCHOR]
             if anchors:
                 effects = [n for anchor in anchors for n in anchor.findall('Item')

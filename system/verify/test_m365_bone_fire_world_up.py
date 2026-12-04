@@ -52,7 +52,7 @@ class BoneFireWorldUpContract(unittest.TestCase):
         source = read("src/client/world/BoneFireController.luau")
         init = read("src/client/init.client.luau")
         self.assertIn('WaitForChild("BoneFireController")', init)
-        self.assertIn('bone.TransformedWorldCFrame', source)
+        self.assertIn('owner.TransformedWorldCFrame', source)
         self.assertIn('rotation:Inverse()', source)
         self.assertIn('state.anchor.CFrame = state.expectedLocalFrame', source)
         self.assertIn('if fire.Heat < 0 then fire.Heat = -fire.Heat end', source)

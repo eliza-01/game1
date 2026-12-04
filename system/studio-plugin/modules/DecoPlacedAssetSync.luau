@@ -4,6 +4,7 @@ local Carrier = require(script.Parent.StudioLocationRigCarrier)
 -- audit attributes; the replacement mechanism has no domain-specific rules.
 local StudioTextureAppearance = require(script.Parent.StudioTextureAppearance)
 local Visual = require(script.Parent.StudioLocationVisualAppearance)
+local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
 local RigSwap = require(script.Parent.StudioManagedRigSwap)
 local History = require(script.Parent.StudioPublishedMeshHistory)
 local BoneEffects = require(script.Parent.StudioPlacedRigBoneEffects)
@@ -259,7 +260,8 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
     for part, snap in pairs(preview.partStates or {}) do
         if part.Parent~=snap.parent or part:GetPivot()~=snap.frame or part.Size~=snap.size
             or History.Id(part.MeshId)~=snap.meshId or part.TextureID~=snap.texture or part.Material~=snap.material
-            or part.Color~=snap.color or part:GetAttribute("Game1DecoAppearanceMode")~=snap.appearanceMode
+            or part.Color~=snap.color or part.MaterialVariant~=snap.materialVariant
+            or part:GetAttribute("Game1DecoAppearanceMode")~=snap.appearanceMode
             or part.CanCollide~=snap.canCollide or part.CanQuery~=snap.canQuery
             or part.CanTouch~=snap.canTouch or part.DoubleSided~=snap.doubleSided
             or part.CollisionFidelity~=snap.collisionFidelity then
@@ -380,6 +382,7 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
                         History.VerifyChildren(previousPublished,previousChildren)
                         local anchor=Geometry.Align(stage,previousPublished,model)
                         Placement.PrepareSynced(stage,row.meshOptions,row.surfaceMaterial,nil)
+                        Extra.CopyToIncoming(model,stage)
                         BoneEffects.CopyToIncoming(previousChildren, rigChildren(stage))
                         transaction = RigSwap.Prepare(model, previousChildren, rigChildren(stage),
                             {preferredPrimary=anchor})
@@ -391,6 +394,11 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
                 end
             end
             changeRef = (geometry or metadataCurrent) and oldRef ~= modelId
+            local extraMode = Extra.Enabled(model)
+            if preview.rootStates and preview.rootStates[model]
+                and extraMode ~= preview.rootStates[model].appearanceOverride then
+                error("Extra mode changed since Find; rescan")
+            end
             local atlasChanges = {}
             local uri = "rbxassetid://" .. atlasId
             for _, part in ipairs(oldParts) do
@@ -408,7 +416,7 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
             if not geometry then
                 for _, part in ipairs(oldParts) do
                     local settings=Visual.Settings(part,row)
-                    if chosenParts[part] and not Carrier.IsCarrier(part) and not Physics.IsCollider(part.Name)
+                    if chosenParts[part] and not Extra.Enabled(model) and not Carrier.IsCarrier(part) and not Physics.IsCollider(part.Name)
                         and part:GetAttribute("Game1DecoPhysicsOnly")~=true
                         and settings.appearanceMode~="material"
                         and not StudioTextureAppearance.AlphaCurrent(part,settings.alphaEnabled==true) then
@@ -490,7 +498,7 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
                 if #historyJson > 30000 then error("Studio history exceeded safe attribute limit") end
             end
             table.insert(plans, {model = model, stage = stage, swap = transaction,
-                geometry = geometry, metadataCurrent = metadataCurrent,
+                geometry = geometry, metadataCurrent = metadataCurrent, extraMode = extraMode,
                 oldId = oldId, oldRef = oldRef,
                 changeRef = changeRef, atlasChanges = atlasChanges,alphaChanges=alphaChanges,
                 historyJson = historyJson, oldHistory = model:GetAttribute(HISTORY),
@@ -514,7 +522,8 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
     local ok, problem = pcall(function()
         for _, item in ipairs(plans) do
             local model = item.model
-            if model.Parent == nil or not belongsToSlug(model:GetAttribute(SLUG),slug,row.aliases) then
+            if model.Parent == nil or Extra.Enabled(model) ~= item.extraMode
+                or not belongsToSlug(model:GetAttribute(SLUG),slug,row.aliases) then
                 error("placed Location Asset changed during sync")
             end
             if item.swap then

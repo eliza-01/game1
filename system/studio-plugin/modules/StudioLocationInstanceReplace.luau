@@ -9,6 +9,7 @@ local Placed = require(script.Parent.DecoPlacedAssetSync)
 local Collision = require(script.Parent.StudioLocationCollisionParts)
 local Legacy = require(script.Parent.StudioLocationInstanceLegacyGeometry)
 local CollisionPreview = require(script.Parent.StudioLocationInstanceCollisionPreview)
+local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
 
 local GUID_PATTERN = "^[0-9a-fA-F]+%-[0-9a-fA-F]+%-[0-9a-fA-F]+%-[0-9a-fA-F]+%-[0-9a-fA-F]+$"
 -- CFrame round-off from ScaleTo/PivotTo should not fail a valid replacement.
@@ -213,6 +214,7 @@ local function allowedParent(root: Model, world: Workspace): boolean
 end
 
 local function snapshot(root: Model): any
+    if Extra.Enabled(root) then error("Extra: Restore Standard before replacing the asset type") end
     return {root=root, parent=root.Parent, frame=root:GetPivot(), scale=root:GetScale(),
         primary=root.PrimaryPart,
         name=root.Name, identity=root:GetAttribute("Game1DecoInstanceId"),
@@ -222,7 +224,7 @@ end
 
 local function unchanged(state: any): boolean
     local root = state.root
-    if not root.Parent or root.Parent ~= state.parent or not sameFrame(root:GetPivot(), state.frame)
+    if Extra.Enabled(root) or not root.Parent or root.Parent ~= state.parent or not sameFrame(root:GetPivot(), state.frame)
         or root:GetScale() ~= state.scale or root.PrimaryPart ~= state.primary
         or root.Name ~= state.name
         or root:GetAttribute("Game1DecoInstanceId") ~= state.identity

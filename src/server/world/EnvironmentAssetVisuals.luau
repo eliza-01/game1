@@ -15,6 +15,15 @@ end
 function EnvironmentAssetVisuals.ApplyPart(part: BasePart, definition: any): boolean
     if not part:IsA("MeshPart") or MeshPhysics.IsCollider(part.Name)
         or MeshPhysics.IsLocationCarrier(part) then return false end
+    local owner = part.Parent
+    while owner and owner ~= workspace do
+        if owner:IsA("Model") and type(owner:GetAttribute("Game1DecoAssetSlug")) == "string"
+            and owner:GetAttribute("Game1DecoAssetSlug") ~= "" then
+            if owner:GetAttribute("Game1AppearanceOverride") == true then return false end
+            break
+        end
+        owner = owner.Parent
+    end
     local mesh = part :: MeshPart
     local override = if definition and typeof(definition.meshOptions)=="table"
         then definition.meshOptions[mesh.Name] else nil

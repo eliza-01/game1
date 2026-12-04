@@ -1,3 +1,4 @@
+local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
 local DecoAssetLoader = require(script.Parent.DecoAssetLoader)
 local DecoPlacement = require(script.Parent.DecoPlacement)
 local DecoTransform = require(script.Parent.DecoTransform)
@@ -364,14 +365,15 @@ function DecoManager:previewMeshSync(slug: string, modelId: string, atlasId: str
     for _, root in ipairs(report.roots) do
         roots[root]={parent=root.Parent,pivot=root:GetPivot(),scale=root:GetScale(),
             instanceId=root:GetAttribute("Game1DecoInstanceId"),
-            slug=root:GetAttribute("Game1DecoAssetSlug"),meshCount=#History.Parts(root)}
+            slug=root:GetAttribute("Game1DecoAssetSlug"),meshCount=#History.Parts(root),
+            appearanceOverride=Extra.Enabled(root)}
         for _, part in ipairs(History.Parts(root)) do
             local surface=part:FindFirstChildOfClass("SurfaceAppearance")
             snap[part]={meshId=History.Id(part.MeshId),texture=part.TextureID,
                 colorMap=if surface then surface.ColorMap else nil,
                 parent=part.Parent,frame=part:GetPivot(),size=part.Size,
                 surface=surface,alphaMode=if surface then surface.AlphaMode else nil,
-                material=part.Material,color=part.Color,
+                material=part.Material,color=part.Color,materialVariant=part.MaterialVariant,
                 appearanceMode=part:GetAttribute("Game1DecoAppearanceMode"),
                 canCollide=part.CanCollide,canQuery=part.CanQuery,canTouch=part.CanTouch,
                 doubleSided=part.DoubleSided,collisionFidelity=part.CollisionFidelity}
@@ -587,7 +589,8 @@ function DecoManager:refreshRegistry(targetSlug: string?, applyIds: boolean?, ex
             if root.Parent~=snap.parent or root:GetPivot()~=snap.pivot or root:GetScale()~=snap.scale
                 or root:GetAttribute("Game1DecoInstanceId")~=snap.instanceId
                 or root:GetAttribute("Game1DecoAssetSlug")~=snap.slug
-                or #History.Parts(root)~=snap.meshCount then
+                or #History.Parts(root)~=snap.meshCount
+                or Extra.Enabled(root)~=snap.appearanceOverride then
                 error("placed root transform changed since Find; no Place geometry modified")
             end
         end

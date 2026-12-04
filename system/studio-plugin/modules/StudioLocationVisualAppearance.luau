@@ -2,6 +2,7 @@
 -- Works on fresh publication clones and on explicitly selected placed meshes.
 local Texture = require(script.Parent.StudioTextureAppearance)
 local Physics = require(script.Parent.StudioMeshPhysicsCore)
+local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
 local Visual = {}
 
 local function visual(part: Instance): boolean
@@ -51,7 +52,7 @@ Visual.Settings = meshSettings
 
 function Visual.IsCurrent(mesh: MeshPart, row: any): boolean
     row=meshSettings(mesh,row)
-    if not visual(mesh) then return true end
+    if not visual(mesh) or Extra.Enabled(mesh) then return true end
     local mode=tostring(row.appearanceMode or "atlas")
     local surface=mesh:FindFirstChildOfClass("SurfaceAppearance")
     if mode=="material" then

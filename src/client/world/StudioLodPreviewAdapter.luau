@@ -114,6 +114,8 @@ function Adapter:Refresh()
     local nextManaged = {}
     for part, entry in pairs(self.inventory) do
         if not data or not part:IsDescendantOf(Workspace) then continue end
+        -- M754: keep authored Extra geometry FULL until compiled appearance is supported.
+        if not entry.house and entry.root:GetAttribute("Game1AppearanceOverride") == true then continue end
         local profile = if entry.house then data.houses[entry.slug] else data.locations[entry.slug]
         if not profile then continue end
         local spec = if entry.house then profile.parts[part.Name] else profile

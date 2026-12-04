@@ -8,7 +8,7 @@
   const $action = message => {byId('pr-action-status').textContent = message;};
   const active = () => !!source.scan && !source.stale && !source.busy;
   const groups = () => (source.scan?.placements || []).reduce((acc,row) => {
-    (acc[row.slug] ||= []).push(row);return acc;
+    (acc[row.appearanceOverride ? `Extra / ${row.slug}` : row.slug] ||= []).push(row);return acc;
   }, {});
   const needsRepair = row => row.canRepair === true && !row.requiresRepublish && !row.ambiguous && (row.needsStructure || row.duplicateId);
   const needsTransform = row => row.canSync && row.needsTransform === true;
@@ -76,7 +76,7 @@
         <code>${html(row.key)} · ${html(row.placementId || 'нет Placement ID')}</code></div>
       <div class="pr-path" title="${html(row.path)}">${html(row.path)}${html(position)}</div>
       <div class="pr-status-row"><span class="${row.needsMesh?'pr-old':'pr-ok'}">Mesh ${row.needsMesh?'✕ устарел':'✓ актуален'}</span>
-        <span class="${row.needsTexture?'pr-old':'pr-ok'}">Texture ${row.needsTexture?'✕ устарела':'✓ актуальна'}</span>
+        ${row.appearanceOverride?'<span class="pr-ok">Extra · authored appearance</span>':`<span class="${row.needsTexture?'pr-old':'pr-ok'}">Texture ${row.needsTexture?'✕ устарела':'✓ актуальна'}</span>`}
         ${row.needsRig?'<span class="pr-old">Rig ✕ отличается состав MeshPart</span>':''}
         ${row.needsMaterial?'<span class="pr-old">Материал ✕ требует Sync</span>':''}
         ${row.needsAlpha?'<span class="pr-old">Alpha ✕ требует Sync</span>':''}
@@ -84,6 +84,7 @@
         ${row.needsRecapture?'<span class="pr-old">Collision ✕ повторить Capture (старый формат)</span>':row.needsCollision?`<span class="pr-old">Collision ✕ требует Sync: отсутствует / повреждена (r${html(row.collisionRevision||0)})</span>`:row.collisionRevision>0?'<span class="pr-ok">Collision ✓ актуальна</span>':''}
         <small>Mesh ID ${html(row.meshId)} · Texture ID ${html(row.textureId||'—')}</small></div>
       ${issues||row.collisionError||row.transformWarning||transform?`<div class="pr-issues">${issues}${row.collisionError?`<span class="pr-warning">${html(row.collisionError)}</span>`:''}${row.transformWarning?`<span class="pr-warning">${html(row.transformWarning)}</span>`:''}${transform?`<span class="pr-warning">Transform Sync · XYZ × ${row.transformRatios.map(v=>Number(v).toFixed(3)).join(' / ')}</span>`:''}</div>`:''}
+      ${row.appearanceOverride?`<div class="pr-issues">${(row.extraAppearance||[]).map(p=>`<div><strong>${html(p.name)}</strong> · ${html(p.material)} · ${html(p.color)}${p.materialVariant?' · '+html(p.materialVariant):''}${p.texture?' · '+html(p.texture):''}${p.surfaceAppearance?' · SurfaceAppearance':''}</div>`).join('')}</div>`:''}
       <div class="actions"><button type="button" data-pr-action="select" data-key="${html(row.key)}">Select in Studio</button>
         <button type="button" data-pr-action="repair" data-key="${html(row.key)}" data-pr-blocked="${!repair}">Repair</button>
         ${transform?`<button type="button" data-pr-action="transform-sync" data-key="${html(row.key)}">Transform Sync</button>`:''}<button type="button" data-pr-action="sync" data-key="${html(row.key)}" data-pr-blocked="${!sync&&!transform}">${transform?'Sync without pivot':'Sync'}</button></div></div>`;
@@ -99,7 +100,7 @@
       metrics.replaceChildren();buttons();return;
     }
     const s=data.summary;
-    metrics.innerHTML=[['Размещений',s.placements],['Mesh / rig',s.outdatedMesh],
+    metrics.innerHTML=[['Размещений',s.placements],['Extra',s.extraPlacements],['Mesh / rig',s.outdatedMesh],
       ['Texture устарела',s.outdatedTexture],['Материал',s.outdatedMaterial],['Alpha',s.outdatedAlpha],['Collision',s.outdatedCollision],['Структура',s.structure],
       ['Повтор ID',s.duplicateIds],['Неоднозначно',s.ambiguous]].map(([n,v])=>
       `<div class="pr-metric"><b>${Number(v)||0}</b><span>${html(n)}</span></div>`).join('');

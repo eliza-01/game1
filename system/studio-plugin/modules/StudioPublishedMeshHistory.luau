@@ -6,6 +6,7 @@ local Ownership = require(script.Parent.StudioLocationPlacementOwner)
 local ExternalOwners = require(script.Parent.StudioPlaceRegistryExternalOwners)
 local Visual = require(script.Parent.StudioLocationVisualAppearance)
 local BoneEffects = require(script.Parent.StudioPlacedRigBoneEffects)
+local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
 local Inventory = {}
 
 function Inventory.Id(value: any): string
@@ -391,7 +392,7 @@ function Inventory.Scan(workspace: Workspace, slug: string, row: any,
                 local alphaEnabled=settings.alphaEnabled==true and settings.appearanceMode~="material"
                 local appearanceAlphaCurrent = if alphaEnabled then
                     surface~=nil and surface.AlphaMode==Enum.AlphaMode.Transparency else surface==nil
-                local alphaCurrent=not textureApplicable or settings.appearanceMode=="material" or appearanceAlphaCurrent
+                local alphaCurrent=not textureApplicable or Extra.Enabled(part) or settings.appearanceMode=="material" or appearanceAlphaCurrent
                 local meshCurrent=currentIds[meshId]==true
                 local physics=if textureApplicable then
                     MeshPhysics.LocationPhysicsStatus(part,row.meshOptions) else nil

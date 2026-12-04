@@ -11,6 +11,7 @@ local CarrierRig = require(script.Parent.StudioLocationRigCarrier)
 local PainterIntegrity = require(script.Parent.StudioLocationPainterIntegrity)
 local collisionModuleOk, Collision = pcall(require, script.Parent.StudioLocationCollisionParts)
 local TransformSync = require(script.Parent.StudioPlaceRegistryTransform)
+local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
 local Inventory = {}
 
 local function id(uri: any): string
@@ -212,7 +213,7 @@ local function state(part: MeshPart): any
         collider=Physics.IsCollider(part.Name) or part:GetAttribute("Game1DecoPhysicsOnly")==true,
         colorMap=if surface then id(surface.ColorMap) else "",
         alphaMode=if surface then surface.AlphaMode else nil,
-        material=part.Material,color=part.Color,
+        material=part.Material,color=part.Color,materialVariant=part.MaterialVariant,
         appearanceMode=part:GetAttribute("Game1DecoAppearanceMode"),
         visualMaterial=part:GetAttribute("Game1DecoVisualMaterial"),
         visualColor=part:GetAttribute("Game1DecoVisualColor")}
@@ -409,6 +410,7 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
         end
         for _,visualPart in ipairs(visualParts) do consumed[visualPart]=true end
         local placement: Instance = root or unverified or part
+        local appearanceOverride = root ~= nil and Extra.Enabled(root)
         local original = state(part)
         local oldId,oldAmbiguous="",true
         if eligible then oldId,oldAmbiguous=Published.ResolveOldVersion(entry,root,id(part.MeshId)) end
@@ -420,7 +422,7 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
         -- explicit static/root ownership check; no generic subset matching.
         local needsRig=eligible and root~=nil and not Published.CurrentShape(entry,root)
         local needsTexture=false
-        if eligible then
+        if eligible and not appearanceOverride then
             for _, visualPart in ipairs(visualParts) do
                 if not Visual.IsCurrent(visualPart, {
                     appearanceMode=entry.appearanceMode, visualMaterial=entry.visualMaterial,
@@ -433,7 +435,7 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
             end
         end
         local needsAlpha=false
-        if eligible then
+        if eligible and not appearanceOverride then
             for _, visualPart in ipairs(visualParts) do
                 local settings = Visual.Settings(visualPart, {
                     appearanceMode=entry.appearanceMode,visualMaterial=entry.visualMaterial,
@@ -610,6 +612,8 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
                 or (root and root:GetAttribute("Game1DecoAssetSlug")~=entry.slug),
 
             duplicateId=false,ambiguous=not eligible or provenForeignClaim or unverified~=nil,
+            appearanceOverride=appearanceOverride,
+            extraAppearance=if appearanceOverride then Extra.Describe(visualParts) else nil,
             -- Repair remains metadata-only. A verified old publication is
             -- migrated by Sync through the shared whole-child-rig swap.
             canRepair=eligible and structuralState == "current" and root~=nil
@@ -731,6 +735,7 @@ function Inventory.Validate(ref: any): boolean
     end
     if not ref or ref.part.Parent==nil or ref.placement.Parent==nil then return false end
     if ref.root then
+        if Extra.Enabled(ref.root)~=(ref.row.appearanceOverride==true) then return false end
         if ref.root.Parent~=ref.rootParent or ref.root.PrimaryPart~=ref.rootPrimary
             or ref.root:GetPivot()~=ref.rootPivot then return false end
         if Collision.Current(ref.root,ref.entry.collisionBlueprint,ref.entry.collisionRevision,
@@ -751,6 +756,7 @@ function Inventory.Validate(ref: any): boolean
             or id(part.MeshId)~=old.meshId or id(part.TextureID)~=old.textureId
             or (Physics.IsCollider(part.Name) or part:GetAttribute("Game1DecoPhysicsOnly")==true)~=old.collider
             or part.Material~=old.material or part.Color~=old.color
+            or part.MaterialVariant~=old.materialVariant
             or part:GetAttribute("Game1DecoAppearanceMode")~=old.appearanceMode
             or part:GetAttribute("Game1DecoVisualMaterial")~=old.visualMaterial
             or part:GetAttribute("Game1DecoVisualColor")~=old.visualColor

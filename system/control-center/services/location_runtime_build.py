@@ -6,6 +6,7 @@ Unsupported models fail closed rather than being partially stripped.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import math
@@ -245,6 +246,22 @@ def placement_shape_problem(row):
     return ''
 
 
+def _require_standard_streaming(row, model=None):
+    extra = row.get('appearanceOverride') is True
+    if model is not None:
+        attrs = model.findtext('./Properties/BinaryString[@name="AttributesSerialize"]') or ''
+        if attrs:
+            try:
+                raw = base64.b64decode(''.join(attrs.split()), validate=True)
+            except ValueError as exc:
+                raise ValueError(str(row.get('path')) + ': invalid serialized attributes') from exc
+            # The Studio action removes the attribute on Restore Standard.
+            # Conservative name check also catches a changed/saved Place after Scan.
+            extra = extra or b'Game1AppearanceOverride' in raw
+    if extra:
+        raise ValueError(str(row.get('path')) + ': Extra requires M755 Runtime/LOD support; disable streaming for this asset type or Restore Standard and rescan')
+
+
 def _verify(source_tree, rows, targets):
     index = {}
     for path, node in _model_paths(source_tree.getroot()):
@@ -273,6 +290,7 @@ def _verify(source_tree, rows, targets):
         if len(models) != 1:
             raise ValueError(f'{path}: expected one Model in saved XML, got {len(models)}')
         model = models[0]
+        _require_standard_streaming(row, model)
         from .location_runtime_composite import is_composite, validate_xml
         if is_composite(row):
             # All effects and the rig_carrier are preserved. Only the
@@ -582,6 +600,7 @@ def build_rows(overview, registry, settings=None):
     if not selected:
         raise ValueError('Select at least one eligible Location Asset for Runtime streaming')
     for row in selected:
+        _require_standard_streaming(row)
         reason = placement_shape_problem(row)
         if reason:
             raise ValueError(str(row.get('path')) + ': ' + reason)

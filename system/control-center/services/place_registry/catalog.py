@@ -108,6 +108,17 @@ def validate_report(report: dict, catalog: dict) -> list[dict]:
         if (row.get('canRepair', False) and (row.get('requiresRepublish', False)
                 or row.get('structuralState', 'current') != 'current')):
             raise ValueError('noncanonical Location placement cannot authorize Repair')
+        if 'appearanceOverride' in row and type(row['appearanceOverride']) is not bool:
+            raise ValueError('invalid Extra appearance flag')
+        if row.get('appearanceOverride'):
+            parts = row.get('extraAppearance')
+            if (not isinstance(parts, list) or not 1 <= len(parts) <= 512
+                    or any(not isinstance(p, dict) or any(
+                        not isinstance(p.get(k), str) or len(p[k]) > 1200
+                        for k in ('name', 'material', 'color', 'texture', 'materialVariant'))
+                        or not re.fullmatch(r'#[0-9A-Fa-f]{6}', p['color'])
+                        or type(p.get('surfaceAppearance')) is not bool for p in parts)):
+                raise ValueError('invalid Extra appearance evidence')
         if 'needsRig' in row and type(row['needsRig']) is not bool:
             raise ValueError('invalid scan flag: needsRig')
         # Schema 1 older Studio plugins omit the new material-only flag.

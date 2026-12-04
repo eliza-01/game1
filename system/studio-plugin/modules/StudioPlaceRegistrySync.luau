@@ -13,6 +13,7 @@ local Geometry=require(script.Parent.StudioLocationPlacedGeometry)
 local PlacementHistory=require(script.Parent.StudioLocationPlacementHistory)
 local collisionModuleOk, Collision = pcall(require, script.Parent.StudioLocationCollisionParts)
 local TransformSync=require(script.Parent.StudioPlaceRegistryTransform)
+local Extra=require(script.Parent.StudioPlacementAppearanceOverride)
 local Sync={}
 
 local function visuals(root: Instance): {MeshPart}
@@ -67,6 +68,7 @@ local function stageRig(ref: any, ctx: any): any
         History.VerifyChildren(previous,oldParts)
         if #oldParts==0 then error("no managed geometry children") end
         local anchor=Geometry.Align(stage,previous,root)
+        Extra.CopyToIncoming(root,stage)
         BoneEffects.CopyToIncoming(oldParts,rigChildren(stage))
         return RigSwap.Prepare(root,oldParts,rigChildren(stage),{preferredPrimary=anchor})
     end)

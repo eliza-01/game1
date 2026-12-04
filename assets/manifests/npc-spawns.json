@@ -76,6 +76,56 @@
         "markerPath": "Workspace.Game1Authoring.NpcSpawns.Guard_02_2057f9cd",
         "syncedAtUtc": "2026-11-22T02:18:40.014800Z"
       }
+    },
+    "spawn-aa726438ed494dd7b2b6c7a9acabcb72": {
+      "spawnId": "spawn-aa726438ed494dd7b2b6c7a9acabcb72",
+      "monsterSlug": "guard_02",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 729.329,
+        "y": 10.122,
+        "z": -446.855
+      },
+      "yawDegrees": 125.45,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 1.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-04T19:01:29.615257Z",
+      "updatedAtUtc": "2026-12-04T19:01:29.615257Z",
+      "placedAtUtc": "2026-12-04T19:01:00.522291Z",
+      "studioSync": {
+        "status": "synced",
+        "recordFingerprint": "49b9856522ca664e2804328db5d114c9069a1674dcfd152bd6eb517972b6bf7e",
+        "placeId": 0,
+        "markerPath": "Workspace.Game1Authoring.NpcSpawns.Guard_02_aa726438",
+        "syncedAtUtc": "2026-12-04T19:01:30.646975Z"
+      }
+    },
+    "spawn-f47b7c8534c5472495bd60db035ad995": {
+      "spawnId": "spawn-f47b7c8534c5472495bd60db035ad995",
+      "monsterSlug": "guard_02",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 793.182,
+        "y": 10.018,
+        "z": -313.922
+      },
+      "yawDegrees": 130.0,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 1.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-04T19:03:51.239135Z",
+      "updatedAtUtc": "2026-12-04T19:03:51.239135Z",
+      "placedAtUtc": "2026-12-04T19:03:45.760670Z",
+      "studioSync": {
+        "status": "synced",
+        "recordFingerprint": "2aa75af96d8077517c986e5b6d6062dfe8f00f7eed2fa6cd3e404713ee79c3c5",
+        "placeId": 0,
+        "markerPath": "Workspace.Game1Authoring.NpcSpawns.Guard_02_f47b7c85",
+        "syncedAtUtc": "2026-12-04T19:03:52.783464Z"
+      }
     }
   }
 }

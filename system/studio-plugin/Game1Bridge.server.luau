@@ -28,6 +28,7 @@ local RetiredCleanup = require(script.Parent.modules.StudioRetiredColMeshCleanup
 local AGENT_BASE_URL = "http://127.0.0.1:43821"
 local AGENT_TOKEN = "Game1LocalControlV1"
 local toolbar = plugin:CreateToolbar("game1")
+require(script.Parent.modules.StudioPlacementAppearanceOverride).Install(toolbar, Selection, RunService, ChangeHistoryService)
 local nativeTrialOk, nativeTrialError = pcall(function()
     require(script.Parent.modules.StudioNativeLayerValidation).Install(plugin, toolbar, AGENT_BASE_URL, AGENT_TOKEN)
 end)

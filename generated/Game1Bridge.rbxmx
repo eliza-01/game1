@@ -37,6 +37,7 @@ local RetiredCleanup = require(script.Parent.modules.StudioRetiredColMeshCleanup
 local AGENT_BASE_URL = "http://127.0.0.1:43821"
 local AGENT_TOKEN = "Game1LocalControlV1"
 local toolbar = plugin:CreateToolbar("game1")
+require(script.Parent.modules.StudioPlacementAppearanceOverride).Install(toolbar, Selection, RunService, ChangeHistoryService)
 local nativeTrialOk, nativeTrialError = pcall(function()
     require(script.Parent.modules.StudioNativeLayerValidation).Install(plugin, toolbar, AGENT_BASE_URL, AGENT_TOKEN)
 end)
@@ -709,7 +710,8 @@ return table.freeze(DecoAssetPreparation)
       <Item class="ModuleScript" referent="6">
         <Properties>
           <string name="Name">DecoManager</string>
-          <string name="Source"><![CDATA[local DecoAssetLoader = require(script.Parent.DecoAssetLoader)
+          <string name="Source"><![CDATA[local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
+local DecoAssetLoader = require(script.Parent.DecoAssetLoader)
 local DecoPlacement = require(script.Parent.DecoPlacement)
 local DecoTransform = require(script.Parent.DecoTransform)
 local DecoPlacedAssetSync = require(script.Parent.DecoPlacedAssetSync)
@@ -1075,14 +1077,15 @@ function DecoManager:previewMeshSync(slug: string, modelId: string, atlasId: str
     for _, root in ipairs(report.roots) do
         roots[root]={parent=root.Parent,pivot=root:GetPivot(),scale=root:GetScale(),
             instanceId=root:GetAttribute("Game1DecoInstanceId"),
-            slug=root:GetAttribute("Game1DecoAssetSlug"),meshCount=#History.Parts(root)}
+            slug=root:GetAttribute("Game1DecoAssetSlug"),meshCount=#History.Parts(root),
+            appearanceOverride=Extra.Enabled(root)}
         for _, part in ipairs(History.Parts(root)) do
             local surface=part:FindFirstChildOfClass("SurfaceAppearance")
             snap[part]={meshId=History.Id(part.MeshId),texture=part.TextureID,
                 colorMap=if surface then surface.ColorMap else nil,
                 parent=part.Parent,frame=part:GetPivot(),size=part.Size,
                 surface=surface,alphaMode=if surface then surface.AlphaMode else nil,
-                material=part.Material,color=part.Color,
+                material=part.Material,color=part.Color,materialVariant=part.MaterialVariant,
                 appearanceMode=part:GetAttribute("Game1DecoAppearanceMode"),
                 canCollide=part.CanCollide,canQuery=part.CanQuery,canTouch=part.CanTouch,
                 doubleSided=part.DoubleSided,collisionFidelity=part.CollisionFidelity}
@@ -1298,7 +1301,8 @@ function DecoManager:refreshRegistry(targetSlug: string?, applyIds: boolean?, ex
             if root.Parent~=snap.parent or root:GetPivot()~=snap.pivot or root:GetScale()~=snap.scale
                 or root:GetAttribute("Game1DecoInstanceId")~=snap.instanceId
                 or root:GetAttribute("Game1DecoAssetSlug")~=snap.slug
-                or #History.Parts(root)~=snap.meshCount then
+                or #History.Parts(root)~=snap.meshCount
+                or Extra.Enabled(root)~=snap.appearanceOverride then
                 error("placed root transform changed since Find; no Place geometry modified")
             end
         end
@@ -1498,6 +1502,7 @@ return DecoManager
 -- audit attributes; the replacement mechanism has no domain-specific rules.
 local StudioTextureAppearance = require(script.Parent.StudioTextureAppearance)
 local Visual = require(script.Parent.StudioLocationVisualAppearance)
+local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
 local RigSwap = require(script.Parent.StudioManagedRigSwap)
 local History = require(script.Parent.StudioPublishedMeshHistory)
 local BoneEffects = require(script.Parent.StudioPlacedRigBoneEffects)
@@ -1753,7 +1758,8 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
     for part, snap in pairs(preview.partStates or {}) do
         if part.Parent~=snap.parent or part:GetPivot()~=snap.frame or part.Size~=snap.size
             or History.Id(part.MeshId)~=snap.meshId or part.TextureID~=snap.texture or part.Material~=snap.material
-            or part.Color~=snap.color or part:GetAttribute("Game1DecoAppearanceMode")~=snap.appearanceMode
+            or part.Color~=snap.color or part.MaterialVariant~=snap.materialVariant
+            or part:GetAttribute("Game1DecoAppearanceMode")~=snap.appearanceMode
             or part.CanCollide~=snap.canCollide or part.CanQuery~=snap.canQuery
             or part.CanTouch~=snap.canTouch or part.DoubleSided~=snap.doubleSided
             or part.CollisionFidelity~=snap.collisionFidelity then
@@ -1874,6 +1880,7 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
                         History.VerifyChildren(previousPublished,previousChildren)
                         local anchor=Geometry.Align(stage,previousPublished,model)
                         Placement.PrepareSynced(stage,row.meshOptions,row.surfaceMaterial,nil)
+                        Extra.CopyToIncoming(model,stage)
                         BoneEffects.CopyToIncoming(previousChildren, rigChildren(stage))
                         transaction = RigSwap.Prepare(model, previousChildren, rigChildren(stage),
                             {preferredPrimary=anchor})
@@ -1885,6 +1892,11 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
                 end
             end
             changeRef = (geometry or metadataCurrent) and oldRef ~= modelId
+            local extraMode = Extra.Enabled(model)
+            if preview.rootStates and preview.rootStates[model]
+                and extraMode ~= preview.rootStates[model].appearanceOverride then
+                error("Extra mode changed since Find; rescan")
+            end
             local atlasChanges = {}
             local uri = "rbxassetid://" .. atlasId
             for _, part in ipairs(oldParts) do
@@ -1902,7 +1914,7 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
             if not geometry then
                 for _, part in ipairs(oldParts) do
                     local settings=Visual.Settings(part,row)
-                    if chosenParts[part] and not Carrier.IsCarrier(part) and not Physics.IsCollider(part.Name)
+                    if chosenParts[part] and not Extra.Enabled(model) and not Carrier.IsCarrier(part) and not Physics.IsCollider(part.Name)
                         and part:GetAttribute("Game1DecoPhysicsOnly")~=true
                         and settings.appearanceMode~="material"
                         and not StudioTextureAppearance.AlphaCurrent(part,settings.alphaEnabled==true) then
@@ -1984,7 +1996,7 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
                 if #historyJson > 30000 then error("Studio history exceeded safe attribute limit") end
             end
             table.insert(plans, {model = model, stage = stage, swap = transaction,
-                geometry = geometry, metadataCurrent = metadataCurrent,
+                geometry = geometry, metadataCurrent = metadataCurrent, extraMode = extraMode,
                 oldId = oldId, oldRef = oldRef,
                 changeRef = changeRef, atlasChanges = atlasChanges,alphaChanges=alphaChanges,
                 historyJson = historyJson, oldHistory = model:GetAttribute(HISTORY),
@@ -2008,7 +2020,8 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
     local ok, problem = pcall(function()
         for _, item in ipairs(plans) do
             local model = item.model
-            if model.Parent == nil or not belongsToSlug(model:GetAttribute(SLUG),slug,row.aliases) then
+            if model.Parent == nil or Extra.Enabled(model) ~= item.extraMode
+                or not belongsToSlug(model:GetAttribute(SLUG),slug,row.aliases) then
                 error("placed Location Asset changed during sync")
             end
             if item.swap then
@@ -8730,6 +8743,7 @@ local Placed = require(script.Parent.DecoPlacedAssetSync)
 local Collision = require(script.Parent.StudioLocationCollisionParts)
 local Legacy = require(script.Parent.StudioLocationInstanceLegacyGeometry)
 local CollisionPreview = require(script.Parent.StudioLocationInstanceCollisionPreview)
+local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
 
 local GUID_PATTERN = "^[0-9a-fA-F]+%-[0-9a-fA-F]+%-[0-9a-fA-F]+%-[0-9a-fA-F]+%-[0-9a-fA-F]+$"
 -- CFrame round-off from ScaleTo/PivotTo should not fail a valid replacement.
@@ -8934,6 +8948,7 @@ local function allowedParent(root: Model, world: Workspace): boolean
 end
 
 local function snapshot(root: Model): any
+    if Extra.Enabled(root) then error("Extra: Restore Standard before replacing the asset type") end
     return {root=root, parent=root.Parent, frame=root:GetPivot(), scale=root:GetScale(),
         primary=root.PrimaryPart,
         name=root.Name, identity=root:GetAttribute("Game1DecoInstanceId"),
@@ -8943,7 +8958,7 @@ end
 
 local function unchanged(state: any): boolean
     local root = state.root
-    if not root.Parent or root.Parent ~= state.parent or not sameFrame(root:GetPivot(), state.frame)
+    if Extra.Enabled(root) or not root.Parent or root.Parent ~= state.parent or not sameFrame(root:GetPivot(), state.frame)
         or root:GetScale() ~= state.scale or root.PrimaryPart ~= state.primary
         or root.Name ~= state.name
         or root:GetAttribute("Game1DecoInstanceId") ~= state.identity
@@ -10421,6 +10436,7 @@ return table.freeze(Carrier)
 -- Works on fresh publication clones and on explicitly selected placed meshes.
 local Texture = require(script.Parent.StudioTextureAppearance)
 local Physics = require(script.Parent.StudioMeshPhysicsCore)
+local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
 local Visual = {}
 
 local function visual(part: Instance): boolean
@@ -10470,7 +10486,7 @@ Visual.Settings = meshSettings
 
 function Visual.IsCurrent(mesh: MeshPart, row: any): boolean
     row=meshSettings(mesh,row)
-    if not visual(mesh) then return true end
+    if not visual(mesh) or Extra.Enabled(mesh) then return true end
     local mode=tostring(row.appearanceMode or "atlas")
     local surface=mesh:FindFirstChildOfClass("SurfaceAppearance")
     if mode=="material" then
@@ -13491,6 +13507,7 @@ local CarrierRig = require(script.Parent.StudioLocationRigCarrier)
 local PainterIntegrity = require(script.Parent.StudioLocationPainterIntegrity)
 local collisionModuleOk, Collision = pcall(require, script.Parent.StudioLocationCollisionParts)
 local TransformSync = require(script.Parent.StudioPlaceRegistryTransform)
+local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
 local Inventory = {}
 
 local function id(uri: any): string
@@ -13692,7 +13709,7 @@ local function state(part: MeshPart): any
         collider=Physics.IsCollider(part.Name) or part:GetAttribute("Game1DecoPhysicsOnly")==true,
         colorMap=if surface then id(surface.ColorMap) else "",
         alphaMode=if surface then surface.AlphaMode else nil,
-        material=part.Material,color=part.Color,
+        material=part.Material,color=part.Color,materialVariant=part.MaterialVariant,
         appearanceMode=part:GetAttribute("Game1DecoAppearanceMode"),
         visualMaterial=part:GetAttribute("Game1DecoVisualMaterial"),
         visualColor=part:GetAttribute("Game1DecoVisualColor")}
@@ -13889,6 +13906,7 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
         end
         for _,visualPart in ipairs(visualParts) do consumed[visualPart]=true end
         local placement: Instance = root or unverified or part
+        local appearanceOverride = root ~= nil and Extra.Enabled(root)
         local original = state(part)
         local oldId,oldAmbiguous="",true
         if eligible then oldId,oldAmbiguous=Published.ResolveOldVersion(entry,root,id(part.MeshId)) end
@@ -13900,7 +13918,7 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
         -- explicit static/root ownership check; no generic subset matching.
         local needsRig=eligible and root~=nil and not Published.CurrentShape(entry,root)
         local needsTexture=false
-        if eligible then
+        if eligible and not appearanceOverride then
             for _, visualPart in ipairs(visualParts) do
                 if not Visual.IsCurrent(visualPart, {
                     appearanceMode=entry.appearanceMode, visualMaterial=entry.visualMaterial,
@@ -13913,7 +13931,7 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
             end
         end
         local needsAlpha=false
-        if eligible then
+        if eligible and not appearanceOverride then
             for _, visualPart in ipairs(visualParts) do
                 local settings = Visual.Settings(visualPart, {
                     appearanceMode=entry.appearanceMode,visualMaterial=entry.visualMaterial,
@@ -14090,6 +14108,8 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
                 or (root and root:GetAttribute("Game1DecoAssetSlug")~=entry.slug),
 
             duplicateId=false,ambiguous=not eligible or provenForeignClaim or unverified~=nil,
+            appearanceOverride=appearanceOverride,
+            extraAppearance=if appearanceOverride then Extra.Describe(visualParts) else nil,
             -- Repair remains metadata-only. A verified old publication is
             -- migrated by Sync through the shared whole-child-rig swap.
             canRepair=eligible and structuralState == "current" and root~=nil
@@ -14211,6 +14231,7 @@ function Inventory.Validate(ref: any): boolean
     end
     if not ref or ref.part.Parent==nil or ref.placement.Parent==nil then return false end
     if ref.root then
+        if Extra.Enabled(ref.root)~=(ref.row.appearanceOverride==true) then return false end
         if ref.root.Parent~=ref.rootParent or ref.root.PrimaryPart~=ref.rootPrimary
             or ref.root:GetPivot()~=ref.rootPivot then return false end
         if Collision.Current(ref.root,ref.entry.collisionBlueprint,ref.entry.collisionRevision,
@@ -14231,6 +14252,7 @@ function Inventory.Validate(ref: any): boolean
             or id(part.MeshId)~=old.meshId or id(part.TextureID)~=old.textureId
             or (Physics.IsCollider(part.Name) or part:GetAttribute("Game1DecoPhysicsOnly")==true)~=old.collider
             or part.Material~=old.material or part.Color~=old.color
+            or part.MaterialVariant~=old.materialVariant
             or part:GetAttribute("Game1DecoAppearanceMode")~=old.appearanceMode
             or part:GetAttribute("Game1DecoVisualMaterial")~=old.visualMaterial
             or part:GetAttribute("Game1DecoVisualColor")~=old.visualColor
@@ -14429,6 +14451,7 @@ local Geometry=require(script.Parent.StudioLocationPlacedGeometry)
 local PlacementHistory=require(script.Parent.StudioLocationPlacementHistory)
 local collisionModuleOk, Collision = pcall(require, script.Parent.StudioLocationCollisionParts)
 local TransformSync=require(script.Parent.StudioPlaceRegistryTransform)
+local Extra=require(script.Parent.StudioPlacementAppearanceOverride)
 local Sync={}
 
 local function visuals(root: Instance): {MeshPart}
@@ -14483,6 +14506,7 @@ local function stageRig(ref: any, ctx: any): any
         History.VerifyChildren(previous,oldParts)
         if #oldParts==0 then error("no managed geometry children") end
         local anchor=Geometry.Align(stage,previous,root)
+        Extra.CopyToIncoming(root,stage)
         BoneEffects.CopyToIncoming(oldParts,rigChildren(stage))
         return RigSwap.Prepare(root,oldParts,rigChildren(stage),{preferredPrimary=anchor})
     end)
@@ -15150,6 +15174,163 @@ return table.freeze(BoneEffects)
       </Item>
       <Item class="ModuleScript" referent="78">
         <Properties>
+          <string name="Name">StudioPlacementAppearanceOverride</string>
+          <string name="Source"><![CDATA[-- Explicit per-placement appearance ownership; never inferred from folder names.
+local Physics = require(script.Parent.StudioMeshPhysicsCore)
+local Carrier = require(script.Parent.StudioLocationRigCarrier)
+local Extra = {}
+local ATTRIBUTE = "Game1AppearanceOverride"
+
+function Extra.Owner(instance)
+    local cursor = instance
+    while cursor and cursor ~= workspace do
+        if cursor:IsA("Model") then
+            if cursor:GetAttribute("Game1RealEstateSlug") ~= nil
+                or cursor:GetAttribute("LandscapeAuthoringTool") == "Game1LandscapePainter"
+                or cursor:GetAttribute("AuthoringTool") == "Game1LandscapePainter"
+                or cursor:FindFirstChildOfClass("PackageLink") then return nil end
+            local slug = cursor:GetAttribute("Game1DecoAssetSlug")
+            local id = cursor:GetAttribute("Game1DecoInstanceId")
+            if slug ~= nil or id ~= nil then
+                if type(slug) == "string" and slug ~= "" and type(id) == "string" and id ~= "" then
+                    return cursor
+                end
+                return nil
+            end
+        end
+        cursor = cursor.Parent
+    end
+    return nil
+end
+
+function Extra.Enabled(instance)
+    local owner = Extra.Owner(instance)
+    return owner ~= nil and owner:GetAttribute(ATTRIBUTE) == true
+end
+
+local function visuals(root)
+    local parts = {}
+    for _, part in ipairs(root:GetDescendants()) do
+        if part:IsA("MeshPart") and not Carrier.IsCarrier(part) and not Physics.IsCollider(part.Name)
+            and part:GetAttribute("Game1DecoPhysicsOnly") ~= true then
+            table.insert(parts, part)
+        end
+    end
+    return parts
+end
+
+function Extra.Describe(parts)
+    local rows = {}
+    for _, part in ipairs(parts) do
+        table.insert(rows, {name=part.Name, material=part.Material.Name,
+            color="#"..part.Color:ToHex():upper(), texture=part.TextureID,
+            materialVariant=part.MaterialVariant,
+            surfaceAppearance=part:FindFirstChildOfClass("SurfaceAppearance") ~= nil})
+    end
+    table.sort(rows, function(a,b)
+        return (a.name..a.material..a.color..a.texture..a.materialVariant..tostring(a.surfaceAppearance))
+            < (b.name..b.material..b.color..b.texture..b.materialVariant..tostring(b.surfaceAppearance))
+    end)
+    return rows
+end
+
+-- Only detached incoming geometry is edited. Match unique visual names, not
+-- array order or changing Mesh IDs. Ambiguous changes require explicit review.
+function Extra.CopyToIncoming(old, incoming)
+    if not Extra.Enabled(old) then return end
+    local function byName(model)
+        local result = {}
+        for _, part in ipairs(visuals(model)) do
+            if result[part.Name] then error("Extra: duplicate visual name "..part.Name) end
+            result[part.Name] = part
+        end
+        return result
+    end
+    local before, after = byName(old), byName(incoming)
+    for name in pairs(before) do
+        if not after[name] then error("Extra: incoming visual missing "..name) end
+    end
+    for name in pairs(after) do
+        if not before[name] then error("Extra: new visual requires appearance review "..name) end
+    end
+    for name, part in pairs(after) do
+        local source = before[name]
+        part.Material = source.Material
+        part.MaterialVariant = source.MaterialVariant
+        part.Color = source.Color
+        part.TextureContent = source.TextureContent
+        for _, child in ipairs(part:GetChildren()) do
+            if child:IsA("SurfaceAppearance") then child:Destroy() end
+        end
+        for _, child in ipairs(source:GetChildren()) do
+            if child:IsA("SurfaceAppearance") then
+                local clone = child:Clone()
+                if not clone then error("Extra: SurfaceAppearance cannot be cloned "..name) end
+                clone.Parent = part
+            end
+        end
+        for _, attr in ipairs({"Game1DecoAppearanceMode", "Game1DecoVisualMaterial", "Game1DecoVisualColor"}) do
+            part:SetAttribute(attr, source:GetAttribute(attr))
+        end
+    end
+end
+
+function Extra.Install(toolbar, selection, runService, history)
+    local function bind(id, tooltip, enabled)
+        local button = toolbar:CreateButton(id, tooltip, "", id)
+        button.Click:Connect(function()
+            if runService:IsRunning() then warn("[game1] Extra: Studio Edit required") return end
+            local targets = {}
+            local authoring = workspace:FindFirstChild("Game1Authoring")
+            local camera = workspace.CurrentCamera
+            local function eligible(item)
+                return item:IsDescendantOf(workspace)
+                    and not (authoring and (item == authoring or item:IsDescendantOf(authoring)))
+                    and not (camera and (item == camera or item:IsDescendantOf(camera)))
+            end
+            for _, item in ipairs(selection:Get()) do
+                if eligible(item) then
+                    local owner = Extra.Owner(item)
+                    if owner then targets[owner] = true
+                    else
+                        for _, child in ipairs(item:GetDescendants()) do
+                            if eligible(child) and child:IsA("Model") and Extra.Owner(child) == child then targets[child] = true end
+                        end
+                    end
+                end
+            end
+            local changed = {}
+            for model in pairs(targets) do
+                if type(model:GetAttribute("Game1DecoInstanceId")) == "string"
+                    and model:GetAttribute("Game1DecoInstanceId") ~= ""
+                    and (model:GetAttribute(ATTRIBUTE) == true) ~= enabled then
+                    table.insert(changed, model)
+                end
+            end
+            if #changed == 0 then warn("[game1] Extra: select registered Location placement(s)") return end
+            local recording = history:TryBeginRecording(id, id)
+            if not recording then warn("[game1] Extra: Undo recording unavailable") return end
+            for _, model in ipairs(changed) do
+                model:SetAttribute(ATTRIBUTE, enabled and true or nil)
+                if not enabled then
+                    -- MaterialVariant has no catalog field; Standard uses native material.
+                    for _, part in ipairs(visuals(model)) do part.MaterialVariant = "" end
+                end
+            end
+            history:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
+            print("[game1] "..id..": "..#changed.." placements; Scan Place again"..(enabled and "" or "; Sync restores catalog appearance"))
+        end)
+    end
+    bind("Set Extra", "Preserve authored placement appearance", true)
+    bind("Restore Standard", "Return appearance ownership to catalog; Scan and Sync", false)
+end
+
+return table.freeze(Extra)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="79">
+        <Properties>
           <string name="Name">StudioPlotsCatalog</string>
           <string name="Source"><![CDATA[-- Read-only discovery contract for authored Workspace.Plots/01..50.
 -- Neither folder creation nor volume/number reparenting belongs to the preview.
@@ -15208,7 +15389,7 @@ return table.freeze(Catalog)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="79">
+      <Item class="ModuleScript" referent="80">
         <Properties>
           <string name="Name">StudioPlotsPartPolicy</string>
           <string name="Source"><![CDATA[-- Reversible, Studio-only properties for Plots visibility and playtest preview.
@@ -15293,7 +15474,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="80">
+      <Item class="ModuleScript" referent="81">
         <Properties>
           <string name="Name">StudioPlotsSelectionFilter</string>
           <string name="Source"><![CDATA[-- Studio viewport hit-test filter for hidden Plots authoring geometry.
@@ -15383,7 +15564,7 @@ return table.freeze(Filter)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="81">
+      <Item class="ModuleScript" referent="82">
         <Properties>
           <string name="Name">StudioPlotsVisibility</string>
           <string name="Source"><![CDATA[-- Studio-only Plots preview: hidden -> volumes -> volumes + numbers -> hidden.
@@ -15677,7 +15858,7 @@ return table.freeze(PlotsVisibility)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="82">
+      <Item class="ModuleScript" referent="83">
         <Properties>
           <string name="Name">StudioPublishedMeshHistory</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -15688,6 +15869,7 @@ local Ownership = require(script.Parent.StudioLocationPlacementOwner)
 local ExternalOwners = require(script.Parent.StudioPlaceRegistryExternalOwners)
 local Visual = require(script.Parent.StudioLocationVisualAppearance)
 local BoneEffects = require(script.Parent.StudioPlacedRigBoneEffects)
+local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
 local Inventory = {}
 
 function Inventory.Id(value: any): string
@@ -16073,7 +16255,7 @@ function Inventory.Scan(workspace: Workspace, slug: string, row: any,
                 local alphaEnabled=settings.alphaEnabled==true and settings.appearanceMode~="material"
                 local appearanceAlphaCurrent = if alphaEnabled then
                     surface~=nil and surface.AlphaMode==Enum.AlphaMode.Transparency else surface==nil
-                local alphaCurrent=not textureApplicable or settings.appearanceMode=="material" or appearanceAlphaCurrent
+                local alphaCurrent=not textureApplicable or Extra.Enabled(part) or settings.appearanceMode=="material" or appearanceAlphaCurrent
                 local meshCurrent=currentIds[meshId]==true
                 local physics=if textureApplicable then
                     MeshPhysics.LocationPhysicsStatus(part,row.meshOptions) else nil
@@ -16175,7 +16357,7 @@ return table.freeze(Inventory)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="83">
+      <Item class="ModuleScript" referent="84">
         <Properties>
           <string name="Name">StudioRealEstateAppearance</string>
           <string name="Source"><![CDATA[-- Per-MeshPart visual authoring. No atlas and no SurfaceAppearance by default.
@@ -16198,7 +16380,7 @@ return table.freeze(Appearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="84">
+      <Item class="ModuleScript" referent="85">
         <Properties>
           <string name="Name">StudioRealEstateCollisionPolicy</string>
           <string name="Source"><![CDATA[-- M342: Real Estate visual-mesh authoring. Collision Blueprint Parts are separate.
@@ -16232,7 +16414,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="85">
+      <Item class="ModuleScript" referent="86">
         <Properties>
           <string name="Name">StudioRealEstateHouseFrame</string>
           <string name="Source"><![CDATA[-- Authored house pivot is always the original Model pivot, never a visual
@@ -16257,7 +16439,7 @@ return table.freeze(HouseFrame)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="86">
+      <Item class="ModuleScript" referent="87">
         <Properties>
           <string name="Name">StudioRealEstateModel</string>
           <string name="Source"><![CDATA[-- Studio assembly for any number of independent Real Estate MeshPart rigs.
@@ -16657,7 +16839,7 @@ return table.freeze(StudioRealEstateModel)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="87">
+      <Item class="ModuleScript" referent="88">
         <Properties>
           <string name="Name">StudioRealEstatePartPlacement</string>
           <string name="Source"><![CDATA[-- Restore source-FBX mesh centres after independent Model Asset import.
@@ -16856,7 +17038,7 @@ return table.freeze(Placement)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="88">
+      <Item class="ModuleScript" referent="89">
         <Properties>
           <string name="Name">StudioRealEstatePartSync</string>
           <string name="Source"><![CDATA[-- Atomic, single-rig refresh of a managed Real Estate template.
@@ -17113,7 +17295,7 @@ return table.freeze(PartSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="89">
+      <Item class="ModuleScript" referent="90">
         <Properties>
           <string name="Name">StudioRealEstatePlacedPhysicsGuard</string>
           <string name="Source"><![CDATA[-- M342: remove retired COL geometry from pasted/placed managed Real Estates.
@@ -17175,7 +17357,7 @@ return table.freeze(Guard)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="90">
+      <Item class="ModuleScript" referent="91">
         <Properties>
           <string name="Name">StudioRealEstatePlacedTargets</string>
           <string name="Source"><![CDATA[-- One authoritative definition of a placed Real Estate instance.
@@ -17220,7 +17402,7 @@ return table.freeze(Targets)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="91">
+      <Item class="ModuleScript" referent="92">
         <Properties>
           <string name="Name">StudioRealEstatePlacedVisualSync</string>
           <string name="Source"><![CDATA[-- Full Real Estate sync for a NEW publication of the same stable house type.
@@ -17366,7 +17548,7 @@ return table.freeze(VisualSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="92">
+      <Item class="ModuleScript" referent="93">
         <Properties>
           <string name="Name">StudioRealEstateRigValidation</string>
           <string name="Source"><![CDATA[-- Validate an already-published Real Estate Model Asset as actually loaded by Roblox.
@@ -17525,7 +17707,7 @@ return table.freeze(Validation)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="93">
+      <Item class="ModuleScript" referent="94">
         <Properties>
           <string name="Name">StudioRescueRoutes</string>
           <string name="Source"><![CDATA[-- Edit-mode authoring. Selection belongs to this dock, never to Explorer.
@@ -17818,7 +18000,7 @@ return Routes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="94">
+      <Item class="ModuleScript" referent="95">
         <Properties>
           <string name="Name">StudioRetiredColMeshCleanup</string>
           <string name="Source"><![CDATA[-- M342: remove retired dedicated COL meshes from managed templates and placements.
@@ -17955,7 +18137,7 @@ return table.freeze(Cleanup)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="95">
+      <Item class="ModuleScript" referent="96">
         <Properties>
           <string name="Name">StudioSkinnedMeshConnection</string>
           <string name="Source"><![CDATA[--!strict
@@ -18025,7 +18207,7 @@ return table.freeze(Connection)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="96">
+      <Item class="ModuleScript" referent="97">
         <Properties>
           <string name="Name">StudioSocketVolumeAuthoring</string>
           <string name="Source"><![CDATA[-- Native Edit Mode Parts only; persistence through the authenticated agent.
@@ -18443,7 +18625,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="97">
+      <Item class="ModuleScript" referent="98">
         <Properties>
           <string name="Name">StudioSoundTimelinePlayback</string>
           <string name="Source"><![CDATA[-- Edit-only transport for the existing timeline pose sampler. Never writes to Place.
@@ -18551,7 +18733,7 @@ return table.freeze(Playback)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="98">
+      <Item class="ModuleScript" referent="99">
         <Properties>
           <string name="Name">StudioSpawnDeletion</string>
           <string name="Source"><![CDATA[-- Stage only owned markers of the exact zone. No asset / gameplay objects are touched.
@@ -18599,7 +18781,7 @@ return Deletion
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="99">
+      <Item class="ModuleScript" referent="100">
         <Properties>
           <string name="Name">StudioSpawnSelection</string>
           <string name="Source"><![CDATA[-- Read-only lookup for Database Show. Never creates, restores or edits markers.
@@ -18646,7 +18828,7 @@ return SpawnSelection
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="100">
+      <Item class="ModuleScript" referent="101">
         <Properties>
           <string name="Name">StudioTextureAppearance</string>
           <string name="Source"><![CDATA[-- Shared Studio-side material binding for all authored MeshParts.
@@ -18909,7 +19091,7 @@ return table.freeze(StudioTextureAppearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="101">
+      <Item class="ModuleScript" referent="102">
         <Properties>
           <string name="Name">StudioTimelineEditorCommands</string>
           <string name="Source"><![CDATA[-- Timeline authoring session: validates requests, binds UI events and reports results.
@@ -19277,7 +19459,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="102">
+      <Item class="ModuleScript" referent="103">
         <Properties>
           <string name="Name">StudioTimelinePoseSampler</string>
           <string name="Source"><![CDATA[-- Offline pose extraction and interpolation for a preview rig. No UI or HTTP dependencies.
@@ -19456,7 +19638,7 @@ return table.freeze(StudioTimelinePoseSampler)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="103">
+      <Item class="ModuleScript" referent="104">
         <Properties>
           <string name="Name">StudioTimelinePreview</string>
           <string name="Source"><![CDATA[-- Owns the isolated ViewportFrame rig, camera interaction and animation-asset retrieval.
@@ -19760,7 +19942,7 @@ return table.freeze(StudioTimelinePreview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="104">
+      <Item class="ModuleScript" referent="105">
         <Properties>
           <string name="Name">StudioTimelineTransport</string>
           <string name="Source"><![CDATA[-- HTTP boundary for the Timeline editor. No UI, animation or Studio model access.
@@ -19818,7 +20000,7 @@ return table.freeze(StudioTimelineTransport)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="105">
+      <Item class="ModuleScript" referent="106">
         <Properties>
           <string name="Name">StudioTimelineWidget</string>
           <string name="Source"><![CDATA[-- Timeline editor view. Builds the dock widget and exposes only its controls.
@@ -20019,7 +20201,7 @@ return table.freeze(StudioTimelineWidget)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="106">
+      <Item class="ModuleScript" referent="107">
         <Properties>
           <string name="Name">StudioWaterTuner</string>
           <string name="Source"><![CDATA[-- M742 · Water Tuner. Authoring owns persisted profiles; preview owns only
@@ -20566,7 +20748,7 @@ return Tuner
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="107">
+      <Item class="ModuleScript" referent="108">
         <Properties>
           <string name="Name">WaterProfile</string>
           <string name="Source"><![CDATA[-- M740: shared authoring/runtime contract. No temporary image references are saved.
@@ -20797,7 +20979,7 @@ return Profile
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="108">
+      <Item class="ModuleScript" referent="109">
         <Properties>
           <string name="Name">WaterSurfaceRenderer</string>
           <string name="Source"><![CDATA[-- Shared Edit/Play renderer. One pool of ripple states per water group; each
@@ -21006,7 +21188,7 @@ return Renderer
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="109">
+      <Item class="ModuleScript" referent="110">
         <Properties>
           <string name="Name">WaterTextures</string>
           <string name="Source"><![CDATA[-- Procedural assets, shared by matching profiles and released with the last consumer.

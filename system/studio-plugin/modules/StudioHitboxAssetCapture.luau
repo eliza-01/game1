@@ -72,7 +72,7 @@ function Capture.Run(data)
             assert(module(serverDomain, "NpcAnimationRigBinding").Align(visual, data.slug, profile, weaponSet),
                 "NPC animation root alignment failed")
         else
-            module(serverDomain, "MonsterRigBuilder").EnsureRuntimeAnimationRoot(visual)
+            module(serverDomain, "MonsterRigBuilder").Prepare(visual, definition)
         end
         local hitboxes = require(script.Parent.StudioHitboxAuthoring)
         local row = hitboxes.CaptureAsset(entity, visual)

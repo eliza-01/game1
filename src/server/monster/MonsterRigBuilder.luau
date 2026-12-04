@@ -1,17 +1,10 @@
--- Monster-specific animation root compatibility. Shell and visual attachment are shared by MNPC.
+-- Preserve the published skeleton. Only the pinned old Gremlin publication
+-- retains its previously validated native animation root adapter.
 local MonsterRigBuilder = {}
 
-local function ensureRuntimeAnimationRoot(visual: Model): number
-    -- Studio's Animation Editor exports skinned FBX clips with a synthetic
-    -- RootBone pose above the authored skeleton root. Runtime Animator ignores
-    -- animation on a Bone that is itself the root of a MeshPart hierarchy.
-    -- Materialize that neutral RootBone in the runtime clone so the authored
-    -- root bone (for example `spine`) becomes an ordinary animated child.
-    --
-    -- The helper is identity-only and is added before tracks are loaded. Existing
-    -- authored Bone world/rest transforms are therefore unchanged. The navigation
-    -- wrapper remains responsible only for world locomotion/yaw; animation owns
-    -- the complete authored bone pose, including root-bone translation/rotation.
+local function bridgePinnedGremlin(visual: Model): number
+    -- M684/M685 validated the old Gremlin with this hierarchy. Do not apply
+    -- it to other published rigs: an added ancestor changes native clip binding.
     local bridged = 0
     for _, descendant in ipairs(visual:GetDescendants()) do
         if descendant:IsA("MeshPart") then
@@ -48,9 +41,20 @@ local function ensureRuntimeAnimationRoot(visual: Model): number
         end
     end
 
-    visual:SetAttribute("Game1RuntimeAnimationRootBridgeCount", bridged)
     return bridged
 end
 
-MonsterRigBuilder.EnsureRuntimeAnimationRoot = ensureRuntimeAnimationRoot
+-- Explicit publication-scoped compatibility, never guessed from bone names.
+-- Keep the ID in sync with the FULL fingerprint policy in mnpc_lod_resource.py.
+local GREMLIN_BRIDGE_MODEL_ID = "87741870449847"
+
+function MonsterRigBuilder.Prepare(visual: Model, definition: any): number
+    assert(type(definition) == "table", "Monster rig requires a published definition")
+    local bridged = 0
+    if definition.slug == "gremlin" and tostring(definition.modelAssetId) == GREMLIN_BRIDGE_MODEL_ID then
+        bridged = bridgePinnedGremlin(visual)
+    end
+    visual:SetAttribute("Game1RuntimeAnimationRootBridgeCount", bridged)
+    return bridged
+end
 return table.freeze(MonsterRigBuilder)

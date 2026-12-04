@@ -6496,7 +6496,7 @@ function Capture.Run(data)
             assert(module(serverDomain, "NpcAnimationRigBinding").Align(visual, data.slug, profile, weaponSet),
                 "NPC animation root alignment failed")
         else
-            module(serverDomain, "MonsterRigBuilder").EnsureRuntimeAnimationRoot(visual)
+            module(serverDomain, "MonsterRigBuilder").Prepare(visual, definition)
         end
         local hitboxes = require(script.Parent.StudioHitboxAuthoring)
         local row = hitboxes.CaptureAsset(entity, visual)
@@ -11411,7 +11411,7 @@ function Capture.Run(data)
             assert(module(serverDomain, "NpcAnimationRigBinding").Align(visual, data.slug, profile, weaponSet), "MNPC clip root alignment failed")
             rows = module(serverDomain, "NpcAnimationTracks").PublishedRows(profile, "idle", weaponSet)
         else
-            module(serverDomain, "MonsterRigBuilder").EnsureRuntimeAnimationRoot(visual)
+            module(serverDomain, "MonsterRigBuilder").Prepare(visual, definition)
         end
         local idle = nil
         for _, row in rows do
@@ -12914,7 +12914,7 @@ local function sourceVisual(profile)
         local visual = child(rig, "ImportedRig")
         local server = child(game:GetService("ServerScriptService"), "Game1Server")
         if domainName == "monster" then
-            require(child(child(server, "monster"), "MonsterRigBuilder")).EnsureRuntimeAnimationRoot(visual)
+            require(child(child(server, "monster"), "MonsterRigBuilder")).Prepare(visual, definition)
         else
             local npc = child(server, "npc")
             local equipment = require(child(npc, "NpcEquipmentService")).Resolve(profile.identity)

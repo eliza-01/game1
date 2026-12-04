@@ -31,7 +31,7 @@ class MonsterModuleBoundaryTests(unittest.TestCase):
             'MnpcLifecycle.Create(',
             'MonsterInitialAttributes.Apply(model, definition, record, instanceId)',
             'MnpcLifecycle.AttachRig(model, navigationRoot, template, surface, yaw, "Monster", prepared)',
-            'MonsterRigBuilder.EnsureRuntimeAnimationRoot(visual)',
+            'if not prepareVisual(model, visual, rigLease, resolved) then',
             'MnpcLifecycle.Publish(model, navigationRoot, ensureMonstersFolder())',
             'EntityHitboxService.Attach(model, visual)',
             'MonsterAnimationTrackFactory.Load(',

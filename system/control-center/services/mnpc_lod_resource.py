@@ -110,6 +110,11 @@ class MnpcLodResource:
             identity['meshAppearance'] = row['meshAppearance']
             identity['textures'] = sorted([{'slot':t['slot'], 'imageId':t['asset_id'], 'sha256':t['sha256']}
                                            for t in active_textures(row)], key=lambda t:t['slot'])
+        # M746 changes the FULL animation hierarchy of new monsters, not the
+        # pinned old Gremlin or NPCs. Existing captures for changed rigs must
+        # become stale even when the published mesh and texture IDs are unchanged.
+        if kind == 'monster' and not (row.get('slug') == 'gremlin' and identity['modelId'] == '87741870449847'):
+            identity['animationRig'] = 'authored-v1'
         # NPC weapons are part of the authored LOD variant, not separate LOD meshes.
         if kind == 'npc':
             loadout = (loadouts if loadouts is not None else self.equipment.snapshot()['loadouts']).get(row['slug'], {})

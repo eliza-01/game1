@@ -60,14 +60,17 @@ def check_death_runtime(root: Path, report_error: Callable[[str], None], *,
             report_error(f"monster death terminal-pose lifecycle missing {required}")
 
     for required in [
-        "ensureRuntimeAnimationRoot",
+        "bridgePinnedGremlin",
+        'definition.slug == "gremlin"',
+        'tostring(definition.modelAssetId) == GREMLIN_BRIDGE_MODEL_ID',
+        "MonsterRigBuilder.Prepare(visual, resolved.definition)",
         'animationRoot.Name = "RootBone"',
         "animationRoot.CFrame = CFrame.identity",
         "bone.Parent = animationRoot",
         "RuntimeAnimationRootBridgeCount",
     ]:
         if required not in monster_sources.runtime_text:
-            report_error(f"monster root-bone animation bridge missing {required}")
+            report_error(f"monster publication-scoped animation rig policy missing {required}")
 
     character_animation_text = (root / "src/client/character/animation/CharacterAnimationController.luau").read_text(encoding="utf-8")
     for required in [

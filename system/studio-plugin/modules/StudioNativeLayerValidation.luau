@@ -98,7 +98,7 @@ local function sourceVisual(profile)
         local visual = child(rig, "ImportedRig")
         local server = child(game:GetService("ServerScriptService"), "Game1Server")
         if domainName == "monster" then
-            require(child(child(server, "monster"), "MonsterRigBuilder")).EnsureRuntimeAnimationRoot(visual)
+            require(child(child(server, "monster"), "MonsterRigBuilder")).Prepare(visual, definition)
         else
             local npc = child(server, "npc")
             local equipment = require(child(npc, "NpcEquipmentService")).Resolve(profile.identity)

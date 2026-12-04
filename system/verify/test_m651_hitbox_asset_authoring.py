@@ -99,6 +99,6 @@ class HitboxAssetAuthoring(unittest.TestCase):
         self.assertIn('Codec.AuthoringRow',capture)
         self.assertNotIn('CaptureAsset',combat)
         plugin=(ROOT/'system/studio-plugin/modules/StudioHitboxAssetCapture.luau').read_text('utf-8')
-        for call in ('lifecycle.Create(', 'lifecycle.PrepareShell(', 'lifecycle.AttachRig(', 'equipment.Equip(', '.EnsureRuntimeAnimationRoot(', '.Align(', 'hitboxes.CaptureAsset(', 'entity:Destroy()'):
+        for call in ('lifecycle.Create(', 'lifecycle.PrepareShell(', 'lifecycle.AttachRig(', 'equipment.Equip(', '.Prepare(visual, definition)', '.Align(', 'hitboxes.CaptureAsset(', 'entity:Destroy()'):
             self.assertIn(call,plugin)
         self.assertNotIn('lifecycle.Publish',plugin)

@@ -142,7 +142,7 @@ local function prepareVisual(model, visual, lease, resolved)
         if set ~= resolved.equipment.weaponSet then return false end
         return NpcRigBinding.Align(visual, resolved.definition.slug, resolved.profile, set)
     end
-    model:SetAttribute("RuntimeAnimationRootBridgeCount", MonsterRigBuilder.EnsureRuntimeAnimationRoot(visual))
+    model:SetAttribute("RuntimeAnimationRootBridgeCount", MonsterRigBuilder.Prepare(visual, resolved.definition))
     return true
 end
 

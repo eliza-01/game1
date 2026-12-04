@@ -159,7 +159,7 @@ function Capture.Run(data)
             assert(module(serverDomain, "NpcAnimationRigBinding").Align(visual, data.slug, profile, weaponSet), "MNPC clip root alignment failed")
             rows = module(serverDomain, "NpcAnimationTracks").PublishedRows(profile, "idle", weaponSet)
         else
-            module(serverDomain, "MonsterRigBuilder").EnsureRuntimeAnimationRoot(visual)
+            module(serverDomain, "MonsterRigBuilder").Prepare(visual, definition)
         end
         local idle = nil
         for _, row in rows do

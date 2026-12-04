@@ -4,6 +4,7 @@ local StudioTimelineWidget = require(script.Parent.StudioTimelineWidget)
 local StudioTimelinePreview = require(script.Parent.StudioTimelinePreview)
 local StudioTimelinePoseSampler = require(script.Parent.StudioTimelinePoseSampler)
 local StudioTimelineTransport = require(script.Parent.StudioTimelineTransport)
+local SoundPlayback = require(script.Parent.StudioSoundTimelinePlayback)
 
 return function(services)
     local UserInputService = services.UserInputService
@@ -56,7 +57,9 @@ return function(services)
         poseTracks = {},
         preview = nil,
     }
+    local soundPlayback
     local destroyTimelinePreview = function()
+        if soundPlayback then soundPlayback.Stop() end
         timelineEditor.poseTracks = {}
         timelineEditor.preview = nil
         previewService.DestroyPreview()
@@ -75,11 +78,24 @@ return function(services)
 
     local function timelineRefreshMarkers()
         local rows = {}
+        for _, child in ipairs(timelineBar:GetChildren()) do
+            if child.Name == "SoundMarker" then child:Destroy() end
+        end
         for _, definition in ipairs(timelineEditor.eventCatalog) do
             local eventName = tostring(definition.name or "")
             local event = timelineEditor.events[eventName]
             if type(event) == "table" then
-                table.insert(rows, ("%s %.1f%%"):format(eventName, (tonumber(event.normalizedTime) or 0) * 100))
+                table.insert(rows, ("%s %.1f%%"):format(definition.label or eventName, (tonumber(event.normalizedTime) or 0) * 100))
+                if timelineEditor.mode == "sound" then
+                    local tick = Instance.new("Frame")
+                    tick.Name = "SoundMarker"
+                    tick.BackgroundColor3 = Color3.fromRGB(230, 177, 80)
+                    tick.BorderSizePixel = 0
+                    tick.AnchorPoint = Vector2.new(0.5, 0.5)
+                    tick.Position = UDim2.new(event.normalizedTime, 0, 0.5, 0)
+                    tick.Size = UDim2.fromOffset(3, 24)
+                    tick.Parent = timelineBar
+                end
             end
         end
         timelineMarkers.Text = if #rows > 0 then table.concat(rows, "  ·  ") else "No event points"
@@ -105,11 +121,18 @@ return function(services)
         end
     end
 
+    soundPlayback = SoundPlayback.new(view, timelineEditor, timelineSetNormalized)
+
     local function timelineSelectEvent(eventName: string)
         if timelineEventDefinition(eventName) == nil then
             return
         end
         timelineEditor.selectedEvent = eventName
+        if timelineEditor.mode == "sound" then
+            soundPlayback.Stop()
+            local label = timelineEventButtons:FindFirstChild("SoundSelection")
+            if label then label.Text = timelineEventDefinition(eventName).label end
+        end
         for _, child in ipairs(timelineEventButtons:GetChildren()) do
             if child:IsA("TextButton") then
                 child.BackgroundColor3 = if child.Name == eventName then Color3.fromRGB(49, 112, 96) else Color3.fromRGB(47, 51, 58)
@@ -124,6 +147,32 @@ return function(services)
     local function timelineBuildEventButtons()
         for _, child in ipairs(timelineEventButtons:GetChildren()) do
             child:Destroy()
+        end
+        if timelineEditor.mode == "sound" then
+            local previous = timelineButton("PreviousMarker", "‹", timelineEventButtons)
+            previous.Size = UDim2.new(0.15, -3, 0, 32)
+            local label = Instance.new("TextLabel")
+            label.Name = "SoundSelection"
+            label.BackgroundTransparency = 1
+            label.TextColor3 = Color3.fromRGB(232, 236, 240)
+            label.TextWrapped = true
+            label.Position = UDim2.new(0.15, 0, 0, 0)
+            label.Size = UDim2.new(0.7, 0, 0, 48)
+            label.Parent = timelineEventButtons
+            local following = timelineButton("NextMarker", "›", timelineEventButtons)
+            following.Position = UDim2.new(0.85, 0, 0, 0)
+            following.Size = UDim2.new(0.15, -3, 0, 32)
+            local function cycle(delta)
+                local count = #timelineEditor.eventCatalog
+                if count == 0 then return end
+                local index = 1
+                for i, def in ipairs(timelineEditor.eventCatalog) do if def.name == timelineEditor.selectedEvent then index = i; break end end
+                timelineSelectEvent(timelineEditor.eventCatalog[(index-1+delta)%count+1].name)
+            end
+            previous.MouseButton1Click:Connect(function() cycle(-1) end)
+            following.MouseButton1Click:Connect(function() cycle(1) end)
+            if #timelineEditor.eventCatalog > 0 then timelineSelectEvent(timelineEditor.eventCatalog[1].name) else label.Text = "No markers · add in Sounds" end
+            return
         end
         local count = math.max(1, #timelineEditor.eventCatalog)
         local gap = 6
@@ -154,6 +203,7 @@ return function(services)
 
     timelineBar.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            soundPlayback.Stop()
             timelineDragging = true
             timelineSetNormalized(timelineNormalizedFromInput(input))
         end
@@ -198,7 +248,10 @@ return function(services)
             timelineEditor.normalized = 0
             timelineEditor.eventCatalog = if type(data.eventCatalog) == "table" then data.eventCatalog else {}
             timelineEditor.events = if type(data.events) == "table" then data.events else {}
-            timelineEditor.selectedEvent = "Hit"
+            timelineEditor.mode = tostring(data.mode or "combat")
+            timelineEditor.selectedEvent = if timelineEditor.mode == "sound" then "" else "Hit"
+            soundPlayback.SetMode(timelineEditor.mode)
+            timelineWidget.Title = if timelineEditor.mode == "sound" then "game1 · Sound Timeline" else "game1 · Attack Timeline"
 
             -- Validate the *published clip* before loading the visual rig.
             -- Source-document duration alone is not proof of playable keys.
@@ -228,7 +281,8 @@ return function(services)
             timelineEditor.poseTracks = tracks
 
             timelineTitle.Text = timelineEditor.subjectName .. " · " .. timelineEditor.clipName
-            timelineHint.Text = if tostring(data.subjectType or "") == "characters"
+            timelineHint.Text = if timelineEditor.mode == "sound" then "Scrub, select cue with arrows, Confirm point. Play previews sounds."
+                elseif tostring(data.subjectType or "") == "characters"
                 then "Studio admin assembly · drag to orbit, scrub animation, then confirm hit points"
                 else "Preview is rendered inside this plugin. Scrub, choose an event, then Confirm point."
             timelineStatus.Text = ("Ready · %.3f s · %d animated target(s)"):format(
@@ -272,7 +326,8 @@ return function(services)
             return
         end
         local eventName = timelineEditor.selectedEvent
-        local normalized = timelineEditor.normalized
+        soundPlayback.Stop()
+        local normalized = if timelineEditor.mode == "sound" then math.min(timelineEditor.normalized,0.999999) else timelineEditor.normalized
         local definition = timelineEventDefinition(eventName)
         local event = { normalizedTime = normalized }
         if definition and tostring(definition.result or "") ~= "" then

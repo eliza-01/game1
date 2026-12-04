@@ -18435,6 +18435,114 @@ end
       </Item>
       <Item class="ModuleScript" referent="97">
         <Properties>
+          <string name="Name">StudioSoundTimelinePlayback</string>
+          <string name="Source"><![CDATA[-- Edit-only transport for the existing timeline pose sampler. Never writes to Place.
+local RunService = game:GetService("RunService")
+local Playback = {}
+function Playback.new(view, editor, seek)
+    local controls = Instance.new("Frame")
+    controls.Name = "SoundPlayback"
+    controls.BackgroundTransparency = 1
+    controls.Position = UDim2.new(0, 12, 0, 486)
+    controls.Size = UDim2.new(1, -24, 0, 38)
+    controls.Visible = false
+    controls.Parent = view.widget:FindFirstChild("Root")
+    local function button(name, text, i)
+        local b = view.makeButton(name, text, controls)
+        b.Position = UDim2.new((i-1)/4, 0, 0, 0)
+        b.Size = UDim2.new(0.25, -5, 1, 0)
+        return b
+    end
+    local play = button("Play", "Play", 1)
+    local audition = button("Audition", "Sound", 2)
+    local loop = button("Loop", "Loop off", 3)
+    local speedButton = button("Speed", "1x", 4)
+    local sounds, connection, last = {}, nil, {}
+    local looping, speed = false, 1
+    local random = Random.new()
+    local function stop()
+        if connection then connection:Disconnect(); connection = nil end
+        for _, sound in ipairs(sounds) do sound:Destroy() end
+        table.clear(sounds)
+        play.Text = "Play"
+    end
+    local function choose(definition)
+        local variants = definition and definition.variants or {}
+        if #variants == 0 then return nil end
+        local index = random:NextInteger(1, #variants)
+        if #variants > 1 and variants[index].key == last[definition.name] then index = index % #variants + 1 end
+        local variant = variants[index]
+        last[definition.name] = variant.key
+        return variant
+    end
+    local function emit(definition)
+        local variant = choose(definition)
+        if not variant then view.status.Text = "Publish / approve sound before Studio preview"; return end
+        for i = #sounds, 1, -1 do
+            if not sounds[i].IsPlaying and sounds[i].IsLoaded then sounds[i]:Destroy(); table.remove(sounds, i) end
+        end
+        if #sounds >= 8 then sounds[1]:Destroy(); table.remove(sounds, 1) end
+        local sound = Instance.new("Sound")
+        sound.Name = "Game1TimelineAudition"
+        sound.SoundId = "rbxassetid://" .. variant.assetId
+        sound.Volume = variant.volume
+        sound.PlaybackSpeed = 1 + random:NextNumber(-variant.pitch, variant.pitch)/100
+        -- Parent to plugin GUI, not the authored Place; destroy on close/stop.
+        sound.Parent = view.widget
+        table.insert(sounds, sound)
+        sound:Play()
+    end
+    local function crosses(lo, hi)
+        local due = {}
+        for _, def in ipairs(editor.eventCatalog) do
+            local event = editor.events[def.name]
+            local t = event and event.normalizedTime
+            if t and t > lo and t <= hi then table.insert(due, {time=t,def=def}) end
+        end
+        table.sort(due,function(a,b) return a.time<b.time end)
+        for _, row in ipairs(due) do emit(row.def) end
+    end
+    play.MouseButton1Click:Connect(function()
+        if connection then stop(); return end
+        stop()
+        if editor.duration <= 0 or editor.mode ~= "sound" then return end
+        if editor.normalized >= 0.999999 then seek(0) end
+        local previous = editor.normalized
+        if previous == 0 then crosses(-1,0) end
+        play.Text = "Stop"
+        connection = RunService.Heartbeat:Connect(function(dt)
+            if not view.widget.Enabled or editor.mode ~= "sound" then stop(); return end
+            local nextTime = previous + dt * speed / editor.duration
+            if nextTime >= 1 then
+                crosses(previous,1)
+                if looping then
+                    nextTime = nextTime % 1
+                    crosses(-1,nextTime)
+                else
+                    seek(1)
+                    -- Let the last cue finish, but end the pose transport.
+                    connection:Disconnect(); connection=nil; play.Text="Play"
+                    return
+                end
+            else crosses(previous,nextTime) end
+            previous=nextTime
+            seek(nextTime)
+        end)
+    end)
+    audition.MouseButton1Click:Connect(function()
+        for _, def in ipairs(editor.eventCatalog) do if def.name==editor.selectedEvent then emit(def); return end end
+    end)
+    loop.MouseButton1Click:Connect(function() looping=not looping; loop.Text=looping and "Loop on" or "Loop off" end)
+    speedButton.MouseButton1Click:Connect(function() speed=speed==1 and 0.5 or speed==0.5 and 2 or 1; speedButton.Text=tostring(speed).."x" end)
+    view.widget:GetPropertyChangedSignal("Enabled"):Connect(function() if not view.widget.Enabled then stop() end end)
+    return {Stop=stop, SetMode=function(mode) stop(); controls.Visible=mode=="sound"; view.markers.Visible=mode~="sound"; table.clear(last) end}
+end
+return table.freeze(Playback)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="98">
+        <Properties>
           <string name="Name">StudioSpawnDeletion</string>
           <string name="Source"><![CDATA[-- Stage only owned markers of the exact zone. No asset / gameplay objects are touched.
 local Deletion = {}
@@ -18481,7 +18589,7 @@ return Deletion
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="98">
+      <Item class="ModuleScript" referent="99">
         <Properties>
           <string name="Name">StudioSpawnSelection</string>
           <string name="Source"><![CDATA[-- Read-only lookup for Database Show. Never creates, restores or edits markers.
@@ -18528,7 +18636,7 @@ return SpawnSelection
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="99">
+      <Item class="ModuleScript" referent="100">
         <Properties>
           <string name="Name">StudioTextureAppearance</string>
           <string name="Source"><![CDATA[-- Shared Studio-side material binding for all authored MeshParts.
@@ -18791,7 +18899,7 @@ return table.freeze(StudioTextureAppearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="100">
+      <Item class="ModuleScript" referent="101">
         <Properties>
           <string name="Name">StudioTimelineEditorCommands</string>
           <string name="Source"><![CDATA[-- Timeline authoring session: validates requests, binds UI events and reports results.
@@ -18800,6 +18908,7 @@ local StudioTimelineWidget = require(script.Parent.StudioTimelineWidget)
 local StudioTimelinePreview = require(script.Parent.StudioTimelinePreview)
 local StudioTimelinePoseSampler = require(script.Parent.StudioTimelinePoseSampler)
 local StudioTimelineTransport = require(script.Parent.StudioTimelineTransport)
+local SoundPlayback = require(script.Parent.StudioSoundTimelinePlayback)
 
 return function(services)
     local UserInputService = services.UserInputService
@@ -18852,7 +18961,9 @@ return function(services)
         poseTracks = {},
         preview = nil,
     }
+    local soundPlayback
     local destroyTimelinePreview = function()
+        if soundPlayback then soundPlayback.Stop() end
         timelineEditor.poseTracks = {}
         timelineEditor.preview = nil
         previewService.DestroyPreview()
@@ -18871,11 +18982,24 @@ return function(services)
 
     local function timelineRefreshMarkers()
         local rows = {}
+        for _, child in ipairs(timelineBar:GetChildren()) do
+            if child.Name == "SoundMarker" then child:Destroy() end
+        end
         for _, definition in ipairs(timelineEditor.eventCatalog) do
             local eventName = tostring(definition.name or "")
             local event = timelineEditor.events[eventName]
             if type(event) == "table" then
-                table.insert(rows, ("%s %.1f%%"):format(eventName, (tonumber(event.normalizedTime) or 0) * 100))
+                table.insert(rows, ("%s %.1f%%"):format(definition.label or eventName, (tonumber(event.normalizedTime) or 0) * 100))
+                if timelineEditor.mode == "sound" then
+                    local tick = Instance.new("Frame")
+                    tick.Name = "SoundMarker"
+                    tick.BackgroundColor3 = Color3.fromRGB(230, 177, 80)
+                    tick.BorderSizePixel = 0
+                    tick.AnchorPoint = Vector2.new(0.5, 0.5)
+                    tick.Position = UDim2.new(event.normalizedTime, 0, 0.5, 0)
+                    tick.Size = UDim2.fromOffset(3, 24)
+                    tick.Parent = timelineBar
+                end
             end
         end
         timelineMarkers.Text = if #rows > 0 then table.concat(rows, "  ·  ") else "No event points"
@@ -18901,11 +19025,18 @@ return function(services)
         end
     end
 
+    soundPlayback = SoundPlayback.new(view, timelineEditor, timelineSetNormalized)
+
     local function timelineSelectEvent(eventName: string)
         if timelineEventDefinition(eventName) == nil then
             return
         end
         timelineEditor.selectedEvent = eventName
+        if timelineEditor.mode == "sound" then
+            soundPlayback.Stop()
+            local label = timelineEventButtons:FindFirstChild("SoundSelection")
+            if label then label.Text = timelineEventDefinition(eventName).label end
+        end
         for _, child in ipairs(timelineEventButtons:GetChildren()) do
             if child:IsA("TextButton") then
                 child.BackgroundColor3 = if child.Name == eventName then Color3.fromRGB(49, 112, 96) else Color3.fromRGB(47, 51, 58)
@@ -18920,6 +19051,32 @@ return function(services)
     local function timelineBuildEventButtons()
         for _, child in ipairs(timelineEventButtons:GetChildren()) do
             child:Destroy()
+        end
+        if timelineEditor.mode == "sound" then
+            local previous = timelineButton("PreviousMarker", "‹", timelineEventButtons)
+            previous.Size = UDim2.new(0.15, -3, 0, 32)
+            local label = Instance.new("TextLabel")
+            label.Name = "SoundSelection"
+            label.BackgroundTransparency = 1
+            label.TextColor3 = Color3.fromRGB(232, 236, 240)
+            label.TextWrapped = true
+            label.Position = UDim2.new(0.15, 0, 0, 0)
+            label.Size = UDim2.new(0.7, 0, 0, 48)
+            label.Parent = timelineEventButtons
+            local following = timelineButton("NextMarker", "›", timelineEventButtons)
+            following.Position = UDim2.new(0.85, 0, 0, 0)
+            following.Size = UDim2.new(0.15, -3, 0, 32)
+            local function cycle(delta)
+                local count = #timelineEditor.eventCatalog
+                if count == 0 then return end
+                local index = 1
+                for i, def in ipairs(timelineEditor.eventCatalog) do if def.name == timelineEditor.selectedEvent then index = i; break end end
+                timelineSelectEvent(timelineEditor.eventCatalog[(index-1+delta)%count+1].name)
+            end
+            previous.MouseButton1Click:Connect(function() cycle(-1) end)
+            following.MouseButton1Click:Connect(function() cycle(1) end)
+            if #timelineEditor.eventCatalog > 0 then timelineSelectEvent(timelineEditor.eventCatalog[1].name) else label.Text = "No markers · add in Sounds" end
+            return
         end
         local count = math.max(1, #timelineEditor.eventCatalog)
         local gap = 6
@@ -18950,6 +19107,7 @@ return function(services)
 
     timelineBar.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            soundPlayback.Stop()
             timelineDragging = true
             timelineSetNormalized(timelineNormalizedFromInput(input))
         end
@@ -18994,7 +19152,10 @@ return function(services)
             timelineEditor.normalized = 0
             timelineEditor.eventCatalog = if type(data.eventCatalog) == "table" then data.eventCatalog else {}
             timelineEditor.events = if type(data.events) == "table" then data.events else {}
-            timelineEditor.selectedEvent = "Hit"
+            timelineEditor.mode = tostring(data.mode or "combat")
+            timelineEditor.selectedEvent = if timelineEditor.mode == "sound" then "" else "Hit"
+            soundPlayback.SetMode(timelineEditor.mode)
+            timelineWidget.Title = if timelineEditor.mode == "sound" then "game1 · Sound Timeline" else "game1 · Attack Timeline"
 
             -- Validate the *published clip* before loading the visual rig.
             -- Source-document duration alone is not proof of playable keys.
@@ -19024,7 +19185,8 @@ return function(services)
             timelineEditor.poseTracks = tracks
 
             timelineTitle.Text = timelineEditor.subjectName .. " · " .. timelineEditor.clipName
-            timelineHint.Text = if tostring(data.subjectType or "") == "characters"
+            timelineHint.Text = if timelineEditor.mode == "sound" then "Scrub, select cue with arrows, Confirm point. Play previews sounds."
+                elseif tostring(data.subjectType or "") == "characters"
                 then "Studio admin assembly · drag to orbit, scrub animation, then confirm hit points"
                 else "Preview is rendered inside this plugin. Scrub, choose an event, then Confirm point."
             timelineStatus.Text = ("Ready · %.3f s · %d animated target(s)"):format(
@@ -19068,7 +19230,8 @@ return function(services)
             return
         end
         local eventName = timelineEditor.selectedEvent
-        local normalized = timelineEditor.normalized
+        soundPlayback.Stop()
+        local normalized = if timelineEditor.mode == "sound" then math.min(timelineEditor.normalized,0.999999) else timelineEditor.normalized
         local definition = timelineEventDefinition(eventName)
         local event = { normalizedTime = normalized }
         if definition and tostring(definition.result or "") ~= "" then
@@ -19104,7 +19267,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="101">
+      <Item class="ModuleScript" referent="102">
         <Properties>
           <string name="Name">StudioTimelinePoseSampler</string>
           <string name="Source"><![CDATA[-- Offline pose extraction and interpolation for a preview rig. No UI or HTTP dependencies.
@@ -19283,7 +19446,7 @@ return table.freeze(StudioTimelinePoseSampler)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="102">
+      <Item class="ModuleScript" referent="103">
         <Properties>
           <string name="Name">StudioTimelinePreview</string>
           <string name="Source"><![CDATA[-- Owns the isolated ViewportFrame rig, camera interaction and animation-asset retrieval.
@@ -19587,7 +19750,7 @@ return table.freeze(StudioTimelinePreview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="103">
+      <Item class="ModuleScript" referent="104">
         <Properties>
           <string name="Name">StudioTimelineTransport</string>
           <string name="Source"><![CDATA[-- HTTP boundary for the Timeline editor. No UI, animation or Studio model access.
@@ -19645,7 +19808,7 @@ return table.freeze(StudioTimelineTransport)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="104">
+      <Item class="ModuleScript" referent="105">
         <Properties>
           <string name="Name">StudioTimelineWidget</string>
           <string name="Source"><![CDATA[-- Timeline editor view. Builds the dock widget and exposes only its controls.
@@ -19846,7 +20009,7 @@ return table.freeze(StudioTimelineWidget)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="105">
+      <Item class="ModuleScript" referent="106">
         <Properties>
           <string name="Name">StudioWaterTuner</string>
           <string name="Source"><![CDATA[-- M742 · Water Tuner. Authoring owns persisted profiles; preview owns only
@@ -20393,7 +20556,7 @@ return Tuner
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="106">
+      <Item class="ModuleScript" referent="107">
         <Properties>
           <string name="Name">WaterProfile</string>
           <string name="Source"><![CDATA[-- M740: shared authoring/runtime contract. No temporary image references are saved.
@@ -20609,7 +20772,7 @@ return Profile
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="107">
+      <Item class="ModuleScript" referent="108">
         <Properties>
           <string name="Name">WaterSurfaceRenderer</string>
           <string name="Source"><![CDATA[-- Shared Edit/Play renderer. One pool of ripple states per water group; each
@@ -20818,7 +20981,7 @@ return Renderer
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="108">
+      <Item class="ModuleScript" referent="109">
         <Properties>
           <string name="Name">WaterTextures</string>
           <string name="Source"><![CDATA[-- Procedural assets, shared by matching profiles and released with the last consumer.

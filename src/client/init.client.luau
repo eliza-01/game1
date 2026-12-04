@@ -52,6 +52,8 @@ HitEffectController.Start()
 require(MonsterRoot:WaitForChild("MonsterHomeRecallVisuals")).Start()
 CombatFeedbackController.Start()
 MonsterAttackLocomotionController.Start()
+local soundOk, soundError = pcall(function() require(script:WaitForChild("audio"):WaitForChild("MonsterSoundController")).Start() end)
+if not soundOk then warn("[game1][sounds] client startup failed: " .. tostring(soundError)) end
 NpcAttackLocomotionController.Start()
 require(script:WaitForChild("actor"):WaitForChild("ActorDeathPoseController")).Start()
 require(CombatRoot:WaitForChild("BowShotVisualController")).Start()

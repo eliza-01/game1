@@ -278,6 +278,7 @@ def run_timeline_editor_bridge(session: dict, event_catalog: list[dict], timeout
         "duration": float(session.get("duration") or 0),
         "events": dict(session.get("events") or {}),
         "eventCatalog": list(event_catalog or []),
+        "mode": str(session.get("mode") or "combat"),
     }
     result: dict | None = None
     command_claimed = False

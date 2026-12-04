@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import json
+import math
 import time
 import uuid
 
@@ -276,6 +277,8 @@ class TimelineStore:
     def begin_editor_session(self, clip_id: str) -> dict:
         row = self._find_attack(clip_id)
         session_id = uuid.uuid4().hex
+        for key, old in list(self.sessions.items()):
+            if old.get("mode") == "sound": self.sessions.pop(key, None)
         session = {
             "sessionId": session_id,
             "clipId": row["clipId"],
@@ -295,6 +298,17 @@ class TimelineStore:
         self.sessions[session_id] = session
         return json.loads(json.dumps(session))
 
+    def begin_sound_session(self, row, draft, definitions):
+        session_id = uuid.uuid4().hex
+        session = dict(row, sessionId=session_id, mode="sound", duration=draft["duration"],
+                       events={m["id"]: {"normalizedTime": m["normalizedTime"]} for m in draft["markers"]},
+                       eventCatalog=definitions, revision=0, studioReady=False, updatedAt=time.time())
+        # Only one sound preview can own the shared Studio editor.
+        for key, old in list(self.sessions.items()):
+            if old.get("mode") == "sound": self.sessions.pop(key, None)
+        self.sessions[session_id] = session
+        return self.editor_state(session_id)
+
     def editor_state(self, session_id: str) -> dict:
         session = self.sessions.get(str(session_id or ""))
         if not session:
@@ -306,6 +320,8 @@ class TimelineStore:
         if not session:
             raise ValueError("timeline editor session expired or was not found")
         duration = float(payload.get("duration") or session.get("duration") or 0)
+        if session.get("mode") == "sound" and (not math.isfinite(duration) or not 0 < duration <= 600):
+            raise ValueError("Invalid sound preview duration")
         if duration > 0:
             session["duration"] = duration
         action = str(payload.get("action") or "ready")
@@ -313,10 +329,15 @@ class TimelineStore:
             session["studioReady"] = True
         elif action == "set-event":
             event_name = str(payload.get("eventName") or "")
-            if event_name not in event_names_for_subject(str(session.get("subjectType") or ""), str(session.get("weaponSet") or "")):
+            allowed = ({d['name'] for d in session['eventCatalog']} if session.get('mode') == 'sound'
+                       else event_names_for_subject(str(session.get("subjectType") or ""), str(session.get("weaponSet") or "")))
+            if event_name not in allowed:
                 raise ValueError(f"unsupported event for this attack type: {event_name}")
+            normalized = float(payload.get("normalizedTime") or 0)
+            if session.get("mode") == "sound" and not math.isfinite(normalized):
+                raise ValueError("Invalid sound marker time")
             session.setdefault("events", {})[event_name] = {
-                "normalizedTime": max(0.0, min(1.0, float(payload.get("normalizedTime") or 0)))
+                "normalizedTime": max(0.0, min(0.999999 if session.get("mode") == "sound" else 1.0, normalized))
             }
             session["studioReady"] = True
         else:

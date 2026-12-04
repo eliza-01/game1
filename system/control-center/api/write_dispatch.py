@@ -1,5 +1,5 @@
 """Transport-neutral POST and DELETE routing. Handlers return (status, JSON data)."""
-from . import write_files, write_actors, write_world, write_animations, delete_entities, real_estate, kanban, mechanics, balance
+from . import write_files, write_actors, write_world, write_animations, delete_entities, real_estate, kanban, mechanics, balance, sounds
 from services.shared_asset_retirement import SharedAssetRetirement
 
 
@@ -12,7 +12,19 @@ def _requires_asset_audit(path):
                                '/replace-model', '/model')))
 
 
+def _refresh_sound_bindings(path, response, deps):
+    if response[0] < 300 and (path.startswith(('/api/monster-animations/','/api/monster-animation-bindings/','/api/monsters/'))
+            or path in ('/api/monsters','/api/animations/check-roblox-assets')):
+        warnings = sounds.refresh_export(deps)
+        if warnings and isinstance(response[1], dict):
+            response[1]['soundExportWarnings'] = warnings
+    return response
+
+
 def dispatch_post(path, body, deps):
+    response = sounds.write(path, body, deps)
+    if response is not None:
+        return response
     if path == "/api/socket-volumes":
         try:
             return 200, deps["socket_volumes"].save(body())
@@ -52,7 +64,7 @@ def dispatch_post(path, body, deps):
                             f'Asset History import failed after publication: {error}')
                         return response[0], result
                     return 503, {'error': f'asset mutation completed but audit import failed: {error}'}
-            return response
+            return _refresh_sound_bindings(path, response, deps)
     return 404, {"error": "not found"}
 
 
@@ -67,5 +79,5 @@ def dispatch_delete(path, body, deps):
             return 503, {'error': f'asset audit unavailable; deletion refused: {error}'}
     response = delete_entities.route(path, body, deps)
     if response is not None:
-        return response
+        return _refresh_sound_bindings(path, response, deps)
     return 404, {"error": "not found"}

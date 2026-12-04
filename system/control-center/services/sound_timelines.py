@@ -1,0 +1,233 @@
+"""M748: independent sound cues; logical references resolved at export, never combat timing."""
+from __future__ import annotations
+
+import json
+import math
+import re
+import uuid
+from pathlib import Path
+
+
+TIMED = ('step', 'attack', 'death', 'fall', 'idle', 'combatidle')
+GAMEPLAY = ('hit', 'damage', 'land', 'aggro', 'spawn')
+MAX_MARKERS = 32
+
+
+def atomic_text(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists() and path.read_text(encoding='utf-8') == text:
+        return
+    temp = path.with_suffix(path.suffix + '.tmp')
+    temp.write_text(text, encoding='utf-8')
+    temp.replace(path)
+
+
+def approved(row):
+    moderation = re.sub(r'[^a-z]', '', str(row.get('moderation') or '').lower())
+    return (row.get('state') == 'published' and moderation in ('approved', 'moderationstateapproved')
+            and str(row.get('asset_id') or '').isdigit() and int(row['asset_id']) > 0)
+
+
+class SoundTimelines:
+    def __init__(self, root, catalog, monsters, timelines, config):
+        self.root = Path(root)
+        self.catalog, self.monsters, self.timelines, self.config = catalog, monsters, timelines, config
+        self.path = self.root / 'assets/manifests/sound-timelines.json'
+        self.runtime_path = self.root / 'src/shared/audio/SoundCueData.luau'
+        self.lock = catalog.lock
+
+    def load(self):
+        if not self.path.exists():
+            return {'schemaVersion': 1, 'project': 'game1', 'clips': {}, 'events': {}}
+        data = json.loads(self.path.read_text(encoding='utf-8'))
+        if data.get('schemaVersion') != 1 or data.get('project') != 'game1' or not all(isinstance(data.get(k), dict) for k in ('clips','events')):
+            raise ValueError('Invalid sound timeline manifest')
+        return data
+
+    def context(self):
+        snapshot = self.catalog.snapshot(self.config())
+        rows = {}
+        for monster in self.monsters.list():
+            slug = monster['slug']
+            for clip in self.catalog.animations.list_for_monster(slug):
+                ident = str(clip['clip_id'])
+                key = slug + '|' + ident
+                rows[key] = dict(key=key, subjectId=slug, subjectType='monsters', subjectName=monster.get('name_en') or slug,
+                    modelAssetId=str(monster.get('model_asset_id') or ''), clipId=ident,
+                    clipName=clip.get('name') or ident, animationAssetId=str(clip.get('asset_id') or ''),
+                    slot=clip.get('slot') or '', variant=clip.get('variant') or 0, looped=bool(clip.get('looped')),
+                    animationRevision=str(clip.get('revision') or ''), animationSourceHash=str(clip.get('sha256') or ''))
+        return snapshot, rows
+
+    @staticmethod
+    def candidates(items, owner, event, group, variant):
+        return [r for r in items if r['owner'] in ('', owner) and event in r['events']
+                and r['group'] == group and (not variant or r['filename'] == variant)]
+
+    def cue(self, raw, owner, allowed, items):
+        if not isinstance(raw, dict): raise ValueError('Invalid cue')
+        event, group, variant = (str(raw.get(k) or '') for k in ('event','group','variant'))
+        if event not in allowed or not self.candidates(items, owner, event, group, variant):
+            raise ValueError('Select a sound/group available for this monster and event')
+        result = dict(event=event, group=group, variant=variant)
+        # Optional per-binding volume multiplier; other profile values remain registry-owned.
+        gain = float(raw.get('gain', 1))
+        if not math.isfinite(gain) or not 0 <= gain <= 2: raise ValueError('Gain must be 0–2')
+        result['gain'] = gain
+        return result
+
+    def validate_clip(self, payload, items, rows, allow_unknown=False):
+        key = str(payload.get('key') or '')
+        row = rows.get(key)
+        if row is None: raise ValueError('Unknown registered monster animation')
+        duration = float(payload.get('duration') or 0)
+        if not math.isfinite(duration) or not (0 < duration <= 600 or allow_unknown and duration == 0): raise ValueError('Enter actual clip duration (0–600 s)')
+        raw = payload.get('markers')
+        if not isinstance(raw, list) or len(raw)>MAX_MARKERS: raise ValueError('At most 32 sound markers per clip')
+        markers, seen = [], set()
+        for entry in raw:
+            marker = self.cue(entry, row['subjectId'], TIMED, items)
+            ident = str(entry.get('id') or uuid.uuid4().hex)
+            if not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}', ident) or ident in seen: raise ValueError('Duplicate/invalid marker ID')
+            seen.add(ident)
+            t = float(entry['normalizedTime'])
+            if not math.isfinite(t) or not 0 <= t < 1: raise ValueError('Marker must be 0–<100%; place final sounds just before clip end')
+            markers.append(dict(marker, id=ident, normalizedTime=t))
+        markers.sort(key=lambda m:(m['normalizedTime'],m['id']))
+        return key, dict(duration=duration, markers=markers, animationAssetId=row['animationAssetId'],
+                         animationRevision=row['animationRevision'], animationSourceHash=row['animationSourceHash'])
+
+    def snapshot(self):
+        with self.lock:
+            catalog, rows = self.context(); data = self.load()
+            _, warnings = self.resolve(data, catalog, rows)
+            combat = {r['subjectId']+'|'+r['clipId']:r for r in self.timelines.snapshot()['items'] if r['subjectType']=='monsters'}
+            for row in rows.values():
+                attack = combat.get(row['key'], {})
+                row['combatEvents'] = attack.get('events', {})
+                row['duration'] = attack.get('duration', 0)
+            return dict(clips=list(rows.values()), bindings=data['clips'], events=data['events'],
+                timedEvents=TIMED, gameplayEvents=GAMEPLAY, warnings=warnings)
+
+    def save_clip(self, payload):
+        with self.lock:
+            catalog, rows = self.context(); key, draft = self.validate_clip(payload,catalog['items'],rows)
+            data = self.load()
+            if draft['markers']: data['clips'][key] = draft
+            else: data['clips'].pop(key, None)
+            self.commit(data, catalog, rows)
+            return self.snapshot()
+
+    def save_events(self, payload):
+        with self.lock:
+            catalog, rows = self.context(); owner=str(payload.get('owner') or '')
+            if owner not in {m['slug'] for m in catalog['monsters']}: raise ValueError('Unknown animated monster')
+            raw=payload.get('events')
+            if not isinstance(raw,list) or len(raw)>len(GAMEPLAY): raise ValueError('One group per gameplay event')
+            events={}
+            for entry in raw:
+                cue=self.cue(entry,owner,GAMEPLAY,catalog['items'])
+                if cue['event'] in events: raise ValueError('Duplicate gameplay event')
+                events[cue['event']]=cue
+            data=self.load()
+            if events: data['events'][owner]=events
+            else: data['events'].pop(owner,None)
+            self.commit(data,catalog,rows)
+            return self.snapshot()
+
+    def reassign(self,payload):
+        # A moved sound must not silently disappear from an existing cue or change its pool.
+        with self.lock:
+            row=self.catalog.row(payload['id']); group=':'.join((row['owner'],row['name'],row['event']))
+            data=self.load(); usages=[]
+            def uses(cue):
+                return cue.get('group')==group and (not cue.get('variant') or cue['variant']==row['filename']) and cue.get('event') in json.loads(row['events'])
+            for key,binding in data['clips'].items():
+                if any(uses(cue) for cue in binding['markers']): usages.append(key)
+            for owner,events in data['events'].items():
+                if any(uses(cue) for cue in events.values()): usages.append(owner+' gameplay')
+            if usages: raise ValueError('Sound is used in: '+', '.join(usages)+'. Remove/reassign these bindings first.')
+            return self.catalog.reassign(payload)
+
+    def variants(self, cue, owner, items):
+        variants=[]
+        for r in self.candidates(items,owner,cue['event'],cue['group'],cue.get('variant','')):
+            if approved(r):
+                variants.append(dict(assetId=str(r['asset_id']), key=r['filename'],
+                    volume=min(1,r['profile']['volume']*cue.get('gain',1)), distance=r['profile']['distance'], pitch=r['profile']['pitch'], duration=r['duration']))
+        return variants
+
+    def resolve(self,data,catalog,rows):
+        items=catalog['items']; result={}; warnings=[]
+        def resolve_cue(cue,owner,label):
+            variants=self.variants(cue,owner,items)
+            if not variants: warnings.append(label+': no approved compatible sound')
+            return variants
+        for key, binding in data['clips'].items():
+            row=rows.get(key)
+            if not row or not row['animationAssetId'].isdigit() or int(row['animationAssetId'])<=0:
+                warnings.append(key+': animation missing/unpublished'); continue
+            if any(binding.get(k) != row[k] for k in ('animationAssetId','animationRevision','animationSourceHash')):
+                warnings.append(key+': animation changed; review and save sound timeline'); continue
+            owner=row['subjectId']; actor=result.setdefault(owner,dict(clips={},events={},radius=0))
+            asset=row['animationAssetId']; markers=[]
+            for marker in binding['markers']:
+                variants=resolve_cue(marker,owner,key+' '+marker['id'])
+                if variants:
+                    markers.append(dict(time=marker['normalizedTime'], event=marker['event'], group=marker['group'], variants=variants))
+            if not markers: continue
+            # A native track has an asset identity, not a binding ID. Reject
+            # conflicting timelines for one asset rather than replaying both.
+            runtime=dict(slot=row['slot'], markers=markers)
+            old=actor['clips'].get(asset)
+            if old is not None and old!=runtime: raise ValueError('Conflicting sound timelines for reused animation asset: '+key)
+            actor['clips'][asset]=runtime
+        for owner, events in data['events'].items():
+            if owner not in {m['slug'] for m in catalog['monsters']}:
+                warnings.append(owner+': monster missing'); continue
+            actor=result.setdefault(owner,dict(clips={},events={},radius=0))
+            for event,cue in events.items():
+                variants=resolve_cue(cue,owner,owner+' '+event)
+                if variants: actor['events'][event]=dict(group=cue['group'],variants=variants)
+        for owner, actor in list(result.items()):
+            variants=[v for c in actor['clips'].values() for m in c['markers'] for v in m['variants']]
+            variants += [v for e in actor['events'].values() for v in e['variants']]
+            if not variants: del result[owner]; continue
+            actor['radius']=max(v['distance'] for v in variants)
+            actor['clipRadius']=max((v['distance'] for c in actor['clips'].values() for m in c['markers'] for v in m['variants']), default=0)
+        return result,warnings
+
+    def write_runtime(self, resolved):
+        payload=json.dumps(resolved,sort_keys=True,separators=(',',':'),allow_nan=False)
+        eq='='
+        while ']'+eq+']' in payload: eq+='='
+        atomic_text(self.runtime_path,'-- Generated from sound-timelines.json and approved Sound Registry publications.\nlocal HttpService = game:GetService("HttpService")\nreturn table.freeze(HttpService:JSONDecode(['+eq+'['+payload+']'+eq+']))\n')
+
+    def commit(self,data,catalog,rows):
+        resolved,_=self.resolve(data,catalog,rows)
+        atomic_text(self.path,json.dumps(data,ensure_ascii=False,indent=2,sort_keys=True,allow_nan=False)+'\n')
+        self.write_runtime(resolved)
+
+    def export(self):
+        with self.lock:
+            data=self.load()
+            if not data['clips'] and not data['events']:
+                self.write_runtime({}); return []
+            catalog,rows=self.context(); resolved,warnings=self.resolve(data,catalog,rows)
+            self.write_runtime(resolved)
+            return warnings
+
+    def open(self,payload,bridge):
+        with self.lock:
+            catalog,rows=self.context(); key,draft=self.validate_clip(payload,catalog['items'],rows,allow_unknown=True); row=rows[key]
+            if not row['modelAssetId'].isdigit() or not row['animationAssetId'].isdigit(): raise ValueError('Publish model and animation first')
+            definitions=[]
+            for i, marker in enumerate(draft['markers'],1):
+                definitions.append(dict(name=marker['id'],label=f"{i:02d} · {marker['event']} · {(marker['group'].split(':')[1] or marker['group'].split(':')[0])}",
+                    variants=self.variants(marker,row['subjectId'],catalog['items'])))
+            session=self.timelines.begin_sound_session(row,draft,definitions)
+        # Do not keep a catalog lock while the Studio bridge calls back into host.
+        studio=bridge(session,definitions)
+        duration=float(studio.get('duration') or 0)
+        if duration>0: self.timelines.update_editor_state(dict(sessionId=session['sessionId'],action='ready',duration=duration))
+        return dict(session=self.timelines.editor_state(session['sessionId']),studio=studio)

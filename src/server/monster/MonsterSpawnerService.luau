@@ -25,6 +25,14 @@ local MonsterPopulationController = require(script.Parent:WaitForChild("MonsterP
 local MonsterSpawnPresentation = require(script.Parent:WaitForChild("MonsterSpawnPresentation"))
 local Balance = require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
 local TestAppearance = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("GameplayTestAppearance"))
+-- Audio is optional: never make monster population depend on sound startup.
+local soundOk, MonsterSoundEvents = pcall(function()
+    return require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("MonsterSoundEvents"))
+end)
+if not soundOk then
+    warn("[game1][sounds] gameplay audio disabled: " .. tostring(MonsterSoundEvents))
+    MonsterSoundEvents = { Has = function() return false end, Emit = function() end }
+end
 local MonsterSpawnerService = {}
 local started = false
 local spawnRandom = Random.new()
@@ -243,6 +251,13 @@ local function spawnOne(state: any): Model?
     entry.connections = {}
     entry.spawnPresentation = spawnPresentation
     population:RegisterInstance(state, model, entry)
+    MonsterSoundEvents.Emit(model, "spawn")
+    if MonsterSoundEvents.Has(model, "land") then
+        watch(entry, humanoid.StateChanged, function(_, newState)
+            if newState == Enum.HumanoidStateType.Landed and model:GetAttribute("LifeState") == "Alive"
+                and model:GetAttribute("MonsterSpawning") ~= true then MonsterSoundEvents.Emit(model, "land") end
+        end)
+    end
 
     if spawnPresentation then
         bindIdleGeneration(state, model, entry)
@@ -261,6 +276,7 @@ local function spawnOne(state: any): Model?
             return
         end
         if model:GetAttribute("MonsterCombatActive") == true then
+            MonsterSoundEvents.Emit(model, "aggro")
             wanderController:Stop(entry)
             idlePresentation.stopIdleState(entry)
             idlePresentation.stopTrack(entry.combatIdleTrack)

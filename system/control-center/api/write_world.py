@@ -72,6 +72,7 @@ def route(path, body, deps):
         try:
             manager = deps['lod_manager']
             action = manager.preflight if path.endswith('/preflight') else manager.prepare
+            if deps.get('sound_timelines'): deps['sound_timelines'].export()
             return 200, action(body())
         except (ValueError, OSError, RuntimeError, KeyError) as error:
             return 400, {'error': str(error)}

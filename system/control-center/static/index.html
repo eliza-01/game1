@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="mechanics.css?v=442">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=739">
+<link rel="stylesheet" href="sounds.css?v=750">
 </head>
 <body>
 <header>
@@ -53,6 +54,7 @@
 <button id="nav-atlas" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🎨</span><span class="asset-section-label"><b>atlas</b><small>variants · consumers · retirement</small></span></button>
 <button id="nav-real-estate" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🏠</span><span class="asset-section-label"><b>real estate</b><small>houses · any mesh rigs · textures</small></span></button>
 <button id="nav-mechanics" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⚙️</span><span class="asset-section-label"><b>mechanics</b><small>tech cards · sockets · scripts</small></span></button>
+<button id="nav-sounds" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">♫</span><span class="asset-section-label"><b>sounds</b><small>common · monsters</small></span></button>
 <button id="nav-timelines" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">📈</span><span class="asset-section-label"><b>timelines</b><small>attack animation events</small></span></button>
 <button id="nav-sockets" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🎯</span><span class="asset-section-label"><b>Sockets</b><small>activation · interaction volumes</small></span></button>
 <button id="nav-options" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🎛️</span><span class="asset-section-label"><b>options</b><small>common runtime settings</small></span></button>
@@ -418,6 +420,40 @@
 </section>
 <div id="locations-view" hidden></div>
 
+<div id="sounds-view" hidden>
+<section class="panel sound-header"><div class="section-title"><div><span class="eyebrow">audio registry</span><h2>Sounds</h2></div><div class="actions"><span id="sounds-cloud" class="sound-cloud">Checking Open Cloud…</span><button id="sounds-refresh" type="button">Refresh</button></div></div>
+<div class="sound-nav"><div class="actions" aria-label="Sound libraries"><button id="sounds-common" type="button" aria-pressed="true">Common Library</button><button id="sounds-monsters" type="button" aria-pressed="false">Monsters</button></div><div id="sounds-owner-row" hidden><label class="sound-field">Animated monster<select id="sounds-owner"></select></label></div></div>
+<div id="sounds-status" class="sound-feedback" role="status" aria-live="polite">Loading catalog…</div></section>
+<div class="sound-workspace">
+<section class="panel sound-register-panel"><div class="section-title"><h3>Register sound</h3></div>
+<form id="sounds-register" novalidate>
+<div id="sounds-drop" class="sound-drop"><label for="sounds-file">Choose WAV or drop here</label><input id="sounds-file" type="file" accept=".wav,audio/wav"><small>PCM / float WAV · mono or stereo · 8–48 kHz · max 60 s / 20 MiB<br>Converted to mono PCM 16-bit when needed</small></div>
+<div id="sounds-source" class="sound-source" hidden><b id="sounds-source-name"></b><small id="sounds-source-meta"></small></div>
+<div class="sound-fields"><label class="sound-field sound-wide">Sound name<input id="sounds-name" maxlength="64" placeholder="heavy (optional for Unique)" autocomplete="off"></label>
+<label class="sound-field">Event<select id="sounds-event" aria-required="true"></select></label>
+<label class="sound-field">Variant<input id="sounds-variant" type="number" min="1" max="999" step="1" placeholder="Auto"></label></div>
+<small id="sounds-inference" class="sound-hint">Event and variant are detected from the filename when possible.</small>
+<details class="sound-extra"><summary>Additional event tags <small id="sounds-tag-count"></small></summary><div id="sounds-extra" class="sound-tags"></div><small class="sound-hint">Optional reuse for other events. The primary event is included automatically.</small></details>
+<div class="sound-canonical"><span>Canonical filename</span><code id="sounds-filename">—</code></div>
+<div class="actions sound-register-actions"><button id="sounds-submit" type="submit" class="primary">Register</button><button id="sounds-local-preview" type="button">Preview</button><button id="sounds-clear" type="button">Clear</button></div>
+<div id="sounds-register-feedback" class="sound-feedback" role="status" aria-live="polite">Choose a WAV to begin. Registration does not require Open Cloud.</div>
+</form></section>
+<section class="panel sound-library-panel"><div class="section-title"><div><h3>Sound groups</h3><small id="sounds-count" class="sound-hint"></small></div><button id="sounds-publish-pending" type="button">Publish pending</button></div>
+<div class="sound-filters"><label class="sound-field">Search<input id="sounds-search" type="search" placeholder="heavy_fall"></label><label class="sound-field">Event<select id="sounds-filter"></select></label><label class="sound-field">Status<select id="sounds-state-filter"><option value="">All states</option><option value="registered">Registered</option><option value="pending">Pending</option><option value="published">Published</option><option value="failed">Failed</option><option value="uncertain">Uncertain</option></select></label></div>
+<div id="sounds-list"></div></section>
+</div>
+<section class="panel" id="sound-timeline-panel" hidden>
+<div class="section-title"><h3>Sound Timeline</h3><button id="sound-timeline-refresh" type="button">Refresh bindings</button></div>
+<div class="character-grid"><label>Animation<select id="sound-timeline-clip"></select></label><label>Duration · seconds<input id="sound-timeline-duration" type="number" min="0" max="600" step="0.001"></label></div>
+<div id="sound-timeline-track" class="sound-cue-track"></div><small id="sound-timeline-combat" class="hint"></small>
+<div id="sound-timeline-markers"></div>
+<div class="actions"><button id="sound-timeline-add" type="button">+ Sound marker</button><button id="sound-timeline-open" type="button">Open Studio preview</button><button id="sound-timeline-save" type="button" class="primary">Save sound timeline</button></div>
+<p class="hint">Add/select sounds here. In Studio use arrows to select the marker, scrub and Confirm point; Play previews animation + approved Roblox audio. Manual percentage input is also available.</p>
+<div id="sound-timeline-status" class="status-box" role="status">Ready</div>
+<h3>Gameplay events</h3><p class="hint">Triggered by actual gameplay, not animation time.</p><div id="sound-timeline-events"></div><button id="sound-timeline-save-events" type="button">Save gameplay sounds</button>
+</section>
+<audio id="sounds-player" controls hidden></audio>
+</div>
 <div id="timelines-view" hidden>
 <div class="panel hero">
 <div><span class="eyebrow">attack authoring · studio animation preview</span><h2>timelines</h2><p>choose a character or monster attack, open it in Studio, scrub to an exact animation moment and assign an event. confirmed points return here; Save exports the authoritative runtime timeline.</p></div>
@@ -1354,7 +1390,9 @@
 <div id="app-busy-overlay" class="app-busy-overlay" hidden><div class="app-busy-card"><div class="app-busy-spinner" aria-hidden="true"></div><div id="app-busy-text">Processing…</div></div></div>
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
-<script src="character-assets.js?v=724"></script>
+<script src="sound-timelines.js?v=750"></script>
+<script src="sounds.js?v=750"></script>
+<script src="character-assets.js?v=747"></script>
 <script src="interface-icons.js?v=739"></script>
 <script src="asset-section-order.js?v=1"></script>
 <script src="character-animation-ui.js?v=474"></script>

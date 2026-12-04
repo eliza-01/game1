@@ -106,6 +106,9 @@ weapons = WeaponStore(ROOT)
 arrows = ArrowStore(ROOT)
 monsters = MonsterStore(ROOT)
 monster_animations = MonsterAnimationStore(ROOT)
+from services.sound_catalog import SoundCatalog
+from services.sound_timelines import SoundTimelines
+sounds = SoundCatalog(ROOT, monster_animations)
 monster_spawns = MonsterSpawnStore(ROOT, monsters, monster_animations, run_monster_spawn_bridge)
 # NPC data uses the same proven asset pipelines, with its own SQLite DB and runtime registries.
 npcs = MonsterStore(ROOT, kind="npc")
@@ -208,6 +211,13 @@ def publication_credentials(description: str = ""):
     }
 
 
+sound_timelines = SoundTimelines(ROOT, sounds, monsters, timelines, publication_config)
+try:
+    for warning in sound_timelines.export(): print('[sound timelines] ' + warning)
+except Exception as exc:
+    sound_timelines.write_runtime({})
+    print(f'[sound timelines] Runtime export disabled: {exc}')
+
 native_layers = NativeLayerCatalog(ROOT)
 try:
     native_layers.export_runtime(publication_config())
@@ -220,6 +230,8 @@ except Exception as exc:
 
 # Application composition root for read-only HTTP adapters. Built once, not per request.
 READ_SOURCES = MappingProxyType({
+    "sounds": sounds,
+    "sound_timelines": sound_timelines,
     "characters": store, "animations": animations, "character_components": character_components, "armor": armor, "character_assemblies": character_assemblies, "character_publications": character_publications,
     "weapons": weapons, "arrows": arrows, "monsters": monsters, "monster_animations": monster_animations,
     "npc_atlas_sources": npc_atlas_sources,
@@ -277,6 +289,8 @@ WRITE_SOURCES = MappingProxyType({
     "sync_location_assets_to_studio": run_deco_refresh_bridge,
     "place_registry": place_registry, "location_instance_manager": location_instance_manager, "lod_manager": lod_manager, "mnpc_lod": mnpc_lod,
     "locations": locations,
+    "sounds": sounds,
+    "sound_timelines": sound_timelines,
     "monster_animations": monster_animations,
     "monster_spawns": monster_spawns,
     "monsters": monsters,
@@ -342,6 +356,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.out(401, {"error": "unauthorized"})
         try:
             path = self.parsed().path
+            if path == '/api/sounds/register' and not 0 < int(self.headers.get('Content-Length', '0')) <= 28 * 1024 * 1024:
+                return self.out(413, {'error': 'WAV request too large or empty'})
             if path == '/api/interface-icons/import' and not 0 < int(self.headers.get('Content-Length', '0')) <= 6 * 1024 * 1024:
                 return self.out(413, {'error': 'atlas request too large or empty'})
             if path.startswith('/api/animations/native-layers/') and not 0 < int(self.headers.get('Content-Length', '0')) <= 16 * 1024 * 1024:

@@ -1,0 +1,55 @@
+{
+  "clips": {
+    "wooden_guardian|monster__wooden_guardian__death__00": {
+      "animationAssetId": "86253576244531",
+      "animationRevision": "1",
+      "animationSourceHash": "b2887f6acb7c9a1ec4f3fe85627bbcea45662169e0eaaecff79d44562debb2a7",
+      "duration": 2.4666666984558105,
+      "markers": [
+        {
+          "event": "death",
+          "gain": 1.0,
+          "group": "wooden_guardian::death",
+          "id": "mmx8jpk89tuu8bq",
+          "normalizedTime": 0.0,
+          "variant": ""
+        },
+        {
+          "event": "fall",
+          "gain": 1.0,
+          "group": "wooden_guardian::fall",
+          "id": "mmx8j9df2ilde1m",
+          "normalizedTime": 0.898876404494382,
+          "variant": ""
+        }
+      ]
+    },
+    "wooden_guardian|monster__wooden_guardian__run__00": {
+      "animationAssetId": "137210735289145",
+      "animationRevision": "1",
+      "animationSourceHash": "aa41e981857bb7f13c6d3da0088eb5d4fd7664e49bdd3af15e9dc087be254ad3",
+      "duration": 2.6666667461395264,
+      "markers": [
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": "wooden_guardian::step",
+          "id": "mmx8jkn7s75o3zs",
+          "normalizedTime": 0.300561797752809,
+          "variant": ""
+        },
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": "wooden_guardian::step",
+          "id": "mmx8jls84oe4fdq",
+          "normalizedTime": 0.8061797752808989,
+          "variant": ""
+        }
+      ]
+    }
+  },
+  "events": {},
+  "project": "game1",
+  "schemaVersion": 1
+}

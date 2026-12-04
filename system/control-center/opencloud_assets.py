@@ -405,3 +405,21 @@ def wait_for_operation(operation_path: str, *, api_key: str, timeout_seconds: fl
         if time.monotonic() >= deadline:
             raise TimeoutError(f"roblox did not finish {operation_path} within {timeout_seconds:.0f}s")
         time.sleep(2.0)
+
+
+def create_audio_asset(file_path: Path, *, display_name: str, description: str,
+                       creator_type: str, creator_id: str, api_key: str) -> str:
+    """Audio create uses the same authenticated multipart transport as models/images."""
+    if (not file_path.is_file() or file_path.suffix.lower() != '.wav'
+            or not 0 < file_path.stat().st_size <= MAX_UPLOAD_BYTES or not api_key.strip()):
+        raise OpenCloudAssetError('Audio publication requires a WAV and configured API key')
+    metadata = {'assetType':'Audio','displayName':display_name,'description':description,
+                'creationContext':{'creator':_creator_payload(creator_type,creator_id)}}
+    body,boundary=_multipart(metadata,file_path,'audio/wav')
+    req=request.Request(CREATE_ASSET_URL,data=body,headers={'x-api-key':api_key.strip(),
+        'Content-Type':f'multipart/form-data; boundary={boundary}','Accept':'application/json'},method='POST')
+    response=_json_http(req,120.0)
+    operation=str(response.get('path') or '').strip()
+    if not operation.startswith('operations/'):
+        raise OpenCloudAssetError('create audio returned no operation path')
+    return operation

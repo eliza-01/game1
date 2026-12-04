@@ -211,6 +211,9 @@
       "StudioTimelineEditorCommands": {
         "$path": "modules/StudioTimelineEditorCommands.luau"
       },
+      "StudioSoundTimelinePlayback": {
+        "$path": "modules/StudioSoundTimelinePlayback.luau"
+      },
       "StudioTimelineWidget": {
         "$path": "modules/StudioTimelineWidget.luau"
       },

@@ -1,0 +1,283 @@
+"""M747: immutable WAV content, logical sound variants and creator-scoped publications."""
+from __future__ import annotations
+
+import base64
+import binascii
+import hashlib
+import io
+import json
+import math
+import re
+import threading
+import time
+import wave
+from pathlib import Path, PureWindowsPath
+
+from sqlite_connection import connect
+import opencloud_assets as cloud
+from services.sound_wav import normalize_wav
+
+EVENTS = ('step', 'attack', 'hit', 'damage', 'death', 'fall', 'land', 'idle', 'combatidle', 'aggro', 'spawn')
+DEFAULTS = dict(zip(EVENTS, ((.5,40),(.8,65),(.8,65),(.7,60),(.9,80),(.8,65),(.6,50),(.4,35),(.6,60),(.8,80),(.8,65))))
+MAX_BYTES = 20 * 1024 * 1024
+TOKEN = re.compile(r'[a-z0-9]+(?:_[a-z0-9]+)*\Z')
+SHA = re.compile(r'[a-f0-9]{64}\Z')
+
+
+def inspect_wav(raw):
+    if not 0 < len(raw) <= MAX_BYTES:
+        raise ValueError('WAV must be 1 byte to 20 MiB')
+    try:
+        with wave.open(io.BytesIO(raw), 'rb') as w:
+            channels, width, rate, frames = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
+            if channels != 1 or width != 2 or not 8000 <= rate <= 48000 or not 0 < frames <= rate * 60:
+                raise ValueError('Use mono PCM 16-bit WAV, 8–48 kHz, up to 60 seconds')
+            if len(w.readframes(frames)) != frames * width * channels:
+                raise ValueError('Truncated WAV data')
+    except (wave.Error, EOFError, OSError) as exc:
+        raise ValueError('Invalid PCM WAV') from exc
+    return rate, frames / rate
+
+
+def profile(data, event):
+    if not isinstance(data, dict):
+        raise ValueError("Invalid playback profile")
+    volume, distance = DEFAULTS[event]
+    result = {}
+    for key, default, lo, hi in [('volume', volume, 0, 1), ('distance', distance, 1, 300), ('pitch', 5, 0, 20)]:
+        n = float(data.get(key, default))
+        if not math.isfinite(n) or not lo <= n <= hi:
+            raise ValueError(f'{key} must be {lo}–{hi}')
+        result[key] = n
+    return result
+
+
+def tags(data, event):
+    extra = data.get('events', [])
+    if not isinstance(extra, list) or any(x not in EVENTS for x in extra):
+        raise ValueError('Invalid sound event tags')
+    return sorted(set(extra) | {event})
+
+
+class SoundCatalog:
+    def __init__(self, root, animations):
+        self.root = Path(root)
+        self.animations = animations
+        self.db = self.root / '.control-center' / 'game1_sounds.db'
+        self.db.parent.mkdir(parents=True, exist_ok=True)
+        self.content = self.root / 'assets' / 'sounds' / 'content'
+        self.lock = threading.RLock()
+        self.publication_lock = threading.Lock()
+        with connect(self.db) as c:
+            c.executescript('''
+                CREATE TABLE IF NOT EXISTS sound_content (sha TEXT PRIMARY KEY, rate INTEGER NOT NULL, duration REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS sound_variants (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, name TEXT NOT NULL,
+                    event TEXT NOT NULL, variant INTEGER NOT NULL, sha TEXT NOT NULL,
+                    filename TEXT NOT NULL UNIQUE, events TEXT NOT NULL, profile TEXT NOT NULL,
+                    UNIQUE(owner,name,event,variant), FOREIGN KEY(sha) REFERENCES sound_content(sha));
+                CREATE TABLE IF NOT EXISTS sound_publications (
+                    sha TEXT NOT NULL, creator TEXT NOT NULL, state TEXT NOT NULL,
+                    operation TEXT NOT NULL DEFAULT '', asset_id TEXT NOT NULL DEFAULT '',
+                    moderation TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '', updated REAL NOT NULL,
+                    PRIMARY KEY(sha,creator));
+            ''')
+
+    def monsters(self):
+        # Read the same registered bindings as Animations, not a second species registry.
+        rows = self.animations.snapshot().get('monsters', [])
+        # Source folder identities are aliases only when explicitly registered by Animations.
+        manifest = self.root / 'assets/manifests/monster-animations.json'
+        profiles = json.loads(manifest.read_text(encoding='utf-8')).get('profiles', []) if manifest.exists() else []
+        roots = {r['monster_slug']: PureWindowsPath(str(r.get('scan_root') or '')) for r in profiles}
+        result = []
+        for r in rows:
+            slug = r['slug']; clips = self.animations.list_for_monster(slug)
+            if not clips: continue
+            root = roots.get(slug, PureWindowsPath(''))
+            source = (root.parent.name if root.name.lower() == 'animations' else root.name).lower()
+            alias = source if re.fullmatch(re.escape(slug) + r'_\d+', source) else slug
+            result.append(dict(slug=slug, name=r['name_en'], clips=len(clips), filePrefix=alias))
+        # Never let an inferred source alias shadow another registered entity.
+        for r in result:
+            if any(other is not r and r['filePrefix'] in (other['slug'],other['filePrefix']) for other in result):
+                r['filePrefix'] = r['slug']
+        return result
+
+    @staticmethod
+    def source_owner(stem, monsters):
+        stem = re.sub(r'[^a-z0-9]+','_',str(stem).lower().removesuffix('.wav')).strip('_')
+        identities = sorted(((prefix,r['slug']) for r in monsters for prefix in {r['slug'],r['filePrefix']}), key=lambda x:-len(x[0]))
+        for prefix, slug in identities:
+            if stem == prefix or stem.startswith(prefix+'_'):
+                tail = stem[len(prefix):].lstrip('_')
+                # A numbered source identity is not interchangeable with another variant.
+                if re.match(r'^\d+(?:_|$)',tail):
+                    raise ValueError(f'Unregistered monster identity in filename: {stem}')
+                return slug,prefix
+        return '', ''
+
+    def identity(self, owner, name, event, source=''):
+        monsters = self.monsters() if owner else []
+        selected = next((r for r in monsters if r['slug']==owner),None)
+        if owner and selected is None: raise ValueError('Choose a monster with registered animations')
+        if owner and source:
+            detected,_ = self.source_owner(source,monsters)
+            if detected and detected != owner:
+                raise ValueError(f'Filename belongs to {detected}, not {owner}. Select the correct monster.')
+        if (not name and not owner) or (name and (not TOKEN.fullmatch(name) or len(name)>64)) or event not in EVENTS:
+            raise ValueError('Use lowercase snake_case sound name and a valid event')
+        if owner and name:
+            detected,prefix = self.source_owner(name,monsters)
+            if detected and detected!=owner: raise ValueError(f'Sound name belongs to {detected}, not {owner}')
+            if detected: name = name[len(prefix):].lstrip('_')
+        return (selected['filePrefix'] if selected else ''),name
+
+    @staticmethod
+    def filename(prefix,name,event,variant):
+        return '_'.join(filter(None,(prefix,name,event,f'{variant:02d}'))) + '.wav'
+
+    @staticmethod
+    def creator(config):
+        kind, ident = str(config.get('creatorType','')).lower(), str(config.get('creatorId',''))
+        return f'{kind}:{ident}' if kind in ('user','group') and ident.isdigit() and int(ident)>0 else ''
+
+    def path(self, sha):
+        if not SHA.fullmatch(sha):
+            raise ValueError('Invalid content identity')
+        return self.content / f'{sha}.wav'
+
+    def snapshot(self, config):
+        with self.lock, connect(self.db) as c:
+            rows = c.execute('''SELECT v.*, b.rate,b.duration,p.state,p.operation,p.asset_id,p.moderation,p.error
+                FROM sound_variants v JOIN sound_content b ON b.sha=v.sha
+                LEFT JOIN sound_publications p ON p.sha=v.sha AND p.creator=?
+                ORDER BY v.owner,v.name,v.event,v.variant''', (self.creator(config),)).fetchall()
+        items = []
+        for row in rows:
+            r = dict(row)
+            r['events'] = json.loads(r['events']); r['profile'] = json.loads(r['profile'])
+            r['state'] = r['state'] or 'registered'
+            r['group'] = ':'.join((r['owner'], r['name'], r['event']))
+            r['sourceAvailable'] = self.path(r['sha']).is_file()
+            items.append(r)
+        return {'items':items,'monsters':self.monsters(),'events':list(EVENTS), 'defaults':DEFAULTS,
+                'publication':{k:config.get(k) for k in ('configured','creatorType','creatorId')}}
+
+    def register(self, data):
+        owner = str(data.get('owner',''))
+        name, event = str(data.get('name','')), str(data.get('event',''))
+        prefix,name = self.identity(owner,name,event,data.get('sourceFilename',''))
+        encoded = data.get('wav','')
+        if not isinstance(encoded,str) or len(encoded)>((MAX_BYTES+2)//3)*4:
+            raise ValueError('WAV request too large')
+        try: raw = base64.b64decode(encoded,validate=True)
+        except (ValueError,binascii.Error) as exc: raise ValueError('Invalid WAV encoding') from exc
+        raw, conversion = normalize_wav(raw)
+        rate,duration = inspect_wav(raw)
+        sha = hashlib.sha256(raw).hexdigest()
+        events, settings = tags(data,event), profile(data.get('profile',{}),event)
+        with self.lock, connect(self.db) as c:
+            c.execute('BEGIN IMMEDIATE')
+            variant = data.get('variant')
+            if variant in ('',None):
+                used = {r[0] for r in c.execute('SELECT variant FROM sound_variants WHERE owner=? AND name=? AND event=?',(owner,name,event))}
+                variant = next((i for i in range(1,1000) if i not in used),0)
+            if isinstance(variant,bool) or not re.fullmatch(r'[0-9]{1,3}',str(variant)) or not 1<=int(variant)<=999:
+                raise ValueError('Variant must be 01–999')
+            variant = int(variant)
+            filename = self.filename(prefix,name,event,variant)
+            existing = c.execute('SELECT id,sha,filename FROM sound_variants WHERE owner=? AND name=? AND event=? AND variant=?',(owner,name,event,variant)).fetchone()
+            if existing:
+                if existing['sha'] == sha: return {'id':existing['id'],'filename':existing['filename'],'existing':True,'conversion':conversion}
+                raise ValueError('Variant already registered; choose another variant')
+            if c.execute('SELECT id FROM sound_variants WHERE filename=?',(filename,)).fetchone():
+                raise ValueError('Filename belongs to another sound; choose another name or variant')
+            dest = self.path(sha)
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            if dest.exists():
+                if hashlib.sha256(dest.read_bytes()).hexdigest()!=sha: raise ValueError('Stored WAV hash mismatch')
+            else:
+                tmp=dest.with_suffix('.tmp'); tmp.write_bytes(raw); tmp.replace(dest)
+            c.execute('INSERT OR IGNORE INTO sound_content VALUES (?,?,?)',(sha,rate,duration))
+            cur=c.execute('INSERT INTO sound_variants(owner,name,event,variant,sha,filename,events,profile) VALUES (?,?,?,?,?,?,?,?)',
+                          (owner,name,event,variant,sha,filename,json.dumps(events),json.dumps(settings)))
+            return {'id':cur.lastrowid,'filename':filename,'existing':False,'conversion':conversion}
+
+    def row(self, ident):
+        with connect(self.db) as c:
+            row=c.execute('SELECT * FROM sound_variants WHERE id=?',(int(ident),)).fetchone()
+        if row is None: raise ValueError('Sound not found')
+        return dict(row)
+
+    def save(self,data):
+        r=self.row(data['id'])
+        with self.lock,connect(self.db) as c:
+            c.execute('UPDATE sound_variants SET events=?,profile=? WHERE id=?',
+                      (json.dumps(tags(data,r['event'])),json.dumps(profile(data.get('profile',{}),r['event'])),r['id']))
+        return {'id':r['id']}
+
+    def reassign(self,data):
+        """Change logical ownership only; content and creator publications remain immutable."""
+        with self.lock,connect(self.db) as c:
+            c.execute('BEGIN IMMEDIATE')
+            r=self.row(data['id'])
+            owner=str(data.get('owner','')); name=str(data.get('name',r['name']))
+            prefix,name=self.identity(owner,name,r['event'])
+            variant=data.get('variant',r['variant'])
+            if not re.fullmatch(r'[0-9]{1,3}',str(variant)) or not 1<=int(variant)<=999:
+                raise ValueError('Variant must be 01–999')
+            variant=int(variant); filename=self.filename(prefix,name,r['event'],variant)
+            if c.execute('SELECT id FROM sound_variants WHERE id<>? AND (filename=? OR (owner=? AND name=? AND event=? AND variant=?))',
+                         (r['id'],filename,owner,name,r['event'],variant)).fetchone():
+                raise ValueError('Target variant already exists; choose another number')
+            c.execute('UPDATE sound_variants SET owner=?,name=?,variant=?,filename=? WHERE id=?',(owner,name,variant,filename,r['id']))
+            return dict(id=r['id'],filename=filename,owner=owner,event=r['event'])
+
+    def preview(self,ident):
+        r=self.row(ident); raw=self.path(r['sha']).read_bytes()
+        if hashlib.sha256(raw).hexdigest()!=r['sha']: raise ValueError('Stored WAV hash mismatch')
+        return {'wav':base64.b64encode(raw).decode('ascii'),'filename':r['filename']}
+
+    def _publication(self,sha,creator):
+        with connect(self.db) as c:
+            r=c.execute('SELECT * FROM sound_publications WHERE sha=? AND creator=?',(sha,creator)).fetchone()
+        return dict(r) if r else None
+
+    def _set(self,sha,creator,**values):
+        r=self._publication(sha,creator) or dict(state='registered',operation='',asset_id='',moderation='',error='')
+        r.update(values)
+        with connect(self.db) as c:
+            c.execute('INSERT OR REPLACE INTO sound_publications VALUES (?,?,?,?,?,?,?,?)',
+                      (sha,creator,r['state'],r['operation'],r['asset_id'],r['moderation'],r['error'],time.time()))
+        return self._publication(sha,creator)
+
+    def publish(self,ident,credentials,action):
+        r=self.row(ident); sha=r['sha']; creator=self.creator(credentials); key=credentials['apiKey']
+        if not creator or not key: raise ValueError('Configure Open Cloud publication')
+        # Serialize submissions, including aliases. Never resubmit an ambiguous create.
+        with self.publication_lock:
+            p=self._publication(sha,creator)
+            if action=='publish' and p is None:
+                path=self.path(sha)
+                if hashlib.sha256(path.read_bytes()).hexdigest()!=sha: raise ValueError('Stored WAV hash mismatch')
+                self._set(sha,creator,state='submitting')
+                try:
+                    operation=cloud.create_audio_asset(path,display_name=Path(r['filename']).stem[:50],
+                        description='game1 sound: '+r['filename'],creator_type=credentials['creatorType'],creator_id=credentials['creatorId'],api_key=key)
+                except Exception as exc:
+                    return self._set(sha,creator,state='uncertain',error=str(exc))
+                return self._set(sha,creator,state='pending',operation=operation,error='')
+            if p is None: raise ValueError('Publish this sound first')
+            if action=='publish': return p
+            if p['asset_id']:
+                result=cloud.get_asset(p['asset_id'],api_key=key)
+                moderation=(result.get('moderationResult') or {}).get('moderationState') or p['moderation']
+                return self._set(sha,creator,state='published',moderation=moderation,error='')
+            if not p['operation']: raise ValueError('Create result uncertain; check Creator Dashboard before retrying')
+            result=cloud.get_operation(p['operation'],api_key=key)
+            if result.get('done') is not True: return p
+            if result.get('error'): return self._set(sha,creator,state='failed',error=json.dumps(result['error']))
+            response=result.get('response') or {}; asset=str(response.get('assetId') or '')
+            if not asset.isdigit() or int(asset)<=0: return self._set(sha,creator,state='uncertain',error='Operation completed without Audio ID')
+            return self._set(sha,creator,state='published',asset_id=asset,moderation=(response.get('moderationResult') or {}).get('moderationState') or '',error='')

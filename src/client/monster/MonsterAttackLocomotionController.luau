@@ -280,6 +280,18 @@ local function step(deltaTime: number)
 	Pool:Cleanup(now)
 end
 
+-- Read-only observation of the actual lower-body owner, including the pooled
+-- invisible source. Sound does not acquire another sampler or Animator.
+function Controller.GetSoundLowerTrack(model)
+    local entry = entries[model]
+    local sampler = entry and entry.sampler
+    if entry and sampler and entry.weight >= 0.5 and sampler.track and sampler.track.IsPlaying
+        and sampler.track.Length > 0 then
+        return sampler.track, tostring(model:GetAttribute("MonsterRunAnimationId") or "")
+    end
+    return nil
+end
+
 function Controller.Start()
 	if started then
 		return

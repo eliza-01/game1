@@ -25,7 +25,7 @@ function Pool.Update(now, listener)
         if voice.busy then
             local sound = voice.sound
             if not sound.Parent then release(voice)
-            elseif not listener or (sound.Parent.Position-listener).Magnitude > sound.RollOffMaxDistance then release(voice)
+            elseif not listener or (sound.Parent.Position-listener).Magnitude >= sound.RollOffMaxDistance then release(voice)
             elseif sound.IsLoaded then
                 if not sound.IsPlaying or now > voice.deadline then release(voice) end
             elseif now-voice.started > LOAD_TIMEOUT then
@@ -43,7 +43,7 @@ function Pool.Play(model, cue, listener)
     local distance=(root.Position-listener).Magnitude
     local candidates={}
     for _, variant in ipairs(cue.variants) do
-        if variant.volume>0 and distance<=variant.distance then candidates[#candidates+1]=variant end
+        if variant.volume>0 and distance<variant.distance then candidates[#candidates+1]=variant end
     end
     if #candidates==0 then return end
     local history=last[model]
@@ -60,9 +60,11 @@ function Pool.Play(model, cue, listener)
     local sound=voice.sound
     sound.SoundId="rbxassetid://"..variant.assetId
     sound.Volume=variant.volume
-    sound.RollOffMode=Enum.RollOffMode.InverseTapered
+    -- Native linear falloff: full gain at origin, zero at configured range.
+    -- Do not multiply by distance again in the client scheduler.
+    sound.RollOffMode=Enum.RollOffMode.Linear
+    sound.RollOffMinDistance=0
     sound.RollOffMaxDistance=variant.distance
-    sound.RollOffMinDistance=math.min(5,variant.distance*0.25)
     sound.PlaybackSpeed=1+random:NextNumber(-variant.pitch,variant.pitch)/100
     sound.Looped=false
     sound.Parent=root

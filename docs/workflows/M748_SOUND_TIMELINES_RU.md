@@ -18,3 +18,9 @@ Runtime наблюдает только существующий Animator и н�
 `python -m unittest discover -s system/verify -p 'test_m748*.py' -q`
 
 Офлайн проверяются реестр, нормализованное время, варианты, смена ревизии, bridge и Lua engine doubles. Studio и Published DEV необходимо проверить отдельно: WAV и published Audio ID могут отличаться по задержке загрузки; первая загрузка CDN не гарантирует точное аудио-время. Проверить шаги walk/run/attack locomotion, смерть/fall, hit/damage, дальность и LOD, отсутствие повторов при перемотке, отсутствие звука у незарегистрированного монстра. Права Audio в Experience проверяются владельцем. Браузерный WAV preview не является проверкой прав Roblox.
+
+## M751 · Линейное затухание
+
+Нативный `Sound.RollOffMode = Linear`, `RollOffMinDistance = 0`, `RollOffMaxDistance = variant.distance`. Для новых регистраций Volume = 1 и Distance = 100 studs. Номинальный относительный коэффициент затухания: `max(0, 1 - distance / range)`; громкость самого ассета и множитель cue остаются отдельными. Измерение от штатного Roblox listener (обычно камера), не от персонажа. Настройки уже сохранённых звуков не перезаписываются: Playback → Volume 1 / Distance 100 → Save settings при необходимости. При достижении границы голос не выделяется / освобождается. Никаких дополнительных циклов, изменения глобального listener, публикаций и изменения AI. Браузерный preview остаётся исходником без пространственного затухания.
+
+Проверка: `python -m unittest discover -s system/verify -p 'test_m751*.py' -q`. Lua doubles проверяют конфигурацию native Sound, переиспользование, границу и отсутствие двойного усиления/ослабления. Реальное акустическое измерение в Studio NOT_RUN. Проверить 0/25/50/75/100 studs от камеры с Volume 1 и gain 1.

@@ -64,7 +64,7 @@ class SoundTimelineTest(unittest.TestCase):
         self.assertEqual(len(snap['bindings'][self.key]['markers']),2)
         row=self.runtime()[self.owner]['clips']['100'];self.assertEqual(row['slot'],'run')
         self.assertEqual([m['time'] for m in row['markers']],[.2,.7]);self.assertEqual(len(row['markers'][0]['variants']),2)
-        self.assertEqual(row['markers'][1]['variants'][0]['volume'],.25)
+        self.assertEqual(row['markers'][1]['variants'][0]['volume'],.5)
         self.assertEqual(self.combat.manifest_path.read_bytes(),before)
         self.assertEqual(next(c for c in snap['clips'] if c['clipId']=='guardian_01__attack')['combatEvents']['Hit']['normalizedTime'],.5)
     def test_auto_variants_approval_and_creator_scoping(self):

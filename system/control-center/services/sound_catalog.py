@@ -18,7 +18,7 @@ import opencloud_assets as cloud
 from services.sound_wav import normalize_wav
 
 EVENTS = ('step', 'attack', 'hit', 'damage', 'death', 'fall', 'land', 'idle', 'combatidle', 'aggro', 'spawn')
-DEFAULTS = dict(zip(EVENTS, ((.5,40),(.8,65),(.8,65),(.7,60),(.9,80),(.8,65),(.6,50),(.4,35),(.6,60),(.8,80),(.8,65))))
+DEFAULTS = {event: (1.0, 100) for event in EVENTS}  # M751: neutral gain, linear range in studs
 MAX_BYTES = 20 * 1024 * 1024
 TOKEN = re.compile(r'[a-z0-9]+(?:_[a-z0-9]+)*\Z')
 SHA = re.compile(r'[a-f0-9]{64}\Z')

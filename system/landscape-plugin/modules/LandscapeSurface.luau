@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 -- Canonical Location placement frame. Imported MeshPart/PivotOffset/Bone
 -- coordinates remain owned by DecoAssetLoader; this module only calculates
 -- where to move the intact model. Do not rebuild or move the rig's own pivot.
@@ -28,7 +29,7 @@ end
 function Surface.Raycast(workspace, mouse, maxDistance: number)
     local ray = mouse.UnitRay
     local ignore = {}
-    local decor = workspace:FindFirstChild("Game1LandscapeDecor")
+    local decor = SystemFolders.Find(workspace, "Game1LandscapeDecor")
     if decor then table.insert(ignore, decor) end
     local camera = workspace.CurrentCamera
     if camera then table.insert(ignore, camera) end

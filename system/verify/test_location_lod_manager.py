@@ -136,8 +136,8 @@ class TestLocationLodManager(unittest.TestCase):
         source = report()
         source['protected'] = [
             {'kind':'landscape_attachment','slug':'stone_fence_02',
-             'path':'Workspace.Game1LandscapeDecor.Branches.Branch_a.Attachments.lantern_a',
-             'ownerPath':'Workspace.Game1LandscapeDecor.Branches.Branch_a.Attachments.lantern_a',
+             'path':'Workspace.system.Game1LandscapeDecor.Branches.Branch_a.Attachments.lantern_a',
+             'ownerPath':'Workspace.system.Game1LandscapeDecor.Branches.Branch_a.Attachments.lantern_a',
              'name':'lantern_a','authorSlug':'stone_fence_02','branchStrokeId':'stroke-123',
              'anchorKind':'stem','reason':'LandscapePainter authored attachment',
              'review':False,'protectedFromRuntime':True},

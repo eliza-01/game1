@@ -6,8 +6,8 @@ explicit authoring presentation, not a database identity or Workspace path.
 from __future__ import annotations
 
 CATEGORY_GROUPS = (
-    ('flora', 'Flora', ('tree', 'bush', 'ivy', 'flower', 'leaf', 'rock')),
-    ('structure', 'Structure', ('light', 'fence', 'ladder', 'bridge', 'pillar', 'post')),
+    ('flora', 'Flora', ('tree', 'bush', 'ivy', 'flower', 'leaf', 'rock', 'water', 'grass')),
+    ('structure', 'Structure', ('light', 'fence', 'ladder', 'bridge', 'pillar', 'post', 'defence')),
     ('prop', 'Prop', ('prop', 'decoration', 'building')),
 )
 CATEGORIES = tuple(item for _, _, names in CATEGORY_GROUPS for item in names)

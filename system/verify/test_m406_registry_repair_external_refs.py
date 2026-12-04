@@ -55,8 +55,8 @@ def placement(key, pid, position):
 def landscape(key):
     return {'kind': 'landscape_attachment', 'key': key, 'slug': 'ground_torch_01',
             'authorSlug': 'ground_torch_01', 'name': 'ground_torch_01_' + key,
-            'path': 'Workspace.Game1LandscapeDecor.' + key,
-            'ownerPath': 'Workspace.Game1LandscapeDecor', 'branchStrokeId': '',
+            'path': 'Workspace.system.Game1LandscapeDecor.' + key,
+            'ownerPath': 'Workspace.system.Game1LandscapeDecor', 'branchStrokeId': '',
             'anchorKind': 'branch', 'reason': 'verified external owner',
             'review': False, 'protectedFromRuntime': True, 'canSync': False,
             'needsTexture': False, 'needsOwnerCleanup': False,

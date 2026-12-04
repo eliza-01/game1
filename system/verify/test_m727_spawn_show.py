@@ -33,7 +33,7 @@ class SpawnShow(unittest.TestCase):
         self.assertEqual(kwargs['place_id'], 42)
         self.assertEqual(kwargs['map_key'], 'main')
         return dict(action=action, operationId=kwargs['operation_id'], spawnId=kwargs['spawn_id'],
-                    placeId=42, mapKey='main', entityKind='monster', selected=True, markerPath='Workspace.Game1Authoring.MonsterSpawns.Toad')
+                    placeId=42, mapKey='main', entityKind='monster', selected=True, markerPath='Workspace.system.Game1Authoring.MonsterSpawns.Toad')
 
     def test_select_and_reject_bad_ack_without_writes(self):
         before = self.prepare()
@@ -68,7 +68,7 @@ class SpawnShow(unittest.TestCase):
                     time.sleep(.02)
             else: self.fail('Bridge did not start')
             self.assertEqual((command['action'],command['placeId'],command['mapKey'],command['spawnId']),('select',42,'main',self.args['spawnId']))
-            result={**command,'selected':True,'markerPath':'Workspace.Game1Authoring.MonsterSpawns.Toad'}
+            result={**command,'selected':True,'markerPath':'Workspace.system.Game1Authoring.MonsterSpawns.Toad'}
             with urlopen(Request(url+'/monster-spawn-result',headers=headers,data=json.dumps(result).encode()),timeout=5) as response:
                 self.assertEqual(response.status,200)
             self.assertTrue(future.result(timeout=5)['ok'])

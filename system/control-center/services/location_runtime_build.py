@@ -21,6 +21,8 @@ import uuid
 
 from xml.etree import ElementTree as etree
 
+from .workspace_system_folders import AUTHORING, LANDSCAPE, in_root, named, system_folder
+
 
 def _sha(path):
     digest = hashlib.sha256()
@@ -81,13 +83,11 @@ def _authoring_marker_root(tree):
                  if node.tag == 'Item' and node.get('class') == 'Workspace']
     if len(workspace) != 1:
         raise ValueError('Saved Place must include exactly one Workspace service')
-    roots = [node for node in workspace[0] if node.tag == 'Item'
-             and _name(node) == 'Game1Authoring']
-    if not roots:
-        return workspace[0], None, set()
-    if len(roots) != 1 or roots[0].get('class') != 'Folder':
-        raise ValueError('Workspace.Game1Authoring must be one editor-owned Folder')
-    authored = {roots[0], *_items(roots[0])}
+    system = system_folder(workspace[0])
+    folder = named(system, 'Game1Authoring')
+    if folder is None:
+        return system, None, set()
+    authored = {folder, *_items(folder)}
     refs = [node.get('referent') for node in authored]
     if any(not ref for ref in refs) or len(refs) != len(set(refs)):
         raise ValueError('Game1Authoring contains missing or duplicate XML referents')
@@ -98,13 +98,13 @@ def _authoring_marker_root(tree):
         for ref in node.findall('./Properties/Ref'):
             if (ref.text or '').strip() in owned_refs:
                 raise ValueError('External reference into Game1Authoring; cannot strip safely')
-    return workspace[0], roots[0], owned_refs
+    return system, folder, owned_refs
 
 
 def _strip_authoring_markers(tree):
-    workspace, folder, refs = _authoring_marker_root(tree)
+    system, folder, refs = _authoring_marker_root(tree)
     if folder is not None:
-        workspace.remove(folder)
+        system.remove(folder)
     return refs
 
 
@@ -275,7 +275,7 @@ def _verify(source_tree, rows, targets):
         # than DecoManager's slug__<8 hex>. Both belong to the selected type;
         # never silently leave unscanned copies in the compiled Runtime.
         if any(_name(model) == slug or _name(model).startswith(slug + '__')
-               or (path.startswith('Workspace.Game1LandscapeDecor.')
+               or (in_root(path, LANDSCAPE)
                    and re.fullmatch(re.escape(slug) + r'_[0-9a-f]{8}', _name(model)))
                for slug in targets for model in models) and path not in selected_paths:
             raise ValueError('Uninventoried target Location Model in saved Place: ' + path)
@@ -658,6 +658,7 @@ class RuntimePlaceBuilder:
         _source_size(source)
         source_digest = _sha(source)
         tree = _parse(source)
+        _, authoring_root, authoring_refs = _authoring_marker_root(tree)
         scripts = self._verify_scripts(tree)
         from .torch_runtime_validation import inventory as torch_inventory
         torches = torch_inventory(tree)
@@ -665,7 +666,6 @@ class RuntimePlaceBuilder:
         waters = water_inventory(tree)
         from .landmark_runtime_validation import inventory as landmark_inventory
         landmark_ranges, landmark_residents = landmark_inventory(tree, (row['path'] for row in rows))
-        _, authoring_root, authoring_refs = _authoring_marker_root(tree)
         targets = sorted({row['slug'] for row in rows})
         selected = _verify(tree, rows, targets)
         from .house_runtime_compilation import inspect as inspect_houses, payload as house_payload
@@ -787,7 +787,7 @@ class RuntimePlaceBuilder:
                 if prop.text != expected_value:
                     raise RuntimeError('Runtime Workspace streaming value mismatch: ' + property_name)
             after_refs = [node.get('referent') for node in _items(rebuilt.getroot())]
-            if any(path == 'Workspace.Game1Authoring' or path.startswith('Workspace.Game1Authoring.')
+            if any(in_root(path, AUTHORING)
                    for path, _ in _model_paths(rebuilt.getroot())):
                 raise RuntimeError('Editor-only Game1Authoring leaked into Runtime Place')
             # Every removed visual referent must also disappear from all Ref

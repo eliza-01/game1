@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
+local SystemFolders = require(Shared:WaitForChild("world"):WaitForChild("WorkspaceSystemFolders"))
 local Config = require(Shared:WaitForChild("world"):WaitForChild("LandscapeSwayConfig"))
 local Distances = require(script.Parent:WaitForChild("WorldEffectDistances"))
 local Graphics = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("GraphicsState"))
@@ -138,7 +139,7 @@ local function ensureRunning()
 end
 
 local function scanNearby()
-    local folder = workspace:FindFirstChild("Game1LandscapeDecor")
+    local folder = SystemFolders.Find(workspace, "Game1LandscapeDecor")
     local position = viewerPosition()
     if not folder or not position then return end
     local candidates = {}
@@ -260,13 +261,7 @@ end
 function Controller.Start()
     if started then return end
     started = true
-    workspace.ChildAdded:Connect(function(item)
-        if item.Name == "Game1LandscapeDecor" then bindFolder(item) end
-    end)
-    workspace.ChildRemoved:Connect(function(item)
-        if item == boundFolder then bindFolder(nil) end
-    end)
-    bindFolder(workspace:FindFirstChild("Game1LandscapeDecor"))
+    SystemFolders.Watch(workspace, "Game1LandscapeDecor", bindFolder)
     -- Observe nearby indexed candidates; no periodic hierarchy inventory.
     -- The 24 Hz visual loop is disconnected when no targets are nearby.
     task.spawn(function()

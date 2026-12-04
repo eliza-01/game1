@@ -67,7 +67,7 @@ def inventory(tree):
                 if legacy:
                     raise ValueError(f'{label}: Block Fire and legacy Fire coexist; replace in Fire Tuner')
         for child in node.findall('Item'):
-            if cls == 'Workspace' and name(child) == 'Game1Authoring':
+            if cls == 'Folder' and label == 'system' and parent is not None and parent.get('class') == 'Workspace' and name(child) == 'Game1Authoring':
                 continue
             walk(child, node, parent)
     for workspace in tree.getroot().findall('Item'):

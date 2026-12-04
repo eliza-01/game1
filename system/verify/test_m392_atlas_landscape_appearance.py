@@ -96,8 +96,8 @@ class PainterAppearanceContract(unittest.TestCase):
     def test_reject_forged_external_authority(self):
         catalog = {'items': [{'slug': 'lantern_03'}]}
         base = {'kind':'landscape_attachment','slug':'lantern_03','key':'x1',
-                'name':'lantern_03_123','path':'Workspace.Game1LandscapeDecor.Attachments.lantern_03_123',
-                'ownerPath':'Workspace.Game1LandscapeDecor.Attachments.lantern_03_123',
+                'name':'lantern_03_123','path':'Workspace.system.Game1LandscapeDecor.Attachments.lantern_03_123',
+                'ownerPath':'Workspace.system.Game1LandscapeDecor.Attachments.lantern_03_123',
                 'authorSlug':'lantern_03','branchStrokeId':'b1','anchorKind':'stem',
                 'reason':'LandscapePainter authored attachment','review':False,
                 'protectedFromRuntime':True,'canSync':True,'needsTexture':True}

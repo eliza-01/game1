@@ -152,7 +152,7 @@ function LandscapeWidget.new(widget, actions)
     self.statusLabel = caption(scroll, "Выбери «Ветка» для размещения", 58, MUTED)
     self.statusLabel.TextWrapped = true
     caption(scroll, "ЛКМ — следующая точка · Enter — закончить · Esc — отменить текущую линию", 52)
-    caption(scroll, "Геометрия сохраняется в Workspace / Game1LandscapeDecor / Branches. Ctrl+Z отменяет размещение.", 58)
+    caption(scroll, "Геометрия сохраняется в Workspace / system / Game1LandscapeDecor / Branches. Ctrl+Z отменяет размещение.", 58)
     self:Refresh()
     return self
 end

@@ -20,7 +20,7 @@ def source(path):
 class LeafAndLodDebugM434(TestCase):
     def test_leaf_is_first_class_category_across_all_consumers(self):
         self.assertEqual(taxonomy.CATEGORY_GROUPS[0][2],
-                         ('tree', 'bush', 'ivy', 'flower', 'leaf', 'rock'))
+                         ('tree', 'bush', 'ivy', 'flower', 'leaf', 'rock', 'water', 'grass'))
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             store = LocationAssetStore(root)

@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 -- Edit-mode authoring. Selection belongs to this dock, never to Explorer.
 local Workspace=game:GetService("Workspace")
 local RunService=game:GetService("RunService")
@@ -7,8 +8,7 @@ local Routes={}
 local ROOT="Game1RescueRoutes"
 local DEFAULT_CATALOG="Unsorted"
 local function root(create)
-    local f=Workspace:FindFirstChild(ROOT)
-    if not f and create then f=Instance.new("Folder"); f.Name=ROOT; f.Parent=Workspace end
+    local f=if create then SystemFolders.Ensure(Workspace, ROOT) else SystemFolders.Find(Workspace, ROOT)
     assert(not f or f:IsA("Folder"),"Rescue route root must be a Folder")
     return f
 end

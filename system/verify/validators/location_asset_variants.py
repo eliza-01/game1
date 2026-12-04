@@ -71,7 +71,7 @@ def check_location_asset_variants(root: Path, report_error: Callable[[str], None
         'ladder="Ladder"',
         'flower="Flower"',
         'local CATEGORY_ORDER = { "tree", "bush", "ivy", "flower", "leaf", "rock",',
-        'local row = math.floor((index - 1) / 4)',
+        'local row = math.floor((index - 1) / 5)',
     ]:
         if required not in deco_manager_text:
             report_error(f"m46 DecoManager Decorations category missing {required}")

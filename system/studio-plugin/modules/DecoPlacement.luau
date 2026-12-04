@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 local DecoTransform = require(script.Parent.DecoTransform)
 local DecoAssetPreparation = require(script.Parent.DecoAssetPreparation)
 local DecoPlacedAssetSync = require(script.Parent.DecoPlacedAssetSync)
@@ -23,6 +24,9 @@ local CATEGORY_FOLDERS = {
     bridge = "Bridges",
     pillar = "Pillars",
     post = "Posts",
+    defence = "Defence",
+    water = "Water",
+    grass = "Grass",
 }
 
 local function prepareGhost(model: Model)
@@ -60,16 +64,7 @@ function DecoPlacement.new(config: any)
 end
 
 function DecoPlacement:_root(): Folder
-    local root = self.Workspace:FindFirstChild(ROOT_NAME)
-    if root and not root:IsA("Folder") then
-        error("Workspace." .. ROOT_NAME .. " exists but is not a Folder")
-    end
-    if root == nil then
-        root = Instance.new("Folder")
-        root.Name = ROOT_NAME
-        root.Parent = self.Workspace
-    end
-    return root :: Folder
+    return SystemFolders.Ensure(self.Workspace, ROOT_NAME) :: Folder
 end
 
 function DecoPlacement:_categoryFolder(category: string): Folder
@@ -104,7 +99,7 @@ function DecoPlacement:_raycast(): RaycastResult?
     if self.ghost ~= nil then
         table.insert(excluded, self.ghost)
     end
-    local authoring = self.Workspace:FindFirstChild("Game1Authoring")
+    local authoring = SystemFolders.Find(self.Workspace, "Game1Authoring")
     if authoring ~= nil then
         table.insert(excluded, authoring)
     end
@@ -266,7 +261,7 @@ function DecoPlacement:start(template: Model, row: any, statusCallback: (string)
 end
 
 function DecoPlacement:serialize(): { any }
-    local root = self.Workspace:FindFirstChild(ROOT_NAME)
+    local root = SystemFolders.Find(self.Workspace, ROOT_NAME)
     if root == nil then
         return {}
     end

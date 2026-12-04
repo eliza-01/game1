@@ -1,5 +1,7 @@
 # Навигация по документации game1
 
+**M757 revised · Workspace.system / Location taxonomy (offline; native Studio NOT_RUN).** Based directly on M755a.1; M756 recovery not installed or required. Five system folders migrate by Edit Command Bar using shared `WorkspaceSystemFolders.Migrate(workspace)`, with conflict preflight and original Instance identity preserved. No new toolbar button or Undo changes. Flora: water, grass; Structure: defence. See `docs/workflows/M757_WORKSPACE_SYSTEM_RU.md`.
+
 **M755a.1 · Extra Range preview hotfix (offline; native Studio NOT_RUN).** Editor-only two-sided, always-on-top yellow/red volumes (transparency 0.75); independently valid draft boundaries remain visible during invalid water pair editing, with inline validation. Apply remains strict, saved values and Runtime unchanged.
 
 **M755a · Extra Range / static landmarks (offline; native Studio/DEV NOT_RUN).** Independent saved Hide/Off for standalone static Parts and Light/Fire, water FULL → flat authored surface → Hide, yellow/red preview (editor-only), explicit small opt-in Persistent landmark Model with restore; existing visual/effect/water owners and schedulers, no global radius increase. Runtime XML preserves attributes/tags/model streaming mode, Preflight counts and fails on managed conflicts. M754 appearance remains unchanged; independent Material/Color flags and compiled registered Extra FULL/LOD1/LOD2 remain open in M755b. See `docs/workflows/M755A_EXTRA_LANDMARK_RANGE_RU.md`.

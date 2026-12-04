@@ -9,7 +9,6 @@ local EnvironmentAssetVisuals = require(script.Parent:WaitForChild("EnvironmentA
 
 local EnvironmentAssetService = {}
 
-local ROOT_NAME = "Game1DecoAssets"
 local LOCATION_ASSET_ID_ATTRIBUTE = "Game1DecoAssetSlug"
 
 local started = false
@@ -179,14 +178,7 @@ function EnvironmentAssetService.Start()
     started = true
 
     clearConnections()
-    local root = Workspace:FindFirstChild(ROOT_NAME)
-    if root == nil then
-        root = Instance.new("Folder")
-        root.Name = ROOT_NAME
-        root.Parent = Workspace
-    end
-
-    -- Game1DecoAssets remains the authoring default, not a gameplay boundary.
+    -- Workspace.system.Game1DecoAssets remains the authoring default, not a gameplay boundary.
     -- Published location identity is the Game1DecoAssetSlug attribute anywhere
     -- under Workspace, including arbitrarily nested folders.
     scanWorkspace()

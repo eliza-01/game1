@@ -91,6 +91,7 @@ foreach($Marker in @(
     'DecoPreviewWorld',
     'Save Assets Data',
     'Game1DecoAssets',
+    'WorkspaceSystemFolders',
     'Game1AuthoringMarkers',
     'Game1NpcSpawnMarkers',
     'StudioMarkerVisibility',

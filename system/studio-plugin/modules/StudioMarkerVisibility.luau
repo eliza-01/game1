@@ -141,7 +141,7 @@ function Visibility:SetVisible(value: boolean)
         :format(if value then "shown" else "hidden", count))
     if count == 0 then
         warn("[game1][studio-markers] no authored marker models in Workspace; "
-            .. "check Workspace.Game1Authoring or use Restore markers in Asset Manager "
+            .. "check Workspace.system.Game1Authoring or use Restore markers in Asset Manager "
             .. "(Monster/NPC Population and Locations). In Play, the complete Game1Authoring folder is removed by runtime.")
     end
 end

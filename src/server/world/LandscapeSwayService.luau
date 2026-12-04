@@ -1,3 +1,4 @@
+local SystemFolders = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("world"):WaitForChild("WorkspaceSystemFolders"))
 -- Server-authoritative impact notifications and a future weather event entrypoint.
 -- No moving assemblies, physics simulation or ongoing Workspace polling.
 local Players = game:GetService("Players")
@@ -46,7 +47,7 @@ end
 -- Sway proxies are immutable authoring output and queried with a bounded radius.
 function Service.MeleeArc(root: BasePart, reach: number, arcAngle: number, facingDirection: Vector3?)
     if not remote or not root or not root.Parent then return end
-    local decor = Workspace:FindFirstChild(ROOT)
+    local decor = SystemFolders.Find(Workspace, ROOT)
     if not decor then return end
     local params = OverlapParams.new()
     params.FilterType = Enum.RaycastFilterType.Include

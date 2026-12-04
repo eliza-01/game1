@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 -- Edit-mode surface placement. Does not change the imported rig's orientation,
 -- bones, bind matrices, or asset identities. One click creates one stand clone.
 local Placement = {}
@@ -5,15 +6,7 @@ local Placement = {}
 local FOLDER_NAME = "Game1CharacterTestStands"
 
 local function standFolder(workspace: Workspace): Folder
-    local existing = workspace:FindFirstChild(FOLDER_NAME)
-    if existing then
-        assert(existing:IsA("Folder"), FOLDER_NAME .. " must be a Folder")
-        return existing
-    end
-    local folder = Instance.new("Folder")
-    folder.Name = FOLDER_NAME
-    folder.Parent = workspace
-    return folder
+    return SystemFolders.Ensure(workspace, FOLDER_NAME)
 end
 
 local function nextName(folder: Folder, profileId: string): string

@@ -7,6 +7,9 @@
     },
     "modules": {
       "$className": "Folder",
+      "WorkspaceSystemFolders": {
+        "$path": "../../src/shared/world/WorkspaceSystemFolders.luau"
+      },
       "BranchPath": {
         "$path": "modules/BranchPath.luau"
       },

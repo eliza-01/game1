@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 local HttpService = game:GetService("HttpService")
 local BranchPath = require(script.Parent.BranchPath)
 local BranchGeometry = require(script.Parent.BranchGeometry)
@@ -130,15 +131,7 @@ function BranchPlacement:Commit(toAnchor)
         return false
     end
     local ok, err = pcall(function()
-        local root = self.workspace:FindFirstChild("Game1LandscapeDecor")
-        if root and not root:IsA("Folder") then
-            error("Workspace.Game1LandscapeDecor must be a Folder")
-        end
-        if not root then
-            root = Instance.new("Folder")
-            root.Name = "Game1LandscapeDecor"
-            root.Parent = self.workspace
-        end
+        local root = SystemFolders.Ensure(self.workspace, "Game1LandscapeDecor")
         local branches = root:FindFirstChild("Branches")
         if branches and not branches:IsA("Folder") then
             error("Game1LandscapeDecor.Branches must be a Folder")

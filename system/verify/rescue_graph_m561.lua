@@ -25,7 +25,10 @@ local function route(name,points)
 end
 local function loadGraph(routes,maxHeightDelta)
     local folder=inst('Folder','Game1RescueRoutes',routes)
-    game={GetService=function() return {FindFirstChild=function() return folder end} end}
+    local world={FindFirstChild=function(_,name) if name=='Game1RescueRoutes' then return folder end end}
+    local shared={WaitForChild=function(self,name) if name=='WorkspaceSystemFolders' then return name else return self end end}
+    game={GetService=function(_,name) if name=='Workspace' then return world else return shared end end}
+    package.loaded.WorkspaceSystemFolders=assert(loadfile('src/shared/world/WorkspaceSystemFolders.luau'))()
     local directory=path:match('^(.*[/\\])') or ''
     script={Parent={WaitForChild=function(_,name) return name end}}
     package.loaded.MonsterNavigationConfig={searchDistance=40,routeConnectionHeight=maxHeightDelta or 2}

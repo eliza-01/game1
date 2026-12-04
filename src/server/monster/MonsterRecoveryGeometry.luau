@@ -1,3 +1,4 @@
+local SystemFolders = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("world"):WaitForChild("WorkspaceSystemFolders"))
 local Trace=require(script.Parent:WaitForChild("MonsterNavigationTrace"))
 local Config=require(script.Parent:WaitForChild("MonsterNavigationConfig"))
 -- Local geometry queries. Terrain remains physical, but is not an obstacle query hit.
@@ -23,9 +24,10 @@ function Geometry.Body(agent)
 end
 function Geometry.Params(agent)
     local ignore={agent.model,Workspace.Terrain}
-    for _,name in ipairs({"Monsters","NPCs","Npcs","Game1RescueRoutes"}) do
+    for _,name in ipairs({"Monsters","NPCs","Npcs"}) do
         local f=Workspace:FindFirstChild(name); if f then table.insert(ignore,f) end
     end
+    local routes=SystemFolders.Find(Workspace,"Game1RescueRoutes"); if routes then table.insert(ignore,routes) end
     for _,player in ipairs(Players:GetPlayers()) do if player.Character then table.insert(ignore,player.Character) end end
     local ray=RaycastParams.new()
     ray.FilterType=Enum.RaycastFilterType.Exclude; ray.FilterDescendantsInstances=ignore

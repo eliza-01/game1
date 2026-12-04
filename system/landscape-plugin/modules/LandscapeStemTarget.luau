@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 -- Studio-only snapping to authored Landscape Painter stems. Existing M282 stems
 -- have CanQuery=false; we intentionally do not modify Place just to pick them.
 -- Scanner works on named authored cylinders, never arbitrary Workspace geometry.
@@ -8,7 +9,7 @@ local MAX_PICK_RADIUS = 1.2
 local MIN_PICK_RADIUS = 0.24
 
 local function branchFolder(workspace)
-    local root = workspace:FindFirstChild(DECOR_ROOT)
+    local root = SystemFolders.Find(workspace, DECOR_ROOT)
     local folder = if root then root:FindFirstChild("Branches") else nil
     if folder and folder:IsA("Folder") then return folder end
     return nil

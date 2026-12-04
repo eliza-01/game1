@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 -- M243: one placement-ownership rule for Location Find and scoped Sync.
 -- Grouping models may carry old Deco attributes; the nearest fully stamped
 -- ancestor of a MeshPart is its placement. Do not infer ownership from names.
@@ -17,7 +18,7 @@ end
 function Owner.ForPart(workspace: Workspace, part: MeshPart, slug: string,
     aliases: {string}?): Model?
     if not part:IsDescendantOf(workspace) then return nil end
-    local authoring = workspace:FindFirstChild("Game1Authoring")
+    local authoring = SystemFolders.Find(workspace, "Game1Authoring")
     local camera = workspace.CurrentCamera
     if (authoring and part:IsDescendantOf(authoring))
         or (camera and part:IsDescendantOf(camera)) then return nil end

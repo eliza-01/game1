@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 -- Native Edit Mode Parts only; persistence through the authenticated agent.
 local Frames = require(script.Parent:WaitForChild("SocketVolumeFrames"))
 local Plot = require(script.Parent:WaitForChild("PlotVolumeContract"))
@@ -139,8 +140,7 @@ return function(services)
         setAnchor(selected.Name)
     end
     local function authoringFolder()
-        local root=Workspace:FindFirstChild("Game1Authoring")
-        if not root then root=Instance.new("Folder");root.Name="Game1Authoring";root.Parent=Workspace end
+        local root=SystemFolders.Ensure(Workspace, "Game1Authoring")
         assert(root:IsA("Folder"),"Game1Authoring must be a Folder")
         local old=root:FindFirstChild("SocketVolumeDraft")
         if old then old:Destroy() end
@@ -395,7 +395,7 @@ return function(services)
     button.Click:Connect(function()
         if RunService:IsRunning() then return end
         if not widget.Enabled then
-            local root=Workspace:FindFirstChild("Game1Authoring")
+            local root=SystemFolders.Find(Workspace, "Game1Authoring")
             local orphan=root and root:FindFirstChild("SocketVolumeDraft")
             if orphan then orphan:Destroy() end
         end

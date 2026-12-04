@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 -- NPC-only Studio placement gesture. Monster placement remains unchanged.
 -- Hover to select the ground, press LMB to lock the point, drag horizontally
 -- to rotate the published rig, release LMB to commit; Escape cancels.
@@ -26,7 +27,7 @@ function NpcSpawnPlacement.Place(context: any): any
     params.FilterType = Enum.RaycastFilterType.Exclude
     params.RespectCanCollide = true
     local excluded: {Instance} = {}
-    local authoring = workspace:FindFirstChild("Game1Authoring")
+    local authoring = SystemFolders.Find(workspace, "Game1Authoring")
     if authoring then
         table.insert(excluded, authoring)
     end

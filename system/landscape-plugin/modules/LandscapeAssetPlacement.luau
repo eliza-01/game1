@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 -- Edit-mode pivot placement with a surface reticle, reversible history,
 -- optional procedural tether, and a detached published-model template.
 local HttpService = game:GetService("HttpService")
@@ -50,13 +51,7 @@ local function replaceTether(model: Model, point: Vector3, target: Vector3, sett
 end
 
 local function authoredFolder(workspace)
-    local root = workspace:FindFirstChild(ROOT_NAME)
-    if root and not root:IsA("Folder") then error(ROOT_NAME .. " must be a Folder") end
-    if not root then
-        root = Instance.new("Folder")
-        root.Name = ROOT_NAME
-        root.Parent = workspace
-    end
+    local root = SystemFolders.Ensure(workspace, ROOT_NAME)
     local folder = root:FindFirstChild(ASSETS_NAME)
     if folder and not folder:IsA("Folder") then error(ROOT_NAME .. ".Assets must be a Folder") end
     if not folder then
@@ -431,7 +426,7 @@ function Placement:ApplyToSelection(config)
             or localNormal.Magnitude < 0.0001 then
             error("Крепление к стеблю повреждено · Apply отменён")
         end
-        local stems = self.workspace:FindFirstChild(ROOT_NAME)
+        local stems = SystemFolders.Find(self.workspace, ROOT_NAME)
         stems = if stems then stems:FindFirstChild("Branches") else nil
         local branch = StemTarget.IsAuthoredStem(link.Value, stems)
         if not branch or not model:IsDescendantOf(branch) then

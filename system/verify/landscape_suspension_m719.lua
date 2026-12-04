@@ -42,6 +42,8 @@ local pose=assert(loadfile('src/shared/world/LandscapeSuspensionPose.luau'))()
 local f=assert(io.open('system/studio-plugin/fire-tuner/fire_suspension.lua')); local source=f:read('*a'); f:close()
 source=source:gsub('__GAME1_SUSPENSION_POSE__','TEST_POSE')
 TEST_POSE=pose
+source=source:gsub("__GAME1_SYSTEM_FOLDERS__","TEST_FOLDERS")
+TEST_FOLDERS=assert(loadfile("src/shared/world/WorkspaceSystemFolders.luau"))()
 local sync=assert(load(source))()
 local function near(a,b) assert((a-b).Magnitude<0.00001) end
 local anchor=vec(10,20,30)
@@ -70,8 +72,8 @@ local b=makeModel(vec(0,3,0),CFrame.fromAxisAngle(Vector3.xAxis,math.pi),'lanter
 local c=makeModel(vec(0,-3,0),CFrame.identity,'lantern_03',false)
 local d=makeModel(vec(3,0,0),CFrame.identity,'sign_01',true)
 local e=makeModel(vec(0,-3,0),CFrame.identity,'lantern_04',true); e.attrs.LandscapeSurfacePoint=nil
-local folder={GetDescendants=function()return {a,b,c,d,e}end}
-local world={FindFirstChild=function(_,name)assert(name=='Game1LandscapeDecor');return folder end}
+local folder={IsA=function(_,c)return c=="Folder" end,GetDescendants=function()return {a,b,c,d,e}end}
+local world={FindFirstChild=function(_,name)if name=='Game1LandscapeDecor' then return folder end end}
 local history={begins=0,commits=0,cancels=0}
 function history:TryBeginRecording() self.begins=self.begins+1;return 'record' end
 function history:FinishRecording(_,op) if op=='commit' then self.commits=self.commits+1 else self.cancels=self.cancels+1 end end

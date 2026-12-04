@@ -16,6 +16,10 @@ if ([regex]::Matches($template, $marker).Count -ne 1) { throw 'Fire Tuner module
 # Keep a single installed local plugin script, with separate authored source modules.
 $bundle = $template.Replace($marker, ('(function()' + "`n" + $factory + "`n" + 'end)()'))
 $suspension = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'fire-tuner\fire_suspension.lua'))
+$systemFolders = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\..\src\shared\world\WorkspaceSystemFolders.luau'))
+$systemMarker = '__GAME1_SYSTEM_FOLDERS__'
+if ([regex]::Matches($suspension, $systemMarker).Count -ne 1) { throw 'System folders marker mismatch' }
+$suspension = $suspension.Replace($systemMarker, ('(function()' + "`n" + $systemFolders + "`n" + 'end)()'))
 $pose = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\..\src\shared\world\LandscapeSuspensionPose.luau'))
 $poseMarker = '__GAME1_SUSPENSION_POSE__'
 $suspensionMarker = '__GAME1_SUSPENSION_MODULE__'

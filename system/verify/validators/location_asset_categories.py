@@ -36,8 +36,8 @@ def check_location_asset_categories(root: Path, report_error: Callable[[str], No
     for required in [
         'id="new-location-asset-main"',
         'id="location-asset-library-category"',
-        'Flora · tree · bush · ivy · flower · leaf · rock',
-        'Structure · light · fence · ladder · bridge · pillar · post',
+        'Flora · tree · bush · ivy · flower · leaf · rock · water · grass',
+        'Structure · light · fence · ladder · bridge · pillar · post · defence',
         'id="location-asset-editor-panel"',
         'Register new asset',
     ]:
@@ -62,7 +62,7 @@ def check_location_asset_categories(root: Path, report_error: Callable[[str], No
         'flower="Flower"',
         'leaf="Leaf"',
         'local CATEGORY_ORDER = { "tree", "bush", "ivy", "flower", "leaf", "rock",',
-        'local column = (index - 1) % 4',
+        'local column = (index - 1) % 5',
     ]:
         if required not in deco_manager_text:
             report_error(f"m54 DecoManager category support missing {required}")

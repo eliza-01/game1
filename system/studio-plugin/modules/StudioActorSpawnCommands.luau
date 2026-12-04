@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 -- Monster/NPC authored spawn commands and lightweight Studio marker placement.
 -- Both kinds intentionally share marker lifecycle; NPC preview gesture remains in NpcSpawnPlacement.
 local NpcSpawnPreview = require(script.Parent.NpcSpawnPreview)
@@ -50,16 +51,8 @@ return function(services)
     end
 
     local function monsterSpawnMarkerFolder(kind: string?): Folder
-        local root = Workspace:FindFirstChild(MONSTER_SPAWN_AUTHORING_ROOT)
-        if root and not root:IsA("Folder") then
-            error("Workspace." .. MONSTER_SPAWN_AUTHORING_ROOT .. " exists but is not a Folder")
-        end
-        if not root then
-            root = Instance.new("Folder")
-            root.Name = MONSTER_SPAWN_AUTHORING_ROOT
-            root:SetAttribute("Game1Authoring", true)
-            root.Parent = Workspace
-        end
+        local root = SystemFolders.Ensure(Workspace, MONSTER_SPAWN_AUTHORING_ROOT)
+        root:SetAttribute("Game1Authoring", true)
         local markerFolderName = if kind == "npc" then "NpcSpawns" else MONSTER_SPAWN_MARKER_FOLDER
         local folder = root:FindFirstChild(markerFolderName)
         if folder and not folder:IsA("Folder") then
@@ -74,7 +67,7 @@ return function(services)
     end
 
     local function findMonsterSpawnMarker(spawnId: string, kind: string?): Model?
-        local root = Workspace:FindFirstChild(MONSTER_SPAWN_AUTHORING_ROOT)
+        local root = SystemFolders.Find(Workspace, MONSTER_SPAWN_AUTHORING_ROOT)
         local folder = root and root:FindFirstChild(if kind == "npc" then "NpcSpawns" else MONSTER_SPAWN_MARKER_FOLDER)
         if not folder then
             return nil
@@ -395,7 +388,7 @@ return function(services)
             if action == "database-delete" then
                 assert(kind == "monster" and not services.RunService:IsRunning(), "Stop Play before deleting zones")
                 assert(tonumber(data.placeId) == game.PlaceId, "Open the zone's Place before deleting")
-                local root = Workspace:FindFirstChild(MONSTER_SPAWN_AUTHORING_ROOT)
+                local root = SystemFolders.Find(Workspace, MONSTER_SPAWN_AUTHORING_ROOT)
                 local folder = root and root:FindFirstChild(MONSTER_SPAWN_MARKER_FOLDER)
                 staged = SpawnDeletion.stage(folder, data)
                 result.entityKind = kind
@@ -419,7 +412,7 @@ return function(services)
                 if kind == "monster" then
                     assert(not services.RunService:IsRunning(), "Stop Play before showing zones")
                     assert(tonumber(data.placeId) == game.PlaceId, "Open the zone's Place before showing")
-                    local root = Workspace:FindFirstChild(MONSTER_SPAWN_AUTHORING_ROOT)
+                    local root = SystemFolders.Find(Workspace, MONSTER_SPAWN_AUTHORING_ROOT)
                     local folder = root and root:FindFirstChild(MONSTER_SPAWN_MARKER_FOLDER)
                     marker = SpawnSelection.find(folder, data)
                 else

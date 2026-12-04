@@ -18,7 +18,7 @@ class RuntimeAuthoringTests(unittest.TestCase):
         cleanup = source('src/server/world/Game1AuthoringCleanupService.luau')
         catalog = source('src/server/bootstrap/ServiceCatalog.luau')
         self.assertIn('Workspace.ChildAdded:Connect(removeAuthoringRoot)', cleanup)
-        self.assertIn('Workspace:FindFirstChild("Game1Authoring")', cleanup)
+        self.assertIn('system.ChildAdded:Connect(removeAuthoringRoot)', cleanup)
         self.assertIn('instance:Destroy()', cleanup)
         self.assertLess(catalog.index('name = "Game1AuthoringCleanupService"'),
                         catalog.index('name = "MonsterSpawnerService"'))

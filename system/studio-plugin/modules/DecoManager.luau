@@ -8,11 +8,11 @@ local History = require(script.Parent.StudioPublishedMeshHistory)
 local DecoManager = {}
 DecoManager.__index = DecoManager
 
-local CATEGORY_ORDER = { "tree", "bush", "ivy", "flower", "leaf", "rock", "light", "fence", "ladder", "bridge", "pillar", "post", "prop", "decoration", "building" }
+local CATEGORY_ORDER = { "tree", "bush", "ivy", "flower", "leaf", "rock", "water", "grass", "light", "fence", "ladder", "bridge", "pillar", "post", "defence", "prop", "decoration", "building" }
 local CATEGORY_LABELS = {
-    tree="Tree", bush="Bush", ivy="Ivy", flower="Flower", leaf="Leaf", rock="Rock",
+    tree="Tree", bush="Bush", ivy="Ivy", flower="Flower", leaf="Leaf", rock="Rock", water="Water", grass="Grass",
     light="Light", fence="Fence", ladder="Ladder", bridge="Bridge",
-    pillar="Pillar", post="Post", prop="Prop", decoration="Decoration", building="Building",
+    pillar="Pillar", post="Post", defence="Defence", prop="Prop", decoration="Decoration", building="Building",
 }
 
 local function newLabel(parent: Instance, text: string, size: UDim2, position: UDim2, textSize: number, bold: boolean?): TextLabel
@@ -125,9 +125,9 @@ function DecoManager:_buildUI()
     categoryHost.Parent = root
     self.categoryButtons = {}
     for index, category in ipairs(CATEGORY_ORDER) do
-        local column = (index - 1) % 4
-        local row = math.floor((index - 1) / 4)
-        local button = newButton(categoryHost, CATEGORY_LABELS[category], UDim2.new(1 / 4, -5, 0, 32), UDim2.new(column / 4, 0, 0, row * 36))
+        local column = (index - 1) % 5
+        local row = math.floor((index - 1) / 5)
+        local button = newButton(categoryHost, CATEGORY_LABELS[category], UDim2.new(1 / 5, -5, 0, 32), UDim2.new(column / 5, 0, 0, row * 36))
         button.TextSize = 11
         self.categoryButtons[category] = button
     end

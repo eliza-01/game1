@@ -48,8 +48,8 @@ class LocationAssetPropsCategoryTests(unittest.TestCase):
 
     def test_existing_categories_stay_available(self):
         self.assertEqual(CATEGORIES, (
-            "tree", "bush", "ivy", "flower", "leaf", "rock", "light", "fence", "ladder",
-            "bridge", "pillar", "post", "prop", "decoration", "building"
+            "tree", "bush", "ivy", "flower", "leaf", "rock", "water", "grass", "light", "fence", "ladder",
+            "bridge", "pillar", "post", "defence", "prop", "decoration", "building"
         ))
 
 

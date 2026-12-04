@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 -- Game1Bridge composition root for the Studio-only character assembly stand.
 -- Build -> Place are explicit user actions; this module owns the draft lifetime.
 local StudioCharacterStandBuilder = require(script.Parent.StudioCharacterStandBuilder)
@@ -155,7 +156,7 @@ function TestStand:PlaceAtMouse()
     local ray = self.mouse.UnitRay
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
-    local stands = self.workspace:FindFirstChild("Game1CharacterTestStands")
+    local stands = SystemFolders.Find(self.workspace, "Game1CharacterTestStands")
     params.FilterDescendantsInstances = if stands then {stands} else {}
     local hit = self.workspace:Raycast(ray.Origin, ray.Direction * 2048, params)
     if not hit then

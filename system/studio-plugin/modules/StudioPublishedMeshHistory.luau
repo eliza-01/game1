@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 local Carrier = require(script.Parent.StudioLocationRigCarrier)
 -- ID provenance of published Model assets. Real Estate and Location Assets
 -- both keep StudioManagedRigSwap as the sole child-rig transaction.
@@ -357,7 +358,7 @@ function Inventory.Scan(workspace: Workspace, slug: string, row: any,
     local roots, seenRoot, geometryRoots={}, {}, {}
     local rows, partByKey, legacyCandidates, legacySeen={}, {}, {}, {}
     local managedCount, unmatched=0,0
-    local authoring=workspace:FindFirstChild("Game1Authoring")
+    local authoring=SystemFolders.Find(workspace, "Game1Authoring")
     local camera=workspace.CurrentCamera
     local atlasId=tostring(row.texture_asset_id or "")
     for _, part in ipairs(workspace:GetDescendants()) do

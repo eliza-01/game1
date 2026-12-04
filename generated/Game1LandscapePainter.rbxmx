@@ -388,7 +388,8 @@ return BranchPath
       <Item class="ModuleScript" referent="5">
         <Properties>
           <string name="Name">BranchPlacement</string>
-          <string name="Source"><![CDATA[local HttpService = game:GetService("HttpService")
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+local HttpService = game:GetService("HttpService")
 local BranchPath = require(script.Parent.BranchPath)
 local BranchGeometry = require(script.Parent.BranchGeometry)
 local BranchPreview = require(script.Parent.BranchPreview)
@@ -520,15 +521,7 @@ function BranchPlacement:Commit(toAnchor)
         return false
     end
     local ok, err = pcall(function()
-        local root = self.workspace:FindFirstChild("Game1LandscapeDecor")
-        if root and not root:IsA("Folder") then
-            error("Workspace.Game1LandscapeDecor must be a Folder")
-        end
-        if not root then
-            root = Instance.new("Folder")
-            root.Name = "Game1LandscapeDecor"
-            root.Parent = self.workspace
-        end
+        local root = SystemFolders.Ensure(self.workspace, "Game1LandscapeDecor")
         local branches = root:FindFirstChild("Branches")
         if branches and not branches:IsA("Folder") then
             error("Game1LandscapeDecor.Branches must be a Folder")
@@ -692,8 +685,9 @@ return BranchPreview
       <Item class="ModuleScript" referent="7">
         <Properties>
           <string name="Name">DecoAssetLoader</string>
-          <string name="Source"><![CDATA[local StudioTextureAppearance = require(script.Parent.StudioTextureAppearance)
+          <string name="Source"><![CDATA[local Visual = require(script.Parent.StudioLocationVisualAppearance)
 local MeshPhysics = require(script.Parent.StudioMeshPhysicsCore)
+local RetiredCleanup = require(script.Parent.StudioRetiredColMeshCleanup)
 local MeshNames = require(script.Parent.StudioLocationMeshNames)
 local Carrier = require(script.Parent.StudioLocationRigCarrier)
 local SkinConnection = require(script.Parent.StudioSkinnedMeshConnection)
@@ -733,33 +727,6 @@ local function sanitize(model: Model)
             descendant.CanTouch = false
         end
     end
-end
-
-local function applyTexture(model: Model, textureAssetId: string, alphaEnabled: boolean)
-    local numericId = tonumber(textureAssetId)
-    if numericId == nil or numericId <= 0 then
-        return 0
-    end
-    local uri = "rbxassetid://" .. tostring(math.floor(numericId))
-    local applied = 0
-    for _, descendant in ipairs(model:GetDescendants()) do
-        if descendant:IsA("MeshPart") then
-            if Carrier.IsCarrier(descendant) then
-                -- Carrier is a real published mesh, never an Atlas consumer.
-                Carrier.Prepare(descendant)
-            elseif MeshPhysics.IsCollider(descendant.Name) or descendant:GetAttribute("Game1DecoPhysicsOnly")==true then
-                -- COL is physics-only. Strip old importer texture remnants from
-                -- the fresh clone; never assign Atlas IDs to collision geometry.
-                descendant.TextureID = ""
-                local surface = descendant:FindFirstChildOfClass("SurfaceAppearance")
-                if surface then surface:Destroy() end
-            else
-                StudioTextureAppearance.ApplyLocation(descendant, uri, alphaEnabled)
-                applied += 1
-            end
-        end
-    end
-    return applied
 end
 
 function DecoAssetLoader.new(config: any)
@@ -823,6 +790,7 @@ function DecoAssetLoader:loadPublished(row: any): Model
     -- RootPart + Motor6D assembly. Normalize only this detached fresh clone;
     -- placed Models are replaced transactionally and are never edited in situ.
     PublishedRigNormalize.Apply(model, row.rigManifest)
+    RetiredCleanup.CleanLocation(model)
     local carrier = Carrier.Validate(model, row.rigManifest, row.legacyStaticPublication)
     if carrier then
         -- The outer Roblox Model pivot can belong to an importer wrapper or
@@ -837,9 +805,7 @@ function DecoAssetLoader:loadPublished(row: any): Model
         -- Complete only missing paths on this detached clone, never on Place.
         for _, part in ipairs(model:GetDescendants()) do
             if part:IsA("MeshPart") and part ~= carrier then
-                local weldName = if MeshPhysics.IsCollider(part.Name) then "LocationRigWeld"
-                    else "LocationSkinWeld"
-                SkinConnection.Connect(model, carrier, part, weldName)
+                SkinConnection.Connect(model, carrier, part, "LocationSkinWeld")
             end
         end
         -- Promote the actual imported rig_carrier to PrimaryPart without
@@ -852,9 +818,9 @@ function DecoAssetLoader:loadPublished(row: any): Model
             error("published rig_carrier pivot changed during Location assembly")
         end
     end
-    applyTexture(model, tostring(row.texture_asset_id or ""), row.alphaEnabled)
+    Visual.ApplyModel(model,row)
     MeshPhysics.ApplyLocationModel(model, nil, row.meshOptions)
-    MeshPhysics.ApplyLocationSurfaceMaterial(model,row.surfaceMaterial,row.robloxMaterial or (row.materialDefinition and row.materialDefinition.robloxMaterial))
+    MeshPhysics.ApplyLocationSurfaceMaterial(model,row.surfaceMaterial,nil)
     -- Version-2 authored names belong to the immutable publication manifest.
     -- Renaming a visual to the current slug would silently invalidate it.
     return model
@@ -870,6 +836,55 @@ function DecoAssetLoader:loadForMeshInventory(modelId: string, slug: string): Mo
     local asset = self.AssetService:LoadAssetAsync(id)
     local model = canonicalModel(asset)
     model.Name = slug
+    return model
+end
+
+function DecoAssetLoader:loadHistoricalRigForComparison(modelId: string, slug: string,
+    rigManifest: any, rigChoice: string?): Model
+    -- A placed v2 rig was created from loadPublished(), where Roblox importer
+    -- scaffolding is removed on a detached clone. Compare against that same
+    -- representation, never raw RootPart hierarchy and never a newer version's
+    -- manifest. This path is read-only and performs no publication.
+    if rigChoice~="rig" and rigChoice~="static" and rigChoice~=nil then
+        error("invalid historical rig choice; no Place geometry modified")
+    end
+    local static=rigChoice=="static"
+    if not static and type(rigManifest)~="table" then
+        error("historical rig manifest unavailable; no Place geometry modified (skinned rig selected)")
+    end
+    local model = self:loadForMeshInventory(modelId, slug)
+    local good, problem = pcall(function()
+        sanitize(model)
+        if static then
+            -- Explicit operator choice bypasses ONLY historical skeleton checks.
+            -- We still compare all immutable Mesh IDs and the entire managed
+            -- child hierarchy against Studio before replacing anything.
+            for _, item in ipairs(model:GetDescendants()) do
+                if item:IsA("Bone") or item.Name=="rig_carrier" or item:IsA("WrapLayer")
+                    or item:IsA("WrapTarget") or item:IsA("Motor6D") then
+                    error("historical publication contains a rig; choose Yes and use its manifest")
+                end
+            end
+            RetiredCleanup.CleanLocation(model)
+            return
+        end
+        PublishedRigNormalize.Apply(model, rigManifest)
+        RetiredCleanup.CleanLocation(model)
+        local carrier = Carrier.Validate(model, rigManifest, false)
+        if carrier then
+            Carrier.Prepare(carrier)
+            for _, part in ipairs(model:GetDescendants()) do
+                if part:IsA("MeshPart") and part ~= carrier then
+                    SkinConnection.Connect(model, carrier, part, "LocationSkinWeld")
+                end
+            end
+            model.PrimaryPart = carrier
+        end
+    end)
+    if not good then
+        model:Destroy()
+        error(tostring(problem))
+    end
     return model
 end
 
@@ -1300,7 +1315,8 @@ return Catalog
       <Item class="ModuleScript" referent="11">
         <Properties>
           <string name="Name">LandscapeAssetPlacement</string>
-          <string name="Source"><![CDATA[-- Edit-mode pivot placement with a surface reticle, reversible history,
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- Edit-mode pivot placement with a surface reticle, reversible history,
 -- optional procedural tether, and a detached published-model template.
 local HttpService = game:GetService("HttpService")
 local Surface = require(script.Parent.LandscapeSurface)
@@ -1352,13 +1368,7 @@ local function replaceTether(model: Model, point: Vector3, target: Vector3, sett
 end
 
 local function authoredFolder(workspace)
-    local root = workspace:FindFirstChild(ROOT_NAME)
-    if root and not root:IsA("Folder") then error(ROOT_NAME .. " must be a Folder") end
-    if not root then
-        root = Instance.new("Folder")
-        root.Name = ROOT_NAME
-        root.Parent = workspace
-    end
+    local root = SystemFolders.Ensure(workspace, ROOT_NAME)
     local folder = root:FindFirstChild(ASSETS_NAME)
     if folder and not folder:IsA("Folder") then error(ROOT_NAME .. ".Assets must be a Folder") end
     if not folder then
@@ -1733,7 +1743,7 @@ function Placement:ApplyToSelection(config)
             or localNormal.Magnitude < 0.0001 then
             error("Крепление к стеблю повреждено · Apply отменён")
         end
-        local stems = self.workspace:FindFirstChild(ROOT_NAME)
+        local stems = SystemFolders.Find(self.workspace, ROOT_NAME)
         stems = if stems then stems:FindFirstChild("Branches") else nil
         local branch = StemTarget.IsAuthoredStem(link.Value, stems)
         if not branch or not model:IsDescendantOf(branch) then
@@ -2337,7 +2347,8 @@ return Profiles
       <Item class="ModuleScript" referent="14">
         <Properties>
           <string name="Name">LandscapeStemTarget</string>
-          <string name="Source"><![CDATA[-- Studio-only snapping to authored Landscape Painter stems. Existing M282 stems
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- Studio-only snapping to authored Landscape Painter stems. Existing M282 stems
 -- have CanQuery=false; we intentionally do not modify Place just to pick them.
 -- Scanner works on named authored cylinders, never arbitrary Workspace geometry.
 local StemTarget = {}
@@ -2347,7 +2358,7 @@ local MAX_PICK_RADIUS = 1.2
 local MIN_PICK_RADIUS = 0.24
 
 local function branchFolder(workspace)
-    local root = workspace:FindFirstChild(DECOR_ROOT)
+    local root = SystemFolders.Find(workspace, DECOR_ROOT)
     local folder = if root then root:FindFirstChild("Branches") else nil
     if folder and folder:IsA("Folder") then return folder end
     return nil
@@ -2478,7 +2489,8 @@ return table.freeze(StemTarget)
       <Item class="ModuleScript" referent="15">
         <Properties>
           <string name="Name">LandscapeSurface</string>
-          <string name="Source"><![CDATA[-- Canonical Location placement frame. Imported MeshPart/PivotOffset/Bone
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- Canonical Location placement frame. Imported MeshPart/PivotOffset/Bone
 -- coordinates remain owned by DecoAssetLoader; this module only calculates
 -- where to move the intact model. Do not rebuild or move the rig's own pivot.
 local DecoTransform = require(script.Parent.DecoTransform)
@@ -2508,7 +2520,7 @@ end
 function Surface.Raycast(workspace, mouse, maxDistance: number)
     local ray = mouse.UnitRay
     local ignore = {}
-    local decor = workspace:FindFirstChild("Game1LandscapeDecor")
+    local decor = SystemFolders.Find(workspace, "Game1LandscapeDecor")
     if decor then table.insert(ignore, decor) end
     local camera = workspace.CurrentCamera
     if camera then table.insert(ignore, camera) end
@@ -2775,7 +2787,7 @@ function LandscapeWidget.new(widget, actions)
     self.statusLabel = caption(scroll, "Выбери «Ветка» для размещения", 58, MUTED)
     self.statusLabel.TextWrapped = true
     caption(scroll, "ЛКМ — следующая точка · Enter — закончить · Esc — отменить текущую линию", 52)
-    caption(scroll, "Геометрия сохраняется в Workspace / Game1LandscapeDecor / Branches. Ctrl+Z отменяет размещение.", 58)
+    caption(scroll, "Геометрия сохраняется в Workspace / system / Game1LandscapeDecor / Branches. Ctrl+Z отменяет размещение.", 58)
     self:Refresh()
     return self
 end
@@ -2878,20 +2890,8 @@ function Normalize.Apply(model: Model, manifest: any): CFrame
         end
         expected[row.name] = row.role
     end
-    -- A COLLIDER is optional for Location Assets, including skinned ones.
-    -- The transparent Roblox importer RootPart is never authored collision:
-    -- its default CanCollide/CanQuery flags must not force a fake COL mesh.
-    -- If the immutable FBX manifest *does* declare COL geometry, require it
-    -- before removing the importer scaffolding. StudioMeshPhysicsCore applies
-    -- the existing visual/COL physics policy after Carrier.Validate.
-    for name, role in pairs(expected) do
-        if role == "collider" then
-            local collider = model:FindFirstChild(name, true)
-            if not collider or not collider:IsA("MeshPart") then
-                error("published Location is missing declared collider: " .. name)
-            end
-        end
-    end
+    -- Retired COL parts from immutable publications are not required.
+    -- The actual rig/carrier validation runs after COL removal.
     local carrier = model:FindFirstChild("rig_carrier")
     if not carrier or not carrier:IsA("MeshPart") or expected[carrier.Name] ~= "rig_carrier" then
         error("importer RootPart has no authored rig_carrier target")
@@ -2966,6 +2966,12 @@ return table.freeze(Normalize)
 -- Character and Real Estate have their own domain assembly rules.
 local Carrier = {}
 
+local function retired(name: string): boolean
+    local lower = string.lower(name)
+    return lower:sub(1, 4) == "col_" or lower:sub(-4) == "_col"
+        or lower:find("_col_", 1, true) ~= nil
+end
+
 function Carrier.IsCarrier(part: Instance): boolean
     return part:IsA("MeshPart") and part.Name == "rig_carrier"
 end
@@ -3029,8 +3035,7 @@ local function validateStatic(model: Model)
             error("static Location publication unexpectedly contains Bones")
         elseif child.Name == "rig_carrier" then
             error("static Location publication must not contain rig_carrier")
-        elseif child:IsA("MeshPart") and child.Name ~= "col_mesh"
-            and child.Name:sub(1, 4) ~= "col_" then
+        elseif child:IsA("MeshPart") and not retired(child.Name) then
             visuals += 1
         end
     end
@@ -3097,11 +3102,11 @@ function Carrier.Validate(model: Model, manifest: any, legacyStatic: boolean?): 
             or expected[part.name] ~= nil then
             error("invalid/duplicate Location publication manifest role")
         end
-        expected[part.name] = part.role
+        if not retired(part.name) then expected[part.name] = part.role end
     end
     validateImporterMotors(model, manifest, expected)
     for _, child in ipairs(model:GetDescendants()) do
-        if child:IsA("MeshPart") then
+        if child:IsA("MeshPart") and not retired(child.Name) then
             if seen[child.Name] then error("duplicate published Location MeshPart name") end
             seen[child.Name] = true
             local role = if Carrier.IsCarrier(child) then "rig_carrier"
@@ -3195,8 +3200,7 @@ return table.freeze(Carrier)
       <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">StudioMeshPhysicsCore</string>
-          <string name="Source"><![CDATA[-- One Studio MeshPart physics writer shared by Real Estate and Location Assets.
--- Every collidable MeshPart uses Precise. Box is the default for no-collision.
+          <string name="Source"><![CDATA[-- Shared visual MeshPart physics writer; special COL meshes are retired.
 local Core = {}
 local FIDELITY = {
     Box = Enum.CollisionFidelity.Box,
@@ -3216,7 +3220,7 @@ function Core.IsLocationCarrier(part: Instance): boolean
 end
 
 function Core.IsGlass(name: string): boolean
-    return not Core.IsCollider(name) and string.find(string.lower(name), "glass", 1, true) ~= nil
+    return string.find(string.lower(name), "glass", 1, true) ~= nil
 end
 
 function Core.Fidelity(name: string): Enum.CollisionFidelity
@@ -3247,7 +3251,7 @@ end
 
 function Core.Apply(mesh: MeshPart, canCollide: boolean, fidelity: string, doubleSided: boolean)
     applyRuntimeProperties(mesh, canCollide, doubleSided)
-    mesh.CollisionFidelity = Core.Fidelity(if canCollide then "PreciseConvexDecomposition" else fidelity)
+    mesh.CollisionFidelity = Core.Fidelity(fidelity)
 end
 
 local function parts(model: Model): {MeshPart}
@@ -3258,58 +3262,66 @@ local function parts(model: Model): {MeshPart}
     return found
 end
 
--- Both domains use Core.Apply as the only MeshPart property writer.
--- Location uses name classification plus saved per-mesh overrides. A missing
--- meshOptions entry means legacy behavior: never silently migrate a Place.
+-- M342: COL_* has no runtime role. Any retired geometry is deleted during
+-- Studio preparation and Location loading. A visual mesh can still opt into
+-- ordinary collisions via noCollide=false and a chosen CollisionFidelity.
 local function applyLocationModel(model: Model, allowedNames: {[string]: boolean}?, meshOptions: any?, runtimeSafe: boolean): number
-    local allParts = parts(model)
-    local hasCollider = false
-    for _, mesh in ipairs(allParts) do
-        if Core.IsCollider(mesh.Name) then hasCollider = true break end
-    end
     local affected = 0
-    for _, mesh in ipairs(allParts) do
+    for _, mesh in ipairs(parts(model)) do
         if not Core.IsLocationCarrier(mesh) and (allowedNames == nil or allowedNames[mesh.Name] == true) then
-            local collider, namedGlass = Core.IsCollider(mesh.Name), Core.IsGlass(mesh.Name)
             local raw = if typeof(meshOptions) == "table" then meshOptions[mesh.Name] else nil
-            local explicit = typeof(raw) == "table"
-            local glass = if explicit and typeof(raw.glass) == "boolean" then raw.glass else namedGlass
-            local doublesided = if explicit and typeof(raw.doubleSided) == "boolean"
+            local noCollide = if typeof(raw) == "table" and typeof(raw.noCollide) == "boolean"
+                then raw.noCollide else false
+            local doubleSided = if typeof(raw) == "table" and typeof(raw.doubleSided) == "boolean"
                 then raw.doubleSided else false
-            local defaultNoCollide = if hasCollider then not collider else not (collider or namedGlass)
-            local noCollide = if explicit and typeof(raw.noCollide) == "boolean"
-                then raw.noCollide else defaultNoCollide
-            if explicit or hasCollider or collider or namedGlass then
-                local fidelity = if noCollide and explicit and typeof(raw.collisionFidelity) == "string"
-                    then raw.collisionFidelity elseif noCollide then "Box" else "PreciseConvexDecomposition"
-                -- All collidable MeshParts are Precise, including COL_*.
-                if runtimeSafe then
-                    Core.ApplyRuntime(mesh, not noCollide, doublesided)
-                else
-                    Core.Apply(mesh, not noCollide, fidelity, doublesided)
-                end
+            local fidelity = if typeof(raw) == "table" and typeof(raw.collisionFidelity) == "string"
+                then raw.collisionFidelity else "Box"
+            if runtimeSafe then
+                Core.ApplyRuntime(mesh, not noCollide, doubleSided)
             else
-                -- Legacy Location without COL: do not override pre-M232 published physics.
-                mesh.CanTouch = false
-                mesh.DoubleSided = false
+                Core.Apply(mesh, not noCollide, fidelity, doubleSided)
             end
-            if collider then
-                mesh.Transparency = 1
-                mesh.CastShadow = false
-                mesh:SetAttribute("Game1DecoPhysicsOnly", true)
-            else
-                mesh:SetAttribute("Game1DecoPhysicsOnly", nil)
-            end
-            if glass then
-                if mesh:GetAttribute("Game1DecoGlassApplied") ~= true then
-                    mesh.Transparency = math.max(mesh.Transparency, 0.02)
-                    mesh:SetAttribute("Game1DecoGlassApplied", true)
-                end
+            mesh:SetAttribute("Game1DecoPhysicsOnly", nil)
+            local glass = if typeof(raw) == "table" and typeof(raw.glass) == "boolean"
+                then raw.glass else Core.IsGlass(mesh.Name)
+            if glass and mesh:GetAttribute("Game1DecoGlassApplied") ~= true then
+                mesh.Transparency = math.max(mesh.Transparency, 0.02)
+                mesh:SetAttribute("Game1DecoGlassApplied", true)
             end
             affected += 1
         end
     end
     return affected
+end
+
+-- Read-only description of the SAME settings written by ApplyLocationModel.
+-- Keep the actual/expected values together so Studio diagnostics cannot say
+-- "current" while hiding a stale CanCollide or CollisionFidelity value.
+function Core.LocationPhysicsStatus(mesh: MeshPart, meshOptions: any?): any
+    local raw = if typeof(meshOptions) == "table" then meshOptions[mesh.Name] else nil
+    local noCollide = if typeof(raw) == "table" and typeof(raw.noCollide) == "boolean"
+        then raw.noCollide else false
+    local doubleSided = if typeof(raw) == "table" and typeof(raw.doubleSided) == "boolean"
+        then raw.doubleSided else false
+    local fidelity = if typeof(raw) == "table" and typeof(raw.collisionFidelity) == "string"
+        then raw.collisionFidelity else "Box"
+    local expectedCanCollide = not noCollide
+    local expectedCanQuery = not noCollide
+    local current = mesh.CanCollide == expectedCanCollide
+        and mesh.CanQuery == expectedCanQuery and mesh.CanTouch == false
+        and mesh.DoubleSided == doubleSided
+        and mesh.CollisionFidelity == Core.Fidelity(fidelity)
+    return {current=current,
+        canCollide=mesh.CanCollide,expectedCanCollide=expectedCanCollide,
+        canQuery=mesh.CanQuery,expectedCanQuery=expectedCanQuery,
+        canTouch=mesh.CanTouch,expectedCanTouch=false,
+        doubleSided=mesh.DoubleSided,expectedDoubleSided=doubleSided,
+        collisionFidelity=mesh.CollisionFidelity.Name,
+        expectedCollisionFidelity=fidelity}
+end
+
+function Core.LocationNeedsPhysics(mesh: MeshPart, meshOptions: any?): boolean
+    return not Core.LocationPhysicsStatus(mesh, meshOptions).current
 end
 
 function Core.ApplyLocationModel(model: Model, allowedNames: {[string]: boolean}?, meshOptions: any?): number
@@ -3322,25 +3334,16 @@ end
 
 -- Semantic surface for future impact/footstep audio and interaction.
 -- This does not own collision flags, sizes, meshes or appearance textures.
--- Only a selected explicit physical material changes Roblox Material; "default"
--- leaves historical authored Materials intact (including collision geometry).
+-- This semantic key is for sound classification only, and never changes
+-- Roblox Material / physical simulation properties.
 function Core.ApplyLocationSurfaceMaterial(model: Model, surfaceKey: string?, physicalName: string?): number
     local key = if type(surfaceKey) == "string" and surfaceKey ~= "" then surfaceKey else "default"
-    local material: Enum.Material? = nil
-    if physicalName ~= nil and physicalName ~= "" then
-        material = Enum.Material[physicalName]
-        if material == nil then error("unsupported Location physical material " .. tostring(physicalName)) end
-    end
     local changed = 0
     for _, mesh in ipairs(parts(model)) do
         if Core.IsLocationCarrier(mesh) then continue end
-        -- COL receives exactly the same semantic/physical material as visual parts,
-        -- but continues to be invisible with its own Precise collision policy.
         local differs = mesh:GetAttribute("Game1LocationSurfaceMaterial") ~= key
-        if material ~= nil and mesh.Material ~= material then differs = true end
         if differs then
             mesh:SetAttribute("Game1LocationSurfaceMaterial", key)
-            if material ~= nil then mesh.Material = material end
             changed += 1
         end
     end
@@ -3350,8 +3353,7 @@ end
 function Core.CaptureLocationSurfaceMaterial(model: Model): {any}
     local old = {}
     for _, mesh in ipairs(parts(model)) do
-        table.insert(old,{part=mesh,material=mesh.Material,
-            key=mesh:GetAttribute("Game1LocationSurfaceMaterial")})
+        table.insert(old,{part=mesh,key=mesh:GetAttribute("Game1LocationSurfaceMaterial")})
     end
     return old
 end
@@ -3359,7 +3361,6 @@ end
 function Core.RestoreLocationSurfaceMaterial(saved: {any})
     for _,entry in ipairs(saved) do
         if entry.part.Parent then
-            entry.part.Material=entry.material
             entry.part:SetAttribute("Game1LocationSurfaceMaterial",entry.key)
         end
     end
@@ -3484,7 +3485,50 @@ return table.freeze(Connection)
           <string name="Source"><![CDATA[-- Shared Studio-side material binding for all authored MeshParts.
 -- Keep TextureID even when SurfaceAppearance owns ColorMap: imported skinned
 -- rigs in the previous project required this compatibility invariant.
+local CollectionService = game:GetService("CollectionService")
 local StudioTextureAppearance = {}
+local DISTANCE_TAG = "Game1DistanceVisual"
+
+-- A published FBX may carry more than one old SurfaceAppearance. The policy
+-- is per MeshPart, not per first matching child: no alpha means NONE remain.
+local function surfaces(mesh: MeshPart): {SurfaceAppearance}
+    local found = {}
+    for _, child in ipairs(mesh:GetChildren()) do
+        if child:IsA("SurfaceAppearance") then
+            table.insert(found, child)
+        end
+    end
+    return found
+end
+
+local function removeSurfaces(mesh: MeshPart): boolean
+    local changed = false
+    for _, surface in ipairs(surfaces(mesh)) do
+        surface:Destroy()
+        changed = true
+    end
+    return changed
+end
+
+-- Central mesh visual streaming authoring. All consumers share this contract;
+-- inactive meshes carry no tag and cost nothing in the client update loop.
+function StudioTextureAppearance.ApplyDistance(mesh: MeshPart, settings: any)
+    local enabled = typeof(settings) == "table" and settings.distanceStreaming == true
+    if enabled then
+        local distance = settings.loadDistanceStuds
+        if typeof(distance) ~= "number" or distance < 20 or distance > 1000
+            or distance % 1 ~= 0 then error("Invalid per-mesh visual range", 2) end
+        mesh:SetAttribute("Game1VisualDistanceStuds", distance)
+        if not CollectionService:HasTag(mesh, DISTANCE_TAG) then
+            CollectionService:AddTag(mesh, DISTANCE_TAG)
+        end
+    else
+        if CollectionService:HasTag(mesh, DISTANCE_TAG) then
+            CollectionService:RemoveTag(mesh, DISTANCE_TAG)
+        end
+        mesh:SetAttribute("Game1VisualDistanceStuds", nil)
+    end
+end
 
 function StudioTextureAppearance.Apply(mesh: MeshPart, uri: string, usesAlpha: any, idsOnly: boolean?): boolean
     if uri == "" then
@@ -3516,47 +3560,52 @@ function StudioTextureAppearance.Apply(mesh: MeshPart, uri: string, usesAlpha: a
         end
         return true
     end
-    local desiredMode = if usesAlpha == true then Enum.AlphaMode.Transparency else Enum.AlphaMode.Overlay
-    local modeKnown = typeof(usesAlpha) == "boolean"
-    local alreadyCurrent = mesh.TextureID == uri
-        and surface ~= nil and surface.ColorMap == uri
-        and (not modeKnown or surface.AlphaMode == desiredMode)
-    if alreadyCurrent then
+    -- A SurfaceAppearance is reserved for explicitly enabled atlas alpha.
+    -- Opaque atlases render through MeshPart.TextureID alone. Remove ALL
+    -- imported/stale SurfaceAppearance children, even when TextureID is current.
+    if usesAlpha ~= true then
+        local allSurfaces = surfaces(mesh)
+        if mesh.TextureID == uri and #allSurfaces == 0 then return false end
+        local original = mesh.TextureID
+        local ok, reason = pcall(function() mesh.TextureID = uri end)
+        if not ok then
+            mesh.TextureID = original
+            error("Opaque atlas binding failed: " .. tostring(reason), 2)
+        end
+        removeSurfaces(mesh)
+        return true
+    end
+    local allSurfaces = surfaces(mesh)
+    if mesh.TextureID == uri and #allSurfaces == 1 and surface ~= nil
+        and surface.ColorMap == uri and surface.AlphaMode == Enum.AlphaMode.Transparency then
         return false
     end
-
-    -- Do not change normals, roughness, metalness, mesh geometry or physics.
-    -- Parent a new appearance only after its properties have been set.
     local created = false
     if surface == nil then
         surface = Instance.new("SurfaceAppearance")
         surface.Name = "SurfaceAppearance"
         created = true
     end
-    local previousTexture = mesh.TextureID
-    local previousMap = surface.ColorMap
-    local previousMode = surface.AlphaMode
+    local beforeTexture = mesh.TextureID
+    local beforeColor = surface.ColorMap
+    local beforeMode = surface.AlphaMode
     local ok, reason = pcall(function()
-        mesh.TextureID = uri
         surface.ColorMap = uri
-        if modeKnown then
-            surface.AlphaMode = desiredMode
-        end
-        if created then
-            surface.Parent = mesh
-        end
+        surface.AlphaMode = Enum.AlphaMode.Transparency
+        mesh.TextureID = uri
+        if created then surface.Parent = mesh end
     end)
     if not ok then
-        pcall(function()
-            mesh.TextureID = previousTexture
-            if created then
-                surface:Destroy()
-            else
-                surface.ColorMap = previousMap
-                surface.AlphaMode = previousMode
-            end
-        end)
-        error("SurfaceAppearance binding failed for " .. mesh:GetFullName() .. ": " .. tostring(reason), 2)
+        mesh.TextureID = beforeTexture
+        if created then surface:Destroy() else
+            surface.ColorMap = beforeColor
+            surface.AlphaMode = beforeMode
+        end
+        error("Alpha atlas binding failed: " .. tostring(reason), 2)
+    end
+    -- Do not leave duplicate imported SurfaceAppearance children in the rig.
+    for _, extra in ipairs(allSurfaces) do
+        if extra ~= surface then extra:Destroy() end
     end
     return true
 end
@@ -3571,50 +3620,108 @@ function StudioTextureAppearance.AlphaMode(enabled: boolean): Enum.AlphaMode
 end
 
 function StudioTextureAppearance.AlphaCurrent(mesh: MeshPart, enabled: boolean): boolean
-    local appearance=mesh:FindFirstChildOfClass("SurfaceAppearance")
-    return appearance~=nil and appearance.AlphaMode==StudioTextureAppearance.AlphaMode(enabled)
+    local allSurfaces = surfaces(mesh)
+    if not enabled then return #allSurfaces == 0 end
+    return #allSurfaces == 1 and allSurfaces[1].AlphaMode == Enum.AlphaMode.Transparency
 end
 
 function StudioTextureAppearance.Capture(mesh: MeshPart): any
-    local surface=mesh:FindFirstChildOfClass("SurfaceAppearance")
-    return {mesh=mesh,texture=mesh.TextureID,surface=surface,
-        color=if surface then surface.ColorMap else nil,
-        mode=if surface then surface.AlphaMode else nil}
+    local copies = {}
+    for _, appearance in ipairs(surfaces(mesh)) do
+        table.insert(copies, appearance:Clone())
+    end
+    return {mesh=mesh, texture=mesh.TextureID, surfaceCopies=copies}
 end
 
 function StudioTextureAppearance.Restore(snapshot: any)
     local mesh=snapshot.mesh
     mesh.TextureID=snapshot.texture
-    local current=mesh:FindFirstChildOfClass("SurfaceAppearance")
-    if snapshot.surface then
-        if current~=snapshot.surface and current then current:Destroy() end
-        if snapshot.surface.Parent~=mesh then snapshot.surface.Parent=mesh end
-        snapshot.surface.ColorMap=snapshot.color
-        snapshot.surface.AlphaMode=snapshot.mode
-    elseif current then
-        current:Destroy() -- newly introduced by a failed transaction
+    removeSurfaces(mesh)
+    for _, surface in ipairs(snapshot.surfaceCopies) do
+        surface.Parent=mesh
     end
 end
 
 function StudioTextureAppearance.ApplyAlpha(mesh: MeshPart, enabled: boolean, uri: string?): boolean
-    local mode=StudioTextureAppearance.AlphaMode(enabled)
-    local surface=mesh:FindFirstChildOfClass("SurfaceAppearance")
-    if surface and surface.AlphaMode==mode then return false end
-    if surface then
-        surface.AlphaMode=mode
-        return true
+    local allSurfaces = surfaces(mesh)
+    local surface = allSurfaces[1]
+    if not enabled then
+        return removeSurfaces(mesh)
     end
+    if #allSurfaces == 1 and surface.AlphaMode == Enum.AlphaMode.Transparency
+        and (uri == nil or surface.ColorMap == uri) then return false end
     local content=uri or mesh.TextureID
     if content=="" then error("Alpha requires a published ColorMap; no change made",2) end
-    local created=Instance.new("SurfaceAppearance")
-    local ok,reason=pcall(function()
-        created.Name="SurfaceAppearance"
-        created.ColorMap=content
-        created.AlphaMode=mode
-        created.Parent=mesh
-    end)
-    if not ok then created:Destroy();error(tostring(reason),2) end
+    return StudioTextureAppearance.Apply(mesh, content, true)
+end
+
+-- Shared conversion/validation used by all Studio visual appearance adapters.
+function StudioTextureAppearance.MaterialColor(materialName: string, hex: string, hasAtlas: boolean?): (Enum.Material, Color3)
+    local material=Enum.Material[materialName]
+    if material == nil or material == Enum.Material.Air or material == Enum.Material.Water
+        or (material == Enum.Material.ForceField and hasAtlas ~= true) then
+        error("Unknown visual material " .. tostring(materialName),2)
+    end
+    if type(hex) ~= "string" or not hex:match("^#[%x][%x][%x][%x][%x][%x]$") then
+        error("visual color must be #RRGGBB",2)
+    end
+    local color=Color3.fromRGB(tonumber(hex:sub(2,3),16),
+        tonumber(hex:sub(4,5),16),tonumber(hex:sub(6,7),16))
+    return material, color
+end
+
+function StudioTextureAppearance.ApplyMaterial(mesh: MeshPart, materialName: string, hex: string): boolean
+    local material,color=StudioTextureAppearance.MaterialColor(materialName,hex)
+    local allSurfaces = surfaces(mesh)
+    if mesh.TextureID=="" and #allSurfaces==0 and mesh.Material==material
+        and mesh.Color==color then return false end
+    mesh.Material=material
+    mesh.Color=color
+    mesh.TextureID=""
+    removeSurfaces(mesh)
     return true
+end
+
+-- Canonical appearance contract for ANY authored MeshPart, regardless of asset domain.
+-- Each individual mesh supplies its own alphaEnabled flag; PNG pixel alpha
+-- detection never opts a mesh into SurfaceAppearance.
+function StudioTextureAppearance.ApplyVisual(mesh: MeshPart, settings: any, uri: string?): boolean
+    local opts=if typeof(settings)=="table" then settings else {}
+    local mode=tostring(opts.appearanceMode or "material")
+    if mode=="material" then
+        if opts.alphaEnabled==true then error("Alpha transparency requires an atlas",2) end
+        local changed = StudioTextureAppearance.ApplyMaterial(mesh,
+            tostring(opts.visualMaterial or "SmoothPlastic"),
+            tostring(opts.visualColor or "#FFFFFF"))
+        StudioTextureAppearance.ApplyDistance(mesh, opts)
+        return changed
+    end
+    if mode~="atlas" and mode~="material_atlas" then
+        error("Invalid MeshPart appearance mode "..mode,2)
+    end
+    if type(uri)~="string" or uri=="" then
+        error("Atlas mode requires a published Image Asset ID",2)
+    end
+    -- TextureID / alpha remain owned by the same central binder for BOTH
+    -- Location Assets and Real Estate. Material + Atlas additionally saves
+    -- material/color on the MeshPart (without extra SurfaceAppearance).
+    local material: Enum.Material? = nil
+    local color: Color3? = nil
+    if mode=="material_atlas" then
+        material,color=StudioTextureAppearance.MaterialColor(
+            tostring(opts.visualMaterial or "SmoothPlastic"),
+            tostring(opts.visualColor or "#FFFFFF"),true)
+    end
+    local applied=StudioTextureAppearance.ApplyLocation(mesh,uri,opts.alphaEnabled==true)
+    if material and color then
+        if mesh.Material~=material or mesh.Color~=color then
+            mesh.Material=material
+            mesh.Color=color
+            applied=true
+        end
+    end
+    StudioTextureAppearance.ApplyDistance(mesh, opts)
+    return applied
 end
 
 function StudioTextureAppearance.ApplyLocation(mesh: MeshPart, uri: string, enabled: boolean): boolean
@@ -3632,6 +3739,102 @@ function StudioTextureAppearance.ApplyLocation(mesh: MeshPart, uri: string, enab
 end
 
 return table.freeze(StudioTextureAppearance)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="24">
+        <Properties>
+          <string name="Name">WorkspaceSystemFolders</string>
+          <string name="Source"><![CDATA[-- One Workspace path contract shared by Runtime and the local Studio plugins.
+-- Legacy roots are read-only during migration; all new folders are canonical.
+local Folders = {}
+local names = {"Game1Authoring", "Game1CharacterTestStands", "Game1DecoAssets", "Game1LandscapeDecor", "Game1RescueRoutes"}
+local function named(parent, name)
+    if not parent then return nil end
+    local found
+    for _, child in ipairs(parent:GetChildren()) do
+        if child.Name == name then
+            assert(not found, "Duplicate folder: " .. parent:GetFullName() .. "." .. name)
+            assert(child:IsA("Folder"), child:GetFullName() .. " must be a Folder")
+            found = child
+        end
+    end
+    return found
+end
+
+function Folders.Find(world, name)
+    local system = world:FindFirstChild("system")
+    local current = system and system:IsA("Folder") and system:FindFirstChild(name)
+    if current and current:IsA("Folder") then return current end
+    -- Transitional read for an older saved Place. No writer creates this path.
+    local legacy = world:FindFirstChild(name)
+    if legacy and legacy:IsA("Folder") then return legacy end
+    return nil
+end
+
+-- Validate ALL five names before changing ANY object. Never merge duplicates:
+-- folder attributes and references to the folder itself could otherwise be lost.
+function Folders.Plan(world)
+    local system = named(world, "system")
+    local moves = {}
+    for _, name in ipairs(names) do
+        local old, new = named(world, name), named(system, name)
+        assert(not (old and new), "Migration conflict: Workspace." .. name .. " and Workspace.system." .. name .. " both exist; resolve manually")
+        if old then table.insert(moves, old) end
+    end
+    return system, moves
+end
+
+local function createSystem(world)
+    local system = Instance.new("Folder")
+    system.Name = "system"
+    system.Parent = world
+    return system
+end
+
+function Folders.Migrate(world)
+    local system, moves = Folders.Plan(world)
+    if #moves == 0 then return 0 end
+    system = system or createSystem(world)
+    for _, folder in ipairs(moves) do folder.Parent = system end
+    return #moves
+end
+
+function Folders.Ensure(world, name)
+    local system, moves = Folders.Plan(world)
+    assert(#moves == 0, "Migrate system in Edit Command Bar first; see M757 workflow")
+    system = system or createSystem(world)
+    local folder = named(system, name)
+    if not folder then
+        folder = Instance.new("Folder")
+        folder.Name = name
+        folder.Parent = system
+    end
+    return folder
+end
+
+-- Root may replicate late. Listen only to direct children of Workspace/system,
+-- not every descendant added by streaming. Consumers own their folder bindings.
+function Folders.Watch(world, name, changed)
+    local current, watchedSystem, added, removed
+    local function refresh()
+        local system = world:FindFirstChild("system")
+        if system ~= watchedSystem then
+            if added then added:Disconnect(); removed:Disconnect(); added, removed = nil, nil end
+            watchedSystem = system
+            if system and system:IsA("Folder") then
+                added = system.ChildAdded:Connect(function(child) if child.Name == name then task.defer(refresh) end end)
+                removed = system.ChildRemoved:Connect(function(child) if child.Name == name then task.defer(refresh) end end)
+            end
+        end
+        local found = Folders.Find(world, name)
+        if found ~= current then current = found; changed(found) end
+    end
+    world.ChildAdded:Connect(function(child) if child.Name == "system" or child.Name == name then task.defer(refresh) end end)
+    world.ChildRemoved:Connect(function(child) if child.Name == "system" or child.Name == name then task.defer(refresh) end end)
+    refresh()
+end
+return table.freeze(Folders)
 ]]></string>
         </Properties>
       </Item>

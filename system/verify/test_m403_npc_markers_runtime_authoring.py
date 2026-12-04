@@ -25,7 +25,8 @@ class AuthoringRuntimeTests(unittest.TestCase):
         self.file, self.rows = fixture(self.root)
         tree = ET.parse(self.file)
         workspace = next(n for n in tree.getroot() if n.get('class') == 'Workspace')
-        authoring = named_item(workspace, 'Folder', 'Game1Authoring', 'RBX_AUTH')
+        system = named_item(workspace, 'Folder', 'system', 'RBX_SYSTEM')
+        authoring = named_item(system, 'Folder', 'Game1Authoring', 'RBX_AUTH')
         locations = named_item(authoring, 'Folder', 'Locations', 'RBX_LOC')
         location = named_item(locations, 'Model', 'Location_Main', 'RBX_LMODEL')
         named_item(location, 'Part', 'Edge_001', 'RBX_EDGE')
@@ -57,8 +58,9 @@ class AuthoringRuntimeTests(unittest.TestCase):
     def test_authoring_folder_absent_is_allowed(self):
         tree = ET.parse(self.file)
         workspace = next(n for n in tree.getroot() if n.get('class') == 'Workspace')
-        authoring = next(n for n in workspace if n.get('class') == 'Folder' and n.findtext('./Properties/string[@name="Name"]') == 'Game1Authoring')
-        workspace.remove(authoring)
+        system = next(n for n in workspace if n.findtext('./Properties/string[@name="Name"]') == 'system')
+        authoring = next(n for n in system if n.findtext('./Properties/string[@name="Name"]') == 'Game1Authoring')
+        system.remove(authoring)
         tree.write(self.file, encoding='utf-8', xml_declaration=True)
         info = self.builder.inspect(self.rows)
         self.assertEqual(info['authoringMarkersToStrip'], 0)
@@ -78,7 +80,7 @@ class AuthoringRuntimeTests(unittest.TestCase):
     def test_reserved_name_never_removes_unmanaged_model(self):
         tree = ET.parse(self.file)
         root = next(n for n in tree.getroot() if n.get('class') == 'Workspace')
-        folder = next(n for n in root if n.get('class') == 'Folder' and n.findtext('./Properties/string[@name="Name"]') == 'Game1Authoring')
+        folder = next(n for n in root.iter('Item') if n.findtext('./Properties/string[@name="Name"]') == 'Game1Authoring')
         folder.set('class', 'Model')
         tree.write(self.file, encoding='utf-8', xml_declaration=True)
         with self.assertRaisesRegex(ValueError, 'editor-owned Folder'):
@@ -108,7 +110,7 @@ class StudioToggleContracts(unittest.TestCase):
         cleanup = (ROOT / 'src/server/world/Game1AuthoringCleanupService.luau').read_text(encoding='utf-8')
         self.assertIn('if started then return end', cleanup)
         self.assertIn('Workspace.ChildAdded:Connect(removeAuthoringRoot)', cleanup)
-        self.assertIn('Workspace:FindFirstChild("Game1Authoring")', cleanup)
+        self.assertIn('system.ChildAdded:Connect(removeAuthoringRoot)', cleanup)
         self.assertIn('instance:Destroy()', cleanup)
         catalog = (ROOT / 'src/server/bootstrap/ServiceCatalog.luau').read_text(encoding='utf-8')
         self.assertEqual(catalog.count('Game1AuthoringCleanupService'), 2)  # name + require

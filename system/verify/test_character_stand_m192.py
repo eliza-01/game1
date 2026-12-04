@@ -71,7 +71,7 @@ class CharacterTestStandM192(unittest.TestCase):
         script = source(TESTBED / 'CharacterTestStand.server.luau')
         playback = source(TESTBED / 'CharacterTestStandPlayback.luau')
         self.assertRegex(script, r'if not RunService:IsStudio\(\) then return end')
-        self.assertIn('Workspace.ChildAdded:Connect(bindFolder)', script)
+        self.assertIn('SystemFolders.Watch(Workspace, FOLDER_NAME, bindFolder)', script)
         self.assertIn('folder.ChildAdded:Connect(attach)', script)
         self.assertIn('prompt.Triggered:Connect', playback)
         self.assertIn('index = index % #clips + 1', playback)

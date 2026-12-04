@@ -724,11 +724,11 @@ local History = require(script.Parent.StudioPublishedMeshHistory)
 local DecoManager = {}
 DecoManager.__index = DecoManager
 
-local CATEGORY_ORDER = { "tree", "bush", "ivy", "flower", "leaf", "rock", "light", "fence", "ladder", "bridge", "pillar", "post", "prop", "decoration", "building" }
+local CATEGORY_ORDER = { "tree", "bush", "ivy", "flower", "leaf", "rock", "water", "grass", "light", "fence", "ladder", "bridge", "pillar", "post", "defence", "prop", "decoration", "building" }
 local CATEGORY_LABELS = {
-    tree="Tree", bush="Bush", ivy="Ivy", flower="Flower", leaf="Leaf", rock="Rock",
+    tree="Tree", bush="Bush", ivy="Ivy", flower="Flower", leaf="Leaf", rock="Rock", water="Water", grass="Grass",
     light="Light", fence="Fence", ladder="Ladder", bridge="Bridge",
-    pillar="Pillar", post="Post", prop="Prop", decoration="Decoration", building="Building",
+    pillar="Pillar", post="Post", defence="Defence", prop="Prop", decoration="Decoration", building="Building",
 }
 
 local function newLabel(parent: Instance, text: string, size: UDim2, position: UDim2, textSize: number, bold: boolean?): TextLabel
@@ -841,9 +841,9 @@ function DecoManager:_buildUI()
     categoryHost.Parent = root
     self.categoryButtons = {}
     for index, category in ipairs(CATEGORY_ORDER) do
-        local column = (index - 1) % 4
-        local row = math.floor((index - 1) / 4)
-        local button = newButton(categoryHost, CATEGORY_LABELS[category], UDim2.new(1 / 4, -5, 0, 32), UDim2.new(column / 4, 0, 0, row * 36))
+        local column = (index - 1) % 5
+        local row = math.floor((index - 1) / 5)
+        local button = newButton(categoryHost, CATEGORY_LABELS[category], UDim2.new(1 / 5, -5, 0, 32), UDim2.new(column / 5, 0, 0, row * 36))
         button.TextSize = 11
         self.categoryButtons[category] = button
     end
@@ -2152,7 +2152,8 @@ return DecoPlacedAssetSync
       <Item class="ModuleScript" referent="8">
         <Properties>
           <string name="Name">DecoPlacement</string>
-          <string name="Source"><![CDATA[local DecoTransform = require(script.Parent.DecoTransform)
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+local DecoTransform = require(script.Parent.DecoTransform)
 local DecoAssetPreparation = require(script.Parent.DecoAssetPreparation)
 local DecoPlacedAssetSync = require(script.Parent.DecoPlacedAssetSync)
 local collisionModuleOk, Collision = pcall(require, script.Parent.StudioLocationCollisionParts)
@@ -2177,6 +2178,9 @@ local CATEGORY_FOLDERS = {
     bridge = "Bridges",
     pillar = "Pillars",
     post = "Posts",
+    defence = "Defence",
+    water = "Water",
+    grass = "Grass",
 }
 
 local function prepareGhost(model: Model)
@@ -2214,16 +2218,7 @@ function DecoPlacement.new(config: any)
 end
 
 function DecoPlacement:_root(): Folder
-    local root = self.Workspace:FindFirstChild(ROOT_NAME)
-    if root and not root:IsA("Folder") then
-        error("Workspace." .. ROOT_NAME .. " exists but is not a Folder")
-    end
-    if root == nil then
-        root = Instance.new("Folder")
-        root.Name = ROOT_NAME
-        root.Parent = self.Workspace
-    end
-    return root :: Folder
+    return SystemFolders.Ensure(self.Workspace, ROOT_NAME) :: Folder
 end
 
 function DecoPlacement:_categoryFolder(category: string): Folder
@@ -2258,7 +2253,7 @@ function DecoPlacement:_raycast(): RaycastResult?
     if self.ghost ~= nil then
         table.insert(excluded, self.ghost)
     end
-    local authoring = self.Workspace:FindFirstChild("Game1Authoring")
+    local authoring = SystemFolders.Find(self.Workspace, "Game1Authoring")
     if authoring ~= nil then
         table.insert(excluded, authoring)
     end
@@ -2420,7 +2415,7 @@ function DecoPlacement:start(template: Model, row: any, statusCallback: (string)
 end
 
 function DecoPlacement:serialize(): { any }
-    local root = self.Workspace:FindFirstChild(ROOT_NAME)
+    local root = SystemFolders.Find(self.Workspace, ROOT_NAME)
     if root == nil then
         return {}
     end
@@ -2538,7 +2533,8 @@ return DecoTransform
       <Item class="ModuleScript" referent="10">
         <Properties>
           <string name="Name">LocationCommands</string>
-          <string name="Source"><![CDATA[-- Polygon Location authoring commands for game1 Asset Manager.
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- Polygon Location authoring commands for game1 Asset Manager.
 return function(Context)
     local HttpService = Context.HttpService
     local Selection = Context.Selection
@@ -2567,16 +2563,8 @@ return function(Context)
     end
 
     local function locationFolder(): Folder
-        local root = Workspace:FindFirstChild(AUTHORING_ROOT)
-        if root and not root:IsA("Folder") then
-            error("Workspace." .. AUTHORING_ROOT .. " exists but is not a Folder")
-        end
-        if not root then
-            root = Instance.new("Folder")
-            root.Name = AUTHORING_ROOT
-            root:SetAttribute("Game1Authoring", true)
-            root.Parent = Workspace
-        end
+        local root = SystemFolders.Ensure(Workspace, AUTHORING_ROOT)
+        root:SetAttribute("Game1Authoring", true)
         local folder = root:FindFirstChild(LOCATION_FOLDER)
         if folder and not folder:IsA("Folder") then
             error(root:GetFullName() .. "." .. LOCATION_FOLDER .. " exists but is not a Folder")
@@ -2590,7 +2578,7 @@ return function(Context)
     end
 
     local function findLocationMarker(locationId: string): Model?
-        local root = Workspace:FindFirstChild(AUTHORING_ROOT)
+        local root = SystemFolders.Find(Workspace, AUTHORING_ROOT)
         local folder = root and root:FindFirstChild(LOCATION_FOLDER)
         if not folder then
             return nil
@@ -3953,7 +3941,8 @@ return table.freeze(Trial)
       <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">NpcSpawnPlacement</string>
-          <string name="Source"><![CDATA[-- NPC-only Studio placement gesture. Monster placement remains unchanged.
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- NPC-only Studio placement gesture. Monster placement remains unchanged.
 -- Hover to select the ground, press LMB to lock the point, drag horizontally
 -- to rotate the published rig, release LMB to commit; Escape cancels.
 local NpcSpawnPlacement = {}
@@ -3981,7 +3970,7 @@ function NpcSpawnPlacement.Place(context: any): any
     params.FilterType = Enum.RaycastFilterType.Exclude
     params.RespectCanCollide = true
     local excluded: {Instance} = {}
-    local authoring = workspace:FindFirstChild("Game1Authoring")
+    local authoring = SystemFolders.Find(workspace, "Game1Authoring")
     if authoring then
         table.insert(excluded, authoring)
     end
@@ -4454,7 +4443,8 @@ return table.freeze(Geometry)
       <Item class="ModuleScript" referent="23">
         <Properties>
           <string name="Name">StudioActorSpawnCommands</string>
-          <string name="Source"><![CDATA[-- Monster/NPC authored spawn commands and lightweight Studio marker placement.
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- Monster/NPC authored spawn commands and lightweight Studio marker placement.
 -- Both kinds intentionally share marker lifecycle; NPC preview gesture remains in NpcSpawnPlacement.
 local NpcSpawnPreview = require(script.Parent.NpcSpawnPreview)
 local NpcSpawnPlacement = require(script.Parent.NpcSpawnPlacement)
@@ -4506,16 +4496,8 @@ return function(services)
     end
 
     local function monsterSpawnMarkerFolder(kind: string?): Folder
-        local root = Workspace:FindFirstChild(MONSTER_SPAWN_AUTHORING_ROOT)
-        if root and not root:IsA("Folder") then
-            error("Workspace." .. MONSTER_SPAWN_AUTHORING_ROOT .. " exists but is not a Folder")
-        end
-        if not root then
-            root = Instance.new("Folder")
-            root.Name = MONSTER_SPAWN_AUTHORING_ROOT
-            root:SetAttribute("Game1Authoring", true)
-            root.Parent = Workspace
-        end
+        local root = SystemFolders.Ensure(Workspace, MONSTER_SPAWN_AUTHORING_ROOT)
+        root:SetAttribute("Game1Authoring", true)
         local markerFolderName = if kind == "npc" then "NpcSpawns" else MONSTER_SPAWN_MARKER_FOLDER
         local folder = root:FindFirstChild(markerFolderName)
         if folder and not folder:IsA("Folder") then
@@ -4530,7 +4512,7 @@ return function(services)
     end
 
     local function findMonsterSpawnMarker(spawnId: string, kind: string?): Model?
-        local root = Workspace:FindFirstChild(MONSTER_SPAWN_AUTHORING_ROOT)
+        local root = SystemFolders.Find(Workspace, MONSTER_SPAWN_AUTHORING_ROOT)
         local folder = root and root:FindFirstChild(if kind == "npc" then "NpcSpawns" else MONSTER_SPAWN_MARKER_FOLDER)
         if not folder then
             return nil
@@ -4851,7 +4833,7 @@ return function(services)
             if action == "database-delete" then
                 assert(kind == "monster" and not services.RunService:IsRunning(), "Stop Play before deleting zones")
                 assert(tonumber(data.placeId) == game.PlaceId, "Open the zone's Place before deleting")
-                local root = Workspace:FindFirstChild(MONSTER_SPAWN_AUTHORING_ROOT)
+                local root = SystemFolders.Find(Workspace, MONSTER_SPAWN_AUTHORING_ROOT)
                 local folder = root and root:FindFirstChild(MONSTER_SPAWN_MARKER_FOLDER)
                 staged = SpawnDeletion.stage(folder, data)
                 result.entityKind = kind
@@ -4875,7 +4857,7 @@ return function(services)
                 if kind == "monster" then
                     assert(not services.RunService:IsRunning(), "Stop Play before showing zones")
                     assert(tonumber(data.placeId) == game.PlaceId, "Open the zone's Place before showing")
-                    local root = Workspace:FindFirstChild(MONSTER_SPAWN_AUTHORING_ROOT)
+                    local root = SystemFolders.Find(Workspace, MONSTER_SPAWN_AUTHORING_ROOT)
                     local folder = root and root:FindFirstChild(MONSTER_SPAWN_MARKER_FOLDER)
                     marker = SpawnSelection.find(folder, data)
                 else
@@ -5373,22 +5355,15 @@ return table.freeze(Builder)
       <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">StudioCharacterStandPlacement</string>
-          <string name="Source"><![CDATA[-- Edit-mode surface placement. Does not change the imported rig's orientation,
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- Edit-mode surface placement. Does not change the imported rig's orientation,
 -- bones, bind matrices, or asset identities. One click creates one stand clone.
 local Placement = {}
 
 local FOLDER_NAME = "Game1CharacterTestStands"
 
 local function standFolder(workspace: Workspace): Folder
-    local existing = workspace:FindFirstChild(FOLDER_NAME)
-    if existing then
-        assert(existing:IsA("Folder"), FOLDER_NAME .. " must be a Folder")
-        return existing
-    end
-    local folder = Instance.new("Folder")
-    folder.Name = FOLDER_NAME
-    folder.Parent = workspace
-    return folder
+    return SystemFolders.Ensure(workspace, FOLDER_NAME)
 end
 
 local function nextName(folder: Folder, profileId: string): string
@@ -5534,7 +5509,8 @@ return table.freeze(Widget)
       <Item class="ModuleScript" referent="29">
         <Properties>
           <string name="Name">StudioCharacterTestStand</string>
-          <string name="Source"><![CDATA[-- Game1Bridge composition root for the Studio-only character assembly stand.
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- Game1Bridge composition root for the Studio-only character assembly stand.
 -- Build -> Place are explicit user actions; this module owns the draft lifetime.
 local StudioCharacterStandBuilder = require(script.Parent.StudioCharacterStandBuilder)
 local StudioCharacterStandPlacement = require(script.Parent.StudioCharacterStandPlacement)
@@ -5691,7 +5667,7 @@ function TestStand:PlaceAtMouse()
     local ray = self.mouse.UnitRay
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
-    local stands = self.workspace:FindFirstChild("Game1CharacterTestStands")
+    local stands = SystemFolders.Find(self.workspace, "Game1CharacterTestStands")
     params.FilterDescendantsInstances = if stands then {stands} else {}
     local hit = self.workspace:Raycast(ray.Origin, ray.Direction * 2048, params)
     if not hit then
@@ -10237,7 +10213,8 @@ return table.freeze(History)
       <Item class="ModuleScript" referent="53">
         <Properties>
           <string name="Name">StudioLocationPlacementOwner</string>
-          <string name="Source"><![CDATA[-- M243: one placement-ownership rule for Location Find and scoped Sync.
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- M243: one placement-ownership rule for Location Find and scoped Sync.
 -- Grouping models may carry old Deco attributes; the nearest fully stamped
 -- ancestor of a MeshPart is its placement. Do not infer ownership from names.
 local ExternalOwners = require(script.Parent.StudioPlaceRegistryExternalOwners)
@@ -10256,7 +10233,7 @@ end
 function Owner.ForPart(workspace: Workspace, part: MeshPart, slug: string,
     aliases: {string}?): Model?
     if not part:IsDescendantOf(workspace) then return nil end
-    local authoring = workspace:FindFirstChild("Game1Authoring")
+    local authoring = SystemFolders.Find(workspace, "Game1Authoring")
     local camera = workspace.CurrentCamera
     if (authoring and part:IsDescendantOf(authoring))
         or (camera and part:IsDescendantOf(camera)) then return nil end
@@ -11276,7 +11253,7 @@ function Visibility:SetVisible(value: boolean)
         :format(if value then "shown" else "hidden", count))
     if count == 0 then
         warn("[game1][studio-markers] no authored marker models in Workspace; "
-            .. "check Workspace.Game1Authoring or use Restore markers in Asset Manager "
+            .. "check Workspace.system.Game1Authoring or use Restore markers in Asset Manager "
             .. "(Monster/NPC Population and Locations). In Play, the complete Game1Authoring folder is removed by runtime.")
     end
 end
@@ -15463,7 +15440,8 @@ return table.freeze(BoneEffects)
       <Item class="ModuleScript" referent="79">
         <Properties>
           <string name="Name">StudioPlacementAppearanceOverride</string>
-          <string name="Source"><![CDATA[-- Explicit per-placement appearance ownership; never inferred from folder names.
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- Explicit per-placement appearance ownership; never inferred from folder names.
 local Physics = require(script.Parent.StudioMeshPhysicsCore)
 local Carrier = require(script.Parent.StudioLocationRigCarrier)
 local Extra = {}
@@ -15569,7 +15547,7 @@ function Extra.Install(toolbar, selection, runService, history)
         button.Click:Connect(function()
             if runService:IsRunning() then warn("[game1] Extra: Studio Edit required") return end
             local targets = {}
-            local authoring = workspace:FindFirstChild("Game1Authoring")
+            local authoring = SystemFolders.Find(workspace, "Game1Authoring")
             local camera = workspace.CurrentCamera
             local function eligible(item)
                 return item:IsDescendantOf(workspace)
@@ -16149,7 +16127,8 @@ return table.freeze(PlotsVisibility)
       <Item class="ModuleScript" referent="84">
         <Properties>
           <string name="Name">StudioPublishedMeshHistory</string>
-          <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+local Carrier = require(script.Parent.StudioLocationRigCarrier)
 -- ID provenance of published Model assets. Real Estate and Location Assets
 -- both keep StudioManagedRigSwap as the sole child-rig transaction.
 local MeshPhysics = require(script.Parent.StudioMeshPhysicsCore)
@@ -16508,7 +16487,7 @@ function Inventory.Scan(workspace: Workspace, slug: string, row: any,
     local roots, seenRoot, geometryRoots={}, {}, {}
     local rows, partByKey, legacyCandidates, legacySeen={}, {}, {}, {}
     local managedCount, unmatched=0,0
-    local authoring=workspace:FindFirstChild("Game1Authoring")
+    local authoring=SystemFolders.Find(workspace, "Game1Authoring")
     local camera=workspace.CurrentCamera
     local atlasId=tostring(row.texture_asset_id or "")
     for _, part in ipairs(workspace:GetDescendants()) do
@@ -17998,7 +17977,8 @@ return table.freeze(Validation)
       <Item class="ModuleScript" referent="95">
         <Properties>
           <string name="Name">StudioRescueRoutes</string>
-          <string name="Source"><![CDATA[-- Edit-mode authoring. Selection belongs to this dock, never to Explorer.
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- Edit-mode authoring. Selection belongs to this dock, never to Explorer.
 local Workspace=game:GetService("Workspace")
 local RunService=game:GetService("RunService")
 local History=game:GetService("ChangeHistoryService")
@@ -18007,8 +17987,7 @@ local Routes={}
 local ROOT="Game1RescueRoutes"
 local DEFAULT_CATALOG="Unsorted"
 local function root(create)
-    local f=Workspace:FindFirstChild(ROOT)
-    if not f and create then f=Instance.new("Folder"); f.Name=ROOT; f.Parent=Workspace end
+    local f=if create then SystemFolders.Ensure(Workspace, ROOT) else SystemFolders.Find(Workspace, ROOT)
     assert(not f or f:IsA("Folder"),"Rescue route root must be a Folder")
     return f
 end
@@ -18498,7 +18477,8 @@ return table.freeze(Connection)
       <Item class="ModuleScript" referent="98">
         <Properties>
           <string name="Name">StudioSocketVolumeAuthoring</string>
-          <string name="Source"><![CDATA[-- Native Edit Mode Parts only; persistence through the authenticated agent.
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- Native Edit Mode Parts only; persistence through the authenticated agent.
 local Frames = require(script.Parent:WaitForChild("SocketVolumeFrames"))
 local Plot = require(script.Parent:WaitForChild("PlotVolumeContract"))
 local Geometry = require(script.Parent:WaitForChild("SocketVolumeGeometry"))
@@ -18639,8 +18619,7 @@ return function(services)
         setAnchor(selected.Name)
     end
     local function authoringFolder()
-        local root=Workspace:FindFirstChild("Game1Authoring")
-        if not root then root=Instance.new("Folder");root.Name="Game1Authoring";root.Parent=Workspace end
+        local root=SystemFolders.Ensure(Workspace, "Game1Authoring")
         assert(root:IsA("Folder"),"Game1Authoring must be a Folder")
         local old=root:FindFirstChild("SocketVolumeDraft")
         if old then old:Destroy() end
@@ -18895,7 +18874,7 @@ return function(services)
     button.Click:Connect(function()
         if RunService:IsRunning() then return end
         if not widget.Enabled then
-            local root=Workspace:FindFirstChild("Game1Authoring")
+            local root=SystemFolders.Find(Workspace, "Game1Authoring")
             local orphan=root and root:FindFirstChild("SocketVolumeDraft")
             if orphan then orphan:Destroy() end
         end
@@ -21671,6 +21650,102 @@ function Textures.Acquire(p)
         release=function() release(c);release(b);release(a) end}
 end
 return Textures
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="112">
+        <Properties>
+          <string name="Name">WorkspaceSystemFolders</string>
+          <string name="Source"><![CDATA[-- One Workspace path contract shared by Runtime and the local Studio plugins.
+-- Legacy roots are read-only during migration; all new folders are canonical.
+local Folders = {}
+local names = {"Game1Authoring", "Game1CharacterTestStands", "Game1DecoAssets", "Game1LandscapeDecor", "Game1RescueRoutes"}
+local function named(parent, name)
+    if not parent then return nil end
+    local found
+    for _, child in ipairs(parent:GetChildren()) do
+        if child.Name == name then
+            assert(not found, "Duplicate folder: " .. parent:GetFullName() .. "." .. name)
+            assert(child:IsA("Folder"), child:GetFullName() .. " must be a Folder")
+            found = child
+        end
+    end
+    return found
+end
+
+function Folders.Find(world, name)
+    local system = world:FindFirstChild("system")
+    local current = system and system:IsA("Folder") and system:FindFirstChild(name)
+    if current and current:IsA("Folder") then return current end
+    -- Transitional read for an older saved Place. No writer creates this path.
+    local legacy = world:FindFirstChild(name)
+    if legacy and legacy:IsA("Folder") then return legacy end
+    return nil
+end
+
+-- Validate ALL five names before changing ANY object. Never merge duplicates:
+-- folder attributes and references to the folder itself could otherwise be lost.
+function Folders.Plan(world)
+    local system = named(world, "system")
+    local moves = {}
+    for _, name in ipairs(names) do
+        local old, new = named(world, name), named(system, name)
+        assert(not (old and new), "Migration conflict: Workspace." .. name .. " and Workspace.system." .. name .. " both exist; resolve manually")
+        if old then table.insert(moves, old) end
+    end
+    return system, moves
+end
+
+local function createSystem(world)
+    local system = Instance.new("Folder")
+    system.Name = "system"
+    system.Parent = world
+    return system
+end
+
+function Folders.Migrate(world)
+    local system, moves = Folders.Plan(world)
+    if #moves == 0 then return 0 end
+    system = system or createSystem(world)
+    for _, folder in ipairs(moves) do folder.Parent = system end
+    return #moves
+end
+
+function Folders.Ensure(world, name)
+    local system, moves = Folders.Plan(world)
+    assert(#moves == 0, "Migrate system in Edit Command Bar first; see M757 workflow")
+    system = system or createSystem(world)
+    local folder = named(system, name)
+    if not folder then
+        folder = Instance.new("Folder")
+        folder.Name = name
+        folder.Parent = system
+    end
+    return folder
+end
+
+-- Root may replicate late. Listen only to direct children of Workspace/system,
+-- not every descendant added by streaming. Consumers own their folder bindings.
+function Folders.Watch(world, name, changed)
+    local current, watchedSystem, added, removed
+    local function refresh()
+        local system = world:FindFirstChild("system")
+        if system ~= watchedSystem then
+            if added then added:Disconnect(); removed:Disconnect(); added, removed = nil, nil end
+            watchedSystem = system
+            if system and system:IsA("Folder") then
+                added = system.ChildAdded:Connect(function(child) if child.Name == name then task.defer(refresh) end end)
+                removed = system.ChildRemoved:Connect(function(child) if child.Name == name then task.defer(refresh) end end)
+            end
+        end
+        local found = Folders.Find(world, name)
+        if found ~= current then current = found; changed(found) end
+    end
+    world.ChildAdded:Connect(function(child) if child.Name == "system" or child.Name == name then task.defer(refresh) end end)
+    world.ChildRemoved:Connect(function(child) if child.Name == "system" or child.Name == name then task.defer(refresh) end end)
+    refresh()
+end
+return table.freeze(Folders)
 ]]></string>
         </Properties>
       </Item>

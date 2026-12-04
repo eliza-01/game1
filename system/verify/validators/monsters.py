@@ -220,7 +220,7 @@ def check_monster_contracts(
     cleanup_path = root / "src/server/world/Game1AuthoringCleanupService.luau"
     cleanup_text = cleanup_path.read_text(encoding="utf-8") if cleanup_path.exists() else ""
     catalog_text = (root / "src/server/bootstrap/ServiceCatalog.luau").read_text(encoding="utf-8")
-    for required in ['Workspace:FindFirstChild("Game1Authoring")', 'Workspace.ChildAdded:Connect(removeAuthoringRoot)', 'instance:Destroy()']:
+    for required in ['system.ChildAdded:Connect(removeAuthoringRoot)', 'Workspace.ChildAdded:Connect(removeAuthoringRoot)', 'instance:Destroy()']:
         if required not in cleanup_text:
             report_error(f"Play/Run authoring root cleanup missing {required}")
     if 'Game1AuthoringCleanupService' not in catalog_text:

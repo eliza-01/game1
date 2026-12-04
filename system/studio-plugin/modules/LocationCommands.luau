@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 -- Polygon Location authoring commands for game1 Asset Manager.
 return function(Context)
     local HttpService = Context.HttpService
@@ -27,16 +28,8 @@ return function(Context)
     end
 
     local function locationFolder(): Folder
-        local root = Workspace:FindFirstChild(AUTHORING_ROOT)
-        if root and not root:IsA("Folder") then
-            error("Workspace." .. AUTHORING_ROOT .. " exists but is not a Folder")
-        end
-        if not root then
-            root = Instance.new("Folder")
-            root.Name = AUTHORING_ROOT
-            root:SetAttribute("Game1Authoring", true)
-            root.Parent = Workspace
-        end
+        local root = SystemFolders.Ensure(Workspace, AUTHORING_ROOT)
+        root:SetAttribute("Game1Authoring", true)
         local folder = root:FindFirstChild(LOCATION_FOLDER)
         if folder and not folder:IsA("Folder") then
             error(root:GetFullName() .. "." .. LOCATION_FOLDER .. " exists but is not a Folder")
@@ -50,7 +43,7 @@ return function(Context)
     end
 
     local function findLocationMarker(locationId: string): Model?
-        local root = Workspace:FindFirstChild(AUTHORING_ROOT)
+        local root = SystemFolders.Find(Workspace, AUTHORING_ROOT)
         local folder = root and root:FindFirstChild(LOCATION_FOLDER)
         if not folder then
             return nil

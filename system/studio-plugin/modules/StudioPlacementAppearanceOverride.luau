@@ -1,3 +1,4 @@
+local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 -- Explicit per-placement appearance ownership; never inferred from folder names.
 local Physics = require(script.Parent.StudioMeshPhysicsCore)
 local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -104,7 +105,7 @@ function Extra.Install(toolbar, selection, runService, history)
         button.Click:Connect(function()
             if runService:IsRunning() then warn("[game1] Extra: Studio Edit required") return end
             local targets = {}
-            local authoring = workspace:FindFirstChild("Game1Authoring")
+            local authoring = SystemFolders.Find(workspace, "Game1Authoring")
             local camera = workspace.CurrentCamera
             local function eligible(item)
                 return item:IsDescendantOf(workspace)

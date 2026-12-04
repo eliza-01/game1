@@ -37,7 +37,8 @@ class PainterRuntime(unittest.TestCase):
         scene=ET.Element('roblox',version='4')
         workspace=item(scene,'Workspace','Workspace','WS')
         item(scene,'ReplicatedStorage','ReplicatedStorage','RS')
-        painter=item(workspace,'Model','Game1LandscapeDecor','PAINTER')
+        system=item(workspace,'Folder','system','SYS')
+        painter=item(system,'Folder','Game1LandscapeDecor','PAINTER')
         assets=item(painter,'Folder','Assets','ASSETS')
         lamp=item(assets,'Model','lantern_02__12345678','LAMP')
         carrier=mesh(lamp,'rig_carrier','CARRIER','98000')
@@ -48,7 +49,7 @@ class PainterRuntime(unittest.TestCase):
         item(attachment,'ParticleEmitter','sparks','SPARKS')
         visual=mesh(lamp,'lantern_02','VISUAL','99000')
         item(visual,'Weld','Weld','JOINT')
-        self.path='Workspace.Game1LandscapeDecor.Assets.lantern_02__12345678'
+        self.path='Workspace.system.Game1LandscapeDecor.Assets.lantern_02__12345678'
         self.external={
             'kind':'landscape_attachment','slug':'lantern_02','authorSlug':'lantern_02',
             'path':self.path,'ownerPath':self.path,'name':'lantern_02__12345678',

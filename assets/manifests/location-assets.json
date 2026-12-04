@@ -36,6 +36,16 @@
             "id": "rock",
             "label": "Rock",
             "group": "flora"
+          },
+          {
+            "id": "water",
+            "label": "Water",
+            "group": "flora"
+          },
+          {
+            "id": "grass",
+            "label": "Grass",
+            "group": "flora"
           }
         ]
       },
@@ -71,6 +81,11 @@
           {
             "id": "post",
             "label": "Post",
+            "group": "structure"
+          },
+          {
+            "id": "defence",
+            "label": "Defence",
             "group": "structure"
           }
         ]
@@ -129,6 +144,16 @@
         "group": "flora"
       },
       {
+        "id": "water",
+        "label": "Water",
+        "group": "flora"
+      },
+      {
+        "id": "grass",
+        "label": "Grass",
+        "group": "flora"
+      },
+      {
         "id": "light",
         "label": "Light",
         "group": "structure"
@@ -156,6 +181,11 @@
       {
         "id": "post",
         "label": "Post",
+        "group": "structure"
+      },
+      {
+        "id": "defence",
+        "label": "Defence",
         "group": "structure"
       },
       {

@@ -61,6 +61,8 @@ class PlacementAppearanceM754(unittest.TestCase):
         if not lua:
             self.skipTest('Lua CLI unavailable; Studio test still required')
         module = src('system/studio-plugin/modules/StudioPlacementAppearanceOverride.luau')
+        # Folder lookup belongs to Install; the mapping fixture does not install UI.
+        module = module.replace('local SystemFolders = require(script.Parent.WorkspaceSystemFolders)', '')
         module = module.replace('local Physics = require(script.Parent.StudioMeshPhysicsCore)', '')
         module = module.replace('local Carrier = require(script.Parent.StudioLocationRigCarrier)', '')
         module = module.replace('return table.freeze(Extra)', 'return Extra')

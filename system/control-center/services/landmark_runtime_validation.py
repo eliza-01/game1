@@ -7,6 +7,7 @@ Luau validates numeric values before authoring and at consumption.
 import base64
 import binascii
 from xml.etree import ElementTree as ET
+from .workspace_system_folders import AUTHORING, in_root
 
 HIDE = b'Game1ExtraRangeHide'
 FULL = b'Game1ExtraRangeFull'
@@ -36,7 +37,7 @@ def inventory(tree, selected_paths=()):
         path = f'{parent_path}.{name}' if parent_path else name
         attrs = _binary(node, 'AttributesSerialize')
         tags = _binary(node, 'Tags').split(b'\0')
-        managed = managed or path in selected_paths or any(a in attrs for a in MANAGED) or (path.startswith('Workspace.Game1Authoring.') or path.startswith('Workspace.Plots.'))
+        managed = managed or path in selected_paths or any(a in attrs for a in MANAGED) or (in_root(path, AUTHORING) or path.startswith('Workspace.Plots.'))
         has_range = HIDE in attrs or FULL in attrs or TAG in tags
         resident = RESIDENT in attrs
         if has_range or resident:

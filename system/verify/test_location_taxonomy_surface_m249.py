@@ -18,11 +18,11 @@ class LocationTaxonomySurfaceM249(TestCase):
     def test_groups_are_stable_singular_and_complete(self):
         self.assertEqual([group[0] for group in taxonomy.CATEGORY_GROUPS], ['flora','structure','prop'])
         self.assertEqual(taxonomy.CATEGORIES, (
-            'tree','bush','ivy','flower','leaf','rock','light','fence','ladder','bridge','pillar','post',
+            'tree','bush','ivy','flower','leaf','rock','water','grass','light','fence','ladder','bridge','pillar','post','defence',
             'prop','decoration','building'))
         opts=taxonomy.options()
         self.assertEqual(len(opts['categories']), len(set(c['id'] for c in opts['categories'])))
-        self.assertEqual([len(group['categories']) for group in opts['categoryGroups']], [6,6,3])
+        self.assertEqual([len(group['categories']) for group in opts['categoryGroups']], [8,7,3])
         self.assertEqual([m['id'] for m in opts['surfaceMaterials']],list(taxonomy.MATERIAL_BY_ID))
         self.assertEqual(taxonomy.MATERIAL_BY_ID['foliage']['soundFamily'],'foliage')
         self.assertEqual(taxonomy.MATERIAL_BY_ID['wood']['robloxMaterial'],'Wood')
@@ -37,7 +37,7 @@ class LocationTaxonomySurfaceM249(TestCase):
                 db.execute('''INSERT INTO location_assets(slug,name_en,category,revision,created_at,updated_at)
                     VALUES('wooden_post','Wooden Post','post',1,1,1)''')
             self.assertEqual(store.get('wooden_post')['surfaceMaterial'],'default')
-            self.assertEqual(store.options()['categories'][11]['id'],'post')
+            self.assertEqual(store.options()['categories'][13]['id'],'post')
             changed=store.rename_identity('wooden_post',{
                 'slug':'wooden_post', 'nameEn':'Wooden Post', 'category':'post',
                 'surfaceMaterial':'wood', 'destructible':False, 'expectedRevision':1})

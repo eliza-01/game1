@@ -1,3 +1,4 @@
+local SystemFolders = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("world"):WaitForChild("WorkspaceSystemFolders"))
 local Config=require(script.Parent:WaitForChild("MonsterNavigationConfig"))
 local Topology=require(script.Parent:WaitForChild("MonsterRescueTopology"))
 local Routes=require(script.Parent:WaitForChild("MonsterRescueRoutes"))
@@ -9,7 +10,7 @@ local Workspace=game:GetService("Workspace")
 local Graph={}
 local routesByName
 function Graph.Initialize()
-    if not routesByName then routesByName=Topology.Build(Workspace:FindFirstChild("Game1RescueRoutes"),Config.routeConnectionHeight) end
+    if not routesByName then routesByName=Topology.Build(SystemFolders.Find(Workspace, "Game1RescueRoutes"),Config.routeConnectionHeight) end
 end
 local function attempt(ctx,route,line)
     local entries=Entries.Find(ctx,line)

@@ -1,4 +1,5 @@
 -- Edit-only batch operation. Never create or simulate a physical constraint.
+local SystemFolders = (__GAME1_SYSTEM_FOLDERS__)
 local Pose = (__GAME1_SUSPENSION_POSE__)
 local Sync = {}
 
@@ -61,7 +62,7 @@ local function prepare(model)
 end
 
 function Sync.Sync(workspace, history)
-    local folder = workspace:FindFirstChild("Game1LandscapeDecor")
+    local folder = SystemFolders.Find(workspace, "Game1LandscapeDecor")
     if not folder then return "No Landscape Painter placements found" end
     local plans = {}
     local unchanged, skipped = 0, 0

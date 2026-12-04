@@ -411,6 +411,34 @@ return table.freeze({
 			label = "monster / gremlin / walk",
 			channel = "walk",
 		}),
+		["117484799822171"] = table.freeze({
+			label = "monster / wooden_guardian / attack_01",
+			channel = "attack",
+		}),
+		["93914360663259"] = table.freeze({
+			label = "monster / wooden_guardian / combat_idle",
+			channel = "combat_idle",
+		}),
+		["86253576244531"] = table.freeze({
+			label = "monster / wooden_guardian / death",
+			channel = "death",
+		}),
+		["115101181948746"] = table.freeze({
+			label = "monster / wooden_guardian / idle",
+			channel = "idle",
+		}),
+		["125924229597900"] = table.freeze({
+			label = "monster / wooden_guardian / idle_special_01",
+			channel = "idle",
+		}),
+		["137210735289145"] = table.freeze({
+			label = "monster / wooden_guardian / run",
+			channel = "run",
+		}),
+		["136426646566602"] = table.freeze({
+			label = "monster / wooden_guardian / walk",
+			channel = "walk",
+		}),
 		["89218860148097"] = table.freeze({
 			label = "npc / guard_01 / attack_01",
 			channel = "attack",

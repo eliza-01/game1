@@ -128,6 +128,12 @@ def route(path, body, deps):
         except Exception as error:
             return out(400, {"error": str(error)})
 
+    if path == "/api/monsters/inspect-fbx":
+        try:
+            return out(200, monsters.inspect_fbx(body().get("sourcePath")))
+        except Exception as error:
+            return out(400, {"error": str(error)})
+
     if path == "/api/monsters":
         try:
             return out(200, monsters.register(body()))

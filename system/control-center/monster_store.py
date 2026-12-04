@@ -13,6 +13,7 @@ import unicodedata
 from character_analysis import analyze_character_fbx, prepare_character_publication_fbx
 from character_store import _assert_publication_skeleton_matches
 from sqlite_connection import connect as connect_sqlite
+from services import mesh_visual_appearance as visual_policy, monster_mesh_appearance as mesh_policy
 
 from opencloud_assets import (
     create_image_asset,
@@ -162,6 +163,8 @@ class MonsterStore:
                     "ALTER TABLE monsters ADD COLUMN publication_pipeline TEXT NOT NULL DEFAULT ''"
                 )
             if self.kind == "monster":
+                if "mesh_appearance_json" not in columns:
+                    connection.execute("ALTER TABLE monsters ADD COLUMN mesh_appearance_json TEXT NOT NULL DEFAULT '{}'")
                 behavior_columns = {row[1] for row in connection.execute("PRAGMA table_info(monster_behavior)")}
                 if "rise_from_ground" not in behavior_columns:
                     connection.execute("ALTER TABLE monster_behavior ADD COLUMN rise_from_ground INTEGER NOT NULL DEFAULT 0")
@@ -201,6 +204,7 @@ class MonsterStore:
             "statKeys": list(STAT_KEYS),
             "defaultStats": dict(DEFAULT_STATS),
             "defaultBehavior": dict(NPC_DEFAULT_BEHAVIOR if self.kind == "npc" else DEFAULT_BEHAVIOR),
+            **({"visualMaterials": visual_policy.options()} if self.kind == "monster" else {}),
         }
 
     def _behavior(self, connection, slug: str) -> dict:
@@ -265,9 +269,12 @@ class MonsterStore:
                 binding['id'] = binding['variant_id']
             result['atlas_binding'] = binding
             result['atlas_variants'] = self.atlases.attached_variants('npc', result['slug'])
+        if self.kind == 'monster':
+            result['meshAppearance'] = json.loads(result.pop('mesh_appearance_json', '{}'))
+            result['meshParts'] = mesh_policy.mesh_names(json.loads(result.get('skeleton_json') or '{}'))
         result["stats"] = self._stats(connection, result["slug"])
         result["behavior"] = self._behavior(connection, result["slug"])
-        result["status"] = self._status(result, [] if result.get('atlas_binding') else result['textures'])
+        result["status"] = self._status(result, [] if result.get('atlas_binding') else mesh_policy.active_textures(result))
         if result.get('atlas_binding') and not result['atlas_binding']['current']:
             result['status'] = 'UPDATE_AVAILABLE' if result.get('model_asset_id') else 'LOCAL_ONLY'
         result["publicationUpgradeAvailable"] = bool(
@@ -357,6 +364,13 @@ class MonsterStore:
             "attackRadiusStuds": attack_radius,
         }
 
+    def inspect_fbx(self, source_path: str) -> dict:
+        source = Path(str(source_path or '')).expanduser().resolve()
+        if self.kind != 'monster' or not source.is_file() or source.suffix.lower() != '.fbx':
+            raise ValueError('choose a monster FBX file')
+        analysis = analyze_character_fbx(self.root, source)
+        return {'meshParts': mesh_policy.mesh_names(analysis)}
+
     def register(self, payload: dict) -> dict:
         incoming_slug = str(payload.get("slug") or "").strip().lower()
         old = self.get(incoming_slug) if incoming_slug else None
@@ -388,6 +402,24 @@ class MonsterStore:
             if not source.is_file() or source.suffix.lower() != ".fbx":
                 raise ValueError("monster model must be an FBX file")
             analysis = analyze_character_fbx(self.root, source)
+
+        overrides = {}
+        if self.kind == 'monster':
+            previous = (old or {}).get('meshAppearance', {})
+            # Reimport retains only uniquely named surviving parts; never guesses a new target.
+            names = mesh_policy.mesh_names(analysis)
+            raw = payload.get('meshAppearance', previous)
+            if model_source and 'meshAppearance' not in payload:
+                raw = {name: entry for name, entry in previous.items() if names.count(name) == 1}
+            slots = {t['slot'] for t in (old or {}).get('textures', [])}
+            for path in texture_paths:
+                candidate = Path(path).expanduser().resolve()
+                if not candidate.is_file() or candidate.suffix.lower() not in TEXTURE_EXTENSIONS:
+                    raise ValueError(f'monster texture must be png/jpg/jpeg/webp: {candidate.name}')
+                slots.add(_safe_texture_slot(candidate))
+            overrides = mesh_policy.validated(analysis, raw, slots)
+
+        if model_source:
             source_target = self.root / f"assets/source/{self.kind}s" / slug / "model" / f"{slug}.fbx"
             source_target.parent.mkdir(parents=True, exist_ok=True)
             if old:
@@ -416,6 +448,9 @@ class MonsterStore:
                     json.dumps(analysis, ensure_ascii=False, separators=(",", ":")),
                 ),
             )
+            if self.kind == 'monster':
+                connection.execute('UPDATE monsters SET mesh_appearance_json=? WHERE slug=?',
+                    (json.dumps(overrides, ensure_ascii=False, separators=(',', ':')), slug))
             for key, value in stats.items():
                 connection.execute(
                     "INSERT OR REPLACE INTO monster_stats(monster_slug,stat_key,value) VALUES(?,?,?)",
@@ -443,7 +478,7 @@ class MonsterStore:
                 source_target = self.root / f"assets/source/{self.kind}s" / slug / "textures" / canonical_name
                 source_target.parent.mkdir(parents=True, exist_ok=True)
                 if previous:
-                    self._archive_existing(source_target, slug, int(previous.get("revision") or 1))
+                    self._archive_existing(source_target, slug, int(previous["revision"] or 1))
                 shutil.copy2(source, source_target)
                 digest = self._sha256(source_target)
                 texture_revision = int(previous["revision"] or 0) + 1 if previous else 1
@@ -531,7 +566,7 @@ class MonsterStore:
         row = self.get(slug)
         # A shared atlas is already published and has its own independent ID.
         # Do not upload or update a retired local texture for this NPC.
-        for texture in ([] if row.get('atlas_binding') else row.get("textures") or []):
+        for texture in ([] if row.get('atlas_binding') else mesh_policy.active_textures(row)):
             if str(texture.get("asset_id") or "") and str(texture.get("published_sha256") or "") == str(texture.get("sha256") or ""):
                 continue
             file_path = self.root / str(texture.get("prepared_path") or texture.get("source_path") or "")
@@ -639,7 +674,7 @@ class MonsterStore:
             for key, value in row.get("stats", {}).items():
                 lines.append(f"\t\t\t\t[{self._lua_string(key)}] = {self._lua_number(value)},")
             lines.extend(["\t\t\t}),", "\t\t\ttextures = table.freeze({"])
-            textures = row.get('textures') or []
+            textures = mesh_policy.active_textures(row)
             binding = row.get('atlas_binding')
             if binding:
                 textures = [{'slot':'atlas','asset_id':binding['published_id'],

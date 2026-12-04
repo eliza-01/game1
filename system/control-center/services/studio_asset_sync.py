@@ -6,6 +6,7 @@ All storage and Bridge I/O arrive through constructor injection.
 import json
 from .studio_rig_validation import validate_published_rig
 from .texture_alpha import texture_binding
+from .monster_mesh_appearance import active_textures
 
 
 class StudioAssetSyncService:
@@ -122,13 +123,22 @@ class StudioAssetSyncService:
         atlas = row.get('atlas_binding') if kind == 'npc' else None
         if atlas and not atlas['current']:
             raise ValueError('selected shared NPC atlas is no longer current; choose a published variant')
+        overrides = {name: opts for name, opts in (row.get('meshAppearance') or {}).items()
+                     if opts.get('appearanceMode')} if kind == 'monster' else {}
+        active = active_textures(row) if kind == 'monster' else row.get('textures') or []
+        if overrides:
+            if row.get('model_sha256') != row.get('model_published_sha256'):
+                raise ValueError('Publish the changed monster FBX before applying mesh appearance')
+            for item in active:
+                if not str(item.get('asset_id') or '').isdigit() or item.get('sha256') != item.get('published_sha256'):
+                    raise ValueError('Publish the selected monster textures before Studio Sync')
         texture_assets = [
             texture_binding(item.get("slot") or "", item.get("asset_id") or "",
                             getattr(actor_store, "root", None), item.get("source_path") or "",
                             registered_sha256=item.get("sha256") or "",
                             published_sha256=item.get("published_sha256") or "",
                             alpha_enabled=item.get("alphaEnabled", False))
-            for item in ([] if atlas else row.get("textures") or [])
+            for item in ([] if atlas else active)
             if str(item.get("asset_id") or "").isdigit()
         ]
         if atlas:
@@ -152,12 +162,15 @@ class StudioAssetSyncService:
                 ],
                 "textures": texture_assets,
                 "meshAppearance": row.get("meshAppearance") or {},
+                "explicitMonsterAppearance": bool(overrides),
             },
         )
         validate_published_rig(result, row, kind="monster")
 
         texture_stats = ((result.get("monsterStats") or {}).get("textures") or {})
-        if texture_assets and int(texture_stats.get("applied") or 0) <= 0:
+        if overrides and int(texture_stats.get('appearanceApplied') or 0) != len(overrides):
+            raise ValueError('Studio did not apply every monster mesh appearance; update Game1Bridge and sync again')
+        if not overrides and texture_assets and int(texture_stats.get("applied") or 0) <= 0:
             raise ValueError(f'Studio loaded the {kind} rig but did not apply the published atlas/texture')
         if atlas:
             actor_store.atlases.mark_synced('npc',slug,int(atlas['revision']))

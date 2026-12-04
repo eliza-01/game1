@@ -120,6 +120,17 @@ def validate_capture(capture, full, candidates):
             raise ValueError('Invalid mesh color/transparency')
         if not isinstance(mesh['material'],str) or not 1 <= len(mesh['material']) <= 64:
             raise ValueError('Invalid mesh material')
+        if owner == 'body':
+            settings = full.get('meshAppearance', {}).get(path.rsplit('/',1)[-1])
+            if settings:
+                mode = settings['appearanceMode']
+                expected_id = '' if mode == 'material' else next((str(t['imageId']) for t in full['textures'] if t['slot'] == settings['textureSlot']), None)
+                actual_color = tuple(round(v*255) for v in mesh['color'])
+                expected_color = tuple(int(settings['visualColor'][i:i+2],16) for i in (1,3,5))
+                if (expected_id is None or mesh['textureId'] != expected_id or
+                    mesh['colorMap'] != (expected_id if settings['alphaEnabled'] else '') or
+                    (mode != 'atlas' and (mesh['material'] != settings['visualMaterial'] or actual_color != expected_color))):
+                    raise ValueError('Captured monster mesh appearance is stale; Sync Studio first: ' + path)
     if owners != set(allowed):
         raise ValueError('Capture omitted the body or registered equipment')
     for bone in bones:

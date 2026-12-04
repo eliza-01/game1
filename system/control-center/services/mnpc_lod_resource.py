@@ -17,6 +17,7 @@ import time
 from sqlite_connection import connect as connect_sqlite
 from opencloud_assets import get_operation, wait_for_operation
 from . import mnpc_lod_geometry as geometry
+from .monster_mesh_appearance import active_textures
 from . import mnpc_lod_prepare as preparation
 from .model_lod_common import (check_revision, distances_valid, inspect_fbx,
     preserve_source, publish_geometry, sha256, verified_source)
@@ -105,6 +106,10 @@ class MnpcLodResource:
 
     def _full(self, kind, row, loadouts=None):
         identity = _visual_identity(row)
+        if kind == 'monster' and row.get('meshAppearance'):
+            identity['meshAppearance'] = row['meshAppearance']
+            identity['textures'] = sorted([{'slot':t['slot'], 'imageId':t['asset_id'], 'sha256':t['sha256']}
+                                           for t in active_textures(row)], key=lambda t:t['slot'])
         # NPC weapons are part of the authored LOD variant, not separate LOD meshes.
         if kind == 'npc':
             loadout = (loadouts if loadouts is not None else self.equipment.snapshot()['loadouts']).get(row['slug'], {})

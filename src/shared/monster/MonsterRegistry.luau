@@ -38,7 +38,7 @@ return table.freeze({
 			status = "PUBLISHED",
 			modelAssetId = "134697766203090",
 			serverStoragePath = "ServerStorage.monsters.wooden_guardian.model.wooden_guardian",
-			skeletonSignature = "e292240d66d0cb7df28996b07825f831ea3e4e4850c0fc56ae5a5c57daf37709",
+			skeletonSignature = "162fb30e778949796c6c86ae783df017a91a6f28008ed73c52c95a1a43085ed4",
 			behavior = table.freeze({
 				aggressive = false,
 				aggroRadiusStuds = 16,
@@ -53,6 +53,10 @@ return table.freeze({
 				["CritChance"] = 0,
 			}),
 			textures = table.freeze({
+				["wooden_guardian_01_128x64_atlas"] = table.freeze({
+					assetId = "133512610670109",
+					sha256 = "93f8ea5d7463f62a6f44d629af68ddf87c12fa46a50b5cbb877a6fb19f7c9115",
+				}),
 			}),
 		}),
 	}),

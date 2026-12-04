@@ -12000,7 +12000,7 @@ return function(services)
         return texture.alphaEnabled==true
     end
 
-    local function applyWeaponTextures(model: Model, textures: { any }, meshAppearance: any): any
+    local function applyWeaponTextures(model: Model, textures: { any }, meshAppearance: any, skipOverrides: boolean?): any
         local meshParts = {}
         for _, descendant in model:GetDescendants() do
             if descendant:IsA("MeshPart") then
@@ -12023,26 +12023,31 @@ return function(services)
             end
         end
 
+        local function inherited(mesh: MeshPart): boolean
+            return not skipOverrides or (meshAppearance[mesh.Name] == nil and string.lower(mesh.Name) ~= "rig_carrier")
+        end
         local applied = 0
         local unmatched = 0
         if #validTextures == 1 then
             local uri = "rbxassetid://" .. validTextures[1].assetId
             for _, mesh in ipairs(meshParts) do
-                StudioTextureAppearance.Apply(mesh, uri, explicitMeshAlpha(mesh,validTextures[1],meshAppearance))
-                applied += 1
+                if inherited(mesh) then
+                    StudioTextureAppearance.Apply(mesh, uri, explicitMeshAlpha(mesh,validTextures[1],meshAppearance))
+                    applied += 1
+                end
             end
         elseif #validTextures > 1 then
             for index, texture in ipairs(validTextures) do
                 local matched = false
                 for _, mesh in ipairs(meshParts) do
                     local meshName = string.lower(mesh.Name)
-                    if texture.slot ~= "" and string.find(meshName, texture.slot, 1, true) then
+                    if inherited(mesh) and texture.slot ~= "" and string.find(meshName, texture.slot, 1, true) then
                         StudioTextureAppearance.Apply(mesh, "rbxassetid://" .. texture.assetId, explicitMeshAlpha(mesh,texture,meshAppearance))
                         matched = true
                         applied += 1
                     end
                 end
-                if not matched and #validTextures == #meshParts and meshParts[index] then
+                if not matched and #validTextures == #meshParts and meshParts[index] and inherited(meshParts[index]) then
                     StudioTextureAppearance.Apply(meshParts[index], "rbxassetid://" .. texture.assetId, explicitMeshAlpha(meshParts[index],texture,meshAppearance))
                     matched = true
                     applied += 1
@@ -12059,6 +12064,46 @@ return function(services)
             applied = applied,
             unmatched = unmatched,
         }
+    end
+
+    -- Explicit monster appearance uses the same canonical binder as buildings.
+    -- Resolve every authored mesh before touching the existing Studio template.
+    local function applyMonsterAppearance(model: Model, textures: { any }, overrides: any): any
+        local byName = {}
+        local duplicate = {}
+        for _, mesh in model:GetDescendants() do
+            if mesh:IsA("MeshPart") then
+                if byName[mesh.Name] then duplicate[mesh.Name] = true end
+                byName[mesh.Name] = mesh
+            end
+        end
+        local bySlot = {}
+        for _, texture in ipairs(textures) do
+            bySlot[texture.slot] = tostring(texture.assetId or "")
+        end
+        local plan = {}
+        for name, settings in pairs(overrides) do
+            local mesh = byName[name]
+            if not mesh or duplicate[name] or string.lower(name) == "rig_carrier" then
+                error("Monster appearance: missing or ambiguous imported MeshPart " .. name)
+            end
+            local uri = nil
+            if settings.appearanceMode ~= "material" then
+                local id = bySlot[settings.textureSlot]
+                if not id or not id:match("^[1-9]%d*$") then
+                    error("Monster appearance: missing published texture for " .. name)
+                end
+                uri = "rbxassetid://" .. id
+            end
+            table.insert(plan, {mesh=mesh, settings=settings, uri=uri})
+        end
+        -- Legacy texture matching remains available for unconfigured parts.
+        local stats = applyWeaponTextures(model, textures, overrides, true)
+        for _, item in ipairs(plan) do
+            StudioTextureAppearance.ApplyVisual(item.mesh, item.settings, item.uri)
+        end
+        stats.appearanceApplied = #plan
+        return stats
     end
 
     -- Reject incomplete imported NPC skeletons before replacing a working Studio template.
@@ -12101,6 +12146,14 @@ return function(services)
             error("refusing to replace an unmanaged " .. actorKind .. " Model named " .. wrapperName)
         end
 
+        -- Apply to the staging rig before any existing wrapper is modified.
+        local textureStats
+        if actorKind == "monster" and metadata.explicitMonsterAppearance == true then
+            textureStats = applyMonsterAppearance(importedRig, metadata.textures or {}, metadata.meshAppearance)
+        else
+            textureStats = applyWeaponTextures(importedRig, metadata.textures or {}, metadata.meshAppearance)
+        end
+
         local wrapper = existing :: Model?
         if wrapper == nil then
             wrapper = Instance.new("Model")
@@ -12133,7 +12186,6 @@ return function(services)
 
         local _, templateInfo = CharacterTemplate.EnsureCanonicalRoot(wrapper :: Model, importedRig)
         stats = modelRigStats(importedRig)
-        local textureStats = applyWeaponTextures(importedRig, metadata.textures or {}, metadata.meshAppearance)
 
         wrapper:SetAttribute(managedAttribute, true)
         wrapper:SetAttribute("Game1PlacementMode", "monster-rig")

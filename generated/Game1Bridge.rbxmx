@@ -20650,9 +20650,7 @@ function Tuner.new(plugin,toolbar)
     local target=nil
     local lastProfile=Profile.Normalize()
     local renderers={}
-    -- Temporary visual suppression is reversible on discard/close. Actual
-    -- deletion is only part of the explicit Save transaction (Studio Undo).
-    local suppressed={}
+    -- Edit preview must never mutate existing authored top-face visuals.
     local previewEnabled=true
     local revision,busy,clockRunning,unloaded=0,false,false,false
     local renderList,renderEditor,requestPreview
@@ -20670,40 +20668,8 @@ function Tuner.new(plugin,toolbar)
     local function clear()
         content:ClearAllChildren();stack(content,6);scroll.CanvasPosition=Vector2.zero
     end
-    local function restoreSuppressed(partSet)
-        for child,state in pairs(suppressed) do
-            if not partSet or partSet[state.part] then
-                if child.Parent then child[state.property]=state.value end
-                suppressed[child]=nil
-            end
-        end
-    end
-    local function syncSuppressed()
-        local visible={}
-        -- Suppress conflicts only on the group being edited, not on all
-        -- other saved groups that happen to be displayed in the preview.
-        local entry=target and renderers[target.id]
-        if entry then for part in pairs(entry.geometry) do visible[part]=true end end
-        for child,state in pairs(suppressed) do
-            if not child.Parent or not visible[state.part] or child.Parent~=state.part then
-                if child.Parent then child[state.property]=state.value end
-                suppressed[child]=nil
-            end
-        end
-        for part in pairs(visible) do
-            for _,child in ipairs(part:GetChildren()) do
-                if topVisual(part,child) and not liveVisual(child) and not suppressed[child] then
-                    local property,value
-                    if child:IsA("Decal") then property,value="LocalTransparencyModifier",1 else property,value="Enabled",false end
-                    suppressed[child]={part=part,property=property,value=child[property]}
-                    child[property]=value
-                end
-            end
-        end
-    end
     local function stopPreview()
         for id,entry in pairs(renderers) do entry.renderer:Destroy();renderers[id]=nil end
-        restoreSuppressed()
     end
     local function detachViews(parts)
         local set={}
@@ -20713,10 +20679,9 @@ function Tuner.new(plugin,toolbar)
                 if entry.geometry[part] then entry.renderer:Remove(part);entry.geometry[part]=nil end
             end
         end
-        restoreSuppressed(set)
     end
     local function canPreview()
-        return previewEnabled and dock.Enabled and not Run:IsRunning() and not unloaded
+        return previewEnabled and dock.Enabled and not Run:IsRunning() and not unloaded and not (target and target.historyStale)
     end
     local function startClock()
         if clockRunning then return end
@@ -20728,7 +20693,7 @@ function Tuner.new(plugin,toolbar)
                 local point=camera and camera.CFrame.Position
                 for id,entry in pairs(renderers) do
                     local ok,err=pcall(entry.renderer.Step,entry.renderer,now,point)
-                    if not ok then entry.renderer:Destroy();renderers[id]=nil;syncSuppressed();status.Text="Preview stopped: "..tostring(err) end
+                    if not ok then entry.renderer:Destroy();renderers[id]=nil;status.Text="Preview stopped: "..tostring(err) end
                 end
                 task.wait(1/30)
             end
@@ -20817,7 +20782,6 @@ function Tuner.new(plugin,toolbar)
                         end
                     end
                 end
-                syncSuppressed()
                 startClock()
                 if token==revision then break end
             end
@@ -20874,14 +20838,14 @@ function Tuner.new(plugin,toolbar)
     local function markDirty()
         target.dirty=true;action.Text="Save water group *"
         if backButton then backButton.Text="‹  Discard changes / Back" end
-        status.Text=#target.parts.." Parts · unsaved changes"..(target.overlap and " · overlap may flicker" or "")
+        status.Text=target.historyStale and "Studio history changed · draft retained; Refresh geometry before Save" or (#target.parts.." Parts · unsaved changes"..(target.overlap and " · overlap may flicker" or ""))
     end
     renderEditor=function()
         clear()
         local current=target
         action.Text=current.dirty and "Save water group *" or "Save water group"
         current.overlap=Profile.HasOverlap(current.parts)
-        status.Text=#current.parts.." Parts · "..(current.dirty and "unsaved changes" or "saved")..(current.overlap and " · overlap may flicker" or "")
+        status.Text=current.historyStale and "Studio history changed · draft retained; Refresh geometry before Save" or (#current.parts.." Parts · "..(current.dirty and "unsaved changes" or "saved")..(current.overlap and " · overlap may flicker" or ""))
         backButton=click(content,current.dirty and "‹  Discard changes / Back" or "‹  Back to water groups",function() renderList();requestPreview() end)
         label(content,"WATER GROUP",23)
         local name=text(content,"TextBox",current.name,32);name.ClearTextOnFocus=false;name.PlaceholderText="Water group name"
@@ -20909,7 +20873,16 @@ function Tuner.new(plugin,toolbar)
             if #remaining==0 then status.Text="Use Delete water group to remove all members";return end
             updateMembership(remaining)
         end)
-        click(content,"Refresh geometry",function() renderEditor();requestPreview() end)
+        click(content,"Refresh geometry",function()
+            local ok,reason=checkSurface(current.parts)
+            if not ok then status.Text=reason;return end
+            if current.historyStale then
+                current.historyStale=nil
+                current.saved=savedGroups()[current.id]~=nil
+                current.dirty=true
+            end
+            renderEditor();requestPreview()
+        end)
         local replaced,transferred=0,0
         for _,part in ipairs(current.parts) do
             for _,child in ipairs(part:GetChildren()) do
@@ -20918,7 +20891,7 @@ function Tuner.new(plugin,toolbar)
             if Collection:HasTag(part,Profile.Tag) and part:GetAttribute(Profile.GroupAttribute)~=current.id then transferred+=1 end
         end
         if replaced>0 or transferred>0 then
-            label(content,"Save replaces "..replaced.." old top-face visual(s) and moves "..transferred.." Part(s) from other water groups. Undo is available.",62)
+            label(content,"Save replaces "..replaced.." old top-face visual(s) and moves "..transferred.." Part(s) from other water groups. Preview may overlap old visuals until Save.",78)
         end
         label(content,"SETTINGS",23)
         local fields,colorRefreshers={},{}
@@ -20981,6 +20954,7 @@ function Tuner.new(plugin,toolbar)
             local delete
             delete=click(content,"Delete water group…",function()
                 if not confirm then confirm=true;delete.Text="Confirm delete water group";return end
+                if current.historyStale then status.Text="Refresh geometry before Delete";return end
                 local group=savedGroups()[current.id]
                 if group then revision+=1;detachViews(group.parts);remove(group.parts) end
                 renderList();requestPreview();status.Text="Water removed · original properties restored"
@@ -20992,6 +20966,7 @@ function Tuner.new(plugin,toolbar)
         if not target then
             previewEnabled=not previewEnabled;action.Text=previewEnabled and "Preview · ON" or "Preview · OFF";requestPreview();return
         end
+        if target.historyStale then status.Text="Studio history changed · Refresh geometry before Save";return end
         local ok,reason=checkSurface(target.parts)
         if not ok then status.Text=reason;return end
         local previous=savedGroups()[target.id]
@@ -21007,7 +20982,18 @@ function Tuner.new(plugin,toolbar)
         button:SetActive(dock.Enabled)
         if dock.Enabled then renderList();requestPreview() else target=nil;revision+=1;stopPreview() end
     end)
-    local function onHistory() if dock.Enabled and not Run:IsRunning() then renderList();requestPreview() end end
+    local function onHistory()
+        if not dock.Enabled or Run:IsRunning() then return end
+        revision+=1;stopPreview()
+        -- No authored writes or automatic reapplication on global Undo/Redo.
+        -- Keep the editor draft; require explicit validation before writing it.
+        if target then
+            target.historyStale=true
+            status.Text="Studio history changed · draft retained; Refresh geometry before Save"
+        else
+            renderList()
+        end
+    end
     local undo=History.OnUndo:Connect(onHistory)
     local redo=History.OnRedo:Connect(onHistory)
     plugin.Unloading:Connect(function() unloaded=true;revision+=1;stopPreview();undo:Disconnect();redo:Disconnect() end)

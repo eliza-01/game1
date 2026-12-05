@@ -72,7 +72,7 @@ class PartFireM752(unittest.TestCase):
     def test_editor_and_install_wiring(self):
         source = read('system/studio-plugin/fire-tuner/fire_bone.lua')
         self.assertIn('Block.find(currentTarget)', source)
-        self.assertIn('Block.align(currentTarget,axis)', source)
+        self.assertIn('Block.align(currentTarget,currentBlock.Parent)', source)
         self.assertIn('Block.apply(currentBlock,currentTarget,currentBlock.Parent,s)', source)
         self.assertIn('createBlock(currentTarget,profile.settings,profile.enabled == true)', source)
         self.assertIn('Create Fire on Bone / Part (world up)', source)

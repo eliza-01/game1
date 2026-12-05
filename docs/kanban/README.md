@@ -1,5 +1,7 @@
 # Eyesland Development Kanban — порядок работы
 
+**M758 · Studio history side effects (offline; native Studio NOT_RUN).** Water Tuner retains its draft on Undo/Redo, stops transient preview and requires existing Refresh geometry before Save/Delete; preview never hides saved top-face visuals. Fire Tuner no longer writes authored alignment in Heartbeat; use existing Align after rotating the owner. No selective Undo exemption, no Recovery, no toolbar additions or Runtime changes. Global Undo still applies to saved plugin edits. See `docs/workflows/M758_STUDIO_HISTORY_RU.md`.
+
 **M757 revised · Workspace.system / Location taxonomy (offline; native Studio NOT_RUN).** Based directly on M755a.1; M756 recovery not installed or required. Five system folders migrate by Edit Command Bar using shared `WorkspaceSystemFolders.Migrate(workspace)`, with conflict preflight and original Instance identity preserved. No new toolbar button or Undo changes. Flora: water, grass; Structure: defence. See `docs/workflows/M757_WORKSPACE_SYSTEM_RU.md`.
 
 **M755a.1 · Extra Range preview hotfix (offline; native Studio NOT_RUN).** Editor-only two-sided, always-on-top yellow/red volumes (transparency 0.75); independently valid draft boundaries remain visible during invalid water pair editing, with inline validation. Apply remains strict, saved values and Runtime unchanged.

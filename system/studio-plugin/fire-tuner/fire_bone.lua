@@ -752,30 +752,9 @@ local function updatePreview(dt: number)
 end
 
 local previewAccumulator = 0
-local fireDirectionAccumulator = 0
 local previewConnection = RunService.Heartbeat:Connect(function(dt)
-    -- Keep a selected authored fire upright while its Bone is manipulated in
-    -- Studio Edit. Merely selecting a legacy Bone remains read-only; explicit
-    -- Create / Align marks the anchor as using the new world-up contract.
-    if widget.Enabled and RunService:IsEdit() and validTarget() and (currentBlock or currentFire) then
-        local activeFire = currentBlock or currentFire
-        local axis = activeFire.Parent
-        if axis and axis:IsA("Attachment") and axis.Parent == currentTarget
-            and axis:GetAttribute(FIRE_WORLD_UP) == true then
-            fireDirectionAccumulator += dt
-            if fireDirectionAccumulator >= 1 / 30 then
-                fireDirectionAccumulator %= 1 / 30
-                if activeFire == currentBlock then
-                    Block.align(currentTarget,axis)
-                else
-                    local desired = currentBone.TransformedWorldCFrame.Rotation:Inverse()
-                    if axis.CFrame ~= desired then axis.CFrame = desired end
-                end
-            end
-        end
-    else
-        fireDirectionAccumulator = 0
-    end
+    -- Authored alignment belongs to explicit Create / Apply / Align.
+    -- The preview clock must not rewrite persisted attachments after Undo.
     if not hasPreviewTarget() then
         updatePreview(0)
         previewAccumulator = 0

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "slug": "outpost_gates_01",
+  "sourceSha256": "c8ef78563134ea05758d2c06e70b9bc470f9c45e8c5b118ac54876c68c36947b",
+  "analysis": {
+    "schemaVersion": 1,
+    "meshes": [
+      {
+        "name": "gates",
+        "armature": "",
+        "vertices": 114,
+        "bones": [],
+        "influencedBones": [],
+        "role": "visual",
+        "physics": {
+          "role": "visual",
+          "canCollide": null,
+          "canQuery": null,
+          "canTouch": false,
+          "doubleSided": false,
+          "collisionFidelity": null,
+          "physicsOnly": false
+        }
+      }
+    ],
+    "hasCollider": false,
+    "armatures": [],
+    "unassignedArmatures": []
+  }
+}

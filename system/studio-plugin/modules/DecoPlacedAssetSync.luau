@@ -374,12 +374,14 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
                             end
                         end
                     end
-                    local previousPublished=loader:loadHistoricalRigForComparison(
-                        previousId,slug,previousVersion.rigManifest,
-                        historicalRigChoices[model])
+                    local previousPublished: Model? = nil
                     local good,problem=pcall(function()
                         local previousChildren=rigChildren(model)
-                        History.VerifyChildren(previousPublished,previousChildren)
+                        previousPublished=loader:loadHistoricalRigForComparison(
+                            previousId,slug,previousVersion.rigManifest,historicalRigChoices[model],
+                            function(previousPublished)
+                                History.VerifyChildren(previousPublished,previousChildren,true)
+                            end)
                         local anchor=Geometry.Align(stage,previousPublished,model)
                         Placement.PrepareSynced(stage,row.meshOptions,row.surfaceMaterial,nil)
                         Extra.CopyToIncoming(model,stage)
@@ -387,8 +389,13 @@ function DecoPlacedAssetSync.RefreshIds(workspace: Workspace, registry: any, slu
                         transaction = RigSwap.Prepare(model, previousChildren, rigChildren(stage),
                             {preferredPrimary=anchor})
                     end)
-                    previousPublished:Destroy()
-                    if not good then error(tostring(problem)) end
+                    if previousPublished then previousPublished:Destroy() end
+                    if not good then
+                        warn(("[M765][rig-sync] placement=%s instance=%s previous=%s current=%s choice=%s\n%s"):format(
+                            model:GetFullName(), tostring(model:GetAttribute(INSTANCE)), previousId,
+                            modelId, historicalRigChoices[model] or "rig", tostring(problem)))
+                        error(tostring(problem))
+                    end
                     totalMeshes += #meshParts(stage)
                     if totalMeshes > 4096 then error("more than 4096 MeshParts in scoped Sync") end
                 end

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -45,6 +46,35 @@ def missing_place_registry_row_separator(source: str) -> list[int]:
     return errors
 
 
+# Literal sibling imports used by the current flat Rojo plugin module layout.
+# Dynamic/indirect imports and the full Luau grammar are outside this guard.
+SIBLING_REQUIRE = re.compile(r"\brequire\s*\(\s*script\.Parent\.([A-Za-z_]\w*)\s*\)")
+
+
+def missing_sibling_dependencies(plugin_dir: Path, modules: dict) -> list[str]:
+    errors = []
+    declared = {name: entry for name, entry in modules.items()
+                if isinstance(entry, dict) and '$path' in entry}
+    for name, entry in declared.items():
+        path = (plugin_dir / entry['$path']).resolve()
+        if not path.is_file():
+            errors.append(f'{name}: missing declared module source {path}')
+            continue
+        try:
+            source = path.read_text(encoding='utf-8-sig')
+        except (OSError, UnicodeError) as exc:
+            errors.append(f'{path}: unreadable module source: {exc}')
+            continue
+        for number, line in enumerate(source.splitlines(), 1):
+            # Current sibling imports are direct, single-line requires.
+            if line.lstrip().startswith('--'):
+                continue
+            for dependency in SIBLING_REQUIRE.findall(line):
+                if dependency not in declared:
+                    errors.append(f'{path}:{number}: {name} requires missing packaged sibling {dependency}')
+    return errors
+
+
 def check_plugin(plugin_dir: Path) -> list[str]:
     errors: list[str] = []
     files = sorted(plugin_dir.rglob('*.luau'))
@@ -54,7 +84,9 @@ def check_plugin(plugin_dir: Path) -> list[str]:
     if manifest.is_file():
         try:
             spec = json.loads(manifest.read_text(encoding='utf-8'))
-            for module in spec['tree']['modules'].values():
+            modules = spec['tree']['modules']
+            errors.extend(missing_sibling_dependencies(plugin_dir, modules))
+            for module in modules.values():
                 if isinstance(module, dict) and '$path' in module:
                     resolved = (plugin_dir / module['$path']).resolve()
                     if resolved.suffix == '.luau' and resolved.is_file() and resolved not in files:

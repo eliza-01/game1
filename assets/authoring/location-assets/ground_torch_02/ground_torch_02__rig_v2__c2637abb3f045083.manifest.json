@@ -1,0 +1,58 @@
+{
+  "boneHash": "c29477b44bb2910a0e623c5fb051d04c0fd8d22310190097c2f3cb0208144082",
+  "bones": [
+    {
+      "matrix": [
+        -6e-07,
+        0.0,
+        -1.0,
+        0.0304684,
+        1.0,
+        0.0,
+        -6e-07,
+        -0.0093473,
+        0.0,
+        -0.9999999,
+        0.0,
+        1.5111029,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "name": "fire_bone",
+      "parent": ""
+    }
+  ],
+  "carrierName": "rig_carrier",
+  "inventoryHash": "25f85e3e3b7bcfca0c020c948368ad38a3006a2b30807781cc5aa7c31c4887fd",
+  "parts": [
+    {
+      "name": "ground_torch_02",
+      "role": "visual",
+      "vertices": 129
+    },
+    {
+      "name": "rig_carrier",
+      "role": "rig_carrier",
+      "vertices": 3
+    }
+  ],
+  "rigKind": "skinned",
+  "schemaVersion": 2,
+  "skinPreparation": {
+    "minimumInfluence": 0.05,
+    "minimumVerticesPerBone": 1,
+    "patchedBoneCount": 0,
+    "patchedBones": [],
+    "prunedVertices": 0,
+    "survivingBoneCount": 1,
+    "unweightedVertexPolicy": "nearest-authored-bone-head-v1",
+    "unweightedVerticesAfter": 0,
+    "unweightedVerticesBefore": 60,
+    "verticesOverFourAfter": 0,
+    "verticesOverFourBefore": 0
+  },
+  "sourceSha256": "c2637abb3f045083c34d16c800f56123e88436db29433d083634f40aba29b48f",
+  "structuralHash": "3de48f3084c9ee488a5997c2ec75b33d986f3b931bff577e013c84c7d37e85c9"
+}

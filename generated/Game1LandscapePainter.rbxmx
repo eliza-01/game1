@@ -3199,6 +3199,153 @@ return table.freeze(Carrier)
       </Item>
       <Item class="ModuleScript" referent="21">
         <Properties>
+          <string name="Name">StudioLocationVisualAppearance</string>
+          <string name="Source"><![CDATA[-- Visual-only Location Asset appearance. Surface sound classification is separate.
+-- Works on fresh publication clones and on explicitly selected placed meshes.
+local Texture = require(script.Parent.StudioTextureAppearance)
+local Physics = require(script.Parent.StudioMeshPhysicsCore)
+local Extra = require(script.Parent.StudioPlacementAppearanceOverride)
+local Visual = {}
+
+local function visual(part: Instance): boolean
+    return part:IsA("MeshPart") and not Physics.IsCollider(part.Name)
+        and part.Name ~= "rig_carrier" and part:GetAttribute("Game1DecoPhysicsOnly") ~= true
+end
+
+function Visual.Capture(mesh: MeshPart): any
+    local surfaces={}
+    for _, child in ipairs(mesh:GetChildren()) do
+        if child:IsA("SurfaceAppearance") then table.insert(surfaces,child:Clone()) end
+    end
+    return {mesh=mesh,texture=mesh.TextureID,material=mesh.Material,color=mesh.Color,
+        mode=mesh:GetAttribute("Game1DecoAppearanceMode"),
+        visualMaterial=mesh:GetAttribute("Game1DecoVisualMaterial"),
+        visualColor=mesh:GetAttribute("Game1DecoVisualColor"),surfaces=surfaces}
+end
+
+function Visual.Restore(snapshot: any)
+    local mesh=snapshot.mesh
+    if not mesh.Parent then return end
+    mesh.TextureID=snapshot.texture
+    mesh.Material=snapshot.material
+    mesh.Color=snapshot.color
+    for _, child in ipairs(mesh:GetChildren()) do
+        if child:IsA("SurfaceAppearance") then child:Destroy() end
+    end
+    for _, surface in ipairs(snapshot.surfaces) do surface.Parent=mesh end
+    mesh:SetAttribute("Game1DecoAppearanceMode",snapshot.mode)
+    mesh:SetAttribute("Game1DecoVisualMaterial",snapshot.visualMaterial)
+    mesh:SetAttribute("Game1DecoVisualColor",snapshot.visualColor)
+end
+
+local function meshSettings(mesh: MeshPart, row: any): any
+    local overrides=if typeof(row.meshOptions)=="table" then row.meshOptions[mesh.Name] else nil
+    if typeof(overrides)~="table" then return row end
+    return {
+        appearanceMode=overrides.appearanceMode or row.appearanceMode,
+        visualMaterial=overrides.visualMaterial or row.visualMaterial,
+        visualColor=overrides.visualColor or row.visualColor,
+        alphaEnabled=if type(overrides.alphaEnabled)=="boolean" then overrides.alphaEnabled else row.alphaEnabled,
+        texture_asset_id=overrides.texture_asset_id or row.texture_asset_id,
+    }
+end
+
+Visual.Settings = meshSettings
+
+function Visual.IsCurrent(mesh: MeshPart, row: any): boolean
+    row=meshSettings(mesh,row)
+    if not visual(mesh) or Extra.Enabled(mesh) then return true end
+    local mode=tostring(row.appearanceMode or "atlas")
+    local surface=mesh:FindFirstChildOfClass("SurfaceAppearance")
+    if mode=="material" then
+        local material,color=Texture.MaterialColor(
+            tostring(row.visualMaterial or "SmoothPlastic"),
+            tostring(row.visualColor or "#FFFFFF"))
+        return mesh.TextureID=="" and Texture.AlphaCurrent(mesh, false)
+            and mesh.Material==material
+            and mesh.Color==color
+            and mesh:GetAttribute("Game1DecoAppearanceMode")=="material"
+    end
+    if mode~="atlas" and mode~="material_atlas" then
+        error("invalid Location appearance mode "..mode)
+    end
+    local atlas=tostring(row.texture_asset_id or "")
+    if atlas=="" then error("atlas mode requires a published Image ID") end
+    local uri="rbxassetid://"..atlas
+    local alpha=row.alphaEnabled==true
+    local materialCurrent=true
+    if mode=="material_atlas" then
+        local material,color=Texture.MaterialColor(
+            tostring(row.visualMaterial or "SmoothPlastic"),
+            tostring(row.visualColor or "#FFFFFF"),true)
+        materialCurrent=mesh.Material==material and mesh.Color==color
+    else
+        materialCurrent=mesh.Material==Enum.Material.SmoothPlastic
+            and mesh.Color==Color3.new(1,1,1)
+    end
+    return materialCurrent and mesh.TextureID==uri
+        and Texture.AlphaCurrent(mesh, alpha)
+        and (not alpha or (surface ~= nil and surface.ColorMap == uri))
+        and mesh:GetAttribute("Game1DecoAppearanceMode")==mode
+end
+
+function Visual.Apply(mesh: MeshPart, row: any): boolean
+    row=meshSettings(mesh,row)
+    if not visual(mesh) or Visual.IsCurrent(mesh,row) then return false end
+    local before=Visual.Capture(mesh)
+    local ok,err=pcall(function()
+        if tostring(row.appearanceMode or "atlas")=="material" then
+            Texture.ApplyVisual(mesh,row)
+            mesh:SetAttribute("Game1DecoVisualMaterial",mesh.Material.Name)
+            mesh:SetAttribute("Game1DecoVisualColor",row.visualColor)
+            mesh:SetAttribute("Game1DecoAppearanceMode","material")
+        else
+            local atlas=tostring(row.texture_asset_id or "")
+            if not atlas:match("^[1-9]%d*$") then error("atlas publication missing") end
+            local mode=tostring(row.appearanceMode or "atlas")
+            if mode=="atlas" then
+                mesh.Material=Enum.Material.SmoothPlastic
+                mesh.Color=Color3.new(1,1,1)
+            end
+            Texture.ApplyVisual(mesh,row,"rbxassetid://"..atlas)
+            mesh:SetAttribute("Game1DecoVisualMaterial",if mode=="material_atlas" then mesh.Material.Name else nil)
+            mesh:SetAttribute("Game1DecoVisualColor",if mode=="material_atlas" then row.visualColor else nil)
+            mesh:SetAttribute("Game1DecoAppearanceMode",mode)
+        end
+    end)
+    if not ok then
+        pcall(Visual.Restore,before)
+        error("Location appearance rolled back: "..tostring(err),2)
+    end
+    return true
+end
+
+-- Assert on the written mesh, not on a cached Studio Scan. Never report a
+-- successful Sync while alpha-disabled visuals still have SurfaceAppearance.
+function Visual.AssertCurrent(mesh: MeshPart, row: any)
+    if visual(mesh) and not Visual.IsCurrent(mesh, row) then
+        error("Location Appearance Sync incomplete for " .. mesh:GetFullName()
+            .. "; re-scan this placement", 2)
+    end
+end
+
+function Visual.ApplyModel(model: Model, row: any): number
+    local count=0
+    for _,item in ipairs(model:GetDescendants()) do
+        if visual(item) then
+            if Visual.Apply(item :: MeshPart,row) then count+=1 end
+            Visual.AssertCurrent(item :: MeshPart,row)
+        end
+    end
+    return count
+end
+
+return table.freeze(Visual)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="22">
+        <Properties>
           <string name="Name">StudioMeshPhysicsCore</string>
           <string name="Source"><![CDATA[-- Shared visual MeshPart physics writer; special COL meshes are retired.
 local Core = {}
@@ -3409,7 +3556,302 @@ return table.freeze(Core)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="23">
+        <Properties>
+          <string name="Name">StudioPlacementAppearanceOverride</string>
+          <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
+-- Explicit per-placement appearance ownership; never inferred from folder names.
+local Physics = require(script.Parent.StudioMeshPhysicsCore)
+local Carrier = require(script.Parent.StudioLocationRigCarrier)
+local Extra = {}
+local ATTRIBUTE = "Game1AppearanceOverride"
+
+function Extra.Owner(instance)
+    local cursor = instance
+    while cursor and cursor ~= workspace do
+        if cursor:IsA("Model") then
+            if cursor:GetAttribute("Game1RealEstateSlug") ~= nil
+                or cursor:GetAttribute("LandscapeAuthoringTool") == "Game1LandscapePainter"
+                or cursor:GetAttribute("AuthoringTool") == "Game1LandscapePainter"
+                or cursor:FindFirstChildOfClass("PackageLink") then return nil end
+            local slug = cursor:GetAttribute("Game1DecoAssetSlug")
+            local id = cursor:GetAttribute("Game1DecoInstanceId")
+            if slug ~= nil or id ~= nil then
+                if type(slug) == "string" and slug ~= "" and type(id) == "string" and id ~= "" then
+                    return cursor
+                end
+                return nil
+            end
+        end
+        cursor = cursor.Parent
+    end
+    return nil
+end
+
+function Extra.Enabled(instance)
+    local owner = Extra.Owner(instance)
+    return owner ~= nil and owner:GetAttribute(ATTRIBUTE) == true
+end
+
+local function visuals(root)
+    local parts = {}
+    for _, part in ipairs(root:GetDescendants()) do
+        if part:IsA("MeshPart") and not Carrier.IsCarrier(part) and not Physics.IsCollider(part.Name)
+            and part:GetAttribute("Game1DecoPhysicsOnly") ~= true then
+            table.insert(parts, part)
+        end
+    end
+    return parts
+end
+
+function Extra.Describe(parts)
+    local rows = {}
+    for _, part in ipairs(parts) do
+        table.insert(rows, {name=part.Name, material=part.Material.Name,
+            color="#"..part.Color:ToHex():upper(), texture=part.TextureID,
+            materialVariant=part.MaterialVariant,
+            surfaceAppearance=part:FindFirstChildOfClass("SurfaceAppearance") ~= nil})
+    end
+    table.sort(rows, function(a,b)
+        return (a.name..a.material..a.color..a.texture..a.materialVariant..tostring(a.surfaceAppearance))
+            < (b.name..b.material..b.color..b.texture..b.materialVariant..tostring(b.surfaceAppearance))
+    end)
+    return rows
+end
+
+-- Only detached incoming geometry is edited. Match unique visual names, not
+-- array order or changing Mesh IDs. Ambiguous changes require explicit review.
+function Extra.CopyToIncoming(old, incoming)
+    if not Extra.Enabled(old) then return end
+    local function byName(model)
+        local result = {}
+        for _, part in ipairs(visuals(model)) do
+            if result[part.Name] then error("Extra: duplicate visual name "..part.Name) end
+            result[part.Name] = part
+        end
+        return result
+    end
+    local before, after = byName(old), byName(incoming)
+    for name in pairs(before) do
+        if not after[name] then error("Extra: incoming visual missing "..name) end
+    end
+    for name in pairs(after) do
+        if not before[name] then error("Extra: new visual requires appearance review "..name) end
+    end
+    for name, part in pairs(after) do
+        local source = before[name]
+        part.Material = source.Material
+        part.MaterialVariant = source.MaterialVariant
+        part.Color = source.Color
+        part.TextureContent = source.TextureContent
+        for _, child in ipairs(part:GetChildren()) do
+            if child:IsA("SurfaceAppearance") then child:Destroy() end
+        end
+        for _, child in ipairs(source:GetChildren()) do
+            if child:IsA("SurfaceAppearance") then
+                local clone = child:Clone()
+                if not clone then error("Extra: SurfaceAppearance cannot be cloned "..name) end
+                clone.Parent = part
+            end
+        end
+        for _, attr in ipairs({"Game1DecoAppearanceMode", "Game1DecoVisualMaterial", "Game1DecoVisualColor"}) do
+            part:SetAttribute(attr, source:GetAttribute(attr))
+        end
+    end
+end
+
+function Extra.Install(toolbar, selection, runService, history)
+    local function bind(id, tooltip, enabled)
+        local button = toolbar:CreateButton(id, tooltip, "", id)
+        button.Click:Connect(function()
+            if runService:IsRunning() then warn("[game1] Extra: Studio Edit required") return end
+            local targets = {}
+            local authoring = SystemFolders.Find(workspace, "Game1Authoring")
+            local camera = workspace.CurrentCamera
+            local function eligible(item)
+                return item:IsDescendantOf(workspace)
+                    and not (authoring and (item == authoring or item:IsDescendantOf(authoring)))
+                    and not (camera and (item == camera or item:IsDescendantOf(camera)))
+            end
+            for _, item in ipairs(selection:Get()) do
+                if eligible(item) then
+                    local owner = Extra.Owner(item)
+                    if owner then targets[owner] = true
+                    else
+                        for _, child in ipairs(item:GetDescendants()) do
+                            if eligible(child) and child:IsA("Model") and Extra.Owner(child) == child then targets[child] = true end
+                        end
+                    end
+                end
+            end
+            local changed = {}
+            for model in pairs(targets) do
+                if type(model:GetAttribute("Game1DecoInstanceId")) == "string"
+                    and model:GetAttribute("Game1DecoInstanceId") ~= ""
+                    and (model:GetAttribute(ATTRIBUTE) == true) ~= enabled then
+                    table.insert(changed, model)
+                end
+            end
+            if #changed == 0 then warn("[game1] Extra: select registered Location placement(s)") return end
+            local recording = history:TryBeginRecording(id, id)
+            if not recording then warn("[game1] Extra: Undo recording unavailable") return end
+            for _, model in ipairs(changed) do
+                model:SetAttribute(ATTRIBUTE, enabled and true or nil)
+                if not enabled then
+                    -- MaterialVariant has no catalog field; Standard uses native material.
+                    for _, part in ipairs(visuals(model)) do part.MaterialVariant = "" end
+                end
+            end
+            history:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
+            print("[game1] "..id..": "..#changed.." placements; Scan Place again"..(enabled and "" or "; Sync restores catalog appearance"))
+        end)
+    end
+    bind("Set Extra", "Preserve authored placement appearance", true)
+    bind("Restore Standard", "Return appearance ownership to catalog; Scan and Sync", false)
+end
+
+return table.freeze(Extra)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="24">
+        <Properties>
+          <string name="Name">StudioRetiredColMeshCleanup</string>
+          <string name="Source"><![CDATA[-- M342: remove retired dedicated COL meshes from managed templates and placements.
+-- This is a destructive migration: no legacy COL physics survives a Studio Sync.
+local HttpService = game:GetService("HttpService")
+local Cleanup = {}
+
+function Cleanup.IsRetiredName(name: string): boolean
+    local lower = string.lower(name)
+    return lower:sub(1, 4) == "col_" or lower:sub(-4) == "_col"
+        or lower:find("_col_", 1, true) ~= nil
+end
+
+local function removeIds(model: Model): ()
+    for _, attr in {"Game1RigAssetIds", "Game1TextureAssetIds"} do
+        local raw = model:GetAttribute(attr)
+        if typeof(raw) == "string" then
+            local ok, values = pcall(function() return HttpService:JSONDecode(raw) end)
+            if ok and typeof(values) == "table" then
+                local changed = false
+                for name in pairs(values) do
+                    if Cleanup.IsRetiredName(tostring(name)) then
+                        values[name] = nil
+                        changed = true
+                    end
+                end
+                if changed then model:SetAttribute(attr, HttpService:JSONEncode(values)) end
+            end
+        end
+    end
+end
+
+function Cleanup.CleanEstate(root: Model): number
+    local removed = 0
+    -- Limit to Real Estate managed models, not user furniture or unrelated Models.
+    if typeof(root:GetAttribute("Game1RealEstateSlug")) ~= "string" then return 0 end
+    for _, child in ipairs(root:GetChildren()) do
+        if child:IsA("Model") and (child:GetAttribute("Game1RealEstatePhysicsRig") == true
+            or (child.Name ~= "HouseRig" and Cleanup.IsRetiredName(child.Name))) then
+            child:Destroy()
+            removed += 1
+        elseif child:IsA("Model") and (child.Name == "HouseRig" or child.Name == "DoorAssembly") then
+            for _, sub in ipairs(child:GetDescendants()) do
+                if sub:IsA("MeshPart") and Cleanup.IsRetiredName(sub.Name) then
+                    sub:Destroy()
+                    removed += 1
+                end
+            end
+        end
+    end
+    removeIds(root)
+    return removed
+end
+
+function Cleanup.CleanLocation(root: Model): number
+    local removed = 0
+    local obsolete = {}
+    for _, child in ipairs(root:GetDescendants()) do
+        if child:IsA("MeshPart") and Cleanup.IsRetiredName(child.Name) then
+            obsolete[child] = true
+        end
+    end
+    -- Remove importer joints referencing a discarded mesh, not just the mesh.
+    for _, child in ipairs(root:GetDescendants()) do
+        if child:IsA("JointInstance") and (obsolete[child.Part0] or obsolete[child.Part1]) then
+            child:Destroy()
+        end
+    end
+    for child in pairs(obsolete) do
+        child:Destroy()
+        removed += 1
+    end
+    return removed
+end
+
+-- One-time COL removal from old authoring roots that predate managed IDs.
+-- Only dedicated COL_* names and the deprecated physics rig flag are eligible.
+function Cleanup.CleanLegacyAssetTree(root: Instance?): number
+    if not root then return 0 end
+    local obsolete = {}
+    for _, obj in ipairs(root:GetDescendants()) do
+        if obj:IsA("MeshPart") and Cleanup.IsRetiredName(obj.Name) then
+            obsolete[obj] = true
+        elseif obj:IsA("Model") and (Cleanup.IsRetiredName(obj.Name)
+            or obj:GetAttribute("Game1RealEstatePhysicsRig") == true) then
+            obsolete[obj] = true
+        end
+    end
+    -- Joint instances referencing deleted meshes are not useful.
+    for _, obj in ipairs(root:GetDescendants()) do
+        if obj:IsA("JointInstance") or obj:IsA("WeldConstraint") then
+            if (obj.Part0 and obsolete[obj.Part0]) or (obj.Part1 and obsolete[obj.Part1]) then
+                obj:Destroy()
+            end
+        end
+    end
+    local removed = 0
+    for obj in pairs(obsolete) do
+        if obj.Parent ~= nil then
+            local parent = obj.Parent
+            local covered = false
+            while parent and parent ~= root do
+                if obsolete[parent] then covered = true break end
+                parent = parent.Parent
+            end
+            if not covered then
+                if obj:IsA("BasePart") and obj.Parent:IsA("Model")
+                    and obj.Parent.PrimaryPart == obj then
+                    obj.Parent.PrimaryPart = nil
+                end
+                obj:Destroy()
+                removed += 1
+            end
+        end
+    end
+    return removed
+end
+
+function Cleanup.CleanManagedTree(root: Instance): {estate: number, location: number}
+    local count = {estate = 0, location = 0}
+    for _, instance in ipairs(root:GetDescendants()) do
+        if instance:IsA("Model") then
+            if typeof(instance:GetAttribute("Game1RealEstateSlug")) == "string" then
+                count.estate += Cleanup.CleanEstate(instance)
+            elseif typeof(instance:GetAttribute("Game1DecoAssetSlug")) == "string" then
+                count.location += Cleanup.CleanLocation(instance)
+            end
+        end
+    end
+    return count
+end
+
+return table.freeze(Cleanup)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">StudioSkinnedMeshConnection</string>
           <string name="Source"><![CDATA[--!strict
@@ -3479,7 +3921,7 @@ return table.freeze(Connection)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="26">
         <Properties>
           <string name="Name">StudioTextureAppearance</string>
           <string name="Source"><![CDATA[-- Shared Studio-side material binding for all authored MeshParts.
@@ -3742,7 +4184,7 @@ return table.freeze(StudioTextureAppearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">WorkspaceSystemFolders</string>
           <string name="Source"><![CDATA[-- One Workspace path contract shared by Runtime and the local Studio plugins.

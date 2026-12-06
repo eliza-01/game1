@@ -14,6 +14,7 @@ from character_analysis import analyze_character_fbx, prepare_character_publicat
 from character_store import _assert_publication_skeleton_matches
 from sqlite_connection import connect as connect_sqlite
 from services import mesh_visual_appearance as visual_policy, monster_mesh_appearance as mesh_policy
+from services import monster_evolution
 
 from opencloud_assets import (
     create_image_asset,
@@ -163,6 +164,7 @@ class MonsterStore:
                     "ALTER TABLE monsters ADD COLUMN publication_pipeline TEXT NOT NULL DEFAULT ''"
                 )
             if self.kind == "monster":
+                monster_evolution.init(connection)
                 if "mesh_appearance_json" not in columns:
                     connection.execute("ALTER TABLE monsters ADD COLUMN mesh_appearance_json TEXT NOT NULL DEFAULT '{}'")
                 behavior_columns = {row[1] for row in connection.execute("PRAGMA table_info(monster_behavior)")}
@@ -381,6 +383,9 @@ class MonsterStore:
         slug = incoming_slug or slugify_english(name_en)
         if not SLUG_RE.fullmatch(slug):
             raise ValueError("monster slug must be lowercase snake_case")
+        if self.kind == "monster":
+            with self.connect() as connection:
+                monster_evolution.assert_base_available(connection, slug)
         if old is None:
             old = self.get(slug)
         model_source = str(payload.get("modelSourcePath") or "").strip()
@@ -431,6 +436,9 @@ class MonsterStore:
             model_sha256 = self._sha256(source_target)
 
         with self.connect() as connection:
+            if self.kind == "monster":
+                connection.execute("BEGIN IMMEDIATE")
+                monster_evolution.assert_base_available(connection, slug)
             connection.execute(
                 """INSERT OR REPLACE INTO monsters(
                     slug,name_en,name_ru,model_source_path,model_prepared_path,model_sha256,
@@ -591,11 +599,20 @@ class MonsterStore:
         self.export()
         return self.get(slug)
 
+    def assert_deletable(self, slug: str):
+        if self.kind == "monster":
+            with self.connect() as connection:
+                monster_evolution.assert_base_available(connection, slug)
+                monster_evolution.assert_no_dependents(connection, slug)
+
     def delete(self, slug: str):
         slug = str(slug or "").strip().lower()
         if not self.get(slug):
             return
         with self.connect() as connection:
+            if self.kind == "monster":
+                connection.execute("BEGIN IMMEDIATE")
+                monster_evolution.assert_no_dependents(connection, slug)
             connection.execute("DELETE FROM monster_stats WHERE monster_slug=?", (slug,))
             connection.execute("DELETE FROM monster_behavior WHERE monster_slug=?", (slug,))
             connection.execute("DELETE FROM monster_textures WHERE monster_slug=?", (slug,))

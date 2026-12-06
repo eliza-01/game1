@@ -126,6 +126,31 @@
         "markerPath": "Workspace.Game1Authoring.NpcSpawns.Guard_02_f47b7c85",
         "syncedAtUtc": "2026-12-04T19:03:52.783464Z"
       }
+    },
+    "spawn-dcbfd2e4d62c425bba88ea56950d4c81": {
+      "spawnId": "spawn-dcbfd2e4d62c425bba88ea56950d4c81",
+      "monsterSlug": "guard_02",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 715.9,
+        "y": -62.0,
+        "z": 284.781
+      },
+      "yawDegrees": 22.75,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 16.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-05T18:52:22.303913Z",
+      "updatedAtUtc": "2026-12-05T18:52:22.303913Z",
+      "placedAtUtc": "2026-12-05T18:52:16.866572Z",
+      "studioSync": {
+        "status": "synced",
+        "recordFingerprint": "3472070c6481e0fb66bd5341767bdf837f8838b01a26b40365bea722c963d7f5",
+        "placeId": 0,
+        "markerPath": "Workspace.system.Game1Authoring.NpcSpawns.Guard_02_dcbfd2e4",
+        "syncedAtUtc": "2026-12-05T18:52:23.074520Z"
+      }
     }
   }
 }

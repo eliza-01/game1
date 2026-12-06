@@ -2,7 +2,8 @@ local Carrier = require(script.Parent.StudioLocationRigCarrier)
 -- Location-only geometry placement policy, shared by row Sync and Place Registry.
 -- The transaction itself belongs to StudioManagedRigSwap (also used by Estate).
 -- Preserve manual per-part Size/CFrame on simple, unrigged published revisions;
--- fail closed for changed multipart/skinned geometry instead of losing edits.
+-- preserve proven uniform visual scale for a single-visual carrier rig;
+-- fail closed for ambiguous multipart/skinned geometry instead of losing edits.
 local History = require(script.Parent.StudioPublishedMeshHistory)
 local Physics = require(script.Parent.StudioMeshPhysicsCore)
 local Geometry = {}
@@ -58,17 +59,12 @@ local function uniformRatio(target: Vector3, source: Vector3): number?
     return average
 end
 
-local function alignSingleVisualRig(stage: Model, placed: Model,
-    oldVisual: MeshPart, source: MeshPart, target: MeshPart): BasePart?
-    -- A legacy one-visual publication can gain Bones/sockets and a COL in its
-    -- next immutable publication. Model:GetScale() remains 1 when the old
-    -- MeshPart was uniformly resized by hand. Transfer only a proven uniform
-    -- scale through ScaleTo so Bones, Attachments and the new COL stay aligned.
-    local oldScale = uniformRatio(target.Size, oldVisual.Size)
-    local newScale = uniformRatio(target.Size, source.Size)
-    if oldScale == nil or newScale == nil then return nil end
-    local scaleAgreement = math.max(0.001, oldScale * 0.002)
-    if math.abs(oldScale - newScale) > scaleAgreement then return nil end
+local function sameRatio(a: number, b: number): boolean
+    return math.abs(a - b) <= math.max(0.001, math.max(a, b) * 0.002)
+end
+
+local function alignUniformStage(stage: Model, placed: Model, source: MeshPart,
+    target: MeshPart, newScale: number, expectedSize: Vector3): BasePart
     stage:ScaleTo(stage:GetScale() * newScale)
     local transform = target.CFrame * source.CFrame:Inverse()
     stage:PivotTo(transform * stage:GetPivot())
@@ -76,12 +72,76 @@ local function alignSingleVisualRig(stage: Model, placed: Model,
     for _, part in ipairs(stage:GetDescendants()) do
         if part:IsA("BasePart") then part.Anchored = target.Anchored end
     end
-    if not sameSize(source.Size, target.Size) or not sameFrame(source.CFrame, target.CFrame)
+    if not sameSize(source.Size, expectedSize) or not sameFrame(source.CFrame, target.CFrame)
         or not sameFrame(source:GetPivot(), target:GetPivot()) then
         error("не удалось сохранить uniform Scale/CFrame/PivotOffset rig; Place не изменён")
     end
     if placed.PrimaryPart == target then stage.PrimaryPart = source end
     return source
+end
+
+local function alignSingleVisualRig(stage: Model, placed: Model,
+    oldVisual: MeshPart, source: MeshPart, target: MeshPart): BasePart?
+    -- Legacy size-preserving policy, unchanged when both publications agree.
+    local oldScale = uniformRatio(target.Size, oldVisual.Size)
+    local newScale = uniformRatio(target.Size, source.Size)
+    if oldScale == nil or newScale == nil then return nil end
+    local scaleAgreement = math.max(0.001, oldScale * 0.002)
+    if math.abs(oldScale - newScale) > scaleAgreement then return nil end
+    return alignUniformStage(stage, placed, source, target, newScale, target.Size)
+end
+
+local function singleCarrier(model: Model, visual: MeshPart, published: boolean): MeshPart?
+    local carrier = nil
+    for _, item in ipairs(model:GetDescendants()) do
+        if item:IsA("MeshPart") and item ~= visual then
+            if carrier or not Carrier.IsCarrier(item) then return nil end
+            carrier = item
+        elseif published and item:IsA("BasePart") and item ~= visual then
+            -- No additional published physical geometry in this narrow policy.
+            return nil
+        end
+    end
+    return carrier
+end
+
+local function alignResizedCarrierRig(stage: Model, previous: Model, placed: Model,
+    oldVisual: MeshPart, source: MeshPart, target: MeshPart): BasePart?
+    -- M768: the historical hierarchy and IDs have already been verified by
+    -- the caller. A lone visible mesh can have a uniform Size override while
+    -- the invisible carrier still follows the root Model scale. A different
+    -- new FBX shape cannot be fitted to the old bounds without distorting it.
+    local oldCarrier = singleCarrier(previous, oldVisual, true)
+    local placedCarrier = singleCarrier(placed, target, false)
+    local newCarrier = singleCarrier(stage, source, true)
+    if not oldCarrier or not placedCarrier or not newCarrier then return nil end
+    if History.Id(oldVisual.MeshId) == "" or History.Id(oldVisual.MeshId) ~= History.Id(target.MeshId)
+        or History.Id(oldCarrier.MeshId) == "" or History.Id(oldCarrier.MeshId) ~= History.Id(placedCarrier.MeshId)
+        or History.Id(oldVisual.MeshId) == History.Id(oldCarrier.MeshId) then return nil end
+    local visualRatio = uniformRatio(target.Size, oldVisual.Size)
+    local carrierRatio = uniformRatio(placedCarrier.Size, oldCarrier.Size)
+    local rootRatio = placed:GetScale() / previous:GetScale()
+    if not visualRatio or not carrierRatio or not validRatio(rootRatio)
+        or sameRatio(visualRatio, rootRatio) then return nil end
+    -- Accept only the native root-scaled carrier, or a carrier that already
+    -- follows the effective visual scale after an earlier whole-rig Sync.
+    -- Never infer a scale from the tiny carrier's absolute size tolerance.
+    if not sameRatio(carrierRatio, rootRatio) and not sameRatio(carrierRatio, visualRatio) then return nil end
+    local effectiveScale = previous:GetScale() * visualRatio
+    local newScale = effectiveScale / stage:GetScale()
+    if not validRatio(effectiveScale) or not validRatio(newScale) then return nil end
+    local expectedSize = source.Size * newScale
+    local carrierSize = newCarrier.Size
+    local carrierAnchored = placedCarrier.Anchored
+    local anchor = alignUniformStage(stage, placed, source, target, newScale, expectedSize)
+    newCarrier.Anchored = carrierAnchored
+    local actualCarrierRatio = uniformRatio(newCarrier.Size, carrierSize)
+    local actualVisualRatio = uniformRatio(source.Size, expectedSize)
+    if not actualCarrierRatio or not sameRatio(actualCarrierRatio, newScale)
+        or not actualVisualRatio or not sameRatio(actualVisualRatio, 1) then
+        error("uniform carrier rig scale was not applied; Place не изменён")
+    end
+    return anchor
 end
 
 local function verifyMultipart(previous: Model, placed: Model)
@@ -125,6 +185,9 @@ end
 function Geometry.Align(stage: Model, previous: Model, placed: Model): BasePart?
     local oldVisuals, newVisuals, placedVisuals = visuals(previous), visuals(stage), visuals(placed)
     if #oldVisuals == 1 and #newVisuals == 1 and #placedVisuals == 1 then
+        local resized = alignResizedCarrierRig(stage, previous, placed,
+            oldVisuals[1], newVisuals[1], placedVisuals[1])
+        if resized then return resized end
         local aligned = alignSingleVisualRig(stage, placed,
             oldVisuals[1], newVisuals[1], placedVisuals[1])
         if aligned then return aligned end

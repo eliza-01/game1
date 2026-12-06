@@ -82,8 +82,11 @@ def route(path, body, deps):
             spawn_ids = monster_spawns.monster_usage(slug)
             if spawn_ids:
                 raise ValueError("delete monster spawns first: " + ", ".join(spawn_ids[:8]))
-            monster_animations.delete_profile(slug)
-            monsters.delete(slug)
+            from services.monster_evolution import mutation_lock
+            with mutation_lock:
+                monsters.assert_deletable(slug)
+                monster_animations.delete_profile(slug)
+                monsters.delete(slug)
             return out(200, {"ok": True})
         except Exception as error:
             return out(400, {"error": str(error)})

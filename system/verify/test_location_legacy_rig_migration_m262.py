@@ -40,7 +40,7 @@ class LegacyRigMigrationM262(TestCase):
 
     def test_old_publication_is_verified_before_whole_rig_swap(self):
         sync = self.source('DecoPlacedAssetSync.luau')
-        self.assertLess(sync.index('History.VerifyChildren(previousPublished,previousChildren)'),
+        self.assertLess(sync.index('History.VerifyChildren(previousPublished,previousChildren,true)'),
                         sync.index('RigSwap.Prepare(model, previousChildren, rigChildren(stage),'))
         self.assertIn('stage = (published :: Model):Clone()', sync)
         self.assertIn('Geometry.Align(stage,previousPublished,model)', sync)

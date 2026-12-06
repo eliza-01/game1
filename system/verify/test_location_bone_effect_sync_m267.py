@@ -75,9 +75,9 @@ class LocationBoneEffectsM267(unittest.TestCase):
 
     def test_scoped_and_registry_sync_copy_effects_before_transaction(self):
         for name, proof, prepare in (
-            ('DecoPlacedAssetSync.luau', 'History.VerifyChildren(previousPublished,previousChildren)',
+            ('DecoPlacedAssetSync.luau', 'History.VerifyChildren(previousPublished,previousChildren,true)',
              'RigSwap.Prepare(model, previousChildren, rigChildren(stage),'),
-            ('StudioPlaceRegistrySync.luau', 'History.VerifyChildren(previous,oldParts)',
+            ('StudioPlaceRegistrySync.luau', 'History.VerifyChildren(previous,oldParts,true)',
              'RigSwap.Prepare(root,oldParts,rigChildren(stage),'),
         ):
             with self.subTest(sync=name):

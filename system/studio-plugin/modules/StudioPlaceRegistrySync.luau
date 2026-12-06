@@ -61,18 +61,21 @@ local function stageRig(ref: any, ctx: any): any
             break
         end
     end
-    local previous=ctx.loader:loadHistoricalRigForComparison(
-        ref.oldVersion,ref.entry.slug,historicalManifest)
+    local previous: Model? = nil
     local good,result=pcall(function()
         local oldParts=rigChildren(root)
-        History.VerifyChildren(previous,oldParts)
+        previous=ctx.loader:loadHistoricalRigForComparison(
+            ref.oldVersion,ref.entry.slug,historicalManifest,nil,
+            function(previous)
+                History.VerifyChildren(previous,oldParts,true)
+            end)
         if #oldParts==0 then error("no managed geometry children") end
         local anchor=Geometry.Align(stage,previous,root)
         Extra.CopyToIncoming(root,stage)
         BoneEffects.CopyToIncoming(oldParts,rigChildren(stage))
         return RigSwap.Prepare(root,oldParts,rigChildren(stage),{preferredPrimary=anchor})
     end)
-    previous:Destroy()
+    if previous then previous:Destroy() end
     if not good then stage:Destroy();error(tostring(result)) end
     return {swap=result,stage=stage,ref=ref,
         priorId=root:GetAttribute("Game1DecoPublishedModelAssetId"),

@@ -3,6 +3,7 @@ local TweenService = game:GetService("TweenService")
 local TextService = game:GetService("TextService")
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local IconView = require(script.Parent:WaitForChild("MonsterIconView"))
+local Rarity = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("monster"):WaitForChild("MonsterRarity"))
 local HealthBarView = {}
 local TWEEN = TweenInfo.new(0.23, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
@@ -132,7 +133,7 @@ function HealthBarView.Create(): any
     local star = Instance.new("TextLabel")
     star.Name = "AggressiveMark"; star.LayoutOrder = 2
     star.BackgroundTransparency = 1; star.Font = Enum.Font.GothamBold
-    star.Text = "*"; star.TextColor3 = Color3.fromRGB(240, 55, 55)
+    star.Text = "*"; star.TextColor3 = Rarity.NormalColor
     star.TextStrokeTransparency = 0; star.TextStrokeColor3 = Color3.new(0,0,0)
     star.AutoLocalize = false
     star:SetAttribute("Game1ManualLocale", true)
@@ -248,7 +249,11 @@ function HealthBarView.Create(): any
         level = if monster then tonumber(model:GetAttribute("Level")) else nil
         number.Visible = monster and level ~= nil and level > 0
         number.Text = if number.Visible then (if Language.Current() == "ru-ru" then "Ур." else "Lv.") .. tostring(math.floor(level or 0)) else ""
-        star.Visible = model:GetAttribute("Game1MonsterRuntime") == true and model:GetAttribute("MonsterAggressive") == true
+        local isMonster = model:GetAttribute("Game1MonsterRuntime") == true
+            and model:GetAttribute("Game1NpcRuntime") ~= true and model:GetAttribute("NpcSlug") == nil
+        local rarityColor = if isMonster then Rarity.StarColor(model:GetAttribute("MonsterRarity")) else nil
+        star.TextColor3 = rarityColor or Rarity.NormalColor
+        star.Visible = isMonster and (model:GetAttribute("MonsterAggressive") == true or (number.Visible and rarityColor ~= nil))
         local spec = settings[layout]
         local width, height = spec.width, spec.height
         local titleSize = spec.nameSize
@@ -342,6 +347,7 @@ function HealthBarView.Create(): any
         gui.StudsOffsetWorldSpace = Vector3.zero
         title.Text, number.Text, debugLine.Text = "", "", ""
         titleLine.Visible, number.Visible, star.Visible, debugLine.Visible, plate.Visible = false, false, false, false, false
+        star.TextColor3 = Rarity.NormalColor
         fill.Size = UDim2.fromScale(0, 1)
         fill.BackgroundColor3 = Color3.new(1, 1, 1)
     end
@@ -390,7 +396,7 @@ function HealthBarView.Create(): any
         for _, attribute in ipairs({"GameplayTestZone", "GameplayTestKind", "MonsterDisplayName", "MonsterNameEn"}) do
             connect(model:GetAttributeChangedSignal(attribute), refreshPortrait)
         end
-        for _, attribute in ipairs({"Level", "MonsterAggressive", "MonsterNameRu", "NpcDisplayName", "CharacterDisplayName"}) do
+        for _, attribute in ipairs({"Level", "MonsterAggressive", "MonsterRarity", "MonsterNameRu", "NpcDisplayName", "CharacterDisplayName"}) do
             connect(model:GetAttributeChangedSignal(attribute), function() view.ApplyStyle(currentStyle) end)
         end
         connect(model:GetAttributeChangedSignal("HP"), update)

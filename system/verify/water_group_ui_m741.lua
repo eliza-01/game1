@@ -104,19 +104,27 @@ press('Cancel');assert(renderLog[#renderLog].profile.waterColor=='2C5862')
 openPalette(colorRow)
 field=assert(findClass(colorRow,'TextBox'));field.Text='#336699';field.FocusLost:Fire()
 press('Apply color');assert(renderLog[#renderLog].profile.waterColor=='336699')
--- M758: global history must not discard the open draft or save it implicitly.
+-- M764: unrelated global Undo/Redo must not reset editor, preview or save.
+assert(#history.OnUndo.handlers==0 and #history.OnRedo.handlers==0)
 local historyCount=history.count
+local draftButton=assert(find(dock,'Save water group *'))
+local activeRenderer=renderLog[#renderLog]
+local builds=#renderLog
 history.OnUndo:Fire('ordinary Studio edit')
-assert(find(dock,'Save water group *') and not hasPreview(a))
-press('Save water group *');assert(history.count==historyCount and not a.attrs[Profile.GroupAttribute])
 history.OnRedo:Fire('ordinary Studio edit')
-assert(find(dock,'Save water group *') and history.count==historyCount)
-press('Refresh geometry')
-assert(hasPreview(a) and renderLog[#renderLog].profile.waterColor=='336699')
+assert(find(dock,'Save water group *')==draftButton and hasPreview(a))
+assert(not activeRenderer.destroyed and #renderLog==builds and activeRenderer.profile.waterColor=='336699')
+assert(history.count==historyCount and not a.attrs[Profile.GroupAttribute])
 press('Save water group *');assert(a.attrs[Profile.GroupAttribute]=='id1')
 selection.items={b};press('+  Add selected Parts');assert(hasPreview(a) and hasPreview(b) and not b.attrs[Profile.GroupAttribute])
 press('Save water group *');assert(b.attrs[Profile.GroupAttribute]=='id1')
 press('‹  Back to water groups');assert(hasPreview(a) and hasPreview(b))
+local listButton=assert(find(dock,'+  New water from selection'))
+local listBuilds=#renderLog
+local listHistory=history.count
+history.OnUndo:Fire('ordinary Studio edit');history.OnRedo:Fire('ordinary Studio edit')
+assert(find(dock,'+  New water from selection')==listButton and #renderLog==listBuilds)
+assert(hasPreview(a) and hasPreview(b) and history.count==listHistory)
 selection.items={c};press('+  New water from selection');assert(hasPreview(a) and hasPreview(b) and hasPreview(c))
 press('Save water group *');assert(c.attrs[Profile.GroupAttribute]=='id2')
 press('‹  Back to water groups');press('River  ·  2 Parts  ›');assert(#selection.items==2)

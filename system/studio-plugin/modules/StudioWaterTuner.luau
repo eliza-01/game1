@@ -208,7 +208,7 @@ function Tuner.new(plugin,toolbar)
         end
     end
     local function canPreview()
-        return previewEnabled and dock.Enabled and not Run:IsRunning() and not unloaded and not (target and target.historyStale)
+        return previewEnabled and dock.Enabled and not Run:IsRunning() and not unloaded
     end
     local function startClock()
         if clockRunning then return end
@@ -365,14 +365,14 @@ function Tuner.new(plugin,toolbar)
     local function markDirty()
         target.dirty=true;action.Text="Save water group *"
         if backButton then backButton.Text="‹  Discard changes / Back" end
-        status.Text=target.historyStale and "Studio history changed · draft retained; Refresh geometry before Save" or (#target.parts.." Parts · unsaved changes"..(target.overlap and " · overlap may flicker" or ""))
+        status.Text=#target.parts.." Parts · unsaved changes"..(target.overlap and " · overlap may flicker" or "")
     end
     renderEditor=function()
         clear()
         local current=target
         action.Text=current.dirty and "Save water group *" or "Save water group"
         current.overlap=Profile.HasOverlap(current.parts)
-        status.Text=current.historyStale and "Studio history changed · draft retained; Refresh geometry before Save" or (#current.parts.." Parts · "..(current.dirty and "unsaved changes" or "saved")..(current.overlap and " · overlap may flicker" or ""))
+        status.Text=#current.parts.." Parts · "..(current.dirty and "unsaved changes" or "saved")..(current.overlap and " · overlap may flicker" or "")
         backButton=click(content,current.dirty and "‹  Discard changes / Back" or "‹  Back to water groups",function() renderList();requestPreview() end)
         label(content,"WATER GROUP",23)
         local name=text(content,"TextBox",current.name,32);name.ClearTextOnFocus=false;name.PlaceholderText="Water group name"
@@ -403,11 +403,6 @@ function Tuner.new(plugin,toolbar)
         click(content,"Refresh geometry",function()
             local ok,reason=checkSurface(current.parts)
             if not ok then status.Text=reason;return end
-            if current.historyStale then
-                current.historyStale=nil
-                current.saved=savedGroups()[current.id]~=nil
-                current.dirty=true
-            end
             renderEditor();requestPreview()
         end)
         local replaced,transferred=0,0
@@ -481,7 +476,6 @@ function Tuner.new(plugin,toolbar)
             local delete
             delete=click(content,"Delete water group…",function()
                 if not confirm then confirm=true;delete.Text="Confirm delete water group";return end
-                if current.historyStale then status.Text="Refresh geometry before Delete";return end
                 local group=savedGroups()[current.id]
                 if group then revision+=1;detachViews(group.parts);remove(group.parts) end
                 renderList();requestPreview();status.Text="Water removed · original properties restored"
@@ -493,7 +487,6 @@ function Tuner.new(plugin,toolbar)
         if not target then
             previewEnabled=not previewEnabled;action.Text=previewEnabled and "Preview · ON" or "Preview · OFF";requestPreview();return
         end
-        if target.historyStale then status.Text="Studio history changed · Refresh geometry before Save";return end
         local ok,reason=checkSurface(target.parts)
         if not ok then status.Text=reason;return end
         local previous=savedGroups()[target.id]
@@ -509,21 +502,8 @@ function Tuner.new(plugin,toolbar)
         button:SetActive(dock.Enabled)
         if dock.Enabled then renderList();requestPreview() else target=nil;revision+=1;stopPreview() end
     end)
-    local function onHistory()
-        if not dock.Enabled or Run:IsRunning() then return end
-        revision+=1;stopPreview()
-        -- No authored writes or automatic reapplication on global Undo/Redo.
-        -- Keep the editor draft; require explicit validation before writing it.
-        if target then
-            target.historyStale=true
-            status.Text="Studio history changed · draft retained; Refresh geometry before Save"
-        else
-            renderList()
-        end
-    end
-    local undo=History.OnUndo:Connect(onHistory)
-    local redo=History.OnRedo:Connect(onHistory)
-    plugin.Unloading:Connect(function() unloaded=true;revision+=1;stopPreview();undo:Disconnect();redo:Disconnect() end)
+    -- Global Studio history does not own the Water Tuner draft or preview.
+    plugin.Unloading:Connect(function() unloaded=true;revision+=1;stopPreview() end)
     if dock.Enabled then renderList();requestPreview() end
 end
 return Tuner

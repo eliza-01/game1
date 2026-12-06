@@ -37,7 +37,7 @@ class PublicationOnlyM257(unittest.TestCase):
         self.assertIn('!p.republishRequired',js)
         self.assertNotIn('!p.needsCanonicalReplacement',js)
         self.assertIn('Carrier.IsCanonicalPublication(row.rigManifest,row.legacyStaticPublication)',sync)
-        self.assertIn('History.VerifyChildren(previousPublished,previousChildren)',sync)
+        self.assertIn('History.VerifyChildren(previousPublished,previousChildren,true)',sync)
         self.assertIn('RigSwap.Prepare(model, previousChildren, rigChildren(stage)',sync)
         self.assertIn('Repair не изменит скелет',js)
 

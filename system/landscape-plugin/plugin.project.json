@@ -52,6 +52,15 @@
       "DecoAssetLoader": {
         "$path": "../studio-plugin/modules/DecoAssetLoader.luau"
       },
+      "StudioLocationVisualAppearance": {
+        "$path": "../studio-plugin/modules/StudioLocationVisualAppearance.luau"
+      },
+      "StudioPlacementAppearanceOverride": {
+        "$path": "../studio-plugin/modules/StudioPlacementAppearanceOverride.luau"
+      },
+      "StudioRetiredColMeshCleanup": {
+        "$path": "../studio-plugin/modules/StudioRetiredColMeshCleanup.luau"
+      },
       "StudioTextureAppearance": {
         "$path": "../studio-plugin/modules/StudioTextureAppearance.luau"
       },

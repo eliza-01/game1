@@ -56,7 +56,7 @@ class M407CurrentRigSync(unittest.TestCase):
         self.assertIn('placed Mesh IDs=', refresh)
         self.assertIn('stamped Model ID=', refresh)
         self.assertIn('loader:loadHistoricalRigForComparison(', refresh)
-        self.assertIn('History.VerifyChildren(previousPublished,previousChildren)', refresh)
+        self.assertIn('History.VerifyChildren(previousPublished,previousChildren,true)', refresh)
         self.assertIn('BoneEffects.CopyToIncoming(previousChildren, rigChildren(stage))', refresh)
         self.assertIn('RigSwap.Prepare(model, previousChildren, rigChildren(stage)', refresh)
         self.assertIn('RigSwap.Rollback(item.swap)', refresh)

@@ -60,7 +60,8 @@ function Cleanup.CleanLocation(root: Model): number
     end
     -- Remove importer joints referencing a discarded mesh, not just the mesh.
     for _, child in ipairs(root:GetDescendants()) do
-        if child:IsA("JointInstance") and (obsolete[child.Part0] or obsolete[child.Part1]) then
+        if (child:IsA("JointInstance") or child:IsA("WeldConstraint"))
+            and (obsolete[child.Part0] or obsolete[child.Part1]) then
             child:Destroy()
         end
     end

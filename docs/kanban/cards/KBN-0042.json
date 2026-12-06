@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "id": "KBN-0042",
+  "title": "Monster Evolution",
+  "domain": "Gameplay",
+  "status": "IN_PROGRESS",
+  "priority": "P1",
+  "owner": "Owner + Codex",
+  "favorite": true,
+  "specPath": "docs/kanban/specs/KBN-0042.md",
+  "specSha256": "b44cce774e8bafab2ebf9c743465970a7a7080fa1b3e46afc4cc5ac4ceb28c02",
+  "dependsOn": [],
+  "revision": 5,
+  "updatedAt": "2026-12-05T01:21:29+00:00",
+  "tasks": [
+    {
+      "id": "KBN-0042-T01",
+      "title": "Восстановить Tint Lab v4 и проверить Opaque Content / клиентский кэш в DEV",
+      "done": false
+    },
+    {
+      "id": "KBN-0042-T02",
+      "title": "Variant registry: наследование 1:1, API, ревизии и экспорт",
+      "done": false
+    },
+    {
+      "id": "KBN-0042-T03",
+      "title": "Tint Lab: выбор, True HSV preview, Register/Save рецепта без публикации",
+      "done": false
+    },
+    {
+      "id": "KBN-0042-T04",
+      "title": "Кэш, явный спавн, FULL/LOD/respawn и цвет существующей звезды",
+      "done": false
+    },
+    {
+      "id": "KBN-0042-T05",
+      "title": "Приёмка этапа 1: offline, Studio и Published DEV",
+      "done": false
+    },
+    {
+      "id": "KBN-0042-T06",
+      "title": "Этап 2 (PROPOSED): баланс и награды после отдельного утверждения",
+      "done": false
+    },
+    {
+      "id": "KBN-0042-T07",
+      "title": "Этап 3 (PROPOSED): выборочное перерождение после отдельного утверждения",
+      "done": false
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "KBN-0042-A01",
+      "title": "Регистрация, preview, повторное редактирование, оригинал и отсутствие новых Asset ID",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0042-A02",
+      "title": "Идентичные игровые характеристики и базовые ресурсы Normal/variants",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0042-A03",
+      "title": "Studio/DEV, два клиента, кэш, streaming, respawn, LOD, отказ API и cleanup",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0042-A04",
+      "title": "Цвет звезды, уровень, сброс в пуле и неизменность NPC/HUD",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0042-A05",
+      "title": "Миграция, API/export/preflight, регрессия, Luau, verify.py",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0042-A06",
+      "title": "Утверждённые коэффициенты и награды проверены по TTK",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0042-A07",
+      "title": "Перерождение, лимиты, безопасность новичков и anti-reroll приняты",
+      "status": "NOT_RUN",
+      "evidence": ""
+    }
+  ]
+}

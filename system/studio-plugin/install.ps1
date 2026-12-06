@@ -19,6 +19,19 @@ if($env:USERPROFILE -and (Test-Path -LiteralPath $RokitManifest -PathType Leaf))
     }
 }
 
+# M761: the formerly standalone Tint Lab is now a Game1Bridge module.
+# Retire only the exact supplied v4 file. Never delete an unknown local plugin.
+$LegacyTint = Join-Path $Plugins 'Monster_Tint_Lab_v4.lua'
+$LegacyTintHash = '4FC08A8381F353A7B2E87ABB3FADF99051BBCB57B76BE78B38DDB676CFD001A0'
+$LegacyTintModel = Join-Path $Plugins 'Monster_Tint_Lab_v4.rbxmx'
+$LegacyTintBinary = Join-Path $Plugins 'Monster_Tint_Lab_v4.rbxm'
+if ((Test-Path -LiteralPath $LegacyTintModel) -or (Test-Path -LiteralPath $LegacyTintBinary)) {
+    throw 'Back up and remove the standalone Monster_Tint_Lab_v4.rbxmx/rbxm before installing the integrated Tint Lab.'
+}
+if ((Test-Path -LiteralPath $LegacyTint) -and (Get-FileHash -LiteralPath $LegacyTint -Algorithm SHA256).Hash -ne $LegacyTintHash) {
+    throw 'Standalone Tint Lab differs from the supplied v4 source; back it up and remove it manually before installing Game1Bridge.'
+}
+
 New-Item -ItemType Directory -Force (Split-Path $Generated)|Out-Null
 New-Item -ItemType Directory -Force $Plugins|Out-Null
 Remove-Item $Temp -Force -ErrorAction SilentlyContinue
@@ -73,6 +86,13 @@ foreach($ModuleName in $PackagedNames){
 # The installer must reject old builds that lack the Monster/NPC Spawn command handler.
 foreach($Marker in @(
     'model bridge v24',
+    'M768 rig-sync',
+    'absentSkinWelds',
+    '[M766][rig-sync] verified pre-COL assembly history',
+    'StudioMonsterTintLab',
+    'StudioTintAtlasProcessor',
+    'StudioMonsterEvolutionRegistration',
+    'Register / Save draft',
     'Game1CharacterStand',
     'StudioCharacterTestStand',
     'StudioCharacterStandBuilder',
@@ -198,6 +218,14 @@ if($GeneratedHash -ne $InstalledHash -or $GeneratedHash -ne $BuiltHash){
     throw 'Installed Studio bridge hash does not match the verified Rojo build'
 }
 Remove-Item $Temp -Force -ErrorAction SilentlyContinue
+if (Test-Path -LiteralPath $LegacyTint) {
+    if ((Get-FileHash -LiteralPath $LegacyTint -Algorithm SHA256).Hash -ne $LegacyTintHash) { throw 'Standalone Tint Lab changed during installation; remove duplicate manually.' }
+    $TintBackup = Join-Path $env:LOCALAPPDATA 'Game1\TintLabBackups'
+    New-Item -ItemType Directory -Force -Path $TintBackup | Out-Null
+    $TintArchive = Join-Path $TintBackup ('Monster_Tint_Lab_v4_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.lua')
+    Move-Item -LiteralPath $LegacyTint -Destination $TintArchive -ErrorAction Stop
+    Write-Host "Standalone Tint Lab archived: $TintArchive"
+}
 
 # Do not install or overwrite third-party/user-authored Fire Tuner scripts.
 # The M303 auto-replacement was unsafe: the archived fire_bone.lua does not

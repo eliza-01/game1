@@ -322,6 +322,21 @@
       "lod1": 120,
       "lod2": 260,
       "hide": 400
+    },
+    "wooden_stakes_01": {
+      "lod1": 120,
+      "lod2": 260,
+      "hide": 400
+    },
+    "stone_outpost_01": {
+      "lod1": 120,
+      "lod2": 260,
+      "hide": 400
+    },
+    "outpost_gates_01": {
+      "lod1": 120,
+      "lod2": 260,
+      "hide": 400
     }
   }
 }

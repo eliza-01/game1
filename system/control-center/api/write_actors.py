@@ -8,6 +8,14 @@ from services.character_registration_flow import run as run_character_registrati
 
 
 def route(path, body, deps):
+    if path in ('/api/monster-evolution', '/api/monster-evolution/remove'):
+        from services import monster_evolution
+        try:
+            operation = monster_evolution.remove if path.endswith('/remove') else monster_evolution.save
+            return 200, operation(deps['monsters'], body())
+        except (ValueError, TypeError, KeyError) as error:
+            return 400, {'error': str(error)}
+
     if not path.startswith(('/api/arrows', '/api/armor', '/api/characters', '/api/weapons', '/api/npcs', '/api/monsters', '/api/npc-equipment', '/api/npc-atlas-choice',)):
         return None
 
@@ -136,7 +144,9 @@ def route(path, body, deps):
 
     if path == "/api/monsters":
         try:
-            return out(200, monsters.register(body()))
+            from services.monster_evolution import mutation_lock
+            with mutation_lock:
+                return out(200, monsters.register(body()))
         except Exception as error:
             return out(400, {"error": str(error)})
 

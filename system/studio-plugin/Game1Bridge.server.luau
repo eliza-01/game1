@@ -37,6 +37,13 @@ local nativeTrialOk, nativeTrialError = pcall(function()
     require(script.Parent.modules.StudioNativeLayerValidation).Install(plugin, toolbar, AGENT_BASE_URL, AGENT_TOKEN)
 end)
 if not nativeTrialOk then warn("[game1] Native Layers unavailable: " .. tostring(nativeTrialError)) end
+local tintLabOk, tintLabError = pcall(function()
+    require(script.Parent.modules.StudioMonsterTintLab)({
+        plugin = plugin, toolbar = toolbar, RunService = RunService, HttpService = HttpService,
+        Selection = Selection, agentBaseUrl = AGENT_BASE_URL, agentToken = AGENT_TOKEN,
+    })
+end)
+if not tintLabOk then warn("[game1] Tint Lab unavailable: " .. tostring(tintLabError)) end
 local markerVisibility = StudioMarkerVisibility.new(plugin, toolbar, Workspace)
 local plotsVisibility = StudioPlotsVisibility.new({
     plugin = plugin,
@@ -343,4 +350,4 @@ task.spawn(function()
     end
 end)
 
-print("[game1 plugin] loaded · model bridge v24 · Character Test Stand + DecoManager identity-only placement + environment bounce authoring + locations + viewport timeline pose sampler")
+print("[game1 plugin] loaded · model bridge v24 · M768 rig-sync · Character Test Stand + DecoManager identity-only placement + environment bounce authoring + locations + viewport timeline pose sampler")

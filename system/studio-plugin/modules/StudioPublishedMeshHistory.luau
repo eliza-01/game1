@@ -163,7 +163,7 @@ function Inventory.Provenance(placed: Model, oldPublished: Model): CFrame
     return transform
 end
 
-function Inventory.VerifyChildren(oldPublished: Model, children: {Instance})
+function Inventory.VerifyChildren(oldPublished: Model, children: {Instance}, historicalSkin: boolean?)
     -- Validate the COMPLETE physical-part multiset, not only membership.
     -- A manually duplicated MeshPart with an existing MeshId must not be
     -- mistaken for published geometry and silently deleted by RigSwap.
@@ -177,6 +177,7 @@ function Inventory.VerifyChildren(oldPublished: Model, children: {Instance})
         end
     end
     local actualMeshes, actualOtherParts = {}, {}
+    local actualById = {}
     for _, child in ipairs(children) do
         local parts = {}
         if child:IsA("BasePart") then table.insert(parts, child) end
@@ -188,6 +189,7 @@ function Inventory.VerifyChildren(oldPublished: Model, children: {Instance})
             if part:IsA("MeshPart") then
                 local mid = Inventory.Id(part.MeshId)
                 actualMeshes[mid] = (actualMeshes[mid] or 0) + 1
+                if historicalSkin then actualById[mid] = part end
             else
                 actualOtherParts[part.ClassName] = (actualOtherParts[part.ClassName] or 0) + 1
             end
@@ -224,10 +226,45 @@ function Inventory.VerifyChildren(oldPublished: Model, children: {Instance})
     -- StudioPlacedRigBoneEffects. Ignore only complete, whitelisted subtrees:
     -- any extra Script, geometry or unknown Attachment child still blocks Sync.
     -- Other unknown descendants still fail closed.
+    -- M767: a historical loader may synthesize a LocationSkinWeld that an
+    -- older placement never had (or lost during an earlier COL retirement).
+    -- This is disposable assembly scaffolding, not authored geometry. Permit
+    -- ONLY a missing canonical leaf Weld on uniquely identified old meshes.
+    -- Do not ignore arbitrary Welds, existing placed descendants, or relax
+    -- current-publication reconciliation / legacy ownership adoption.
+    local absentSkinWelds = {}
+    if historicalSkin then
+        local carrier = oldPublished:FindFirstChild("rig_carrier")
+        if carrier and Carrier.IsCarrier(carrier) then
+            local carrierId = Inventory.Id(carrier.MeshId)
+            local placedCarrier = actualById[carrierId]
+            if carrierId ~= "" and expectedMeshes[carrierId] == 1 and placedCarrier
+                and Carrier.IsCarrier(placedCarrier) then
+                for _, joint in ipairs(oldPublished:GetDescendants()) do
+                    local mesh = joint.Parent
+                    if joint.ClassName == "Weld" and joint.Name == "LocationSkinWeld"
+                        and mesh and mesh:IsA("MeshPart") and mesh ~= carrier
+                        and joint.Part0 == carrier and joint.Part1 == mesh
+                        and #joint:GetChildren() == 0
+                        and mesh:FindFirstAncestorOfClass("Model") == oldPublished
+                        and sameFrame(joint.C0, carrier.CFrame:ToObjectSpace(mesh.CFrame))
+                        and sameFrame(joint.C1, CFrame.identity) then
+                        local mid = Inventory.Id(mesh.MeshId)
+                        local target = actualById[mid]
+                        if mid ~= "" and expectedMeshes[mid] == 1 and target
+                            and target:FindFirstAncestorOfClass("Model") == placedCarrier:FindFirstAncestorOfClass("Model")
+                            and not target:FindFirstChild("LocationSkinWeld") then
+                            absentSkinWelds[joint] = true
+                        end
+                    end
+                end
+            end
+        end
+    end
     local function signatures(roots: {Instance}): {[string]: number}
         local result = {}
         local function visit(item: Instance, prefix: string)
-            if item:IsA("SurfaceAppearance") or BoneEffects.IsPortable(item) then return end
+            if item:IsA("SurfaceAppearance") or BoneEffects.IsPortable(item) or absentSkinWelds[item] then return end
             local path = prefix .. "/" .. item.ClassName
             result[path] = (result[path] or 0) + 1
             for _, child in ipairs(item:GetChildren()) do
@@ -246,14 +283,55 @@ function Inventory.VerifyChildren(oldPublished: Model, children: {Instance})
     end
     local expectedTree = signatures(oldChildren)
     local actualTree = signatures(children)
+    -- Diagnostic only: collect paths on a rejected comparison, never during
+    -- a successful Sync. Keep the exact existing acceptance rules.
+    local function mismatchDetails(): string
+        local differences = {}
+        for path, count in pairs(expectedTree) do
+            if actualTree[path] ~= count then table.insert(differences, path) end
+        end
+        for path in pairs(actualTree) do
+            if expectedTree[path] == nil then table.insert(differences, path) end
+        end
+        table.sort(differences)
+        local selected, lines = {}, {}
+        for i = 1, math.min(8, #differences) do
+            selected[differences[i]] = true
+        end
+        local function examples(roots: {Instance})
+            local found = {}
+            local function visit(item: Instance, prefix: string, names: string)
+                if item:IsA("SurfaceAppearance") or BoneEffects.IsPortable(item) or absentSkinWelds[item] then return end
+                local path = prefix .. "/" .. item.ClassName
+                local named = names .. "/" .. item.Name
+                if selected[path] then
+                    local list = found[path] or {}
+                    if #list < 2 then table.insert(list, named:sub(1, 180)) end
+                    found[path] = list
+                end
+                for _, child in ipairs(item:GetChildren()) do visit(child, path, named) end
+            end
+            for _, root in ipairs(roots) do visit(root, "", "") end
+            return found
+        end
+        local oldNames, placedNames = examples(oldChildren), examples(children)
+        for i = 1, math.min(8, #differences) do
+            local path = differences[i]
+            table.insert(lines, ("%s expected=%d actual=%d old=[%s] placed=[%s]"):format(
+                path, expectedTree[path] or 0, actualTree[path] or 0,
+                table.concat(oldNames[path] or {}, ", "), table.concat(placedNames[path] or {}, ", ")))
+        end
+        if #differences > 8 then table.insert(lines, ("%d additional mismatches"):format(#differences - 8)) end
+        return table.concat(lines, "\n")
+    end
     for path, count in pairs(expectedTree) do
         if actualTree[path] ~= count then
-            error("placed rig hierarchy differs from previously published Model; no Place geometry modified")
+            error("placed rig hierarchy differs from previously published Model; no Place geometry modified\n" .. mismatchDetails())
         end
     end
     for path in pairs(actualTree) do
         if expectedTree[path] == nil then
-            error("unverified placed rig descendant; no Place geometry modified")
+            error("unverified placed rig descendant; no Place geometry modified\n" .. mismatchDetails())
         end
     end
 end

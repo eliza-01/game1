@@ -54,7 +54,7 @@ class RigChoiceTest(unittest.TestCase):
         self.assertIn('item:IsA("Bone") or item.Name=="rig_carrier"',loader)
         self.assertIn('RetiredCleanup.CleanLocation(model)',loader)
         self.assertIn('historical rig manifest unavailable; no Place geometry modified',loader)
-        self.assertIn('History.VerifyChildren(previousPublished,previousChildren)',sync)
+        self.assertIn('History.VerifyChildren(previousPublished,previousChildren,true)',sync)
         self.assertIn('History.MatchesInventory(model,entry)',sync)
         self.assertIn('Ownership.HasNestedPlacements(model)',sync)
         self.assertIn('RigSwap.Rollback(item.swap)',sync)

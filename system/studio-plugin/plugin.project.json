@@ -7,6 +7,15 @@
     },
     "modules": {
       "$className": "Folder",
+      "StudioMonsterTintLab": {
+        "$path": "modules/StudioMonsterTintLab.luau"
+      },
+      "StudioTintAtlasProcessor": {
+        "$path": "../../src/shared/monster/TintAtlasProcessor.luau"
+      },
+      "StudioMonsterEvolutionRegistration": {
+        "$path": "modules/StudioMonsterEvolutionRegistration.luau"
+      },
       "WorkspaceSystemFolders": {
         "$path": "../../src/shared/world/WorkspaceSystemFolders.luau"
       },

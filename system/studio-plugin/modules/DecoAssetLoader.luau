@@ -152,12 +152,23 @@ function DecoAssetLoader:loadForMeshInventory(modelId: string, slug: string): Mo
     return model
 end
 
+-- Only immutable publications with explicitly authored, now-retired COL geometry
+-- can have been placed with a connection graph assembled before COL removal.
+local function hasRetiredCollider(manifest: any): boolean
+    if not Carrier.HasAuthoredManifest(manifest) or manifest.rigKind == "static" then return false end
+    for _, part in ipairs(manifest.parts) do
+        if part.role == "collider" and RetiredCleanup.IsRetiredName(part.name) then return true end
+    end
+    return false
+end
+
 function DecoAssetLoader:loadHistoricalRigForComparison(modelId: string, slug: string,
-    rigManifest: any, rigChoice: string?): Model
-    -- A placed v2 rig was created from loadPublished(), where Roblox importer
-    -- scaffolding is removed on a detached clone. Compare against that same
-    -- representation, never raw RootPart hierarchy and never a newer version's
-    -- manifest. This path is read-only and performs no publication.
+    rigManifest: any, rigChoice: string?, compare: ((Model) -> ())?): Model
+    -- Compare detached representations of the SAME immutable old publication.
+    -- M342 removed COL meshes from already placed rigs without rebuilding the
+    -- skin connection graph. A fresh load removes COL first and then completes
+    -- that graph. These two valid histories can have different joint trees.
+    -- The fallback reproduces the former order, NOT a relaxed hierarchy test.
     if rigChoice~="rig" and rigChoice~="static" and rigChoice~=nil then
         error("invalid historical rig choice; no Place geometry modified")
     end
@@ -166,12 +177,11 @@ function DecoAssetLoader:loadHistoricalRigForComparison(modelId: string, slug: s
         error("historical rig manifest unavailable; no Place geometry modified (skinned rig selected)")
     end
     local model = self:loadForMeshInventory(modelId, slug)
+    local legacy: Model? = nil
     local good, problem = pcall(function()
         sanitize(model)
         if static then
             -- Explicit operator choice bypasses ONLY historical skeleton checks.
-            -- We still compare all immutable Mesh IDs and the entire managed
-            -- child hierarchy against Studio before replacing anything.
             for _, item in ipairs(model:GetDescendants()) do
                 if item:IsA("Bone") or item.Name=="rig_carrier" or item:IsA("WrapLayer")
                     or item:IsA("WrapTarget") or item:IsA("Motor6D") then
@@ -182,6 +192,16 @@ function DecoAssetLoader:loadHistoricalRigForComparison(modelId: string, slug: s
             return
         end
         PublishedRigNormalize.Apply(model, rigManifest)
+        if compare and hasRetiredCollider(rigManifest) then
+            -- Save the pre-retirement graph from the same cloud load. The
+            -- alternate is assembled only if the ordinary comparison rejects.
+            for _, item in ipairs(model:GetDescendants()) do
+                if item:IsA("MeshPart") and RetiredCleanup.IsRetiredName(item.Name) then
+                    legacy = model:Clone()
+                    break
+                end
+            end
+        end
         RetiredCleanup.CleanLocation(model)
         local carrier = Carrier.Validate(model, rigManifest, false)
         if carrier then
@@ -196,9 +216,45 @@ function DecoAssetLoader:loadHistoricalRigForComparison(modelId: string, slug: s
     end)
     if not good then
         model:Destroy()
+        if legacy then legacy:Destroy() end
         error(tostring(problem))
     end
-    return model
+    if not compare then return model end
+    local matched, mismatch = pcall(compare, model)
+    if matched then
+        if legacy then legacy:Destroy() end
+        return model
+    end
+    model:Destroy()
+    if not legacy then error(tostring(mismatch)) end
+    local prior = legacy :: Model
+    local legacyOK, legacyProblem = pcall(function()
+        local carrier = prior:FindFirstChild("rig_carrier")
+        if not carrier or not carrier:IsA("MeshPart") then
+            error("historical COL rig has no authored carrier")
+        end
+        -- Reproduce the original placement graph: connect while COL exists,
+        -- then remove it exactly as the managed Place migration did. Do not
+        -- insert new skin welds after retirement on this comparison-only rig.
+        for _, part in ipairs(prior:GetDescendants()) do
+            if part:IsA("MeshPart") and part ~= carrier then
+                local weldName = if RetiredCleanup.IsRetiredName(part.Name) then "LocationRigWeld" else "LocationSkinWeld"
+                SkinConnection.Connect(prior, carrier, part, weldName)
+            end
+        end
+        RetiredCleanup.CleanLocation(prior)
+        local verifiedCarrier = Carrier.Validate(prior, rigManifest, false)
+        if verifiedCarrier ~= carrier then error("historical COL carrier changed") end
+        Carrier.Prepare(carrier)
+        prior.PrimaryPart = carrier
+        compare(prior)
+    end)
+    if not legacyOK then
+        prior:Destroy()
+        error(tostring(mismatch) .. "\n[M766] pre-COL assembly comparison also rejected: " .. tostring(legacyProblem))
+    end
+    print("[M766][rig-sync] verified pre-COL assembly history · " .. slug .. " · " .. modelId)
+    return prior
 end
 
 return DecoAssetLoader

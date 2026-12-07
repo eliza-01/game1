@@ -47,9 +47,9 @@ class RigChoiceTest(unittest.TestCase):
         self.assertEqual(sync.call_args.kwargs['selected_keys'],['p1'])
 
     def test_static_mode_preserves_immutable_mesh_and_hierarchy_verification(self):
-        loader=(ROOT/'system/studio-plugin/modules/DecoAssetLoader.luau').read_text()
-        sync=(ROOT/'system/studio-plugin/modules/DecoPlacedAssetSync.luau').read_text()
-        commands=(ROOT/'system/studio-plugin/modules/StudioDecoSyncCommands.luau').read_text()
+        loader=(ROOT/'system/studio-plugin/modules/DecoAssetLoader.luau').read_text(encoding="utf-8")
+        sync=(ROOT/'system/studio-plugin/modules/DecoPlacedAssetSync.luau').read_text(encoding="utf-8")
+        commands=(ROOT/'system/studio-plugin/modules/StudioDecoSyncCommands.luau').read_text(encoding="utf-8")
         self.assertIn('if static then',loader)
         self.assertIn('item:IsA("Bone") or item.Name=="rig_carrier"',loader)
         self.assertIn('RetiredCleanup.CleanLocation(model)',loader)

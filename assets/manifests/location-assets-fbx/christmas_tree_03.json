@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "slug": "christmas_tree_03",
+  "sourceSha256": "1910f8da877f2a06786d20dca01de9572203260776639d2e820afdd9ad6c6828",
+  "analysis": {
+    "schemaVersion": 1,
+    "meshes": [
+      {
+        "name": "christmas_tree_03",
+        "armature": "",
+        "vertices": 1416,
+        "bones": [],
+        "influencedBones": [],
+        "role": "visual",
+        "physics": {
+          "role": "visual",
+          "canCollide": null,
+          "canQuery": null,
+          "canTouch": false,
+          "doubleSided": false,
+          "collisionFidelity": null,
+          "physicsOnly": false
+        }
+      }
+    ],
+    "hasCollider": false,
+    "armatures": [],
+    "unassignedArmatures": []
+  }
+}

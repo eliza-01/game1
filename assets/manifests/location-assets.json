@@ -8817,15 +8817,15 @@
       "name_en": "Stone Outpost 01",
       "category": "defence",
       "model_path": "assets/source/location-assets/defence/stone_outpost_01/model/stone_outpost_01.fbx",
-      "model_sha256": "3e986a32152eaf0a29d05154409ae618f8362242e812ded17b64a240dc2792c5",
-      "model_asset_id": "126587204267542",
-      "model_published_sha256": "3e986a32152eaf0a29d05154409ae618f8362242e812ded17b64a240dc2792c5",
+      "model_sha256": "1ab1e0d156cb8a5019f028bdd2a51e735632a6d7ef4c61b1fb723d6ec6dd87db",
+      "model_asset_id": "80251857869796",
+      "model_published_sha256": "1ab1e0d156cb8a5019f028bdd2a51e735632a6d7ef4c61b1fb723d6ec6dd87db",
       "model_moderation_state": "Approved",
       "destructible": false,
-      "revision": 5,
+      "revision": 6,
       "created_at": 1796486410.681928,
-      "updated_at": 1796506047.5707505,
-      "published_at": 1796506047.5707505,
+      "updated_at": 1796656095.9654546,
+      "published_at": 1796656095.9654546,
       "surface_material": "stone",
       "alpha_enabled": 0,
       "appearance_mode": "material",
@@ -9018,7 +9018,7 @@
       "textureUsesAlpha": null,
       "meshAtlasesCurrent": true,
       "atlasVariantId": 0,
-      "bindingRevision": 5,
+      "bindingRevision": 6,
       "atlasLegacyWarning": false,
       "status": "PUBLISHED",
       "category_label": "Defence",
@@ -19316,15 +19316,15 @@
       "name_en": "Christmas Tree 01",
       "category": "tree",
       "model_path": "assets/source/location-assets/tree/christmas_tree_01/model/christmas_tree_01.fbx",
-      "model_sha256": "6b65edcc79e510ac36b597ea8db3b826b23365cb7eeb2a252bd52775017580d4",
-      "model_asset_id": "97517585346577",
-      "model_published_sha256": "6b65edcc79e510ac36b597ea8db3b826b23365cb7eeb2a252bd52775017580d4",
+      "model_sha256": "3e6ec6619c78817f8e7ae80ecf934344d48c8bec512dfe57c1f050ec84badd74",
+      "model_asset_id": "134562114875868",
+      "model_published_sha256": "3e6ec6619c78817f8e7ae80ecf934344d48c8bec512dfe57c1f050ec84badd74",
       "model_moderation_state": "Approved",
       "destructible": false,
-      "revision": 14,
+      "revision": 15,
       "created_at": 1791465860.1735055,
-      "updated_at": 1795192381.9345405,
-      "published_at": 1795192381.9345405,
+      "updated_at": 1796660846.2581217,
+      "published_at": 1796660846.2581217,
       "surface_material": "wood",
       "alpha_enabled": 0,
       "appearance_mode": "material_atlas",
@@ -19346,81 +19346,10 @@
         "meshes": [
           {
             "name": "christmas_tree_01",
-            "armature": "christmas_tree_01_armature",
-            "vertices": 1870,
-            "bones": [
-              {
-                "name": "Bone",
-                "parent": "",
-                "matrixLocal": [
-                  1.0,
-                  0.0,
-                  0.0,
-                  0.0,
-                  0.0,
-                  0.0,
-                  -1.0,
-                  0.0,
-                  0.0,
-                  1.0,
-                  0.0,
-                  0.0,
-                  0.0,
-                  0.0,
-                  0.0,
-                  1.0
-                ]
-              },
-              {
-                "name": "Bone.001",
-                "parent": "Bone",
-                "matrixLocal": [
-                  1.0,
-                  0.0,
-                  2e-07,
-                  0.0,
-                  2e-07,
-                  0.0,
-                  -1.0,
-                  0.0,
-                  0.0,
-                  0.9999999,
-                  0.0,
-                  4.7806559,
-                  0.0,
-                  0.0,
-                  0.0,
-                  1.0
-                ]
-              },
-              {
-                "name": "Bone.002",
-                "parent": "Bone.001",
-                "matrixLocal": [
-                  1.0,
-                  0.0,
-                  2e-07,
-                  0.0,
-                  2e-07,
-                  0.0,
-                  -1.0,
-                  0.0,
-                  0.0,
-                  0.9999999,
-                  0.0,
-                  8.7243443,
-                  0.0,
-                  0.0,
-                  0.0,
-                  1.0
-                ]
-              }
-            ],
-            "influencedBones": [
-              "Bone",
-              "Bone.001",
-              "Bone.002"
-            ],
+            "armature": "",
+            "vertices": 1416,
+            "bones": [],
+            "influencedBones": [],
             "role": "visual",
             "physics": {
               "role": "visual",
@@ -19431,190 +19360,28 @@
               "collisionFidelity": null,
               "physicsOnly": false
             }
-          },
-          {
-            "name": "rig_carrier",
-            "armature": "christmas_tree_01_armature",
-            "vertices": 9,
-            "bones": [
-              {
-                "name": "Bone",
-                "parent": "",
-                "matrixLocal": [
-                  1.0,
-                  0.0,
-                  0.0,
-                  0.0,
-                  0.0,
-                  0.0,
-                  -1.0,
-                  0.0,
-                  0.0,
-                  1.0,
-                  0.0,
-                  0.0,
-                  0.0,
-                  0.0,
-                  0.0,
-                  1.0
-                ]
-              },
-              {
-                "name": "Bone.001",
-                "parent": "Bone",
-                "matrixLocal": [
-                  1.0,
-                  0.0,
-                  2e-07,
-                  0.0,
-                  2e-07,
-                  0.0,
-                  -1.0,
-                  0.0,
-                  0.0,
-                  0.9999999,
-                  0.0,
-                  4.7806559,
-                  0.0,
-                  0.0,
-                  0.0,
-                  1.0
-                ]
-              },
-              {
-                "name": "Bone.002",
-                "parent": "Bone.001",
-                "matrixLocal": [
-                  1.0,
-                  0.0,
-                  2e-07,
-                  0.0,
-                  2e-07,
-                  0.0,
-                  -1.0,
-                  0.0,
-                  0.0,
-                  0.9999999,
-                  0.0,
-                  8.7243443,
-                  0.0,
-                  0.0,
-                  0.0,
-                  1.0
-                ]
-              }
-            ],
-            "influencedBones": [
-              "Bone",
-              "Bone.001",
-              "Bone.002"
-            ],
-            "role": "carrier",
-            "physics": {
-              "role": "carrier",
-              "canCollide": false,
-              "canQuery": false,
-              "canTouch": false,
-              "doubleSided": false,
-              "collisionFidelity": "Box",
-              "physicsOnly": true
-            }
           }
         ],
         "hasCollider": false,
-        "armatures": [
-          "christmas_tree_01_armature"
-        ],
+        "armatures": [],
         "unassignedArmatures": []
       },
       "rigManifest": {
-        "boneHash": "5cd352dfffdf202098ad67c20419436a605f627797c7a339e5372b6201ab4e47",
-        "bones": [
-          {
-            "matrix": [
-              1.0,
-              0.0,
-              0.0,
-              0.0,
-              0.0,
-              0.0,
-              -1.0,
-              0.0,
-              0.0,
-              1.0,
-              0.0,
-              0.0,
-              0.0,
-              0.0,
-              0.0,
-              1.0
-            ],
-            "name": "Bone",
-            "parent": ""
-          },
-          {
-            "matrix": [
-              1.0,
-              0.0,
-              2e-07,
-              0.0,
-              2e-07,
-              0.0,
-              -1.0,
-              0.0,
-              0.0,
-              0.9999999,
-              0.0,
-              4.7806559,
-              0.0,
-              0.0,
-              0.0,
-              1.0
-            ],
-            "name": "Bone.001",
-            "parent": "Bone"
-          },
-          {
-            "matrix": [
-              1.0,
-              0.0,
-              2e-07,
-              0.0,
-              2e-07,
-              0.0,
-              -1.0,
-              0.0,
-              0.0,
-              0.9999999,
-              0.0,
-              8.7243443,
-              0.0,
-              0.0,
-              0.0,
-              1.0
-            ],
-            "name": "Bone.002",
-            "parent": "Bone.001"
-          }
-        ],
-        "carrierName": "rig_carrier",
-        "inventoryHash": "70ad219d524a688a63895960f94d446b27546501b9edb6367783ab7e0f614bd1",
+        "boneHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "bones": [],
+        "carrierName": null,
+        "inventoryHash": "3920eaf29616b8dd97a93fcc99bcce2b097b57b385f3e6b3818e40d13afebec3",
         "parts": [
           {
             "name": "christmas_tree_01",
             "role": "visual",
-            "vertices": 1870
-          },
-          {
-            "name": "rig_carrier",
-            "role": "rig_carrier",
-            "vertices": 9
+            "vertices": 1416
           }
         ],
-        "rigKind": "skinned",
+        "rigKind": "static",
         "schemaVersion": 2,
         "sourceSha256": "",
-        "structuralHash": "4da643b424e37fad6e87621f37c9b6a88011ab137be76dac833d08b6363f7b37"
+        "structuralHash": "405933e88e05918a2102313fd2ac24d5efca976ae27e5d6c78a193a8cef78759"
       },
       "needsFbxInspection": false,
       "legacyStaticPublication": false,
@@ -19632,66 +19399,12 @@
           "texture_asset_id": "135431347636707"
         }
       },
-      "collisionBlueprintNeedsCapture": false,
+      "collisionBlueprintNeedsCapture": true,
       "collisionBlueprintRetainedRevision": 1,
-      "collisionBlueprintRevision": 1,
-      "collisionBlueprintPartCount": 1,
-      "collisionBlueprint": {
-        "anchor": {
-          "localCFrame": [
-            0.0025634765625,
-            -0.3813133239746094,
-            0.0263671875,
-            1.0,
-            1.1641532182693481e-09,
-            0.0,
-            1.1641532182693481e-09,
-            1.0000001192092896,
-            0.0,
-            0.0,
-            0.0,
-            1.0000001192092896
-          ],
-          "meshId": "98989995672883",
-          "size": [
-            9.282806396484375,
-            16.3681640625,
-            9.652566909790039
-          ]
-        },
-        "parts": [
-          {
-            "canQuery": true,
-            "canTouch": true,
-            "collisionGroup": "Default",
-            "id": "Part",
-            "localCFrame": [
-              -0.09979248046875,
-              -2.5790958404541016,
-              0.4254913330078125,
-              -0.9798950552940369,
-              0.03598528355360031,
-              0.19624166190624237,
-              0.03513920679688454,
-              0.9993520975112915,
-              -0.007792588323354721,
-              -0.1963949203491211,
-              -0.0007401430048048496,
-              -0.9805246591567993
-            ],
-            "name": "Part",
-            "shape": "Block",
-            "size": [
-              2.5580098628997803,
-              11.15198802947998,
-              2.0
-            ]
-          }
-        ],
-        "pivot": "Model:GetPivot()",
-        "schemaVersion": 2
-      },
-      "collisionBlueprintSha256": "01a9177664e14b058740a69309d91abfa22e80afc8e8d2e68ca6e5eb42c3a3de",
+      "collisionBlueprintRevision": 0,
+      "collisionBlueprintPartCount": 0,
+      "collisionBlueprint": null,
+      "collisionBlueprintSha256": "",
       "surfaceMaterial": "wood",
       "appearanceMode": "material_atlas",
       "visualMaterial": "Plastic",
@@ -19703,19 +19416,45 @@
         "robloxMaterial": "Wood",
         "soundFamily": "wood"
       },
-      "texture_path": "assets/source/texture-atlases/christmas_tree_01/64x64/christmas_tree_01_64x64_atlas.png",
-      "texture_filename": "christmas_tree_01_64x64_atlas.png",
-      "texture_sha256": "2374eac3a0f3c6f62d83bd43eabe06e28b842525a5895bc8f4055656fc0fd82b",
-      "texture_asset_id": "135431347636707",
-      "texture_published_sha256": "2374eac3a0f3c6f62d83bd43eabe06e28b842525a5895bc8f4055656fc0fd82b",
-      "texture_moderation_state": "Reviewing",
+      "texture_path": "assets/source/texture-atlases/npc_guard_02_gradient_512x512atlas/512x512/npc_guard_02_gradient_512x512atlas_512x512_atlas.png",
+      "texture_filename": "gradient_512x512atlas.png",
+      "texture_sha256": "5c9930aba1b78f18551c2df4d9c250d0a7d72eafa6ca72d0d856aec62124ed04",
+      "texture_asset_id": "121111101046810",
+      "texture_published_sha256": "5c9930aba1b78f18551c2df4d9c250d0a7d72eafa6ca72d0d856aec62124ed04",
+      "texture_moderation_state": "INDEXED_LEGACY",
       "texture_reference_slug": "",
-      "atlasVariantId": 64,
-      "atlasFamily": "christmas_tree_01",
-      "atlasResolution": "64x64",
-      "bindingRevision": 3,
+      "atlasVariantId": 81,
+      "atlasFamily": "npc_guard_02_gradient_512x512atlas",
+      "atlasResolution": "512x512",
+      "bindingRevision": 6,
       "studioSyncStatus": "synced",
       "atlasVariants": [
+        {
+          "id": 81,
+          "family_id": 58,
+          "width": 512,
+          "height": 512,
+          "filename": "npc_guard_02_gradient_512x512atlas_512x512_atlas.png",
+          "original_filename": "gradient_512x512atlas.png",
+          "source_path": "assets/source/texture-atlases/npc_guard_02_gradient_512x512atlas/512x512/npc_guard_02_gradient_512x512atlas_512x512_atlas.png",
+          "source_sha256": "5c9930aba1b78f18551c2df4d9c250d0a7d72eafa6ca72d0d856aec62124ed04",
+          "uses_alpha": true,
+          "published_id": "121111101046810",
+          "published_sha256": "5c9930aba1b78f18551c2df4d9c250d0a7d72eafa6ca72d0d856aec62124ed04",
+          "moderation_state": "INDEXED_LEGACY",
+          "published_at": 1795024686.8596692,
+          "created_at": 1795024686.8596692,
+          "retired_at": null,
+          "atlas_key": "npc_guard_02_gradient_512x512atlas",
+          "replacement_sha256": null,
+          "favorite": true,
+          "retired": false,
+          "current": true,
+          "replacementPending": false,
+          "resolution": "512x512",
+          "baseKey": "npc_guard_02_gradient_512x512atlas",
+          "version": ""
+        },
         {
           "id": 29,
           "family_id": 24,
@@ -19769,20 +19508,269 @@
           "version": "01"
         }
       ],
-      "textureUsesAlpha": true,
+      "textureUsesAlpha": false,
       "meshAtlasesCurrent": true,
-      "atlasLegacyWarning": false,
+      "atlasLegacyWarning": true,
       "status": "PUBLISHED",
       "category_label": "Tree",
       "publishedVisualMeshes": [
         {
-          "meshId": "98989995672883",
+          "meshId": "76374875430563",
           "name": "christmas_tree_01"
         }
       ],
       "aliases": [
         "christmas_tree"
       ]
+    },
+    {
+      "slug": "christmas_tree_02",
+      "name_en": "Christmas Tree 02",
+      "category": "tree",
+      "model_path": "assets/source/location-assets/tree/christmas_tree_02/model/christmas_tree_02.fbx",
+      "model_sha256": "1c5a52742106a6fdc16a52d5e8283306999f33e29f9b599e806ce2a3313e9268",
+      "model_asset_id": "107315036731412",
+      "model_published_sha256": "1c5a52742106a6fdc16a52d5e8283306999f33e29f9b599e806ce2a3313e9268",
+      "model_moderation_state": "Approved",
+      "destructible": false,
+      "revision": 2,
+      "created_at": 1796659041.3306677,
+      "updated_at": 1796659689.9107606,
+      "published_at": 1796659689.9107606,
+      "surface_material": "default",
+      "alpha_enabled": 0,
+      "appearance_mode": "material",
+      "visual_material": "Plastic",
+      "visual_color": "#FFFFFF",
+      "lod1": {
+        "kind": "lod1",
+        "revision": 0,
+        "status": "NOT_REGISTERED",
+        "sourcePath": "",
+        "sourceSha256": "",
+        "publishedSha256": "",
+        "modelAssetId": "",
+        "moderationState": "",
+        "reuse": null
+      },
+      "fbxAnalysis": {
+        "schemaVersion": 1,
+        "meshes": [
+          {
+            "name": "christmas_tree_02",
+            "armature": "",
+            "vertices": 696,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          }
+        ],
+        "hasCollider": false,
+        "armatures": [],
+        "unassignedArmatures": []
+      },
+      "rigManifest": {
+        "boneHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "bones": [],
+        "carrierName": null,
+        "inventoryHash": "9a25b6b0ba260d1b137b386bf2d1b79e0592e13a4cda93da015b01408ae23649",
+        "parts": [
+          {
+            "name": "christmas_tree_02",
+            "role": "visual",
+            "vertices": 696
+          }
+        ],
+        "rigKind": "static",
+        "schemaVersion": 2,
+        "sourceSha256": "",
+        "structuralHash": "2b90b87023244871b32ba1d9da094335bf333683802e6eff9dd8cc326ac0f623"
+      },
+      "needsFbxInspection": false,
+      "legacyStaticPublication": false,
+      "meshOptions": {
+        "christmas_tree_02": {
+          "appearanceMode": "material_atlas",
+          "atlasVariantId": 85,
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#FFFFFF",
+          "visualMaterial": "Plastic",
+          "texture_asset_id": "115926462956875"
+        }
+      },
+      "collisionBlueprintNeedsCapture": false,
+      "collisionBlueprintRetainedRevision": 0,
+      "collisionBlueprintRevision": 0,
+      "collisionBlueprintPartCount": 0,
+      "collisionBlueprint": null,
+      "collisionBlueprintSha256": "",
+      "surfaceMaterial": "default",
+      "appearanceMode": "material",
+      "visualMaterial": "Plastic",
+      "visualColor": "#FFFFFF",
+      "alphaEnabled": false,
+      "materialDefinition": {
+        "id": "default",
+        "label": "Default · unchanged",
+        "robloxMaterial": "",
+        "soundFamily": "generic"
+      },
+      "texture_path": "",
+      "texture_filename": "",
+      "texture_sha256": "",
+      "texture_asset_id": null,
+      "texture_published_sha256": "",
+      "texture_moderation_state": "",
+      "texture_reference_slug": "",
+      "atlasVariants": [],
+      "textureUsesAlpha": null,
+      "meshAtlasesCurrent": true,
+      "atlasVariantId": 0,
+      "bindingRevision": 2,
+      "atlasLegacyWarning": false,
+      "status": "PUBLISHED",
+      "category_label": "Tree",
+      "publishedVisualMeshes": [
+        {
+          "meshId": "121295374375260",
+          "name": "christmas_tree_02"
+        }
+      ],
+      "aliases": []
+    },
+    {
+      "slug": "christmas_tree_03",
+      "name_en": "Christmas Tree 03",
+      "category": "tree",
+      "model_path": "assets/source/location-assets/tree/christmas_tree_03/model/christmas_tree_03.fbx",
+      "model_sha256": "1910f8da877f2a06786d20dca01de9572203260776639d2e820afdd9ad6c6828",
+      "model_asset_id": "72595773338149",
+      "model_published_sha256": "1910f8da877f2a06786d20dca01de9572203260776639d2e820afdd9ad6c6828",
+      "model_moderation_state": "Approved",
+      "destructible": false,
+      "revision": 1,
+      "created_at": 1796661640.0866141,
+      "updated_at": 1796661653.18529,
+      "published_at": 1796661653.18529,
+      "surface_material": "wood",
+      "alpha_enabled": 0,
+      "appearance_mode": "material",
+      "visual_material": "Plastic",
+      "visual_color": "#FFFFFF",
+      "lod1": {
+        "kind": "lod1",
+        "revision": 0,
+        "status": "NOT_REGISTERED",
+        "sourcePath": "",
+        "sourceSha256": "",
+        "publishedSha256": "",
+        "modelAssetId": "",
+        "moderationState": "",
+        "reuse": null
+      },
+      "fbxAnalysis": {
+        "schemaVersion": 1,
+        "meshes": [
+          {
+            "name": "christmas_tree_03",
+            "armature": "",
+            "vertices": 1416,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          }
+        ],
+        "hasCollider": false,
+        "armatures": [],
+        "unassignedArmatures": []
+      },
+      "rigManifest": {
+        "boneHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "bones": [],
+        "carrierName": null,
+        "inventoryHash": "db52a3e15b60dba80462117d7560fcde349a261a72bd28e800a5199a66128e7a",
+        "parts": [
+          {
+            "name": "christmas_tree_03",
+            "role": "visual",
+            "vertices": 1416
+          }
+        ],
+        "rigKind": "static",
+        "schemaVersion": 2,
+        "sourceSha256": "",
+        "structuralHash": "2d10fe25d57f381d158b8275e5179343a573fbbee8c289510f357a267f697ec9"
+      },
+      "needsFbxInspection": false,
+      "legacyStaticPublication": false,
+      "meshOptions": {
+        "christmas_tree_03": {
+          "appearanceMode": "material_atlas",
+          "atlasVariantId": 81,
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#FFFFFF",
+          "visualMaterial": "Plastic",
+          "texture_asset_id": "121111101046810"
+        }
+      },
+      "collisionBlueprintNeedsCapture": false,
+      "collisionBlueprintRetainedRevision": 0,
+      "collisionBlueprintRevision": 0,
+      "collisionBlueprintPartCount": 0,
+      "collisionBlueprint": null,
+      "collisionBlueprintSha256": "",
+      "surfaceMaterial": "wood",
+      "appearanceMode": "material",
+      "visualMaterial": "Plastic",
+      "visualColor": "#FFFFFF",
+      "alphaEnabled": false,
+      "materialDefinition": {
+        "id": "wood",
+        "label": "Wood",
+        "robloxMaterial": "Wood",
+        "soundFamily": "wood"
+      },
+      "texture_path": "",
+      "texture_filename": "",
+      "texture_sha256": "",
+      "texture_asset_id": null,
+      "texture_published_sha256": "",
+      "texture_moderation_state": "",
+      "texture_reference_slug": "",
+      "atlasVariants": [],
+      "textureUsesAlpha": null,
+      "meshAtlasesCurrent": true,
+      "atlasVariantId": 0,
+      "bindingRevision": 1,
+      "atlasLegacyWarning": false,
+      "status": "PUBLISHED",
+      "category_label": "Tree",
+      "publishedVisualMeshes": [],
+      "aliases": []
     },
     {
       "slug": "dry_tree_02",
@@ -20438,8 +20426,8 @@
     }
   ],
   "summary": {
-    "registered": 47,
-    "published": 47,
+    "registered": 49,
+    "published": 49,
     "changed": 0
   }
 }

@@ -1,5 +1,7 @@
 # Eyesland Development Kanban — порядок работы
 
+**M773 · Location Sync bulk rig choices (offline).** Диалог M409: Yes to all / No to all для двух и более выбранных моделей; только заполнение существующих полей, индивидуальные ответы остаются редактируемыми. Продолжить Sync и отмена без изменений; серверные проверки, Runtime и настройки не затронуты.
+
 **M772 · Swimming jump & split immersion (native NOT_RUN).** Mechanics → Character → Swimming: независимые signed Idle/Move depth без min/max, плавный переход, множитель высоты прыжка от наземного (default 1). OptionsStore переносит прежнюю глубину в оба поля; manifest/registry не патчатся напрямую. Плавучесть отключается на фазе прыжка, возвращается при входе в воду. Мелководье независимо от настройки позы. KBN-0043 VALIDATING.
 
 **M771 · Surface Swimming (offline; native Studio/DEV NOT_RUN).** Собственная вода Water Tuner: event-driven spatial index, существующий MovementController.PreSimulation, временная вертикальная VectorForce, без Terrain Swimming. Animations Base: swim_idle/move/death; одинарные подчёркивания в filename, двойные только в прежних внутренних Clip ID. Mechanics → Character → Swimming; миграция OptionsStore сохраняет пользовательские значения. Приёмка KBN-0043. См. `docs/workflows/M771_SURFACE_SWIMMING_RU.md`.

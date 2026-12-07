@@ -824,6 +824,19 @@ window.game1LocationAssetWorkflow = (() => {
       explain.style.cssText='font-size:13px;line-height:1.5';
       dialog.append(heading,explain);
       const inputs=[];
+      if(parts.length>1){
+        const bulk=document.createElement('div');
+        bulk.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:12px 0';
+        for(const [value,caption] of [['rig','Yes to all'],['static','No to all']]){
+          const button=document.createElement('button');
+          button.type='button';button.textContent=caption;
+          button.addEventListener('click',()=>{
+            for(const [,select] of inputs)select.value=value;
+          });
+          bulk.appendChild(button);
+        }
+        dialog.appendChild(bulk);
+      }
       for(const part of parts){
         const label=document.createElement('label');
         label.style.cssText='display:flex;gap:12px;justify-content:space-between;align-items:center;margin:10px 0;font-size:13px';

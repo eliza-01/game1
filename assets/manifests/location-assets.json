@@ -8432,9 +8432,9 @@
       "model_published_sha256": "9b578c06ccdfae2d1cf2a6ff439d36a0355ccfb744c9e6c57ac1590e6b5252c0",
       "model_moderation_state": "Approved",
       "destructible": false,
-      "revision": 4,
+      "revision": 6,
       "created_at": 1796579382.4105277,
-      "updated_at": 1796580258.0235195,
+      "updated_at": 1796675734.7701128,
       "published_at": 1796579404.5331016,
       "surface_material": "wood",
       "alpha_enabled": 0,
@@ -8599,7 +8599,7 @@
           "collisionFidelity": "Box",
           "doubleSided": false,
           "glass": false,
-          "noCollide": true,
+          "noCollide": false,
           "visualColor": "#9A9090",
           "visualMaterial": "Basalt"
         },
@@ -8608,7 +8608,7 @@
           "collisionFidelity": "Box",
           "doubleSided": false,
           "glass": false,
-          "noCollide": true,
+          "noCollide": false,
           "visualColor": "#9A9090",
           "visualMaterial": "Basalt"
         },
@@ -8632,11 +8632,119 @@
         }
       },
       "collisionBlueprintNeedsCapture": false,
-      "collisionBlueprintRetainedRevision": 0,
-      "collisionBlueprintRevision": 0,
-      "collisionBlueprintPartCount": 0,
-      "collisionBlueprint": null,
-      "collisionBlueprintSha256": "",
+      "collisionBlueprintRetainedRevision": 1,
+      "collisionBlueprintRevision": 1,
+      "collisionBlueprintPartCount": 3,
+      "collisionBlueprint": {
+        "anchor": {
+          "localCFrame": [
+            -1.111328125,
+            5.111614227294922,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "meshId": "119376161694704",
+          "size": [
+            1.190162181854248,
+            1.3050107955932617,
+            2.500936508178711
+          ]
+        },
+        "parts": [
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0001",
+            "localCFrame": [
+              -6.639892578125,
+              6.641426086425781,
+              0.016998291015625,
+              0.999998927116394,
+              0.0,
+              0.0015587806701660156,
+              0.0,
+              1.0,
+              0.0,
+              -0.0015587806701660156,
+              0.0,
+              0.999998927116394
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              0.7382136583328247,
+              13.321090698242188,
+              2.150665283203125
+            ]
+          },
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0002",
+            "localCFrame": [
+              0.03179931640625,
+              12.912395477294922,
+              0.006622314453125,
+              -1.8771322274346858e-09,
+              0.9999988079071045,
+              0.0015588104724884033,
+              -1.0,
+              -1.9082551094840028e-09,
+              1.9964444319953145e-08,
+              1.996739307230655e-08,
+              -0.0015588104724884033,
+              0.9999987483024597
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              0.5881162285804749,
+              13.321090698242188,
+              2.150665283203125
+            ]
+          },
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0003",
+            "localCFrame": [
+              6.66015625,
+              6.641426086425781,
+              -0.00372314453125,
+              0.999998927116394,
+              0.0,
+              0.0015587806701660156,
+              0.0,
+              1.0,
+              0.0,
+              -0.0015587806701660156,
+              0.0,
+              0.999998927116394
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              0.7382136583328247,
+              13.321090698242188,
+              2.150665283203125
+            ]
+          }
+        ],
+        "pivot": "Model:GetPivot()",
+        "schemaVersion": 2
+      },
+      "collisionBlueprintSha256": "b08f2fc6d2660e5811bccbbd0f28b89b11dc0c3a88eae55c8078389ae91c658e",
       "surfaceMaterial": "wood",
       "appearanceMode": "material",
       "visualMaterial": "Plastic",
@@ -8659,7 +8767,7 @@
       "textureUsesAlpha": null,
       "meshAtlasesCurrent": true,
       "atlasVariantId": 0,
-      "bindingRevision": 4,
+      "bindingRevision": 6,
       "atlasLegacyWarning": false,
       "status": "PUBLISHED",
       "category_label": "Defence",
@@ -19769,7 +19877,12 @@
       "atlasLegacyWarning": false,
       "status": "PUBLISHED",
       "category_label": "Tree",
-      "publishedVisualMeshes": [],
+      "publishedVisualMeshes": [
+        {
+          "meshId": "76374875430563",
+          "name": "christmas_tree_03"
+        }
+      ],
       "aliases": []
     },
     {

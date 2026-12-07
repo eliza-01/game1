@@ -4,11 +4,12 @@
 local PhysicsService = game:GetService("PhysicsService")
 local ActorCollisionPolicy = {}
 local CHARACTER_GROUP = "Game1ActorBodies"
-local NON_PLAYER_GROUP = "Game1NonPlayerBodies"
+local NON_PLAYER_GROUP = "Game1NonPlayerBodies" -- NPC
+local MONSTER_GROUP = "Game1MonsterBodies"
 local initialized = false
 function ActorCollisionPolicy.Assign(root: BasePart, kind: "Character" | "Monster" | "NPC")
     if not initialized then
-        for _, group in ipairs({CHARACTER_GROUP, NON_PLAYER_GROUP}) do
+        for _, group in ipairs({CHARACTER_GROUP, NON_PLAYER_GROUP, MONSTER_GROUP}) do
             if not PhysicsService:IsCollisionGroupRegistered(group) then
                 PhysicsService:RegisterCollisionGroup(group)
             end
@@ -17,11 +18,18 @@ function ActorCollisionPolicy.Assign(root: BasePart, kind: "Character" | "Monste
         PhysicsService:CollisionGroupSetCollidable(CHARACTER_GROUP, CHARACTER_GROUP, true)
         PhysicsService:CollisionGroupSetCollidable(CHARACTER_GROUP, NON_PLAYER_GROUP, true)
         PhysicsService:CollisionGroupSetCollidable(NON_PLAYER_GROUP, NON_PLAYER_GROUP, false)
+        -- Player locomotion limits travel against monster navigation bodies on the client.
+        -- No reciprocal physical impulse can reach the server-owned monster.
+        PhysicsService:CollisionGroupSetCollidable(CHARACTER_GROUP, MONSTER_GROUP, false)
+        PhysicsService:CollisionGroupSetCollidable(NON_PLAYER_GROUP, MONSTER_GROUP, false)
+        PhysicsService:CollisionGroupSetCollidable(MONSTER_GROUP, MONSTER_GROUP, false)
         initialized = true
     end
-    -- AI-controlled actors are mutually non-solid; players retain normal contact.
+    -- AI-controlled actors are mutually non-solid. Player/NPC contact is unchanged.
     root.CollisionGroup = CHARACTER_GROUP
-    if kind == "Monster" or kind == "NPC" then
+    if kind == "Monster" then
+        root.CollisionGroup = MONSTER_GROUP
+    elseif kind == "NPC" then
         root.CollisionGroup = NON_PLAYER_GROUP
     end
     root.CanCollide = true

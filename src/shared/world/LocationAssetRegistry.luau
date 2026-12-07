@@ -153,9 +153,9 @@ return table.freeze({
 			textureAssetId = "",
 			textureUsesAlpha = nil,
 			atlasVariantId = 0,
-			bindingRevision = 4,
+			bindingRevision = 6,
 			destructible = false,
-			meshOptions = table.freeze({["door_arc"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#706969",["visualMaterial"]="Rock"}),["door_handle_l"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#9A9090",["visualMaterial"]="Basalt"}),["door_handle_r"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#9A9090",["visualMaterial"]="Basalt"}),["door_l"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#615B5B",["visualMaterial"]="Granite"}),["door_r"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#615B5B",["visualMaterial"]="Granite"})}),
+			meshOptions = table.freeze({["door_arc"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#706969",["visualMaterial"]="Rock"}),["door_handle_l"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=false,["visualColor"]="#9A9090",["visualMaterial"]="Basalt"}),["door_handle_r"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=false,["visualColor"]="#9A9090",["visualMaterial"]="Basalt"}),["door_l"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#615B5B",["visualMaterial"]="Granite"}),["door_r"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#615B5B",["visualMaterial"]="Granite"})}),
 		}),
 		["outpost_gates_01"] = table.freeze({
 			slug = "outpost_gates_01",

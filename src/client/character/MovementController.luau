@@ -22,6 +22,7 @@ local SwimSettings = GameOptions.PlayerSwimmingSettings()
 local SwimPolicy = require(CharacterShared:WaitForChild("SurfaceSwimmingPolicy"))
 
 local Swim = require(script.Parent:WaitForChild("SurfaceSwimmingController"))
+local MonsterContact = require(script.Parent:WaitForChild("MonsterMovementContact"))
 local MovementController = {}
 
 local localPlayer = Players.LocalPlayer
@@ -642,6 +643,17 @@ local function updateMovement(deltaTime: number)
 	updateJumpDescent()
 end
 
+-- Apply after the existing ground/air/swim input owner, including early-return paths.
+-- Only local horizontal travel is clipped; facing and vertical physics are untouched.
+local function simulateMovement(deltaTime: number)
+    updateMovement(deltaTime)
+    if character and character.Parent and navigationRoot and navigationRoot.Parent
+        and not navigationRoot.Anchored and controllerManager
+        and tostring(character:GetAttribute("LifeState") or "Alive") == "Alive" then
+        MonsterContact.Limit(navigationRoot, controllerManager, deltaTime)
+    end
+end
+
 function MovementController.SetTouchMovement(axis: Vector2, active: boolean)
 	-- A finger owns the movement input until release, even at the stick's neutral point.
 	touchMovementActive = active == true
@@ -840,7 +852,7 @@ function MovementController.Start()
 		task.spawn(bindCharacter, localPlayer.Character)
 	end
 
-	RunService.PreSimulation:Connect(PerformanceProbe.Wrap("Character.Movement", updateMovement))
+	RunService.PreSimulation:Connect(PerformanceProbe.Wrap("Character.Movement", simulateMovement))
 end
 
 return MovementController

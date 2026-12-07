@@ -1,4 +1,4 @@
-"""M572: execute the shared collision matrix policy without Roblox physics."""
+"""M572 / M781: execute the shared collision matrix policy without Roblox physics."""
 import shutil
 import subprocess
 import tempfile
@@ -13,12 +13,12 @@ class NonPlayerCollision(unittest.TestCase):
         lua = shutil.which('texlua') or shutil.which('lua')
         if not lua:
             self.skipTest('Standalone Lua unavailable')
-        source = (ROOT / 'src/server/actor/ActorCollisionPolicy.luau').read_text()
+        source = (ROOT / 'src/server/actor/ActorCollisionPolicy.luau').read_text(encoding='utf-8')
         source = source.replace('root: BasePart, kind: "Character" | "Monster" | "NPC"', 'root, kind')
         source = source.replace('actor: Model', 'actor')
         with tempfile.TemporaryDirectory() as directory:
             policy = Path(directory) / 'policy.lua'
-            policy.write_text(source)
+            policy.write_text(source, encoding='utf-8')
             test = Path(directory) / 'test.lua'
             test.write_text('''
 local registered = {Default=true}
@@ -43,10 +43,11 @@ end
 local monster, npc, player = root("Monster"), root("NPC"), root("Character")
 local function collides(a,b) return physics:CollisionGroupsAreCollidable(a.CollisionGroup,b.CollisionGroup) end
 assert(not collides(monster,npc) and not collides(monster,monster) and not collides(npc,npc))
-assert(collides(player,npc) and collides(player,monster) and collides(player,player))
+assert(collides(player,npc) and not collides(player,monster) and collides(player,player))
+assert(monster.CollisionGroup ~= npc.CollisionGroup)
 for _,r in ipairs({monster,npc,player}) do assert(physics:CollisionGroupsAreCollidable(r.CollisionGroup,"Default")) end
-assert(count==5, "initialize matrix only once")
-local respawn=root("Monster"); assert(respawn.CollisionGroup==monster.CollisionGroup and count==5)
+assert(count==9, "initialize matrix only once")
+local respawn=root("Monster"); assert(respawn.CollisionGroup==monster.CollisionGroup and count==9)
 local hitbox={CanCollide=false,CanQuery=true,CanTouch=true}
 for _,r in ipairs({monster,hitbox}) do r.IsA=function(_,kind) return kind=="BasePart" end end
 P.MakePhantom({GetDescendants=function() return {monster,hitbox} end})
@@ -59,9 +60,9 @@ assert(npc.CanCollide and respawn.CanCollide and player.CanCollide)
 
     def test_navigation_uses_physical_group_without_changing_combat_hitboxes(self):
         for file in ('MonsterRecoveryGeometry', 'MonsterRangedRetreat'):
-            source = (ROOT / f'src/server/monster/{file}.luau').read_text()
+            source = (ROOT / f'src/server/monster/{file}.luau').read_text(encoding='utf-8')
             self.assertRegex(source, r'CollisionGroup\s*=\s*agent\.root\.CollisionGroup')
         for files in (('src/server/actor/MnpcNavigationShell.luau', 'src/server/actor/MnpcVisualRig.luau'),):
-            source = '\n'.join((ROOT / file).read_text() for file in files)
+            source = '\n'.join((ROOT / file).read_text(encoding='utf-8') for file in files)
             self.assertIn('CanCollide = false', source)
             self.assertIn('CanQuery = true', source)

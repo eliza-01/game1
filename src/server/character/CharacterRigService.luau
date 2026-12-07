@@ -121,6 +121,8 @@ local function createPhysicsController(character: Model, navigationRoot: BasePar
     sensorPart.CastShadow = false
     sensorPart.Anchored = false
     sensorPart.CanCollide = false
+    -- Use the same actor filter as the navigation body for floor sensing.
+    sensorPart.CollisionGroup = navigationRoot.CollisionGroup
     sensorPart.CanTouch = false
     sensorPart.CanQuery = false
     sensorPart.Massless = true

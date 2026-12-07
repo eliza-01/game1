@@ -92,9 +92,10 @@ class ClientLifecycleContracts(unittest.TestCase):
         self.assertIn('model:GetAttribute("LifeState") == "Alive"', self.registry)
 
     def test_reticle_updates_without_sticky_target_and_never_checks_without_monsters(self):
-        self.assertIn('aimed = if playerRoot and next(registry.readyMonsters) ~= nil then reticleTarget(radius) else nil', self.controller)
+        self.assertIn('if playerRoot and next(registry.readyMonsters) ~= nil then', self.controller)
+        self.assertIn('aimed, contact, hitDistance = reticleTarget(radius, bow)', self.controller)
         self.assertIn('CameraController.GetAimRay()', self.controller)
-        self.assertIn('Workspace:Raycast(origin, direction * (radius + AIM_CAMERA_MARGIN_STUDS), reticleParams)', self.controller)
+        self.assertIn('Workspace:Raycast(origin, direction * distance, reticleParams)', self.controller)
         self.assertEqual(self.controller.count('RaycastParams.new()'), 1)
         self.assertNotIn('AIM_MAX_DISTANCE = 420', self.controller)
         self.assertIn('AIM_CAMERA_MARGIN_STUDS = 64', self.controller)

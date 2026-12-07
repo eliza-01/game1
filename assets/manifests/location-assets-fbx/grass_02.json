@@ -1,0 +1,651 @@
+{
+  "schemaVersion": 1,
+  "slug": "grass_02",
+  "sourceSha256": "d4441dff129e8cd9b12fe0ffea7f2f654665cc8b20b7dfb9ed2dd5a38000d560",
+  "analysis": {
+    "schemaVersion": 1,
+    "meshes": [
+      {
+        "name": "grass_02",
+        "armature": "grass_02_armature",
+        "vertices": 630,
+        "bones": [
+          {
+            "name": "grass_bend_01",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              -4.0926509,
+              0.0,
+              0.0,
+              -1.0,
+              -3.6280601,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_02",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              -1.5114568,
+              0.0,
+              0.0,
+              -1.0,
+              -4.0020218,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_03",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.339346,
+              0.0,
+              0.0,
+              -1.0,
+              -3.1008887,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_04",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              2.399514,
+              0.0,
+              0.0,
+              -1.0,
+              -3.4358535,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_05",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              -5.4278736,
+              0.0,
+              0.0,
+              -1.0,
+              0.3210022,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_06",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              -2.2540901,
+              0.0,
+              0.0,
+              -1.0,
+              0.3641531,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_07",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              1.1713632,
+              0.0,
+              0.0,
+              -1.0,
+              0.4557199,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_08",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              4.8625765,
+              0.0,
+              0.0,
+              -1.0,
+              0.535333,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_09",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              -4.582592,
+              0.0,
+              0.0,
+              -1.0,
+              3.4827068,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_10",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              -1.6862993,
+              0.0,
+              0.0,
+              -1.0,
+              4.420495,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_11",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.2024094,
+              0.0,
+              0.0,
+              -1.0,
+              4.5164504,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_12",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              2.7725813,
+              0.0,
+              0.0,
+              -1.0,
+              3.6632006,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "root",
+            "parent": "",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              -1.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        ],
+        "influencedBones": [
+          "grass_bend_01",
+          "grass_bend_02",
+          "grass_bend_03",
+          "grass_bend_04",
+          "grass_bend_05",
+          "grass_bend_06",
+          "grass_bend_07",
+          "grass_bend_08",
+          "grass_bend_09",
+          "grass_bend_10",
+          "grass_bend_11",
+          "grass_bend_12",
+          "root"
+        ],
+        "role": "visual",
+        "physics": {
+          "role": "visual",
+          "canCollide": null,
+          "canQuery": null,
+          "canTouch": false,
+          "doubleSided": false,
+          "collisionFidelity": null,
+          "physicsOnly": false
+        }
+      },
+      {
+        "name": "rig_carrier",
+        "armature": "grass_02_armature",
+        "vertices": 39,
+        "bones": [
+          {
+            "name": "grass_bend_01",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              -4.0926509,
+              0.0,
+              0.0,
+              -1.0,
+              -3.6280601,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_02",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              -1.5114568,
+              0.0,
+              0.0,
+              -1.0,
+              -4.0020218,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_03",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.339346,
+              0.0,
+              0.0,
+              -1.0,
+              -3.1008887,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_04",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              2.399514,
+              0.0,
+              0.0,
+              -1.0,
+              -3.4358535,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_05",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              -5.4278736,
+              0.0,
+              0.0,
+              -1.0,
+              0.3210022,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_06",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              -2.2540901,
+              0.0,
+              0.0,
+              -1.0,
+              0.3641531,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_07",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              1.1713632,
+              0.0,
+              0.0,
+              -1.0,
+              0.4557199,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_08",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              4.8625765,
+              0.0,
+              0.0,
+              -1.0,
+              0.535333,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_09",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              -4.582592,
+              0.0,
+              0.0,
+              -1.0,
+              3.4827068,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_10",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              -1.6862993,
+              0.0,
+              0.0,
+              -1.0,
+              4.420495,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_11",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.2024094,
+              0.0,
+              0.0,
+              -1.0,
+              4.5164504,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "grass_bend_12",
+            "parent": "root",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              2.7725813,
+              0.0,
+              0.0,
+              -1.0,
+              3.6632006,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "root",
+            "parent": "",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              -1.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        ],
+        "influencedBones": [
+          "grass_bend_01",
+          "grass_bend_02",
+          "grass_bend_03",
+          "grass_bend_04",
+          "grass_bend_05",
+          "grass_bend_06",
+          "grass_bend_07",
+          "grass_bend_08",
+          "grass_bend_09",
+          "grass_bend_10",
+          "grass_bend_11",
+          "grass_bend_12",
+          "root"
+        ],
+        "role": "carrier",
+        "physics": {
+          "role": "carrier",
+          "canCollide": false,
+          "canQuery": false,
+          "canTouch": false,
+          "doubleSided": false,
+          "collisionFidelity": "Box",
+          "physicsOnly": true
+        }
+      }
+    ],
+    "hasCollider": false,
+    "armatures": [
+      "grass_02_armature"
+    ],
+    "unassignedArmatures": []
+  }
+}

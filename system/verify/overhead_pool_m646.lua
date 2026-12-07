@@ -151,7 +151,17 @@ if arg[2] then
  end
  local monster,hitPart=spawn(monsters,'Monster','test',15)
  local distant=spawn(monsters,'Monster','distant',1000)
- local hit=nil;function workspace:Raycast()return hit and {Instance=hit} or nil end
+ local hit=nil;local contact=vec(15,0,0);local hitDistance=15;local rayCount,rayLength=0,0
+ function workspace:Raycast(_,direction)
+  rayCount=rayCount+1;rayLength=direction.X
+  return hit and hitDistance<=rayLength and {Instance=hit,Position=contact,Distance=hitDistance} or nil
+ end
+ local reticle=instance('ScreenGui','Game1AimReticle');playerGui:Add(reticle)
+ local dot=instance('Frame','Dot');dot.BackgroundTransparency=0;reticle:Add(dot)
+ function dot:FindFirstChildOfClass(c)return self:FindFirstChildWhichIsA(c,false) end
+ local cross=instance('Frame','BowRangeCross');cross.Visible=false;dot:Add(cross)
+ local stroke=instance('UIStroke','UIStroke');stroke.Enabled=true;dot:Add(stroke)
+ typeof=function(v) if type(v)=='table' and v.X~=nil then return 'Vector3' end return type(v) end
  local views={};local created=0;local offsetRefresh=0
  local function create()
   created=created+1;local v={}
@@ -170,10 +180,10 @@ if arg[2] then
  local profile={nameRadiusStuds=70,healthRadiusStuds=70};local style={monster={enabled=true,maxDistanceStuds=100},self={enabled=true}}
  local changed=signal();local settings={Current=function()return style end,RuntimeDevice=function()return 'desktop' end,
   ShowAllMonsters=function()return false end,IsPreviewing=function()return false end,Changed=function(fn)return changed:Connect(fn)end}
- local run={Heartbeat=signal()};local shared={WaitForChild=function(self,k)if k=='GameOptions' or k=='CharacterSpatialRoot' or k=='SpatialEnvelopeGrid' then return k end;return self end}
+ local run={Heartbeat=signal()};local shared={WaitForChild=function(self,k)if k=='GameOptions' or k=='CharacterSpatialRoot' or k=='SpatialEnvelopeGrid' or k=='BowRangeGeometry' or k=='BowProjectileConfig' or k=='AttackConfig' then return k end;return self end}
  game={GetService=function(_,k)return ({Players={LocalPlayer=player},RunService=run,Workspace=workspace,ReplicatedStorage=shared})[k]end}
  RaycastParams={new=function()return {}end};Enum={RaycastFilterType={Exclude='Exclude'}};math.clamp=function(x,a,b)return math.max(a,math.min(x,b)) end
- local modules={SpatialEnvelopeGrid=dofile(arg[1].."/src/shared/world/SpatialEnvelopeGrid.luau"),GameOptions={NpcOverheadSettings=function()return profile end},CharacterSpatialRoot={Get=function()return rootPart end},
+ local modules={BowRangeGeometry=dofile(assert(arg[3])),BowProjectileConfig={MaxDistance=420},AttackConfig={MaxAimDistance=420},SpatialEnvelopeGrid=dofile(arg[1].."/src/shared/world/SpatialEnvelopeGrid.luau"),GameOptions={NpcOverheadSettings=function()return profile end},CharacterSpatialRoot={Get=function()return rootPart end},
   HealthBarView={Create=create},HealthUiSettings=settings,CameraController={GetAimRay=function()return vec(0,0,0),vec(1,0,0)end,AutoAimTarget=function()return nil end},
   MnpcOverheadRegistry=R,OverheadVisibilityPolicy=Policy,OverheadViewPool=Pool,
   PerformanceProbe={Wrap=function(_,callback)return callback end}}
@@ -186,12 +196,41 @@ if arg[2] then
  local function tick(dt)time=time+dt;run.Heartbeat:Fire(dt)end
  controller.Start();controller.Start();assert(created==1 and views[character] and not views[monster] and not views[distant])
  hit=hitPart;tick(.1);assert(views[monster] and views[monster].hp and created==2)
+ monster:SetAttribute('Damageable',true);character:SetAttribute('AttackRadius',10)
+ character:SetAttribute('EquippedWeaponType','sword');tick(.1);assert(not cross.Visible and rayLength==164)
+ character:SetAttribute('EquippedWeaponType','Bow');local beforeRay=rayCount;tick(.1)
+ assert(cross.Visible and dot.BackgroundTransparency==1 and not stroke.Enabled and rayLength==420 and rayCount==beforeRay+1)
+ contact=vec(10.15,0,0);tick(.1);assert(not cross.Visible and dot.BackgroundTransparency==0 and stroke.Enabled)
+ contact=vec(10.16,0,0);tick(.1);assert(cross.Visible)
+ contact=vec(0,10.16,0);tick(.1);assert(cross.Visible)
+ contact=vec(6,6,6);tick(.1);assert(not cross.Visible) -- horizontal + independent vertical rule, not 3D sphere
+ contact=vec(180,0,0);hitDistance=180;tick(.1);assert(cross.Visible and not views[monster])
+ contact=vec(15,0,0);hitDistance=15;character:SetAttribute('AttackRadius',20);tick(.1);assert(not cross.Visible)
+ character:SetAttribute('AttackRadius',10);tick(.1);assert(cross.Visible)
+ monster:SetAttribute('Damageable',false);tick(.1);assert(not cross.Visible)
+ monster:SetAttribute('Damageable',true);hit=nil;tick(.1);assert(not cross.Visible)
+ hit=instance('Part','wall');tick(.1);assert(not cross.Visible)
+ hit=hitPart;tick(.1);assert(cross.Visible)
+ character:SetAttribute('Swimming',true);tick(.1);assert(not cross.Visible)
+ character:SetAttribute('Swimming',false);tick(.1);assert(cross.Visible)
+ monster:SetAttribute('LifeState','Dead');tick(.1);assert(not cross.Visible)
+ monster:SetAttribute('LifeState','Alive');tick(.1);assert(cross.Visible)
+ monster:SetAttribute('Game1MnpcLocalLod','LOD1');tick(.1);assert(not cross.Visible)
+ monster:SetAttribute('Game1MnpcLocalLod','FULL');tick(.1);assert(cross.Visible)
+ character:SetAttribute('LifeState','Dead');tick(.1);assert(not cross.Visible)
+ character:SetAttribute('LifeState','Alive');tick(.1);assert(cross.Visible)
+ player.CharacterRemoving:Fire(character);assert(not cross.Visible)
+ tick(.1);assert(cross.Visible)
+ character:SetAttribute('EquippedWeaponType','sword');tick(.1);assert(not cross.Visible)
+ print('M786 bow-only range, distance, occlusion, reset and one-ray budget OK')
  local original=views[monster];monster:SetAttribute('Game1MnpcLocalLod','LOD1');assert(not views[monster]);tick(.1)
  monster:SetAttribute('Game1MnpcLocalLod','FULL');tick(.1);assert(views[monster]==original)
  local actors={};for i=1,6 do actors[i]=spawn(npcs,'Npc','npc'..i,20+i) end
  local before=created;tick(.1);assert(created-before==4);tick(.1);assert(created-before==6)
  for _,actor in ipairs(actors)do assert(views[actor].name and not views[actor].hp and views[actor].maxDistance==150) end
  actors[1]:SetAttribute('HP',80);tick(.1);assert(views[actors[1]].hp)
+ character:SetAttribute('EquippedWeaponType','bow');hit=actors[1]:FindFirstChild('RootCollider');tick(.1);assert(not cross.Visible)
+ character:SetAttribute('EquippedWeaponType','sword');hit=hitPart;tick(.1)
  -- A managed FULL rig with several late meshes updates the bound view once.
  monster:SetAttribute('Game1MnpcKind','Monster');local imported=instance('Model','ImportedRig');monster:Add(imported)
  imported:Add(instance('MeshPart','first'));monster:SetAttribute('Game1MnpcRigReady',true);tick(.1)

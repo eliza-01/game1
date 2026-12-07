@@ -89,6 +89,28 @@
       "balanceId": "monster_036",
       "aggressive": false,
       "deathChase": false
+    },
+    "spawn-f4d5a7a2-a982-480a-9745-a159aa3851f8": {
+      "spawnId": "spawn-f4d5a7a2-a982-480a-9745-a159aa3851f8",
+      "monsterSlug": "",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 510.955322265625,
+        "y": -46.00001525878906,
+        "z": -666.6092529296875
+      },
+      "yawDegrees": 55.455008074919725,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 150.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-07T22:43:54.640559Z",
+      "updatedAtUtc": "2026-12-07T22:43:54.640559Z",
+      "spawnRadius": 15.0,
+      "maxAlive": 3,
+      "balanceId": "monster_003",
+      "aggressive": true,
+      "deathChase": false
     }
   }
 }

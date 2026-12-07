@@ -5,6 +5,10 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local GameOptions = require(Shared:WaitForChild("GameOptions"))
+local Combat = Shared:WaitForChild("combat")
+local BowRange = require(Combat:WaitForChild("BowRangeGeometry"))
+local BowConfig = require(Combat:WaitForChild("BowProjectileConfig"))
+local AttackConfig = require(Combat:WaitForChild("AttackConfig"))
 local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 local HealthBarView = require(script.Parent:WaitForChild("HealthBarView"))
 local HealthUiSettings = require(script.Parent:WaitForChild("HealthUiSettings"))
@@ -27,15 +31,27 @@ local pool, registry, own, style, currentGui
 local started = false
 local epoch = 0
 local previousCandidates = {}
-local function reticleTarget(radius)
+local function setRangeCross(visible)
+    local gui = currentGui and currentGui:FindFirstChild("Game1AimReticle")
+    local dot = gui and gui:FindFirstChild("Dot")
+    local cross = dot and dot:FindFirstChild("BowRangeCross")
+    if not cross or cross.Visible == visible then return end
+    cross.Visible = visible
+    dot.BackgroundTransparency = if visible then 1 else 0
+    local stroke = dot:FindFirstChildOfClass("UIStroke")
+    if stroke then stroke.Enabled = not visible end
+end
+local function reticleTarget(radius, bow)
     local origin, direction = CameraController.GetAimRay()
     if not origin or not direction then return nil end
-    local hit = Workspace:Raycast(origin, direction * (radius + AIM_CAMERA_MARGIN_STUDS), reticleParams)
+    local distance = radius + AIM_CAMERA_MARGIN_STUDS
+    if bow then distance = math.max(distance, math.min(AttackConfig.MaxAimDistance, BowConfig.MaxDistance)) end
+    local hit = Workspace:Raycast(origin, direction * distance, reticleParams)
     if not hit then return nil end
     local model = hit.Instance:FindFirstAncestorOfClass("Model")
     while model do
         local record = registry.ready[model]
-        if record and record.kind == "Monster" then return model end
+        if record and record.kind == "Monster" then return model, hit.Position, hit.Distance end
         local parent = model.Parent
         model = if parent and parent:IsA("Model") then parent
             elseif parent then parent:FindFirstAncestorOfClass("Model") else nil
@@ -45,6 +61,7 @@ end
 local function syncGui()
     local gui = player:FindFirstChildOfClass("PlayerGui")
     if currentGui ~= gui then
+        setRangeCross(false)
         pool:Clear()
         own:Clear()
         currentGui = gui
@@ -77,8 +94,27 @@ local function refresh()
     local radius = math.clamp(tonumber(style.monster and style.monster.maxDistanceStuds) or 100, 20, 800)
     local profile = GameOptions.NpcOverheadSettings(HealthUiSettings.RuntimeDevice())
     reticleParams.FilterDescendantsInstances = if character then {character} else {}
+    local bow = character ~= nil and character:GetAttribute("LifeState") == "Alive"
+        and character:GetAttribute("Swimming") ~= true
+        and string.lower(tostring(character:GetAttribute("EquippedWeaponType") or "")) == "bow"
+    local aimed, contact, hitDistance
+    if playerRoot and next(registry.readyMonsters) ~= nil then
+        aimed, contact, hitDistance = reticleTarget(radius, bow)
+    end
+    local outOfRange = false
+    if bow and aimed and contact and hitDistance <= math.min(AttackConfig.MaxAimDistance, BowConfig.MaxDistance)
+        and aimed:GetAttribute("LifeState") == "Alive" and aimed:GetAttribute("Damageable") == true then
+        local attackRoot = character:FindFirstChild("RootCollider")
+        if attackRoot and attackRoot:IsA("BasePart") then
+            local reach = math.clamp(tonumber(character:GetAttribute("AttackRadius")) or BowConfig.MaxDistance, 1, BowConfig.MaxDistance)
+            -- Client query collider is presentation evidence; server bone hitboxes
+            -- remain authoritative for damage. Use the same character-centered range.
+            outOfRange = not BowRange.Within(attackRoot.Position, contact, reach)
+        end
+    end
+    setRangeCross(outOfRange)
     local context = {
-        aimed = if playerRoot and next(registry.readyMonsters) ~= nil then reticleTarget(radius) else nil,
+        aimed = if hitDistance and hitDistance <= radius + AIM_CAMERA_MARGIN_STUDS then aimed else nil,
         locked = CameraController.AutoAimTarget(), userId = player.UserId,
         playerZone = character and character:GetAttribute("GameplayTestZone"),
         showAll = HealthUiSettings.ShowAllMonsters(), hpEnabled = style.monster.enabled == true,
@@ -182,10 +218,12 @@ function Controller.Start()
     end))
     table.insert(connections, player.CharacterRemoving:Connect(function()
         if not started or epoch ~= token then return end
+        setRangeCross(false)
         pool:Clear(); own:Clear()
     end))
     table.insert(connections, player.CharacterAdded:Connect(function()
         if not started or epoch ~= token then return end
+        setRangeCross(false)
         pool:Clear(); own:Clear()
     end))
     table.insert(connections, player.ChildAdded:Connect(function(child)
@@ -209,6 +247,7 @@ end
 function Controller.Stop()
     if not started then return end
     started = false
+    setRangeCross(false)
     for _, connection in ipairs(connections) do connection:Disconnect() end
     table.clear(connections)
     registry:Stop()

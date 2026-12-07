@@ -63,6 +63,31 @@ local function ensureReticle()
     stroke.Transparency = 0.15
     stroke.Parent = dot
 
+    -- The range marker follows the existing cursor anchor on every device.
+    local cross = Instance.new("Frame")
+    cross.Name = "BowRangeCross"
+    cross.AnchorPoint = Vector2.new(0.5, 0.5)
+    cross.Position = UDim2.fromScale(0.5, 0.5)
+    cross.Size = UDim2.fromOffset(15, 15)
+    cross.BackgroundTransparency = 1
+    cross.Visible = false
+    cross.Parent = dot
+    for _, rotation in ipairs({45, -45}) do
+        local line = Instance.new("Frame")
+        line.AnchorPoint = Vector2.new(0.5, 0.5)
+        line.Position = UDim2.fromScale(0.5, 0.5)
+        line.Size = UDim2.fromOffset(15, 3)
+        line.BackgroundColor3 = Color3.fromRGB(255, 65, 65)
+        line.BorderSizePixel = 0
+        line.Rotation = rotation
+        line.ZIndex = 2
+        line.Parent = cross
+        local outline = Instance.new("UIStroke")
+        outline.Color = Color3.fromRGB(25, 10, 10)
+        outline.Thickness = 1
+        outline.Parent = line
+    end
+
     gui.Parent = playerGui
 end
 

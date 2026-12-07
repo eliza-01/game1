@@ -5,11 +5,14 @@ return table.freeze({
 	monsters = table.freeze({
 		["gremlin"] = table.freeze({
 			slug = "gremlin",
+			speciesSlug = "gremlin",
+			modelSlug = "gremlin_01",
+			modelVariant = 1,
 			nameEn = "Gremlin",
 			nameRu = "Гремлин",
 			status = "PUBLISHED",
 			modelAssetId = "87741870449847",
-			serverStoragePath = "ServerStorage.monsters.gremlin.model.gremlin",
+			serverStoragePath = "ServerStorage.monsters.gremlin.model.gremlin_01",
 			skeletonSignature = "0b019afea76580de533c3d0c986c3a87b50ce925b2267c31af65818be2b24185",
 			behavior = table.freeze({
 				aggressive = true,
@@ -33,12 +36,15 @@ return table.freeze({
 		}),
 		["mandragora"] = table.freeze({
 			slug = "mandragora",
+			speciesSlug = "mandragora",
+			modelSlug = "mandragora_01",
+			modelVariant = 1,
 			nameEn = "Mandragora",
 			nameRu = "Мандрагора",
 			status = "PUBLISHED",
 			modelAssetId = "109651600926851",
-			serverStoragePath = "ServerStorage.monsters.mandragora.model.mandragora",
-			skeletonSignature = "0dac3af924c1b17ebfc180526dc8f3e88942ee5b956f6ee4cdb3e379501d6676",
+			serverStoragePath = "ServerStorage.monsters.mandragora.model.mandragora_01",
+			skeletonSignature = "02f562a68ff7c89216ba5bd8408bc2618bebc79afcad99eadd89658a83556442",
 			behavior = table.freeze({
 				aggressive = false,
 				aggroRadiusStuds = 16,
@@ -65,11 +71,14 @@ return table.freeze({
 		}),
 		["wooden_guardian"] = table.freeze({
 			slug = "wooden_guardian",
+			speciesSlug = "wooden_guardian",
+			modelSlug = "wooden_guardian_01",
+			modelVariant = 1,
 			nameEn = "Wooden Guardian",
 			nameRu = "Деревянный страж",
 			status = "PUBLISHED",
 			modelAssetId = "134697766203090",
-			serverStoragePath = "ServerStorage.monsters.wooden_guardian.model.wooden_guardian",
+			serverStoragePath = "ServerStorage.monsters.wooden_guardian.model.wooden_guardian_01",
 			skeletonSignature = "162fb30e778949796c6c86ae783df017a91a6f28008ed73c52c95a1a43085ed4",
 			behavior = table.freeze({
 				aggressive = false,

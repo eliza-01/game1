@@ -60,9 +60,9 @@ class M67Tests(unittest.TestCase):
             conn.execute('UPDATE monster_animation_clips SET asset_id=?,published_sha256=sha256 WHERE id=?',('123456',clip))
         self.anim.set_weight(original['binding_id'],77)
         self.anim.set_disarm(original['binding_id'],True)
-        with self.assertRaisesRegex(ValueError,'rename to generic_npc_base_idle_special_01.rbxm'):
+        with self.assertRaisesRegex(ValueError,'rename to generic_npc_01_base_idle_special_01.rbxm'):
             self.anim.rename_npc_binding(original['binding_id'],'base','badname.rbxm')
-        result=self.anim.rename_npc_binding(original['binding_id'],'base','generic_npc_base_idle_special_01.rbxm')
+        result=self.anim.rename_npc_binding(original['binding_id'],'base','generic_npc_01_base_idle_special_01.rbxm')
         migrated=result['items'][0]
         self.assertEqual(migrated['clip_id'],clip)
         self.assertEqual(migrated['asset_id'],'123456')
@@ -72,7 +72,7 @@ class M67Tests(unittest.TestCase):
         self.assertEqual(migrated['weaponSet'],'base')
         self.assertEqual((self.root/migrated['source_path']).read_bytes(),b'published bytes')
         self.assertFalse((self.root/original['source_path']).exists())
-        self.assertTrue((inbox/'generic_npc_base_idle_special_01.rbxm').is_file())
+        self.assertTrue((inbox/'generic_npc_01_base_idle_special_01.rbxm').is_file())
         self.assertFalse((inbox/'generic_npc_1hs_idle_special_01.rbxm').exists())
         rescanned=self.anim.scan_folder('generic_npc',str(inbox))
         self.assertEqual(rescanned['recognized'],1)

@@ -29,7 +29,7 @@
   }
   function rows(source, query='', column=sortKey, desc=descending) {
     const q=query.trim().toLocaleLowerCase();
-    return source.filter(entry=>!q || [name(entry),entry.species?.nameRu,entry.row?.name_ru,entry.row?.slug,
+    return source.filter(entry=>!q || [name(entry),entry.species?.nameRu,entry.row?.name_ru,entry.row?.slug,entry.row?.modelSlug,entry.row?.speciesSlug,
       entry.row?.status||'UNREGISTERED',entry.row?.model_asset_id,
       ...(entry.row?.textures||[]).map(t=>`${t.slot} ${t.asset_id||''}`)].join(' ').toLocaleLowerCase().includes(q))
       .sort((a,b)=>{

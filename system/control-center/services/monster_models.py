@@ -1,5 +1,6 @@
 """Balance identity -> visual identity. Never substitutes gameplay attributes."""
 import re
+from mnpc_asset_naming import species_slug, model_variant
 
 REF = re.compile(r'(monster|npc):([a-z0-9_]{1,64})\Z')
 SLUG = re.compile(r'[a-z0-9_]{1,64}\Z')
@@ -25,7 +26,15 @@ class ModelIndex:
         if assigned is not None:
             return self.by_slug.get(assigned)
         candidates = self.by_name.get(row['nameEn'].lower(), ())
-        return candidates[0] if len(candidates) == 1 else None
+        if len(candidates) == 1:
+            return candidates[0]
+        # An additional visual variant must not invalidate an existing name-based
+        # balance mapping. Default to _01 only inside one unambiguous species.
+        if candidates and len({species_slug(m["slug"]) for m in candidates}) == 1:
+            primary = [m for m in candidates if model_variant(m["slug"]) == 1]
+            if len(primary) == 1:
+                return primary[0]
+        return None
 
 
 def direct(data, row, models):

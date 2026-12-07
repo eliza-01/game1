@@ -25,7 +25,7 @@ def run_model_load_bridge(
 ) -> dict:
     command = {
         "command": "model-load",
-        "schemaVersion": 1,
+        "schemaVersion": 2 if placement_mode == "monster-rig" else 1,
         "project": PROJECT,
         "assetId": str(asset_id),
         "destinationFolders": [str(part) for part in destination_folders],

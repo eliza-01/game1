@@ -3,11 +3,20 @@
 local NpcSpawnPreview = {}
 
 local function publishedTemplate(serverStorage: ServerStorage, slug: string): Model?
-    local npcs = serverStorage:FindFirstChild("npcs")
-    local actor = npcs and npcs:FindFirstChild(slug)
-    local container = actor and actor:FindFirstChild("model")
-    local source = container and container:FindFirstChild(slug)
-    if source and source:IsA("Model") and source:GetAttribute("Game1NpcRig") == true then
+    local shared = game:GetService("ReplicatedStorage"):FindFirstChild("Game1Shared")
+    local domain = shared and shared:FindFirstChild("npc")
+    local registry = domain and domain:FindFirstChild("NpcRegistry")
+    assert(registry and registry:IsA("ModuleScript"), "M778 NPC registry missing; sync Rojo")
+    local row = require(registry).npcs[slug]
+    if not row then return nil end
+    local path = string.split(row.serverStoragePath, ".")
+    assert(path[1] == "ServerStorage", "invalid NPC template path")
+    local source = serverStorage
+    for i = 2, #path do
+        source = source and source:FindFirstChild(path[i])
+    end
+    if source and source:IsA("Model") and source:GetAttribute("Game1NpcRig") == true
+        and source:GetAttribute("NpcSlug") == slug then
         return source
     end
     return nil
@@ -42,7 +51,7 @@ end
 function NpcSpawnPreview.Attach(serverStorage: ServerStorage, marker: Model, slug: string): Model
     local template = publishedTemplate(serverStorage, slug)
     if not template then
-        error("NPC preview template is missing from ServerStorage.npcs." .. slug .. ".model." .. slug .. "; synchronize the published rig first")
+        error("NPC preview template is missing for " .. slug .. "; run M778 migration or synchronize the published rig first")
     end
     local ghost = template:Clone()
     if not ghost then

@@ -86,7 +86,9 @@
 #database-view #balance-tabs{gap:4px;margin:0 0 7px}
 #database-view #balance-tabs button,#database-view .actions button{min-height:26px;padding:4px 8px;font-size:12px;line-height:1.2}
 #database-view #balance-search{margin:0 0 8px;max-width:320px;min-height:28px;padding:4px 8px;font-size:12px}
-#balance-content{max-height:none;overflow-x:auto;min-width:0}
+/* M779: keep the horizontal scrollbar at the bottom of the visible table,
+   rather than at the end of the entire database. Native scrolling on both axes. */
+#balance-content{width:100%;max-width:100%;min-width:0;max-height:clamp(180px,calc(100vh - 300px),900px);max-height:clamp(180px,calc(100dvh - 300px),900px);overflow:auto;scrollbar-color:var(--muted) var(--panel2)}
 #balance-content table{width:max-content;max-width:none;min-width:0;font-size:12px;border-collapse:collapse}
 #balance-content table th,#balance-content table td{padding:3px 6px;vertical-align:middle;line-height:1.25;white-space:nowrap}
 #balance-content table th{font-size:11px;letter-spacing:0}

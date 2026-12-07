@@ -18,6 +18,7 @@ import time
 import uuid
 
 from opencloud_assets import create_animation_asset, wait_for_operation, list_asset_versions
+from mnpc_asset_naming import studio_template_parts
 from animation_reimport_check import _version_id, _creator_matches
 from services.native_layer_runtime import actor_runtime_rows, write_actor_runtime, player_runtime_rows, write_player_runtime
 
@@ -72,6 +73,27 @@ def _report_key(row):
 def _expected_report_key(row):
     return (row['kind'], row['identity'], row['bindingId'], row['candidateKey'],
             row['locomotionSlot'], row['attack']['clipId'], row['run']['assetId'])
+
+
+def _visual_provenance(kind, identity, visual):
+    # A wrapper move/rename is not a different animation source. Retain the
+    # pre-M778 digest namespace (actor key, not physical storage location).
+    # The worker still receives and validates the real canonical path.
+    if kind == 'character':
+        return visual
+    legacy = f'ServerStorage.{kind}s.{identity}.model.{identity}'
+    canonical = 'ServerStorage.' + '.'.join(studio_template_parts(kind, identity))
+    if visual.get('serverStoragePath') not in (legacy, canonical):
+        raise ValueError('invalid native layer actor storage path: ' + identity)
+    return dict(visual, serverStoragePath=legacy)
+
+
+def _job_digest(group):
+    if group['kind'] == 'character':
+        return digest(group)
+    profiles = [dict(p, visual=_visual_provenance(p['kind'], p['identity'], p['visual']))
+                for p in group['profiles']]
+    return digest(dict(group, profiles=profiles))
 
 
 def plan_jobs(root=ROOT):
@@ -133,7 +155,7 @@ def plan_jobs(root=ROOT):
                 visual['loadout'] = equipment.get('loadouts', {}).get(profile['identity'], {})
         # Bind verification to the real visual publication as well as skeleton.
         profile['visual'] = {k:v for k,v in visual.items() if k != 'assembly'}
-        profile['visualFingerprint'] = digest(visual)
+        profile['visualFingerprint'] = digest(_visual_provenance(profile['kind'], profile['identity'], visual))
         source = _source(profile)
         identity = dict(kind=profile['kind'], identity=profile['identity'],
                         role='player_lower' if player else 'actor_lower',
@@ -153,7 +175,7 @@ def plan_jobs(root=ROOT):
     for group in groups.values():
         group['profiles'].sort(key=_profile_key)
         group['policy'] = digest([policy, PLAYER_POLICY] + [hashlib.sha256((root / p).read_bytes().replace(b'\r\n', b'\n')).hexdigest() for p in ('system/studio-plugin/modules/StudioCommonLowerTrial.luau', 'src/shared/animation/PlayerBridgePose.luau')]) if group['role'] == 'player_lower' else policy
-        group['jobId'] = digest(group)
+        group['jobId'] = _job_digest(group)
         parts = group['source']['clipId'].split('__')
         # Guard_02 may consume a Guard_01 source, but its distinct topology
         # must not publish under the same generated display name.

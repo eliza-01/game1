@@ -400,123 +400,123 @@ return table.freeze({
 			channel = "yes",
 		}),
 		["101898400862842"] = table.freeze({
-			label = "monster / gremlin / attack_01",
+			label = "monster / gremlin / gremlin_01_attack_01",
 			channel = "attack",
 		}),
 		["92672041098744"] = table.freeze({
-			label = "monster / gremlin / combat_idle",
+			label = "monster / gremlin / gremlin_01_combat_idle",
 			channel = "combat_idle",
 		}),
 		["127522409398238"] = table.freeze({
-			label = "monster / gremlin / death",
+			label = "monster / gremlin / gremlin_01_death",
 			channel = "death",
 		}),
 		["137844363101161"] = table.freeze({
-			label = "monster / gremlin / idle",
+			label = "monster / gremlin / gremlin_01_idle",
 			channel = "idle",
 		}),
 		["126252769665114"] = table.freeze({
-			label = "monster / gremlin / idle_special_01",
+			label = "monster / gremlin / gremlin_01_idle_special_01",
 			channel = "idle",
 		}),
 		["114060589585488"] = table.freeze({
-			label = "monster / gremlin / run",
+			label = "monster / gremlin / gremlin_01_run",
 			channel = "run",
 		}),
 		["80922686042611"] = table.freeze({
-			label = "monster / gremlin / walk",
+			label = "monster / gremlin / gremlin_01_walk",
 			channel = "walk",
 		}),
 		["117484799822171"] = table.freeze({
-			label = "monster / wooden_guardian / attack_01",
+			label = "monster / wooden_guardian / wooden_guardian_01_attack_01",
 			channel = "attack",
 		}),
 		["93914360663259"] = table.freeze({
-			label = "monster / wooden_guardian / combat_idle",
+			label = "monster / wooden_guardian / wooden_guardian_01_combat_idle",
 			channel = "combat_idle",
 		}),
 		["86253576244531"] = table.freeze({
-			label = "monster / wooden_guardian / death",
+			label = "monster / wooden_guardian / wooden_guardian_01_death",
 			channel = "death",
 		}),
 		["115101181948746"] = table.freeze({
-			label = "monster / wooden_guardian / idle",
+			label = "monster / wooden_guardian / wooden_guardian_01_idle",
 			channel = "idle",
 		}),
 		["125924229597900"] = table.freeze({
-			label = "monster / wooden_guardian / idle_special_01",
+			label = "monster / wooden_guardian / wooden_guardian_01_idle_special_01",
 			channel = "idle",
 		}),
 		["137210735289145"] = table.freeze({
-			label = "monster / wooden_guardian / run",
+			label = "monster / wooden_guardian / wooden_guardian_01_run",
 			channel = "run",
 		}),
 		["136426646566602"] = table.freeze({
-			label = "monster / wooden_guardian / walk",
+			label = "monster / wooden_guardian / wooden_guardian_01_walk",
 			channel = "walk",
 		}),
 		["89218860148097"] = table.freeze({
-			label = "npc / guard_01 / attack_01",
+			label = "npc / guard_01 / guard_01_1hs_attack_01",
 			channel = "attack",
 		}),
 		["125522140536834"] = table.freeze({
-			label = "npc / guard_01 / combat_idle",
+			label = "npc / guard_01 / guard_01_1hs_combat_idle",
 			channel = "combat_idle",
 		}),
 		["140129007932289"] = table.freeze({
-			label = "npc / guard_01 / death",
+			label = "npc / guard_01 / guard_01_1hs_death",
 			channel = "death",
 		}),
 		["121205302537992"] = table.freeze({
-			label = "npc / guard_01 / idle",
+			label = "npc / guard_01 / guard_01_1hs_idle",
 			channel = "idle",
 		}),
 		["103119318954108"] = table.freeze({
-			label = "npc / guard_01 / idle_special_01",
+			label = "npc / guard_01 / guard_01_1hs_idle_special_01",
 			channel = "idle",
 		}),
 		["132123582014306"] = table.freeze({
-			label = "npc / guard_01 / run",
+			label = "npc / guard_01 / guard_01_1hs_run",
 			channel = "run",
 		}),
 		["116522185625057"] = table.freeze({
-			label = "npc / guard_01 / walk",
+			label = "npc / guard_01 / guard_01_1hs_walk",
 			channel = "walk",
 		}),
 		["120401531623191"] = table.freeze({
-			label = "npc / warsmith / 1hs_attack_01",
+			label = "npc / warsmith / warsmith_01_1hs_attack_01",
 			channel = "attack",
 		}),
 		["81707496491355"] = table.freeze({
-			label = "npc / warsmith / 1hs_attack_02",
+			label = "npc / warsmith / warsmith_01_1hs_attack_02",
 			channel = "attack",
 		}),
 		["135102466012863"] = table.freeze({
-			label = "npc / warsmith / 1hs_combat_idle",
+			label = "npc / warsmith / warsmith_01_1hs_combat_idle",
 			channel = "combat_idle",
 		}),
 		["121539607298411"] = table.freeze({
-			label = "npc / warsmith / 1hs_idle_special_01",
+			label = "npc / warsmith / warsmith_01_1hs_idle_special_01",
 			channel = "idle",
 		}),
 		["122118949529530"] = table.freeze({
-			label = "npc / warsmith / base_death",
+			label = "npc / warsmith / warsmith_01_base_death",
 			channel = "death",
 		}),
 		["116738017929145"] = table.freeze({
-			label = "npc / warsmith / base_idle",
+			label = "npc / warsmith / warsmith_01_base_idle",
 			channel = "idle",
 		}),
 		["130341012840002"] = table.freeze({
-			label = "npc / warsmith / base_idle_special_01",
+			label = "npc / warsmith / warsmith_01_base_idle_special_01",
 			channel = "idle",
 		}),
 		["122295588324584"] = table.freeze({
-			label = "npc / warsmith / base_run",
+			label = "npc / warsmith / warsmith_01_base_run",
 			channel = "run",
 		}),
 		["116868377220889"] = table.freeze({
-			label = "npc / warsmith / base_walk",
+			label = "npc / warsmith / warsmith_01_base_walk",
 			channel = "walk",
 		}),
 	}),

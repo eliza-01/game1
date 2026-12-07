@@ -5,11 +5,14 @@ return table.freeze({
 	npcs = table.freeze({
 		["guard_02"] = table.freeze({
 			slug = "guard_02",
-			nameEn = "Guard 02",
-			nameRu = "Охранник 02",
+			speciesSlug = "guard",
+			modelSlug = "guard_02",
+			modelVariant = 2,
+			nameEn = "Guard",
+			nameRu = "Охранник",
 			status = "PUBLISHED",
 			modelAssetId = "85467038493846",
-			serverStoragePath = "ServerStorage.npcs.guard_02.model.guard_02",
+			serverStoragePath = "ServerStorage.npcs.guard.model.guard_02",
 			skeletonSignature = "79541ae8f29e13ecc54b3d091bf6882582e94e16a2a80610aef941f139b4a3f7",
 			behavior = table.freeze({
 				retaliateWhenAttacked = true,
@@ -31,11 +34,14 @@ return table.freeze({
 		}),
 		["warsmith"] = table.freeze({
 			slug = "warsmith",
+			speciesSlug = "warsmith",
+			modelSlug = "warsmith_01",
+			modelVariant = 1,
 			nameEn = "Warsmith",
 			nameRu = "Кузнец",
 			status = "PUBLISHED",
 			modelAssetId = "94000088091746",
-			serverStoragePath = "ServerStorage.npcs.warsmith.model.warsmith",
+			serverStoragePath = "ServerStorage.npcs.warsmith.model.warsmith_01",
 			skeletonSignature = "f72cbdcfa8c465b044b58822eabafb11531387e0188b62cfd0ca9c34a90ec692",
 			behavior = table.freeze({
 				retaliateWhenAttacked = true,
@@ -57,11 +63,14 @@ return table.freeze({
 		}),
 		["guard_01"] = table.freeze({
 			slug = "guard_01",
-			nameEn = "Guard 01",
-			nameRu = "Гвард 01",
+			speciesSlug = "guard",
+			modelSlug = "guard_01",
+			modelVariant = 1,
+			nameEn = "Guard",
+			nameRu = "Гвард",
 			status = "PUBLISHED",
 			modelAssetId = "102352964220583",
-			serverStoragePath = "ServerStorage.npcs.guard_01.model.guard_01",
+			serverStoragePath = "ServerStorage.npcs.guard.model.guard_01",
 			skeletonSignature = "cd30e10f85635d9532b6223beeb86086030f09fe8d19daab9cc3c6b6f4cf8922",
 			behavior = table.freeze({
 				retaliateWhenAttacked = true,

@@ -4,6 +4,7 @@ Independent of HTTP, publication, database connections and native file dialogs.
 All storage and Bridge I/O arrive through constructor injection.
 """
 import json
+from mnpc_asset_naming import studio_template_parts
 from .studio_rig_validation import validate_published_rig
 from .texture_alpha import texture_binding
 from .monster_mesh_appearance import active_textures
@@ -154,14 +155,18 @@ class StudioAssetSyncService:
                 atlas['source_path'], registered_sha256=atlas['source_sha256'],
                 published_sha256=atlas['published_sha256'],
                 alpha_enabled=row.get('alphaEnabled', False))]
-        destination = [f"{kind}s", str(row.get("slug") or ""), "model"]
+        actor_key = str(row.get("slug") or "")
+        repository, species, folder, model = studio_template_parts(kind, actor_key)
+        destination = [repository, species, folder]
         result = self._load_model(
             asset_id,
             destination,
-            wrapper_name=str(row.get("slug") or ""),
+            wrapper_name=model,
             placement_mode="monster-rig",
             metadata={
-                "monsterSlug": str(row.get("slug") or ""),
+                "monsterSlug": actor_key,
+                "speciesSlug": species,
+                "modelSlug": model,
                 "entityKind": kind,
                 "expectedBones": [
                     str(item.get("name"))

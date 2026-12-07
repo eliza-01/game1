@@ -445,6 +445,8 @@ class MonsterSpawnStore:
             ready = self.readiness(str(row["slug"]))
             monster_rows.append({
                 "slug": str(row["slug"]),
+                "modelSlug": row.get("modelSlug", row["slug"]),
+                "speciesSlug": row.get("speciesSlug", row["slug"]),
                 "name": str(row.get("name_en") or row["slug"]),
                 "nameRu": str(row.get("name_ru") or ""),
                 "status": str(row.get("status") or ""),

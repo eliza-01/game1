@@ -412,6 +412,49 @@ return function(services)
         end
     end
 
+    local function uniqueActorChild(parent, name)
+        if not parent then return nil end
+        local found = nil
+        for _, child in ipairs(parent:GetChildren()) do
+            if child.Name == name then
+                assert(found == nil, "M778 duplicate template path: " .. child:GetFullName())
+                found = child
+            end
+        end
+        return found
+    end
+
+    local function validateActorDestination(data)
+        local metadata = data.metadata or {}
+        local key = tostring(metadata.monsterSlug or "")
+        local kind = tostring(metadata.entityKind or "monster")
+        assert(kind == "npc" or kind == "monster", "invalid actor kind")
+        assert(key:match("^[a-z0-9][a-z0-9_]*$"), "invalid actor key")
+        local species = key:gsub("_%d%d+$", "")
+        local model = if species == key then key .. "_01" else key
+        assert(metadata.speciesSlug == species and metadata.modelSlug == model,
+            "M778 actor naming contract differs; restart Control Center and update Studio Bridge")
+        local folders = data.destinationFolders or {}
+        assert(#folders == 3 and folders[1] == kind .. "s" and folders[2] == species
+            and folders[3] == "model" and data.wrapperName == model, "M778 noncanonical actor destination")
+        local repo = uniqueActorChild(ServerStorage, kind .. "s")
+        local oldSpecies = uniqueActorChild(repo, key)
+        local oldContainer = uniqueActorChild(oldSpecies, "model")
+        if species ~= key or model ~= key then
+            assert(not uniqueActorChild(oldContainer, key),
+                "M778 old template exists; run Edit migration before Sync: " .. key)
+        end
+        local targetSpecies = uniqueActorChild(repo, species)
+        local targetContainer = uniqueActorChild(targetSpecies, "model")
+        local target = uniqueActorChild(targetContainer, model)
+        if target then
+            local managed = if kind == "npc" then "Game1NpcRig" else "Game1MonsterRig"
+            local attr = if kind == "npc" then "NpcSlug" else "MonsterSlug"
+            assert(target:IsA("Model") and target:GetAttribute(managed) == true and target:GetAttribute(attr) == key,
+                "M778 target template ownership differs: " .. model)
+        end
+    end
+
     local function placeMonsterRig(importedRig: Model, destination: Instance, wrapperName: string, assetId: number, metadata: any): (Model, any, any, any)
         wrapperName = validSegment(wrapperName)
         local actorKind = if tostring(metadata.entityKind or "monster") == "npc" then "npc" else "monster"
@@ -523,10 +566,12 @@ return function(services)
         local createdFolders: {Folder} = {}
         local importedSession: Model? = nil
         local ok, operationError = xpcall(function()
-            if tostring(data.project or "") ~= "game1" or tonumber(data.schemaVersion) ~= 1 then
-                error("invalid game1 model load command")
-            end
             local placementMode = tostring(data.placementMode or "")
+            local expectedSchema = if placementMode == "monster-rig" then 2 else 1
+            if tostring(data.project or "") ~= "game1" or tonumber(data.schemaVersion) ~= expectedSchema then
+                error("invalid game1 model load command; restart Control Center and update Studio Bridge")
+            end
+            result.schemaVersion = expectedSchema
             if placementMode ~= "character-controller" and placementMode ~= "weapon-pivot" and placementMode ~= "monster-rig" and placementMode ~= "real-estate-rig" then
                 error("unsupported game1 model placement mode")
             end
@@ -535,6 +580,7 @@ return function(services)
                 error("model load requires a numeric Roblox Asset ID")
             end
 
+            if placementMode == "monster-rig" then validateActorDestination(data) end
             local loaded: Instance? = nil
             local lastError = ""
             for _ = 1, 8 do
@@ -562,9 +608,10 @@ return function(services)
                 loaded:Destroy()
             end
 
-            local destination = modelLoadDestination(data.destinationFolders or {}, createdFolders)
             local normalizedModel = canonicalRigModel(importedRig)
             importedSession = normalizedModel
+            if placementMode == "monster-rig" then validateActorDestination(data) end
+            local destination = modelLoadDestination(data.destinationFolders or {}, createdFolders)
             if placementMode == "real-estate-rig" then
                 local metadata = data.metadata or {}
                 local wrapper, estateStats

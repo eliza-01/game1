@@ -24,8 +24,8 @@
   "items": [
     {
       "slug": "guard_02",
-      "name_en": "Guard 02",
-      "name_ru": "Охранник 02",
+      "name_en": "Guard",
+      "name_ru": "Охранник",
       "model_source_path": "assets/source/npcs/guard_02/model/guard_02.fbx",
       "model_prepared_path": "assets/source/npcs/guard_02/model/guard_02.fbx",
       "model_sha256": "1742962af3bd7ad9e43c1cdb8a0858f7b66b65e2754f10320ddd46120348a161",
@@ -145,14 +145,18 @@
       },
       "status": "PUBLISHED",
       "publicationUpgradeAvailable": true,
-      "server_storage_path": "ServerStorage.npcs.guard_02.model.guard_02"
+      "modelSlug": "guard_02",
+      "speciesSlug": "guard",
+      "modelVariant": 2,
+      "speciesProfileState": "conflict",
+      "server_storage_path": "ServerStorage.npcs.guard.model.guard_02"
     },
     {
       "slug": "warsmith",
       "name_en": "Warsmith",
       "name_ru": "Кузнец",
-      "model_source_path": "assets/source/npcs/warsmith/model/warsmith.fbx",
-      "model_prepared_path": "assets/source/npcs/warsmith/model/warsmith.fbx",
+      "model_source_path": "assets/source/npcs/warsmith/model/warsmith_01.fbx",
+      "model_prepared_path": "assets/source/npcs/warsmith/model/warsmith_01.fbx",
       "model_sha256": "9e1268331b788a9ca96e94d781b3419068a1b348b471bf2bc5f64c32f6c496d3",
       "model_asset_id": "94000088091746",
       "model_published_sha256": "9e1268331b788a9ca96e94d781b3419068a1b348b471bf2bc5f64c32f6c496d3",
@@ -201,12 +205,16 @@
       },
       "status": "PUBLISHED",
       "publicationUpgradeAvailable": true,
-      "server_storage_path": "ServerStorage.npcs.warsmith.model.warsmith"
+      "modelSlug": "warsmith_01",
+      "speciesSlug": "warsmith",
+      "modelVariant": 1,
+      "speciesProfileState": "shared",
+      "server_storage_path": "ServerStorage.npcs.warsmith.model.warsmith_01"
     },
     {
       "slug": "guard_01",
-      "name_en": "Guard 01",
-      "name_ru": "Гвард 01",
+      "name_en": "Guard",
+      "name_ru": "Гвард",
       "model_source_path": "assets/source/npcs/guard_01/model/guard_01.fbx",
       "model_prepared_path": "assets/source/npcs/guard_01/model/guard_01.fbx",
       "model_sha256": "7d185f16da62c9b00642a96ac2a403d26bbb670edbeb40579827bb88ec650cff",
@@ -257,7 +265,32 @@
       },
       "status": "PUBLISHED",
       "publicationUpgradeAvailable": true,
-      "server_storage_path": "ServerStorage.npcs.guard_01.model.guard_01"
+      "modelSlug": "guard_01",
+      "speciesSlug": "guard",
+      "modelVariant": 1,
+      "speciesProfileState": "conflict",
+      "server_storage_path": "ServerStorage.npcs.guard.model.guard_01"
+    }
+  ],
+  "species": [
+    {
+      "speciesSlug": "guard",
+      "nameEn": "Guard",
+      "nameRu": "Гвард",
+      "modelSlugs": [
+        "guard_01",
+        "guard_02"
+      ],
+      "statsConflict": true
+    },
+    {
+      "speciesSlug": "warsmith",
+      "nameEn": "Warsmith",
+      "nameRu": "Кузнец",
+      "modelSlugs": [
+        "warsmith_01"
+      ],
+      "statsConflict": false
     }
   ],
   "summary": {

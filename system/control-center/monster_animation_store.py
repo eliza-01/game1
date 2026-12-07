@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from animation_scan_conflicts import partition_scan_candidates
+from mnpc_asset_naming import model_slug, animation_body, monster_filename
 import hashlib
 import json
 import re
@@ -50,9 +51,7 @@ def _parse_variant(value: str) -> tuple[str, int]:
 
 def classify(path: Path, slug: str, npc: bool = False) -> dict | None:
     stem = _safe_token(path.stem)
-    prefix = _safe_token(slug) + "_"
-    if prefix and stem.startswith(prefix):
-        stem = stem[len(prefix):]
+    stem = animation_body(stem, _safe_token(slug))
     weapon_set = ""
     if npc:
         parsed = npc_parse(path.name, slug)
@@ -106,12 +105,11 @@ def filename_rules(slug: str, npc: bool = False) -> list[dict]:
     rows = []
     for definition in SLOT_CATALOG:
         variant = 1 if definition.get("variants") else 0
-        suffix = f"_{variant:02d}" if variant else ""
         rows.append({
             **definition,
             "state": definition.get("state") or definition["slot"],
             "variantPattern": "01..n" if definition.get("variants") else "",
-            "canonicalFilename": npc_filename(prefix, "base", definition["slot"], variant) if npc else f"{prefix}_{definition['slot']}{suffix}.rbxm",
+            "canonicalFilename": npc_filename(prefix, "base", definition["slot"], variant) if npc else monster_filename(prefix, definition["slot"], variant),
         })
     return rows
 
@@ -204,9 +202,10 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
     def _register(self, connection, slug: str, source: Path, binding: dict, now: float) -> tuple[str, dict]:
         slot = binding["slot"]
         variant = int(binding["variant"])
-        suffix = f"_{variant:02d}" if variant else ""
         weapon_set = binding.get("weaponSet", "1hs") if self.kind == "npc" else ""
-        stem = f"{weapon_set + '_' if weapon_set else ''}{slot}{suffix}"
+        canonical = (npc_filename(slug, weapon_set, slot, variant, source.suffix.lower())
+                     if self.kind == "npc" else monster_filename(slug, slot, variant, source.suffix.lower()))
+        stem = Path(canonical).stem
         clip_id = f"{self.kind}__{slug}__{weapon_set + '__' if weapon_set else ''}{slot}__{variant:02d}"
         if self.kind == "npc" and weapon_set == "1hs":
             legacy_id = f"npc__{slug}__{slot}__{variant:02d}"
@@ -229,7 +228,7 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
                 # it must never overwrite the source NPC's shared clip bytes.
                 if owner and str(owner["monster_slug"]) == slug:
                     clip_id = str(existing["clip_id"])
-        relative = Path(f"{self.kind}s") / slug / "animations" / f"{stem}{source.suffix.lower()}"
+        relative = Path(f"{self.kind}s") / slug / "animations" / canonical
         source_target = self.root / "assets/source" / relative
         prepared_target = source_target
         source_target.parent.mkdir(parents=True, exist_ok=True)
@@ -300,8 +299,8 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
                     "path": str(path),
                     "filename": path.name,
                     "reason": ("name does not match an NPC animation type/state; "
-                               "expected <npc>_<type>_<state>[_01].rbxm")
-                    if self.kind == "npc" else "name does not match a monster animation state",
+                               "expected <npc>_<model variant>_<type>_<state>[_01].rbxm")
+                    if self.kind == "npc" else "name does not match the selected monster model/state",
                 })
                 continue
             candidates.append((path, binding))
@@ -389,6 +388,9 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
                 value["disarm"] = bool(value["disarm"])
                 value["compatibleWith"] = self._compatible_for_binding(value)
                 value["canonicalFilename"] = npc_filename(slug, value["weapon_set"], value["slot"], value["variant"], Path(value["source_path"]).suffix)
+            else:
+                value["canonicalFilename"] = monster_filename(slug, value["slot"], value["variant"], Path(value["source_path"]).suffix)
+            value["modelSlug"] = model_slug(slug)
             value["status"] = self._status(value)
             value["looped"] = bool(value.get("looped"))
             result.append(value)
@@ -406,7 +408,7 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
         compatible = bool(profile and monster and str(profile.get("skeleton_signature") or "") == str(monster.get("skeleton_signature") or ""))
         return {
             "schemaVersion": SCHEMA_VERSION, "project": PROJECT, "monsterSlug": selected, "monsters": monsters,
-            "profile": profile, "skeletonCompatible": compatible, "slotCatalog": SLOT_CATALOG, "weaponSets": (list(WEAPON_SETS) if self.kind == "npc" else []),
+            "modelSlug": model_slug(selected), "profile": profile, "skeletonCompatible": compatible, "slotCatalog": SLOT_CATALOG, "weaponSets": (list(WEAPON_SETS) if self.kind == "npc" else []),
             "equipmentSets": (list(EQUIPMENT_SETS) if self.kind == "npc" else []),
             "filenameRules": filename_rules(selected, npc=self.kind == "npc"), "items": items,
             "summary": {

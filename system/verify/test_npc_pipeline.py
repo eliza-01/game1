@@ -83,7 +83,7 @@ class NpcPipelineTests(unittest.TestCase):
         self.assertEqual(self.npcs.get("blacksmith")["status"], "PUBLISHED")
         registry = (self.root / "src/shared/npc/NpcRegistry.luau").read_text()
         self.assertIn('npcs = table.freeze({', registry)
-        self.assertIn('ServerStorage.npcs.blacksmith.model.blacksmith', registry)
+        self.assertIn('ServerStorage.npcs.blacksmith.model.blacksmith_01', registry)
         self.assertEqual(self.npcs.db.name, "game1_npcs.db")
         self.assertEqual(self.monsters.db.name, "game1.db")
 
@@ -110,7 +110,7 @@ class NpcPipelineTests(unittest.TestCase):
         self.assertEqual(classify(Path(legacy), "blacksmith", npc=True)["slot"], "combat_idle")
         self.assertEqual(classify(Path("goblin_idle_combat.rbxm"), "goblin")["slot"], "combat_idle")
         self.assertEqual(filename("blacksmith", "1hs", "combat_idle", 0),
-                         "blacksmith_1hs_combat_idle.rbxm")
+                         "blacksmith_01_1hs_combat_idle.rbxm")
 
         self.seed_npc()
         folder = self.root / "animation-inbox"
@@ -120,7 +120,7 @@ class NpcPipelineTests(unittest.TestCase):
         self.assertEqual(result["recognized"], 1)
         self.assertEqual(result["unassigned"], [])
         self.assertEqual(result["items"][0]["slot"], "combat_idle")
-        self.assertTrue((self.root / "assets/source/npcs/blacksmith/animations/1hs_combat_idle.rbxm").is_file())
+        self.assertTrue((self.root / "assets/source/npcs/blacksmith/animations/blacksmith_01_1hs_combat_idle.rbxm").is_file())
 
     def test_unassigned_npc_message_is_not_labeled_monster(self):
         self.seed_npc()

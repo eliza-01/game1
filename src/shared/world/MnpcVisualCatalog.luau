@@ -14,10 +14,28 @@ local Compatibility = require(Shared:WaitForChild("animation"):WaitForChild("Ani
 local Catalog = {}
 local proxyProfiles = {}
 local byName = {}
+local grouped = {}
 for _, candidate in pairs(models.Monster) do
     local name = string.lower(candidate.nameEn or "")
     if name ~= "" then
-        if byName[name] ~= nil then byName[name] = false else byName[name] = candidate end
+        local rows = grouped[name] or {}
+        table.insert(rows, candidate)
+        grouped[name] = rows
+    end
+end
+for name, rows in pairs(grouped) do
+    if #rows == 1 then
+        byName[name] = rows[1]
+    else
+        local species, primary, ambiguous = rows[1].speciesSlug, nil, false
+        for _, row in ipairs(rows) do
+            if not species or row.speciesSlug ~= species then ambiguous = true end
+            if row.modelVariant == 1 then
+                if primary then ambiguous = true end
+                primary = row
+            end
+        end
+        if not ambiguous then byName[name] = primary end
     end
 end
 function Catalog.Model(kind, slug)

@@ -10,6 +10,8 @@ import tempfile
 import time
 import unicodedata
 
+from mnpc_asset_naming import model_slug, species_slug, model_variant, species_name, studio_template_parts
+import npc_species_profiles
 from character_analysis import analyze_character_fbx, prepare_character_publication_fbx
 from character_store import _assert_publication_skeleton_matches
 from sqlite_connection import connect as connect_sqlite
@@ -174,6 +176,7 @@ class MonsterStore:
                 if "rise_from_ground" not in behavior_columns:
                     connection.execute("ALTER TABLE monster_behavior ADD COLUMN rise_from_ground INTEGER NOT NULL DEFAULT 0")
             if self.kind == "npc":
+                npc_species_profiles.init(connection)
                 behavior_columns = {row[1] for row in connection.execute("PRAGMA table_info(monster_behavior)")}
                 if "retaliate_when_attacked" not in behavior_columns:
                     connection.execute("ALTER TABLE monster_behavior ADD COLUMN retaliate_when_attacked INTEGER NOT NULL DEFAULT 0")
@@ -196,6 +199,8 @@ class MonsterStore:
         """
         column = "aggro_radius_studs" if self.kind == "npc" else "pursuit_radius_studs"
         with self.connect() as connection:
+            if self.kind == "npc":
+                slug = npc_species_profiles.owner(connection, slug)
             columns = {row[1] for row in connection.execute("PRAGMA table_info(monster_behavior)")}
             row = (connection.execute(
                 f"SELECT {column} FROM monster_behavior WHERE monster_slug=?", (slug,)
@@ -214,6 +219,7 @@ class MonsterStore:
 
     def _behavior(self, connection, slug: str) -> dict:
         if self.kind == "npc":
+            slug = npc_species_profiles.owner(connection, slug)
             result = dict(NPC_DEFAULT_BEHAVIOR)
             row = connection.execute(
                 "SELECT retaliate_when_attacked,attack_radius_studs "
@@ -238,6 +244,8 @@ class MonsterStore:
         return result
 
     def _stats(self, connection, slug: str) -> dict[str, float]:
+        if self.kind == "npc":
+            slug = npc_species_profiles.owner(connection, slug)
         values = dict(DEFAULT_STATS)
         for row in connection.execute(
             "SELECT stat_key,value FROM monster_stats WHERE monster_slug=? ORDER BY stat_key", (slug,)
@@ -288,7 +296,18 @@ class MonsterStore:
             and result.get("model_asset_id")
             and str(result.get("publication_pipeline") or "") != NPC_PUBLICATION_PIPELINE
         )
-        result["server_storage_path"] = f"ServerStorage.{self.kind}s.{result['slug']}.model.{result['slug']}"
+        result["modelSlug"] = model_slug(result["slug"])
+        result["speciesSlug"] = species_slug(result["slug"])
+        result["modelVariant"] = model_variant(result["slug"])
+        result["name_en"] = species_name(result["name_en"], result["slug"])
+        result["name_ru"] = species_name(result["name_ru"], result["slug"])
+        if self.kind == "npc":
+            profile = npc_species_profiles.profile(connection, result["slug"])
+            if profile:
+                result["speciesProfileState"] = profile["state"]
+                if profile["state"] == "shared":
+                    result["name_en"], result["name_ru"] = profile["name_en"], profile["name_ru"]
+        result["server_storage_path"] = "ServerStorage." + ".".join(studio_template_parts(self.kind, result["slug"]))
         return result
 
     def list(self) -> list[dict]:
@@ -385,6 +404,15 @@ class MonsterStore:
         if not name_en:
             raise ValueError("english monster name is required")
         slug = incoming_slug or slugify_english(name_en)
+        if payload.get("createOnly") is True:
+            if old or self.get(slug):
+                raise ValueError("model already registered; edit the existing variant instead")
+            if slug != model_slug(slug) or not 1 <= model_variant(slug) <= 999:
+                raise ValueError("new model must have a numbered variant suffix _01.._999")
+        name_en = species_name(name_en, slug)
+        name_ru = species_name(name_ru, slug)
+        if not name_en:
+            raise ValueError("species name is required")
         if not SLUG_RE.fullmatch(slug):
             raise ValueError("monster slug must be lowercase snake_case")
         if self.kind == "monster":
@@ -392,6 +420,28 @@ class MonsterStore:
                 monster_evolution.assert_base_available(connection, slug)
         if old is None:
             old = self.get(slug)
+        if old is None:
+            with self.connect() as connection:
+                existing_rows = list(connection.execute("SELECT slug,name_en,name_ru FROM monsters"))
+                for existing in existing_rows:
+                    if model_slug(existing["slug"]) == model_slug(slug):
+                        raise ValueError(f"model name {model_slug(slug)} already belongs to {existing['slug']}")
+                family = [r for r in existing_rows if species_slug(r["slug"]) == species_slug(slug)]
+                if payload.get("createOnly") is True and not family and model_variant(slug) != 1:
+                    raise ValueError("register the first model of a species as _01")
+                if self.kind == "monster" and family:
+                    primary = min(family, key=lambda r: model_variant(r["slug"]))
+                    name_en = species_name(primary["name_en"], primary["slug"])
+                    name_ru = species_name(primary["name_ru"], primary["slug"])
+        profile = None
+        if self.kind == "npc":
+            with self.connect() as connection:
+                row = npc_species_profiles.profile(connection, slug)
+                profile = dict(row) if row else None
+                if profile and profile["state"] == "conflict" and not old:
+                    raise ValueError("resolve the existing NPC species profile conflict before adding another model")
+                if profile and profile["state"] == "shared" and not old:
+                    name_en, name_ru = profile["name_en"], profile["name_ru"]
         model_source = str(payload.get("modelSourcePath") or "").strip()
         texture_paths = [str(value).strip() for value in (payload.get("texturePaths") or []) if str(value).strip()]
         if not old and not model_source:
@@ -399,6 +449,21 @@ class MonsterStore:
         # Asset-only saves must not validate or rewrite an existing balance fallback.
         stats = self._validate_stats(payload, old) if self.kind == "npc" or not old or "stats" in payload else {}
         behavior = self._validate_behavior(payload, old) if self.kind == "npc" or not old or "behavior" in payload else None
+
+        if profile and profile["state"] == "conflict":
+            # Keep a metadata/model save from accidentally resolving historical balance differences.
+            if stats != {k: old["stats"][k] for k in DEFAULT_STATS} or behavior != old["behavior"]:
+                raise ValueError("NPC species has conflicting stats; resolve explicitly before editing its balance")
+            stats, behavior = {}, None
+        elif profile and profile["state"] == "shared":
+            if not old:
+                # A visual variant inherits the single shared profile; form defaults are not new stats.
+                stats, behavior = {}, None
+            else:
+                if stats == {k: old["stats"][k] for k in DEFAULT_STATS}:
+                    stats = {}
+                if behavior == old["behavior"]:
+                    behavior = None
 
         now = time.time()
         revision = int(old.get("revision") or 0) + 1 if old else 1
@@ -441,11 +506,12 @@ class MonsterStore:
             overrides = mesh_policy.validated(analysis, raw, slots | shared.keys())
 
         if model_source:
-            source_target = self.root / f"assets/source/{self.kind}s" / slug / "model" / f"{slug}.fbx"
+            source_target = self.root / f"assets/source/{self.kind}s" / slug / "model" / f"{model_slug(slug)}.fbx"
             source_target.parent.mkdir(parents=True, exist_ok=True)
             if old:
                 self._archive_existing(source_target, slug, int(old.get("revision") or 1))
-            shutil.copy2(source, source_target)
+            if source != source_target.resolve():
+                shutil.copy2(source, source_target)
             canonical_path = source_target.relative_to(self.root).as_posix()
             model_source_path = canonical_path
             model_prepared_path = canonical_path
@@ -476,17 +542,28 @@ class MonsterStore:
             if self.kind == 'monster':
                 connection.execute('UPDATE monsters SET mesh_appearance_json=? WHERE slug=?',
                     (json.dumps(overrides, ensure_ascii=False, separators=(',', ':')), slug))
+            stats_owner = slug
+            if self.kind == "npc":
+                if profile and profile["state"] == "shared":
+                    stats_owner = species_slug(slug)
+                    if old:
+                        connection.execute("UPDATE npc_species_profiles SET name_en=?,name_ru=? WHERE species_slug=?",
+                                           (name_en,name_ru,stats_owner))
+                elif not profile and not old and len(npc_species_profiles.members(connection, species_slug(slug))) == 1:
+                    stats_owner = species_slug(slug)
+                    connection.execute("INSERT INTO npc_species_profiles VALUES (?,?,?,'shared')",
+                                       (stats_owner,name_en,name_ru))
             for key, value in stats.items():
                 connection.execute(
                     "INSERT OR REPLACE INTO monster_stats(monster_slug,stat_key,value) VALUES(?,?,?)",
-                    (slug, key, value),
+                    (stats_owner, key, value),
                 )
-            if self.kind == "npc":
+            if self.kind == "npc" and behavior is not None:
                 connection.execute(
-                    "INSERT OR REPLACE INTO monster_behavior(monster_slug,aggressive,attack_radius_studs,retaliate_when_attacked) VALUES(?,?,?,?)",
-                    (slug, 0, behavior["attackRadiusStuds"], int(behavior["retaliateWhenAttacked"])),
+                    "INSERT INTO monster_behavior(monster_slug,aggressive,attack_radius_studs,retaliate_when_attacked) VALUES(?,?,?,?) ON CONFLICT(monster_slug) DO UPDATE SET attack_radius_studs=excluded.attack_radius_studs,retaliate_when_attacked=excluded.retaliate_when_attacked,aggressive=excluded.aggressive",
+                    (stats_owner, 0, behavior["attackRadiusStuds"], int(behavior["retaliateWhenAttacked"])),
                 )
-            elif not old or "behavior" in payload:
+            elif self.kind == "monster" and (not old or "behavior" in payload):
                 connection.execute(
                     "INSERT OR REPLACE INTO monster_behavior(monster_slug,aggressive,aggro_radius_studs,attack_radius_studs,rise_from_ground) VALUES(?,?,?,?,?)",
                     (slug, 1 if behavior["aggressive"] else 0, behavior["aggroRadiusStuds"], behavior["attackRadiusStuds"], int(behavior["riseFromGround"])),
@@ -566,7 +643,7 @@ class MonsterStore:
             or (self.kind == "npc" and str(row.get("publication_pipeline") or "") != NPC_PUBLICATION_PIPELINE)
         ):
             with tempfile.TemporaryDirectory(prefix="game1-monster-publication-") as tmp:
-                publication_fbx = Path(tmp) / f"{slug}.fbx"
+                publication_fbx = Path(tmp) / f"{model_slug(slug)}.fbx"
                 prepared = prepare_character_publication_fbx(self.root, model, publication_fbx)
                 _assert_publication_skeleton_matches(
                     {
@@ -643,8 +720,11 @@ class MonsterStore:
                 connection.execute("BEGIN IMMEDIATE")
                 monster_evolution.assert_no_dependents(connection, slug)
                 monster_atlas_bindings.reconcile(connection, slug, {})
-            connection.execute("DELETE FROM monster_stats WHERE monster_slug=?", (slug,))
-            connection.execute("DELETE FROM monster_behavior WHERE monster_slug=?", (slug,))
+            if self.kind == "npc":
+                npc_species_profiles.delete_variant(connection, slug)
+            else:
+                connection.execute("DELETE FROM monster_stats WHERE monster_slug=?", (slug,))
+                connection.execute("DELETE FROM monster_behavior WHERE monster_slug=?", (slug,))
             connection.execute("DELETE FROM monster_textures WHERE monster_slug=?", (slug,))
             connection.execute("DELETE FROM monster_publications WHERE monster_slug=?", (slug,))
             connection.execute("DELETE FROM monsters WHERE slug=?", (slug,))
@@ -658,6 +738,21 @@ class MonsterStore:
                 "SELECT * FROM monster_publications WHERE monster_slug=? ORDER BY id DESC", (slug,)
             )]
 
+    @staticmethod
+    def _species_groups(items):
+        groups = {}
+        for row in items:
+            groups.setdefault(row["speciesSlug"], []).append(row)
+        result = []
+        for key, variants in sorted(groups.items()):
+            variants.sort(key=lambda row: row["modelVariant"])
+            first = variants[0]
+            conflict = any(row.get("speciesProfileState") == "conflict" or (row["stats"], row["behavior"]) != (first["stats"], first["behavior"]) for row in variants)
+            result.append({"speciesSlug": key, "nameEn": first["name_en"], "nameRu": first["name_ru"],
+                           "modelSlugs": [row["modelSlug"] for row in variants],
+                           "statsConflict": conflict})
+        return result
+
     def snapshot(self) -> dict:
         items = self.list()
         return {
@@ -665,6 +760,7 @@ class MonsterStore:
             "project": PROJECT,
             "options": self.options(),
             "items": items,
+            "species": self._species_groups(items),
             "summary": {
                 "registered": len(items),
                 "published": sum(1 for item in items if item["status"] == "PUBLISHED"),
@@ -700,6 +796,9 @@ class MonsterStore:
             lines.extend([
                 f"\t\t[{self._lua_string(row['slug'])}] = table.freeze({{",
                 f"\t\t\tslug = {self._lua_string(row['slug'])},",
+                f"\t\t\tspeciesSlug = {self._lua_string(row['speciesSlug'])},",
+                f"\t\t\tmodelSlug = {self._lua_string(row['modelSlug'])},",
+                f"\t\t\tmodelVariant = {row['modelVariant']},",
                 f"\t\t\tnameEn = {self._lua_string(row['name_en'])},",
                 f"\t\t\tnameRu = {self._lua_string(row['name_ru'])},",
                 f"\t\t\tstatus = {self._lua_string(row['status'])},",

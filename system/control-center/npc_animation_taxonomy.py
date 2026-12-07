@@ -6,6 +6,7 @@ Never infer a game's weapon set from the NPC's name or a Roblox asset id.
 from __future__ import annotations
 import re
 from pathlib import Path
+from mnpc_asset_naming import model_slug, animation_body
 
 # Weapon sets are the same public animation sets supported by WeaponRegistry.
 # Adding a new gameplay weapon set requires adding its name here and in the
@@ -53,16 +54,14 @@ def filename(slug: str, weapon_set: str, slot: str, variant: int, extension: str
         raise ValueError(f"{slot} requires variant 01..999")
     if not SLOTS[slot] and variant != 0:
         raise ValueError(f"{slot} does not accept a variant")
-    prefix = f"{slug}_" if slug else ""
+    prefix = f"{model_slug(slug)}_" if slug else ""
     return f"{prefix}{weapon_set}_{slot}{'_%02d' % variant if variant else ''}{extension}"
 
 
 def parse(name: str, slug: str, *, allow_legacy: bool = True) -> dict | None:
     """Return semantic coordinate or None. Legacy NPC clips default to 1hs."""
     stem = Path(name).stem.lower()
-    prefix = slug.lower() + "_"
-    if stem.startswith(prefix):
-        stem = stem[len(prefix):]
+    stem = animation_body(stem, slug.lower())
     weapon_set = next((item for item in WEAPON_SETS if stem.startswith(item + "_")), None)
     if weapon_set:
         stem = stem[len(weapon_set) + 1:]

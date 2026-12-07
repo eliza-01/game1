@@ -75,6 +75,8 @@ class StudioAssetSyncTests(unittest.TestCase):
         _, destination, options = self.calls[-1]
         self.assertEqual(destination, ["npcs", "smith", "model"])
         self.assertEqual(options["placement_mode"], "monster-rig")
+        self.assertEqual(options["wrapper_name"], "smith_01")
+        self.assertEqual(options["metadata"]["monsterSlug"], "smith")
         self.assertEqual(options["metadata"]["entityKind"], "npc")
         self.assertEqual(options["metadata"]["expectedBones"], ["Root", "Arm"])
         self.assertEqual(self.npcs.queries, ["smith"])

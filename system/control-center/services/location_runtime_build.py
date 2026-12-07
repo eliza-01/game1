@@ -639,6 +639,8 @@ class RuntimePlaceBuilder:
         from .runtime_script_freshness import verify_scripts
         scripts = verify_scripts(self.root, tree)
         if self.require_scripts:
+            from .mnpc_template_runtime_validation import validate as validate_mnpc_templates
+            validate_mnpc_templates(self.root, tree)
             from .gameplay_icon_runtime import runtime_image_id
             scripts['gameplayAtlasId'] = runtime_image_id(self.root)
             from .hitbox_asset_registry import inventory

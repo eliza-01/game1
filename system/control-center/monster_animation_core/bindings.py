@@ -121,7 +121,7 @@ class MonsterAnimationBindingsMixin:
                     raise ValueError(f"animation {weapon_set}_{slot}_{variant:02d} already registered")
                 old_path = (self.root / str(row["source_path"])).resolve()
                 # Preserve the existing extension and use one canonical path for all NPCs.
-                managed_filename = f"{weapon_set}_{slot}{'_%02d' % variant if variant else ''}{ext}"
+                managed_filename = expected
                 canonical = Path("assets/source/npcs") / slug / "animations" / managed_filename
                 new_path = (self.root / canonical).resolve()
                 if not old_path.is_file():
@@ -136,9 +136,13 @@ class MonsterAnimationBindingsMixin:
                 ).fetchone()
                 scan_root = Path(str(scan["scan_root"] or "")).resolve() if scan else None
                 if scan_root and scan_root.is_dir():
-                    old_filename = npc_filename(slug, str(row["weapon_set"]), slot, variant, ext)
-                    matches = [p for p in scan_root.rglob(old_filename) if p.is_file() and p.resolve() != old_path]
-                    matches = [p for p in matches if self._sha256(p) == self._sha256(old_path)]
+                    old_set = str(row["weapon_set"])
+                    old_filename = npc_filename(slug, old_set, slot, variant, ext)
+                    legacy_filename = f"{slug}_{old_set}_{slot}{'_%02d' % variant if variant else ''}{ext}"
+                    candidates = {p.resolve() for name in {old_filename, legacy_filename}
+                                  for p in scan_root.rglob(name) if p.is_file()}
+                    matches = [p for p in sorted(candidates) if not self._managed(p)
+                               and self._sha256(p) == self._sha256(old_path)]
                     if len(matches) > 1:
                         raise ValueError("several matching source animations in the scan folder; rename manually to " + expected)
                     if matches:

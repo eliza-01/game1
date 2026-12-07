@@ -1,3 +1,4 @@
+from mnpc_asset_naming import model_slug, species_slug, model_variant
 from services import game_balance as balance
 from services import balance_patch_logs, skill_balance, monster_models
 
@@ -9,7 +10,8 @@ def snapshot(deps):
         result = []
         spawns = deps.get('monster_spawns' if kind == 'monster' else 'npc_spawns')
         for r in deps[key].snapshot()['items']:
-            model = {'slug': r['slug'], 'name': r.get('name_en', r['slug']), 'status': r.get('status', ''), 'kind': kind}
+            model = {'slug': r['slug'], 'name': r.get('name_en', r['slug']), 'status': r.get('status', ''), 'kind': kind,
+                     'modelSlug': model_slug(r['slug']), 'speciesSlug': species_slug(r['slug']), 'modelVariant': model_variant(r['slug'])}
             if spawns:
                 ready = spawns.readiness(r['slug'])
                 model['ready'] = ready['ready'] and monster_models.REQUIRED_SLOTS.issubset(ready['publishedAnimationSlots'])

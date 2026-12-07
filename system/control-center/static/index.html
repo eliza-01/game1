@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
 <link rel="stylesheet" href="asset-manager.css?v=776">
 <link rel="stylesheet" href="m337-options.css?v=658">
-<link rel="stylesheet" href="database-history.css?v=733">
+<link rel="stylesheet" href="database-history.css?v=779">
 <link rel="stylesheet" href="atlas-library.css?v=435">
 <link rel="stylesheet" href="asset-section-order.css?v=1">
 <link rel="stylesheet" href="character-animations.css?v=469">
@@ -1164,7 +1164,7 @@
 <div class="panel character-card">
 <span class="eyebrow">01 · model identity</span><h3>register model</h3>
 <div class="character-grid"><label>name en<input id="monster-name-en" autocomplete="off"></label><label>name ru<input id="monster-name-ru" autocomplete="off"></label></div>
-<label>slug<input id="monster-slug" readonly></label>
+<div class="character-grid"><label>model variant<input id="monster-model-variant" type="number" min="1" max="999" step="1" value="1"></label><label>model slug<input id="monster-slug" readonly></label></div>
 <small class="hint">Combat stats and balance are managed in Database → Main → Monsters.</small>
 <hr class="card-separator">
 <span class="eyebrow">02 · source assets</span>
@@ -1198,7 +1198,7 @@
 <label>monster<select id="monster-animation-monster"></select><small class="hint">this is the monster whose animation files will be scanned, registered and published.</small></label>
 <hr class="card-separator">
 <h3 class="subheading">animation folder</h3>
-<details id="monster-animation-filename-guide" class="naming-guide" open><summary>filename rules · monster states</summary><div id="monster-animation-filename-rules" class="filename-rules"><span class="muted">select a monster.</span></div><small class="hint">canonical names start with the monster slug. <code>idle_special_01</code>, <code>idle_special_02</code>, … are variants inside <code>idle</code>; <code>combat_idle</code> is the waiting pose while already in combat; <code>attack_01</code>, <code>attack_02</code>, … are variants inside <code>attack</code>.</small></details>
+<details id="monster-animation-filename-guide" class="naming-guide" open><summary>filename rules · monster states</summary><div id="monster-animation-filename-rules" class="filename-rules"><span class="muted">select a monster.</span></div><small class="hint">canonical names start with the numbered model slug, e.g. <code>mandragora_01_idle.rbxm</code>. The gameplay slug stays unnumbered. <code>idle_special_01</code>, <code>idle_special_02</code>, … are variants inside <code>idle</code>; <code>combat_idle</code> is the waiting pose while already in combat; <code>attack_01</code>, <code>attack_02</code>, … are variants inside <code>attack</code>.</small></details>
 <div class="picker folder-picker"><div class="folder-explorer"><input id="monster-animation-folder-path" type="text" autocomplete="off" spellcheck="false" placeholder="C:\path\to\monster-animations"><button id="choose-monster-animation-folder" type="button">explore…</button></div><small>paste a folder path or choose it in Explorer · the last monster animation folder is remembered</small></div>
 <div class="actions"><button id="scan-monster-animations" class="primary wide" type="button" disabled>scan folder</button></div>
 <div id="monster-animation-scan-status" class="status-box"><strong>nothing scanned yet</strong><span>unrecognized files can be assigned manually.</span></div>
@@ -1228,7 +1228,7 @@
 <div class="panel character-card">
 <span class="eyebrow">01 · identity and stats</span><h3>register npc</h3>
 <div class="character-grid"><label>name en<input id="npc-name-en" autocomplete="off"></label><label>name ru<input id="npc-name-ru" autocomplete="off"></label></div>
-<label>slug<input id="npc-slug" readonly><small class="hint">generated from english name as lowercase snake_case. existing registered slugs stay stable.</small></label>
+<div class="character-grid"><label>model variant<input id="npc-model-variant" type="number" min="1" max="999" step="1" value="1"></label><label>model slug<input id="npc-slug" readonly></label></div><small id="npc-species-conflict" class="hint"></small>
 <div class="npc-stats-grid monster-stats-grid"><label>HP<input id="npc-stat-hp" type="number" min="0" step="1" value="100"></label><label>attack<input id="npc-stat-damage" type="number" min="0" step="1" value="10"></label><label>attack speed<input id="npc-stat-attack-speed" type="number" min="0" step="1" value="100"></label><label>run speed<input id="npc-stat-run-speed" type="number" min="0" step="1" value="50"></label><label>critical chance %<input id="npc-stat-crit-chance" type="number" min="0" max="100" step="0.1" value="0"></label></div>
 <small class="hint">npc stats are absolute runtime values. critical chance is 0..100 percent.</small>
 <div class="npc-stats-grid monster-stats-grid"><label class="spawn-enabled"><input id="npc-behavior-retaliate" type="checkbox"><span>responds to aggression · retaliate only after being damaged</span></label><label>attack radius · studs<input id="npc-behavior-attack-radius" type="number" min="0" step="0.1" value="3"></label></div>
@@ -1299,7 +1299,7 @@
 </dialog>
 <hr class="card-separator">
 <h3 class="subheading">animation folder</h3>
-<details id="npc-animation-filename-guide" class="naming-guide" open><summary>filename rules · npc states</summary><div id="npc-animation-filename-rules" class="filename-rules"><span class="muted">select a npc.</span></div><small class="hint">canonical names use <code>{npc_slug}_{type}_{state}</code>, e.g. <code>blacksmith_base_idle_special_01.rbxm</code>. Change type and rename a registered clip together to migrate it without losing its published asset ID. The base type defaults to all equipment contexts, including unarmed. Use animation options to customize compatibility. <code>idle_special_01</code>, <code>idle_special_02</code>, … are variants inside <code>idle</code>; <code>combat_idle</code> is the waiting pose while already in combat; <code>attack_01</code>, <code>attack_02</code>, … are variants inside <code>attack</code>.</small></details>
+<details id="npc-animation-filename-guide" class="naming-guide" open><summary>filename rules · npc states</summary><div id="npc-animation-filename-rules" class="filename-rules"><span class="muted">select a npc.</span></div><small class="hint">canonical names use <code>{model_slug}_{type}_{state}</code>, e.g. <code>blacksmith_01_base_idle_special_01.rbxm</code>. Change type and rename a registered clip together to migrate it without losing its published asset ID. The base type defaults to all equipment contexts, including unarmed. Use animation options to customize compatibility. <code>idle_special_01</code>, <code>idle_special_02</code>, … are variants inside <code>idle</code>; <code>combat_idle</code> is the waiting pose while already in combat; <code>attack_01</code>, <code>attack_02</code>, … are variants inside <code>attack</code>.</small></details>
 <div class="picker folder-picker"><div class="folder-explorer"><input id="npc-animation-folder-path" type="text" autocomplete="off" spellcheck="false" placeholder="C:\path\to\npc-animations"><button id="choose-npc-animation-folder" type="button">explore…</button></div><small>paste a folder path or choose it in Explorer · the last npc animation folder is remembered</small></div>
 <div class="actions"><button id="scan-npc-animations" class="primary wide" type="button" disabled>scan folder</button></div>
 <div id="npc-animation-scan-status" class="status-box"><strong>nothing scanned yet</strong><span>unrecognized files can be assigned manually.</span></div>
@@ -1420,7 +1420,7 @@
 <script src="asset-audit.js?v=2"></script>
 <script src="database-table.js?v=733"></script>
 <script src="character-startup.js?v=724"></script>
-<script src="monster-model-editor.js?v=725"></script>
+<script src="monster-model-editor.js?v=777"></script>
 <script src="game-balance.js?v=733"></script>
 <script src="skill-editor.js?v=733"></script>
 <script src="gameplay-test.js?v=515"></script>
@@ -1433,11 +1433,11 @@
 <script src="weapon-assets.js?v=514"></script>
 <script src="weapon-workflow.js?v=555"></script>
 <script src="arrow-assets.js?v=437"></script>
-<script src="monster-registry-view.js?v=774"></script>
+<script src="monster-registry-view.js?v=777"></script>
 <script src="monster-mesh-appearance.js?v=775"></script>
-<script src="monster-assets.js?v=775"></script>
-<script src="npc-assets.js?v=437"></script>
-<script src="npc-spawns.js?v=337"></script>
+<script src="monster-assets.js?v=777"></script>
+<script src="npc-assets.js?v=777"></script>
+<script src="npc-spawns.js?v=777"></script>
 <script src="real-estate.js?v=435&visual=400&runtime=387&rig=186&atlas=202&physics=232&reuse=411"></script>
 <script src="real-estate-mesh-workflow.js?v=423"></script>
 <script src="real-estate-placement.js?v=2"></script>

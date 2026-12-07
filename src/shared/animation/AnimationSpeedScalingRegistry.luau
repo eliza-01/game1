@@ -61,6 +61,10 @@ return table.freeze({
 			stat = "RunSpeed",
 			unitsPerPercent = 1.4,
 		}),
+		["132666506933580"] = table.freeze({
+			stat = "AttackSpeed",
+			unitsPerPercent = 2.0,
+		}),
 		["134879106022438"] = table.freeze({
 			stat = "RunSpeed",
 			unitsPerPercent = 0.8,
@@ -182,6 +186,18 @@ return table.freeze({
 		["71151100957955"] = table.freeze({
 			label = "character / human_female / base_revive_01",
 			channel = "revive",
+		}),
+		["122519554073332"] = table.freeze({
+			label = "character / human_female / base_swim_death_01",
+			channel = "swim_death",
+		}),
+		["132666506933580"] = table.freeze({
+			label = "character / human_female / base_swim_idle_01",
+			channel = "swim_idle",
+		}),
+		["113043347593772"] = table.freeze({
+			label = "character / human_female / base_swim_move_01",
+			channel = "swim_move",
 		}),
 		["127579361053055"] = table.freeze({
 			label = "character / human_female / bow_attack_01",

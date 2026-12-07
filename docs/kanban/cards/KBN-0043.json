@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "KBN-0043",
+  "title": "Surface Swimming",
+  "domain": "Gameplay",
+  "status": "VALIDATING",
+  "priority": "P1",
+  "owner": "Owner + Codex",
+  "favorite": true,
+  "specPath": "docs/kanban/specs/KBN-0043.md",
+  "specSha256": "7459a29f7867dbec7e9aa6643339cb0d0f0987685d5d05f7719f5d4d6dd7dfb7",
+  "dependsOn": [],
+  "revision": 2,
+  "updatedAt": "2026-12-07T14:50:00+00:00",
+  "tasks": [
+    {
+      "id": "KBN-0043-T01",
+      "title": "Реестр анимаций swim_idle/move/death и настройки",
+      "done": true
+    },
+    {
+      "id": "KBN-0043-T02",
+      "title": "Индекс воды, плавучесть, интеграция движения/смерти",
+      "done": true
+    },
+    {
+      "id": "KBN-0043-T03",
+      "title": "Studio: регистрация клипов и физика на берегу/в воде",
+      "done": false
+    },
+    {
+      "id": "KBN-0043-T04",
+      "title": "Published DEV: PC, mobile, два клиента, streaming, regression",
+      "done": false
+    },
+    {
+      "id": "KBN-0043-T05",
+      "title": "M772: независимые глубины Idle/Move, прыжок из воды, миграция",
+      "done": true
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "KBN-0043-A01",
+      "title": "Offline: регистрация и экспорт, миграция, математика",
+      "status": "PASS",
+      "evidence": "M771: 6/6 профильных тестов, verify.py PASS; native NOT_RUN. Расширенная выборка 38/41, 3 прежних сбоя подтверждены на M770. M772: 4/4 профильных, включая реальный контроллер с Lua doubles; native NOT_RUN."
+    },
+    {
+      "id": "KBN-0043-A02",
+      "title": "Studio: вход/выход, высокая скорость, мелководье, смерть; signed immersion, jump/reentry и выход на берег",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0043-A03",
+      "title": "DEV: два клиента, PC/mobile, streaming и производительность",
+      "status": "NOT_RUN",
+      "evidence": ""
+    }
+  ]
+}

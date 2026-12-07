@@ -216,7 +216,7 @@ local function stepPose(deltaTime: number)
     -- Hard interruptions belong to life/stun, not to the cosmetic return.
     -- Ordinary completion and bounce use the smooth return below.
     if character and (targetPosition or angles.tracking or angles.releaseAt)
-        and (character:GetAttribute("LifeState") ~= "Alive" or character:GetAttribute("SkillStunned") == true) then
+        and (character:GetAttribute("LifeState") ~= "Alive" or character:GetAttribute("SkillStunned") == true or character:GetAttribute("Swimming") == true) then
         targetPosition, presentationAimDirection, activeUntil = nil, nil, 0
         AimAngleState.Reset(angles)
     end

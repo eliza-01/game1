@@ -2,6 +2,15 @@
 from .house import card
 
 ITEMS = [
+    card('character-swimming', 'Swimming · собственная вода', 'Персонаж',
+         'Плавучесть на поверхностях Water Tuner. Никакого нативного Terrain Swimming.',
+         ['Game1WaterSurface', 'swim_idle', 'swim_move', 'swim_death'], [
+             {'title': 'Движение', 'lines': [
+                 'Пространственный поиск верхней грани авторского водоёма. Плавучесть компенсирует гравитацию, движение использует текущий AirController; суша и прыжки не перестраиваются.',
+                 'Независимые signed глубины Idle/Move, плавный переход, множитель высоты прыжка относительно суши. Во время прыжка плавучесть отключена до возвращения. Наклонные декоративные поверхности не являются плавательными зонами.',
+                 'Анимации регистрируются в Animations → Base → swimming. Приёмка в Studio и DEV обязательна.',
+             ]},
+         ], ['swimming-policy','swimming-index','swimming-controller','swimming-doc']),
     card('character-hitbox-asset-contract', 'Hitbox · M667 authored bounds only', 'Сервер',
          'Единый контракт готовых bounds; нативная приёмка открыта.',
          ['CombatHitboxDefinitionSource', 'CombatHitboxMode', 'CombatHitboxError'], [

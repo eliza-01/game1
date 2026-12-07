@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local CharacterShared = Shared:WaitForChild("character")
 local CharacterMovementConfig = require(CharacterShared:WaitForChild("CharacterMovementConfig"))
+local SwimmingContact = require(CharacterShared:WaitForChild("SurfaceSwimmingContact"))
 local CharacterRegistry = require(CharacterShared:WaitForChild("CharacterRegistry"))
 
 local CharacterCameraSync = require(script.Parent:WaitForChild("CharacterCameraSync"))
@@ -285,6 +286,7 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
         if character:GetAttribute("LifeState") ~= "Dying" or character:GetAttribute("DeathPhysicsLocked") == true then
             return
         end
+        character:SetAttribute("DeathInWater", SwimmingContact.IsSwimming(character))
         character:SetAttribute("DeathPhysicsLocked", true)
         rig.controllerManager.MovingDirection = Vector3.zero
         rig.navigationRoot.AssemblyLinearVelocity = Vector3.zero

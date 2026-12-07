@@ -290,6 +290,15 @@ return table.freeze({
 		heightMultiplier = 2,
 		descentTimeMultiplier = 2,
 	}),
+	playerSwimming = table.freeze({
+		enabled = true,
+		speedMultiplier = 0.6,
+		idleImmersionStuds = 4.7,
+		moveImmersionStuds = 4,
+		jumpHeightMultiplier = 1,
+		bobAmplitude = 0.08,
+		bobPeriod = 2,
+	}),
 	debugUi = table.freeze({
 		showPublishedControls = true,
 		startInHub = false,

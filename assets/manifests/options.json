@@ -459,5 +459,14 @@
   },
   "mnpcDemand": {
     "enabled": true
+  },
+  "playerSwimming": {
+    "enabled": true,
+    "speedMultiplier": 0.6,
+    "idleImmersionStuds": 4.7,
+    "moveImmersionStuds": 4.0,
+    "jumpHeightMultiplier": 1.0,
+    "bobAmplitude": 0.08,
+    "bobPeriod": 2.0
   }
 }

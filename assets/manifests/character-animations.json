@@ -234,6 +234,48 @@
       "status": "PUBLISHED"
     },
     {
+      "id": "human_female__base__swim_death__01",
+      "characterId": "human_female",
+      "name": "base_swim_death_01",
+      "sourcePath": "assets/source/characters/human/female/human_female/animations/base/base_swim_death_01.rbxm",
+      "preparedPath": "assets/source/characters/human/female/human_female/animations/base/base_swim_death_01.rbxm",
+      "sha256": "91b963a1771629bbc9b3e645be8a8b4496b856dd7a5583bfa1e05b1c0ca6b62c",
+      "sourceSha256": "91b963a1771629bbc9b3e645be8a8b4496b856dd7a5583bfa1e05b1c0ca6b62c",
+      "assetId": "122519554073332",
+      "publishedSha256": "91b963a1771629bbc9b3e645be8a8b4496b856dd7a5583bfa1e05b1c0ca6b62c",
+      "moderationState": "Approved",
+      "revision": 1,
+      "status": "PUBLISHED"
+    },
+    {
+      "id": "human_female__base__swim_idle__01",
+      "characterId": "human_female",
+      "name": "base_swim_idle_01",
+      "sourcePath": "assets/source/characters/human/female/human_female/animations/base/base_swim_idle_01.rbxm",
+      "preparedPath": "assets/source/characters/human/female/human_female/animations/base/base_swim_idle_01.rbxm",
+      "sha256": "1865a3f83e5b25e661ea01a29a55041de2d2387d34db1342c0dd45dc5679cdb6",
+      "sourceSha256": "1865a3f83e5b25e661ea01a29a55041de2d2387d34db1342c0dd45dc5679cdb6",
+      "assetId": "132666506933580",
+      "publishedSha256": "1865a3f83e5b25e661ea01a29a55041de2d2387d34db1342c0dd45dc5679cdb6",
+      "moderationState": "Approved",
+      "revision": 1,
+      "status": "PUBLISHED"
+    },
+    {
+      "id": "human_female__base__swim_move__01",
+      "characterId": "human_female",
+      "name": "base_swim_move_01",
+      "sourcePath": "assets/source/characters/human/female/human_female/animations/base/base_swim_move_01.rbxm",
+      "preparedPath": "assets/source/characters/human/female/human_female/animations/base/base_swim_move_01.rbxm",
+      "sha256": "be8458aca3f6fb6d7bef884e78415689f0ce3c10ba26eba789ddef2ef49d7ca0",
+      "sourceSha256": "be8458aca3f6fb6d7bef884e78415689f0ce3c10ba26eba789ddef2ef49d7ca0",
+      "assetId": "113043347593772",
+      "publishedSha256": "be8458aca3f6fb6d7bef884e78415689f0ce3c10ba26eba789ddef2ef49d7ca0",
+      "moderationState": "Approved",
+      "revision": 1,
+      "status": "PUBLISHED"
+    },
+    {
       "id": "human_female__weapon__bow__attack__01",
       "characterId": "human_female",
       "name": "bow_attack_01",
@@ -1030,6 +1072,42 @@
       "weight": 100,
       "looped": false,
       "priority": "Action"
+    },
+    {
+      "id": "binding__human_female__base__swim_death__01",
+      "characterId": "human_female",
+      "scope": "base",
+      "weaponSet": "",
+      "slot": "swim_death",
+      "variant": 1,
+      "clipId": "human_female__base__swim_death__01",
+      "weight": 100,
+      "looped": false,
+      "priority": "Action"
+    },
+    {
+      "id": "binding__human_female__base__swim_idle__01",
+      "characterId": "human_female",
+      "scope": "base",
+      "weaponSet": "",
+      "slot": "swim_idle",
+      "variant": 1,
+      "clipId": "human_female__base__swim_idle__01",
+      "weight": 100,
+      "looped": true,
+      "priority": "Movement"
+    },
+    {
+      "id": "binding__human_female__base__swim_move__01",
+      "characterId": "human_female",
+      "scope": "base",
+      "weaponSet": "",
+      "slot": "swim_move",
+      "variant": 1,
+      "clipId": "human_female__base__swim_move__01",
+      "weight": 100,
+      "looped": true,
+      "priority": "Movement"
     },
     {
       "id": "binding__human_female__social__atk__01",

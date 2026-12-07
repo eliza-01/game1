@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local CharacterShared = Shared:WaitForChild("character")
+local SwimmingContact = require(CharacterShared:WaitForChild("SurfaceSwimmingContact"))
 local CombatShared = Shared:WaitForChild("combat")
 local Config = require(CombatShared:WaitForChild("AttackConfig"))
 local AttackTimelineConfig = require(CombatShared:WaitForChild("AttackTimelineConfig"))
@@ -76,6 +77,7 @@ local function applyMeleeArc(player: Player, character: Model, root: BasePart,
     if not session or session.serial ~= serial or session.character ~= character
         or session.clientAttackId ~= clientAttackId or session.environmentBlocked
         or player.Character ~= character or character:GetAttribute("LifeState") ~= "Alive" then return false end
+    if SwimmingContact.IsSwimming(character) then return false end
     if string.lower(tostring(character:GetAttribute("EquippedWeaponType") or "")) == "bow" then return false end
     local reach = math.clamp(tonumber(character:GetAttribute("AttackRadius")) or Config.Range, 1, Config.MaxAimDistance)
     local arcAngle = math.clamp(tonumber(character:GetAttribute("MeleeArcAngle")) or Config.MeleeDefaultArcAngle, 1, 360)
@@ -251,7 +253,7 @@ local function finishBowRelease(player: Player, pending: any): boolean
     pendingBowReleases[player] = nil -- consume once, including rejected shots
     local character = pending.character
     local root = character:FindFirstChild("RootCollider")
-    if not pending.sample or not validBowRelease(player, pending)
+    if not pending.sample or not validBowRelease(player, pending) or SwimmingContact.IsSwimming(character)
         or not root or not root:IsA("BasePart") then
         BowHitscanService.RejectVisual(player, pending.clientAttackId)
         return false
@@ -364,7 +366,7 @@ local function attack(player: Player, payload: any)
         return
     end
 
-    if character:GetAttribute("SkillStunned") == true then return end
+    if character:GetAttribute("SkillStunned") == true or SwimmingContact.IsSwimming(character) then return end
     local descriptor = allowedAttackDescriptor(character, clipId)
     local fallback = clipId == GameplayFallback.ClipId and GameplayFallback.Allowed(character)
         and character:GetAttribute("Game1GameplayTestOwner") == player.UserId

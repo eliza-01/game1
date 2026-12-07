@@ -56,6 +56,42 @@ return table.freeze({
 						document = nil,
 					}),
 				}),
+				["swim_death"] = table.freeze({
+					table.freeze({
+						clipId = "human_female__base__swim_death__01",
+						assetId = "122519554073332",
+						animationId = "rbxassetid://122519554073332",
+						variant = 1,
+						weight = 100,
+						looped = false,
+						priority = "Action",
+						document = nil,
+					}),
+				}),
+				["swim_idle"] = table.freeze({
+					table.freeze({
+						clipId = "human_female__base__swim_idle__01",
+						assetId = "132666506933580",
+						animationId = "rbxassetid://132666506933580",
+						variant = 1,
+						weight = 100,
+						looped = true,
+						priority = "Movement",
+						document = nil,
+					}),
+				}),
+				["swim_move"] = table.freeze({
+					table.freeze({
+						clipId = "human_female__base__swim_move__01",
+						assetId = "113043347593772",
+						animationId = "rbxassetid://113043347593772",
+						variant = 1,
+						weight = 100,
+						looped = true,
+						priority = "Movement",
+						document = nil,
+					}),
+				}),
 			}),
 			emotions = table.freeze({
 			}),

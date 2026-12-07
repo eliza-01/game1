@@ -246,6 +246,46 @@ def normalize_player_jump(change, base=None):
     return result
 
 
+PLAYER_SWIMMING_DEFAULTS = {
+    'enabled': True, 'speedMultiplier': 0.6, 'idleImmersionStuds': 2.2,
+    'moveImmersionStuds': 2.2, 'jumpHeightMultiplier': 1.0,
+    'bobAmplitude': 0.08, 'bobPeriod': 2.0,
+}
+
+
+def normalize_player_swimming(change, base=None):
+    import math
+    if not isinstance(change, dict) or set(change) - (set(PLAYER_SWIMMING_DEFAULTS) | {'immersionStuds'}):
+        raise ValueError('playerSwimming: unknown field')
+    change = dict(change)
+    # M772: migrate authored depth to both slots; explicit split values win.
+    if 'immersionStuds' in change:
+        old = change.pop('immersionStuds')
+        if type(old) not in (int, float) or not math.isfinite(old):
+            raise ValueError('playerSwimming.immersionStuds must be finite')
+        change.setdefault('idleImmersionStuds', old)
+        change.setdefault('moveImmersionStuds', old)
+    result = deepcopy(PLAYER_SWIMMING_DEFAULTS)
+    if base is not None:
+        result.update(normalize_player_swimming(base))
+    bounds = {'speedMultiplier': (0.1, 1.0), 'jumpHeightMultiplier': (0.1, 4.0),
+              'bobAmplitude': (0.0, 0.2), 'bobPeriod': (1.0, 8.0)}
+    for key, value in change.items():
+        if key == 'enabled':
+            if type(value) is not bool:
+                raise ValueError('playerSwimming.enabled must be boolean')
+        else:
+            if type(value) not in (int, float) or not math.isfinite(value):
+                raise ValueError(f'playerSwimming.{key} must be finite')
+            if key in bounds:
+                low, high = bounds[key]
+                if not low <= value <= high:
+                    raise ValueError(f'playerSwimming.{key} must be finite {low}..{high}')
+            value = float(value)
+        result[key] = value
+    return result
+
+
 NPC_OVERHEAD_DEFAULTS = {
     "desktop": {"nameRadiusStuds": 70, "healthRadiusStuds": 70},
     "mobile": {"nameRadiusStuds": 70, "healthRadiusStuds": 70},
@@ -398,6 +438,7 @@ DEFAULT_PAYLOAD = {
     "staticWorldLod": normalize_static_world_lod({}),
     "worldStreaming": {"targetRadiusStuds": 150},
     "playerJump": {"heightMultiplier": 2.0, "descentTimeMultiplier": 2.0},
+    "playerSwimming": deepcopy(PLAYER_SWIMMING_DEFAULTS),
     "debugUi": {"showPublishedControls": False, "startInHub": False, "startedLanguage": False, "startLocale": "auto"},
     "cameraPresets": [],
     "activeCameraPreset": "",
@@ -457,6 +498,7 @@ class OptionsStore:
         normalize_static_world_lod(payload.get('staticWorldLod', DEFAULT_PAYLOAD['staticWorldLod']))
         normalize_world_streaming(payload.get('worldStreaming', DEFAULT_PAYLOAD['worldStreaming']))
         normalize_player_jump(payload.get('playerJump', DEFAULT_PAYLOAD['playerJump']))
+        normalize_player_swimming(payload.get('playerSwimming', PLAYER_SWIMMING_DEFAULTS))
         normalize_debug_ui(payload.get('debugUi', DEFAULT_PAYLOAD['debugUi']))
         animations = payload.get("characterAnimations") or {}
         for key in ("deathPlaybackPercent", "revivePlaybackPercent"):
@@ -491,6 +533,7 @@ class OptionsStore:
             "\tmnpcDemand = " + lua_literal(normalize_mnpc_demand(payload.get('mnpcDemand', DEFAULT_PAYLOAD['mnpcDemand']))) + ",",
             "\tstaticWorldLod = " + lua_literal(normalize_static_world_lod(payload.get('staticWorldLod', DEFAULT_PAYLOAD['staticWorldLod']))) + ",",
             "\tplayerJump = " + lua_literal(normalize_player_jump(payload.get('playerJump', DEFAULT_PAYLOAD['playerJump']))) + ",",
+            "\tplayerSwimming = " + lua_literal(normalize_player_swimming(payload.get('playerSwimming', PLAYER_SWIMMING_DEFAULTS))) + ",",
             "\tdebugUi = " + lua_literal(normalize_debug_ui(payload.get('debugUi', DEFAULT_PAYLOAD['debugUi']))) + ",",
             "\tcharacterAnimations = table.freeze({",
             f"\t\tdeathPlaybackPercent = {float(animations['deathPlaybackPercent']):.12g},",
@@ -526,10 +569,14 @@ class OptionsStore:
         if 'socketRanges' in payload:
             del payload['socketRanges']
             changed = True
-        for field in ('healthUi', 'npcOverhead', 'monsterAi', 'mnpcDemand', 'staticWorldLod', 'debugUi', 'worldStreaming', 'playerJump', 'uiPresentation', 'socketRuntime', 'rotations', 'assetMechanics', 'flora', 'characterCreation'):
+        for field in ('healthUi', 'npcOverhead', 'monsterAi', 'mnpcDemand', 'staticWorldLod', 'debugUi', 'worldStreaming', 'playerJump', 'playerSwimming', 'uiPresentation', 'socketRuntime', 'rotations', 'assetMechanics', 'flora', 'characterCreation'):
             if field not in payload:
                 payload[field] = deepcopy(DEFAULT_PAYLOAD[field])
                 changed = True
+        normalized_swimming = normalize_player_swimming(payload['playerSwimming'])
+        if normalized_swimming != payload['playerSwimming']:
+            payload['playerSwimming'] = normalized_swimming
+            changed = True
         normalized_mechanics = normalize_asset_mechanics(payload['assetMechanics'])
         if normalized_mechanics != payload['assetMechanics']:
             payload['assetMechanics'] = normalized_mechanics
@@ -689,6 +736,8 @@ class OptionsStore:
                                                        payload.get('healthUi', HEALTH_UI_DEFAULTS))
         if 'playerJump' in request:
             payload['playerJump'] = normalize_player_jump(request['playerJump'], payload.get('playerJump', DEFAULT_PAYLOAD['playerJump']))
+        if 'playerSwimming' in request:
+            payload['playerSwimming'] = normalize_player_swimming(request['playerSwimming'], payload.get('playerSwimming'))
         if 'worldStreaming' in request:
             payload['worldStreaming'] = normalize_world_streaming(
                 request['worldStreaming'], payload.get('worldStreaming', DEFAULT_PAYLOAD['worldStreaming']))

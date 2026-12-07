@@ -115,6 +115,12 @@ function AnimationResolver.ListForCharacter(character: Model, includeProcedural:
 end
 
 function AnimationResolver.ResolveLocomotion(character: Model, slot: string)
+    if slot == "swim_idle" or slot == "swim_move" then
+        -- Full-body base clips, never a weapon stance or native attack Lower.
+        local row = AnimationResolver.Resolve(character, "base", nil, slot)
+        if not row and slot == "swim_move" then row = AnimationResolver.Resolve(character, "base", nil, "swim_idle") end
+        return row or AnimationResolver.Resolve(character, "base", nil, "idle")
+    end
 	local weaponSet = tostring(character:GetAttribute("AnimationWeaponSet") or "")
 	if weaponSet ~= "" and weaponSet ~= "base" and weaponSet ~= "unarmed" then
 		local weaponRow = AnimationResolver.Resolve(character, "weapon", weaponSet, slot)

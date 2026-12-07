@@ -184,6 +184,10 @@ local function movementSlot(): string
 	if not character then
 		return "idle"
 	end
+    local swimState = character:GetAttribute("MovementState")
+    if character:GetAttribute("Swimming") == true then
+        return if swimState == "SwimMove" then "swim_move" else "swim_idle"
+    end
 	if attackLowerBodyActive then
 		-- RobloxLineage composition: upper body comes from the attack source rig,
 		-- while the visible lower body remains live locomotion. Stopping during the
@@ -322,7 +326,18 @@ refreshLoop = function()
 	loopPending = false
 	-- The server attribute owns the stun lifetime. Interrupt any composed attack
 	-- and reuse the published social clip in the existing action/cache owner.
-	if character:GetAttribute("SkillStunned") == true then
+    local swimming = character:GetAttribute("Swimming") == true
+    if swimming and currentActionSlot ~= "" and currentActionSlot ~= "death" and currentActionSlot ~= "revive" then
+        -- Invalidate any pending native/upper-body preparation with the existing
+        -- action token; keep the server-owned stun/root effect, not its land pose.
+        stopCurrentAction(0.06)
+        currentAction = nil
+        currentActionSlot = ""
+        currentActionLockedUntil = 0
+        character:SetAttribute("AnimationActionSlot", nil)
+        character:SetAttribute("AnimationActionClip", nil)
+    end
+	if character:GetAttribute("SkillStunned") == true and not swimming then
 		if currentActionSlot ~= "stun" then
 			if airborneSequence ~= -1 then jumpStartFinished = true end
 			local descriptor = SocialAnimationPlayback.Resolve(character, "unaware")
@@ -369,7 +384,7 @@ refreshLoop = function()
         return
     end
 	local slot = movementSlot()
-	local inJump = character:GetAttribute("AnimationAirborne") == true
+	local inJump = not swimming and character:GetAttribute("AnimationAirborne") == true
 	local sequence = tonumber(character:GetAttribute("AnimationJumpSequence")) or 0
 	if inJump then
         -- Jump has no published verified Lower. Transfer this attack to the
@@ -533,7 +548,8 @@ end
 local function playBaseLifeAction(slot: string)
 	-- Resolve once per life transition; no asynchronous Stopped callback can
 	-- release the new character or retire a pose before its successor is ready.
-	lifeRequest = { slot = slot, deadline = os.clock() + LIFE_LOAD_SECONDS, nextProbe = 0 }
+	lifeRequest = { slot = slot, deadline = os.clock() + LIFE_LOAD_SECONDS, nextProbe = 0,
+        waterDeath = slot == "death" and (character:GetAttribute("Swimming") == true or character:GetAttribute("DeathInWater") == true) }
 end
 
 local function playDeath()
@@ -550,7 +566,14 @@ local function stepLifeRequest()
 	if now < request.nextProbe then return end
 	request.nextProbe = now + RETRY_SECONDS
 	if cache then
-		request.descriptor = request.descriptor or AnimationResolver.Resolve(boundCharacter, "base", nil, request.slot)
+        if not request.descriptor then
+            if request.waterDeath or (request.slot == "death" and not request.waterFallback and boundCharacter:GetAttribute("DeathInWater") == true) then
+                request.descriptor = AnimationResolver.Resolve(boundCharacter, "base", nil, "swim_death")
+                request.waterDeath = request.descriptor ~= nil
+                if not request.descriptor then request.waterFallback = true end
+            end
+            request.descriptor = request.descriptor or AnimationResolver.Resolve(boundCharacter, "base", nil, request.slot)
+        end
 		request.track = request.track or (request.descriptor and cache:Get(request.descriptor))
 	end
 	local track = request.track
@@ -588,6 +611,14 @@ local function stepLifeRequest()
 		end
 		print(("[game1][animation-life] %s ready · %s · length %.3f"):format(slot, tostring(request.descriptor.animationId), track.Length))
 	elseif now >= request.deadline and not request.reported then
+        if request.waterDeath and not request.waterFallback then
+            -- Missing/failed water assets cannot stall the normal death flow.
+            request.waterDeath, request.waterFallback = false, true
+            request.descriptor, request.track = nil,nil
+            request.deadline = now + LIFE_LOAD_SECONDS
+            warn("[game1][swimming] swim_death unavailable; using ordinary death")
+            return
+        end
 		request.reported = true
 		warn(("[game1][animation-life] %s not ready after %ds · %s"):format(request.slot, LIFE_LOAD_SECONDS,
 			tostring(request.descriptor and request.descriptor.animationId or "no descriptor/Animator")))
@@ -740,7 +771,7 @@ local function bindCharacter(newCharacter: Model)
 		nextAnimatorProbe = os.clock() + RETRY_SECONDS
 		warn("[game1][animation] Animator missing; visual unavailable, gameplay continues; retrying")
 	end
-	local refreshAttributes = { "SkillStunned", "GameplayTestHubRunMultiplier", "MovementState", "InCombat", "AnimationMovementDirection", "AnimationWeaponSet", "RunSpeed", "AttackSpeed", "AttackMovementLocomotionMode", "AttackMovementRunSpeedMultiplier", "AnimationAirborne", "AnimationJumpSequence" }
+	local refreshAttributes = { "SkillStunned", "GameplayTestHubRunMultiplier", "MovementState", "Swimming", "InCombat", "AnimationMovementDirection", "AnimationWeaponSet", "RunSpeed", "AttackSpeed", "AttackMovementLocomotionMode", "AttackMovementRunSpeedMultiplier", "AnimationAirborne", "AnimationJumpSequence" }
 	for _, attribute in ipairs(refreshAttributes) do
 		table.insert(connections, newCharacter:GetAttributeChangedSignal(attribute):Connect(refreshLoop))
 	end
@@ -752,7 +783,7 @@ end
 -- This function ACCEPTS an attack immediately from authored metadata.  Loading
 -- the animation can take many frames or fail; it has no veto over gameplay.
 function CharacterAnimationController.PlayAction(slot: string)
-    if not character or lifeTransition then return nil end
+    if not character or lifeTransition or character:GetAttribute("Swimming") == true then return nil end
     if character:GetAttribute("SkillStunned") == true then return nil end
     local now = os.clock()
     if currentActionSlot == "attack" and now < currentActionLockedUntil then return nil end

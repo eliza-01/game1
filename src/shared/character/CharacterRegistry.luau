@@ -4,7 +4,7 @@ return table.freeze({
 	project = "game1",
 	activeArchetypeId = "human_male",
 	defaultArchetypeId = "human_male",
-	studioAdminArchetypeId = "human_male",
+	studioAdminArchetypeId = "human_female",
 	archetypes = {
 		table.freeze({
 			id = "human_female",

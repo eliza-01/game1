@@ -38,6 +38,7 @@ end
 function AttackController.SetAutomaticAttack(enabled: boolean)
     local character = Players.LocalPlayer.Character
     local accepted = enabled and character ~= nil and character:GetAttribute("LifeState") == "Alive"
+        and character:GetAttribute("Swimming") ~= true
         and Targeting.HasAttackTarget(character)
     repeatInput.SetAutomatic(accepted == true)
     nextRangeCheckAt = os.clock() + RANGE_CHECK_INTERVAL
@@ -143,7 +144,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
         if repeatInput.IsAutomatic() and os.clock() >= nextRangeCheckAt then
             nextRangeCheckAt = os.clock() + RANGE_CHECK_INTERVAL
             local c = Players.LocalPlayer.Character
-            if not c or c:GetAttribute("LifeState") ~= "Alive" or not Targeting.HasAttackTarget(c) then
+            if not c or c:GetAttribute("LifeState") ~= "Alive" or c:GetAttribute("Swimming") == true or not Targeting.HasAttackTarget(c) then
                 repeatInput.SetAutomatic(false)
             end
         end
@@ -155,7 +156,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
         if sequence <= 0 then
             if not repeatInput.IsActive() then return end
             local c = Players.LocalPlayer.Character
-            if not c or c:GetAttribute("LifeState") ~= "Alive" or UiInputGuard.IsWorldSuspended()
+            if not c or c:GetAttribute("LifeState") ~= "Alive" or c:GetAttribute("Swimming") == true or UiInputGuard.IsWorldSuspended()
                 or GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() then
                 repeatInput.Clear()
                 return
@@ -170,6 +171,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
         if playerCharacter ~= expectedCharacter
             or not playerCharacter or playerCharacter:GetAttribute("LifeState") ~= "Alive"
             or playerCharacter:GetAttribute("SkillStunned") == true
+            or playerCharacter:GetAttribute("Swimming") == true
             or now > presentationUntil then
             finishPresentation(sequence)
             return
@@ -206,7 +208,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
             return
         end
 
-        if character:GetAttribute("SkillStunned") == true then return end
+        if character:GetAttribute("SkillStunned") == true or character:GetAttribute("Swimming") == true then return end
         if not animationController then return end
         local isBow = string.lower(tostring(character:GetAttribute("EquippedWeaponType") or "")) == "bow"
         -- Bow facing starts with Draw, not with the late target snapshot.

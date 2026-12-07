@@ -7,6 +7,7 @@
   const state = {catalog: null, domain: 'house', query: '', open: null, mode: new Map(), sources: new Map(), errors: new Map(), fireplaceSettings: null, fireplaceLimits: null, fireplaceBusy: false};
   state.mode.set('windmill-02','settings');
   state.mode.set('gates-01','settings');
+  state.mode.set('character-swimming','settings');
   const DOMAIN_KEY = 'game1.mechanics.domain.v1';
   try {state.domain = localStorage.getItem(DOMAIN_KEY) || 'house';if(state.domain==='windmill')state.domain='assets';} catch {}
 
@@ -138,6 +139,15 @@
     host.append(form);
   }
   const ASSET_SETTINGS = {
+    'character-swimming': {group:'playerSwimming', fields:[
+      ['enabled','Swimming enabled','checkbox'],
+      ['speedMultiplier','Speed · run multiplier','number',0.1,1],
+      ['idleImmersionStuds','Idle immersion · studs','number'],
+      ['moveImmersionStuds','Move immersion · studs','number'],
+      ['jumpHeightMultiplier','Jump height · multiplier','number',0.1,4],
+      ['bobAmplitude','Bobbing · studs','number',0,0.2],
+      ['bobPeriod','Bobbing · sec','number',1,8],
+    ]},
     'windmill-02': {group:'rotations', slug:'windmill_02', fields:[
       ['enabled','Вращение включено','checkbox'],
       ['secondsPerRevolution','360° · секунд','number',0.25,120],
@@ -156,7 +166,7 @@
     try {
       const response = await fetch('/api/options');
       const data = await response.json();
-      const values = data[spec.group]?.[spec.slug];
+      const values = spec.slug ? data[spec.group]?.[spec.slug] : data[spec.group];
       if (!response.ok || !values) throw new Error(data.error || 'Настройки недоступны');
       if (!host.isConnected) return;
       host.replaceChildren();
@@ -167,7 +177,7 @@
         const input=element('input');
         input.type=type;input.name=key;
         if(type==='checkbox')input.checked=values[key]===true;
-        else {input.min=String(min);input.max=String(max);input.step='any';input.required=true;input.value=String(values[key]);}
+        else {if(min!==undefined)input.min=String(min);if(max!==undefined)input.max=String(max);input.step='any';input.required=true;input.value=String(values[key]);}
         field.append(element('span','mx-setting-name',label),input);
         grid.append(field);
       }
@@ -188,9 +198,9 @@
         save.disabled=true;
         try {
           const response=await fetch('/api/options',{method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({[spec.group]:{[spec.slug]:next}})});
+            body:JSON.stringify({[spec.group]:spec.slug ? {[spec.slug]:next} : next})});
           const data=await response.json();
-          if(!response.ok||!data[spec.group]?.[spec.slug])throw new Error(data.error||`HTTP ${response.status}`);
+          if(!response.ok||!(spec.slug ? data[spec.group]?.[spec.slug] : data[spec.group]))throw new Error(data.error||`HTTP ${response.status}`);
           state.sources.delete(`${item.id}:windmill-options`);
           status('Настройки сохранены · Rojo Sync / новый Play.');
         }catch(error){status(`Настройки: ${error.message}`,true);}

@@ -18,7 +18,10 @@ local AttackConfig = require(CombatShared:WaitForChild("AttackConfig"))
 local MeleeFacingPolicy = require(CombatShared:WaitForChild("MeleeFacingPolicy"))
 local GameOptions = require(Game1Shared:WaitForChild("GameOptions"))
 local JumpSettings = GameOptions.PlayerJumpSettings()
+local SwimSettings = GameOptions.PlayerSwimmingSettings()
+local SwimPolicy = require(CharacterShared:WaitForChild("SurfaceSwimmingPolicy"))
 
+local Swim = require(script.Parent:WaitForChild("SurfaceSwimmingController"))
 local MovementController = {}
 
 local localPlayer = Players.LocalPlayer
@@ -61,6 +64,7 @@ local airController: AirController? = nil
 local groundSensor: ControllerPartSensor? = nil
 
 local function clearCharacter()
+    Swim.Reset()
     touchJumpHeld = false
 	if meleeArcConnection then meleeArcConnection:Disconnect(); meleeArcConnection = nil end
 	meleeMaxResidualYaw = MeleeFacingPolicy.MaxResidualYaw(nil)
@@ -195,6 +199,7 @@ local function bindCharacter(newCharacter: Model)
 	newCharacter:SetAttribute("AnimationMovementMode", movementMode)
 	newCharacter:SetAttribute("AttackMovementActive", false)
 	newCharacter:SetAttribute("AnimationMovementDirection", movementDirectionMode)
+	newCharacter:SetAttribute("Swimming", false)
 	newCharacter:SetAttribute("MovementState", "Idle")
 	newCharacter:SetAttribute("MovementStateAuthority", "ClientDerivedPresentation")
 	-- Movement owns jump state; animation only reads these presentation attributes.
@@ -202,7 +207,7 @@ local function bindCharacter(newCharacter: Model)
 	newCharacter:SetAttribute("AnimationJumpSequence", 0)
 	for _, attribute in ipairs({"RunSpeed"}) do
 		newCharacter:GetAttributeChangedSignal(attribute):Connect(function()
-			if character == newCharacter and controllerManager then
+			if character == newCharacter and controllerManager and newCharacter:GetAttribute("Swimming") ~= true then
 				controllerManager.BaseMoveSpeed = baseMoveSpeedForCurrentState(newCharacter)
 			end
 		end)
@@ -268,7 +273,7 @@ local function cameraRelativeDirection(axis: Vector2): Vector3
 end
 
 local function isGrounded(): boolean
-	return groundSensor ~= nil and groundSensor.SensedPart ~= nil
+	return not Swim.IsJumpSuspended() and groundSensor ~= nil and groundSensor.SensedPart ~= nil
 end
 
 local function walkModifierDown(): boolean
@@ -399,6 +404,7 @@ local function applyAimFacingCompensation(now: number, deltaTime: number, moving
 end
 
 local function applyMovementMode(walkModifierActive: boolean, backwardActive: boolean)
+    if character and character:GetAttribute("Swimming") == true then return end
 	-- During an attack the equipped weapon profile owns both the lower-body
 	-- locomotion family and the physical movement fraction. This mirrors the
 	-- RobloxLineage upper-body-over-live-locomotion contract: attacks never plant
@@ -450,17 +456,19 @@ local function performJump()
 	if not navigationRoot or not controllerManager or not airController then
 		return
 	end
-	if not isGrounded() or os.clock() < airLockUntil or jumpInFlight then
+    local swimming = character and character:GetAttribute("Swimming") == true
+	if (not swimming and not isGrounded()) or os.clock() < airLockUntil or jumpInFlight then
 		return
 	end
-
-	controllerManager.ActiveController = airController
-	jumpInFlight = true
-	airLockUntil = os.clock() + CharacterConfig.JumpGroundIgnoreTime
-
 	local upwardSpeed = navigationRoot.AssemblyLinearVelocity:Dot(Vector3.yAxis)
-	local deltaVelocity = math.max(CharacterConfig.JumpVelocity * math.sqrt(JumpSettings.heightMultiplier) - upwardSpeed, 0)
+    local targetVelocity = CharacterConfig.JumpVelocity * math.sqrt(JumpSettings.heightMultiplier)
+    if swimming then targetVelocity = SwimPolicy.JumpVelocity(targetVelocity, SwimSettings.jumpHeightMultiplier) end
+	local deltaVelocity = math.max(targetVelocity - upwardSpeed, 0)
 	if deltaVelocity > 0 then
+        if swimming then Swim.BeginJump(character,navigationRoot) end
+        controllerManager.ActiveController = airController
+        jumpInFlight = true
+        airLockUntil = os.clock() + CharacterConfig.JumpGroundIgnoreTime
 		navigationRoot:ApplyImpulse(Vector3.yAxis * navigationRoot.AssemblyMass * deltaVelocity)
 		-- Only a real impulse starts the presentation, never an unaccepted input.
 		if character then
@@ -498,6 +506,28 @@ local function updateJumpDescent()
     force.Enabled = enabled
 end
 
+local function updateSwimming(direction: Vector3, deltaTime: number): boolean
+    local wasSwimming = character:GetAttribute("Swimming") == true
+    if not Swim.Update(character, navigationRoot, controllerManager, airController, groundSensor, direction, deltaTime) then
+        if wasSwimming then
+            controllerManager.BaseMoveSpeed = baseMoveSpeedForCurrentState(character)
+            controllerManager.ActiveController = if isGrounded() then groundController else airController
+            character:SetAttribute("MovementState", "Idle")
+        end
+        return false
+    end
+    jumpInFlight = false
+    airLockUntil = 0
+    if fallForce then fallForce.Enabled = false end
+    movementDirectionMode = "Forward"
+    if attackMovementActive then
+        attackMovementActive = false
+        attackMovementEndsAt = 0
+        character:SetAttribute("AttackMovementActive", false)
+    end
+    return true
+end
+
 local function updateMovement(deltaTime: number)
 	if not character or not character.Parent then
 		clearCharacter()
@@ -508,6 +538,7 @@ local function updateMovement(deltaTime: number)
 	end
 
 	if character and tostring(character:GetAttribute("LifeState") or "Alive") ~= "Alive" then
+        Swim.Reset() -- keep the local Swimming latch for the death clip
         if fallForce then fallForce.Enabled = false end
         jumpInFlight = false
         character:SetAttribute("AnimationAirborne", false)
@@ -525,11 +556,14 @@ local function updateMovement(deltaTime: number)
         jumpRequested = false
         touchJumpHeld = false
         controllerManager.MovingDirection = Vector3.zero
+        if updateSwimming(Vector3.zero, deltaTime) then return end
         updateJumpDescent()
         return
     end
 	if UserInputService:GetFocusedTextBox() then
+        jumpRequested = false
 		controllerManager.MovingDirection = Vector3.zero
+        if updateSwimming(Vector3.zero, deltaTime) then return end
 		updateJumpDescent()
 		return
 	end
@@ -544,6 +578,13 @@ local function updateMovement(deltaTime: number)
 	if not movementLocked then
 		moveDirection = cameraRelativeDirection(axis)
 	end
+	if updateSwimming(moveDirection, deltaTime) then
+        if jumpRequested or touchJumpHeld then
+            jumpRequested = false
+            if not movementLocked and character:GetAttribute("SkillStunned") ~= true then performJump() end
+        end
+        return
+    end
 	local backwardActive = backwardLocomotion(moveDirection)
 	controllerManager.MovingDirection = moveDirection
 	-- Derive the leg animation from THIS frame's input, not the previous

@@ -63,6 +63,19 @@ function GameOptions.CharacterCreationSettings(): {[string]: any}
     return Registry.characterCreation or {enabled = false}
 end
 
+function GameOptions.PlayerSwimmingSettings(): {[string]: any}
+    local source = Registry.playerSwimming or {}
+    return {
+        enabled = source.enabled ~= false,
+        speedMultiplier = math.clamp(finite(source.speedMultiplier, 0.6), 0.1, 1),
+        idleImmersionStuds = finite(source.idleImmersionStuds, 2.2),
+        moveImmersionStuds = finite(source.moveImmersionStuds, 2.2),
+        jumpHeightMultiplier = math.clamp(finite(source.jumpHeightMultiplier, 1), 0.1, 4),
+        bobAmplitude = math.clamp(finite(source.bobAmplitude, 0.08), 0, 0.2),
+        bobPeriod = math.clamp(finite(source.bobPeriod, 2), 1, 8),
+    }
+end
+
 function GameOptions.PlayerJumpSettings(): {[string]: number}
     local jump = Registry.playerJump or {}
     return {

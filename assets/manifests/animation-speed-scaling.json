@@ -117,6 +117,11 @@
       "unitsPerPercent": 1.4
     },
     {
+      "assetId": "132666506933580",
+      "stat": "AttackSpeed",
+      "unitsPerPercent": 2.0
+    },
+    {
       "assetId": "134879106022438",
       "stat": "RunSpeed",
       "unitsPerPercent": 0.8

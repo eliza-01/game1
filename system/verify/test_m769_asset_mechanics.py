@@ -107,6 +107,11 @@ class AssetMechanicsM769(unittest.TestCase):
             self.assertEqual(OptionsStore(Path(tmp)).snapshot()['assetMechanics'],saved['assetMechanics'])
 
 
+    def test_m783_registered_arch_collision_under_engine_doubles(self):
+        lua=shutil.which('lua') or shutil.which('texlua')
+        if not lua:self.skipTest('standalone Lua interpreter unavailable; Studio acceptance remains required')
+        subprocess.run([lua,str(ROOT/'system/verify/gates_m769.lua'),str(ROOT),'blueprint'],check=True,timeout=20)
+
     def test_actual_lua_modules_under_engine_doubles(self):
         lua=shutil.which('lua') or shutil.which('texlua')
         if not lua:self.skipTest('standalone Lua interpreter unavailable; Studio acceptance remains required')

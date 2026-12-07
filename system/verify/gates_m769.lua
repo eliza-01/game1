@@ -36,7 +36,7 @@ local function signal()
 end
 local function object(class)
     local o={class=class,attrs={}}
-    function o:IsA(k)return self.class==k or (self.class=='MeshPart' and k=='BasePart')end
+    function o:IsA(k)return self.class==k or ((self.class=='MeshPart' or self.class=='Part' or self.class=='WedgePart' or self.class=='CornerWedgePart') and k=='BasePart')end
     function o:SetAttribute(k,v)self.attrs[k]=v end
     function o:GetAttribute(k)return self.attrs[k]end
     function o:IsDescendantOf(p)local n=self.Parent;while n do if n==p then return true end;n=n.Parent end;return false end
@@ -107,7 +107,46 @@ approx(Proximity.DistanceSquared(binding,vec(16,2,0)),144)
 approx(Proximity.DistanceSquared(binding,vec(0,16,0)),144)
 local grid=Grid.new(32);grid:Set(m,0,0,Proximity.EnvelopeRadius(binding,16))
 assert(grid:Query(0,16)[m]);assert(not grid:Query(200,200))
--- Runtime lifecycle, two players, hysteresis, interrupted closure and cleanup.
+-- Runtime lifecycle with and without the registered M343C arch collision.
+-- Three direct generated primitive children, same shape and ownership as
+-- the real gates_01 blueprint revision 1 (two posts and a lintel).
+local staticParts={}
+local function collisionPart(id,center,size,class)
+    local p=mesh('__Game1Collision_'..id,center,center,size,0)
+    p.class=class or 'Part';p.Parent=m
+    p:SetAttribute('Game1LocationCollisionOwned',true)
+    p:SetAttribute('Game1LocationCollisionPartId',id)
+    p.CanCollide=true;p.CanQuery=true;p.CanTouch=true;p.Anchored=true
+    return p
+end
+if arg[2]=='blueprint' then
+    staticParts={
+        collisionPart('part_0001',vec(-6.6399,6.6414,0.0170),vec(0.7382,13.3211,2.1507)),
+        collisionPart('part_0002',vec(0.0318,12.9124,0.0066),vec(13.3211,0.5881,2.1507)),
+        collisionPart('part_0003',vec(6.6602,6.6414,-0.0037),vec(0.7382,13.3211,2.1507)),
+    }
+    for _,p in ipairs(staticParts)do parts[#parts+1]=p;initial[p]=p:GetPivot()end
+    local b=assert(Assembly.Bind(m,false))
+    same(b.openingSize,binding.openingSize);equalFrame(b.openingFrame,binding.openingFrame)
+    same(b.sweepSize,binding.sweepSize);equalFrame(b.sweepFrame,binding.sweepFrame)
+    -- Still reject arbitrary extra geometry and corrupted ownership markers.
+    local extra=collisionPart('part_0004',vec(0,0,0),vec(1,1,1))
+    parts[#parts+1]=extra
+    extra:SetAttribute('Game1LocationCollisionOwned',nil);assert(Assembly.Bind(m)==nil)
+    extra:SetAttribute('Game1LocationCollisionOwned',true)
+    extra:SetAttribute('Game1LocationCollisionPartId','part_0001');assert(Assembly.Bind(m)==nil)
+    extra:SetAttribute('Game1LocationCollisionPartId','part_0004')
+    extra.class='MeshPart';assert(Assembly.Bind(m)==nil)
+    extra.class='Part';extra.Parent=parts[1];assert(Assembly.Bind(m)==nil)
+    extra.Parent=m;extra:SetAttribute('Game1LocationCollisionPartId',nil);assert(Assembly.Bind(m)==nil)
+    parts[#parts]=nil
+end
+local function checkStatic()
+    for _,p in ipairs(staticParts)do
+        equalFrame(p:GetPivot(),initial[p]);assert(p.CanCollide and p.CanQuery and p.CanTouch and p.Anchored)
+    end
+end
+-- Two players, hysteresis, interrupted closure and cleanup.
 local workspace=object('Workspace');m.Parent=workspace
 local occupied=false;local queries=0
 function workspace:FindFirstChild()return nil end
@@ -151,7 +190,7 @@ warn=function(...)error(table.concat({...},' '))end
 local service=dofile(root..'/src/server/world/GateDoorService.luau');service.Start()
 assert(m:GetAttribute('Game1GateOpen')==false and m.ModelStreamingMode=='Atomic' and parts[2].CanCollide and parts[3].CanCollide)
 assert(not parts[1].CanCollide and not parts[4].CanCollide)
-local function step(t,f,finish)t.value.Value=f;t.value.Changed:Fire(f);if finish then t.Completed:Fire('completed')end end
+local function step(t,f,finish)t.value.Value=f;t.value.Changed:Fire(f);if finish then t.Completed:Fire('completed')end;checkStatic()end
 assert(lastTween==nil and workers==1)
 player.position=vec(0,2,14);tick();assert(lastTween==nil) -- hysteresis alone does not open
 player.position=vec(0,25,0);tick();assert(lastTween==nil) -- other floor
@@ -175,6 +214,7 @@ assert(not m:GetAttribute('Game1GateOpen') and not m:GetAttribute('Game1GateMovi
 for _,p in ipairs(parts)do equalFrame(p:GetPivot(),initial[p])end
 player.position=vec(0,2,10);tick();opening=lastTween;current=nil;observer(m,nil)
 assert(opening.destroyed and not parts[2].CanCollide and m.ModelStreamingMode=='Default')
-tick();assert(coroutine.status(worker)=='dead')
+tick();assert(coroutine.status(worker)=='dead');checkStatic()
 current=asset;observer(m,asset);assert(workers==2);current=nil;observer(m,nil);tick()
-print('M770 gate assembly, proximity, hysteresis and server lifecycle PASS')
+checkStatic()
+print('Gate assembly, proximity, hysteresis and server lifecycle PASS · '..(arg[2] or 'legacy'))

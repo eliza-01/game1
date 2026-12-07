@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local Balance = require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
 local Stats = require(script.Parent:WaitForChild("CharacterStatsService"))
 local Feedback = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("CombatFeedbackService"))
+local Healing = require(script.Parent:WaitForChild("CharacterHealing"))
 local View = {}
 function View.Publish(character: Model, xp: number, gold: number, earned: boolean?)
     local previousLevel = tonumber(character:GetAttribute("Level")) or 1
@@ -16,6 +17,8 @@ function View.Publish(character: Model, xp: number, gold: number, earned: boolea
     character:SetAttribute("XPNext", Balance.Level(level).xpNext)
     if character:GetAttribute("Level") ~= level then Stats.SetProgressionLevel(character, level) end
     if earned == true and level > previousLevel then
+        -- Restore to the resolved maximum (gear and buffs included), only on earned level-up.
+        Healing.Restore(character, tonumber(character:GetAttribute("MaxHP")) or 0)
         Feedback.PublishLevelUp(character, level,
             (tonumber(character:GetAttribute("MaxHP")) or 0) - previousHP,
             (tonumber(character:GetAttribute("Damage")) or 0) - previousATK)

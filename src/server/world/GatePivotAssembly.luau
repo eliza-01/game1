@@ -39,12 +39,25 @@ end
 
 function Assembly.Bind(model,reverse)
     local parts = {}
+    local collisionIds = {}
     for _, node in ipairs(model:GetDescendants()) do
         if node:IsA("BasePart") then
-            if not node:IsA("MeshPart") or not names[node.Name] or parts[node.Name] then
-                return nil, "expected exactly five unique authored MeshParts"
+            if node:GetAttribute("Game1LocationCollisionOwned") == true then
+                -- M343C Blueprint primitives are direct children of the placement.
+                -- They belong to the stationary arch, not the five animated pieces.
+                -- Leave all their authored physics and frames to Location collision.
+                local id = node:GetAttribute("Game1LocationCollisionPartId")
+                if node.Parent ~= model or not (node:IsA("Part") or node:IsA("WedgePart") or node:IsA("CornerWedgePart"))
+                    or type(id) ~= "string" or #id > 64 or not id:match("^[A-Za-z0-9][A-Za-z0-9_%-]*$") or collisionIds[id] then
+                    return nil, "invalid generated Location collision primitive"
+                end
+                collisionIds[id] = true
+            else
+                if not node:IsA("MeshPart") or not names[node.Name] or parts[node.Name] then
+                    return nil, "expected exactly five unique authored MeshParts plus registered arch collision primitives"
+                end
+                parts[node.Name] = node
             end
-            parts[node.Name] = node
         elseif node:IsA("Bone") then
             return nil, "rigid gates must not contain Bones"
         end

@@ -8432,9 +8432,9 @@
       "model_published_sha256": "9b578c06ccdfae2d1cf2a6ff439d36a0355ccfb744c9e6c57ac1590e6b5252c0",
       "model_moderation_state": "Approved",
       "destructible": false,
-      "revision": 6,
+      "revision": 9,
       "created_at": 1796579382.4105277,
-      "updated_at": 1796675734.7701128,
+      "updated_at": 1796676500.1730366,
       "published_at": 1796579404.5331016,
       "surface_material": "wood",
       "alpha_enabled": 0,
@@ -8599,7 +8599,7 @@
           "collisionFidelity": "Box",
           "doubleSided": false,
           "glass": false,
-          "noCollide": false,
+          "noCollide": true,
           "visualColor": "#9A9090",
           "visualMaterial": "Basalt"
         },
@@ -8608,7 +8608,7 @@
           "collisionFidelity": "Box",
           "doubleSided": false,
           "glass": false,
-          "noCollide": false,
+          "noCollide": true,
           "visualColor": "#9A9090",
           "visualMaterial": "Basalt"
         },
@@ -8617,7 +8617,7 @@
           "collisionFidelity": "Box",
           "doubleSided": false,
           "glass": false,
-          "noCollide": true,
+          "noCollide": false,
           "visualColor": "#615B5B",
           "visualMaterial": "Granite"
         },
@@ -8626,7 +8626,7 @@
           "collisionFidelity": "Box",
           "doubleSided": false,
           "glass": false,
-          "noCollide": true,
+          "noCollide": false,
           "visualColor": "#615B5B",
           "visualMaterial": "Granite"
         }
@@ -8767,7 +8767,7 @@
       "textureUsesAlpha": null,
       "meshAtlasesCurrent": true,
       "atlasVariantId": 0,
-      "bindingRevision": 6,
+      "bindingRevision": 9,
       "atlasLegacyWarning": false,
       "status": "PUBLISHED",
       "category_label": "Defence",

@@ -38,6 +38,23 @@ local raycastParameters = RaycastParams.new()
 raycastParameters.FilterType = Enum.RaycastFilterType.Exclude
 raycastParameters.IgnoreWater = false
 
+-- Only the orbit collision ray ignores monsters. Their combat queries and
+-- physical collisions are owned elsewhere. Excluding the entire runtime
+-- folder also covers newly spawned rigs, hitboxes and corpses automatically.
+local function refreshCameraCollisionFilter()
+    local excluded = {}
+    if character then table.insert(excluded, character) end
+    local monsters = Workspace:FindFirstChild("Monsters")
+    if monsters and monsters:IsA("Folder") then
+        table.insert(excluded, monsters)
+    end
+    raycastParameters.FilterDescendantsInstances = excluded
+end
+
+local function onCameraCollisionFolderChanged(child: Instance)
+    if child.Name == "Monsters" then refreshCameraCollisionFilter() end
+end
+
 local function clearAutoAim()
     if autoAimModel then
         autoAimModel = nil
@@ -89,6 +106,7 @@ local function setCharacter(newCharacter: Model)
     clearAutoAim()
 	character = newCharacter
 	root = nil
+    refreshCameraCollisionFilter()
 
 	local newRoot = newCharacter:FindFirstChild("RootCollider")
     -- A late replicated root can arrive after the original ten-second wait.
@@ -104,7 +122,6 @@ local function setCharacter(newCharacter: Model)
 		pendingAlignment = nil
 		targetYaw = if pending and pending.character == newCharacter then pending.yaw
 			else CameraHeading.Yaw(newRoot.CFrame.LookVector) or 0
-		raycastParameters.FilterDescendantsInstances = { newCharacter }
 	end
 end
 
@@ -450,12 +467,19 @@ function CameraController.Start()
 
 	UserInputService.WindowFocusReleased:Connect(releaseMouse)
 
+    -- Folder identity can change after camera startup (including streaming).
+    -- Refresh only on lifecycle events, never enumerate actors per frame.
+    Workspace.ChildAdded:Connect(onCameraCollisionFolderChanged)
+    Workspace.ChildRemoved:Connect(onCameraCollisionFolderChanged)
+    refreshCameraCollisionFilter()
+
 	localPlayer.CharacterAdded:Connect(setCharacter)
 	localPlayer.CharacterRemoving:Connect(function(removingCharacter)
 		if pendingAlignment and pendingAlignment.character == removingCharacter then pendingAlignment = nil end
 		if removingCharacter == character then
 			character = nil
 			root = nil
+            refreshCameraCollisionFilter()
             clearAutoAim()
 			releaseMouse()
 		end

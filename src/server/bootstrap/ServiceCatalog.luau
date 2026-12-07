@@ -56,6 +56,9 @@ function ServiceCatalog.Build(root: Instance)
         {name = "WindmillDoorService", critical = false, dependsOn = {"EnvironmentAssetService"}, start = function()
             if socketsEnabled then require(world:WaitForChild("WindmillDoorService")).Start() end
         end},
+        {name = "GateDoorService", critical = false, dependsOn = {"EnvironmentAssetService"}, start = function()
+            require(world:WaitForChild("GateDoorService")).Start()
+        end},
         {name = "EntityHitboxService", critical = true, start = function()
             local EntityHitboxService = require(combat:WaitForChild("EntityHitboxService"))
             EntityHitboxService.Start()

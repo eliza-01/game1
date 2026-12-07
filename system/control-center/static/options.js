@@ -74,14 +74,12 @@ function game1OptionsRender(){
   game1SocketRuntimeRender();
   game1FloraRender();
   if(typeof game1CreationOptionsRender === "function")game1CreationOptionsRender(data.characterCreation);
-  $('option-rotation-windmill-enabled').checked=data.rotations?.windmill_02?.enabled??true;
-  $('option-rotation-windmill-period').value=String(data.rotations?.windmill_02?.secondsPerRevolution??3);
   $('option-world-streaming-radius').value=String(data.worldStreaming?.targetRadiusStuds??150);
   $('save-combat-options').disabled=game1OptionsState.saving;
   $('option-npc-overhead-save').disabled=game1OptionsState.saving;
   $('save-character-life-options').disabled=game1OptionsState.saving;
   $('save-player-jump-options').disabled=game1OptionsState.saving;
-  for(const id of ['option-camera-save','option-camera-preset-save','option-camera-preset-apply','option-camera-preset-delete','health-ui-save','option-published-debug-save','option-world-streaming-save','option-ui-save','option-sockets-runtime-save','option-rotation-save','option-flora-save','option-creation-save','option-mnpc-demand-save','option-static-lod-save']){
+  for(const id of ['option-camera-save','option-camera-preset-save','option-camera-preset-apply','option-camera-preset-delete','health-ui-save','option-published-debug-save','option-world-streaming-save','option-ui-save','option-sockets-runtime-save','option-flora-save','option-creation-save','option-mnpc-demand-save','option-static-lod-save']){
     $(id).disabled=game1OptionsState.saving;
   }
   game1SocketRuntimeDraft();
@@ -233,16 +231,6 @@ setInterval(async()=>{
   }catch{}
 },2500);
 window.game1OptionsLoad=game1OptionsLoad;
-
-$('option-rotation-save').onclick=()=>{
-  const input=$('option-rotation-windmill-period');
-  const period=Number(input.value);
-  if(!input.value.trim()||!Number.isFinite(period)||period<0.25||period>120){
-    toast('Windmill period must be 0.25–120 seconds',true);return;
-  }
-  game1OptionsSave({rotations:{windmill_02:{enabled:$('option-rotation-windmill-enabled').checked,secondsPerRevolution:period}}},
-    'Windmill rotation saved · sync Rojo and restart Play');
-};
 
 // M449 · persisted interaction reach; preview-only Studio HS overrides remain
 // separate player attributes. Do not expose non-interactive Bone anchors.

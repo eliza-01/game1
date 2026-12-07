@@ -13,7 +13,7 @@ from threading import RLock
 
 from .location_runtime_build import RuntimePlaceBuilder, build_rows, placement_shape_problem
 from .location_streaming_config import (LocationStreamingConfig, settings_digest, runtime_mode, distance_profile,
-                                        catalog_mode, published_id, resolve_catalog_modes)
+                                        catalog_mode, published_id, resolve_catalog_modes, MECHANICAL_RESIDENTS)
 
 from .place_registry.catalog import build_catalog
 
@@ -206,6 +206,9 @@ class LocationLodManager:
                 'LandscapePainter: нужен новый Scan/Sync для Runtime' if not painter_ready else
                 'Ошибки Place Registry' if problem_rows else
                 structural_issues[0] if structural_issues else '')
+            if slug in MECHANICAL_RESIDENTS:
+                eligible = False
+                reason = 'Подвижные створки · серверная геометрия, static LOD OFF'
             items.append({
                 'distances': distance_profile(settings, slug) if asset else None,
                 'streamingMode': mode, 'resolvedStreamingMode': runtime_mode(settings, slug),

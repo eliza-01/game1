@@ -15,7 +15,7 @@
 
 - In the final static FBX, `blades` and `fabric` are separate **unskinned MeshParts**; do not apply a new Armature Modifier to them.
 - Their authored mesh centers/pivots stay in place. Client `WindmillRotorVisual` uses **fabric.CFrame (center of the wheel)** as the common rotating frame, applies the same world delta to the *initial* `blades.CFrame` and `fabric.CFrame` (no accumulating transforms).
-- Default 360° / 3 seconds, `Options -> Rotations -> Windmill 02` (`rotations.windmill_02.enabled`, `secondsPerRevolution`). Generated `GameOptionsRegistry` is the runtime read-only source. It is updated through Asset Manager Save and Studio Sync.
+- Default 360° / 3 seconds, `Mechanics -> Assets -> Windmill 02 -> Settings` (M769) (`rotations.windmill_02.enabled`, `secondsPerRevolution`). Generated `GameOptionsRegistry` is the runtime read-only source. It is updated through Asset Manager Save and Studio Sync.
 - Spins along **fabric local Z** (normal to its rotor plane); test direction/axis in Studio Play on the published mesh. If FBX local axes differ, update the rotor axis contract, not manual Y/Z offsets.
 - Visual only: `Bone.Transform` is not used for the rotor. Server retains static collision/anchoring; the client uses culling at 350 studs, a single render callback, global server time for synchronization. Rotating visuals must not be used as authoritative hit/collision geometry.
 

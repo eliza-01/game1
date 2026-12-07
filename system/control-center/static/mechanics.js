@@ -5,8 +5,10 @@
   if (!root) return;
   const get = id => document.getElementById(id);
   const state = {catalog: null, domain: 'house', query: '', open: null, mode: new Map(), sources: new Map(), errors: new Map(), fireplaceSettings: null, fireplaceLimits: null, fireplaceBusy: false};
+  state.mode.set('windmill-02','settings');
+  state.mode.set('gates-01','settings');
   const DOMAIN_KEY = 'game1.mechanics.domain.v1';
-  try {state.domain = localStorage.getItem(DOMAIN_KEY) || 'house';} catch {}
+  try {state.domain = localStorage.getItem(DOMAIN_KEY) || 'house';if(state.domain==='windmill')state.domain='assets';} catch {}
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -135,11 +137,72 @@
     });
     host.append(form);
   }
+  const ASSET_SETTINGS = {
+    'windmill-02': {group:'rotations', slug:'windmill_02', fields:[
+      ['enabled','Вращение включено','checkbox'],
+      ['secondsPerRevolution','360° · секунд','number',0.25,120],
+    ]},
+    'gates-01': {group:'assetMechanics', slug:'gates_01', fields:[
+      ['openSeconds','Открытие · сек','number',0.25,10],
+      ['closeSeconds','Закрытие · сек','number',0.25,10],
+      ['openDistance','Автооткрытие · studs','number',1,99],
+      ['closeDistance','Автозакрытие · studs','number',2,100],
+      ['reverse','Обратное направление','checkbox'],
+    ]},
+  };
+  async function renderAssetSettings(item, host) {
+    const spec = ASSET_SETTINGS[item.id];
+    host.append(element('p','mx-footnote','Загрузка параметров…'));
+    try {
+      const response = await fetch('/api/options');
+      const data = await response.json();
+      const values = data[spec.group]?.[spec.slug];
+      if (!response.ok || !values) throw new Error(data.error || 'Настройки недоступны');
+      if (!host.isConnected) return;
+      host.replaceChildren();
+      const form = element('form','mx-settings');
+      const grid = element('div','mx-setting-grid');
+      for (const [key,label,type,min,max] of spec.fields) {
+        const field=element('label','mx-setting');
+        const input=element('input');
+        input.type=type;input.name=key;
+        if(type==='checkbox')input.checked=values[key]===true;
+        else {input.min=String(min);input.max=String(max);input.step='any';input.required=true;input.value=String(values[key]);}
+        field.append(element('span','mx-setting-name',label),input);
+        grid.append(field);
+      }
+      const actions=element('div','mx-settings-actions');
+      const save=element('button','primary','Сохранить настройки');save.type='submit';
+      actions.append(save,element('p','mx-footnote','После сохранения: Rojo Sync / новый Play.'));
+      form.append(grid,actions);host.append(form);
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();
+        if(save.disabled||!form.reportValidity())return;
+        const next=Object.fromEntries(spec.fields.map(([key,label,type])=>{
+          const input=form.elements.namedItem(key);
+          return [key,type==='checkbox'?input.checked:input.valueAsNumber];
+        }));
+        if(item.id==='gates-01' && next.closeDistance<next.openDistance+1){
+          status('Дистанция закрытия должна быть минимум на 1 stud больше дистанции открытия.',true);return;
+        }
+        save.disabled=true;
+        try {
+          const response=await fetch('/api/options',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({[spec.group]:{[spec.slug]:next}})});
+          const data=await response.json();
+          if(!response.ok||!data[spec.group]?.[spec.slug])throw new Error(data.error||`HTTP ${response.status}`);
+          state.sources.delete(`${item.id}:windmill-options`);
+          status('Настройки сохранены · Rojo Sync / новый Play.');
+        }catch(error){status(`Настройки: ${error.message}`,true);}
+        finally{save.disabled=false;}
+      });
+    }catch(error){if(host.isConnected)host.replaceChildren(element('p','mx-error',error.message));}
+  }
   function renderBody(item, body) {
     const mode = state.mode.get(item.id) || 'brief';
     body.replaceChildren();
     const switcher = element('div', 'mx-switcher');
-    for (const [key, label] of [['brief','Кратко'], ['full','Полная карта'], ['scripts','Скрипты'], ...(item.id === 'fireplace' ? [['settings','Настройки']] : [])]) {
+    for (const [key, label] of [['brief','Кратко'], ['full','Полная карта'], ['scripts','Скрипты'], ...((item.id === 'fireplace' || ASSET_SETTINGS[item.id]) ? [['settings','Настройки']] : [])]) {
       switcher.append(makeButton(label, mode === key, () => selectMode(item, body, key)));
     }
     body.append(switcher);
@@ -167,6 +230,8 @@
       content.append(references);
     } else if (mode === 'settings' && item.id === 'fireplace') {
       renderSettings(item, body, content);
+    } else if (mode === 'settings' && ASSET_SETTINGS[item.id]) {
+      void renderAssetSettings(item, content);
     } else {
       content.append(element('p', 'mx-footnote', 'Исходный текст файлов проекта · только чтение. Содержимое загружается по запросу.'));
       const sourceList = element('div', 'mx-source-list');

@@ -38,10 +38,14 @@ DEFAULT_SETTINGS = {
 # Stored modes remain compatible with existing profiles. The catalog projection
 # selects the highest published LOD for every enabled registered type.
 MODES = ('auto', 'off', 'full', 'lod1', 'lod2')
+# Moving server-authoritative Location geometry must not be compiled as static.
+MECHANICAL_RESIDENTS = frozenset({'gates_01'})
 
 
 def runtime_mode(settings: dict, slug: str) -> str:
     """Resolve published type policy; rig/effects never change selection rules."""
+    if slug in MECHANICAL_RESIDENTS:
+        return 'off'
     mode = settings['modes'].get(slug, 'auto')
     return 'full' if mode == 'auto' else mode
 
@@ -53,6 +57,8 @@ def published_id(resource):
 
 def catalog_mode(asset):
     """A contiguous chain is required: LOD2 cannot replace a missing LOD1."""
+    if asset.get('slug') in MECHANICAL_RESIDENTS:
+        return 'off'
     if not published_id(asset.get('lod1')):
         return 'full'
     return 'lod2' if published_id(asset.get('lod2')) else 'lod1'
@@ -62,7 +68,9 @@ def resolve_catalog_modes(settings, available):
     """Project current publication state without modifying saved distances on GET."""
     result = copy.deepcopy(settings)
     for slug, mode in available.items():
-        if runtime_mode(result, slug) != 'off':
+        if slug in MECHANICAL_RESIDENTS:
+            result['modes'][slug] = 'off'
+        elif runtime_mode(result, slug) != 'off':
             result['modes'][slug] = mode
         result['assetDistances'][slug] = distance_profile(result, slug)
     return validate_settings(result)
@@ -213,6 +221,8 @@ class LocationStreamingConfig:
                 raise ValueError('Save all ' + section + ' fields together')
             if section == 'modes' and any(mode not in MODES for mode in values.values()):
                 raise ValueError('Invalid Location Asset selection')
+            if section == 'modes':
+                values = {slug: 'off' if slug in MECHANICAL_RESIDENTS else mode for slug, mode in values.items()}
             current[section].update(values)
         # Apply publication policy before normalizing distances: a newly published
         # LOD may need additional transition intervals.

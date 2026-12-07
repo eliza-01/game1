@@ -151,6 +151,39 @@ def normalize_rotations(change, base=None):
     return result
 
 
+# M769: only the gates' new motion settings are added. The existing rotations
+# key stays the canonical windmill storage; its editor moves to Mechanics.
+ASSET_MECHANICS_DEFAULTS = {
+    'gates_01': {'openSeconds': 1.0, 'closeSeconds': 1.0, 'reverse': False, 'openDistance': 12.0, 'closeDistance': 16.0},
+}
+
+
+def normalize_asset_mechanics(change, base=None):
+    import math
+    if not isinstance(change, dict) or set(change) - set(ASSET_MECHANICS_DEFAULTS):
+        raise ValueError('assetMechanics: unsupported asset')
+    result = deepcopy(ASSET_MECHANICS_DEFAULTS)
+    if base is not None:
+        result = normalize_asset_mechanics(base)
+    for slug, row in change.items():
+        if not isinstance(row, dict) or set(row) - set(result[slug]):
+            raise ValueError(f'assetMechanics.{slug}: unknown field')
+        for field, value in row.items():
+            if field == 'reverse':
+                if type(value) is not bool:
+                    raise ValueError('gates_01.reverse must be boolean')
+            elif field in ('openDistance', 'closeDistance'):
+                if type(value) not in (int, float) or not math.isfinite(value) or not 1 <= value <= 100:
+                    raise ValueError(f'gates_01.{field} must be 1..100 studs')
+            elif type(value) not in (int, float) or not math.isfinite(value) or not 0.25 <= value <= 10:
+                raise ValueError(f'gates_01.{field} must be 0.25..10 seconds')
+            result[slug][field] = value if field == 'reverse' else float(value)
+    gate = result['gates_01']
+    if gate['closeDistance'] < gate['openDistance'] + 1:
+        raise ValueError('gates_01.closeDistance must be at least openDistance + 1 stud')
+    return result
+
+
 # Streaming radii belong to Workspace / the published Place, not to a player.
 # The command-bar helper in Asset Manager applies this value in Studio Edit.
 def normalize_world_streaming(change, base=None):
@@ -356,6 +389,7 @@ DEFAULT_PAYLOAD = {
     "uiPresentation": deepcopy(UI_PROFILE_DEFAULTS),
     "socketRuntime": {"enabled": True},
     "rotations": deepcopy(ROTATION_DEFAULTS),
+    "assetMechanics": deepcopy(ASSET_MECHANICS_DEFAULTS),
     "flora": deepcopy(FLORA_DEFAULTS),
     "characterCreation": deepcopy(CREATION_DEFAULTS),
     "npcOverhead": deepcopy(NPC_OVERHEAD_DEFAULTS),
@@ -414,6 +448,7 @@ class OptionsStore:
         normalize_ui_presentation(payload.get('uiPresentation', UI_PROFILE_DEFAULTS))
         normalize_socket_runtime(payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))
         normalize_rotations(payload.get('rotations', ROTATION_DEFAULTS))
+        normalize_asset_mechanics(payload.get('assetMechanics', ASSET_MECHANICS_DEFAULTS))
         validate_residents(self.root, normalize_flora(payload.get('flora', FLORA_DEFAULTS)))
         normalize_character_creation(payload.get('characterCreation', CREATION_DEFAULTS))
         normalize_npc_overhead(payload.get('npcOverhead', NPC_OVERHEAD_DEFAULTS))
@@ -448,6 +483,7 @@ class OptionsStore:
             "\tuiPresentation = " + lua_literal(normalize_ui_presentation(payload.get('uiPresentation', UI_PROFILE_DEFAULTS))) + ",",
             "\tsocketRuntime = " + lua_literal(normalize_socket_runtime(payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))) + ",",
             "\trotations = " + lua_literal(normalize_rotations(payload.get('rotations', ROTATION_DEFAULTS))) + ",",
+            "\tassetMechanics = " + lua_literal(normalize_asset_mechanics(payload.get('assetMechanics', ASSET_MECHANICS_DEFAULTS))) + ",",
             "\tflora = " + lua_literal(normalize_flora(payload.get('flora', FLORA_DEFAULTS))) + ",",
             "\tcharacterCreation = " + lua_literal(normalize_character_creation(payload.get('characterCreation', CREATION_DEFAULTS))) + ",",
             "\tnpcOverhead = " + lua_literal(normalize_npc_overhead(payload.get('npcOverhead', NPC_OVERHEAD_DEFAULTS))) + ",",
@@ -490,10 +526,14 @@ class OptionsStore:
         if 'socketRanges' in payload:
             del payload['socketRanges']
             changed = True
-        for field in ('healthUi', 'npcOverhead', 'monsterAi', 'mnpcDemand', 'staticWorldLod', 'debugUi', 'worldStreaming', 'playerJump', 'uiPresentation', 'socketRuntime', 'rotations', 'flora', 'characterCreation'):
+        for field in ('healthUi', 'npcOverhead', 'monsterAi', 'mnpcDemand', 'staticWorldLod', 'debugUi', 'worldStreaming', 'playerJump', 'uiPresentation', 'socketRuntime', 'rotations', 'assetMechanics', 'flora', 'characterCreation'):
             if field not in payload:
                 payload[field] = deepcopy(DEFAULT_PAYLOAD[field])
                 changed = True
+        normalized_mechanics = normalize_asset_mechanics(payload['assetMechanics'])
+        if normalized_mechanics != payload['assetMechanics']:
+            payload['assetMechanics'] = normalized_mechanics
+            changed = True
         normalized_monster_ai = normalize_monster_ai(payload['monsterAi'])
         if normalized_monster_ai != payload['monsterAi']:
             payload['monsterAi'] = normalized_monster_ai
@@ -632,6 +672,8 @@ class OptionsStore:
         if 'characterCreation' in request:
             payload['characterCreation'] = normalize_character_creation(request['characterCreation'],
                 payload.get('characterCreation', CREATION_DEFAULTS))
+        if 'assetMechanics' in request:
+            payload['assetMechanics'] = normalize_asset_mechanics(request['assetMechanics'], payload.get('assetMechanics'))
         if 'rotations' in request:
             payload['rotations'] = normalize_rotations(request['rotations'],
                 payload.get('rotations', ROTATION_DEFAULTS))

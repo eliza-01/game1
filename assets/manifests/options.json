@@ -227,6 +227,15 @@
   "socketRuntime": {
     "enabled": true
   },
+  "assetMechanics": {
+    "gates_01": {
+      "openSeconds": 3.0,
+      "closeSeconds": 3.0,
+      "reverse": true,
+      "openDistance": 12.0,
+      "closeDistance": 16.0
+    }
+  },
   "rotations": {
     "windmill_02": {
       "enabled": true,

@@ -65,10 +65,10 @@ class FireplaceTuningM442(unittest.TestCase):
                 self.assertIn('changed elsewhere', response['error'])
                 self.assertEqual(settings.load(), new)
 
-    def test_ui_has_edit_mode_only_for_fireplace(self):
+    def test_fireplace_edit_mode_remains_wired(self):
         ui = (ROOT / 'system/control-center/static/mechanics.js').read_text(encoding='utf-8')
         css = (ROOT / 'system/control-center/static/mechanics.css').read_text(encoding='utf-8')
-        self.assertIn("item.id === 'fireplace' ? [['settings','Настройки']]", ui)
+        self.assertIn("item.id === 'fireplace' || ASSET_SETTINGS[item.id]", ui)
         self.assertIn("'/api/mechanics/fireplace-settings'", ui)
         self.assertIn('form.addEventListener(\'submit\'', ui)
         self.assertIn('state.fireplaceSettings', ui)

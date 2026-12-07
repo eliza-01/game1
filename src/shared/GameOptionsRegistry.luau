@@ -154,6 +154,15 @@ return table.freeze({
 			secondsPerRevolution = 6,
 		}),
 	}),
+	assetMechanics = table.freeze({
+		gates_01 = table.freeze({
+			openSeconds = 3,
+			closeSeconds = 3,
+			reverse = true,
+			openDistance = 12,
+			closeDistance = 16,
+		}),
+	}),
 	flora = table.freeze({
 		enabled = true,
 		leafAssetSlug = "leaf_01",

@@ -44,7 +44,7 @@ class WindmillOptionsM452(unittest.TestCase):
 
     def test_mechanics_catalog_has_real_source_paths(self):
         domains = {row['id']: row for row in snapshot()['domains']}
-        items = {row['id']: row for row in domains['windmill']['items']}
+        items = {row['id']: row for row in domains['assets']['items']}
         self.assertEqual(items['windmill-02']['assetId'], 'windmill_02')
         for src in items['windmill-02']['sources']:
             self.assertIsNotNone(permitted_source('windmill-02', src['id']))

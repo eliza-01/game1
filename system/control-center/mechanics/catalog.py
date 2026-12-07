@@ -2,13 +2,14 @@
 from .house import ITEMS as HOUSE_ITEMS
 from .lod import ITEMS as LOD_ITEMS
 from .windmill import ITEMS as WINDMILL_ITEMS
+from .gates import ITEMS as GATES_ITEMS
 from .npc import ITEMS as NPC_ITEMS
 from .monster import ITEMS as MONSTER_ITEMS
 from .character import ITEMS as CHARACTER_ITEMS
 
 DOMAINS = (
     {'id': 'house', 'label': 'House', 'description': 'Сокеты, взаимодействия и правила домов', 'items': HOUSE_ITEMS},
-    {'id': 'windmill', 'label': 'Windmill', 'description': 'Windmill 02 · ротор и дверь', 'items': WINDMILL_ITEMS},
+    {'id': 'assets', 'label': 'Assets', 'description': 'Механики отдельных Location Assets', 'items': WINDMILL_ITEMS + GATES_ITEMS},
     {'id': 'npc', 'label': 'NPC', 'description': 'Технические карты по каждому NPC и его собственным скриптам', 'items': NPC_ITEMS},
     {'id': 'monster', 'label': 'Monster', 'description': 'Общие серверные механики монстров: spawn, AI, навигация, бой и возврат', 'items': MONSTER_ITEMS},
     {'id': 'lod', 'label': 'LOD', 'description': 'Клиентский Runtime LOD и границы серверной физики', 'items': LOD_ITEMS},
@@ -188,7 +189,11 @@ SOURCES = {
     'windmill-door-client': ('src/client/world/WindmillDoorVisual.luau', 'Дверь · Bone.Transform'),
     'windmill-observer-client': ('src/client/world/WindmillVisualController.luau', 'Клиент · жизненный цикл'),
     'windmill-door-server': ('src/server/world/WindmillDoorService.luau', 'Сервер · валидация и состояние'),
-    'windmill-options': ('src/shared/GameOptionsRegistry.luau', 'Options · rotations'),
+    'gates-pivot-assembly': ('src/server/world/GatePivotAssembly.luau', 'Gates · авторские pivots и ручки'),
+    'gates-door-service': ('src/server/world/GateDoorService.luau', 'Gates · серверная механика'),
+    'gates-interaction': ('src/server/world/GateProximity.luau', 'Gates · дистанция до проёма'),
+    'gates-doc': ('docs/workflows/M769_ASSET_MECHANICS_RU.md', 'Gates · авторинг и приёмка'),
+    'windmill-options': ('src/shared/GameOptionsRegistry.luau', 'Assets · rotation / gate settings'),
     'windmill-doc': ('docs/workflows/WINDMILL_02_MECHANICS_M452_RU.md', 'Мельница · авторинг и ограничения'),
     'socket-contract': ('src/shared/world/HouseSocketContract.luau', 'Контракт сокетов'),
     'socket-service': ('src/server/world/HouseSocketService.luau', 'Реестр и валидация'),

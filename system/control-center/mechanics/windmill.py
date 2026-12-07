@@ -3,11 +3,11 @@ ITEMS = [
     {
         'id': 'windmill-02', 'title': 'Windmill 02 · вращение и дверь',
         'kind': 'Location mechanic', 'scope': 'asset', 'assetId': 'windmill_02',
-        'summary': 'Лопасти и fabric: один общий pivot, 360° за 3 сек. Дверь: F на AIM проёма, hinge bone.',
+        'summary': 'Лопасти и fabric: один общий pivot, 360° за настроенный период. Дверь: F на AIM проёма, hinge bone.',
         'sockets': ['windmill_door_socket', 'windmill_door_handle_socket', 'blades', 'fabric'],
         'sections': [
             {'title': 'Rotations', 'lines': [
-                'Options → Rotations → Windmill 02 задаёт enabled и secondsPerRevolution (по умолчанию 3).',
+                'Mechanics → Assets → Windmill 02 → Настройки задаёт enabled и secondsPerRevolution (по умолчанию 3).',
                 'Client визуально поворачивает blades + fabric на одинаковый угол вокруг центра fabric; физика неподвижна.',
                 'Не требуется windmill_rotation_socket: жёсткий ротор не зависит от FBX Skin.',
                 'M728: локальная выборка 0,25 с, LOD 350 studs, активный ротор и переход двери до 30 Hz; стабильная дверь не обновляется, пустая очередь отключает RenderStepped.',

@@ -21,7 +21,7 @@ local settings=Options.assetMechanics and Options.assetMechanics.gates_01
 
 local function occupied(entry)
     -- Bounded query, only actors. Include both leaves' conservative swept
-    -- envelopes so nobody is trapped when closing collisions are restored.
+    -- envelopes to avoid closing solid authored leaves onto actors.
     local actors={}
     for _,player in ipairs(Players:GetPlayers()) do
         if player.Character then table.insert(actors,player.Character) end
@@ -49,16 +49,6 @@ local function hasNearbyPlayer(entry)
     return false
 end
 
-local function collision(entry,closed)
-    for _,pair in ipairs(entry.binding.pairs) do
-        if pair.leaf.Parent then
-            if closed then pair.leaf.CanQuery=true end
-            pair.leaf.CanCollide=closed
-            if not closed then pair.leaf.CanQuery=false end
-        end
-    end
-end
-
 local function stopTween(entry)
     local motion=entry.motion
     entry.motion=nil
@@ -83,7 +73,6 @@ transition=function(model,entry,opening)
     if not opening and occupied(entry) then return end
     active[model]=entry
     model:SetAttribute("Game1GateMoving",true)
-    collision(entry,false)
     local value=Instance.new("NumberValue")
     value.Value=entry.fraction
     local duration=(opening and settings.openSeconds or settings.closeSeconds)*math.abs((opening and 1 or 0)-entry.fraction)
@@ -109,12 +98,11 @@ transition=function(model,entry,opening)
         entry.fraction=opening and 1 or 0
         Assembly.Apply(entry.binding,entry.fraction,settings.reverse)
         if not opening and (hasNearbyPlayer(entry) or occupied(entry)) then
-            -- Someone entered during the non-colliding transition. Reopen
-            -- instead of enabling a solid leaf on top of them.
+            -- Someone entered during closure. Reopen; the authored
+            -- collision flags remain unchanged throughout.
             transition(model,entry,true)
             return
         end
-        collision(entry,not opening)
         publishState(model,entry,opening)
     end)
     tween:Play()
@@ -128,16 +116,11 @@ local function clear(model)
     grid:Remove(model)
     stopTween(entry)
     entry.removing:Disconnect()
-    -- Restore only the pieces owned by this mechanic. The source asset and
-    -- its saved collision settings have never been modified.
+    -- Restore only the poses and anchoring owned by this mechanic.
+    -- Collision and query flags belong to Location Asset authoring.
     Assembly.Apply(entry.binding,0,settings.reverse)
-    for part,original in pairs(entry.original) do
-        if part.Parent then
-            part.CanCollide=false
-            part.CanQuery=original.query
-            part.CanCollide=original.collide
-            part.Anchored=original.anchored
-        end
+    for part,anchored in pairs(entry.originalAnchored) do
+        if part.Parent then part.Anchored=anchored end
     end
     model:SetAttribute("Game1GateOpen",nil)
     model:SetAttribute("Game1GateMoving",nil)
@@ -196,20 +179,19 @@ local function bind(model)
     local binding,reason=Assembly.Bind(model,settings.reverse)
     if not binding then warn("[game1][gates] "..model:GetFullName()..": "..reason);return end
     local entry={binding=binding,open=false,fraction=0,
-        original={},streamingMode=model.ModelStreamingMode}
+        originalAnchored={},streamingMode=model.ModelStreamingMode}
     entries[model]=entry
     local center=binding.openingFrame.Position
     grid:Set(model,center.X,center.Z,Proximity.EnvelopeRadius(binding,settings.closeDistance))
+    -- Only anchoring is owned by the gate. Preserve authored collision
+    -- flags, collision fidelity and groups in every pose.
     for _,pair in ipairs(binding.pairs) do
         for _,part in ipairs({pair.leaf,pair.handle}) do
-            entry.original[part]={query=part.CanQuery,collide=part.CanCollide,anchored=part.Anchored}
+            entry.originalAnchored[part]=part.Anchored
             part.Anchored=true
         end
-        pair.handle.CanCollide=false
-        pair.handle.CanQuery=false
     end
     model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
-    collision(entry,true)
     publishState(model,entry,false)
     entry.removing=model.DescendantRemoving:Connect(function(item)
         for _,part in pairs(binding.parts) do

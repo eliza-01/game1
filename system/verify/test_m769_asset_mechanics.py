@@ -55,9 +55,9 @@ class AssetMechanicsM769(unittest.TestCase):
             self.assertEqual({k:v for k,v in upgraded.items() if k!='assetMechanics'},old)
             saved=store.update({'assetMechanics':{'gates_01':{'openSeconds':0.75,'closeSeconds':2,'reverse':True}}})
             self.assertEqual(saved['rotations'],old['rotations'])
-            self.assertIn('openSeconds = 0.75',store.registry_path.read_text())
-            self.assertIn('closeSeconds = 2',store.registry_path.read_text())
-            self.assertIn('reverse = true',store.registry_path.read_text())
+            self.assertIn('openSeconds = 0.75',store.registry_path.read_text(encoding='utf-8'))
+            self.assertIn('closeSeconds = 2',store.registry_path.read_text(encoding='utf-8'))
+            self.assertIn('reverse = true',store.registry_path.read_text(encoding='utf-8'))
             self.assertEqual(OptionsStore(Path(tmp)).snapshot()['assetMechanics'],saved['assetMechanics'])
             self.assertEqual(store.update({'rotations':{'windmill_02':{'secondsPerRevolution':7}}})['assetMechanics'],saved['assetMechanics'])
 
@@ -88,6 +88,13 @@ class AssetMechanicsM769(unittest.TestCase):
         self.assertEqual(src.count('task.spawn('),1)
         self.assertIn('grid:Query(position.X,position.Z)',src)
 
+    def test_m785_gate_does_not_override_authored_collision(self):
+        src=read('src/server/world/GateDoorService.luau')
+        for prop in ('CanCollide','CanQuery','CanTouch','CollisionFidelity','CollisionGroup'):
+            self.assertNotRegex(src,rf'\.{prop}\s*=')
+        self.assertIn('part.Anchored=true',src)
+        self.assertIn('part.Anchored=anchored',src)
+
     def test_m770_distances_and_migration(self):
         for row in ({'openDistance':16},{'closeDistance':12},{'openDistance':True},
                     {'closeDistance':101},{'closeDistance':float('nan')},{'openDistance':0}):
@@ -102,8 +109,8 @@ class AssetMechanicsM769(unittest.TestCase):
             self.assertEqual(upgraded,{'openSeconds':2.0,'closeSeconds':3.0,'reverse':True,'openDistance':12.0,'closeDistance':16.0})
             saved=store.update({'assetMechanics':{'gates_01':{'openDistance':20,'closeDistance':24}}})
             self.assertEqual(saved['rotations'],old['rotations'])
-            self.assertIn('openDistance = 20',store.registry_path.read_text())
-            self.assertIn('closeDistance = 24',store.registry_path.read_text())
+            self.assertIn('openDistance = 20',store.registry_path.read_text(encoding='utf-8'))
+            self.assertIn('closeDistance = 24',store.registry_path.read_text(encoding='utf-8'))
             self.assertEqual(OptionsStore(Path(tmp)).snapshot()['assetMechanics'],saved['assetMechanics'])
 
 
@@ -111,6 +118,7 @@ class AssetMechanicsM769(unittest.TestCase):
         lua=shutil.which('lua') or shutil.which('texlua')
         if not lua:self.skipTest('standalone Lua interpreter unavailable; Studio acceptance remains required')
         subprocess.run([lua,str(ROOT/'system/verify/gates_m769.lua'),str(ROOT),'blueprint'],check=True,timeout=20)
+        subprocess.run([lua,str(ROOT/'system/verify/gates_m769.lua'),str(ROOT),'mixed'],check=True,timeout=20)
 
     def test_actual_lua_modules_under_engine_doubles(self):
         lua=shutil.which('lua') or shutil.which('texlua')

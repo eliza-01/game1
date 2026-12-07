@@ -119,7 +119,7 @@ local function collisionPart(id,center,size,class)
     p.CanCollide=true;p.CanQuery=true;p.CanTouch=true;p.Anchored=true
     return p
 end
-if arg[2]=='blueprint' then
+if arg[2]=='blueprint' or arg[2]=='mixed' then
     staticParts={
         collisionPart('part_0001',vec(-6.6399,6.6414,0.0170),vec(0.7382,13.3211,2.1507)),
         collisionPart('part_0002',vec(0.0318,12.9124,0.0066),vec(13.3211,0.5881,2.1507)),
@@ -145,6 +145,23 @@ local function checkStatic()
     for _,p in ipairs(staticParts)do
         equalFrame(p:GetPivot(),initial[p]);assert(p.CanCollide and p.CanQuery and p.CanTouch and p.Anchored)
     end
+end
+-- M785: authored collision properties must remain unchanged at every pose.
+-- Test both solid Box leaves and intentionally non-solid / query-only parts.
+parts[2].CanCollide=true;parts[2].CanQuery=true;parts[2].CanTouch=true;parts[2].CollisionFidelity='Box'
+parts[3].CanCollide=arg[2]~='mixed';parts[3].CanQuery=true;parts[3].CanTouch=false;parts[3].CollisionFidelity='Box'
+parts[4].CanCollide=false;parts[4].CanQuery=true;parts[4].CanTouch=false
+parts[5].CanCollide=false;parts[5].CanQuery=false;parts[5].CanTouch=true
+local originalPhysics={}
+for _,p in ipairs(parts)do
+    originalPhysics[p]={p.CanCollide,p.CanQuery,p.CanTouch,p.CollisionFidelity,p.CollisionGroup}
+end
+local function checkPhysics()
+    for p,v in pairs(originalPhysics)do
+        assert(p.CanCollide==v[1] and p.CanQuery==v[2] and p.CanTouch==v[3]
+            and p.CollisionFidelity==v[4] and p.CollisionGroup==v[5], 'authored collision changed: '..p.Name)
+    end
+    checkStatic()
 end
 -- Two players, hysteresis, interrupted closure and cleanup.
 local workspace=object('Workspace');m.Parent=workspace
@@ -188,16 +205,15 @@ end
 task={defer=function(fn)fn()end,spawn=function(fn)workers=workers+1;worker=coroutine.create(fn);tick()end,wait=function(seconds)approx(seconds,0.2);coroutine.yield()end}
 warn=function(...)error(table.concat({...},' '))end
 local service=dofile(root..'/src/server/world/GateDoorService.luau');service.Start()
-assert(m:GetAttribute('Game1GateOpen')==false and m.ModelStreamingMode=='Atomic' and parts[2].CanCollide and parts[3].CanCollide)
-assert(not parts[1].CanCollide and not parts[4].CanCollide)
-local function step(t,f,finish)t.value.Value=f;t.value.Changed:Fire(f);if finish then t.Completed:Fire('completed')end;checkStatic()end
+assert(m:GetAttribute('Game1GateOpen')==false and m.ModelStreamingMode=='Atomic');checkPhysics()
+local function step(t,f,finish)t.value.Value=f;t.value.Changed:Fire(f);checkPhysics();if finish then t.Completed:Fire('completed')end;checkPhysics()end
 assert(lastTween==nil and workers==1)
 player.position=vec(0,2,14);tick();assert(lastTween==nil) -- hysteresis alone does not open
 player.position=vec(0,25,0);tick();assert(lastTween==nil) -- other floor
 player.position=vec(0,2,10);tick();local opening=lastTween;approx(opening.info.duration,1.5)
-assert(m:GetAttribute('Game1GateMoving') and not parts[2].CanCollide)
+assert(m:GetAttribute('Game1GateMoving'));checkPhysics()
 tick();assert(lastTween==opening);step(opening,0.5,false);approx(parts[2]:GetPivot().yaw,math.pi/4);step(opening,1,true)
-assert(m:GetAttribute('Game1GateOpen') and opening.destroyed and not parts[2].CanCollide)
+assert(m:GetAttribute('Game1GateOpen') and opening.destroyed);checkPhysics()
 player.position=vec(0,2,100);second.position=vec(0,2,15);tick();assert(lastTween==opening) -- last player holds
 second.position=nil;occupied=true;tick();assert(lastTween==opening and queries==1)
 occupied=false;tick();local closing=lastTween;approx(closing.info.duration,2.5)
@@ -210,11 +226,11 @@ occupied=false;tick();closing=lastTween
 player.position=vec(0,2,15);step(closing,0,true) -- re-entry between scheduler ticks
 reopening=lastTween;assert(reopening~=closing and reopening.target.Value==1);step(reopening,1,true)
 player.position=vec(0,2,100);tick();closing=lastTween;step(closing,0,true)
-assert(not m:GetAttribute('Game1GateOpen') and not m:GetAttribute('Game1GateMoving') and parts[2].CanCollide)
+assert(not m:GetAttribute('Game1GateOpen') and not m:GetAttribute('Game1GateMoving'));checkPhysics()
 for _,p in ipairs(parts)do equalFrame(p:GetPivot(),initial[p])end
 player.position=vec(0,2,10);tick();opening=lastTween;current=nil;observer(m,nil)
-assert(opening.destroyed and not parts[2].CanCollide and m.ModelStreamingMode=='Default')
-tick();assert(coroutine.status(worker)=='dead');checkStatic()
+assert(opening.destroyed and m.ModelStreamingMode=='Default');checkPhysics()
+tick();assert(coroutine.status(worker)=='dead');checkPhysics()
 current=asset;observer(m,asset);assert(workers==2);current=nil;observer(m,nil);tick()
-checkStatic()
+checkPhysics()
 print('Gate assembly, proximity, hysteresis and server lifecycle PASS · '..(arg[2] or 'legacy'))

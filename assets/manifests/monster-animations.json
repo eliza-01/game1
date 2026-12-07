@@ -83,6 +83,13 @@
       "updated_at": 1791266688.0800307
     },
     {
+      "monster_slug": "mandragora",
+      "skeleton_signature": "0dac3af924c1b17ebfc180526dc8f3e88942ee5b956f6ee4cdb3e379501d6676",
+      "scan_root": "E:\\RobloxProjects\\RobloxExport\\game1\\animations\\mandragora_01",
+      "created_at": 1796665842.3254597,
+      "updated_at": 1796667768.8770893
+    },
+    {
       "monster_slug": "wooden_guardian",
       "skeleton_signature": "162fb30e778949796c6c86ae783df017a91a6f28008ed73c52c95a1a43085ed4",
       "scan_root": "E:\\RobloxProjects\\Blender Export\\game1\\monster\\wooden_guardian_01\\animations",

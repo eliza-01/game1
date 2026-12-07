@@ -87,7 +87,7 @@ class MonsterModelsM725(unittest.TestCase):
         store.path.unlink()
     @unittest.skipUnless(shutil.which('node'),'Node not installed')
     def test_registry_sort_search(self):
-        script='''const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');const ctx={window:{}};vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),ctx);const v=ctx.window.game1MonsterRegistryView;const source=v.entries([{slug:'a',name_en:'A',stats:{MaxHP:20}},{slug:'b',name_en:'B',stats:{MaxHP:9}}],[]);const ids=x=>Array.from(x,r=>r.row.slug);assert.deepEqual(ids(v.rows(source,'','hp')),['b','a']);assert.deepEqual(ids(v.rows(source,'','hp',true)),['a','b']);assert.deepEqual(ids(v.rows(source,'B','name')),['b']);assert.deepEqual(ids(source),['a','b']);'''
+        script='''const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');const ctx={window:{}};vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),ctx);const v=ctx.window.game1MonsterRegistryView;const source=v.entries([{slug:'a',name_en:'A',bone_count:20},{slug:'b',name_en:'B',bone_count:9}],[]);const ids=x=>Array.from(x,r=>r.row.slug);assert.deepEqual(ids(v.rows(source,'','skeleton')),['b','a']);assert.deepEqual(ids(v.rows(source,'','skeleton',true)),['a','b']);assert.deepEqual(ids(v.rows(source,'B','name')),['b']);assert.deepEqual(ids(source),['a','b']);'''
         subprocess.run(['node','-e',script,str(ROOT/'system/control-center/static/monster-registry-view.js')],check=True,capture_output=True,text=True)
     @unittest.skipUnless(shutil.which('texlua'),'Lua interpreter not installed')
     def test_runtime_resolver(self):

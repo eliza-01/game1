@@ -125,10 +125,13 @@ class StudioAssetSyncService:
             raise ValueError('selected shared NPC atlas is no longer current; choose a published variant')
         overrides = {name: opts for name, opts in (row.get('meshAppearance') or {}).items()
                      if opts.get('appearanceMode')} if kind == 'monster' else {}
+        visual_overrides = {name: opts for name, opts in overrides.items() if opts['appearanceMode'] != 'imported'}
+        sided_count = sum('doubleSided' in opts for opts in overrides.values())
         active = active_textures(row) if kind == 'monster' else row.get('textures') or []
         if overrides:
             if row.get('model_sha256') != row.get('model_published_sha256'):
                 raise ValueError('Publish the changed monster FBX before applying mesh appearance')
+        if visual_overrides:
             for item in active:
                 if not str(item.get('asset_id') or '').isdigit() or item.get('sha256') != item.get('published_sha256'):
                     raise ValueError('Publish the selected monster textures before Studio Sync')
@@ -141,6 +144,11 @@ class StudioAssetSyncService:
             for item in ([] if atlas else active)
             if str(item.get("asset_id") or "").isdigit()
         ]
+        # Shared slots are explicit-only; never feed them into inherited mesh matching.
+        shared = {t['slot']:t for t in active if t.get('sharedAtlasVariantId')}
+        for binding in texture_assets:
+            if binding['slot'] in shared:
+                binding['explicitOnly'] = True
         if atlas:
             texture_assets = [texture_binding('atlas', atlas['published_id'], actor_store.root,
                 atlas['source_path'], registered_sha256=atlas['source_sha256'],
@@ -170,8 +178,12 @@ class StudioAssetSyncService:
         texture_stats = ((result.get("monsterStats") or {}).get("textures") or {})
         if overrides and int(texture_stats.get('appearanceApplied') or 0) != len(overrides):
             raise ValueError('Studio did not apply every monster mesh appearance; update Game1Bridge and sync again')
-        if not overrides and texture_assets and int(texture_stats.get("applied") or 0) <= 0:
+        if sided_count and int(texture_stats.get('doubleSidedApplied') or 0) != sided_count:
+            raise ValueError('Studio did not apply every monster DoubleSided override; update Game1Bridge and sync again')
+        if not visual_overrides and texture_assets and int(texture_stats.get("applied") or 0) <= 0:
             raise ValueError(f'Studio loaded the {kind} rig but did not apply the published atlas/texture')
         if atlas:
             actor_store.atlases.mark_synced('npc',slug,int(atlas['revision']))
+        for item in shared.values():
+            actor_store.atlases.mark_synced('monster_texture',item['id'],int(item['revision']))
         return {"monster": row, "studio": result}

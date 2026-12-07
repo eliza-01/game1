@@ -136,9 +136,9 @@ class MonsterRespawnSpawnFxTests(unittest.TestCase):
     def test_ui_uses_per_monster_metadata_and_does_not_touch_spawn_records(self):
         html = (ROOT / 'system/control-center/static/index.html').read_text(encoding='utf-8')
         js = (ROOT / 'system/control-center/static/monster-assets.js').read_text(encoding='utf-8')
-        self.assertIn('id="monster-behavior-rise-from-ground"', html)
-        self.assertIn("behavior.riseFromGround===true", js)
-        self.assertIn("riseFromGround:$('monster-behavior-rise-from-ground').checked", js)
+        self.assertNotIn('id="monster-behavior-rise-from-ground"', html)
+        self.assertNotIn("behavior.riseFromGround===true", js)
+        self.assertNotIn("riseFromGround:$('monster-behavior-rise-from-ground').checked", js)
         self.assertNotIn('riseFromGround', (ROOT / 'system/studio-plugin/modules/StudioMonsterSpawnAuthoring.luau').read_text(encoding='utf-8'))
         self.assertNotIn('riseFromGround', (ROOT / 'system/control-center/static/npc-assets.js').read_text(encoding='utf-8'))
 

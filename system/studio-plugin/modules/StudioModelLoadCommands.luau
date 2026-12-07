@@ -334,13 +334,24 @@ return function(services)
             bySlot[texture.slot] = tostring(texture.assetId or "")
         end
         local plan = {}
+        local visualOverrides = {}
         for name, settings in pairs(overrides) do
             local mesh = byName[name]
             if not mesh or duplicate[name] or string.lower(name) == "rig_carrier" then
                 error("Monster appearance: missing or ambiguous imported MeshPart " .. name)
             end
             local uri = nil
-            if settings.appearanceMode ~= "material" then
+            if settings.doubleSided ~= nil and type(settings.doubleSided) ~= "boolean" then
+                error("Monster appearance: invalid DoubleSided for " .. name)
+            end
+            if settings.appearanceMode == "imported" then
+                if type(settings.doubleSided) ~= "boolean" then
+                    error("Monster appearance: missing DoubleSided for " .. name)
+                end
+            else
+                visualOverrides[name] = settings
+            end
+            if settings.appearanceMode ~= "material" and settings.appearanceMode ~= "imported" then
                 local id = bySlot[settings.textureSlot]
                 if not id or not id:match("^[1-9]%d*$") then
                     error("Monster appearance: missing published texture for " .. name)
@@ -350,10 +361,27 @@ return function(services)
             table.insert(plan, {mesh=mesh, settings=settings, uri=uri})
         end
         -- Legacy texture matching remains available for unconfigured parts.
-        local stats = applyWeaponTextures(model, textures, overrides, true)
-        for _, item in ipairs(plan) do
-            StudioTextureAppearance.ApplyVisual(item.mesh, item.settings, item.uri)
+        local inheritedTextures = {}
+        for _, texture in ipairs(textures) do
+            if texture.explicitOnly ~= true then
+                table.insert(inheritedTextures, texture)
+            end
         end
+        local stats = applyWeaponTextures(model, inheritedTextures, visualOverrides, true)
+        local sidedApplied = 0
+        for _, item in ipairs(plan) do
+            if item.settings.appearanceMode ~= "imported" then
+                StudioTextureAppearance.ApplyVisual(item.mesh, item.settings, item.uri)
+            end
+            if type(item.settings.doubleSided) == "boolean" then
+                item.mesh.DoubleSided = item.settings.doubleSided
+                if item.mesh.DoubleSided ~= item.settings.doubleSided then
+                    error("Monster appearance: DoubleSided not applied to " .. item.mesh.Name)
+                end
+                sidedApplied += 1
+            end
+        end
+        stats.doubleSidedApplied = sidedApplied
         stats.appearanceApplied = #plan
         return stats
     end
@@ -404,6 +432,10 @@ return function(services)
             textureStats = applyMonsterAppearance(importedRig, metadata.textures or {}, metadata.meshAppearance)
         else
             textureStats = applyWeaponTextures(importedRig, metadata.textures or {}, metadata.meshAppearance)
+        end
+
+        if actorKind == "monster" then
+            CharacterTemplate.NormalizeMonsterRoot(importedRig)
         end
 
         local wrapper = existing :: Model?

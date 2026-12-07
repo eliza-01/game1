@@ -114,9 +114,13 @@ def check_monster_contracts(
 
     monster_js_path = root / "system/control-center/static/monster-assets.js"
     monster_js_text = monster_js_path.read_text(encoding="utf-8") if monster_js_path.is_file() else ""
-    for required in ['id="nav-monsters"', 'id="monsters-view"', 'id="register-monster"', 'id="monster-stat-hp"', 'id="monster-stat-damage"', 'id="monster-stat-attack-speed"', 'id="monster-stat-run-speed"', 'id="monster-stat-crit-chance"', 'id="monster-animation-filename-guide"']:
+    for required in ['id="nav-monsters"', 'id="monsters-view"', 'id="register-monster"', 'id="monster-name-en"', 'id="choose-monster-model"', 'id="choose-monster-textures"', 'id="monster-mesh-appearance"', 'id="monster-animation-filename-guide"']:
         if required not in ui:
             report_error(f"asset manager monster UI missing {required}")
+    if 'id="monster-stat-' in ui or 'monster-stat-' in monster_js_text:
+        report_error("M774: model asset registration must not expose monster combat stats")
+    if "request('/api/texture-atlases')" not in monster_js_text:
+        report_error("M774: monster atlas picker must load the shared catalog")
     for required in ["monsterRegister", "monsterPublish", "monsterSync", "monsterScanAnimations", "monsterPublishMissingAnimations", "MONSTER_FILENAME_GUIDE_KEY", "MONSTER_ANIMATION_FOLDER_KEY", "initMonsterAnimationFolderExplorer", "row.state||row.slot", "rule.state"]:
         if required not in monster_js_text:
             report_error(f"asset manager monster javascript missing {required}")

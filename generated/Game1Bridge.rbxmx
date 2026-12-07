@@ -416,6 +416,64 @@ local function authoredBasisInfo(): any
     }
 end
 
+local function configureHelperRoot(root: BasePart)
+    root.Size = Vector3.new(0.35, 0.03, 0.35)
+    root.Transparency = 1
+    root.CastShadow = false
+    root.Anchored = false
+    root.CanCollide = false
+    root.CanTouch = false
+    root.CanQuery = false
+    root.Massless = true
+end
+
+-- Monster authoring only. An imported root may own the authored skeleton and
+-- Motor6Ds (M746 death binding). Keep the original Instance and its entire
+-- reference frame; never substitute a generated root or relocate bones.
+function CharacterTemplate.NormalizeMonsterRoot(importedRig: Model)
+    assert(importedRig.Parent == nil, "Monster root normalization requires a detached rig")
+    local root = importedRig:FindFirstChild("RootPart", true)
+    if not root then return end -- EnsureCanonicalRoot creates the same helper later.
+    -- Do not resize a visual MeshPart or silently accept ambiguous root names.
+    assert(root:IsA("Part"), "Monster RootPart must be a non-mesh Part; refusing to resize authored geometry")
+    local frames = {}
+    local function remember(object: Instance, property: string)
+        table.insert(frames, {object = object, property = property, value = (object :: any)[property]})
+    end
+    for _, object in importedRig:GetDescendants() do
+        if object ~= root and object.Name == "RootPart" and object:IsA("BasePart") then
+            error("Monster rig has multiple RootParts")
+        end
+        if object:IsA("BasePart") then
+            remember(object, "CFrame")
+            remember(object, "PivotOffset")
+            if object ~= root then remember(object, "Size") end
+        elseif object:IsA("Bone") then
+            remember(object, "CFrame")
+            remember(object, "Transform")
+        elseif object:IsA("Attachment") then
+            remember(object, "CFrame")
+        elseif object:IsA("JointInstance") then
+            remember(object, "C0")
+            remember(object, "C1")
+            if object:IsA("Motor6D") then remember(object, "Transform") end
+            remember(object, "Part0")
+            remember(object, "Part1")
+        elseif object:IsA("WeldConstraint") then
+            remember(object, "Part0")
+            remember(object, "Part1")
+        end
+        remember(object, "Parent")
+    end
+    configureHelperRoot(root)
+    -- A failed native resize must not replace the previous working template.
+    for _, entry in frames do
+        if (entry.object :: any)[entry.property] ~= entry.value then
+            error("Monster root normalization changed authored " .. entry.object.Name .. "." .. entry.property)
+        end
+    end
+end
+
 function CharacterTemplate.EnsureCanonicalRoot(wrapper: Model, importedRig: Model): (BasePart, any)
     clearLegacyOrientationMetadata(wrapper, importedRig)
 
@@ -440,19 +498,12 @@ function CharacterTemplate.EnsureCanonicalRoot(wrapper: Model, importedRig: Mode
     local boxCFrame, boxSize = importedRig:GetBoundingBox()
     local root = Instance.new("Part")
     root.Name = "RootPart"
-    root.Size = Vector3.new(0.35, 0.03, 0.35)
+    configureHelperRoot(root)
     root.CFrame = CFrame.new(
         boxCFrame.Position.X,
         boxCFrame.Position.Y - boxSize.Y * 0.5,
         boxCFrame.Position.Z
     )
-    root.Transparency = 1
-    root.CastShadow = false
-    root.Anchored = false
-    root.CanCollide = false
-    root.CanTouch = false
-    root.CanQuery = false
-    root.Massless = true
     root:SetAttribute("Game1GeneratedCharacterRoot", true)
     root.Parent = importedRig
 
@@ -12496,13 +12547,24 @@ return function(services)
             bySlot[texture.slot] = tostring(texture.assetId or "")
         end
         local plan = {}
+        local visualOverrides = {}
         for name, settings in pairs(overrides) do
             local mesh = byName[name]
             if not mesh or duplicate[name] or string.lower(name) == "rig_carrier" then
                 error("Monster appearance: missing or ambiguous imported MeshPart " .. name)
             end
             local uri = nil
-            if settings.appearanceMode ~= "material" then
+            if settings.doubleSided ~= nil and type(settings.doubleSided) ~= "boolean" then
+                error("Monster appearance: invalid DoubleSided for " .. name)
+            end
+            if settings.appearanceMode == "imported" then
+                if type(settings.doubleSided) ~= "boolean" then
+                    error("Monster appearance: missing DoubleSided for " .. name)
+                end
+            else
+                visualOverrides[name] = settings
+            end
+            if settings.appearanceMode ~= "material" and settings.appearanceMode ~= "imported" then
                 local id = bySlot[settings.textureSlot]
                 if not id or not id:match("^[1-9]%d*$") then
                     error("Monster appearance: missing published texture for " .. name)
@@ -12512,10 +12574,27 @@ return function(services)
             table.insert(plan, {mesh=mesh, settings=settings, uri=uri})
         end
         -- Legacy texture matching remains available for unconfigured parts.
-        local stats = applyWeaponTextures(model, textures, overrides, true)
-        for _, item in ipairs(plan) do
-            StudioTextureAppearance.ApplyVisual(item.mesh, item.settings, item.uri)
+        local inheritedTextures = {}
+        for _, texture in ipairs(textures) do
+            if texture.explicitOnly ~= true then
+                table.insert(inheritedTextures, texture)
+            end
         end
+        local stats = applyWeaponTextures(model, inheritedTextures, visualOverrides, true)
+        local sidedApplied = 0
+        for _, item in ipairs(plan) do
+            if item.settings.appearanceMode ~= "imported" then
+                StudioTextureAppearance.ApplyVisual(item.mesh, item.settings, item.uri)
+            end
+            if type(item.settings.doubleSided) == "boolean" then
+                item.mesh.DoubleSided = item.settings.doubleSided
+                if item.mesh.DoubleSided ~= item.settings.doubleSided then
+                    error("Monster appearance: DoubleSided not applied to " .. item.mesh.Name)
+                end
+                sidedApplied += 1
+            end
+        end
+        stats.doubleSidedApplied = sidedApplied
         stats.appearanceApplied = #plan
         return stats
     end
@@ -12566,6 +12645,10 @@ return function(services)
             textureStats = applyMonsterAppearance(importedRig, metadata.textures or {}, metadata.meshAppearance)
         else
             textureStats = applyWeaponTextures(importedRig, metadata.textures or {}, metadata.meshAppearance)
+        end
+
+        if actorKind == "monster" then
+            CharacterTemplate.NormalizeMonsterRoot(importedRig)
         end
 
         local wrapper = existing :: Model?

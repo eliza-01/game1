@@ -6,7 +6,7 @@
 <link rel="icon" href="data:,">
 <title>Characters</title>
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
-<link rel="stylesheet" href="asset-manager.css?v=664">
+<link rel="stylesheet" href="asset-manager.css?v=776">
 <link rel="stylesheet" href="m337-options.css?v=658">
 <link rel="stylesheet" href="database-history.css?v=733">
 <link rel="stylesheet" href="atlas-library.css?v=435">
@@ -1156,30 +1156,25 @@
 
 <div id="monsters-view" hidden>
 <div class="panel hero">
-<div><span class="eyebrow">monster assets · canonical game1 registry</span><h2>monsters</h2><p>one monster owns one rigged fbx, zero or more textures, absolute combat stats and its animations. monster animations have no weapon-class split: idle, idle special variants, combat idle, walk, run, attack variants and death are bound directly to the monster.</p></div>
+<div><span class="eyebrow">monster assets · canonical game1 registry</span><h2>monsters</h2><p>register rigged FBX models, mesh appearance and atlases. Combat stats are managed in Database. monster animations have no weapon-class split: idle, idle special variants, combat idle, walk, run, attack variants and death are bound directly to the monster.</p></div>
 <div class="metrics"><div><b id="monster-metric-total">0</b><span>registered</span></div><div><b id="monster-metric-published">0</b><span>published</span></div><div><b id="monster-metric-changed">0</b><span>changed</span></div></div>
 </div>
 <div class="panel runtime-card"><div id="monster-registry-state" class="runtime-state registered"><strong>monster registry</strong><span>loading…</span></div><div id="monster-publication-state" class="publication-missing">open cloud: checking…</div></div>
 <div class="weapon-workflow monster-workflow">
 <div class="panel character-card">
-<span class="eyebrow">01 · identity and stats</span><h3>register monster</h3>
+<span class="eyebrow">01 · model identity</span><h3>register model</h3>
 <div class="character-grid"><label>name en<input id="monster-name-en" autocomplete="off"></label><label>name ru<input id="monster-name-ru" autocomplete="off"></label></div>
-<label>slug<input id="monster-slug" readonly><small class="hint">generated from english name as lowercase snake_case. existing registered slugs stay stable.</small></label>
-<div class="monster-stats-grid"><label>HP<input id="monster-stat-hp" type="number" min="0" step="1" value="100"></label><label>attack<input id="monster-stat-damage" type="number" min="0" step="1" value="10"></label><label>attack speed<input id="monster-stat-attack-speed" type="number" min="0" step="1" value="100"></label><label>run speed<input id="monster-stat-run-speed" type="number" min="0" step="1" value="50"></label><label>critical chance %<input id="monster-stat-crit-chance" type="number" min="0" max="100" step="0.1" value="0"></label></div>
-<small class="hint">monster stats are absolute runtime values. critical chance is 0..100 percent.</small>
-<div class="monster-stats-grid"><label class="spawn-enabled"><input id="monster-behavior-aggressive" type="checkbox" title="Fallback for models without Database binding. Bound monsters use Database / spawn overrides."><span>aggressive · unbound model fallback</span></label><label>aggro radius · studs<input id="monster-behavior-aggro-radius" type="number" min="0" step="0.1" value="16"></label><label>attack radius · studs<input id="monster-behavior-attack-radius" type="number" min="0" step="0.1" value="3"></label></div>
-<label class="spawn-enabled"><input id="monster-behavior-rise-from-ground" type="checkbox"><span>rise from ground when spawning</span></label>
-<small class="hint">Every spawn fades in. With this option checked, the monster also rises from below the surface. The setting belongs to the monster asset and does not require FBX republishing.</small>
-<small class="hint">behavior is authored here; Monster Debug can override these values only for the current Play session.</small>
+<label>slug<input id="monster-slug" readonly></label>
+<small class="hint">Combat stats and balance are managed in Database → Main → Monsters.</small>
 <hr class="card-separator">
 <span class="eyebrow">02 · source assets</span>
 <div class="picker"><button id="choose-monster-model" type="button">choose fbx</button><small id="picked-monster-model">fbx not selected</small></div>
 <div class="picker"><button id="choose-monster-textures" type="button">choose textures</button><small id="picked-monster-textures">textures not selected</small></div>
 <h3 class="subheading">Mesh appearance</h3>
 <div id="monster-mesh-appearance" class="deco-fbx-report"></div>
-<small class="hint">Save metadata &amp; appearance, then Sync Studio. Material and color changes do not require model publication.</small>
+<small class="hint">Save model &amp; appearance, then Sync Studio. Material and color changes do not require model publication.</small>
 <div id="monster-model-status" class="status-box"><strong>not registered</strong><span>choose a rigged monster fbx. textures are optional.</span></div>
-<div class="actions"><button id="register-monster" class="primary" type="button">register monster</button><button id="clear-monster-form" type="button">clear form</button></div>
+<div class="actions"><button id="register-monster" class="primary" type="button">register model</button><button id="clear-monster-form" type="button">clear form</button></div>
 <hr class="card-separator">
 <span class="eyebrow">03 · publication and studio</span><h3 class="subheading">roblox assets</h3>
 <label>description<input id="monster-publication-description" value="Game1 Monster"></label>
@@ -1188,7 +1183,7 @@
 </div>
 <div class="panel character-card">
 <div class="section-title"><div><span>versioned registry</span><h3>registered monsters <small class="muted" id="monster-registry-count"></small></h3></div><div class="weapon-list-actions"><input id="monster-registry-search" type="search" placeholder="search monsters…" aria-label="Search registered monsters"><button id="validate-monsters" type="button">refresh</button></div></div>
-<div class="table-wrap weapon-table-wrap"><table id="monster-registry-table"><thead><tr><th><button type="button" class="registry-sort" data-sort="icon" data-label="Icon">Icon</button></th><th><button type="button" class="registry-sort" data-sort="name" data-label="monster">monster</button></th><th><button type="button" class="registry-sort" data-sort="hp" data-label="stats" title="Sort by minimum HP">stats</button></th><th><button type="button" class="registry-sort" data-sort="skeleton" data-label="skeleton">skeleton</button></th><th><button type="button" class="registry-sort" data-sort="assets" data-label="assets">assets</button></th><th><button type="button" class="registry-sort" data-sort="status" data-label="status">status</button></th><th>actions</th></tr></thead><tbody id="monster-rows"></tbody></table></div>
+<div class="table-wrap weapon-table-wrap"><table id="monster-registry-table"><thead><tr><th><button type="button" class="registry-sort" data-sort="icon" data-label="Icon">Icon</button></th><th><button type="button" class="registry-sort" data-sort="name" data-label="monster">monster</button></th><th><button type="button" class="registry-sort" data-sort="skeleton" data-label="skeleton">skeleton</button></th><th><button type="button" class="registry-sort" data-sort="assets" data-label="assets">assets</button></th><th><button type="button" class="registry-sort" data-sort="status" data-label="status">status</button></th><th>actions</th></tr></thead><tbody id="monster-rows"></tbody></table></div>
 <div id="monster-details" class="details"><span class="muted">select a monster.</span></div>
 </div>
 </div>
@@ -1438,9 +1433,9 @@
 <script src="weapon-assets.js?v=514"></script>
 <script src="weapon-workflow.js?v=555"></script>
 <script src="arrow-assets.js?v=437"></script>
-<script src="monster-registry-view.js?v=725"></script>
-<script src="monster-mesh-appearance.js?v=744"></script>
-<script src="monster-assets.js?v=744"></script>
+<script src="monster-registry-view.js?v=774"></script>
+<script src="monster-mesh-appearance.js?v=775"></script>
+<script src="monster-assets.js?v=775"></script>
 <script src="npc-assets.js?v=437"></script>
 <script src="npc-spawns.js?v=337"></script>
 <script src="real-estate.js?v=435&visual=400&runtime=387&rig=186&atlas=202&physics=232&reuse=411"></script>

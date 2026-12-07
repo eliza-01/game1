@@ -42,9 +42,12 @@ def check_actor_runtime_contracts(
     for required in ["monster_behavior", "aggroRadiusStuds", "attackRadiusStuds", "aggressive"]:
         if required not in monster_store_m23:
             report_error(f"Asset Manager monster behavior storage missing {required}")
-    for required in ["monster-behavior-aggressive", "monster-behavior-aggro-radius", "monster-behavior-attack-radius"]:
-        if required not in monster_js_m23 + monster_html_m23:
-            report_error(f"Asset Manager monster behavior UI missing {required}")
+    if 'id="monster-behavior-' in monster_html_m23 or 'monster-behavior-' in monster_js_m23:
+        report_error("M774: monster asset editor must not own behavior controls")
+    database_ui = (root / "system/control-center/static/game-balance.js").read_text(encoding="utf-8")
+    for required in ["aggroRadiusStuds", "attackRange", "aggressive"]:
+        if required not in database_ui:
+            report_error(f"Database monster behavior UI missing {required}")
 
     monster_ai_m23 = (root / "src/server/monster/MonsterAIService.luau").read_text(encoding="utf-8")
     monster_chase_navigation_m104 = (root / "src/server/monster/MonsterChaseNavigation.luau").read_text(encoding="utf-8")

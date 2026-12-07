@@ -118,6 +118,11 @@ return table.freeze({
 				}),
 			}),
 		}),
+		["mandragora"] = table.freeze({
+			skeletonSignature = "0dac3af924c1b17ebfc180526dc8f3e88942ee5b956f6ee4cdb3e379501d6676",
+			slots = table.freeze({
+			}),
+		}),
 		["wooden_guardian"] = table.freeze({
 			skeletonSignature = "162fb30e778949796c6c86ae783df017a91a6f28008ed73c52c95a1a43085ed4",
 			slots = table.freeze({

@@ -44,6 +44,64 @@ local function authoredBasisInfo(): any
     }
 end
 
+local function configureHelperRoot(root: BasePart)
+    root.Size = Vector3.new(0.35, 0.03, 0.35)
+    root.Transparency = 1
+    root.CastShadow = false
+    root.Anchored = false
+    root.CanCollide = false
+    root.CanTouch = false
+    root.CanQuery = false
+    root.Massless = true
+end
+
+-- Monster authoring only. An imported root may own the authored skeleton and
+-- Motor6Ds (M746 death binding). Keep the original Instance and its entire
+-- reference frame; never substitute a generated root or relocate bones.
+function CharacterTemplate.NormalizeMonsterRoot(importedRig: Model)
+    assert(importedRig.Parent == nil, "Monster root normalization requires a detached rig")
+    local root = importedRig:FindFirstChild("RootPart", true)
+    if not root then return end -- EnsureCanonicalRoot creates the same helper later.
+    -- Do not resize a visual MeshPart or silently accept ambiguous root names.
+    assert(root:IsA("Part"), "Monster RootPart must be a non-mesh Part; refusing to resize authored geometry")
+    local frames = {}
+    local function remember(object: Instance, property: string)
+        table.insert(frames, {object = object, property = property, value = (object :: any)[property]})
+    end
+    for _, object in importedRig:GetDescendants() do
+        if object ~= root and object.Name == "RootPart" and object:IsA("BasePart") then
+            error("Monster rig has multiple RootParts")
+        end
+        if object:IsA("BasePart") then
+            remember(object, "CFrame")
+            remember(object, "PivotOffset")
+            if object ~= root then remember(object, "Size") end
+        elseif object:IsA("Bone") then
+            remember(object, "CFrame")
+            remember(object, "Transform")
+        elseif object:IsA("Attachment") then
+            remember(object, "CFrame")
+        elseif object:IsA("JointInstance") then
+            remember(object, "C0")
+            remember(object, "C1")
+            if object:IsA("Motor6D") then remember(object, "Transform") end
+            remember(object, "Part0")
+            remember(object, "Part1")
+        elseif object:IsA("WeldConstraint") then
+            remember(object, "Part0")
+            remember(object, "Part1")
+        end
+        remember(object, "Parent")
+    end
+    configureHelperRoot(root)
+    -- A failed native resize must not replace the previous working template.
+    for _, entry in frames do
+        if (entry.object :: any)[entry.property] ~= entry.value then
+            error("Monster root normalization changed authored " .. entry.object.Name .. "." .. entry.property)
+        end
+    end
+end
+
 function CharacterTemplate.EnsureCanonicalRoot(wrapper: Model, importedRig: Model): (BasePart, any)
     clearLegacyOrientationMetadata(wrapper, importedRig)
 
@@ -68,19 +126,12 @@ function CharacterTemplate.EnsureCanonicalRoot(wrapper: Model, importedRig: Mode
     local boxCFrame, boxSize = importedRig:GetBoundingBox()
     local root = Instance.new("Part")
     root.Name = "RootPart"
-    root.Size = Vector3.new(0.35, 0.03, 0.35)
+    configureHelperRoot(root)
     root.CFrame = CFrame.new(
         boxCFrame.Position.X,
         boxCFrame.Position.Y - boxSize.Y * 0.5,
         boxCFrame.Position.Z
     )
-    root.Transparency = 1
-    root.CastShadow = false
-    root.Anchored = false
-    root.CanCollide = false
-    root.CanTouch = false
-    root.CanQuery = false
-    root.Massless = true
     root:SetAttribute("Game1GeneratedCharacterRoot", true)
     root.Parent = importedRig
 

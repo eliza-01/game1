@@ -17,6 +17,14 @@ def validated(analysis, raw, slots):
             raise ValueError(f'{name}: expected one authored visual MeshPart')
         if not isinstance(entry, dict):
             raise ValueError(f'{name}: expected mesh appearance settings')
+        sided = entry.get('doubleSided')
+        if 'doubleSided' in entry and type(sided) is not bool:
+            raise ValueError(f'{name}: doubleSided must be boolean')
+        if entry.get('appearanceMode') == 'imported':
+            if type(sided) is not bool:
+                raise ValueError(f'{name}: imported appearance override requires doubleSided')
+            result[name] = dict(appearanceMode='imported', doubleSided=sided)
+            continue
         mode, material, color = appearance.validated(entry.get('appearanceMode'),
             entry.get('visualMaterial'), entry.get('visualColor'))
         alpha = entry.get('alphaEnabled', False)
@@ -32,6 +40,8 @@ def validated(analysis, raw, slots):
             slot = ''
         result[name] = dict(appearanceMode=mode, visualMaterial=material,
                             visualColor=color, alphaEnabled=alpha, textureSlot=slot)
+        if type(sided) is bool:
+            result[name]['doubleSided'] = sided
     return result
 
 
@@ -43,7 +53,7 @@ def active_textures(row):
     if not overrides:
         return textures
     names = mesh_names(json.loads(row.get('skeleton_json') or '{}'))
-    if not names or any(name not in overrides for name in names):
+    if not names or any(name not in overrides or overrides[name].get('appearanceMode') == 'imported' for name in names):
         return textures
     slots = {v['textureSlot'] for v in overrides.values() if appearance.uses_atlas(v['appearanceMode'])}
     return [t for t in textures if t['slot'] in slots]

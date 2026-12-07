@@ -31,6 +31,38 @@ return table.freeze({
 				}),
 			}),
 		}),
+		["mandragora"] = table.freeze({
+			slug = "mandragora",
+			nameEn = "Mandragora",
+			nameRu = "Мандрагора",
+			status = "PUBLISHED",
+			modelAssetId = "109651600926851",
+			serverStoragePath = "ServerStorage.monsters.mandragora.model.mandragora",
+			skeletonSignature = "0dac3af924c1b17ebfc180526dc8f3e88942ee5b956f6ee4cdb3e379501d6676",
+			behavior = table.freeze({
+				aggressive = false,
+				aggroRadiusStuds = 16,
+				riseFromGround = false,
+				attackRadiusStuds = 3,
+			}),
+			stats = table.freeze({
+				["MaxHP"] = 100,
+				["Damage"] = 10,
+				["AttackSpeed"] = 100,
+				["RunSpeed"] = 50,
+				["CritChance"] = 0,
+			}),
+			textures = table.freeze({
+				["mandragora_01_64x64_atlas"] = table.freeze({
+					assetId = "135100741696746",
+					sha256 = "e3b9d072661cae89870a01cdc3ae6fa3a99ba5ddd3df25c2a24e530105e39c07",
+				}),
+				["shared_atlas_71"] = table.freeze({
+					assetId = "82028913618222",
+					sha256 = "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+				}),
+			}),
+		}),
 		["wooden_guardian"] = table.freeze({
 			slug = "wooden_guardian",
 			nameEn = "Wooden Guardian",

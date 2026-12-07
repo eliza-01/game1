@@ -14,7 +14,8 @@ from character_analysis import analyze_character_fbx, prepare_character_publicat
 from character_store import _assert_publication_skeleton_matches
 from sqlite_connection import connect as connect_sqlite
 from services import mesh_visual_appearance as visual_policy, monster_mesh_appearance as mesh_policy
-from services import monster_evolution
+from services import monster_evolution, monster_atlas_bindings
+from services.texture_atlas_registry import AtlasRegistry
 
 from opencloud_assets import (
     create_image_asset,
@@ -85,6 +86,8 @@ class MonsterStore:
         self.runtime.mkdir(parents=True, exist_ok=True)
         self.db = self.runtime / ("game1_npcs.db" if self.kind == "npc" else "game1.db")
         self._init()
+        if self.kind == "monster":
+            self.atlases = AtlasRegistry(self.root)
         self.export()
 
     def connect(self):
@@ -273,6 +276,7 @@ class MonsterStore:
             result['atlas_variants'] = self.atlases.attached_variants('npc', result['slug'])
         if self.kind == 'monster':
             result['meshAppearance'] = json.loads(result.pop('mesh_appearance_json', '{}'))
+            result['textures'].extend(monster_atlas_bindings.textures(connection, result['slug']))
             result['meshParts'] = mesh_policy.mesh_names(json.loads(result.get('skeleton_json') or '{}'))
         result["stats"] = self._stats(connection, result["slug"])
         result["behavior"] = self._behavior(connection, result["slug"])
@@ -392,8 +396,9 @@ class MonsterStore:
         texture_paths = [str(value).strip() for value in (payload.get("texturePaths") or []) if str(value).strip()]
         if not old and not model_source:
             raise ValueError("choose a monster FBX before registration")
-        stats = self._validate_stats(payload, old)
-        behavior = self._validate_behavior(payload, old)
+        # Asset-only saves must not validate or rewrite an existing balance fallback.
+        stats = self._validate_stats(payload, old) if self.kind == "npc" or not old or "stats" in payload else {}
+        behavior = self._validate_behavior(payload, old) if self.kind == "npc" or not old or "behavior" in payload else None
 
         now = time.time()
         revision = int(old.get("revision") or 0) + 1 if old else 1
@@ -409,6 +414,7 @@ class MonsterStore:
             analysis = analyze_character_fbx(self.root, source)
 
         overrides = {}
+        shared = {}
         if self.kind == 'monster':
             previous = (old or {}).get('meshAppearance', {})
             # Reimport retains only uniquely named surviving parts; never guesses a new target.
@@ -416,13 +422,23 @@ class MonsterStore:
             raw = payload.get('meshAppearance', previous)
             if model_source and 'meshAppearance' not in payload:
                 raw = {name: entry for name, entry in previous.items() if names.count(name) == 1}
-            slots = {t['slot'] for t in (old or {}).get('textures', [])}
+            old_textures = (old or {}).get('textures', [])
+            slots = {t['slot'] for t in old_textures if not t.get('sharedAtlasVariantId')}
             for path in texture_paths:
                 candidate = Path(path).expanduser().resolve()
                 if not candidate.is_file() or candidate.suffix.lower() not in TEXTURE_EXTENSIONS:
                     raise ValueError(f'monster texture must be png/jpg/jpeg/webp: {candidate.name}')
-                slots.add(_safe_texture_slot(candidate))
-            overrides = mesh_policy.validated(analysis, raw, slots)
+                slot = _safe_texture_slot(candidate)
+                if slot.startswith(monster_atlas_bindings.PREFIX):
+                    raise ValueError("texture name uses a reserved shared atlas prefix")
+                slots.add(slot)
+            # Validate the draft before indexing legacy atlas metadata.
+            proposed = slots | {str(v.get("textureSlot") or "") for v in raw.values()
+                if isinstance(v, dict)} if isinstance(raw, dict) else slots
+            raw = mesh_policy.validated(analysis, raw, proposed)
+            raw, shared = monster_atlas_bindings.resolve_draft(self, slug, raw, slots,
+                [t for t in old_textures if t.get("sharedAtlasVariantId")])
+            overrides = mesh_policy.validated(analysis, raw, slots | shared.keys())
 
         if model_source:
             source_target = self.root / f"assets/source/{self.kind}s" / slug / "model" / f"{slug}.fbx"
@@ -439,6 +455,7 @@ class MonsterStore:
             if self.kind == "monster":
                 connection.execute("BEGIN IMMEDIATE")
                 monster_evolution.assert_base_available(connection, slug)
+                monster_atlas_bindings.reconcile(connection, slug, shared)
             connection.execute(
                 """INSERT OR REPLACE INTO monsters(
                     slug,name_en,name_ru,model_source_path,model_prepared_path,model_sha256,
@@ -469,7 +486,7 @@ class MonsterStore:
                     "INSERT OR REPLACE INTO monster_behavior(monster_slug,aggressive,attack_radius_studs,retaliate_when_attacked) VALUES(?,?,?,?)",
                     (slug, 0, behavior["attackRadiusStuds"], int(behavior["retaliateWhenAttacked"])),
                 )
-            else:
+            elif not old or "behavior" in payload:
                 connection.execute(
                     "INSERT OR REPLACE INTO monster_behavior(monster_slug,aggressive,aggro_radius_studs,attack_radius_studs,rise_from_ground) VALUES(?,?,?,?,?)",
                     (slug, 1 if behavior["aggressive"] else 0, behavior["aggroRadiusStuds"], behavior["attackRadiusStuds"], int(behavior["riseFromGround"])),
@@ -527,6 +544,15 @@ class MonsterStore:
         row = self.get(slug)
         if not row:
             raise ValueError(f"unknown monster: {slug}")
+        if self.kind == "monster":
+            for texture in mesh_policy.active_textures(row):
+                if texture.get("sharedAtlasVariantId") and (not texture.get("asset_id") or texture.get("sha256") != texture.get("published_sha256")):
+                    raise ValueError("choose a current published shared atlas before publication")
+                if not texture.get("sharedAtlasVariantId") and texture.get("asset_id") and texture.get("sha256") != texture.get("published_sha256"):
+                    with self.connect() as db:
+                        indexed = db.execute("SELECT 1 FROM texture_atlas_variants WHERE published_id=?", (texture["asset_id"],)).fetchone()
+                    if indexed:
+                        raise ValueError("this Image ID is indexed in the shared Atlas Registry; use a new local texture slot or a shared atlas replacement")
         model = self.root / str(row.get("model_prepared_path") or row.get("model_source_path") or "")
         if not model.is_file():
             raise ValueError("canonical monster FBX is missing")
@@ -572,9 +598,12 @@ class MonsterStore:
                 )
 
         row = self.get(slug)
+        # A shared monster slot is never an upload target.
         # A shared atlas is already published and has its own independent ID.
         # Do not upload or update a retired local texture for this NPC.
         for texture in ([] if row.get('atlas_binding') else mesh_policy.active_textures(row)):
+            if texture.get("sharedAtlasVariantId"):
+                continue
             if str(texture.get("asset_id") or "") and str(texture.get("published_sha256") or "") == str(texture.get("sha256") or ""):
                 continue
             file_path = self.root / str(texture.get("prepared_path") or texture.get("source_path") or "")
@@ -613,6 +642,7 @@ class MonsterStore:
             if self.kind == "monster":
                 connection.execute("BEGIN IMMEDIATE")
                 monster_evolution.assert_no_dependents(connection, slug)
+                monster_atlas_bindings.reconcile(connection, slug, {})
             connection.execute("DELETE FROM monster_stats WHERE monster_slug=?", (slug,))
             connection.execute("DELETE FROM monster_behavior WHERE monster_slug=?", (slug,))
             connection.execute("DELETE FROM monster_textures WHERE monster_slug=?", (slug,))

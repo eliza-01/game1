@@ -204,11 +204,11 @@ class SqliteAssetAuditImporter:
         for row in rows:
             consumer_type = row['consumer_type']
             consumer = row['consumer_id']
-            if consumer_type in ('real_estate', 'character_part') and ':' in consumer:
+            if consumer_type in ('real_estate', 'character_part', 'monster_texture') and ':' in consumer:
                 asset_key, slot = consumer.rsplit(':', 1)
             else:
                 asset_key, slot = consumer, ''
-            domain = 'character_component' if consumer_type == 'character_part' else consumer_type
+            domain = {'character_part':'character_component', 'monster_texture':'monster'}.get(consumer_type,consumer_type)
             source_system = 'sqlite:game1.db:texture_atlas_binding_migrations'
             source_record = str(row['id'])
             events.append({

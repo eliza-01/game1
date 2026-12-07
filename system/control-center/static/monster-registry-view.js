@@ -21,8 +21,7 @@
   }
   function name(entry) { return entry.species?.nameEn || entry.row?.name_en || entry.species?.key || entry.row?.slug || ''; }
   function key(entry, column) {
-    const row=entry.row, levels=entry.species?.levels||[];
-    if (column==='hp') return levels.length ? Math.min(...levels.map(l=>l.hp)) : row?.stats?.MaxHP;
+    const row=entry.row;
     if (column==='skeleton') return row?.bone_count;
     if (column==='assets') return row?.model_asset_id;
     if (column==='status') return row?.status || 'UNREGISTERED';
@@ -31,8 +30,8 @@
   function rows(source, query='', column=sortKey, desc=descending) {
     const q=query.trim().toLocaleLowerCase();
     return source.filter(entry=>!q || [name(entry),entry.species?.nameRu,entry.row?.name_ru,entry.row?.slug,
-      entry.row?.status||'UNREGISTERED',entry.row?.model_asset_id,JSON.stringify(entry.row?.stats||{}),
-      JSON.stringify(entry.row?.behavior||{}),JSON.stringify(entry.species?.levels||[])].join(' ').toLocaleLowerCase().includes(q))
+      entry.row?.status||'UNREGISTERED',entry.row?.model_asset_id,
+      ...(entry.row?.textures||[]).map(t=>`${t.slot} ${t.asset_id||''}`)].join(' ').toLocaleLowerCase().includes(q))
       .sort((a,b)=>{
         const x=key(a,column),y=key(b,column);
         if ((x==null||x==='')!==(y==null||y==='')) return x==null||x===''?1:-1;

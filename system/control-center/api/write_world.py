@@ -194,7 +194,7 @@ def route(path, body, deps):
             exports = [('Location Assets', location_assets.export),
                        ('Real Estate', deps['real_estate'].export)]
             for name, store in (('Weapons', deps.get('weapons')), ('Arrows', deps.get('arrows')),
-                                ('NPCs', deps.get('npcs'))):
+                                ('NPCs', deps.get('npcs')), ('Monsters', deps.get('monsters'))):
                 if store is not None:
                     exports.append((name, store.export))
             if 'character_components' in deps:
@@ -420,6 +420,8 @@ def route(path, body, deps):
                        ('real_estate', deps['real_estate'].export)]
             if deps.get('npcs') is not None:
                 exports.append(('npcs', deps['npcs'].export))
+            if deps.get('monsters') is not None:
+                exports.append(('monsters', deps['monsters'].export))
             if 'character_components' in deps:
                 exports.append(('character_components', deps['character_components'].export))
             if 'character_assemblies' in deps:
@@ -477,6 +479,8 @@ def route(path, body, deps):
             deps['real_estate'].export()
             if deps.get('npcs') is not None:
                 deps['npcs'].export()  # Reused published Image IDs changed; Studio Sync is still explicit.
+            if deps.get('monsters') is not None:
+                deps['monsters'].export()
             # M216: publishing a SHARED atlas must not silently edit ANY Place.
             # All consumers become pending and must be explicitly synced by slug
             # (Real Estate keeps its own separately targeted Sync operation).
@@ -500,6 +504,8 @@ def route(path, body, deps):
             location_assets.export()
             if deps.get('npcs') is not None:
                 deps['npcs'].export()
+            if deps.get('monsters') is not None:
+                deps['monsters'].export()
             return out(200, result)
         except Exception as error:
             return out(400, {"error": str(error)})

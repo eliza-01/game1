@@ -30,11 +30,12 @@ function world:Blockcast(cf,size,delta,params)
     if mode=='body' then return {} end
 
 end
-game={GetService=function(_,name) if name=='Workspace' then return world end return {GetPlayers=function() return {} end} end}
+local shared={WaitForChild=function(self,name) if name=='WorkspaceSystemFolders' then return name end return self end}
+game={GetService=function(_,name) if name=='Workspace' then return world elseif name=='ReplicatedStorage' then return shared end return {GetPlayers=function() return {} end} end}
 script={Parent={WaitForChild=function() return {} end}}
 local trace={Bind=function() end,Ray=function() end}
 script.Parent.WaitForChild=function(_,name) return name end
-require=function(name) return name=="MonsterNavigationTrace" and trace or {} end
+require=function(name) if name=="WorkspaceSystemFolders" then return {Find=function() return nil end} end return name=="MonsterNavigationTrace" and trace or {} end
 Enum={RaycastFilterType={Exclude='Exclude'}}
 RaycastParams={new=function() return {} end}; OverlapParams={new=function() return {} end}
 table.freeze=function(x) return x end

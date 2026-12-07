@@ -3,6 +3,7 @@ local Config=require(script.Parent:WaitForChild("MonsterNavigationConfig"))
 -- Shared MNPC experimental navigation. One 3D progress sample/second while moving.
 -- State is owned by this module; combat, spawn, death and leash remain external.
 local Geometry=require(script.Parent:WaitForChild("MonsterRecoveryGeometry"))
+local TargetPolicy=require(script.Parent:WaitForChild("MonsterTargetPolicy"))
 local Graph=require(script.Parent:WaitForChild("MonsterRescueGraph"))
 local Climb=require(script.Parent:WaitForChild("MonsterClimbMotion"))
 local Watchdog=require(script.Parent:WaitForChild("MonsterStuckWatchdog"))
@@ -432,6 +433,12 @@ function Navigation.NavigateTo(agent,destination,speed)
         local debugPoint=if state.plan then point else nil
         if agent.model:GetAttribute("MonsterRecoveryPoint")~=debugPoint then agent.model:SetAttribute("MonsterRecoveryPoint",debugPoint) end
     end
-    move(agent,state,point+offset,movementSpeed(state,speed),now)
+    -- Recovery checks and waypoints retain the real target/foot position.
+    -- Only the final direct movement destination is shortened to melee reach.
+    local movePoint=point+offset
+    if not state.plan then
+        movePoint=movePoint+(TargetPolicy.DirectChaseGoal(agent,destination)-destination)
+    end
+    move(agent,state,movePoint,movementSpeed(state,speed),now)
 end
 return table.freeze(Navigation)

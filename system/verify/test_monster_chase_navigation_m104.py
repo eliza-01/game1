@@ -73,7 +73,7 @@ class MonsterChaseNavigationM104(unittest.TestCase):
         self.assertIn('CharacterMovementConfig.RobloxSpeed(nil, runSpeed, "Run")', self.nav)
         self.assertIn('agent.humanoid:Move(Vector3.zero, false)', self.nav)
         self.assertIn('agent.humanoid:MoveTo(agent.root.Position)', self.nav)
-        self.assertIn('agent.humanoid:MoveTo(destination)', self.nav)
+        self.assertIn('agent.humanoid:MoveTo(TargetPolicy.DirectChaseGoal(agent, destination))', self.nav)
         self.assertIn('agent.humanoid.AutoRotate = true', self.nav)
 
     def test_state_initialized_before_agent_registration(self):

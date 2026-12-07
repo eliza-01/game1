@@ -30,7 +30,7 @@ services.PathfindingService={CreatePath=function(_,params)
     function path:Destroy() assert(not self.destroyed); self.destroyed=true; destroyed=destroyed+1 end
     return path
 end}
-local modules={NavigationRequestQueue=dofile('src/server/actor/NavigationRequestQueue.luau'),GameOptions={NavigationBudgetSettings=function() return {concurrent=2,startsPerSecond=8} end},MonsterTargetPolicy={HorizontalDistance=function(a,b) return vec(a.X-b.X,0,a.Z-b.Z).Magnitude end}}
+local modules={NavigationRequestQueue=dofile('src/server/actor/NavigationRequestQueue.luau'),GameOptions={NavigationBudgetSettings=function() return {concurrent=2,startsPerSecond=8} end},MonsterTargetPolicy={HorizontalDistance=function(a,b) return vec(a.X-b.X,0,a.Z-b.Z).Magnitude end,DirectChaseGoal=function(a,p) return a.approachGoal or p end}}
 local node={}; node.Parent=node
 function node:WaitForChild(name) if name=='actor' or name=='character' then return self end; return name end
 services.ReplicatedStorage={WaitForChild=function() return node end}
@@ -50,7 +50,9 @@ local function actor()
 end
 local a=actor(); monster.Initialize(a)
 local goal=vec(20,0,0)
-monster.NavigateTo(a,goal,13); now=1; monster.NavigateTo(a,goal,13)
+a.approachGoal=vec(11.25,0,0)
+monster.NavigateTo(a,goal,13); assert(a.humanoid.last==a.approachGoal, "direct movement uses combat goal")
+now=1; monster.NavigateTo(a,goal,13)
 assert(a.pathRequest and a.humanoid.last==zero)
 budget.Pump(); assert(nativeStarts==1)
 -- During a yielding ComputeAsync, entering attack/stop prevents late MoveTo.

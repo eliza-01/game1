@@ -35,7 +35,7 @@ class MonsterM103Tests(unittest.TestCase):
         budget = (ROOT.parent / 'actor/NavigationScheduler.luau').read_text()
         self.assertIn('path:ComputeAsync(origin, goal)', budget)
         for token in ('Budget.Request(agent, agent.root, destination)',
-                      'agent.humanoid:MoveTo(destination)',
+                      'agent.humanoid:MoveTo(TargetPolicy.DirectChaseGoal(agent, destination))',
                       'local function navigateTo('):
             self.assertIn(token, self.navigation)
         self.assertIn('navigateTo(agent, targetRoot.Position, runSpeedStuds(agent))', self.ai)

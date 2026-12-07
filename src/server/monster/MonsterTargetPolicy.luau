@@ -10,6 +10,9 @@ local Geometry = require(script.Parent:WaitForChild("MonsterRecoveryGeometry"))
 local Blocked = require(script.Parent:WaitForChild("MonsterBlockedPursuit"))
 local MonsterTargetPolicy = {}
 local VERTICAL_TOLERANCE = 5
+-- Direct MoveTo can complete before its exact destination; keep the approach
+-- endpoint inside attack reach without changing authoritative hit distance.
+local CHASE_ARRIVAL_MARGIN = 1.25
 
 local function finite(value: any, fallback: number): number
     local n = tonumber(value)
@@ -55,7 +58,13 @@ local function hasLineOfSight(agent: any, target: Model): boolean
     params.FilterType = Enum.RaycastFilterType.Exclude
     params.FilterDescendantsInstances = {agent.model}
     params.IgnoreWater = false
-    params.RespectCanCollide = false
+    -- Melee navigation already checks physical world obstacles (including a
+    -- foot ray and body sweep). Query-only hitboxes and decor must not force
+    -- a melee monster to walk through the target before it can swing.
+    -- Ranged retains its original query-based sight policy.
+    local melee = agent.model:GetAttribute("MonsterCombatType") == "melee"
+    params.RespectCanCollide = melee
+    if melee then params.CollisionGroup = agent.root.CollisionGroup end
     local result = Workspace:Raycast(origin, destination - origin, params)
     return (result == nil or result.Instance:IsDescendantOf(target)) and meleeObstacleClear(agent, target)
 end
@@ -68,6 +77,26 @@ local function aggroRadius(agent: any): number
 end
 local function attackRadius(agent: any): number
     return math.max(0, finite(agent.attackRadius or agent.model:GetAttribute("MonsterAttackRadius"), 3))
+end
+
+local function directChaseGoal(agent: any, destination: Vector3): Vector3
+    -- Called only for direct movement, never for a recovery waypoint. NPC,
+    -- ranged retreat, return-home and non-combat movement keep their goals.
+    if agent.returning or not agent.target or agent.model:GetAttribute("Game1MnpcKind") ~= "Monster"
+        or agent.model:GetAttribute("MonsterCombatType") ~= "melee" then
+        return destination
+    end
+    local origin = agent.root.Position
+    local delta = horizontalDelta(origin, destination)
+    local distance = delta.Magnitude
+    local reach = attackRadius(agent)
+    -- In-range but blocked/vertically inaccessible: the existing navigation
+    -- owner must remain free to find a valid attack position, not stall here.
+    if distance <= reach or math.abs(destination.Y - origin.Y) > VERTICAL_TOLERANCE then
+        return destination
+    end
+    local standOff = math.max(0, reach - CHASE_ARRIVAL_MARGIN)
+    return destination - delta.Unit * standOff
 end
 
 local function allowsTarget(agent: any, target: Model): boolean
@@ -134,6 +163,7 @@ MonsterTargetPolicy.HorizontalDistance = horizontalDistance
 MonsterTargetPolicy.IsAggressive = aggressive
 MonsterTargetPolicy.AggroRadius = aggroRadius
 MonsterTargetPolicy.AttackRadius = attackRadius
+MonsterTargetPolicy.DirectChaseGoal = directChaseGoal
 MonsterTargetPolicy.AcquireNearestTarget = acquireNearestTarget
 MonsterTargetPolicy.AttackStillConnects = attackStillConnects
 

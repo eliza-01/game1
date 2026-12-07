@@ -58,7 +58,7 @@ local function issueDirectMove(agent: any, destination: Vector3, speed: number)
     agent.nextPathAt = os.clock() + DIRECT_REFRESH_SECONDS
     agent.humanoid.WalkSpeed = math.max(0, speed)
     agent.humanoid.AutoRotate = true
-    agent.humanoid:MoveTo(destination)
+    agent.humanoid:MoveTo(TargetPolicy.DirectChaseGoal(agent, destination))
 end
 
 local function rebuildPath(agent: any, destination: Vector3, speed: number)

@@ -39,5 +39,6 @@
 .mx-setting-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:8px}
 .mx-setting{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 8px;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--panel2)}
 .mx-setting-name{font-size:12px;color:var(--text)}.mx-setting input{width:76px;padding:6px 8px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+.mx-setting input[type=checkbox]{width:18px;height:18px;padding:0;margin:0;justify-self:end}
 .mx-setting-group{grid-column:1/-1;font-size:10px;color:var(--muted)}
 .mx-settings-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}.mx-settings-actions button{font-size:12px}

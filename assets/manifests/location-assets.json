@@ -11138,7 +11138,12 @@
       "atlasLegacyWarning": false,
       "status": "PUBLISHED",
       "category_label": "Grass",
-      "publishedVisualMeshes": [],
+      "publishedVisualMeshes": [
+        {
+          "meshId": "113447702476857",
+          "name": "grass_02"
+        }
+      ],
       "aliases": []
     },
     {

@@ -1,5 +1,5 @@
 --!strict
--- No physical collisions needed: moving local player + indexed tree/bush bounds.
+-- No physical collisions needed: moving local player + indexed tree/bush/grass bounds.
 -- Local-only, bounded, recycled MeshParts; no per-leaf network replication.
 local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players = game:GetService("Players")
@@ -12,6 +12,9 @@ local Controller = {}
 local started = false
 local random = Random.new()
 local config = Options.flora or {}
+local grass = (Options.assetMechanics or {}).grass_02 or {}
+local treeEnabled = config.enabled == true
+local grassEnabled = grass.enabled == true and grass.leafBurstEnabled == true
 local active: {any} = {}
 local lastContact = -math.huge
 local sampleElapsed, drawElapsed = 0, 0
@@ -30,7 +33,7 @@ local function randomDisc(radius: number): Vector3
     local r = math.sqrt(random:NextNumber()) * radius
     return Vector3.new(math.cos(a)*r, 0, math.sin(a)*r)
 end
-local function emit(contact: Vector3, movement: Vector3)
+local function emit(contact: Vector3, movement: Vector3, grassContact: boolean)
     local duration = config.durationSeconds or 1.5
     local spawnRadius = config.spawnRadiusStuds or 2
     local spread = config.spreadRadiusStuds or 5
@@ -42,7 +45,7 @@ local function emit(contact: Vector3, movement: Vector3)
         local direction = drift + (if movementHorizontal.Magnitude > 0.05
             then movementHorizontal.Unit * 0.4 else Vector3.zero)
         if direction.Magnitude < 0.01 then direction = Vector3.xAxis end
-        local position = contact + Vector3.new(0, 1.2, 0) + randomDisc(spawnRadius)
+        local position = contact + Vector3.new(0, grassContact and 0.15 or 1.2, 0) + randomDisc(spawnRadius)
         local scale = random:NextNumber(0.7, 1.2)
         local size = part.Size
         part.Size = size * scale
@@ -104,12 +107,27 @@ local function sample(dt: number)
     -- Test the physical root and the torso above it. The previous waist-only
     -- sample could miss low bushes; midpoint samples cover quick crossings.
     local padding = config.contactPaddingStuds or 1.25
-    local model, contact = Index.Find(position, padding)
-    if not model then model, contact = Index.Find(position + Vector3.new(0, 1.5, 0), padding) end
-    if not model and movement.Magnitude > 1 then
-        local midpoint = (position + previous) * 0.5
-        model, contact = Index.Find(midpoint, padding)
-        if not model then model, contact = Index.Find(midpoint + Vector3.new(0, 1.5, 0), padding) end
+    local model, contact
+    if treeEnabled then
+        model, contact = Index.Find(position, padding)
+        if not model then model, contact = Index.Find(position + Vector3.new(0, 1.5, 0), padding) end
+        if not model and movement.Magnitude > 1 then
+            local midpoint = (position + previous) * 0.5
+            model, contact = Index.Find(midpoint, padding)
+            if not model then model, contact = Index.Find(midpoint + Vector3.new(0, 1.5, 0), padding) end
+        end
+    end
+    -- The grass reaction is independent of bone admission and tree settings.
+    -- Use feet, not torso, and ignore pure vertical motion. Sample midpoint
+    -- on fast crossings; a single shared cooldown still bounds all foliage.
+    local grassContact = false
+    if not model and grassEnabled and Vector3.new(movement.X, 0, movement.Z).Magnitude >= 0.25 then
+        local offset = Vector3.new(0, root.Size.Y * 0.5, 0)
+        model, contact = Index.Find(position - offset, padding, true)
+        if not model and movement.Magnitude > 1 then
+            model, contact = Index.Find((position + previous) * 0.5 - offset, padding, true)
+        end
+        grassContact = model ~= nil
     end
     if not model or not contact then return end
     lastContact = now -- global cap, including simultaneous overlapping plants
@@ -118,12 +136,12 @@ local function sample(dt: number)
         local models, volumes, compiled = Index.Stats()
         print(("[game1][flora] first contact · %d live plants · %d mesh bounds · %d compiled bounds"):format(models, volumes, compiled))
     end
-    emit(contact, movement)
+    emit(contact, movement, grassContact)
 end
 function Controller.Start()
     if started then return end
     started = true
-    if config.enabled ~= true then return end
+    if not treeEnabled and not grassEnabled then return end
     local slug = config.leafAssetSlug
     if type(slug) ~= "string" then return end
     task.spawn(function()

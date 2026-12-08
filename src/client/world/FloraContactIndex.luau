@@ -6,7 +6,11 @@
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local World = ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("world")
+local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
+local World = Shared:WaitForChild("world")
+local Options = require(Shared:WaitForChild("GameOptionsRegistry"))
+local grass = (Options.assetMechanics or {}).grass_02 or {}
+local grassEnabled = grass.enabled == true and grass.leafBurstEnabled == true
 local Registry = require(World:WaitForChild("LocationAssetRegistry"))
 local Contract = require(World:WaitForChild("LocationRuntimeManifestContract"))
 local Physics = require(World:WaitForChild("MeshPhysicsCore"))
@@ -20,24 +24,26 @@ local compiledCount = 0
 local buckets: {[string]: {[any]: boolean}} = {}
 local started = false
 local compiledTargets: {[string]: boolean} = {}
-local function key(x: number, z: number): string return x .. ":" .. z end
+local function key(x: number, z: number, grassOnly: boolean): string
+    return (grassOnly and "grass:" or "woody:") .. x .. ":" .. z
+end
 local function cell(x: number): number return math.floor(x / CELL) end
 local function canonicalFlora(slug: any): string?
     if type(slug) ~= "string" then return nil end
     slug = (Registry.aliases or {})[slug] or slug
     local asset = Registry.assets[slug]
-    if asset and asset.status == "PUBLISHED" and (asset.category == "tree" or asset.category == "bush") then
+    if asset and asset.status == "PUBLISHED" and (asset.category == "tree" or asset.category == "bush"
+        or (grassEnabled and slug == "grass_02" and asset.category == "grass")) then
         return slug
     end
     return nil
 end
-local function isFlora(slug: any): boolean return canonicalFlora(slug) ~= nil end
 local function modelSlug(model: Model): string?
     return canonicalFlora(model:GetAttribute("Game1DecoAssetSlug"))
         or canonicalFlora(model:GetAttribute("LandscapeAssetSlug"))
 end
 
-local function insert(frame: CFrame, size: Vector3, model: Model?): any?
+local function insert(frame: CFrame, size: Vector3, model: Model?, slug: string): any?
     if size.X <= 0 or size.Y <= 0 or size.Z <= 0 then return nil end
     local r, u, l = frame.RightVector, frame.UpVector, frame.LookVector
     local ex = (math.abs(r.X)*size.X + math.abs(u.X)*size.Y + math.abs(l.X)*size.Z) / 2
@@ -48,10 +54,10 @@ local function insert(frame: CFrame, size: Vector3, model: Model?): any?
         warn("[game1][flora] oversized contact volume skipped")
         return nil
     end
-    local record = {frame = frame, size = size, model = model, cells = {}}
+    local record = {frame = frame, size = size, model = model, grass = slug == "grass_02", cells = {}}
     for x = x0, x1 do
         for z = z0, z1 do
-            local id = key(x, z)
+            local id = key(x, z, record.grass)
             buckets[id] = buckets[id] or {}
             buckets[id][record] = true
             table.insert(record.cells, id)
@@ -85,7 +91,7 @@ local function register(model: Model)
     for _, part in ipairs(model:GetDescendants()) do
         if part:IsA("MeshPart") and not Physics.IsLocationCarrier(part)
             and not Physics.IsCollider(part.Name) and part:GetAttribute("Game1DecoPhysicsOnly") ~= true then
-            local record = insert(part.CFrame, part.Size, model)
+            local record = insert(part.CFrame, part.Size, model, slug)
             if record then table.insert(records, record) end
         end
     end
@@ -148,13 +154,14 @@ local function runtimeIndex(): boolean
     -- flora remain ordinary Workspace models and need Studio-style indexing.
     for _, slug in ipairs(manifest.targets) do compiledTargets[slug] = true end
     for _, placement in ipairs(manifest.placements) do
-        if isFlora(placement.slug) then
+        local slug = canonicalFlora(placement.slug)
+        if slug then
             if placement.components then
                 for _, component in ipairs(placement.components) do
-                    if insert(frame(component.cframe), Vector3.new(table.unpack(component.size)), nil) then compiledCount += 1 end
+                    if insert(frame(component.cframe), Vector3.new(table.unpack(component.size)), nil, slug) then compiledCount += 1 end
                 end
             else
-                if insert(frame(placement.cframe), Vector3.new(table.unpack(placement.size)), nil) then compiledCount += 1 end
+                if insert(frame(placement.cframe), Vector3.new(table.unpack(placement.size)), nil, slug) then compiledCount += 1 end
             end
         end
     end
@@ -189,8 +196,9 @@ function Index.Start(): boolean
     return true
 end
 -- The first value is an identity token, not a physics collider or Model.
-function Index.Find(point: Vector3, padding: number): (any?, Vector3?)
-    local bucket = buckets[key(cell(point.X), cell(point.Z))]
+-- The default query is unchanged (tree/bush); grass is a separate contact kind.
+function Index.Find(point: Vector3, padding: number, grassOnly: boolean?): (any?, Vector3?)
+    local bucket = buckets[key(cell(point.X), cell(point.Z), grassOnly == true)]
     if not bucket then return nil, nil end
     local nearest: any? = nil
     local contact: Vector3? = nil

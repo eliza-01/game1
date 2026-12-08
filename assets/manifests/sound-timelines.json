@@ -47,6 +47,30 @@
           "variant": ""
         }
       ]
+    },
+    "wooden_guardian|monster__wooden_guardian__walk__00": {
+      "animationAssetId": "136426646566602",
+      "animationRevision": "1",
+      "animationSourceHash": "d8b279e02f2e6dc600733360f6f3ea55fdeca54e3a5735738a5328c34eee3c0f",
+      "duration": 2.6666667461395264,
+      "markers": [
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": "wooden_guardian::step",
+          "id": "mmxdvrynsbtz4ai",
+          "normalizedTime": 0.3061797752808989,
+          "variant": ""
+        },
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": "wooden_guardian::step",
+          "id": "mmxdvsz67i8496y",
+          "normalizedTime": 0.8061797752808989,
+          "variant": ""
+        }
+      ]
     }
   },
   "events": {},

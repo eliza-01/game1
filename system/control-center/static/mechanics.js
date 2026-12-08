@@ -7,6 +7,7 @@
   const state = {catalog: null, domain: 'house', query: '', open: null, mode: new Map(), sources: new Map(), errors: new Map(), fireplaceSettings: null, fireplaceLimits: null, fireplaceBusy: false};
   state.mode.set('windmill-02','settings');
   state.mode.set('gates-01','settings');
+  state.mode.set('grass-02','settings');
   state.mode.set('character-swimming','settings');
   const DOMAIN_KEY = 'game1.mechanics.domain.v1';
   try {state.domain = localStorage.getItem(DOMAIN_KEY) || 'house';if(state.domain==='windmill')state.domain='assets';} catch {}
@@ -152,6 +153,22 @@
       ['enabled','Вращение включено','checkbox'],
       ['secondsPerRevolution','360° · секунд','number',0.25,120],
     ]},
+    'grass-02': {group:'assetMechanics', slug:'grass_02', fields:[
+      ['enabled','Grass mechanics','checkbox'],
+      ['windEnabled','Wind sway','checkbox'],
+      ['contactEnabled','Player reaction · bend','checkbox'],
+      ['leafBurstEnabled','Player reaction · leaf burst','checkbox'],
+      ['windDegrees','Wind bend · degrees','number',0,30],
+      ['windPeriod','Wind period · sec','number',0.25,30],
+      ['windDirection','Wind direction · degrees (+X → +Z)','number',0,360],
+      ['windWavelength','Wind wave · studs','number',2,200],
+      ['contactRadius','Interaction radius · studs','number',0.5,12],
+      ['contactDegrees','Interaction bend · degrees','number',0,65],
+      ['recoverySeconds','Recovery time · sec','number',0.1,5],
+      ['nearDistance','Near animation · studs','number',5,100],
+      ['farDistance','Far animation · studs','number',5,160],
+      ['maxBones','Max active bones · High','number',12,600,1],
+    ]},
     'gates-01': {group:'assetMechanics', slug:'gates_01', fields:[
       ['openSeconds','Открытие · сек','number',0.25,10],
       ['closeSeconds','Закрытие · сек','number',0.25,10],
@@ -172,19 +189,21 @@
       host.replaceChildren();
       const form = element('form','mx-settings');
       const grid = element('div','mx-setting-grid');
-      for (const [key,label,type,min,max] of spec.fields) {
+      for (const [key,label,type,min,max,step] of spec.fields) {
         const field=element('label','mx-setting');
         const input=element('input');
         input.type=type;input.name=key;
         if(type==='checkbox')input.checked=values[key]===true;
-        else {if(min!==undefined)input.min=String(min);if(max!==undefined)input.max=String(max);input.step='any';input.required=true;input.value=String(values[key]);}
+        else {if(min!==undefined)input.min=String(min);if(max!==undefined)input.max=String(max);input.step=String(step??'any');input.required=true;input.value=String(values[key]);}
         field.append(element('span','mx-setting-name',label),input);
         grid.append(field);
       }
       const actions=element('div','mx-settings-actions');
       const save=element('button','primary','Сохранить настройки');save.type='submit';
       actions.append(save,element('p','mx-footnote','После сохранения: Rojo Sync / новый Play.'));
-      form.append(grid,actions);host.append(form);
+      form.append(grid);
+      if(item.id==='grass-02')form.append(element('p','mx-footnote','Wind, bend and leaf burst are independent. Grass mechanics is the master switch. Leaf asset, burst size, cooldown and pool are shared with Options → Flora.'));
+      form.append(actions);host.append(form);
       form.addEventListener('submit',async event=>{
         event.preventDefault();
         if(save.disabled||!form.reportValidity())return;
@@ -192,6 +211,9 @@
           const input=form.elements.namedItem(key);
           return [key,type==='checkbox'?input.checked:input.valueAsNumber];
         }));
+        if(item.id==='grass-02' && next.nearDistance>next.farDistance){
+          status('Near animation must not exceed Far animation.',true);return;
+        }
         if(item.id==='gates-01' && next.closeDistance<next.openDistance+1){
           status('Дистанция закрытия должна быть минимум на 1 stud больше дистанции открытия.',true);return;
         }

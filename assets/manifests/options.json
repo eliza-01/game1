@@ -234,6 +234,22 @@
       "reverse": true,
       "openDistance": 12.0,
       "closeDistance": 16.0
+    },
+    "grass_02": {
+      "enabled": true,
+      "windEnabled": true,
+      "contactEnabled": false,
+      "leafBurstEnabled": true,
+      "windDegrees": 18,
+      "windPeriod": 2.5,
+      "windDirection": 65,
+      "windWavelength": 18,
+      "contactRadius": 3.5,
+      "contactDegrees": 35,
+      "recoverySeconds": 0.45,
+      "nearDistance": 35,
+      "farDistance": 80,
+      "maxBones": 288
     }
   },
   "rotations": {

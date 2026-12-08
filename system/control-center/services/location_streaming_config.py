@@ -38,8 +38,8 @@ DEFAULT_SETTINGS = {
 # Stored modes remain compatible with existing profiles. The catalog projection
 # selects the highest published LOD for every enabled registered type.
 MODES = ('auto', 'off', 'full', 'lod1', 'lod2')
-# Moving server-authoritative Location geometry must not be compiled as static.
-MECHANICAL_RESIDENTS = frozenset({'gates_01'})
+# Moving gates and the skinned grass pilot need their intact authored geometry.
+MECHANICAL_RESIDENTS = frozenset({'gates_01', 'grass_02'})
 
 
 def runtime_mode(settings: dict, slug: str) -> str:

@@ -427,6 +427,30 @@ return table.freeze({
 			label = "monster / gremlin / gremlin_01_walk",
 			channel = "walk",
 		}),
+		["72046831334462"] = table.freeze({
+			label = "monster / mandragora / mandragora_01_attack_01",
+			channel = "attack",
+		}),
+		["73986363349850"] = table.freeze({
+			label = "monster / mandragora / mandragora_01_combat_idle",
+			channel = "combat_idle",
+		}),
+		["70717253134511"] = table.freeze({
+			label = "monster / mandragora / mandragora_01_death",
+			channel = "death",
+		}),
+		["121973124538156"] = table.freeze({
+			label = "monster / mandragora / mandragora_01_idle",
+			channel = "idle",
+		}),
+		["90625120336064"] = table.freeze({
+			label = "monster / mandragora / mandragora_01_run",
+			channel = "run",
+		}),
+		["116778361645182"] = table.freeze({
+			label = "monster / mandragora / mandragora_01_walk",
+			channel = "walk",
+		}),
 		["117484799822171"] = table.freeze({
 			label = "monster / wooden_guardian / wooden_guardian_01_attack_01",
 			channel = "attack",

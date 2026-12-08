@@ -153,8 +153,22 @@ def normalize_rotations(change, base=None):
 
 # M769: only the gates' new motion settings are added. The existing rotations
 # key stays the canonical windmill storage; its editor moves to Mechanics.
+# M787: one bounded client-only grass profile. Existing gate settings are untouched.
+GRASS_DEFAULTS = {
+    'enabled': True, 'windEnabled': True, 'contactEnabled': True, 'leafBurstEnabled': True,
+    'windDegrees': 8.0, 'windPeriod': 2.5, 'windDirection': 45.0, 'windWavelength': 18.0,
+    'contactRadius': 3.5, 'contactDegrees': 35.0, 'recoverySeconds': 0.45,
+    'nearDistance': 35.0, 'farDistance': 80.0, 'maxBones': 288,
+}
+GRASS_LIMITS = {
+    'windDegrees': (0, 30), 'windPeriod': (0.25, 30), 'windDirection': (0, 360),
+    'windWavelength': (2, 200), 'contactRadius': (0.5, 12), 'contactDegrees': (0, 65),
+    'recoverySeconds': (0.1, 5), 'nearDistance': (5, 100), 'farDistance': (5, 160),
+    'maxBones': (12, 600),
+}
 ASSET_MECHANICS_DEFAULTS = {
     'gates_01': {'openSeconds': 1.0, 'closeSeconds': 1.0, 'reverse': False, 'openDistance': 12.0, 'closeDistance': 16.0},
+    'grass_02': GRASS_DEFAULTS,
 }
 
 
@@ -169,6 +183,17 @@ def normalize_asset_mechanics(change, base=None):
         if not isinstance(row, dict) or set(row) - set(result[slug]):
             raise ValueError(f'assetMechanics.{slug}: unknown field')
         for field, value in row.items():
+            if slug == 'grass_02':
+                if field in ('enabled', 'windEnabled', 'contactEnabled', 'leafBurstEnabled'):
+                    if type(value) is not bool:
+                        raise ValueError(f'grass_02.{field} must be boolean')
+                else:
+                    low, high = GRASS_LIMITS[field]
+                    if (type(value) not in (int, float) or not math.isfinite(value)
+                            or not low <= value <= high or (field == 'maxBones' and type(value) is not int)):
+                        raise ValueError(f'grass_02.{field} must be {low}..{high}' + (' integer' if field == 'maxBones' else ''))
+                result[slug][field] = value
+                continue
             if field == 'reverse':
                 if type(value) is not bool:
                     raise ValueError('gates_01.reverse must be boolean')
@@ -178,6 +203,9 @@ def normalize_asset_mechanics(change, base=None):
             elif type(value) not in (int, float) or not math.isfinite(value) or not 0.25 <= value <= 10:
                 raise ValueError(f'gates_01.{field} must be 0.25..10 seconds')
             result[slug][field] = value if field == 'reverse' else float(value)
+    grass = result['grass_02']
+    if grass['nearDistance'] > grass['farDistance']:
+        raise ValueError('grass_02.nearDistance must not exceed farDistance')
     gate = result['gates_01']
     if gate['closeDistance'] < gate['openDistance'] + 1:
         raise ValueError('gates_01.closeDistance must be at least openDistance + 1 stud')

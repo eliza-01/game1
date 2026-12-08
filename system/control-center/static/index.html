@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="deco-assets.css?v=453">
 <link rel="stylesheet" href="real-estate.css?v=423&physics=205">
 <link rel="stylesheet" href="kanban.css?v=539">
-<link rel="stylesheet" href="mechanics.css?v=442">
+<link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=739">
 <link rel="stylesheet" href="sounds.css?v=750">
@@ -687,9 +687,9 @@
 <details class="game1-option-section" data-option-section="flora"><summary><span class="game1-section-icon" aria-hidden="true">🍃</span><span><strong>Flora</strong><small>Контакт с деревьями/кустами · листья · resident assets</small></span></summary>
 <div class="panel character-card">
   <div class="section-title"><div><span>Game Runtime · client-only VFX</span><h3>Foliage contact</h3></div></div>
-  <small class="hint">Работает без CanCollide/Touched, по близости игрока к геометрии и его движению. Эффект локален для игрока. Resident assets — исключения из выгрузки ресурсов эффекта, не глобальное отключение LOD размещённых растений.</small>
+  <small class="hint">Работает без CanCollide/Touched, по близости игрока к геометрии и его движению. Эффект локален для игрока. Параметры листьев и пул общие с Grass 02; включение листьев травы — в Mechanics. Resident assets — исключения из выгрузки ресурсов эффекта, не глобальное отключение LOD размещённых растений.</small>
   <div class="character-grid">
-    <label><input id="option-flora-enabled" type="checkbox"> Включить листья при контакте</label>
+    <label><input id="option-flora-enabled" type="checkbox"> Листья при контакте с деревьями / кустами</label>
     <label>Листья · Asset slug<input id="option-flora-leafAssetSlug" type="text" maxlength="64" spellcheck="false"></label>
     <label>Листьев на столкновение<input id="option-flora-leavesPerBurst" type="number" min="1" max="20" step="1"></label>
     <label>Радиус возникновения · studs<input id="option-flora-spawnRadiusStuds" type="number" min="0" max="8" step="0.25"></label>
@@ -1443,6 +1443,6 @@
 <script src="real-estate-placement.js?v=2"></script>
 <script src="kanban-design-map.js?v=539"></script>
 <script src="kanban.js?v=539"></script>
-<script src="mechanics.js?v=772"></script>
+<script src="mechanics.js?v=788"></script>
 </body>
 </html>

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "id": "KBN-0044",
+  "title": "Grass 02 · wind and player interaction",
+  "domain": "Gameplay",
+  "status": "VALIDATING",
+  "priority": "P1",
+  "owner": "Owner + Codex",
+  "favorite": false,
+  "specPath": "docs/kanban/specs/KBN-0044.md",
+  "specSha256": "bef78ab1c8b21ba7283c1801d9590c97257ef4413272501970935187e7a9ec72",
+  "dependsOn": [],
+  "revision": 2,
+  "updatedAt": "2026-12-08T01:00:00+00:00",
+  "tasks": [
+    {
+      "id": "KBN-0044-T01",
+      "title": "Client bend, settings, spatial admission, compiler guard",
+      "done": true
+    },
+    {
+      "id": "KBN-0044-T02",
+      "title": "Studio: wind, contact, pivot/scale, streaming",
+      "done": false
+    },
+    {
+      "id": "KBN-0044-T03",
+      "title": "Published DEV: mobile performance before mass planting",
+      "done": false
+    },
+    {
+      "id": "KBN-0044-T04",
+      "title": "M788 independent switches and shared leaf burst",
+      "done": true
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "KBN-0044-A01",
+      "title": "Offline migration, actual Lua doubles, XML preservation",
+      "status": "PASS",
+      "evidence": "5/5 M787; native NOT_RUN"
+    },
+    {
+      "id": "KBN-0044-A02",
+      "title": "Studio / DEV skin deformation and interaction",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0044-A03",
+      "title": "M788 offline toggles / shared Flora index and scheduler",
+      "status": "PASS",
+      "evidence": "3/3 M788; actual modules via Lua doubles; native NOT_RUN"
+    }
+  ]
+}

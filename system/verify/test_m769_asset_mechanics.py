@@ -22,7 +22,7 @@ class AssetMechanicsM769(unittest.TestCase):
     def test_move_catalog_preserves_all_existing_windmill_sources(self):
         domains={row['id']:row for row in snapshot()['domains']}
         self.assertNotIn('windmill',domains)
-        self.assertEqual([x['assetId'] for x in domains['assets']['items']],['windmill_02','gates_01'])
+        self.assertEqual([x['assetId'] for x in domains['assets']['items']],['windmill_02','gates_01','grass_02'])
         for item in domains['assets']['items']:
             for source in item['sources']:
                 self.assertEqual(permitted_source(item['id'],source['id']),(source['path'],source['title']))

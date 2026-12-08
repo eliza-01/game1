@@ -105,11 +105,11 @@
       "homeRadiusStuds": 150.0,
       "enabled": true,
       "createdAtUtc": "2026-12-07T22:43:54.640559Z",
-      "updatedAtUtc": "2026-12-07T22:43:54.640559Z",
+      "updatedAtUtc": "2026-12-07T22:59:54.413655Z",
       "spawnRadius": 15.0,
       "maxAlive": 3,
       "balanceId": "monster_003",
-      "aggressive": true,
+      "aggressive": false,
       "deathChase": false
     }
   }

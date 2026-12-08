@@ -208,7 +208,8 @@ class LocationLodManager:
                 structural_issues[0] if structural_issues else '')
             if slug in MECHANICAL_RESIDENTS:
                 eligible = False
-                reason = 'Подвижные створки · серверная геометрия, static LOD OFF'
+                reason = ('Трава · цельный skinned rig, native Streaming, static LOD OFF' if slug == 'grass_02'
+                          else 'Подвижные створки · серверная геометрия, static LOD OFF')
             items.append({
                 'distances': distance_profile(settings, slug) if asset else None,
                 'streamingMode': mode, 'resolvedStreamingMode': runtime_mode(settings, slug),

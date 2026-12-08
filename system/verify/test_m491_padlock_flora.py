@@ -29,7 +29,7 @@ class PadlockFloraM491(unittest.TestCase):
         self.assertIn('connection:Disconnect(); watched[model] = nil', index)
         self.assertIn('for _, record in ipairs(records) do erase(record) end', index)
         self.assertIn('if #records > 0 then entries[model] = records end', index)
-        self.assertIn('insert(part.CFrame, part.Size, model)', index)
+        self.assertIn('insert(part.CFrame, part.Size, model, slug)', index)
         self.assertIn('not Physics.IsLocationCarrier(part)', index)
         self.assertIn('if not slug or compiledTargets[slug] then return end', index)
         self.assertIn('(Registry.aliases or {})[slug] or slug', index)

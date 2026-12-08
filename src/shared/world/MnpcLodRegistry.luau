@@ -17,6 +17,22 @@ return table.freeze({
                 ["hysteresis"] = 10,
             }),
         }),
+        ["monster:toad_01"] = table.freeze({
+            ["profile"] = table.freeze({
+                ["enabled"] = true,
+                ["full"] = 100,
+                ["hide"] = 200,
+                ["hysteresis"] = 10,
+            }),
+        }),
+        ["monster:wolf_01"] = table.freeze({
+            ["profile"] = table.freeze({
+                ["enabled"] = true,
+                ["full"] = 100,
+                ["hide"] = 200,
+                ["hysteresis"] = 10,
+            }),
+        }),
         ["monster:wooden_guardian"] = table.freeze({
             ["profile"] = table.freeze({
                 ["enabled"] = true,

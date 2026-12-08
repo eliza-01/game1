@@ -132,6 +132,15 @@
       }
     },
     {
+      "clipId": "monster__wolf_01__attack__01",
+      "duration": 1.7999999523162842,
+      "events": {
+        "Hit": {
+          "normalizedTime": 0.47752808988764045
+        }
+      }
+    },
+    {
       "clipId": "monster__wooden_guardian__attack__01",
       "duration": 1.7999999523162842,
       "events": {

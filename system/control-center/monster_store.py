@@ -835,3 +835,5 @@ class MonsterStore:
             lines.extend(["\t\t\t}),", "\t\t}),"])
         lines.extend(["\t}),", "})", ""])
         registry_path.write_text("\n".join(lines), encoding="utf-8")
+        if self.kind == "monster":
+            monster_evolution.export_runtime(self)

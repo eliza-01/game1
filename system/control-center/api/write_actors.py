@@ -8,10 +8,11 @@ from services.character_registration_flow import run as run_character_registrati
 
 
 def route(path, body, deps):
-    if path in ('/api/monster-evolution', '/api/monster-evolution/remove'):
+    if path in ('/api/monster-evolution', '/api/monster-evolution/remove', '/api/monster-evolution/enabled'):
         from services import monster_evolution
         try:
-            operation = monster_evolution.remove if path.endswith('/remove') else monster_evolution.save
+            operation = {'/api/monster-evolution/remove': monster_evolution.remove,
+                         '/api/monster-evolution/enabled': monster_evolution.set_enabled}.get(path, monster_evolution.save)
             return 200, operation(deps['monsters'], body())
         except (ValueError, TypeError, KeyError) as error:
             return 400, {'error': str(error)}

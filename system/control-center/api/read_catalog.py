@@ -14,7 +14,8 @@ def route(parsed, sources, publication_config):
     path = parsed.path
     if path == "/api/monster-evolution":
         from services import monster_evolution
-        return 200, monster_evolution.catalog(sources["monsters"])
+        return 200, monster_evolution.catalog(sources["monsters"], _query(parsed, "base") or None,
+                                               _query(parsed, "previews") == "1" and bool(_query(parsed, "base")))
     if path in ('/api/animations/native-layers', '/api/animations/native-layers/profiles'):
         try:
             if path.endswith('/profiles'):

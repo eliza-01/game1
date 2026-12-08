@@ -321,7 +321,7 @@ return table.freeze({
 			}),
 		}),
 		["wolf_01"] = table.freeze({
-			skeletonSignature = "deda1f117355fc1aaff4714ba5e248bd80f834ecbacaed115037b5f6b2a93ea1",
+			skeletonSignature = "e02a1598c652780d65fa2ff5fac0e97700381edf93974ca829e377963ecaeba2",
 			slots = table.freeze({
 				["attack"] = table.freeze({
 					table.freeze({

@@ -451,6 +451,54 @@ return table.freeze({
 			label = "monster / mandragora / mandragora_01_walk",
 			channel = "walk",
 		}),
+		["111427160336054"] = table.freeze({
+			label = "monster / toad_01 / toad_01_attack_01",
+			channel = "attack",
+		}),
+		["117935656204971"] = table.freeze({
+			label = "monster / toad_01 / toad_01_combat_idle",
+			channel = "combat_idle",
+		}),
+		["111860674097152"] = table.freeze({
+			label = "monster / toad_01 / toad_01_death",
+			channel = "death",
+		}),
+		["134066396897855"] = table.freeze({
+			label = "monster / toad_01 / toad_01_idle",
+			channel = "idle",
+		}),
+		["103492023101893"] = table.freeze({
+			label = "monster / toad_01 / toad_01_run",
+			channel = "run",
+		}),
+		["93209898579908"] = table.freeze({
+			label = "monster / toad_01 / toad_01_walk",
+			channel = "walk",
+		}),
+		["126371842690064"] = table.freeze({
+			label = "monster / wolf_01 / wolf_01_attack_01",
+			channel = "attack",
+		}),
+		["102862220517066"] = table.freeze({
+			label = "monster / wolf_01 / wolf_01_combat_idle",
+			channel = "combat_idle",
+		}),
+		["76938322234464"] = table.freeze({
+			label = "monster / wolf_01 / wolf_01_death",
+			channel = "death",
+		}),
+		["101264368011447"] = table.freeze({
+			label = "monster / wolf_01 / wolf_01_idle",
+			channel = "idle",
+		}),
+		["84121721492891"] = table.freeze({
+			label = "monster / wolf_01 / wolf_01_run",
+			channel = "run",
+		}),
+		["122654244693200"] = table.freeze({
+			label = "monster / wolf_01 / wolf_01_walk",
+			channel = "walk",
+		}),
 		["117484799822171"] = table.freeze({
 			label = "monster / wooden_guardian / wooden_guardian_01_attack_01",
 			channel = "attack",

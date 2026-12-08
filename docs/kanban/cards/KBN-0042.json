@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": true,
   "specPath": "docs/kanban/specs/KBN-0042.md",
-  "specSha256": "b44cce774e8bafab2ebf9c743465970a7a7080fa1b3e46afc4cc5ac4ceb28c02",
+  "specSha256": "09bd439b9eb6edcf62e4442ac288cf598394da47aa587af25e5fc0a90238565e",
   "dependsOn": [],
-  "revision": 5,
-  "updatedAt": "2026-12-05T01:21:29+00:00",
+  "revision": 7,
+  "updatedAt": "2026-12-08T08:30:00+00:00",
   "tasks": [
     {
       "id": "KBN-0042-T01",
@@ -46,6 +46,11 @@
     {
       "id": "KBN-0042-T07",
       "title": "Этап 3 (PROPOSED): выборочное перерождение после отдельного утверждения",
+      "done": false
+    },
+    {
+      "id": "KBN-0042-T08",
+      "title": "Origin и 6 Atlas profiles: независимые переключатели, Studio/Asset Manager UI, native приёмка",
       "done": false
     }
   ],

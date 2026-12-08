@@ -36,7 +36,7 @@
   const hasChanges=()=>dirty||spawnChanges.size>0;
   function spawnChange(r,key,value,tr){
     const entry=spawnChanges.get(r.spawnId)||{spawnId:r.spawnId,expectedUpdatedAtUtc:r.updatedAtUtc??null,changes:{}};
-    if(value===r[key])delete entry.changes[key];else entry.changes[key]=value;
+    if(value===(key==='rarity'?(r.rarity||'origin'):r[key]))delete entry.changes[key];else entry.changes[key]=value;
     if(Object.keys(entry.changes).length)spawnChanges.set(r.spawnId,entry);else spawnChanges.delete(r.spawnId);
     tr.classList.toggle('spawn-dirty',spawnChanges.has(r.spawnId));
     const del=tr.querySelector('.spawn-delete');if(del)del.disabled=busy||spawnChanges.has(r.spawnId);
@@ -46,7 +46,7 @@
     if(!spawnData)return;
     const content=$('balance-content');content.replaceChildren();
     const note=node('p','Edit, show or delete saved zones here. Show / Delete require the matching Studio Place in Edit mode. Create / move in Studio → Monster Spawns.');note.className='spawn-note';content.append(note);
-    const body=table(['Monster · LVL','Place','Position · studs','Radius','Count','Aggressive','Pursuit mode','Home leash','Respawn · s','Enabled','Status','']);
+    const body=table(['Monster · LVL','Rarity','Place','Position · studs','Radius','Count','Aggressive','Pursuit mode','Home leash','Respawn · s','Enabled','Status','']);
     body.parentElement.className='spawn-zone-table';
     const choices=spawnData.species.flatMap(g=>g.levels.map(l=>[l.id,`${g.nameEn||g.key} · Lv.${l.level} · ${l.type}`]));
     for(const r of spawnData.records){
@@ -55,7 +55,22 @@
       tr.classList.toggle('spawn-dirty',spawnChanges.has(r.spawnId));
       const set=(key,value)=>{draft[key]=value;spawnChange(r,key,value,tr)};
       const opts=r.balanceId?choices:[['',`${r.monsterName||r.monster?.name} · Lv.${r.level??'?'} · legacy`],...choices];
-      cell(tr,select(opts,draft.balanceId||'',v=>set('balanceId',v||r.balanceId)));
+      const tiers=['origin','hard','rare','mystic','immortal','hero'];
+      const raritySelect=node('select');raritySelect.setAttribute('aria-label','Monster rarity · appearance only');
+      const refreshRarity=()=>{
+        const level=spawnData.species.flatMap(g=>g.levels).find(l=>l.id===draft.balanceId);
+        const base=level?level.modelSlug:r.monsterSlug||r.monster?.slug;
+        const family=spawnData.tintProfiles?.[base]||{};
+        const selected=draft.rarity||'origin';
+        raritySelect.replaceChildren(...tiers.filter(t=>t==='origin'||family[t]||t===selected).map(t=>{
+          const option=node('option',t[0].toUpperCase()+t.slice(1)+(t==='origin'?'':family[t]?family[t].enabled?'':' · atlas OFF':' · review'));
+          option.value=t;return option;
+        }));
+        raritySelect.value=selected;
+      };
+      raritySelect.onchange=()=>set('rarity',raritySelect.value);
+      cell(tr,select(opts,draft.balanceId||'',v=>{const next=v||r.balanceId;if(next!==draft.balanceId){set('balanceId',next);if((draft.rarity||'origin')!=='origin')set('rarity','origin');refreshRarity()}}));
+      refreshRarity();cell(tr,raritySelect);
       cell(tr,String(r.placeId));
       const p=r.position||{};const pos=node('span',[p.x,p.y,p.z].map(v=>Number.isFinite(v)?Number(v.toFixed(2)):'—').join(', '));pos.title=`${p.x}, ${p.y}, ${p.z}`;cell(tr,pos);
       const numeric=(key,min,max,step,label)=>{const el=node('input');el.type='number';el.min=min;el.max=max;el.step=step;el.value=draft[key]??'';el.setAttribute('aria-label',label);el.oninput=()=>set(key,el.value===''?null:Number(el.value));return el};
@@ -71,7 +86,7 @@
       const show=node('button','Show');show.type='button';show.title='Select zone and focus camera in Studio';show.disabled=busy;show.onclick=()=>showSpawnZone(r);
       const del=node('button','Delete');del.type='button';del.className='spawn-delete danger';del.title='Delete zone in Database and Studio';del.disabled=busy||spawnChanges.has(r.spawnId);del.onclick=()=>deleteSpawnZone(r);actions.append(show,del);cell(tr,actions);body.append(tr);
     }
-    tableView(body,'spawnZones',['balanceId','placeId','position','spawnRadius','maxAlive','aggressive','pursuit','homeRadiusStuds','respawnSeconds','enabled','status','actions']);
+    tableView(body,'spawnZones',['balanceId','rarity','placeId','position','spawnRadius','maxAlive','aggressive','pursuit','homeRadiusStuds','respawnSeconds','enabled','status','actions']);
     if(!spawnData.records.length)content.append(node('p','No saved zones.'));
     applySearch();
   }

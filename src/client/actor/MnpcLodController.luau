@@ -2,7 +2,8 @@
 -- Heartbeat; no per-actor frame loops. Server combat and navigation untouched.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local World = Shared:WaitForChild("world")
 local Registry = require(World:WaitForChild("MnpcLodRegistry"))
 local Identity = require(Shared:WaitForChild("world"):WaitForChild("MnpcVisualIdentity"))
@@ -30,6 +31,7 @@ local OBSERVE_ATTRIBUTES = {Game1MnpcVisualKind=true, Game1MnpcVisualSlug=true, 
 local function destroyPart(record)
     if record.part then record.part:Destroy(); record.part = nil end
     record.asset = nil
+    record.tintHolder = nil
     record.boundRoot = nil
     record.boundCollider = nil
 end
@@ -44,6 +46,35 @@ local function unmask(record)
 end
 local function hide(record)
     if not record.mask then record.mask = Mask.new(record.model) end
+end
+-- M791: only an identical published color atlas can reuse the FULL bake.
+-- Shared Content is replicated by the server; no pixel processing on clients.
+local function applyTint(record)
+    local part, asset = record.part, record.asset
+    if not part or not asset or not part:IsA("MeshPart") then return end
+    local holder
+    if record.kind=="Monster" and record.model:GetAttribute("MonsterTintState")=="READY" then
+        local root = ReplicatedStorage:FindFirstChild("Game1MonsterTintContent")
+        local profile = record.model:GetAttribute("MonsterTintProfile")
+        local group = root and type(profile)=="string" and root:FindFirstChild(profile)
+        local name = group and group:GetAttribute("A"..tostring(asset.imageId))
+        local candidate = root and type(name)=="string" and root:FindFirstChild(name)
+        if candidate and candidate:IsA("MeshPart") and candidate.TextureContent.SourceType==Enum.ContentSourceType.Opaque then
+            holder=candidate
+        end
+    end
+    if holder==record.tintHolder then return end
+    local ok,err=pcall(function()
+        if holder then
+            part.TextureContent=holder.TextureContent
+            assert(part.TextureContent.SourceType==Enum.ContentSourceType.Opaque,"Opaque LOD assignment rejected")
+        else part.TextureID="rbxassetid://"..asset.imageId end
+    end)
+    record.tintHolder=holder -- no repeated failed writes in the observation loop
+    if not ok then
+        pcall(function() part.TextureID="rbxassetid://"..asset.imageId end)
+        warn("[M791][monster-tint] LOD1 source fallback: "..tostring(err))
+    end
 end
 local function createPart(folder, record, root, collider, prototype, asset)
     local part = prototype and prototype:Clone() or Instance.new("Part")
@@ -73,6 +104,7 @@ local function createPart(folder, record, root, collider, prototype, asset)
     -- Commit before retiring previous representation. No yield.
     destroyPart(record)
     record.part, record.boundRoot, record.boundCollider, record.asset = part, root, collider, prototype and asset or nil
+    applyTint(record)
 end
 local function rootOf(model, name)
     local root = model:FindFirstChild(name)
@@ -209,7 +241,10 @@ function Controller:_observe(player, root)
                 local asset = entry and entry.asset
                 if asset and tostring(model:GetAttribute("Game1MnpcFullModelId") or "") ~= asset.fullModelId then asset = nil end
                 record.wantedAsset = asset
-                if actual == "LOD1" and asset then wantedKeys[key] = true end
+                if actual == "LOD1" and asset then
+                    wantedKeys[key] = true
+                    if record.asset==asset then applyTint(record) end
+                end
                 if actual ~= record.actual or (actual == "LOD1" and (record.boundRoot ~= actorRoot
                     or record.boundCollider ~= collider or not record.part or (asset and record.asset ~= asset) or (not asset and record.asset))) then
                     self.pending[#self.pending + 1] = record

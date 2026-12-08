@@ -62,7 +62,7 @@ class EvolutionAtlasCacheM762(unittest.TestCase):
         self.assertNotIn('workspace.Monsters',text)
         self.assertNotIn('CreateAssetAsync',text)
         for path in (ROOT/'src/server').rglob('*.luau'):
-            if path not in (CACHE,PROBE):
+            if path not in (CACHE,PROBE,ROOT/'src/server/monster/MonsterTintRuntime.luau'):
                 self.assertNotIn('MonsterEvolutionAtlasCache',path.read_text(encoding='utf-8-sig'),str(path))
                 self.assertNotIn('MonsterEvolutionAtlasProbe',path.read_text(encoding='utf-8-sig'),str(path))
 

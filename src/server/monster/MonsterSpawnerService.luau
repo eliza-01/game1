@@ -15,6 +15,7 @@ local MonsterAgentLifecycle = require(script.Parent:WaitForChild("MonsterAgentLi
 local NpcEquipment = require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("NpcEquipmentService"))
 local NpcRigBinding = require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("NpcAnimationRigBinding"))
 local MonsterRigBuilder = require(script.Parent:WaitForChild("MonsterRigBuilder"))
+local TintRuntime = require(script.Parent:WaitForChild("MonsterTintRuntime"))
 local MonsterSpawnGeometry = require(script.Parent:WaitForChild("MonsterSpawnGeometry"))
 local MonsterAnimationTrackFactory = require(script.Parent:WaitForChild("MonsterAnimationTrackFactory"))
 local MonsterInitialAttributes = require(script.Parent:WaitForChild("MonsterInitialAttributes"))
@@ -251,6 +252,12 @@ local function spawnOne(state: any): Model?
     entry.connections = {}
     entry.spawnPresentation = spawnPresentation
     population:RegisterInstance(state, model, entry)
+    if not record.testOwner and not resolved.stub and resolved.kind == "Monster" then
+        TintRuntime.Register(model, visual, definition, template, record.rarity)
+    elseif not record.testOwner and record.rarity and record.rarity ~= "origin" then
+        model:SetAttribute("MonsterTintState", "FALLBACK")
+        model:SetAttribute("MonsterTintError", "Direct monster template unavailable")
+    end
     MonsterSoundEvents.Emit(model, "spawn")
     if MonsterSoundEvents.Has(model, "land") then
         watch(entry, humanoid.StateChanged, function(_, newState)
@@ -376,6 +383,7 @@ local function spawnOne(state: any): Model?
                 else
                     idlePresentation.playBaseIdle(model, entry)
                 end
+                TintRuntime.Attach(model, nextVisual)
                 MnpcLifecycle.MarkRigReady(model)
                 return true
             end,

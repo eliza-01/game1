@@ -7,7 +7,7 @@ import math
 import re
 import uuid
 import threading
-from services import game_balance, monster_models
+from services import game_balance, monster_models, monster_evolution
 from datetime import datetime, timezone
 
 SCHEMA_VERSION = 1
@@ -111,6 +111,8 @@ class MonsterSpawnStore:
             # Old records without an override inherit the current Database row.
             if record.get("balanceId"):
                 result["balanceId"] = record["balanceId"]
+            if record.get("rarity", "origin") != "origin":
+                result["rarity"] = record["rarity"]
             if "deathChase" in record:
                 result["deathChase"] = record["deathChase"]
             if "aggressive" in record:
@@ -121,6 +123,7 @@ class MonsterSpawnStore:
         marker = self._core(record, npc=self.kind == "npc")
         marker.pop("homeRadiusStuds", None)
         marker.pop("aggressive", None)
+        marker.pop("rarity", None)  # runtime appearance, not marker geometry
         source = json.dumps(marker, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(source.encode("utf-8")).hexdigest()
 
@@ -233,6 +236,11 @@ class MonsterSpawnStore:
         else:
             result["spawnRadius"] = radius
             result["maxAlive"] = int(max_alive)
+            if "rarity" in payload:
+                rarity = payload["rarity"]
+                if rarity not in monster_evolution.PROFILES:
+                    raise ValueError("Invalid monster rarity")
+                result["rarity"] = rarity
             if balance_row is not None:
                 result["balanceId"] = balance_row["id"]
                 for key in ("aggressive", "deathChase"):
@@ -305,6 +313,21 @@ class MonsterSpawnStore:
     def _model_for_row(self, row, data, models=None):
         return monster_models.direct(data, row, models if models is not None else self.monsters.list())
 
+    def _tint_selection(self, record):
+        tier = record.get("rarity", "origin")
+        if tier == "origin":
+            return
+        if record.get("balanceId"):
+            data = game_balance.load(self.root)
+            row = self._balance_row(record["balanceId"], data)
+            model = self._model_for_row(row, data)
+        else:
+            model = self._monster(record["monsterSlug"])
+        slug = model["slug"] if model else ""
+        profile = monster_evolution.read_runtime(self.root).get(slug, {}).get(tier)
+        if not profile or str(model.get("model_asset_id") or "") != profile["modelAssetId"]:
+            raise ValueError("Select a current saved Tint Lab profile for this base model (or Origin)")
+
     def studio_catalog(self):
         if self.kind != "monster":
             raise ValueError("Monster authoring only")
@@ -325,7 +348,10 @@ class MonsterSpawnStore:
             for group in catalog:
                 group["levels"].sort(key=lambda r: (r["level"], r["type"], r["id"]))
             records = [self._record_view(r, data, resolver) for r in self._load()["records"].values()]
+            tint = monster_evolution.read_runtime(self.root)
             return {"species": catalog, "records": records,
+                    "tintProfiles": {slug: {tier: {"enabled": p["enabled"], "revision": p["revision"]}
+                                            for tier, p in family.items()} for slug, family in tint.items()},
                     "defaults": dict(MONSTER_SPAWN_DEFAULTS)}
 
     def studio_apply(self, payload):
@@ -354,7 +380,14 @@ class MonsterSpawnStore:
             merged = {**MONSTER_SPAWN_DEFAULTS, **(existing or {}), **payload}
             if type(merged["enabled"]) is not bool:
                 raise ValueError("Enabled must be a boolean")
+            # Studio owns placement; a new base identity never silently inherits
+            # a different species' rare appearance from an existing zone.
+            if existing and existing.get("balanceId") != merged.get("balanceId") and "rarity" not in payload:
+                if "rarity" in existing:
+                    merged["rarity"] = "origin"
             record = self._validate(merged)
+            if "rarity" in payload:
+                self._tint_selection(record)
             view = self._record_view(record)
             # Only a successful HTTP save projects the record; no reverse bridge
             # callback into the very plugin that is waiting for this request.
@@ -400,7 +433,7 @@ class MonsterSpawnStore:
         if not isinstance(updates, list) or not updates:
             raise ValueError("No zone changes")
         editable = {"balanceId", "spawnRadius", "maxAlive", "aggressive",
-                    "deathChase", "homeRadiusStuds", "respawnSeconds", "enabled"}
+                    "deathChase", "homeRadiusStuds", "respawnSeconds", "enabled", "rarity"}
         with self._lock:
             manifest = self._load()
             records = dict(manifest["records"])
@@ -423,13 +456,21 @@ class MonsterSpawnStore:
                     if key in {"aggressive", "deathChase", "enabled"}:
                         if type(value) is not bool:
                             raise ValueError(f"{key} must be a boolean")
+                    elif key == "rarity":
+                        if value not in monster_evolution.PROFILES:
+                            raise ValueError("Invalid monster rarity")
                     elif key == "balanceId":
                         if not isinstance(value, str) or not value:
                             raise ValueError("Select a Database monster and level")
                     elif type(value) not in (int, float):
                         raise ValueError(f"{key} must be a number")
                 merged = {**existing, **changes}
+                if "balanceId" in changes and changes["balanceId"] != existing.get("balanceId") and "rarity" not in changes:
+                    if "rarity" in existing:
+                        merged["rarity"] = "origin"
                 validated = self._validate(merged)
+                if "rarity" in changes or "balanceId" in changes:
+                    self._tint_selection(validated)
                 record = {**existing, **validated}
                 record.pop("aggroRadiusStuds", None)
                 records[spawn_id] = record

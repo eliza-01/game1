@@ -356,6 +356,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.out(401, {"error": "unauthorized"})
         try:
             path = self.parsed().path
+            if path == '/api/monster-evolution' and not 0 < int(self.headers.get('Content-Length', '0')) <= 1024 * 1024:
+                return self.out(413, {'error': 'Tint profile request exceeds 1 MiB or is empty'})
             if path == '/api/sounds/register' and not 0 < int(self.headers.get('Content-Length', '0')) <= 28 * 1024 * 1024:
                 return self.out(413, {'error': 'WAV request too large or empty'})
             if path == '/api/interface-icons/import' and not 0 < int(self.headers.get('Content-Length', '0')) <= 6 * 1024 * 1024:

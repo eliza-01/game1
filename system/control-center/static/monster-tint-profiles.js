@@ -1,0 +1,110 @@
+/* M791: authoring profiles and generated runtime recipe status.
+   No browser-side pixel processor or cloud publication. */
+(() => {
+  const $id = id => document.getElementById(id);
+  const tiers = ['origin','hard','rare','mystic','immortal','hero'];
+  const names = {origin:'Origin',hard:'Hard',rare:'Rare',mystic:'Mystic',immortal:'Immortal',hero:'Hero'};
+  const params = [['hue','Hue'],['sat','Saturation'],['val','Value'],['bright','Brightness'],['exposure','Exposure'],['contrast','Contrast'],['gamma','Gamma'],['red','Red'],['green','Green'],['blue','Blue'],['black','Black point'],['white','White point'],['opacity','Opacity'],['gray','Grayscale'],['sepia','Sepia'],['invert','Invert'],['poster','Posterize'],['threshold','Threshold']];
+  let models=[], slug='', catalog=null, busy=false, error='', serial=0;
+  const openDetails=new Set();
+  const html = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const image = value => typeof value==='string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(value) ? value : '';
+  const pairs = value => Object.entries(value||{});
+  const api='/api/monster-evolution';
+  const base=()=>catalog?.bases?.find(row=>row.baseMonsterId===slug);
+  const profile=tier=>catalog?.items?.find(row=>row.baseMonsterId===slug&&row.tier===tier);
+  const renderSample = (sample,slot,stale) => {
+    const before=image(sample?.before), after=image(sample?.after);
+    if(!before||!after)return '';
+    return `<div class="mtp-preview" aria-label="Saved atlas preview"><figure><img src="${before}" alt="Source atlas ${html(slot)}"><figcaption>Source</figcaption></figure><figure><img src="${after}" alt="Processed atlas ${html(slot)}"><figcaption>Recipe${stale?' · old':''}</figcaption></figure></div>`;
+  };
+  function details(row, sources, shownId){
+    const atlases=row.appearance?.atlases||{};
+    const slots=[...new Set([...Object.keys(sources),...Object.keys(atlases)])].sort();
+    const seen=new Set(shownId?[shownId]:[]);
+    return slots.map(slot=>{
+      const recipe=atlases[slot], source=sources[slot], stored=recipe?.source;
+      const match=!!source&&!!stored&&String(source.assetId)===String(stored.assetId)&&source.sha256===stored.sha256&&source.revision===stored.revision;
+      const id=String(stored?.assetId||'');
+      const sample=row.previews?.[id];
+      const sampleHtml=seen.has(id)?'':renderSample(sample,slot,!match||row.status==='REVIEW');
+      seen.add(id);
+      return `<div class="mtp-slot"><div class="mtp-slot-head"><strong>${html(slot)}</strong><span class="${match?'':'mtp-warn'}">${match?'Source matches':recipe?'Review source':'No recipe'}</span></div><small>Current Image ID: ${html(source?.assetId||'—')} · rev ${html(source?.revision??'—')}</small>${stored?`<small>Recipe source: ${html(stored.assetId)} · rev ${html(stored.revision)}</small>`:''}${sampleHtml}${recipe?`<dl class="mtp-params">${params.filter(([k])=>k in (recipe.parameters||{})).map(([k,label])=>`<div><dt>${label}</dt><dd>${html(typeof recipe.parameters[k]==='boolean'?(recipe.parameters[k]?'On':'Off'):recipe.parameters[k])}</dd></div>`).join('')}</dl>`:'<small>No processing recipe for this slot.</small>'}</div>`;
+    }).join('');
+  }
+  function card(tier,sourceRow){
+    const row=profile(tier), sources=sourceRow?.sources||{}, n=Object.keys(sources).length;
+    const count=Object.keys(row?.appearance?.atlases||{}).length;
+    const review=!!row&&(!row.canEnable||row.status==='REVIEW');
+    const disabled=busy||!row||(!row.enabled&&!row.canEnable);
+    const state=!row?'Not configured':review?'Review required':`Saved · r${row.revision}`;
+    const summary=!row?'No recipe saved':row.adjustedSlots==null?'Legacy recipe · inspect in Studio':row.adjustedSlots===0?'Neutral recipe · no pixel change':`${row.adjustedSlots}/${count} atlas slots adjusted`;
+    const atlasEntries=pairs(row?.appearance?.atlases).sort(([a],[b])=>a.localeCompare(b));
+    const first=atlasEntries.find(([,recipe])=>row?.previews?.[String(recipe.source?.assetId)]);
+    const shownId=first?String(first[1].source.assetId):'';
+    const sample=first?renderSample(row.previews[shownId],first[0],review):'';
+    const key=slug+'|'+tier;
+    const runtimeLabels={EXPORTED:'Exported · next Play / native not verified',SOURCE:'Source · neutral recipe',OFF:'Source · processing OFF',REVIEW:'Review required',PENDING_EXPORT:'Saved · export pending'};
+    const runtimeLabel=row?runtimeLabels[row.runtimeState]||'Recipe saved · refresh agent':'No runtime recipe';
+    return `<article class="mtp-card mtp-${tier}">
+      <div class="mtp-card-head"><div><h4><span class="mtp-dot" aria-hidden="true"></span>${names[tier]}</h4><small>${tier==='origin'?'Normal monster · base color':'Rarity · independent color'}</small></div><span class="mtp-state ${review?'mtp-warn':''}">${html(state)}</span></div>
+      <label class="mtp-switch"><input type="checkbox" data-mtp-toggle="${tier}" ${row?.enabled?'checked':''} ${disabled?'disabled':''}><span>Atlas processing</span><strong>${row?.enabled?'ON':'OFF'}</strong></label>
+      <div class="mtp-recipe"><b>${html(summary)}</b><small>${html(runtimeLabel)}</small><small>${row?`${count} saved / ${n} current source slots · ${row.previewCount||0} preview(s)`:'Select this profile in Studio and save a recipe.'}</small>${review?'<small class="mtp-warn">Saved recipe requires review; it is not runtime-ready.</small>':''}</div>
+      ${sample?`<div class="mtp-preview-slot"><small>Atlas · ${html(first[0])}</small>${sample}</div>`:`<div class="mtp-preview-empty">${row?'No saved preview · re-save in Tint Lab':'No atlas processing saved'}</div>`}
+      ${row?`<details data-mtp-details="${tier}" ${openDetails.has(key)?'open':''}><summary>Atlas slots &amp; parameters</summary>${details(row,sources,shownId)}</details>`:''}
+    </article>`;
+  }
+  function render(){
+    const select=$id('monster-tint-target'), host=$id('monster-tint-profiles'), info=$id('monster-tint-status'), sourceHost=$id('monster-tint-sources');
+    if(!select||!host)return;
+    select.innerHTML=models.length?models.map(row=>`<option value="${html(row.slug)}">${html(row.name_en)} · ${html(row.modelSlug||row.slug)}</option>`).join(''):'<option value="">No registered monsters</option>';
+    select.value=slug; select.disabled=busy||!models.length;
+    $id('monster-tint-refresh').disabled=busy||!slug;
+    const current=base();
+    const sources=pairs(current?.sources).sort(([a],[b])=>a.localeCompare(b));
+    const items=catalog?.items||[];
+    const active=items.filter(row=>row.enabled&&row.canEnable).length;
+    $id('monster-tint-count').textContent=current?`${active}/6 processing ON · ${items.length}/6 configured`:'—';
+    info.classList.toggle('mtp-warn',!!error||!!(current&&(!sources.length||current.status!=='PUBLISHED')));
+    info.textContent=error||(busy?'Loading / saving profiles…':!slug?'Choose a registered monster.':!current?'No profile catalog loaded.':current.status!=='PUBLISHED'?'Base model or atlas is not currently published. Finish existing publication first.':!sources.length?'No published active color atlas. Register or bind a source atlas first.':`Model #${current.modelAssetId} · ${sources.length} published color atlas slot(s) · Saved recipes export on change; Rojo Sync → restart Play. Native render acceptance pending.`);
+    sourceHost.innerHTML=current&&sources.length?`<details><summary>Published source atlases · ${sources.length}</summary><div class="mtp-source-list">${sources.map(([slot,source])=>`<div><b>${html(slot)}</b><small>Image #${html(source.assetId)} · r${html(source.revision)}</small></div>`).join('')}</div></details>`:'';
+    host.innerHTML=tiers.map(tier=>card(tier,current)).join('');
+    host.querySelectorAll('[data-mtp-toggle]').forEach(node=>node.onchange=()=>toggle(node.dataset.mtpToggle,node.checked));
+    host.querySelectorAll('[data-mtp-details]').forEach(node=>{const key=slug+'|'+node.dataset.mtpDetails;node.addEventListener('toggle',()=>{if(node.open)openDetails.add(key);else openDetails.delete(key)});});
+  }
+  async function refresh(next=slug){
+    slug=next||''; const token=++serial;
+    catalog=null; error=''; busy=!!slug; render();
+    if(!slug)return;
+    try{
+      const data=await request(api+'?base='+encodeURIComponent(slug)+'&previews=1');
+      if(token!==serial)return;
+      catalog=data;
+    }catch(e){if(token===serial)error=e.message;}
+    finally{if(token===serial){busy=false;render();}}
+  }
+  async function toggle(tier,enabled){
+    const row=profile(tier);
+    if(busy||!row||(!row.canEnable&&enabled)){render();return;}
+    const token=++serial, target=slug;
+    busy=true;error='';render();
+    try{
+      const saved=await request(api+'/enabled',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({variantId:row.variantId,expectedRevision:row.revision,enabled})});
+      if(token!==serial||target!==slug)return;
+      catalog.items=catalog.items.map(item=>item.variantId===saved.variantId?{...saved,previews:item.previews}:item);
+    }catch(e){if(token===serial)error=e.message+' · Refresh profiles and retry.';}
+    finally{if(token===serial){busy=false;render();}}
+  }
+  const setModels=(rows,selected)=>{
+    models=[...(rows||[])].sort((a,b)=>String(a.name_en).localeCompare(String(b.name_en))||String(a.slug).localeCompare(String(b.slug)));
+    const exists=value=>models.some(row=>row.slug===value);
+    const next=exists(selected)?selected:exists(slug)?slug:(models.find(row=>row.status==='PUBLISHED')?.slug||models[0]?.slug||'');
+    refresh(next);
+  };
+  const select=next=>{if(next&&models.some(row=>row.slug===next))refresh(next);};
+  $id('monster-tint-target').onchange=event=>refresh(event.target.value);
+  $id('monster-tint-refresh').onclick=()=>refresh();
+  $id('monster-tint-jump').onclick=()=>{$id('monster-tint-panel').scrollIntoView({block:'start',behavior:'smooth'});$id('monster-tint-target').focus({preventScroll:true});};
+  window.game1MonsterTint={setModels,select,refresh};
+  render();
+})();

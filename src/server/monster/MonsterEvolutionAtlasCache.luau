@@ -1,4 +1,4 @@
--- M762: server-session bake cache. No automatic startup, no spawner hooks.
+-- M762/M791: server-session bake cache. No automatic startup; called by appearance policy.
 -- Opaque content is retained for this session; no claimed engine eviction yet.
 local AssetService = game:GetService("AssetService")
 local RunService = game:GetService("RunService")
@@ -104,7 +104,7 @@ function Cache.Prepare(source, version, parameters)
     local key, values = snapshot(source,version,parameters)
     if ready[key] then
         stats.hits += 1
-        return ready[key], "HIT"
+        return ready[key], "HIT", key
     end
     local job = pending[key]
     local state = "COALESCED"
@@ -130,7 +130,7 @@ function Cache.Prepare(source, version, parameters)
     job.waiters -= 1
     if job.waiters==0 then job.signal:Destroy() end
     if not job.content then return nil, job.error end
-    return job.content, state
+    return job.content, state, key
 end
 
 function Cache.Stats()

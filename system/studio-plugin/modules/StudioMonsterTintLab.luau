@@ -9,7 +9,7 @@ local toolbar = services.toolbar
 local toggle = toolbar:CreateButton("Monster Tint Lab", "Monster appearance and atlas editor", "", "Tint Lab")
 toggle.ClickableWhenViewportHidden = true
 local widget = plugin:CreateDockWidgetPluginGuiAsync("Game1_MonsterTintLab_v4", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Float, false, true, 490, 720, 340, 400))
-widget.Title = "Monster Tint Lab v4"
+widget.Title = "Monster Tint Lab · Profiles"
 local function rgb(r,g,b) return Color3.fromRGB(r,g,b) end
 local bg, panel, fg, muted, accent = rgb(25,27,31),rgb(43,46,53),rgb(235,238,245),rgb(159,168,181),rgb(65,125,205)
 local function new(class, parent, props)
@@ -30,19 +30,21 @@ local function btn(parent,text,pos,size,color)
     rounded(o); return o
 end
 local tabbar=new("Frame",root,{Position=UDim2.fromOffset(8,50),Size=UDim2.new(1,-16,0,30),BackgroundTransparency=1})
-local nativeTab=btn(tabbar,"Native / cheap",UDim2.fromScale(0,0),UDim2.new(.5,-3,1,0),accent)
-local pixelTab=btn(tabbar,"Atlas / true HSV",UDim2.new(.5,3,0,0),UDim2.new(.5,-3,1,0))
+local pixelTab=btn(tabbar,"Atlas profiles",UDim2.fromScale(0,0),UDim2.new(.5,-3,1,0),accent)
+local nativeTab=btn(tabbar,"Native tools",UDim2.new(.5,3,0,0),UDim2.new(.5,-3,1,0))
 local function page()
     local o=new("ScrollingFrame",root,{Position=UDim2.fromOffset(8,88),Size=UDim2.new(1,-16,1,-144),BackgroundTransparency=1,BorderSizePixel=0,CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=6})
     new("UIListLayout",o,{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,5)})
     new("UIPadding",o,{PaddingRight=UDim.new(0,9),PaddingBottom=UDim.new(0,10)})
     return o
 end
-local nativePage,pixelPage=page(),page(); pixelPage.Visible=false
+local nativePage,pixelPage=page(),page(); nativePage.Visible=false
 local footer=new("Frame",root,{Position=UDim2.new(0,8,1,-49),Size=UDim2.new(1,-16,0,40),BackgroundTransparency=1})
-local originalButton=btn(footer,"Original",UDim2.fromScale(0,0),UDim2.new(1/3,-4,1,0))
-local resetButton=btn(footer,"Reset",UDim2.new(1/3,2,0,0),UDim2.new(1/3,-4,1,0))
+local originalButton=btn(footer,"Show source",UDim2.fromScale(0,0),UDim2.new(1/3,-4,1,0))
+local resetButton=btn(footer,"Reset recipe",UDim2.new(1/3,2,0,0),UDim2.new(1/3,-4,1,0))
 local applyButton=btn(footer,"Apply native",UDim2.new(2/3,4,0,0),UDim2.new(1/3,-4,1,0),accent)
+local registerVariant=btn(footer,"Save profile",UDim2.new(2/3,4,0,0),UDim2.new(1/3,-4,1,0),accent)
+applyButton.Visible=false
 local rows, defaults, values = {},{},{}
 local targets, journal, created = {},{},{}
 local pixelChanges, images, prepared = {},{},{}
@@ -54,8 +56,11 @@ local lastRenderParams
 local selectionEpoch = 0
 local registry = require(script.Parent.StudioMonsterEvolutionRegistration).new(services)
 local registryBusy = false
-local loadedVariant
+local loadedVariant, profileInfo
+local refreshProfileUI, refreshSelectionProfiles
+local previewError
 local requestAtlasRender
+local commitProfile, pendingSave
 local activeDrag, dragInput, dragStateConnection, dragHeartbeat
 local dragOverlay = new("Frame",root,{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Active=true,Visible=false,ZIndex=100})
 local function stopDrag()
@@ -86,7 +91,10 @@ dragOverlay.InputEnded:Connect(endMouseDrag)
 root.InputEnded:Connect(endMouseDrag)
 widget.WindowFocusReleased:Connect(stopDrag)
 widget:GetPropertyChangedSignal("Enabled"):Connect(stopDrag)
-local function report(text) status.Text=text end
+local function report(text)
+    local name=loadedVariant and loadedVariant.tier
+    status.Text=(name and (name:sub(1,1):upper()..name:sub(2).." · ") or "")..text
+end
 local function warnError(context,err) warn("[Monster Tint Lab v4] "..context..": "..tostring(err)) end
 local function summary() return string.format("%d MeshPart(s) | %d with SurfaceAppearance",#targets,(function() local n=0 for _,r in ipairs(targets) do if r.sa then n=n+1 end end return n end)()) end
 local function setProp(o,k,v)
@@ -209,11 +217,11 @@ local function writeNative()
     return failed==0 and applied==#targets
 end
 local function nativeUpdate(rebuild)
-    if busy or unloading then return end
+    if busy or registryBusy or unloading then return end
     atlasDirty=false
     cleanupPixel()
     if rebuild or comparing then restoreNative() end
-    comparing=false; originalButton.Text="Original"
+    comparing=false; originalButton.Text="Show source"
     nativeDirty=true
     writeNative()
 end
@@ -241,7 +249,7 @@ local function field(parent,key,title,hint,default,isNative)
     rounded(box)
     define(key,default,function(v) box.Text=v end)
     box.FocusLost:Connect(function()
-        if busy then box.Text=values[key]; return end
+        if busy or registryBusy then box.Text=values[key]; return end
         if box.Text==values[key] then return end
         values[key]=box.Text
         if isNative then nativeUpdate(true) end
@@ -253,7 +261,7 @@ local function choice(parent,key,title,options,default,isNative)
     local b=btn(f,tostring(default),UDim2.new(.45,0,0,0),UDim2.new(.55,0,1,0))
     define(key,default,function(v) b.Text=type(v)=="boolean" and (v and "On" or "Off") or tostring(v) end)
     b.Activated:Connect(function()
-        if busy and isNative then return end
+        if registryBusy or (busy and isNative) or (not isNative and nativeDirty) then return end
         local i=table.find(options,values[key]) or 1
         values[key]=options[i%#options+1]; rows[key].draw(values[key])
         if isNative then nativeUpdate(true) else requestAtlasRender() end
@@ -273,7 +281,7 @@ local function slider(parent,key,title,min,max,step,default,isNative)
         fill.Size=UDim2.fromScale(t,1); thumb.Position=UDim2.fromScale(t,.5)
     end)
     local function change(n)
-        if busy and isNative then return end
+        if registryBusy or (busy and isNative) or (not isNative and nativeDirty) then return end
         n=math.clamp(math.round(n/step)*step,min,max)
         if n==values[key] then return end
         values[key]=n; rows[key].draw(n)
@@ -314,7 +322,7 @@ slider(nativePage,"nSat","Saturation (%)",0,100,1,0,true)
 slider(nativePage,"nVal","Value (%)",0,100,1,100,true)
 local blackButton=btn(row(nativePage,30),"Test black / reset tint to white",UDim2.fromScale(0,0),UDim2.fromScale(1,1))
 blackButton.Activated:Connect(function()
-    if busy then return end
+    if busy or registryBusy then return end
     values.nTint=true; values.nSat=0; values.nVal=values.nVal==0 and 100 or 0
     refresh(); nativeUpdate(false)
 end)
@@ -339,22 +347,125 @@ field(nativePage,"emMask","EmissiveMask","Asset ID / -", "",true)
 field(nativePage,"emStrength","EmissiveStrength","e.g. 0, 1, 3", "",true)
 field(nativePage,"emTint","EmissiveTint","RRGGBB", "",true)
 note(nativePage,"Map changes are Studio/plugin operations; not all are writable in a published game. Apply native records one undo step. No geometry/physics changes.",55)
-section(pixelPage,"00  /  Monster evolution")
-local registryStatus = note(pixelPage,"Select a complete registered monster model in Edit Mode.",44)
-local tierRow = row(pixelPage,30)
-local tierButton = btn(tierRow,"Rare",UDim2.fromScale(0,0),UDim2.new(.32,-3,1,0))
-local loadVariant = btn(tierRow,"Load variant",UDim2.new(.32,3,0,0),UDim2.new(.68,-3,1,0))
-local registerVariant = btn(row(pixelPage,32),"Register / Save draft",UDim2.fromScale(0,0),UDim2.fromScale(1,1),accent)
-local tiers = {"hard","rare","mystic","immortal","hero"}
-local tier = "rare"
+section(pixelPage,"01  /  Appearance profiles")
+local registryStatus = note(pixelPage,"Select a complete registered monster in Edit Mode.",0)
+registryStatus.AutomaticSize=Enum.AutomaticSize.Y
+registryStatus.TextYAlignment=Enum.TextYAlignment.Top
+local tiers = {"origin","hard","rare","mystic","immortal","hero"}
+local tierNames={origin="Origin",hard="Hard",rare="Rare",mystic="Mystic",immortal="Immortal",hero="Hero"}
+local tierColors={origin=rgb(200,206,216),hard=rgb(101,182,107),rare=rgb(88,155,245),mystic=rgb(182,122,241),immortal=rgb(230,106,96),hero=rgb(233,188,85)}
+local tier = "origin"
+local cards={}
+for i=1,3 do
+    local line=row(pixelPage,48)
+    for j=1,2 do
+        local key=tiers[(i-1)*2+j]
+        local tile=new("Frame",line,{Position=UDim2.new((j-1)*.5,j==1 and 0 or 3,0,0),Size=UDim2.new(.5,-3,1,0),BackgroundColor3=panel,BorderSizePixel=0})
+        rounded(tile)
+        local open=btn(tile,tierNames[key],UDim2.fromOffset(2,2),UDim2.new(1,-58,0,24),panel)
+        open.TextColor3=tierColors[key]
+        open.TextXAlignment=Enum.TextXAlignment.Left
+        local state=label(tile,"—",UDim2.fromOffset(6,25),UDim2.new(1,-10,0,20),muted)
+        local enabled=btn(tile,"—",UDim2.new(1,-55,0,3),UDim2.fromOffset(52,23),panel)
+        cards[key]={open=open,state=state,enabled=enabled}
+    end
+end
+local profileActions=row(pixelPage,30)
+local loadVariant=btn(profileActions,"Refresh / load",UDim2.fromScale(0,0),UDim2.new(.5,-3,1,0))
+local sourceToggle=btn(profileActions,"Atlas details ▸",UDim2.new(.5,3,0,0),UDim2.new(.5,-3,1,0))
+local profileState=note(pixelPage,"Choose a profile. Origin is the normal monster's color recipe.",0)
+profileState.AutomaticSize=Enum.AutomaticSize.Y
+profileState.TextYAlignment=Enum.TextYAlignment.Top
+local sourceDetails=note(pixelPage,"No source atlas loaded.",0)
+sourceDetails.AutomaticSize=Enum.AutomaticSize.Y
+sourceDetails.TextYAlignment=Enum.TextYAlignment.Top
+sourceDetails.Visible=false
+sourceToggle.Activated:Connect(function()
+    sourceDetails.Visible=not sourceDetails.Visible
+    if refreshProfileUI then refreshProfileUI() end
+end)
 local function registryReport(message) registryStatus.Text = tostring(message) end
 local function clearVariant()
-    loadedVariant = nil
-    local ok, slug = pcall(registry.selectedBase)
-    registryReport(if ok then slug .. " · " .. tier .. " · Load variant" else tostring(slug))
+    loadedVariant=nil; profileInfo=nil; previewError=nil; pendingSave=nil
+    tier="origin"
+    local ok, slug=pcall(registry.selectedBase)
+    registryReport(if ok then slug .. " · loading profiles" else tostring(slug))
+    if refreshProfileUI then refreshProfileUI() end
 end
-section(pixelPage,"01  /  Actual atlas pixel processing")
-note(pixelPage,"True Hue Shift, not tint. Live preview while changing values. No Render button. Preview only; original asset is never overwritten.",48)
+local function profileDirty()
+    return loadedVariant and (not registry.same(values,loadedVariant.savedValues) or loadedVariant.enabled~=loadedVariant.savedEnabled)
+end
+local function canSave()
+    if not loadedVariant or nativeDirty or comparing or previewError or busy or registryBusy or not lastRenderParams or atlasDirty or atlasScheduled then return false end
+    if not registry.same(values,lastRenderParams) then return false end
+    local _,_,valid=registry.coverage(loadedVariant.base,atlasEntries)
+    return valid
+end
+refreshProfileUI=function()
+    local locked=busy or registryBusy
+    for _,key in ipairs(tiers) do
+        local card=cards[key]
+        local item=profileInfo and profileInfo.items[key]
+        local current=loadedVariant and loadedVariant.tier==key
+        local enabled=if current then loadedVariant.enabled else item and item.enabled
+        local exists=item~=nil or current==true
+        card.open.BackgroundColor3=if current then rgb(54,75,105) else panel
+        card.state.Text=if current and profileDirty() then "Unsaved changes" elseif item then (not item.canEnable and "Review required" or ("Saved r"..item.revision..(item.adjustedSlots==0 and " · neutral" or " · tint"))) elseif current then "New · not saved" elseif profileInfo then "Not configured" else "—"
+        card.state.TextColor3=if item and not item.canEnable then rgb(238,179,93) else muted
+        card.enabled.Text=if exists then (enabled and "☑ ON" or "☐ OFF") else "—"
+        card.enabled.BackgroundColor3=if enabled then rgb(49,104,75) else panel
+        card.enabled.Active=not locked and not nativeDirty and exists and (current==true or item.enabled==true or item.canEnable==true)
+        card.enabled.AutoButtonColor=card.enabled.Active
+        card.open.Active=not locked and profileInfo~=nil
+        card.open.AutoButtonColor=card.open.Active
+    end
+    loadVariant.Text=if profileDirty() then "Discard / reload" else "Refresh / load"
+    loadVariant.Active=not locked; loadVariant.AutoButtonColor=not locked
+    local base=profileInfo and profileInfo.base
+    local lines={}
+    local matched,total,valid,observed=0,0,false,{}
+    if base then
+        matched,total,valid,observed=registry.coverage(base,atlasEntries)
+        local slots,expected={},{}
+        for slot in pairs(base.sources) do table.insert(slots,slot) end
+        table.sort(slots)
+        for _,slot in ipairs(slots) do
+            local source=base.sources[slot]
+            local id=tostring(source.assetId); expected[id]=true
+            local state=if lastRenderParams and not atlasDirty and observed[id] then "Previewed" elseif observed[id] then "Loaded" elseif lastRenderParams then "MISSING in preview" else "Source"
+            table.insert(lines,slot.." · #"..source.assetId.." · r"..source.revision.." · "..state)
+        end
+        local extra={}
+        for id in pairs(observed) do if not expected[id] then table.insert(extra,id) end end
+        table.sort(extra)
+        for _,id in ipairs(extra) do table.insert(lines,"EXTRA preview atlas #"..id) end
+        if lastRenderParams and not valid then table.insert(lines,"Source mismatch or unregistered atlas. Sync/review before saving.") end
+    end
+    sourceToggle.Text=(sourceDetails.Visible and "Atlas details ▾" or "Atlas details ▸").." ("..total..")"
+    sourceDetails.Text=if #lines>0 then table.concat(lines,"\n") else "No published color atlas slots."
+    if registryBusy then
+        profileState.Text="Contacting Asset Manager…"
+    elseif not loadedVariant then
+        profileState.Text=if previewError then "Preview failed: "..previewError elseif busy or atlasDirty or atlasScheduled then "Processing preview (not registered)…" elseif lastRenderParams then "Ad-hoc preview · select a registered profile to save" else "Choose a profile · no recipe loaded."
+    else
+        local state=if previewError then "Preview failed: "..previewError elseif nativeDirty then "Native overrides active · reset Native tools first" elseif busy or atlasDirty or atlasScheduled then "Processing…" elseif comparing or not lastRenderParams then "Source shown · Preview recipe to save changes" elseif not valid then "Atlas mismatch · "..matched.."/"..total.." slots · save blocked" else "Preview ready · "..matched.."/"..total.." slots"
+        local intent=(loadedVariant.enabled and "Processing ON" or "Processing OFF")..(registry.adjusted(values) and " · adjusted" or " · neutral")
+        local revision=if loadedVariant.revision>0 then "Saved r"..loadedVariant.revision else "Not saved"
+        profileState.Text=tierNames[loadedVariant.tier].." · "..intent.." · "..revision..(profileDirty() and " · UNSAVED" or "")..(loadedVariant.review and " · REVIEW" or "").."\n"..state
+    end
+    profileState.TextColor3=if previewError then rgb(242,129,119) else fg
+    local saveReady=canSave()
+    -- An idle profile can recover from source comparison / a failed preview.
+    -- Never leave the only save action disabled just because its pixels were released.
+    local canRequest=loadedVariant~=nil and not nativeDirty and not locked
+        and not atlasDirty and not atlasScheduled and #targets>0
+    registerVariant.Active=canRequest; registerVariant.AutoButtonColor=canRequest
+    registerVariant.BackgroundColor3=if canRequest then accent else panel
+    registerVariant.Text=if registryBusy then "Saving…" elseif busy or atlasDirty or atlasScheduled then "Processing…" elseif saveReady then "Save profile" elseif not loadedVariant then "Select profile" elseif nativeDirty then "Reset native" elseif comparing or not lastRenderParams or previewError then "Preview & save" else "Check atlas"
+end
+note(pixelPage,"Save profile exports the exact recipe for the next Play after Rojo Sync. OFF retains the recipe. Source comparison does not change it. Runtime bake status is separate.",48)
+section(pixelPage,"02  /  True HSV · live atlas preview")
+note(pixelPage,"Edit the active profile. Compare with the untouched source using the bottom button. One recipe covers all registered color atlas slots.",42)
 slider(pixelPage,"hue","Hue shift (degrees)",-180,180,1,0,false)
 slider(pixelPage,"sat","Saturation multiplier",0,2,.05,1,false)
 slider(pixelPage,"val","Value multiplier",0,2,.05,1,false)
@@ -362,27 +473,47 @@ slider(pixelPage,"bright","Brightness (add)",-1,1,.02,0,false)
 slider(pixelPage,"exposure","Exposure (stops)",-3,3,.1,0,false)
 slider(pixelPage,"contrast","Contrast multiplier",0,3,.05,1,false)
 slider(pixelPage,"gamma","Gamma",.2,3,.05,1,false)
-section(pixelPage,"02  /  RGB and levels")
+local function foldSection(title,build)
+    local header=btn(row(pixelPage,30),title.."  ▸",UDim2.fromScale(0,0),UDim2.fromScale(1,1))
+    header.TextXAlignment=Enum.TextXAlignment.Left
+    local before={}
+    for _,child in ipairs(pixelPage:GetChildren()) do before[child]=true end
+    build()
+    local content={}
+    for _,child in ipairs(pixelPage:GetChildren()) do
+        if not before[child] and child:IsA("GuiObject") then child.Visible=false; table.insert(content,child) end
+    end
+    local open=false
+    header.Activated:Connect(function()
+        open=not open
+        header.Text=title..(open and "  ▾" or "  ▸")
+        for _,child in ipairs(content) do child.Visible=open end
+    end)
+end
+foldSection("03  /  RGB and levels",function()
 slider(pixelPage,"red","Red multiplier",0,2,.05,1,false)
 slider(pixelPage,"green","Green multiplier",0,2,.05,1,false)
 slider(pixelPage,"blue","Blue multiplier",0,2,.05,1,false)
 slider(pixelPage,"black","Black point",0,.95,.01,0,false)
 slider(pixelPage,"white","White point",.05,1,.01,1,false)
 slider(pixelPage,"opacity","Alpha multiplier",0,1,.05,1,false)
-section(pixelPage,"03  /  Effects")
+end)
+foldSection("04  /  Effects",function()
 choice(pixelPage,"gray","Grayscale",{false,true},false,false)
 choice(pixelPage,"sepia","Sepia",{false,true},false,false)
 choice(pixelPage,"invert","Invert RGB",{false,true},false,false)
 slider(pixelPage,"poster","Posterize (0 = off)",0,32,1,0,false)
 slider(pixelPage,"threshold","Threshold (-1 = off)",-1,1,.05,-1,false)
-local pixelReset=btn(row(pixelPage,30),"Reset pixel parameters",UDim2.fromScale(0,0),UDim2.fromScale(1,1))
+end)
 note(pixelPage,"One image per source atlas. RGBA = width × height × 4 bytes, plus engine memory. Image budget: 32 MiB RGBA + two CPU buffers per color atlas. PBR may need asset permissions / Mixed Content beta.",66)
-local function resetValues()
-    for k,v in pairs(defaults) do values[k]=v end
+local function resetValues(nativeOnly)
+    for k,v in pairs(defaults) do
+        if not nativeOnly or not table.find(registry.keys,k) then values[k]=v end
+    end
     refresh()
 end
 local function restoreAll()
-    cleanupPixel(); restoreNative(); nativeDirty=false; comparing=false; originalButton.Text="Original"
+    cleanupPixel(); restoreNative(); nativeDirty=false; comparing=false; originalButton.Text="Show source"
 end
 local function abortIfNeeded()
     if cancelled or unloading then error("Preview cancelled",0) end
@@ -481,12 +612,12 @@ local function prepareAtlas()
     atlasStats={done=done,skipped=skipped,unique=unique,bytes=bytes}
 end
 local function renderPixels()
-    if busy or unloading or not widget.Enabled or not pixelPage.Visible then return end
-    if #targets==0 then atlasDirty=false; report("Select MeshPart / Model in Explorer"); return end
-    if values.white<=values.black then report("White point must be above black point"); return end
+    if busy or registryBusy or unloading or not widget.Enabled or not pixelPage.Visible then return end
+    if #targets==0 then pendingSave=nil; atlasDirty=false; report("Select MeshPart / Model in Explorer"); refreshProfileUI(); return end
+    if values.white<=values.black then pendingSave=nil; atlasDirty=false; previewError="White point must be above black point"; report(previewError); refreshProfileUI(); return end
     atlasDirty=false
-    if comparing then comparing=false; originalButton.Text="Original"; if nativeDirty then writeNative() end end
-    busy=true; cancelled=false; pending=false
+    if comparing then comparing=false; originalButton.Text="Show source"; if nativeDirty then writeNative() end end
+    busy=true; cancelled=false; pending=false; previewError=nil; refreshProfileUI()
     task.spawn(function()
         local start=os.clock()
         local ok,e=pcall(function()
@@ -498,7 +629,7 @@ local function renderPixels()
             -- Take the latest parameters after loading. Never transform a previously edited image.
             local p=table.clone(values)
             atlasDirty=false
-            if p.white<=p.black then report("White point must be above black point"); return end
+            assert(p.white>p.black,"White point must be above black point")
             for _,entry in ipairs(atlasEntries) do pixelTransform(entry,p,abortIfNeeded) end
             lastRenderParams = p
             local st=atlasStats
@@ -510,6 +641,7 @@ local function renderPixels()
         if not ok then
             cleanupPixel()
             if not cancelled and not unloading then
+                previewError=tostring(e)
                 warnError("atlas preview",e)
                 report("Atlas preview failed: "..tostring(e).." | see Output")
             end
@@ -517,16 +649,31 @@ local function renderPixels()
         if pending or cancelled then
             atlasDirty=false
             restoreAll(); resetValues()
-            if widget.Enabled and not unloading then capture() else targets={} end
+            if widget.Enabled and not unloading then capture(); if refreshSelectionProfiles then refreshSelectionProfiles() end else targets={} end
         end
         pending=false; cancelled=false
+        refreshProfileUI()
+        if pendingSave then
+            local request=pendingSave
+            if request.profile~=loadedVariant or request.epoch~=selectionEpoch or not registry.same(values,request.values) then
+                pendingSave=nil; registryReport("Save cancelled · recipe or selection changed; save again")
+            elseif not ok then
+                pendingSave=nil
+            elseif canSave() then
+                pendingSave=nil; commitProfile()
+            elseif not atlasDirty and not atlasScheduled then
+                pendingSave=nil; registryReport("Save blocked · atlas coverage mismatch; open Atlas details")
+                report("Save blocked · inspect Atlas details")
+            end
+        end
         if atlasDirty and not unloading then requestAtlasRender() end
     end)
 end
 requestAtlasRender=function()
     if unloading or not widget.Enabled or not pixelPage.Visible then return end
-    atlasDirty=true
-    if busy or atlasScheduled then return end
+    if nativeDirty then registryReport("Reset Native tools before editing atlas profiles"); refreshProfileUI(); return end
+    atlasDirty=true; previewError=nil; refreshProfileUI()
+    if busy or registryBusy or atlasScheduled then return end
     atlasScheduled=true
     -- Coalesce inputs, but don't postpone indefinitely while the slider is moving.
     task.delay(0.03,function()
@@ -536,77 +683,174 @@ requestAtlasRender=function()
 end
 local function runRegistry(action)
     if registryBusy or busy or unloading or not widget.Enabled or not pixelPage.Visible then return end
-    registryBusy = true
-    local ok, err = pcall(action)
-    registryBusy = false
-    if not ok and not unloading then registryReport(err) end
+    stopDrag(); registryBusy=true
+    local epoch=selectionEpoch
+    -- Keep the lock inside the protected operation and always release it,
+    -- including an unexpected UI refresh or HTTP failure.
+    local ok, err=pcall(function() refreshProfileUI(); action() end)
+    registryBusy=false
+    if not ok and not unloading and epoch==selectionEpoch then
+        registryReport(err); report("Profile operation failed: "..tostring(err)); warnError("profile",err)
+    end
+    refreshProfileUI()
+    if atlasDirty and not unloading then requestAtlasRender() end
+    if epoch~=selectionEpoch and refreshSelectionProfiles then refreshSelectionProfiles() end
 end
-tierButton.Activated:Connect(function()
-    if registryBusy or busy then return end
-    tier = tiers[(table.find(tiers,tier) or 1)%#tiers+1]
-    tierButton.Text = tier:sub(1,1):upper() .. tier:sub(2)
-    clearVariant()
-end)
-loadVariant.Activated:Connect(function()
+local function showSource()
+    pendingSave=nil; atlasDirty=false; previewError=nil; cleanupPixel(); restoreNative()
+    comparing=true; originalButton.Text="Preview recipe"
+    report("Source shown · no atlas processing in viewport")
+    refreshProfileUI()
+end
+local function loadProfile(key,discard)
     runRegistry(function()
-        assert(not nativeDirty,"Reset native changes before registering an atlas")
-        local epoch = selectionEpoch
-        local snapshot, recipe = registry.load(tier)
-        assert(epoch == selectionEpoch and widget.Enabled and pixelPage.Visible and not unloading,"Selection changed; load again")
-        assert(not busy and not nativeDirty,"Preview changed during load; wait or reset and load again")
-        cleanupPixel()
-        comparing=false; originalButton.Text="Original"
-        for _,k in ipairs(registry.keys) do values[k] = if recipe then recipe[k] else defaults[k] end
-        loadedVariant = snapshot
+        assert(not nativeDirty,"Reset native changes before loading an atlas profile")
+        assert(discard or not profileDirty(),"Unsaved recipe · Save profile or Discard / reload first")
+        local epoch=selectionEpoch
+        local info=registry.inspect()
+        assert(epoch==selectionEpoch and widget.Enabled and pixelPage.Visible and not unloading,"Selection changed; load again")
+        local ok,snapshot,recipe=pcall(registry.load,key,info)
+        if not ok then
+            if not loadedVariant then profileInfo=info end
+            error(snapshot,0)
+        end
+        profileInfo=info
+        registryReport(info.slug.." · "..info.base.status.." · model #"..info.base.modelAssetId)
+        pendingSave=nil; cleanupPixel(); previewError=nil; atlasDirty=false
+        tier=key
+        for _,k in ipairs(registry.keys) do values[k]=if recipe then recipe[k] else defaults[k] end
+        snapshot.savedValues=table.clone(values); snapshot.savedEnabled=snapshot.enabled
+        loadedVariant=snapshot
         refresh()
-        registryReport(snapshot.slug .. " · " .. tier .. (if snapshot.revision > 0 then " · existing draft" else " · new draft"))
-        requestAtlasRender()
+        if recipe and snapshot.enabled then
+            comparing=false; originalButton.Text="Show source"; requestAtlasRender()
+        else
+            showSource()
+        end
     end)
-end)
-registerVariant.Activated:Connect(function()
+end
+for _,key in ipairs(tiers) do
+    local profileKey=key
+    local card=cards[profileKey]
+    card.open.Activated:Connect(function()
+        if loadedVariant and loadedVariant.tier==profileKey then return end
+        loadProfile(profileKey,false)
+    end)
+    card.enabled.Activated:Connect(function()
+        if registryBusy or busy or nativeDirty or not profileInfo or not widget.Enabled or not pixelPage.Visible then return end
+        local item=profileInfo.items[profileKey]
+        local current=loadedVariant and loadedVariant.tier==profileKey
+        if current and (not item or profileDirty() or (not item.enabled and not item.canEnable)) then
+            loadedVariant.enabled=not loadedVariant.enabled
+            if not loadedVariant.enabled then showSource() else requestAtlasRender() end
+            refreshProfileUI()
+            return
+        end
+        if not item then return end
+        runRegistry(function()
+            local epoch=selectionEpoch
+            if current then assert(item.revision==loadedVariant.revision,"Profile changed; reload first") end
+            local saved=registry.setEnabled(item,not item.enabled)
+            if epoch~=selectionEpoch or unloading or not widget.Enabled then return end
+            profileInfo.items[profileKey]=saved
+            if current then
+                loadedVariant.enabled=saved.enabled; loadedVariant.savedEnabled=saved.enabled
+                loadedVariant.revision=saved.revision
+                if saved.enabled then requestAtlasRender() else showSource() end
+            end
+            registryReport(saved.variantId.." · "..(saved.enabled and "ON" or "OFF").." · saved r"..saved.revision)
+        end)
+    end)
+end
+loadVariant.Activated:Connect(function() loadProfile(tier,true) end)
+commitProfile=function()
+    if not canSave() then return end
     runRegistry(function()
-        assert(loadedVariant,"Load variant first")
+        assert(loadedVariant,"Load profile first")
         assert(not nativeDirty and not comparing,"Use atlas preview without native overrides")
         assert(lastRenderParams and not atlasDirty and not atlasScheduled,"Wait for the current atlas preview to finish")
-        local epoch = selectionEpoch
-        local saved = registry.save(loadedVariant,values,lastRenderParams,atlasEntries)
-        if epoch ~= selectionEpoch or unloading or not widget.Enabled then return end
-        loadedVariant.revision = saved.revision
-        registryReport(saved.variantId .. " · DRAFT r" .. tostring(saved.revision) .. " · no publication")
+        local epoch=selectionEpoch
+        local saved=registry.save(loadedVariant,values,lastRenderParams,atlasEntries,loadedVariant.enabled)
+        if epoch~=selectionEpoch or unloading or not widget.Enabled then return end
+        loadedVariant.revision=saved.revision; loadedVariant.review=false
+        loadedVariant.savedValues=table.clone(values); loadedVariant.savedEnabled=saved.enabled
+        profileInfo.items[loadedVariant.tier]=saved
+        local message=saved.variantId.." · saved r"..saved.revision.." · "..tostring(saved.runtimeState or "recipe saved")
+        registryReport(message)
+        if not saved.enabled then showSource() end
+        report(message.." · change any parameter to edit again")
     end)
+end
+registerVariant.Activated:Connect(function()
+    if registryBusy or busy or atlasDirty or atlasScheduled or not loadedVariant or nativeDirty then return end
+    if canSave() then commitProfile(); return end
+    if comparing or not lastRenderParams or previewError then
+        pendingSave={profile=loadedVariant,epoch=selectionEpoch,values=table.clone(values)}
+        requestAtlasRender()
+    else
+        registryReport("Atlas coverage mismatch · open Atlas details; sync source model before saving")
+        report("Save blocked · inspect Atlas details")
+    end
 end)
-pixelReset.Activated:Connect(function()
-    for _,k in ipairs({"hue","sat","val","bright","exposure","contrast","gamma","red","green","blue","black","white","opacity","gray","sepia","invert","poster","threshold"}) do values[k]=defaults[k] end
-    refresh(); requestAtlasRender()
-end)
+refreshSelectionProfiles=function()
+    local epoch=selectionEpoch
+    task.defer(function()
+        if epoch~=selectionEpoch or unloading or not widget.Enabled or not pixelPage.Visible or registryBusy or busy then return end
+        local ok=pcall(registry.selectedBase)
+        if ok then loadProfile("origin",true) else refreshProfileUI() end
+    end)
+end
 nativeTab.Activated:Connect(function()
-    stopDrag(); nativePage.Visible=true; pixelPage.Visible=false; nativeTab.BackgroundColor3=accent; pixelTab.BackgroundColor3=panel; applyButton.Text="Apply native"; applyButton.Visible=true
-    originalButton.Size=UDim2.new(1/3,-4,1,0); resetButton.Position=UDim2.new(1/3,2,0,0); resetButton.Size=UDim2.new(1/3,-4,1,0)
+    if busy or registryBusy then return end
+    stopDrag(); pendingSave=nil; atlasDirty=false; cleanupPixel(); comparing=false
+    nativePage.Visible=true; pixelPage.Visible=false; nativeTab.BackgroundColor3=accent; pixelTab.BackgroundColor3=panel
+    applyButton.Visible=true; registerVariant.Visible=false
+    originalButton.Text="Show source"; resetButton.Text="Reset"
 end)
 pixelTab.Activated:Connect(function()
-    stopDrag(); nativePage.Visible=false; pixelPage.Visible=true; nativeTab.BackgroundColor3=panel; pixelTab.BackgroundColor3=accent; applyButton.Visible=false
-    originalButton.Size=UDim2.new(.5,-3,1,0); resetButton.Position=UDim2.new(.5,3,0,0); resetButton.Size=UDim2.new(.5,-3,1,0)
-    if atlasDirty and not comparing then requestAtlasRender() end
+    if busy or registryBusy then return end
+    stopDrag(); nativePage.Visible=false; pixelPage.Visible=true; nativeTab.BackgroundColor3=panel; pixelTab.BackgroundColor3=accent
+    applyButton.Visible=false; registerVariant.Visible=true; resetButton.Text="Reset recipe"
+    if nativeDirty then
+        registryReport("Native overrides active · reset Native tools before editing atlas profiles")
+    elseif loadedVariant then
+        if loadedVariant.enabled then requestAtlasRender() else showSource() end
+    else
+        refreshSelectionProfiles()
+    end
+    refreshProfileUI()
 end)
 originalButton.Activated:Connect(function()
-    if busy then return end
+    if busy or registryBusy then return end
+    if pixelPage.Visible then
+        if nativeDirty then registryReport("Reset Native tools first"); return end
+        if comparing or not lastRenderParams then requestAtlasRender() else showSource() end
+        return
+    end
     atlasDirty=false; cleanupPixel()
     if comparing then
-        comparing=false; originalButton.Text="Original"
+        comparing=false; originalButton.Text="Show source"
         if nativeDirty then writeNative() else report(summary()) end
-        if pixelPage.Visible then requestAtlasRender() end
     else
-        restoreNative(); comparing=true; originalButton.Text="Show preview"; report("Showing original. Change a value or click Show preview.")
+        restoreNative(); comparing=true; originalButton.Text="Show preview"; report("Showing source. Change a value or click Show preview.")
     end
 end)
 resetButton.Activated:Connect(function()
-    stopDrag(); atlasDirty=false
+    if registryBusy then return end
+    stopDrag(); pendingSave=nil
+    if pixelPage.Visible then
+        if nativeDirty then registryReport("Reset Native tools first"); return end
+        for _,k in ipairs(registry.keys) do values[k]=defaults[k] end
+        refresh(); requestAtlasRender()
+        return
+    end
+    atlasDirty=false
     if busy then cancelled=true; pending=true; report("Cancelling preview..."); return end
-    restoreAll(); resetValues(); capture()
+    restoreAll(); resetValues(true); capture(); refreshProfileUI()
 end)
 applyButton.Activated:Connect(function()
     if pixelPage.Visible then return end
-    if busy or #targets==0 then return end
+    if busy or registryBusy or #targets==0 then return end
     if RunService:IsRunning() then report("Apply native is disabled in Play mode; preview only"); return end
     if #pixelChanges>0 then report("Pixel preview is temporary. Reset pixel preview before applying native."); return end
     if not nativeDirty then report("No native overrides to apply"); return end
@@ -619,15 +863,15 @@ applyButton.Activated:Connect(function()
         report("Apply failed, changes reverted; see Output"); return
     end
     History:FinishRecording(recording,Enum.FinishRecordingOperation.Commit)
-    journal={}; created={}; nativeDirty=false; comparing=false; originalButton.Text="Original"
-    resetValues(); capture(); report("Native applied | Ctrl+Z to undo | "..summary())
+    journal={}; created={}; nativeDirty=false; comparing=false; originalButton.Text="Show source"
+    resetValues(true); capture(); report("Native applied | Ctrl+Z to undo | "..summary())
 end)
 local function changeSelection()
     selectionEpoch += 1
     clearVariant()
     stopDrag(); atlasDirty=false
     if busy then cancelled=true; pending=true; report("Cancelling atlas preview..."); return end
-    restoreAll(); resetValues(); if widget.Enabled then capture() else targets={} end
+    restoreAll(); resetValues(); if widget.Enabled then capture(); refreshSelectionProfiles() else targets={} end
 end
 Selection.SelectionChanged:Connect(function() if widget.Enabled then changeSelection() end end)
 widget:GetPropertyChangedSignal("Enabled"):Connect(function() toggle:SetActive(widget.Enabled); changeSelection() end)
@@ -636,4 +880,5 @@ plugin.Unloading:Connect(function() unloading=true; cancelled=true; atlasDirty=f
 if widget.Enabled then capture() end
 clearVariant()
 refresh()
+if widget.Enabled then refreshSelectionProfiles() end
 end

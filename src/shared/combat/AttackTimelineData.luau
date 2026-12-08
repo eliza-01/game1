@@ -85,6 +85,12 @@ local BY_CLIP = {
             Hit = table.freeze({ normalizedTime = 0.21488764 }),
         }),
     }),
+    ["monster__toad_01__attack__01"] = table.freeze({
+        duration = 1.799999952,
+        events = table.freeze({
+            Hit = table.freeze({ normalizedTime = 0.353932584 }),
+        }),
+    }),
     ["monster__wolf_01__attack__01"] = table.freeze({
         duration = 1.799999952,
         events = table.freeze({

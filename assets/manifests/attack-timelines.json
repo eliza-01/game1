@@ -132,6 +132,15 @@
       }
     },
     {
+      "clipId": "monster__toad_01__attack__01",
+      "duration": 1.7999999523162842,
+      "events": {
+        "Hit": {
+          "normalizedTime": 0.3539325842696629
+        }
+      }
+    },
+    {
       "clipId": "monster__wolf_01__attack__01",
       "duration": 1.7999999523162842,
       "events": {

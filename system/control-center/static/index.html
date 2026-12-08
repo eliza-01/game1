@@ -7,6 +7,7 @@
 <title>Characters</title>
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
 <link rel="stylesheet" href="asset-manager.css?v=776">
+<link rel="stylesheet" href="monster-tint-profiles.css?v=790">
 <link rel="stylesheet" href="m337-options.css?v=658">
 <link rel="stylesheet" href="database-history.css?v=779">
 <link rel="stylesheet" href="atlas-library.css?v=435">
@@ -1180,6 +1181,7 @@
 <label>description<input id="monster-publication-description" value="Game1 Monster"></label>
 <div class="actions"><button id="publish-monster" class="primary" type="button" disabled>publish all changed</button><button id="sync-monster" type="button" disabled>sync studio</button></div>
 <small id="monster-publication-hint" class="hint">select a registered monster.</small>
+<div class="actions"><button id="monster-tint-jump" type="button">Tint Lab · appearance profiles ↓</button></div>
 </div>
 <div class="panel character-card">
 <div class="section-title"><div><span>versioned registry</span><h3>registered monsters <small class="muted" id="monster-registry-count"></small></h3></div><div class="weapon-list-actions"><input id="monster-registry-search" type="search" placeholder="search monsters…" aria-label="Search registered monsters"><button id="validate-monsters" type="button">refresh</button></div></div>
@@ -1187,6 +1189,15 @@
 <div id="monster-details" class="details"><span class="muted">select a monster.</span></div>
 </div>
 </div>
+
+<section id="monster-tint-panel" class="panel" aria-labelledby="monster-tint-title">
+  <div class="mtp-heading"><div><span class="eyebrow">monster appearance · shared Studio registry</span><h3 id="monster-tint-title">Monster Tint Lab</h3><p>Origin is the normal monster's color recipe. Rarities are independent; OFF retains the saved recipe. Edit and compare actual atlas pixels in Studio → Tint Lab, then Save profile. Refresh here after saving. Runtime recipe: Rojo Sync, restart Play. Choose a saved rarity in Database → Spawn Zones.</p></div><strong id="monster-tint-count">—</strong></div>
+  <div class="mtp-controls"><label>Monster model<select id="monster-tint-target" aria-label="Tint Lab monster model"></select></label><button id="monster-tint-refresh" type="button">Refresh profiles</button></div>
+  <div id="monster-tint-status" role="status" aria-live="polite"></div>
+  <div id="monster-tint-sources"></div>
+  <div id="monster-tint-profiles"></div>
+  <small class="hint">Saved before/after thumbnails are actual samples from Studio preview (up to 4 distinct source atlases, max 96 px). They are not new Roblox Image IDs. These are authoring drafts: no runtime application or automatic spawn until native acceptance.</small>
+</section>
 
 <div class="panel hero monster-animation-hero">
 <div><span class="eyebrow">monster animation library</span><h2>monster animations</h2><p>same registration and publication flow as character animations, but without weapon classes. choose the target monster here; every scan, assignment and publication below applies only to that monster.</p></div>
@@ -1421,7 +1432,7 @@
 <script src="database-table.js?v=733"></script>
 <script src="character-startup.js?v=724"></script>
 <script src="monster-model-editor.js?v=777"></script>
-<script src="game-balance.js?v=733"></script>
+<script src="game-balance.js?v=791"></script>
 <script src="skill-editor.js?v=733"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=435"></script>
@@ -1435,7 +1446,8 @@
 <script src="arrow-assets.js?v=437"></script>
 <script src="monster-registry-view.js?v=777"></script>
 <script src="monster-mesh-appearance.js?v=775"></script>
-<script src="monster-assets.js?v=777"></script>
+<script src="monster-tint-profiles.js?v=791"></script>
+<script src="monster-assets.js?v=790"></script>
 <script src="npc-assets.js?v=777"></script>
 <script src="npc-spawns.js?v=777"></script>
 <script src="real-estate.js?v=435&visual=400&runtime=387&rig=186&atlas=202&physics=232&reuse=411"></script>

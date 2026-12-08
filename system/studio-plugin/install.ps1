@@ -92,7 +92,7 @@ foreach($Marker in @(
     'StudioMonsterTintLab',
     'StudioTintAtlasProcessor',
     'StudioMonsterEvolutionRegistration',
-    'Register / Save draft',
+    'Save profile',
     'Game1CharacterStand',
     'StudioCharacterTestStand',
     'StudioCharacterStandBuilder',

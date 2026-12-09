@@ -8,6 +8,7 @@ local Index=require(script.Parent.Parent.actor:WaitForChild("MnpcClientSpatialIn
 local Visibility=require(script.Parent.Parent.actor:WaitForChild("ActorLocalVisibility"))
 local Composition=require(script.Parent.Parent.monster:WaitForChild("MonsterAttackLocomotionController"))
 local Engine=require(script.Parent:WaitForChild("SoundEngine"))
+local RunSurface=require(script.Parent:WaitForChild("RunSurfaceSound"))
 local Controller={}
 local records={}
 local started=false
@@ -48,7 +49,8 @@ local function refresh(position)
             local animator=rig and rig:FindFirstChildWhichIsA("Animator",true)
             if root and animator then
                 local distance=(root.Position-position).Magnitude
-                if distance<=actor.clipRadius then candidates[#candidates+1]={model=model,actor=actor,root=root,rig=rig,animator=animator,distance=distance} end
+                local audibleRadius=RunSurface.Radius(actor)
+                if distance<=audibleRadius then candidates[#candidates+1]={model=model,actor=actor,root=root,rig=rig,animator=animator,distance=distance,radius=audibleRadius} end
             end
         end
     end
@@ -78,20 +80,26 @@ local function matches(slot,state,life)
     if state=="run" or state=="walk" then return slot=="run" or slot=="walk" end
     return state=="attack" and slot=="attack"
 end
-local function playMarker(record,marker,position)
+local function playMarker(record,marker,position,gain)
     local combat=marker.event=="attack"
     Engine.PlaySpatial(record.root,marker,combat and "Combat" or "Characters",
-        combat and Engine.Priority.Combat or Engine.Priority.Character,position)
+        combat and Engine.Priority.Combat or Engine.Priority.Character,position,gain)
 end
 local function sample(record, channel, track, row, dt, position, mode, terminal)
+    local selectCue
     Sampler.Step(channel,track,row,dt,mode,record.fresh,record.starts[track]==true,function(marker)
-        playMarker(record,marker,position)
+        local gain
+        if marker.event=="step" then
+            if selectCue==nil then selectCue=RunSurface.ForSample(record.model,row) or false end
+            if selectCue then marker,gain=selectCue(marker) end
+        end
+        playMarker(record,marker,position,gain)
     end,nil,terminal)
 end
 local function stepRecord(record,dt,position)
     local model=record.model
     if not model.Parent or fullRig(model)~=record.rig or not record.animator:IsDescendantOf(record.rig) or not record.root.Parent
-        or (record.root.Position-position).Magnitude>record.actor.clipRadius then remove(model);return end
+        or (record.root.Position-position).Magnitude>record.radius then remove(model);return end
     local life=model:GetAttribute("LifeState")
     local state=model:GetAttribute("MonsterAnimationState")
     local lower,lowerId
@@ -113,7 +121,7 @@ function Controller.Start()
     started=true
     for _, actor in pairs(Data) do
         if not actor.subjectType then
-            if next(actor.clips) then hasClips=true;radius=math.max(radius,actor.clipRadius) end
+            if next(actor.clips) then hasClips=true;radius=math.max(radius,RunSurface.Radius(actor)) end
             hasEvents=hasEvents or next(actor.events)~=nil
         end
     end

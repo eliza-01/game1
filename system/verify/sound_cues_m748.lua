@@ -50,6 +50,7 @@ local replicated={WaitForChild=function(_,k)if k=='Game1Shared'then return share
 task={spawn=function(fn)fn()end};typeof=function(v)return v==model and 'Instance' or type(v)end
 game={GetService=function(_,k)return ({Workspace=workspace,RunService={Heartbeat=heartbeat},ReplicatedStorage=replicated})[k]end}
 require=function(name)return assert(modules[name],name)end
+modules.RunSurfaceSound={ForSample=function()return nil end,Radius=function(actor)return actor.clipRadius end}
 modules.TrackCueSampler=dofile('src/client/audio/TrackCueSampler.luau')
 local controller=dofile('src/client/audio/MonsterSoundController.luau');controller.Start()
 local function step(dt)heartbeat:Fire(dt or .04)end

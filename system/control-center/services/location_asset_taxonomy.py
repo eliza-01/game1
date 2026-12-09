@@ -31,6 +31,7 @@ MATERIALS = (
     ('soil', 'Soil', 'Ground', 'earth'),
     ('sand', 'Sand', 'Sand', 'earth'),
     ('ice', 'Ice', 'Ice', 'ice'),
+    ('snow', 'Snow', 'Snow', 'snow'),
 )
 MATERIAL_BY_ID = {key: dict(id=key, label=label, robloxMaterial=roblox, soundFamily=sound)
                   for key, label, roblox, sound in MATERIALS}

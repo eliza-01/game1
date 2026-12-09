@@ -7,7 +7,7 @@ local nativeRequire=require
 local modules={}
 local function node(t) t=t or {}; function t:WaitForChild(k) return assert(self[k],k) end; return t end
 local shared=node({audio=node({SoundMarkerClock='clock',SoundCueData='data'})})
-local services={ReplicatedStorage=node({Game1Shared=shared})}
+local services={ReplicatedStorage=node({Game1Shared=shared}),RunService={IsStudio=function()return false end},Workspace={}}
 game={GetService=function(_,k)return assert(services[k],k)end}
 require=function(k)return assert(modules[k],tostring(k))end
 modules.clock=dofile('src/shared/audio/SoundMarkerClock.luau')
@@ -55,14 +55,28 @@ local rm,rr=model({AnimationProfileId='human_male',LifeState='Alive'},{rb})
 local nm,nr=model({NpcSlug='guard_01',Game1NpcRuntime=true,Game1MnpcRigReady=true,LifeState='Alive'},{na,nl})
 local player={Character=lm};local other={Character=rm};services.Players={LocalPlayer=player,GetPlayers=function()return{player,other}end}
 modules.data={character__human_male={subjectType='characters',clipRadius=100,clips={['300']=walk,['301']=attack}},npc__guard_01={subjectType='npcs',clipRadius=100,clips={['300']=walk,['301']=attack}}}
-local cb;local voices={};modules.engine={Priority={Combat=3,Character=2},Subscribe=function(fn)cb=fn end,PlaySpatial=function(root,marker,channel)voices[#voices+1]={root,marker.event,channel}end}
+local slow,frame;local function cb(dt,p)slow(dt,p);frame(dt,p)end;local voices={};local warmCount=0;modules.engine={Priority={Combat=3,Character=2,OwnStep=4},WarmSteps=function(cues)warmCount=warmCount+1;eq(#cues,2)end,Subscribe=function(fn,fast)if fast then frame=fn else slow=fn end end,PlaySpatial=function(root,marker,channel,priority,position,gain,immediate)voices[#voices+1]={root,marker.event,channel,marker.group,gain,immediate,priority}end}
 modules.localowner={GetSoundTracks=function()return lb,la,'attack',1 end};modules.remote={GetSoundTracks=function()return ra,rb,true,2 end};modules.lod={Visible=function()return true end};modules.visibility={Full=function()return true end};modules.index={Query=function()return{[nm]=true}end};modules.npc={GetSoundLowerTrack=function()return nl,'300',nl end}
 local client=node({character=node({animation=node({CharacterAnimationController='localowner',RemotePlayerAttackController='remote'}),RemoteCharacterLod='lod'}),actor=node({MnpcClientSpatialIndex='index',ActorLocalVisibility='visibility',NpcAttackLocomotionController='npc'})})
-script={Parent=node({Parent=client,SoundEngine='engine',TrackCueSampler='sampler'})}
+modules.runSurface={ForSample=function(model,row)
+    if model==lm and row==walk then return function(marker)
+        if marker.event=='step' then return {event='step',group=':wood:step'},.4 end
+        return marker
+    end end
+end,AppendWarmCues=function()end,Radius=function(actor)return actor.clipRadius end}
+script={Parent=node({Parent=client,RunSurfaceSound='runSurface',SoundEngine='engine',TrackCueSampler='sampler'})}
 local C=dofile('src/client/audio/ActorSoundController.luau');C.Start();assert(cb);cb(.03,pos);eq(#voices,0)
 lb.TimePosition=.21;rb.TimePosition=.21;nl.TimePosition=.21;la.TimePosition=.26;ra.TimePosition=.26;na.TimePosition=.26
 cb(.16,pos);eq(#voices,6)
 local counts={};for _,v in ipairs(voices)do counts[v[1]]=(counts[v[1]]or 0)+1;eq(v[3],v[2]=='step' and 'Characters' or 'Combat')end
 eq(counts[lr],2);eq(counts[rr],2);eq(counts[nr],2)
+for _,v in ipairs(voices)do
+    if v[1]==lr and v[2]=='step' then eq(v[4],':wood:step');eq(v[5],.4);eq(v[6],true);eq(v[7],4)
+    else eq(v[5],nil) end
+end
 cb(.03,pos);eq(#voices,6) -- no duplicate phase
+-- On the frame-only callback, only the local phase advances. No new scan.
+lb.TimePosition=.69;frame(.48,pos);eq(#voices,6)
+lb.TimePosition=.71;rb.TimePosition=.71;nl.TimePosition=.71;frame(.02,pos);eq(#voices,7);eq(voices[7][1],lr);eq(warmCount,1)
+slow(.50,pos);eq(#voices,9)
 print('M798 sampler, native handoff, reverse locomotion, bounce, terminal, three actor paths OK')

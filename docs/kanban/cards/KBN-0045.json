@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "62e927fc08408b8ae6ae5130f2069ac606afbc4389811b4462187f18f01481b7",
+  "specSha256": "e26bc9ec57e0e30b7b7e07393c38fec8394c5b1eb384b581daeaccda4a7d018c",
   "dependsOn": [],
-  "revision": 8,
-  "updatedAt": "2026-12-09T17:28:00+00:00",
+  "revision": 10,
+  "updatedAt": "2026-12-09T18:20:48.679157+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -30,7 +30,7 @@
     },
     {
       "id": "KBN-0045-T04",
-      "title": "M799: Environment Assets / Materials",
+      "title": "M799a: Environment Assets · spatial loops / events",
       "done": false
     },
     {
@@ -71,6 +71,16 @@
     {
       "id": "KBN-0045-T12",
       "title": "M798b: уменьшение пропусков шагов, сохранение слоёв и вариантов",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T13",
+      "title": "M799: Environment Materials · Terrain / Assets run steps",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T14",
+      "title": "M799b: локальные шаги в фазе, warm pool, диагностика",
       "done": true
     }
   ],
@@ -156,6 +166,30 @@
     {
       "id": "KBN-0045-A14",
       "title": "M798b: native footstep continuity, slow/normal walk/run and variants",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A15",
+      "title": "M799: material binding, collider classification and run-phase regression",
+      "status": "PASS",
+      "evidence": "76/76 including real SQLite/API, Chromium, actual Lua modules with Roblox doubles, Location material and sound regressions; native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A16",
+      "title": "M799: native Terrain / Location collider / LOD run surface transitions",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A17",
+      "title": "M799b: frame cadence, warm pool and strict local contact regression",
+      "status": "PASS",
+      "evidence": "35/35 automated (real Lua modules / Roblox doubles, Chromium/API); verify.py PASS. Native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A18",
+      "title": "M799b: native foot contact phase and audible sync at slow/normal run",
       "status": "NOT_RUN",
       "evidence": ""
     }

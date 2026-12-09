@@ -7,6 +7,11 @@ local LOAD_TIMEOUT = 2
 local STEP_LOAD_WINDOW = .25
 local STEP_LAYER_WINDOW = 1/30
 local CAPS = {oneShot=24, loop=6, music=2}
+local STEP_WARM_CAP = 16
+local function ensureSound(voice)
+    if not voice.sound then voice.sound=Instance.new("Sound");voice.sound.Name="Game1AudioVoice" end
+    return voice.sound
+end
 local function positionOf(source)
     if source:IsA("Attachment") then return source.WorldPosition end
     if source:IsA("BasePart") then return source.Position end
@@ -14,7 +19,7 @@ local function positionOf(source)
 end
 local function release(voice)
     local sound=voice.sound
-    if sound and sound.Parent then sound:Stop(); sound.Parent=nil
+    if sound and sound.Parent then sound:Stop(); sound.Parent=voice.warmParent
     elseif voice.busy then voice.sound=nil end -- destroyed with source
     voice.busy=false;voice.key=nil;voice.source=nil;voice.baseVolume=nil;voice.pendingStep=nil
 end
@@ -73,7 +78,48 @@ function Pool:SetLoopGain(key,gain)
     voice.sound.Volume=voice.baseVolume*math.clamp(gain,0,1)
     return true
 end
-function Pool:Play(source, cue, listener, channel, priority, key, initialGain)
+-- Warm actual reusable Sound objects, not a second pool. Keep one variant
+-- per distinct group first, then additional variants. No playback or timer.
+function Pool:WarmSteps(cues)
+    local bank=self.banks.oneShot
+    local ids,seen={},{}
+    local depth=1
+    while #ids<STEP_WARM_CAP do
+        local more=false
+        for _,cue in ipairs(cues) do
+            local v=cue.variants[depth]
+            if v then
+                more=true
+                local id="rbxassetid://"..v.assetId
+                if v.volume>0 and not seen[id] then
+                    seen[id]=true;ids[#ids+1]=id
+                    if #ids>=STEP_WARM_CAP then break end
+                end
+            end
+        end
+        if not more then break end
+        depth=depth+1
+    end
+    for _,id in ipairs(ids) do
+        local found,free
+        for _,voice in ipairs(bank) do
+            if voice.sound and voice.sound.SoundId==id then
+                found=voice;break
+            elseif not voice.busy and not free and (not voice.sound or not seen[voice.sound.SoundId]) then free=voice end
+        end
+        if not found then
+            if #bank<CAPS.oneShot then free={};bank[#bank+1]=free end
+            if free then
+                local sound=ensureSound(free)
+                sound.SoundId=id;sound.Parent=self.localParent
+                free.warm=true;free.warmParent=self.localParent
+            end
+        elseif not found.busy then
+            found.sound.Parent=self.localParent;found.warm=true;found.warmParent=self.localParent
+        end
+    end
+end
+function Pool:Play(source, cue, listener, channel, priority, key, initialGain, immediateStep)
     local position=source and source.Parent and positionOf(source)
     if source and (not position or not listener) then return false end
     if key~=nil and self:LoopVoice(key) then return true end
@@ -95,6 +141,19 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain)
     local bank=self.banks[bankName]
     local footstep=bankName=="oneShot" and cue.event=="step" and source~=nil
     local now=os.clock()
+    -- Local contacts prefer a ready variant of the SAME group; never queue
+    -- a late substitute. Normal variation still applies when both are ready.
+    if footstep and immediateStep then
+        local ready={}
+        for _,v in ipairs(bank) do
+            if not v.busy and v.sound and v.sound.IsLoaded then ready[v.sound.SoundId]=true end
+        end
+        if not ready["rbxassetid://"..variant.assetId] then
+            for _,candidate in ipairs(candidates) do
+                if ready["rbxassetid://"..candidate.assetId] then variant=candidate;break end
+            end
+        end
+    end
     if footstep then
         for _, v in ipairs(bank) do
             -- Preserve layers emitted together, but a later contact
@@ -103,11 +162,14 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain)
         end
     end
     local soundId="rbxassetid://"..variant.assetId
-    local voice,weakest,matching,empty
+    local voice,weakest,matching,empty,warmIdle
     for _, v in ipairs(bank) do
         if not v.busy then
             voice=voice or v
-            if not footstep then voice=v;break end
+            if not footstep then
+                if not v.warm then voice=v;break end
+                warmIdle=warmIdle or v;voice=nil
+            end
             -- Retain the selected variant in the pool, even while cold.
             -- Prefer a ready exact match; never overwrite another cached
             -- footstep variant if the bounded bank still has room.
@@ -118,6 +180,7 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain)
             end
         elseif not weakest or v.priority<weakest.priority or (v.priority==weakest.priority and v.started<weakest.started) then weakest=v end
     end
+    if not footstep and not voice and #bank>=CAPS[bankName] then voice=warmIdle end
     if footstep then
         if matching or empty then voice=matching or empty
         elseif #bank<CAPS[bankName] then voice=nil end
@@ -125,10 +188,17 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain)
     if not voice and #bank<CAPS[bankName] then voice={};bank[#bank+1]=voice end
     -- Equal priority preserves the existing sound. Only higher priority steals.
     if not voice and weakest and priority>weakest.priority then voice=weakest;release(voice) end
-    if not voice then return false end
-    if not voice.sound then voice.sound=Instance.new("Sound");voice.sound.Name="Game1AudioVoice" end
-    local sound=voice.sound
-    if sound.SoundId~=soundId then sound.SoundId=soundId end
+    if not voice then return false,"pool",soundId end
+    local sound=ensureSound(voice)
+    if sound.SoundId~=soundId then sound.SoundId=soundId;voice.warm=nil;voice.warmParent=nil end
+    if footstep and immediateStep then
+        sound.Parent=source
+        if not sound.IsLoaded then
+            -- Keep the object warming in SoundService, never a delayed Play.
+            sound.Parent=self.localParent;voice.warm=true;voice.warmParent=self.localParent
+            return false,"cold",soundId
+        end
+    end
     sound.SoundGroup=self.mixer.Group(channel)
     sound.Volume=variant.volume*(initialGain or 1)
     sound.RollOffMode=Enum.RollOffMode.Linear
@@ -142,8 +212,11 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain)
     voice.loadTimeout=bankName=="music" and 15 or bankName=="loop" and 8 or LOAD_TIMEOUT
     voice.deadline=now+voice.loadTimeout+variant.duration/sound.PlaybackSpeed+1
     history[cue.group]=variant.key
-    if footstep and not sound.IsLoaded then voice.pendingStep=now+STEP_LOAD_WINDOW
+    if footstep and not sound.IsLoaded then
+        if immediateStep then release(voice);return false,"cold",soundId end
+        voice.pendingStep=now+STEP_LOAD_WINDOW
+        return true,"pending",soundId
     else sound:Play() end
-    return true
+    return true,"play",soundId
 end
 return table.freeze(Pool)

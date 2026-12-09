@@ -137,3 +137,29 @@ loaded=true
 for i=1,23 do assert(pool:Play(root,step,position,'Characters',2)) end
 assert(not pool:Play(root,step,position,'Characters',2));eq(#pool.banks.oneShot,24);eq(#made,26)
 print('M798b actual clock/sampler/pool: slow 0.1x–2x, phase jitter, first step, layering, hitch, cold load, variant cache and voice cap PASS')
+
+-- M799b: same real pool, exact local contact policy, warm before playback.
+local warmParent={}
+local strict=Pool.new(warmParent,{Group=function()return{}end})
+local cue={event='step',group='local',variants={{key='a',assetId='11',volume=1,pitch=0,distance=80,duration=.3},{key='b',assetId='12',volume=1,pitch=0,distance=80,duration=.3}}}
+loaded=false;strict:WarmSteps({cue,cue});eq(#strict.banks.oneShot,2)
+local sa,sb=strict.banks.oneShot[1].sound,strict.banks.oneShot[2].sound
+assert(sa.Parent==warmParent and sb.Parent==warmParent and sa.plays==0 and sb.plays==0)
+sb.IsLoaded=true
+local ok,why,id=strict:Play(root,cue,position,'Characters',4,nil,nil,true)
+assert(ok and why=='play' and id=='rbxassetid://12' and sb.plays==1)
+sb.IsPlaying=false;strict:Update(now+.04,position);eq(sb.Parent,warmParent)
+-- Both cold: there is no deferred Play, even if they later finish loading.
+sa.IsLoaded=false;sb.IsLoaded=false
+ok,why=strict:Play(root,cue,position,'Characters',4,nil,nil,true)
+assert(not ok and why=='cold')
+sa.IsLoaded=true;sb.IsLoaded=true;strict:Update(now+.2,position)
+eq(sa.plays,0);eq(sb.plays,1)
+ok,why=strict:Play(root,cue,position,'Characters',4,nil,nil,true)
+assert(ok and why=='play' and sa.plays==1)
+-- Warm budget is bounded; duplicate IDs do not consume additional voices.
+local many={};for i=1,40 do many[i]={variants={{assetId=tostring(100+i),volume=1}}} end
+local bounded=Pool.new(warmParent,{Group=function()return{}end})
+bounded:WarmSteps(many);eq(#bounded.banks.oneShot,16)
+bounded:WarmSteps(many);eq(#bounded.banks.oneShot,16)
+print('M799b warm variants, immediate local play, no queued late local step, 16-ID warm budget PASS')

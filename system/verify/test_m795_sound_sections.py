@@ -27,7 +27,7 @@ class SoundSectionContract(unittest.TestCase):
         self.assertIn("locations:'Zones'", (STATIC/'character-assets.js').read_text(encoding='utf8'))
         self.assertIn("'/api/locations/register'", (STATIC/'locations.js').read_text(encoding='utf8'))
         for name in ('sounds.js', 'sound-timelines.js', 'sounds.css', 'locations.js'):
-            self.assertIn(name+'?v='+('798' if name in ('sounds.js','sound-timelines.js') else '797'), html)
+            self.assertIn(name+'?v='+({'sounds.js':'799','sound-timelines.js':'798','sounds.css':'799','locations.js':'797'}[name]), html)
 
 
 @unittest.skipUnless(sync_playwright and shutil.which('chromium'), 'Optional browser regression requires Playwright and Chromium')
@@ -114,8 +114,8 @@ class SoundSectionsBrowser(unittest.TestCase):
         self.assertEqual(self.f.timeline.snapshot()['events']['guardian_01']['hit']['group'],':heavy:hit')
         self.assertEqual(p.locator('#sounds-binding-owner').input_value(),'guardian_01')
         self.assertEqual(p.locator('#sound-timeline-clip').input_value(),self.f.key)
-        for label in ('Assets','Materials'):
-            self.assertTrue(p.locator('.sound-nav').get_by_role('button',name=label,exact=True).is_disabled())
+        self.assertTrue(p.locator('.sound-nav').get_by_role('button',name='Assets',exact=True).is_disabled())
+        self.assertTrue(p.locator('.sound-nav').get_by_role('button',name='Materials',exact=True).is_enabled())
     def test_owner_switch_guard_and_reassign_identity(self):
         p=self.page; self.go('animations')
         p.locator('#sound-timeline-add').wait_for()

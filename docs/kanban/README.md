@@ -1,5 +1,9 @@
 # Eyesland Development Kanban — порядок работы
 
+**M799b · Local Step Sync (KBN-0045; native NOT_RUN).** Приоритет — собственный шаг в такт анимации: тот же Heartbeat, локальный owner каждый кадр, remote/zone/pool прежние частоты. Предварительная загрузка до 16 уникальных step Audio IDs (Timeline и Materials) в прежнем one-shot pool; готовый вариант той же группы, без pending Play для локального шага; OwnStep priority. `[STEP_SYNC]` — Studio-only opt-in по Workspace.Game1SoundStepTrace. Native timing acceptance обязательна, не менять метки вслепую. См. `docs/workflows/M799B_LOCAL_STEP_SYNC_RU.md`.
+
+**M799 · Run Surface Audio (KBN-0045; native NOT_RUN).** Sounds → Environment → Materials: независимые Terrain/Assets, 7 групп, Common run markers выбирают звук по физической опоре (colliders + authored Location surface, без изменения фазы). Существующий resolver и registry, approved group refs/CAS/export, gain/radius, fallback Timeline; Unique/walk/hits неизменны. Нет новых voices/remotes/scheduler; raycast только на step. Snow добавлен в Location material picker. M799a — spatial Assets, M800 confirmed hits. См. `docs/workflows/M799_SURFACE_SOUND_RU.md`.
+
 **M798b · Footstep continuity (KBN-0045; native NOT_RUN).** Уменьшены пропуски шагов после M798a: допуск continuous walk/run 120 ms (до 10% фазы), свежесть 200 ms, обычные слои не подавляются; только hitch >120 ms оставляет последний свежий контакт. Cold load 250 ms, новый контакт отменяет старый pending, одновременные слои сохраняются; кэш вариантов в пределах прежних 24 one-shot voices. Реальная фаза, late LOD и reverse attack guards сохранены. См. `docs/workflows/M798_ACTOR_SOUND_RU.md`.
 
 

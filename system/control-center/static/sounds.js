@@ -117,23 +117,26 @@
     const gains=Object.fromEntries(Array.from(el('mixer-channels').querySelectorAll('[data-channel]'),n=>[n.dataset.channel,Number(n.value)/100]));
     mix=await api('/mixer',{gains,revision:mix.revision});showMixer();mixStatus('Saved · next Play / Runtime build','success');
   },mixStatus);};
-  let env=null,envZone='',envDrafts=new Map(),eventDrafts={};
+  let env=null,envZone='',envDrafts=new Map(),eventDrafts={},materialDrafts={};
   const envStatus=(message,kind='')=>{el('environment-status').textContent=message;el('environment-status').dataset.kind=kind;};
   const defaults={priority:0,fade:2,volume:1,intervalMin:15,intervalMax:45,music:'',day:'',night:'',random:''};
   const slotTypes={music:'music',day:'ambient',night:'ambient',random:'ambient'};
   const slotLabels={music:'Music · loop',day:'Ambient day · loop',night:'Ambient night · loop',random:'Random ambience · local one-shot'};
   const eventLabels={wind:'Wind · landscape gust',dawn:'Dawn · 06:00',nightfall:'Nightfall · 18:00'};
-  const groupSelect=(key,label,event,value)=>{
+  const groupSelect=(key,label,event,value,empty='None')=>{
     const groups=env.groups.filter(g=>g.events.includes(event));
     const options=groups.map(g=>`<option value="${escape(g.id)}" ${g.id===value?'selected':''}>${escape(g.label)} · ${g.approvedByEvent[event]||0} approved</option>`).join('');
     const missing=value&&!groups.some(g=>g.id===value)?`<option value="${escape(value)}" selected>Unavailable · ${escape(value)}</option>`:'';
-    return `<label class="sound-field">${escape(label)}<select data-env-field="${escape(key)}"><option value="">None</option>${options}${missing}</select></label>`;
+    return `<label class="sound-field">${escape(label)}<select data-env-field="${escape(key)}"><option value="">${escape(empty)}</option>${options}${missing}</select></label>`;
   };
+  const materialSources=['terrain','assets'];
+  const materialValue=(source,family)=>materialDrafts[`${source}:${family}`]??env.materials?.[source]?.[family]??'';
+  const dirtyEnvironment=()=>envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length;
   const zoneDraft=()=>envDrafts.get(envZone)||{...defaults,...env?.zones[envZone]};
   function showEnvironment(){
     if(!env)return;
-    const zones=page==='environment-zones';
-    el('environment-heading').textContent=zones?'Zone audio':'Environment events';
+    const zones=page==='environment-zones',materials=page==='environment-materials';
+    el('environment-heading').textContent=zones?'Zone audio':materials?'Run · surface contact':'Environment events';
     el('environment-zone-row').hidden=!zones;
     el('environment-clear').hidden=!zones;
     el('environment-save').disabled=true;el('environment-clear').disabled=true;
@@ -149,6 +152,10 @@
         [['priority','Overlap priority',-100,100,1],['fade','Fade · seconds',0,10,.1],['volume','Profile volume',0,1,.05],['intervalMin','Random interval min · seconds',3,600,1],['intervalMax','Random interval max · seconds',3,600,1]].map(([k,label,min,max,step])=>`<label class="sound-field">${label}<input required type="number" data-env-field="${k}" value="${escape(draft[k])}" min="${min}" max="${max}" step="${step}"></label>`).join('');
       el('environment-save').disabled=!current.ready;
       el('environment-clear').disabled=!env.zones[envZone];
+    }else if(materials){
+      el('environment-fields').innerHTML='<p class="sound-hint sound-wide">Common run-step groups · existing Timeline markers own timing. Blank = keep the Timeline sound.</p>'+
+        materialSources.map(source=>`<div class="sound-material-bank"><b>${source==='terrain'?'Terrain · Roblox':'Assets · surface material'}</b>${env.materialFamilies.map(family=>groupSelect(`${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'step',materialValue(source,family),'Timeline fallback')).join('')}</div>`).join('');
+      el('environment-save').disabled=false;
     }else{
       el('environment-fields').innerHTML=Object.entries(eventLabels).map(([k,label])=>groupSelect(k,label,k,eventDrafts[k]??env.events[k]??'')).join('')+'<p class="sound-hint sound-wide">Rain / thunder / storm: no authoritative game event yet.</p>';
       el('environment-save').disabled=false;
@@ -159,17 +166,20 @@
   async function refreshEnvironment(){
     const latest=await api('/environment');
     // Refresh metadata after returning from Library/Zones without overwriting dirty drafts or their revision.
-    if(env&&(envDrafts.size||Object.keys(eventDrafts).length))env={...env,locations:latest.locations,groups:latest.groups,warnings:latest.warnings};
+    if(env&&dirtyEnvironment())env={...env,locations:latest.locations,groups:latest.groups,warnings:latest.warnings};
     else env=latest;
     showEnvironment();
   }
-  async function loadEnvironment(){env=await api('/environment');envDrafts.clear();eventDrafts={};showEnvironment();}
+  async function loadEnvironment(){env=await api('/environment');envDrafts.clear();eventDrafts={};materialDrafts={};showEnvironment();}
   el('environment-zone').onchange=e=>{envZone=e.target.value;showEnvironment();};
-  el('environment-fields').oninput=e=>{const key=e.target.dataset.envField;if(!key)return;if(page==='environment-zones'){const draft=zoneDraft();draft[key]=e.target.type==='number'?e.target.valueAsNumber:e.target.value;envDrafts.set(envZone,draft);}else eventDrafts[key]=e.target.value;};
-  el('environment-refresh').onclick=()=>run(async()=>{if((envDrafts.size||Object.keys(eventDrafts).length)&&!confirm('Discard unsaved environment edits?'))return;await loadEnvironment();},envStatus);
+  el('environment-fields').oninput=e=>{const key=e.target.dataset.envField;if(!key)return;if(page==='environment-zones'){const draft=zoneDraft();draft[key]=e.target.type==='number'?e.target.valueAsNumber:e.target.value;envDrafts.set(envZone,draft);}else if(page==='environment-materials')materialDrafts[key]=e.target.value;else eventDrafts[key]=e.target.value;};
+  el('environment-refresh').onclick=()=>run(async()=>{if(dirtyEnvironment()&&!confirm('Discard unsaved environment edits?'))return;await loadEnvironment();},envStatus);
   async function saveEnvironment(clear=false){
     if(page==='environment-zones'){
       env=await api('/environment',{mode:'zone',id:envZone,profile:clear?null:zoneDraft(),revision:env.revision});envDrafts.delete(envZone);
+    }else if(page==='environment-materials'){
+      const profile=Object.fromEntries(materialSources.map(source=>[source,Object.fromEntries(env.materialFamilies.map(family=>[family,materialValue(source,family)]))]));
+      env=await api('/environment',{mode:'materials',profile,revision:env.revision});materialDrafts={};
     }else{
       const profile=Object.fromEntries(Object.keys(eventLabels).map(k=>[k,eventDrafts[k]??env.events[k]??'']));
       env=await api('/environment',{mode:'events',profile,revision:env.revision});eventDrafts={};

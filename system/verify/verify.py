@@ -55,6 +55,7 @@ finally:
 sys.path.insert(0, str(ROOT / 'system/control-center'))
 try:
     from services.sound_environment import SoundEnvironment, source_digest, RUNTIME as ENV_RUNTIME, SLOTS
+    from services import sound_materials
     import re, json
     env=SoundEnvironment(ROOT, None, None)
     authored, zones=env.load(),env.zones()
@@ -67,6 +68,13 @@ try:
         for profile in authored['zones'].values(): env.normalize_zone(profile)
         cues=compiled_env['cues']
         references=[p[slot] for p in compiled_env['zones'].values() for slot in SLOTS if slot in p]+list(compiled_env['events'].values())
+        contact=compiled_env.get('materials',{})
+        authored_contact=sound_materials.normalize(authored.get('materials',{}))
+        for source, rows in sound_materials.normalize(contact).items():
+            for family, ref in rows.items():
+                references.append(ref)
+                if ref != 'step|' + authored_contact.get(source,{}).get(family,'') or cues.get(ref,{}).get('event') != 'step':
+                    err('SoundEnvironmentData invalid contact cue')
         if set(references)!=set(cues): err('SoundEnvironmentData cue references mismatch')
         if not set(compiled_env['zones']).issubset(zones): err('SoundEnvironmentData contains unknown zone')
         if runtime!=env.compiled(compiled_env): err('SoundEnvironmentData invalid generated format')

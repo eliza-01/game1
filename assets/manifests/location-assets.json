@@ -294,6 +294,12 @@
         "label": "Ice",
         "robloxMaterial": "Ice",
         "soundFamily": "ice"
+      },
+      {
+        "id": "snow",
+        "label": "Snow",
+        "robloxMaterial": "Snow",
+        "soundFamily": "snow"
       }
     ],
     "visualMaterials": [

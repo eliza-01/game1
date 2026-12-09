@@ -1,5 +1,11 @@
 {
   "events": {},
+  "materials": {
+    "terrain": {
+      "grass": ":boots_grass:step",
+      "stone": ":boots_stone:step"
+    }
+  },
   "schemaVersion": 1,
   "zones": {}
 }

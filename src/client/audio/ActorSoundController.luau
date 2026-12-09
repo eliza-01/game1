@@ -14,11 +14,16 @@ local Visibility = require(Actor:WaitForChild("ActorLocalVisibility"))
 local NpcLower = require(Actor:WaitForChild("NpcAttackLocomotionController"))
 local Engine = require(script.Parent:WaitForChild("SoundEngine"))
 local Sampler = require(script.Parent:WaitForChild("TrackCueSampler"))
+local RunSurface = require(script.Parent:WaitForChild("RunSurfaceSound"))
 local Controller = {}
 local records = {}
 local started = false
 local MAX_ACTORS = 32
 local radius = 0
+local localRecord, warmedActor, warmedModel
+local traceService = game:GetService("RunService")
+local traceWorkspace = game:GetService("Workspace")
+local studio = traceService:IsStudio()
 local hasPlayers, hasNpcs = false, false
 local function rootOf(model)
     local root = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("RootCollider")
@@ -40,6 +45,7 @@ local function remove(model)
     local r = records[model]
     if not r then return end
     if r.played then r.played:Disconnect() end
+    if localRecord==r then localRecord=nil end
     records[model] = nil
 end
 local function refresh(position)
@@ -52,11 +58,12 @@ local function refresh(position)
         if not root or not rig then return end
         local distance = (root.Position - position).Magnitude
         local own = player == Players.LocalPlayer
-        if distance > actor.clipRadius then return end
+        local audibleRadius=RunSurface.Radius(actor)
+        if distance > audibleRadius then return end
         local animator = rig:FindFirstChildWhichIsA("Animator", true)
         if not animator then return end
         candidates[#candidates+1] = {model=model, player=player, actor=actor, root=root, rig=rig,
-            animator=animator, distance=own and -1 or distance}
+            animator=animator, radius=audibleRadius, distance=own and -1 or distance}
     end
     if hasPlayers then for _, player in ipairs(Players:GetPlayers()) do add(player.Character, player) end end
     if hasNpcs then for model in pairs(Index.Query(position, radius)) do add(model, nil) end end
@@ -74,6 +81,21 @@ local function refresh(position)
                 r.starts[track] = true
             end)
             records[c.model] = r
+            if c.player==Players.LocalPlayer then
+                localRecord=r
+                if warmedActor~=r.actor or warmedModel~=r.model then
+                    warmedActor,warmedModel=r.actor,r.model
+                    local cues,keys={},{}
+                    for asset,row in pairs(r.actor.clips) do if row.slot=="run" or row.slot=="walk" then keys[#keys+1]=asset end end
+                    table.sort(keys)
+                    for _,asset in ipairs(keys) do
+                        for _,marker in ipairs(r.actor.clips[asset].markers) do
+                            if marker.event=="step" then cues[#cues+1]=marker end
+                        end
+                    end
+                    if #cues>0 then RunSurface.AppendWarmCues(r.actor,cues);Engine.WarmSteps(cues) end
+                end
+            end
         end
         if r.player ~= Players.LocalPlayer then
             for _, track in ipairs(r.animator:GetPlayingAnimationTracks()) do r.tracks[track] = true end
@@ -96,15 +118,28 @@ local function bestTrack(r, excluded, baseOnly)
 end
 local function sample(r, state, track, asset, dt, position, mode, playKey)
     local row = r.actor.clips[asset or Sampler.Asset(track)]
+    local selectCue
     Sampler.Step(state, track, row, dt, mode, r.fresh, r.starts[track] == true, function(marker)
+        local gain
+        local authoredTime=marker.time
+        if marker.event=="step" then
+            if selectCue==nil then selectCue=RunSurface.ForSample(r.model,row) or false end
+            if selectCue then marker,gain=selectCue(marker) end
+        end
         local combat = marker.event == "attack" or marker.event == "release"
-        Engine.PlaySpatial(r.root, marker, combat and "Combat" or "Characters",
-            combat and Engine.Priority.Combat or Engine.Priority.Character, position)
+        local ownStep=r.player==Players.LocalPlayer and marker.event=="step"
+        local played,reason,id=Engine.PlaySpatial(r.root, marker, combat and "Combat" or "Characters",
+            ownStep and Engine.Priority.OwnStep or combat and Engine.Priority.Combat or Engine.Priority.Character, position,gain,ownStep)
+        if ownStep and studio and traceWorkspace:GetAttribute("Game1SoundStepTrace")==true then
+            print(("[STEP_SYNC] clip=%s marker=%.4f phase=%.4f speed=%.3f len=%.3f group=%s audio=%s result=%s")
+                :format(Sampler.Asset(track),authoredTime or -1,track.TimePosition/track.Length,track.Speed,track.Length,
+                tostring(marker.group),tostring(id),tostring(reason or played)))
+        end
     end, playKey, r.model:GetAttribute("LifeState") == "DeathIdle")
 end
 local function step(r, dt, position)
     if not r.model.Parent or not r.root.Parent or subject(r.model,r.player) ~= r.actor or rigOf(r.model,r.player) ~= r.rig
-        or (r.root.Position-position).Magnitude > r.actor.clipRadius then remove(r.model); return end
+        or (r.root.Position-position).Magnitude > r.radius then remove(r.model); return end
     local main, base, lowerId, composed, playKey
     if r.player == Players.LocalPlayer then
         local slot
@@ -137,7 +172,7 @@ function Controller.Start()
     started=true
     for _, actor in pairs(Data) do
         if actor.subjectType and actor.clipRadius > 0 then
-            radius=math.max(radius,actor.clipRadius)
+            radius=math.max(radius,RunSurface.Radius(actor))
             hasPlayers=hasPlayers or actor.subjectType=="characters"
             hasNpcs=hasNpcs or actor.subjectType=="npcs"
         end
@@ -148,7 +183,12 @@ function Controller.Start()
         if not position then for model in pairs(records) do remove(model) end;untilScan=0;return end
         untilScan=untilScan-dt
         if untilScan<=0 then refresh(position);untilScan=.25 end
-        for _,r in pairs(records) do step(r,dt,position) end
+        for _,r in pairs(records) do if r~=localRecord then step(r,dt,position) end end
     end)
+    if hasPlayers then
+        Engine.Subscribe(function(dt,position)
+            if localRecord and position then step(localRecord,dt,position) end
+        end,true)
+    end
 end
 return table.freeze(Controller)

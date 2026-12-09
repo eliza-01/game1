@@ -76,3 +76,5 @@
 #sounds-view #sounds-environment-zone-row{max-width:480px;margin-bottom:12px}
 #sounds-view #sounds-environment-fields{max-width:760px}
 #sounds-view #sounds-environment-warnings{display:block;margin-top:8px;overflow-wrap:anywhere}
+
+#sounds-view .sound-material-bank{display:grid;gap:8px;align-content:start;min-width:0;padding:10px;border:1px solid var(--border,#36404d);border-radius:8px}

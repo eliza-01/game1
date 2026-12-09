@@ -74,4 +74,12 @@ assert(tick==nil and #warnings==1)
 assert(engine.PlayLocal(cue,'Interface',3));step(2.1);assert(#warnings==1)
 made[1].IsLoaded=true
 assert(engine.PlayLocal(cue,'Interface',3));made[1].IsPlaying=false;step(.04);assert(tick==nil)
+-- Frame cadence is confined to the same single scheduler. No change to slow clients.
+local fastCalls,slowCalls=0,0
+local uf=engine.Subscribe(function(dt)fastCalls=fastCalls+1;assert(dt==.01)end,true)
+local us=engine.Subscribe(function(dt)slowCalls=slowCalls+1;assert(dt>=1/30)end)
+for i=1,3 do step(.01) end
+assert(fastCalls==3 and slowCalls==0)
+step(.01);assert(fastCalls==4 and slowCalls==1)
+uf();us();step(.04);assert(tick==nil)
 print('M796 actual modules: priority, 24+6+2 caps, loop identity, spatial cutoff, native gain, timeout, reuse and idle scheduler PASS')

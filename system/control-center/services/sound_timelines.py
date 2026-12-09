@@ -190,7 +190,12 @@ class SoundTimelines:
             for marker in binding['markers']:
                 variants=resolve_cue(marker,owner,key+' '+marker['id'])
                 if variants:
-                    markers.append(dict(time=marker['normalizedTime'], event=marker['event'], group=marker['group'], variants=variants))
+                    runtime_marker=dict(time=marker['normalizedTime'], event=marker['event'], group=marker['group'], variants=variants)
+                    # Material overrides use another group's base volumes.
+                    # Retain the authored contact gain without applying it twice to fallback variants.
+                    if row['slot']=='run' and marker['event']=='step' and marker['group'].startswith(':') and marker.get('gain',1)!=1:
+                        runtime_marker['surfaceGain']=marker['gain']
+                    markers.append(runtime_marker)
             if not markers: continue
             # A native track has an asset identity, not a binding ID. Reject
             # conflicting timelines for one asset rather than replaying both.

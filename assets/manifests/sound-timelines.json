@@ -73,7 +73,16 @@
       ]
     }
   },
-  "events": {},
+  "events": {
+    "wooden_guardian": {
+      "damage": {
+        "event": "damage",
+        "gain": 1.0,
+        "group": "wooden_guardian::damage",
+        "variant": ""
+      }
+    }
+  },
   "project": "game1",
   "schemaVersion": 1
 }

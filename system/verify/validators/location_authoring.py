@@ -97,6 +97,6 @@ def check_location_authoring(root: Path, report_error: Callable[[str], None], *,
     ]:
         if required not in location_js_text or required not in location_css_text:
             report_error(f"m42 Location UI structure missing {required}")
-    for required in ["Location details", "Studio contour", "draw in Studio", "registry paths"]:
+    for required in ["Zone details", "Studio contour", "draw in Studio", "registry paths"]:
         if required not in location_js_text:
             report_error(f"m42 Location UI copy missing {required}")

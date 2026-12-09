@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "id": "KBN-0045",
+  "title": "World Audio · library, zones and bindings",
+  "domain": "Environment",
+  "status": "IN_PROGRESS",
+  "priority": "P1",
+  "owner": "Owner + Codex",
+  "favorite": false,
+  "specPath": "docs/kanban/specs/KBN-0045.md",
+  "specSha256": "97346705b77ee0d9cddde2a8eb010e447c215f9fea50f36d96df83794d8c81d1",
+  "dependsOn": [],
+  "revision": 1,
+  "updatedAt": "2026-12-09T14:00:00+00:00",
+  "tasks": [
+    {
+      "id": "KBN-0045-T01",
+      "title": "M795: единая Library, раздельные bindings и Zones",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T02",
+      "title": "M796: общий Sound Engine / Mixer",
+      "done": false
+    },
+    {
+      "id": "KBN-0045-T03",
+      "title": "M797: Environment Events / Zones",
+      "done": false
+    },
+    {
+      "id": "KBN-0045-T04",
+      "title": "M798: Environment Assets / Materials",
+      "done": false
+    },
+    {
+      "id": "KBN-0045-T05",
+      "title": "M799: Animations Characters / NPCs",
+      "done": false
+    },
+    {
+      "id": "KBN-0045-T06",
+      "title": "M800: Gameplay / Interface",
+      "done": false
+    },
+    {
+      "id": "KBN-0045-T07",
+      "title": "Native Studio / DEV и мобильная приёмка",
+      "done": false
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "KBN-0045-A01",
+      "title": "M795: Browser and registry regression",
+      "status": "PASS",
+      "evidence": "5/5 M795 (4 Chromium scenarios); M747–M751 26/26; verify.py PASS. Actual stores with transport/Studio doubles; native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A02",
+      "title": "M795: Windows Control Center / Studio existing audio",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A03",
+      "title": "M796–M800: Studio / DEV audio correctness and mobile budgets",
+      "status": "NOT_RUN",
+      "evidence": ""
+    }
+  ]
+}

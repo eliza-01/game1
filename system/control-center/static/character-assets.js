@@ -8,7 +8,7 @@ const FILENAME_GUIDE_OPEN_KEY='game1.animation.filenameRules.open';
 const ANIMATION_FOLDER_KEY='game1.animation.folder';
 const ASSET_MANAGER_VIEW_KEY='game1.assetManager.activeSection';
 const ASSET_MANAGER_VIEWS=new Set(['characters','animations','animation-speed','weapons','monsters','npcs','locations','location-assets','place-registry','lod-manager','database','atlas','real-estate','mechanics','timelines','sockets','options','kanban','test','interface','sounds']);
-const ASSET_MANAGER_TITLES={characters:'Characters',animations:'Animations','animation-speed':'Animation Speed',weapons:'Weapons',monsters:'Monsters',npcs:'NPCs',locations:'Locations','location-assets':'Location Assets','place-registry':'Place Registry','lod-manager':'LOD Manager',database:'Database',atlas:'Atlas','real-estate':'Real Estate',mechanics:'Mechanics',timelines:'Timelines',options:'Options',sockets:'Sockets',kanban:'Kanban',test:'Test',interface:'Interface',sounds:'Sounds'};
+const ASSET_MANAGER_TITLES={characters:'Characters',animations:'Animations','animation-speed':'Animation Speed',weapons:'Weapons',monsters:'Monsters',npcs:'NPCs',locations:'Zones','location-assets':'Location Assets','place-registry':'Place Registry','lod-manager':'LOD Manager',database:'Database',atlas:'Atlas','real-estate':'Real Estate',mechanics:'Mechanics',timelines:'Timelines',options:'Options',sockets:'Sockets',kanban:'Kanban',test:'Test',interface:'Interface',sounds:'Sounds'};
 
 function normalizeAnimationFolderPath(value){
   let path=String(value??'').trim();

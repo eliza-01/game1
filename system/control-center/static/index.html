@@ -28,12 +28,12 @@
 <link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=739">
-<link rel="stylesheet" href="sounds.css?v=750">
+<link rel="stylesheet" href="sounds.css?v=795">
 </head>
 <body>
 <header>
 <div><span class="eyebrow">game1 · control center</span><h1>asset manager</h1></div>
-<div class="header-actions"><span class="pill">characters + animations + weapons + NPCs + monsters + locations + location assets + timelines · m59</span><button id="theme" class="icon" type="button" title="theme">◐</button></div>
+<div class="header-actions"><span class="pill">characters + animations + weapons + NPCs + monsters + zones + location assets + timelines · m59</span><button id="theme" class="icon" type="button" title="theme">◐</button></div>
 </header>
 <main>
 <aside class="panel rail">
@@ -45,7 +45,7 @@
 <button id="nav-weapons" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⚔️</span><span class="asset-section-label"><b>weapons</b><small>models · textures</small></span></button>
 <button id="nav-npcs" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">👥</span><span class="asset-section-label"><b>NPCs</b><small>1hs rigs · animations · spawns</small></span></button>
 <button id="nav-monsters" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">👹</span><span class="asset-section-label"><b>monsters</b><small>rigs · stats · animations</small></span></button>
-<button id="nav-locations" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🗺️</span><span class="asset-section-label"><b>locations</b><small>polygon registry · studio authoring</small></span></button>
+<button id="nav-locations" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🗺️</span><span class="asset-section-label"><b>zones</b><small>polygon registry · studio authoring</small></span></button>
 <button id="nav-location-assets" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🌳</span><span class="asset-section-label"><b>location assets</b><small>flora · structure · prop</small></span></button>
 <button id="nav-place-registry" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">📍</span><span class="asset-section-label"><b>place registry</b><small>location assets · audit · repair · revisions</small></span></button>
 <button id="nav-lod-manager" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🧊</span><span class="asset-section-label"><b>LOD Manager</b><small>scan · snapshots · readiness</small></span></button>
@@ -55,7 +55,7 @@
 <button id="nav-atlas" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🎨</span><span class="asset-section-label"><b>atlas</b><small>variants · consumers · retirement</small></span></button>
 <button id="nav-real-estate" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🏠</span><span class="asset-section-label"><b>real estate</b><small>houses · any mesh rigs · textures</small></span></button>
 <button id="nav-mechanics" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⚙️</span><span class="asset-section-label"><b>mechanics</b><small>tech cards · sockets · scripts</small></span></button>
-<button id="nav-sounds" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">♫</span><span class="asset-section-label"><b>sounds</b><small>common · monsters</small></span></button>
+<button id="nav-sounds" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">♫</span><span class="asset-section-label"><b>sounds</b><small>library · bindings · environment</small></span></button>
 <button id="nav-timelines" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">📈</span><span class="asset-section-label"><b>timelines</b><small>attack animation events</small></span></button>
 <button id="nav-sockets" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🎯</span><span class="asset-section-label"><b>Sockets</b><small>activation · interaction volumes</small></span></button>
 <button id="nav-options" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🎛️</span><span class="asset-section-label"><b>options</b><small>common runtime settings</small></span></button>
@@ -423,11 +423,19 @@
 
 <div id="sounds-view" hidden>
 <section class="panel sound-header"><div class="section-title"><div><span class="eyebrow">audio registry</span><h2>Sounds</h2></div><div class="actions"><span id="sounds-cloud" class="sound-cloud">Checking Open Cloud…</span><button id="sounds-refresh" type="button">Refresh</button></div></div>
-<div class="sound-nav"><div class="actions" aria-label="Sound libraries"><button id="sounds-common" type="button" aria-pressed="true">Common Library</button><button id="sounds-monsters" type="button" aria-pressed="false">Monsters</button></div><div id="sounds-owner-row" hidden><label class="sound-field">Animated monster<select id="sounds-owner"></select></label></div></div>
+<nav class="sound-nav" aria-label="Sound sections">
+<div class="sound-nav-group"><button data-sound-page="library" type="button" aria-pressed="true">Library</button></div>
+<div class="sound-nav-group"><span>Animations</span><button type="button" disabled title="Planned · M799">Characters</button><button type="button" disabled title="Planned · M799">NPCs</button><button data-sound-page="animations" type="button" aria-pressed="false">Monsters</button></div>
+<div class="sound-nav-group"><span>Environment</span><button type="button" disabled title="Planned · M797">Events</button><button type="button" disabled title="Planned · M797">Zones</button><button type="button" disabled title="Planned · M798">Assets</button><button type="button" disabled title="Planned · M798">Materials</button></div>
+<div class="sound-nav-group"><span>Gameplay</span><button data-sound-page="gameplay" type="button" aria-pressed="false">Monsters</button><button type="button" disabled title="Planned · M800">Other events</button></div>
+<div class="sound-nav-group"><button type="button" disabled title="Planned · M800">Interface</button><button type="button" disabled title="Planned · M796">Mixer</button></div>
+</nav><small class="sound-hint">Disabled sections are planned, not active yet.</small>
+<div id="sounds-binding-owner-row" hidden><label class="sound-field">Animated monster<select id="sounds-binding-owner"></select></label></div>
 <div id="sounds-status" class="sound-feedback" role="status" aria-live="polite">Loading catalog…</div></section>
-<div class="sound-workspace">
+<div class="sound-workspace" id="sounds-workspace">
 <section class="panel sound-register-panel"><div class="section-title"><h3>Register sound</h3></div>
 <form id="sounds-register" novalidate>
+<label class="sound-field">Owner<select id="sounds-owner"><option value="">Common · shared</option></select></label>
 <div id="sounds-drop" class="sound-drop"><label for="sounds-file">Choose WAV or drop here</label><input id="sounds-file" type="file" accept=".wav,audio/wav"><small>PCM / float WAV · mono or stereo · 8–48 kHz · max 60 s / 20 MiB<br>Converted to mono PCM 16-bit when needed</small></div>
 <div id="sounds-source" class="sound-source" hidden><b id="sounds-source-name"></b><small id="sounds-source-meta"></small></div>
 <div class="sound-fields"><label class="sound-field sound-wide">Sound name<input id="sounds-name" maxlength="64" placeholder="heavy (optional for Unique)" autocomplete="off"></label>
@@ -440,18 +448,19 @@
 <div id="sounds-register-feedback" class="sound-feedback" role="status" aria-live="polite">Choose a WAV to begin. Registration does not require Open Cloud.</div>
 </form></section>
 <section class="panel sound-library-panel"><div class="section-title"><div><h3>Sound groups</h3><small id="sounds-count" class="sound-hint"></small></div><button id="sounds-publish-pending" type="button">Publish pending</button></div>
-<div class="sound-filters"><label class="sound-field">Search<input id="sounds-search" type="search" placeholder="heavy_fall"></label><label class="sound-field">Event<select id="sounds-filter"></select></label><label class="sound-field">Status<select id="sounds-state-filter"><option value="">All states</option><option value="registered">Registered</option><option value="pending">Pending</option><option value="published">Published</option><option value="failed">Failed</option><option value="uncertain">Uncertain</option></select></label></div>
+<div class="sound-filters"><label class="sound-field">Owner<select id="sounds-library-owner"><option value="all">All owners</option><option value="common">Common · shared</option></select></label><label class="sound-field">Search<input id="sounds-search" type="search" placeholder="heavy_fall"></label><label class="sound-field">Event<select id="sounds-filter"></select></label><label class="sound-field">Status<select id="sounds-state-filter"><option value="">All states</option><option value="registered">Registered</option><option value="pending">Pending</option><option value="published">Published</option><option value="failed">Failed</option><option value="uncertain">Uncertain</option></select></label></div>
 <div id="sounds-list"></div></section>
 </div>
 <section class="panel" id="sound-timeline-panel" hidden>
-<div class="section-title"><h3>Sound Timeline</h3><button id="sound-timeline-refresh" type="button">Refresh bindings</button></div>
+<div class="section-title"><h3 id="sound-timeline-heading">Sound Timeline</h3><button id="sound-timeline-refresh" type="button">Refresh bindings</button></div>
+<div id="sound-timeline-content" hidden><div id="sound-timeline-editor">
 <div class="character-grid"><label>Animation<select id="sound-timeline-clip"></select></label><label>Duration · seconds<input id="sound-timeline-duration" type="number" min="0" max="600" step="0.001"></label></div>
 <div id="sound-timeline-track" class="sound-cue-track"></div><small id="sound-timeline-combat" class="hint"></small>
 <div id="sound-timeline-markers"></div>
 <div class="actions"><button id="sound-timeline-add" type="button">+ Sound marker</button><button id="sound-timeline-open" type="button">Open Studio preview</button><button id="sound-timeline-save" type="button" class="primary">Save sound timeline</button></div>
 <p class="hint">Add/select sounds here. In Studio use arrows to select the marker, scrub and Confirm point; Play previews animation + approved Roblox audio. Manual percentage input is also available.</p>
+</div><div id="sound-timeline-gameplay" hidden><p class="hint">Triggered by actual gameplay, not animation time.</p><div id="sound-timeline-events"></div><button id="sound-timeline-save-events" type="button">Save gameplay sounds</button></div></div>
 <div id="sound-timeline-status" class="status-box" role="status">Ready</div>
-<h3>Gameplay events</h3><p class="hint">Triggered by actual gameplay, not animation time.</p><div id="sound-timeline-events"></div><button id="sound-timeline-save-events" type="button">Save gameplay sounds</button>
 </section>
 <audio id="sounds-player" controls hidden></audio>
 </div>
@@ -1386,9 +1395,9 @@
 <div id="app-busy-overlay" class="app-busy-overlay" hidden><div class="app-busy-card"><div class="app-busy-spinner" aria-hidden="true"></div><div id="app-busy-text">Processing…</div></div></div>
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
-<script src="sound-timelines.js?v=750"></script>
-<script src="sounds.js?v=750"></script>
-<script src="character-assets.js?v=747"></script>
+<script src="sound-timelines.js?v=795"></script>
+<script src="sounds.js?v=795"></script>
+<script src="character-assets.js?v=795"></script>
 <script src="interface-icons.js?v=739"></script>
 <script src="asset-section-order.js?v=1"></script>
 <script src="character-animation-ui.js?v=474"></script>
@@ -1410,7 +1419,7 @@
 <script src="animation-speed-filters.js?v=1"></script>
 <script src="animation-speed.js?v=478"></script>
 <script src="timelines.js?v=360"></script>
-<script src="locations.js?v=2"></script>
+<script src="locations.js?v=795"></script>
 <script src="shared-asset-retirement.js?v=4"></script>
 <script src="studio-sync.js?v=237"></script>
 <script src="asset-atlas-actions.js?v=1"></script>

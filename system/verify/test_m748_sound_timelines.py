@@ -121,7 +121,7 @@ class SoundTimelineTest(unittest.TestCase):
         self.assertIn('Game1MonsterRuntime',text('src/server/audio/MonsterSoundEvents.luau'))
         self.assertIn('StudioSoundTimelinePlayback',text('system/studio-plugin/plugin.project.json'))
         self.assertIn('"mode": str(session.get("mode")',text('system/control-center/studio_bridge.py'))
-        self.assertIn('sound-timelines.js?v=750',text('system/control-center/static/index.html'))
+        self.assertRegex(text('system/control-center/static/index.html'),r'sound-timelines\.js\?v=\d+')
         self.assertIn('deps[\'sound_timelines\'].export()',text('system/control-center/api/write_world.py'))
         for path in ('src/client/audio/MonsterSoundController.luau','src/client/audio/SpatialSoundPool.luau'):
             self.assertNotIn('LoadAnimation',text(path));self.assertNotIn('Bone.Transform',text(path))

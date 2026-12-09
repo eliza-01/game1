@@ -2,10 +2,10 @@
 
 ## Авторинг
 
-1. Sounds → Common Library / Monsters: зарегистрировать WAV по M747, опубликовать, Check Roblox до Approved. Аудио должно быть разрешено в целевом Experience.
-2. Sounds → Monsters → монстр → Sound Timeline → Animation. Добавить Sound marker: событие, группа, случайные варианты или конкретный WAV, множитель громкости, время в процентах. До 32 меток на клип; время 0 включительно, 100% исключено. Play WAV слушает локальный исходник. Боевые метки отображаются read-only.
+1. Sounds → Library: зарегистрировать WAV по M747, опубликовать, Check Roblox до Approved. Аудио должно быть разрешено в целевом Experience.
+2. Sounds → Animations → Monsters → монстр → Sound Timeline → Animation. Добавить Sound marker: событие, группа, случайные варианты или конкретный WAV, множитель громкости, время в процентах. До 32 меток на клип; время 0 включительно, 100% исключено. Play WAV слушает локальный исходник. Боевые метки отображаются read-only.
 3. Open Studio preview открывает существующий Timeline viewport. Выбрать метку, перемотать, подтвердить время штатной кнопкой Confirm; Play / Sound / Loop / Speed позволяют прослушать опубликованные варианты с анимацией. Перемотка не запускает пропущенные звуки. Закрытие окна или остановка удаляет временные Sounds. Изменения Studio поступают в браузер; Save sound timeline сохраняет их. Для новой сессии снова Open Studio preview.
-4. Gameplay events: отдельно назначить hit (нанесённый урон), damage (полученный урон), land, aggro, spawn. Save gameplay sounds. Rojo Sync перед Play. Никакой перепубликации клипа для звуковых меток.
+4. Sounds → Gameplay → Monsters: отдельно назначить hit (нанесённый урон), damage (полученный урон), land, aggro, spawn. Save gameplay sounds. Rojo Sync перед Play. Никакой перепубликации клипа для звуковых меток.
 
 ## Контракты
 

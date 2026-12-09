@@ -28,7 +28,9 @@ local Service = {}
 type Entry = {sockets: {[string]: Attachment}, connections: {RBXScriptConnection}, generated: {Instance}}
 local registered: {[Model]: Entry} = {}
 local started = false
-local cooldown: {[Player]: number} = {}
+type InteractionCooldown = {at: number, unlockedHouse: Model?}
+local cooldown: {[Player]: InteractionCooldown} = {}
+local INTERACTION_COOLDOWN = 0.45
 local feedback: RemoteEvent? = nil
 local refreshQueued: {[Model]: boolean} = {}
 local watchedRoots: {[Model]: {RBXScriptConnection}} = {}
@@ -117,13 +119,24 @@ local function handleInteraction(house: Model, name: string, player: Player, key
     if not prompt or not prompt:IsA("ProximityPrompt") or not prompt.Enabled then return end
     if not pos or not Volumes.Allows(house,name,pos,origin,direction) then return end
     local now = os.clock()
-    if now - (cooldown[player] or 0) < 0.45 then return end
-    cooldown[player] = now
+    local previous = cooldown[player]
+    -- E unlock -> E open is one legitimate two-action sequence. Only a
+    -- successful unlock by this player on this exact house grants the bypass.
+    -- Every other request keeps the existing throttle; validation above and
+    -- the moving-door policy still apply to both actions.
+    local followsUnlock = previous and previous.unlockedHouse == house
+        and doorAction and doorAction.icon == "DoorOpen"
+    if previous and now - previous.at < INTERACTION_COOLDOWN and not followsUnlock then return end
+    local current: InteractionCooldown = {at = now, unlockedHouse = nil}
+    cooldown[player] = current
     if definition.role == "door" then
         if doorAction.kind == "lock" then
             local door = house:FindFirstChild("DoorAssembly")
             local open = door ~= nil and door:GetAttribute("Game1DoorOpen") == true
             local ok, reason = Padlock.Toggle(house, player, hasDoorLock(house, entry), open, Door.IsMoving(house))
+            if ok and doorAction.icon == "LockOpen" then
+                current.unlockedHouse = house
+            end
             if not ok and feedback then feedback:FireClient(player, reason) end
         elseif doorAction.kind == "door" then
             local ok, reason = Door.Toggle(house)
@@ -149,6 +162,9 @@ local function clear(house: Model)
     local entry = registered[house]
     if not entry then return end
     registered[house] = nil
+    for _, record in cooldown do
+        if record.unlockedHouse == house then record.unlockedHouse = nil end
+    end
     refreshQueued[house] = nil
     Door.Cleanup(house)
     Fireplace.Unregister(house)

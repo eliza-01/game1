@@ -29,7 +29,8 @@ class M600(unittest.TestCase):
         self.assertIn('if hasLock and locked then return UNLOCK, nil end', policy)
         self.assertIn('doorAction = if key == "E" then primary else alternate', server)
         self.assertIn('Volumes.Allows(house,name,pos,origin,direction)', server)
-        self.assertIn('cooldown[player] = now', server)
+        self.assertIn('cooldown[player] = current', server)
+        self.assertIn('at = now, unlockedHouse = nil', server)
     def test_npc_format_only(self):
         hud = read('src/client/combat/HealthBarView.luau')
         self.assertIn('return NpcDisplayNameFormatter.Format(text)', hud)

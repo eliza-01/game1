@@ -8,7 +8,7 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0037.md",
-  "specSha256": "0142b5e49d91e7ee56b19a1bca31784919398b09e2290c7723b367f4adbade3e",
+  "specSha256": "0797baba86c81c218c206e199f0bf805ab18260bb392892c04633a59bf8b2b10",
   "dependsOn": [
     "KBN-0035",
     "KBN-0036"
@@ -88,7 +88,7 @@
     },
     {
       "id": "KBN-0037-T15",
-      "title": "M666 · проверить единственную Door registration: снять/навесить замок, открыть/закрыть с обеих сторон, ключ, движение; Studio Play / PC / Mobile",
+      "title": "M666 / M802c · проверить быстрое E→E (снятие → открытие), единственную Door registration: снять/навесить замок, открыть/закрыть с обеих сторон, ключ, движение; Studio Play / PC / Mobile",
       "done": false
     },
     {

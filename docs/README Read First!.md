@@ -1,5 +1,7 @@
 # Навигация по документации game1
 
+**M802c · House unlock → open (KBN-0037; native NOT_RUN).** Server 450 ms interaction throttle now permits the same player to open the same house immediately after successful unlock; one-use exception, all other requests retain throttle, keys/USE/AIM/current action and 420 ms door movement unchanged. No client prediction or new remotes/timers. See `docs/workflows/M802C_DOOR_UNLOCK_OPEN_RU.md`.
+
 **M802b · Weapon switch overlap (KBN-0045; native NOT_RUN).** Independent switch one-shots overlap (including repeated Audio ID); cold load deadline 2 s instead of 180 ms, own switch priority below own steps, bounded oldest-switch replacement only at saturation. Existing 24/6/2 pool, warm steps, contact expiry, equipment validation/cooldown unchanged. См. `docs/workflows/M800J_WEAPON_SWITCH_AUDIO_RU.md`.
 
 **M802a · Inventory coin input (KBN-0046; native pending).** Wallet coin itself is the desktop TextButton; no proxy hitbox, explicit Active/Interactable, desktop includes touch-capable PC with keyboard. Read-only phone coin consumes HUD touches, no mobile inventory. Event-driven modal refresh, diagnostic `DevInventoryState`, no new remotes or scheduler. См. `docs/workflows/M802_DEV_INVENTORY_RU.md`.

@@ -32,6 +32,7 @@ local CharacterStatsService = require(script.Parent.Parent:WaitForChild("charact
 
 local TestPolicy = require(Shared:WaitForChild("dev"):WaitForChild("GameplayTestAnimationPolicy"))
 local WeaponEquipService = {}
+local SwitchAudio = require(script.Parent:WaitForChild("WeaponSwitchAudioState"))
 local EQUIPPED_NAME = "EquippedWeapon"
 local LEFT_EQUIPPED_NAME = "EquippedWeaponLeft"
 local AnimationRegistry = require(Shared:WaitForChild("character"):WaitForChild("CharacterAnimationRegistry"))
@@ -176,7 +177,7 @@ local function purgeLegacyWeaponBox(weapon: Model)
     end
 end
 
-function WeaponEquipService.Unequip(character: Model)
+function WeaponEquipService.Unequip(character: Model, silentAudio: boolean?)
     clearWeapon(character)
     character:SetAttribute("EquippedWeaponBalanceId", "")
     character:SetAttribute("EquippedWeaponRequiredLevel", nil)
@@ -190,9 +191,10 @@ function WeaponEquipService.Unequip(character: Model)
     character:SetAttribute("AttackMovementLocomotionMode", "Run")
     character:SetAttribute("AttackMovementRunSpeedMultiplier", 1)
     CharacterStatsService.ApplyModifiers(character, {})
+    SwitchAudio.Commit(character, "hands", "", silentAudio)
 end
 
-function WeaponEquipService.Equip(character: Model, slugValue: any, testId: string?, upgrade: number?): (boolean, string?)
+function WeaponEquipService.Equip(character: Model, slugValue: any, testId: string?, upgrade: number?, silentAudio: boolean?): (boolean, string?)
     local slug = string.lower(tostring(slugValue or ""))
     local row = gameplayRow(slug)
     if testId then
@@ -216,13 +218,13 @@ function WeaponEquipService.Equip(character: Model, slugValue: any, testId: stri
     if isDual and not dualReady and not testId then return false, "Publish dualswords animations and two hit timings first" end
     local template = findByStudioPath(tostring(row.serverStoragePath or ""))
     if not template or not template:IsA("Model") then
-        WeaponEquipService.Unequip(character)
+        WeaponEquipService.Unequip(character, true)
         return false, "weapon template is not synced into ServerStorage: " .. slug
     end
 
     local targetBone = findCharacterBone(character, socketNames(tostring(row.weaponType or "")))
     if not targetBone then
-        WeaponEquipService.Unequip(character)
+        WeaponEquipService.Unequip(character, true)
         return false, "character has no compatible weapon socket bone"
     end
 
@@ -234,7 +236,7 @@ function WeaponEquipService.Equip(character: Model, slugValue: any, testId: stri
     prepareWeapon(weapon)
     local grip = ensureCanonicalRuntimeGrip(weapon)
     if not grip then
-        WeaponEquipService.Unequip(character)
+        WeaponEquipService.Unequip(character, true)
         return false, "weapon model contains no BasePart for runtime grip"
     end
 
@@ -254,7 +256,7 @@ function WeaponEquipService.Equip(character: Model, slugValue: any, testId: stri
         left:SetAttribute("WeaponTargetBoneName", leftBone.Name)
         left:SetAttribute("WeaponHand", "left")
         local leftGrip = left:FindFirstChild(WEAPON_GRIP_NAME, true)
-        if not leftGrip or not leftGrip:IsA("Attachment") then left:Destroy(); weapon:Destroy(); WeaponEquipService.Unequip(character); return false, "Dualswords left grip missing" end
+        if not leftGrip or not leftGrip:IsA("Attachment") then left:Destroy(); weapon:Destroy(); WeaponEquipService.Unequip(character, true); return false, "Dualswords left grip missing" end
         RigidMount.Attach(left, leftGrip, leftBone, "weapon")
         left.Parent = character
     end
@@ -275,6 +277,7 @@ function WeaponEquipService.Equip(character: Model, slugValue: any, testId: stri
     character:SetAttribute("AttackMovementLocomotionMode", attackMovement.locomotionMode)
     character:SetAttribute("AttackMovementRunSpeedMultiplier", attackMovement.runSpeedMultiplier)
     CharacterStatsService.ApplyModifiers(character, row.statModifiers or {})
+    SwitchAudio.Commit(character, row.weaponType, slug, silentAudio)
     return true, nil
 end
 
@@ -401,6 +404,10 @@ function WeaponEquipService.CloneTestDisplay(weaponType: string): Model?
         return pair
     end
     return model
+end
+
+function WeaponEquipService.InitializeSwitchAudio(character: Model)
+    SwitchAudio.Commit(character, character:GetAttribute("EquippedWeaponType") or "hands", character:GetAttribute("EquippedWeaponSlug") or "", true)
 end
 
 function WeaponEquipService.EquipStartup(character: Model)

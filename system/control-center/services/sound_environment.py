@@ -5,6 +5,14 @@ import math
 from pathlib import Path
 from services.sound_timelines import atomic_text, approved, runtime_variants
 from services import sound_materials as materials, sound_combat as combat
+from weapon_store import WEAPON_TYPES
+
+SWITCH_TYPES = ("hands", *WEAPON_TYPES)
+
+def normalize_switch(raw):
+    if not isinstance(raw,dict) or set(raw)-set(SWITCH_TYPES) or any(not isinstance(v,str) for v in raw.values()):
+        raise ValueError("Invalid weapon switch bindings")
+    return {k:v for k,v in raw.items() if v}
 
 MANIFEST = 'assets/manifests/sound-environment.json'
 RUNTIME = 'src/shared/audio/SoundEnvironmentData.luau'
@@ -36,11 +44,12 @@ class SoundEnvironment:
     def load(self):
         p = self.root / MANIFEST
         data = json.loads(p.read_text(encoding='utf-8')) if p.exists() else {'schemaVersion':1,'zones':{},'events':{}}
-        if not isinstance(data,dict) or not {'schemaVersion','zones','events'} <= set(data) or set(data) - {'schemaVersion','zones','events','materials','combat','materialCategories'} or data['schemaVersion'] != 1 or not all(isinstance(data[k],dict) for k in ('zones','events')):
+        if not isinstance(data,dict) or not {'schemaVersion','zones','events'} <= set(data) or set(data) - {'schemaVersion','zones','events','materials','combat','materialCategories','weaponSwitch'} or data['schemaVersion'] != 1 or not all(isinstance(data[k],dict) for k in ('zones','events')):
             raise ValueError('Invalid environment sound manifest')
         materials.category_overrides(data.get('materialCategories', {}))
         materials.normalize(data.get('materials', {}))
         combat.normalize(data.get('combat', {}))
+        normalize_switch(data.get('weaponSwitch', {}))
         return data
 
     def zones(self):
@@ -61,7 +70,7 @@ class SoundEnvironment:
         with self.lock:
             data, zones, groups = self.load(), self.zones(), self.groups()
             _, warnings = self.resolve(data,zones,groups)
-            return dict(data, materials=materials.normalize(data.get('materials', {})), materialFamilies=list(materials.FAMILIES), materialCategories=materials.category_snapshot(data.get('materialCategories', {})), materialCategoryDefaults=materials.category_snapshot({}), combat=combat.normalize(data.get('combat', {})), mergeConflicts={'materials':materials.conflicts(data.get('materials',{})), 'combat':combat.conflicts(data.get('combat',{}))}, revision=hashlib.sha256(encoded(data).encode()).hexdigest(),
+            return dict(data, weaponSwitch=normalize_switch(data.get('weaponSwitch',{})), weaponSwitchTypes=list(SWITCH_TYPES), materials=materials.normalize(data.get('materials', {})), materialFamilies=list(materials.FAMILIES), materialCategories=materials.category_snapshot(data.get('materialCategories', {})), materialCategoryDefaults=materials.category_snapshot({}), combat=combat.normalize(data.get('combat', {})), mergeConflicts={'materials':materials.conflicts(data.get('materials',{})), 'combat':combat.conflicts(data.get('combat',{}))}, revision=hashlib.sha256(encoded(data).encode()).hexdigest(),
                 locations=[{'id':k,'name':r['name'],'ready':bool(r.get('parts')) and not r.get('needsCapture')} for k,r in sorted(zones.items())],
                 groups=[{'id':k,'label':k.replace(':',' ').strip(), 'events':sorted({e for r in rows for e in r['events']}),
                          'approvedByEvent':{e:sum(approved(r) for r in rows if e in r['events']) for e in sorted({e for r in rows for e in r['events']})}} for k,rows in sorted(groups.items())], warnings=warnings)
@@ -103,6 +112,12 @@ class SoundEnvironment:
                     if not isinstance(group,str) or (group and not self.rows(group,event,groups)): raise ValueError('Choose a compatible Common group for '+event)
                     if group: events[event]=group
                 data['events']=events
+                if 'weaponSwitch' in payload:
+                    bound=normalize_switch(payload['weaponSwitch'])
+                    for group in bound.values():
+                        if not self.rows(group,'weaponswitch',groups): raise ValueError('Choose a compatible Common weapon switch group')
+                    if bound: data['weaponSwitch']=bound
+                    else: data.pop('weaponSwitch',None)
             elif mode=='materials':
                 if (materials.conflicts(data.get('materials',{})) or materials.conflicts(raw)) and payload.get('confirmMerge') is not True:
                     raise ValueError('Confirm material merge after reviewing different Terrain / Assets groups')
@@ -143,7 +158,7 @@ class SoundEnvironment:
             variants=runtime_variants(self.rows(group,event,groups),fixed_pitch=event in ('music','ambient'))
             if not variants: warnings.append(label+': no approved compatible sound'); return None
             result['cues'][cue_id]={'group':group,'variants':variants}
-            if event in ('step','hit','waterenter','waterexit'): result['cues'][cue_id]['event']=event
+            if event in ('step','hit','waterenter','waterexit','weaponswitch'): result['cues'][cue_id]['event']=event
             return cue_id
         for key,raw in data['zones'].items():
             p=self.normalize_zone(raw)
@@ -159,6 +174,11 @@ class SoundEnvironment:
             if key not in EVENTS: raise ValueError('Unknown environment event')
             c=cue(group,key,key)
             if c: result['events'][key]=c
+        switch={}
+        for kind,group in normalize_switch(data.get('weaponSwitch',{})).items():
+            c=cue(group,'weaponswitch','Weapon switch '+kind)
+            if c: switch[kind]=c
+        if switch: result['weaponSwitch']=switch
         overrides=materials.category_overrides(data.get('materialCategories',{}))
         if overrides: result['materialCategories']=overrides
         bound=materials.compile_bindings(data.get('materials',{}),cue)
@@ -184,5 +204,5 @@ class SoundEnvironment:
     def assert_reassign(self,row):
         group=':'.join((row['owner'],row['name'],row['event']))
         data=self.load()
-        if any(group==p.get(slot) for p in data['zones'].values() for slot in SLOTS) or group in data['events'].values() or group in materials.references(data.get('materials',{})) or any(group==g for _,_,_,g in combat.entries(data.get('combat',{}), legacy=True)):
+        if any(group==p.get(slot) for p in data['zones'].values() for slot in SLOTS) or group in data['events'].values() or group in normalize_switch(data.get('weaponSwitch',{})).values() or group in materials.references(data.get('materials',{})) or any(group==g for _,_,_,g in combat.entries(data.get('combat',{}), legacy=True)):
             raise ValueError('Sound group is bound to Environment; remove binding before moving variants')

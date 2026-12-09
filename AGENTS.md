@@ -1,5 +1,7 @@
 # Engineering rules — all game1 code
 
+**M800j · Weapon switch audio (KBN-0045; native NOT_RUN).** Gameplay Events: Common `weaponswitch` by destination weapon category, hands included. Server committed equipment state, silent initial/rollback, client lifecycle signals and shared bounded spatial pool, no new remotes or scheduler; existing animation equip and step timing untouched. См. `docs/workflows/M800J_WEAPON_SWITCH_AUDIO_RU.md`.
+
 **M800i · Independent native material categories (KBN-0045).** Terrain / Roblox Parts have separate editable material-to-family maps; shared Run/Melee/Bow banks and managed semantic material unchanged. Old shared map migrates to both sources, search/open/source retained; reset current source. См. `docs/workflows/M800I_NATIVE_MATERIAL_SOURCES_RU.md`.
 
 **M800h · Sound authoring organization (KBN-0045).** Environment Events: Weather / Time of day; Gameplay Events: Water contact. Same event manifest, separate page Save, no runtime changes. Material category search + open/filter state preserved across Save, Reset and navigation. См. `docs/workflows/M800H_SOUND_AUTHORING_RU.md`.

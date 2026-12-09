@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "57fa05329bcee250190f9b43c451ee8e5de458ba311bcd09ed8fc042169b0482",
+  "specSha256": "e004b411228cacee4dcc25f3755b01e20289ad870c45c014bd566a65f61d4acb",
   "dependsOn": [],
-  "revision": 20,
-  "updatedAt": "2026-12-09T21:00:41.972917+00:00",
+  "revision": 21,
+  "updatedAt": "2026-12-09T21:23:37.450761+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -131,6 +131,11 @@
     {
       "id": "KBN-0045-T24",
       "title": "M800i: independent Terrain / Roblox Parts material categories",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T25",
+      "title": "M800j: Gameplay Events · weapon switch by category",
       "done": true
     }
   ],
@@ -350,6 +355,18 @@
       "title": "M800i: native Terrain/Parts split for run/melee/bow",
       "status": "NOT_RUN",
       "evidence": "Check Limestone Sand vs Stone and managed semantic isolation in Studio/DEV."
+    },
+    {
+      "id": "KBN-0045-A37",
+      "title": "M800j: catalog / approval / browser / committed switch state",
+      "status": "PASS",
+      "evidence": "4/4 focused automated; Lua module doubles, SQLite and Chromium."
+    },
+    {
+      "id": "KBN-0045-A38",
+      "title": "M800j: Studio/DEV weapon changes and own step regression",
+      "status": "NOT_RUN",
+      "evidence": ""
     }
   ]
 }

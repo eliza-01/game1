@@ -86,9 +86,9 @@ local function selectWeapon(player: Player, request: any)
         -- Equip() can clear the old weapon on failure. Restore it if possible.
         pcall(function()
             if previous ~= "" then
-                WeaponEquipService.Equip(character, previous)
+                WeaponEquipService.Equip(character, previous, nil, nil, true)
             else
-                WeaponEquipService.Unequip(character)
+                WeaponEquipService.Unequip(character, true)
             end
         end)
         return { ok = false, error = if success then tostring(reason or "Оружие недоступно")

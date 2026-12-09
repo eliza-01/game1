@@ -277,6 +277,7 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
     else
         WeaponEquipService.EquipStartup(character)
     end
+    WeaponEquipService.InitializeSwitchAudio(character)
 
     pcall(function()
         rig.navigationRoot:SetNetworkOwner(player)

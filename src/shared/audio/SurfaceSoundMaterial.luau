@@ -3,13 +3,13 @@
 local Resolver = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("LocationSurfaceMaterialResolver"))
 local Surface = {}
 -- Complete Enum.Material policy. false = deliberately no matching sound family.
--- Keep technical Plastic/SmoothPlastic and unsupported acoustic families out of
--- the seven groups; do not silently make a plastic collider sound like stone.
+-- Defaults mirror authoring NATIVE_DEFAULTS (checked by M800g). Optional
+-- overrides apply only to native contacts, never managed technical colliders.
 local ROBLOX = table.freeze({
-    Ground="earth", Mud="earth", Grass="grass", LeafyGrass="grass",
+    Ground="ground", Mud="ground", Grass="grass", LeafyGrass="grass",
     Snow="snow", Ice="snow", Glacier="snow", Sand="sand", Salt="sand",
     Rock="stone", Slate="stone", Basalt="stone", CrackedLava="stone",
-    Limestone="stone", Sandstone="stone", Granite="stone", Marble="stone",
+    Limestone="stone", Sandstone="ground", Granite="stone", Marble="stone",
     Concrete="stone", Brick="stone", Cobblestone="stone", Pavement="stone", Pebble="stone",
     Asphalt="stone", CeramicTiles="stone", ClayRoofTiles="stone", RoofShingles="stone", Plaster="stone",
     Metal="metal", CorrodedMetal="metal", DiamondPlate="metal", Foil="metal",
@@ -19,13 +19,27 @@ local ROBLOX = table.freeze({
     Leather=false, Rubber=false,
 })
 local AUTHORED = table.freeze({
-    soil="earth", grass="grass", foliage="grass", snow="snow", ice="snow", sand="sand",
+    soil="ground", grass="grass", foliage="grass", snow="snow", ice="snow", sand="sand",
     stone="stone", rock="stone", concrete="stone", brick="stone", metal="metal", wood="wood",
     default=false, glass=false, plastic=false, fabric=false,
 })
-function Surface.Classify(part, material)
+local function nativeFamily(material, overrides, source)
+    if not material then return nil end
+    local name=material.Name
+    -- Older M800g/h generated data uses one flat map. New maps are independent;
+    -- a missing source uses defaults, never the other source's overrides.
+    if overrides and (overrides.terrain~=nil or overrides.parts~=nil) then
+        overrides=overrides[source]
+    end
+    if overrides then
+        local family=overrides[name]
+        if family~=nil then return family~="" and family or nil end
+    end
+    return ROBLOX[name] or nil
+end
+function Surface.Classify(part, material, overrides)
     if not part then return nil end
-    if part:IsA("Terrain") then return "terrain", material and ROBLOX[material.Name] or nil end
+    if part:IsA("Terrain") then return "terrain", nativeFamily(material, overrides, "terrain") end
     if not part:IsA("BasePart") then return nil end
     -- Bodies are not environment surfaces. Never use their technical material.
     local collisionGroup=part.CollisionGroup
@@ -41,15 +55,21 @@ function Surface.Classify(part, material)
     end
     -- Hand-built Parts, MeshParts, unions, etc. use their actual contact Material.
     -- All contact sources share the same audio bank; no registration or extra ray required.
-    return "assets", material and ROBLOX[material.Name] or nil
+    return "assets", nativeFamily(material, overrides, "parts")
 end
 -- Migration read only: old generated modules can survive until the next
 -- Control Center export. New projections contain only `surface`.
 function Surface.Bindings(bank)
-    if bank.surface then return bank.surface end
+    -- Old generated banks may still use the Earth key until the next export.
     local rows={}
-    for family, ref in pairs(bank.assets or {}) do rows[family]=ref end
-    for family, ref in pairs(bank.terrain or {}) do rows[family]=ref end
+    local function merge(bankRows)
+        if not bankRows then return end
+        for family, ref in pairs(bankRows) do
+            if family~="earth" then rows[family]=ref end
+        end
+        if bankRows.earth and not bankRows.ground then rows.ground=bankRows.earth end
+    end
+    if bank.surface then merge(bank.surface) else merge(bank.assets);merge(bank.terrain) end
     return rows
 end
 return table.freeze(Surface)

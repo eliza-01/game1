@@ -78,3 +78,15 @@
 #sounds-view #sounds-environment-warnings{display:block;margin-top:8px;overflow-wrap:anywhere}
 
 #sounds-view .sound-material-bank{display:grid;gap:8px;align-content:start;min-width:0;padding:10px;border:1px solid var(--border,#36404d);border-radius:8px}
+
+#sounds-view .sound-material-categories{padding:10px;border:1px solid var(--border,#36404d);border-radius:8px}
+#sounds-view .sound-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
+
+/* M800h: compact, categorized event rows and local material search. */
+#sounds-view .sound-event-section{display:grid;gap:8px;min-width:0;padding:10px;border:1px solid var(--border,#36404d);border-radius:8px}
+#sounds-view .sound-event-section h4{margin:0;font-size:12px;color:var(--text,#e6edf3)}
+#sounds-view .sound-event-section .sound-field{display:grid;grid-template-columns:minmax(125px,1fr) minmax(0,2fr);align-items:center;gap:10px}
+#sounds-view .sound-category-tools{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:8px 0}
+#sounds-view .sound-category-tools .sound-field{flex:1;min-width:160px}
+#sounds-view .sound-category-tools [data-category-count]{align-self:center;white-space:nowrap}
+@media(max-width:520px){#sounds-view .sound-event-section .sound-field{grid-template-columns:minmax(0,1fr)}}

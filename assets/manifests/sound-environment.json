@@ -1,9 +1,14 @@
 {
   "events": {},
+  "materialCategories": {
+    "terrain": {
+      "Limestone": "ground"
+    }
+  },
   "materials": {
     "surface": {
-      "earth": ":boots_ground:step",
       "grass": ":boots_grass:step",
+      "ground": ":boots_ground:step",
       "metal": ":boots_metal:step",
       "snow": ":boots_snow:step",
       "stone": ":boots_stone:step",

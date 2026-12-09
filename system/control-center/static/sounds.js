@@ -13,6 +13,7 @@
   const bindingOwner=()=>el('binding-owner').value;
   const allOwners=()=>data?.owners||data?.monsters||[];
   const animationPage=()=>page.startsWith('animations');
+  const profilePage=section=>section.startsWith('environment-')||section==='gameplay-events';
   const bindingType=()=>page==='animations-characters'?'characters':page==='animations-npcs'?'npcs':'monsters';
   const ownerOptions=rows=>rows.map(m=>`<option value="${escape(m.slug)}">${escape(m.name)} · ${escape(m.filePrefix||m.slug)} · ${m.clips} clips</option>`).join('');
   const lastBinding={};
@@ -94,7 +95,7 @@
     el('workspace').hidden=!library;
     el('binding-owner-row').hidden=!binding;
     el('mixer-panel').hidden=page!=='mixer';
-    el('environment-panel').hidden=!page.startsWith('environment-');
+    el('environment-panel').hidden=!profilePage(page);
     document.getElementById('sound-timeline-panel').hidden=!binding;
     document.getElementById('sound-timeline-editor').hidden=!animationPage();
     document.getElementById('sound-timeline-gameplay').hidden=page!=='gameplay';
@@ -111,8 +112,8 @@
     stopAudio();window.game1SoundTimelines?.stop();page=next;renderNavigation();
     if(data&&(animationPage()||page==='gameplay'))updateBindingOwners();
     if(next==='mixer'){if(!mix)run(loadMixer,mixStatus);return;}
-    if(next.startsWith('environment-')){run(async()=>{await refreshEnvironment();},envStatus);return;}
-    if(data&&(animationPage()||page==='gameplay'))syncTimeline(previous==='library'||previous==='mixer'||previous.startsWith('environment-'));
+    if(profilePage(next)){run(async()=>{await refreshEnvironment();},envStatus);return;}
+    if(data&&(animationPage()||page==='gameplay'))syncTimeline(previous==='library'||previous==='mixer'||profilePage(previous));
   }
   let mix=null;
   const mixStatus=(message,kind='')=>{el('mixer-status').textContent=message;el('mixer-status').dataset.kind=kind;};
@@ -128,12 +129,23 @@
     const gains=Object.fromEntries(Array.from(el('mixer-channels').querySelectorAll('[data-channel]'),n=>[n.dataset.channel,Number(n.value)/100]));
     mix=await api('/mixer',{gains,revision:mix.revision});showMixer();mixStatus('Saved · next Play / Runtime build','success');
   },mixStatus);};
-  let env=null,envZone='',envDrafts=new Map(),eventDrafts={},materialDrafts={},combatDrafts={},combatMode="melee";
+  let env=null,envZone='',envDrafts=new Map(),eventDrafts={},materialDrafts={},categoryDrafts={},combatDrafts={},combatMode="melee";
   const envStatus=(message,kind='')=>{el('environment-status').textContent=message;el('environment-status').dataset.kind=kind;};
   const defaults={priority:0,fade:2,volume:1,intervalMin:15,intervalMax:45,music:'',day:'',night:'',random:''};
   const slotTypes={music:'music',day:'ambient',night:'ambient',random:'ambient'};
   const slotLabels={music:'Music · loop',day:'Ambient day · loop',night:'Ambient night · loop',random:'Random ambience · local one-shot'};
+  let categoryOpen=false,categorySearch='',categorySource='terrain';
+  const categorySources=['terrain','parts'];
   const eventLabels={wind:'Wind · landscape gust',dawn:'Dawn · 06:00',nightfall:'Nightfall · 18:00',waterenter:'Water · enter',waterexit:'Water · exit'};
+  const eventSections={
+    'environment-events':[['Weather',['wind']],['Time of day',['dawn','nightfall']]],
+    'gameplay-events':[['Water contact',['waterenter','waterexit']]],
+  };
+  const pageEvents=()=>eventSections[page].flatMap(([,keys])=>keys);
+  function eventList(){
+    return eventSections[page].map(([label,keys])=>`<section class="sound-wide sound-event-section"><h4>${escape(label)}</h4>${keys.map(k=>groupSelect(k,eventLabels[k],k,eventDrafts[k]??env.events[k]??'')).join('')}</section>`).join('')+
+      `<p class="sound-hint sound-wide">${page==='gameplay-events'?'Common contact events for all actor types · swimming entry / exit. Swim strokes are configured in animation Timelines.':'Rain / thunder / storm: no authoritative game event yet.'}</p>`;
+  }
   const groupSelect=(key,label,event,value,empty='None')=>{
     const groups=env.groups.filter(g=>g.events.includes(event));
     const options=groups.map(g=>`<option value="${escape(g.id)}" ${g.id===value?'selected':''}>${escape(g.label)} · ${g.approvedByEvent[event]||0} approved</option>`).join('');
@@ -142,14 +154,33 @@
   };
   const materialSources=['surface'];
   const materialValue=(source,family)=>materialDrafts[`${source}:${family}`]??env.materials?.[source]?.[family]??'';
+  const categoryValue=(source,name)=>categoryDrafts[`${source}:${name}`]??env.materialCategories[source][name];
+  const familyLabel=family=>family?family.charAt(0).toUpperCase()+family.slice(1):'Fallback';
+  function categoryEditor(){
+    const names=Object.keys(env.materialCategories[categorySource]).sort();
+    const choices=['',...env.materialFamilies];
+    return `<details class="sound-wide sound-material-categories" ${categoryOpen?'open':''}><summary>Roblox material categories · ${names.length}</summary><p class="sound-hint">Independent Terrain and Roblox Parts mappings · shared sound groups for run and combat. Registered asset Surface Material is independent. Air / Water remain dedicated.</p><div class="sound-category-tools"><label class="sound-field">Contact source<select data-category-source><option value="terrain" ${categorySource==='terrain'?'selected':''}>Terrain</option><option value="parts" ${categorySource==='parts'?'selected':''}>Roblox Parts</option></select></label><label class="sound-field">Search materials<input type="search" data-category-search placeholder="e.g. Sandstone" value="${escape(categorySearch)}" autocomplete="off"></label><span class="sound-hint" data-category-count role="status"></span><button type="button" data-category-reset>Reset current source</button></div><div class="sound-category-grid">${names.map(name=>`<label class="sound-field" data-category-name="${escape(name)}">${escape(name)}<select data-native-category="${escape(name)}" ${['Air','Water'].includes(name)?'disabled':''}>${choices.map(family=>`<option value="${escape(family)}" ${categoryValue(categorySource,name)===family?'selected':''}>${familyLabel(family)}</option>`).join('')}</select></label>`).join('')}</div><p class="sound-hint" data-category-empty hidden>No matching materials.</p></details>`;
+  }
+  function filterCategories(){
+    const editor=el('environment-fields').querySelector('.sound-material-categories');
+    if(!editor)return;
+    const query=categorySearch.trim().toLowerCase(),rows=[...editor.querySelectorAll('[data-category-name]')];
+    let visible=0;
+    for(const row of rows){row.hidden=!row.dataset.categoryName.toLowerCase().includes(query);if(!row.hidden)visible++;}
+    editor.querySelector('[data-category-count]').textContent=`${visible} / ${rows.length}`;
+    editor.querySelector('[data-category-empty]').hidden=visible!==0;
+  }
+
   const combatModes=['melee','bow'];
   const combatValue=(mode,source,family)=>combatDrafts[`${mode}:${source}:${family||''}`]??(source==='actor'?env.combat?.[mode]?.actor:env.combat?.[mode]?.[source]?.[family])??'';
-  const dirtyEnvironment=()=>envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length||Object.keys(combatDrafts).length;
+  const dirtyEnvironment=()=>envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length||Object.keys(categoryDrafts).length||Object.keys(combatDrafts).length;
   const zoneDraft=()=>envDrafts.get(envZone)||{...defaults,...env?.zones[envZone]};
   function showEnvironment(){
     if(!env)return;
+    const previousEditor=el('environment-fields').querySelector('.sound-material-categories');
+    if(previousEditor)categoryOpen=previousEditor.open;
     const zones=page==='environment-zones',materials=page==='environment-materials',combat=page==='environment-combat';
-    el('environment-heading').textContent=zones?'Zone audio':materials?'Run · surface contact':combat?'Combat contacts':'Environment events';
+    el('environment-heading').textContent=zones?'Zone audio':materials?'Run · surface contact':combat?'Combat contacts':page==='gameplay-events'?'Gameplay events':'Environment events';
     el('environment-zone-row').hidden=!zones;
     el('environment-clear').hidden=!zones;
     el('environment-save').disabled=true;el('environment-clear').disabled=true;
@@ -172,10 +203,11 @@
       el('environment-save').disabled=false;
     }else if(materials){
       el('environment-fields').innerHTML='<p class="sound-hint sound-wide">Common run-step groups · existing Timeline markers own timing. Blank = keep the Timeline sound. Registered assets use Surface Material; ordinary Roblox Parts use their native Material.</p>'+
-        materialSources.map(source=>`<div class="sound-material-bank"><b>All surfaces</b>${env.materialFamilies.map(family=>groupSelect(`${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'step',materialValue(source,family),'Timeline fallback')).join('')}</div>`).join('');
+        materialSources.map(source=>`<div class="sound-material-bank"><b>All surfaces</b>${env.materialFamilies.map(family=>groupSelect(`${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'step',materialValue(source,family),'Timeline fallback')).join('')}</div>`).join('')+categoryEditor();
+      filterCategories();
       el('environment-save').disabled=false;
     }else{
-      el('environment-fields').innerHTML=Object.entries(eventLabels).map(([k,label])=>groupSelect(k,label,k,eventDrafts[k]??env.events[k]??'')).join('')+'<p class="sound-hint sound-wide">Water enter / exit: spatial Common events from the current swimming mechanic; shared by all actor types. Rain / thunder / storm: no authoritative game event yet.</p>';
+      el('environment-fields').innerHTML=eventList();
       el('environment-save').disabled=false;
     }
     el('environment-warnings').textContent=env.warnings.join(' · ');
@@ -188,9 +220,11 @@
     else env=latest;
     showEnvironment();
   }
-  async function loadEnvironment(){env=await api('/environment');envDrafts.clear();eventDrafts={};materialDrafts={};combatDrafts={};showEnvironment();}
+  async function loadEnvironment(){env=await api('/environment');envDrafts.clear();eventDrafts={};materialDrafts={};categoryDrafts={};combatDrafts={};showEnvironment();}
   el('environment-zone').onchange=e=>{envZone=e.target.value;showEnvironment();};
-  el('environment-fields').oninput=e=>{if(e.target.matches('[data-combat-mode]')){combatMode=e.target.value;showEnvironment();return;}const key=e.target.dataset.envField;if(!key)return;if(page==='environment-zones'){const draft=zoneDraft();draft[key]=e.target.type==='number'?e.target.valueAsNumber:e.target.value;envDrafts.set(envZone,draft);}else if(page==='environment-materials')materialDrafts[key]=e.target.value;else if(page==='environment-combat')combatDrafts[key]=e.target.value;else eventDrafts[key]=e.target.value;};
+  el('environment-fields').onclick=e=>{if(e.target.matches('[data-category-reset]')){for(const [name,family] of Object.entries(env.materialCategoryDefaults[categorySource]))categoryDrafts[`${categorySource}:${name}`]=family;showEnvironment();}};
+  el('environment-fields').onkeydown=e=>{if(e.target.matches('[data-category-search]')&&e.key==='Enter')e.preventDefault();};
+  el('environment-fields').oninput=e=>{if(e.target.matches('[data-category-search]')){categorySearch=e.target.value;filterCategories();return;}if(e.target.matches('[data-category-source]')){categorySource=e.target.value;showEnvironment();return;}if(e.target.matches('[data-native-category]')){categoryDrafts[`${categorySource}:${e.target.dataset.nativeCategory}`]=e.target.value;return;}if(e.target.matches('[data-combat-mode]')){combatMode=e.target.value;showEnvironment();return;}const key=e.target.dataset.envField;if(!key)return;if(page==='environment-zones'){const draft=zoneDraft();draft[key]=e.target.type==='number'?e.target.valueAsNumber:e.target.value;envDrafts.set(envZone,draft);}else if(page==='environment-materials')materialDrafts[key]=e.target.value;else if(page==='environment-combat')combatDrafts[key]=e.target.value;else eventDrafts[key]=e.target.value;};
   el('environment-refresh').onclick=()=>run(async()=>{if(dirtyEnvironment()&&!confirm('Discard unsaved environment edits?'))return;await loadEnvironment();},envStatus);
   async function saveEnvironment(clear=false){
     if(page==='environment-zones'){
@@ -205,10 +239,14 @@
       const confirmMerge=Object.keys(env.mergeConflicts?.materials||{}).length>0;
       if(confirmMerge&&!confirm('Merge different Terrain / Assets sound groups? Review the selected groups and warnings.'))return;
       const profile=Object.fromEntries(materialSources.map(source=>[source,Object.fromEntries(env.materialFamilies.map(family=>[family,materialValue(source,family)]))]));
-      env=await api('/environment',{mode:'materials',profile,confirmMerge,revision:env.revision});materialDrafts={};
+      env=await api('/environment',{mode:'materials',profile,materialCategories:Object.fromEntries(categorySources.map(source=>[source,Object.fromEntries(Object.keys(env.materialCategories[source]).map(name=>[name,categoryValue(source,name)]))])),confirmMerge,revision:env.revision});materialDrafts={};categoryDrafts={};
     }else{
-      const profile=Object.fromEntries(Object.keys(eventLabels).map(k=>[k,eventDrafts[k]??env.events[k]??'']));
-      env=await api('/environment',{mode:'events',profile,revision:env.revision});eventDrafts={};
+      // The server validates a complete event profile. Save only this page's drafts;
+      // retain saved values and unsaved edits belonging to the other event page.
+      const keys=pageEvents();
+      const profile=Object.fromEntries(Object.keys(eventLabels).map(k=>[k,(keys.includes(k)?eventDrafts[k]:undefined)??env.events[k]??'']));
+      env=await api('/environment',{mode:'events',profile,revision:env.revision});
+      for(const key of keys)delete eventDrafts[key];
     }
     showEnvironment();envStatus('Saved · next Play / Runtime build','success');
   }
@@ -248,7 +286,7 @@
     el('library-owner').innerHTML='<option value="all">All owners</option><option value="common">Common · shared</option>'+Array.from(owners,([slug,name])=>`<option value="monster:${escape(slug)}">${escape(name)} · ${escape(slug)}</option>`).join('');
     el('library-owner').value=[...el('library-owner').options].some(o=>o.value===oldFilter)?oldFilter:'all';
     if(first){el('event').innerHTML='<option value="">Choose event</option>'+eventOptions();el('filter').innerHTML='<option value="">All events</option>'+eventOptions();updateTags(true);}
-    renderNavigation();render();if(page==='mixer'){if(!mix)await loadMixer();}else if(page.startsWith('environment-')){await refreshEnvironment();}else syncTimeline(prefer);schedulePoll();
+    renderNavigation();render();if(page==='mixer'){if(!mix)await loadMixer();}else if(profilePage(page)){await refreshEnvironment();}else syncTimeline(prefer);schedulePoll();
   }
   async function run(fn,onError=status){if(busy){onError('Another sound operation is running.','error');return;}busy=true;el('submit').disabled=true;try{await fn();}catch(e){onError(e.message||String(e),'error');}finally{busy=false;el('submit').disabled=false;if(data){filename();el('publish-pending').disabled=!data.publication.configured||!pending().length;}}}
   function readFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Could not read WAV'));reader.readAsDataURL(file);});}

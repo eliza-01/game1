@@ -27,10 +27,10 @@ local grass=instance('BasePart',{},instance('Model',{LandscapeAssetSlug='hill'})
 local sand=instance('BasePart',{},instance('Model',{Game1DecoAssetSlug='sand'}))
 local glass=instance('BasePart',{},instance('Model',{Game1DecoAssetSlug='glass'}))
 local function classify(part,material,source,family)local a,b=surface.Classify(part,{Name=material});eq(a,source);eq(b,family)end
-for mat,family in pairs({Ground='earth',Mud='earth',Grass='grass',LeafyGrass='grass',Snow='snow',Glacier='snow',Sand='sand',Rock='stone',Brick='stone',Slate='stone',Metal='metal',DiamondPlate='metal',WoodPlanks='wood'})do classify(terrain,mat,'terrain',family)end
+for mat,family in pairs({Ground='ground',Mud='ground',Grass='grass',LeafyGrass='grass',Snow='snow',Glacier='snow',Sand='sand',Rock='stone',Brick='stone',Slate='stone',Metal='metal',DiamondPlate='metal',WoodPlanks='wood'})do classify(terrain,mat,'terrain',family)end
 classify(terrain,'Water','terrain',nil)
 -- Complete native material families (both Terrain and hand-built Parts).
-local nativeFamilies={earth={'Ground','Mud'},grass={'Grass','LeafyGrass'},snow={'Snow','Ice','Glacier'},sand={'Sand','Salt'},stone={'Rock','Slate','Basalt','CrackedLava','Limestone','Sandstone','Granite','Marble','Concrete','Brick','Cobblestone','Pavement','Pebble','Asphalt','CeramicTiles','ClayRoofTiles','RoofShingles','Plaster'},metal={'Metal','CorrodedMetal','DiamondPlate','Foil'},wood={'Wood','WoodPlanks'}}
+local nativeFamilies={ground={'Ground','Mud','Sandstone'},grass={'Grass','LeafyGrass'},snow={'Snow','Ice','Glacier'},sand={'Sand','Salt'},stone={'Rock','Slate','Basalt','CrackedLava','Limestone','Granite','Marble','Concrete','Brick','Cobblestone','Pavement','Pebble','Asphalt','CeramicTiles','ClayRoofTiles','RoofShingles','Plaster'},metal={'Metal','CorrodedMetal','DiamondPlate','Foil'},wood={'Wood','WoodPlanks'}}
 local nativeBridge=instance('Model')
 local nativeDeck=instance('BasePart',{},nativeBridge)
 local nativePillar=instance('BasePart',{},nativeBridge)
@@ -60,7 +60,7 @@ classify(sand,'SmoothPlastic','assets','sand')
 classify(instance('BasePart',{},instance('Model',{Game1DecoAssetSlug='snow'})),'SmoothPlastic','assets','snow')
 classify(glass,'Wood','assets',nil) -- explicit semantic material wins
 classify(instance('BasePart',{Game1LocationSurfaceMaterial='stone'},instance('Model',{Game1DecoAssetSlug='bridge'})),'SmoothPlastic','assets','wood') -- registry beats stale attr
-classify(instance('BasePart',{Game1LocationSurfaceMaterial='soil'}),'SmoothPlastic','assets','earth')
+classify(instance('BasePart',{Game1LocationSurfaceMaterial='soil'}),'SmoothPlastic','assets','ground')
 classify(instance('BasePart'),'Metal','assets','metal')
 classify(instance('BasePart',{Game1HouseCollisionOwned=true}),'SmoothPlastic','assets',nil)
 classify(instance('BasePart',{},nil,'Game1ActorBodies'),'Metal',nil,nil)
@@ -129,5 +129,36 @@ local count=rayCount
 setHit(nativeDeck,'WoodPlanks');eq(Run.ForSample(npc,row)(step),aw);eq(rayCount,count+1)
 setHit(nativePillar,'Limestone');eq(Run.ForSample(npc,row)(step),ast);eq(rayCount,count+2)
 setHit(nativePillar,'Grass');eq(Run.ForSample(npc,row)(step),tg);eq(rayCount,count+3)
-modules.data={cues={}};local disabled=dofile('src/client/audio/RunSurfaceSound.luau');eq(disabled.ForSample(player,row),nil);eq(disabled.Radius({clipRadius=40}),40);eq(rayCount,count+3)
+-- M800g: old Earth bindings are still usable, native overrides do not leak
+-- into registered assets, and warm-up follows the same migrated bank.
+local ground=cue(':boots_earth:step',75)
+modules.data={materialCategories={Limestone='ground',WoodPlanks='stone',Grass=''},materials={surface={earth='g',stone='ast',wood='aw'}},cues={g=ground,ast=ast,aw=aw}}
+local remapped=dofile('src/client/audio/RunSurfaceSound.luau')
+local beforeOverrides=rayCount
+setHit(terrain,'Limestone');eq(remapped.ForSample(npc,row)(step),ground)
+setHit(nativePillar,'Limestone');eq(remapped.ForSample(npc,row)(step),ground)
+setHit(nativeDeck,'WoodPlanks');eq(remapped.ForSample(npc,row)(step),ast)
+setHit(bridge,'WoodPlanks');eq(remapped.ForSample(npc,row)(step),aw)
+setHit(grass,'Limestone');eq(remapped.ForSample(npc,row)(step),step) -- authored grass stays grass
+setHit(terrain,'Grass');eq(remapped.ForSample(npc,row)(step),step)
+setHit(terrain,'Sandstone');eq(remapped.ForSample(npc,row)(step),ground)
+eq(rayCount,beforeOverrides+7)
+local prepared={};remapped.AppendWarmCues({clips={a=row}},prepared);eq(#prepared,3);eq(prepared[1],ground)
+eq(surface.Bindings({terrain={earth='ground-old'},assets={ground='other'}}).ground,'ground-old')
+-- M800i: independent source mapping, including explicit fallback and missing map.
+local sand=cue(':boots_sand:step',75)
+modules.data={materialCategories={terrain={Limestone='sand',WoodPlanks=''},parts={Limestone='stone',WoodPlanks='stone'}},materials={surface={ground='g',sand='sand',stone='ast',wood='aw'}},cues={g=ground,sand=sand,ast=ast,aw=aw}}
+local split=dofile('src/client/audio/RunSurfaceSound.luau')
+local splitCount=rayCount
+setHit(terrain,'Limestone');eq(split.ForSample(npc,row)(step),sand)
+setHit(nativePillar,'Limestone');eq(split.ForSample(npc,row)(step),ast)
+setHit(terrain,'WoodPlanks');eq(split.ForSample(npc,row)(step),step)
+setHit(nativeDeck,'WoodPlanks');eq(split.ForSample(npc,row)(step),ast)
+setHit(bridge,'Limestone');eq(split.ForSample(npc,row)(step),aw)
+eq(rayCount,splitCount+5)
+modules.data.materialCategories={terrain={Limestone='ground'}}
+local oneSource=dofile('src/client/audio/RunSurfaceSound.luau')
+setHit(nativePillar,'Limestone');eq(oneSource.ForSample(npc,row)(step),ast)
+local finalCount=rayCount
+modules.data={cues={}};local disabled=dofile('src/client/audio/RunSurfaceSound.luau');eq(disabled.ForSample(player,row),nil);eq(disabled.Radius({clipRadius=40}),40);eq(rayCount,finalCount)
 print('M799 real classification/physical probe/actual crossing: terrain, asset, alias, LOD-style collider, fallback, gain, radius, no extra query OK')

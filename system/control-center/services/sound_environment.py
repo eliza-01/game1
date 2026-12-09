@@ -36,8 +36,9 @@ class SoundEnvironment:
     def load(self):
         p = self.root / MANIFEST
         data = json.loads(p.read_text(encoding='utf-8')) if p.exists() else {'schemaVersion':1,'zones':{},'events':{}}
-        if not isinstance(data,dict) or not {'schemaVersion','zones','events'} <= set(data) or set(data) - {'schemaVersion','zones','events','materials','combat'} or data['schemaVersion'] != 1 or not all(isinstance(data[k],dict) for k in ('zones','events')):
+        if not isinstance(data,dict) or not {'schemaVersion','zones','events'} <= set(data) or set(data) - {'schemaVersion','zones','events','materials','combat','materialCategories'} or data['schemaVersion'] != 1 or not all(isinstance(data[k],dict) for k in ('zones','events')):
             raise ValueError('Invalid environment sound manifest')
+        materials.category_overrides(data.get('materialCategories', {}))
         materials.normalize(data.get('materials', {}))
         combat.normalize(data.get('combat', {}))
         return data
@@ -60,7 +61,7 @@ class SoundEnvironment:
         with self.lock:
             data, zones, groups = self.load(), self.zones(), self.groups()
             _, warnings = self.resolve(data,zones,groups)
-            return dict(data, materials=materials.normalize(data.get('materials', {})), materialFamilies=list(materials.FAMILIES), combat=combat.normalize(data.get('combat', {})), mergeConflicts={'materials':materials.conflicts(data.get('materials',{})), 'combat':combat.conflicts(data.get('combat',{}))}, revision=hashlib.sha256(encoded(data).encode()).hexdigest(),
+            return dict(data, materials=materials.normalize(data.get('materials', {})), materialFamilies=list(materials.FAMILIES), materialCategories=materials.category_snapshot(data.get('materialCategories', {})), materialCategoryDefaults=materials.category_snapshot({}), combat=combat.normalize(data.get('combat', {})), mergeConflicts={'materials':materials.conflicts(data.get('materials',{})), 'combat':combat.conflicts(data.get('combat',{}))}, revision=hashlib.sha256(encoded(data).encode()).hexdigest(),
                 locations=[{'id':k,'name':r['name'],'ready':bool(r.get('parts')) and not r.get('needsCapture')} for k,r in sorted(zones.items())],
                 groups=[{'id':k,'label':k.replace(':',' ').strip(), 'events':sorted({e for r in rows for e in r['events']}),
                          'approvedByEvent':{e:sum(approved(r) for r in rows if e in r['events']) for e in sorted({e for r in rows for e in r['events']})}} for k,rows in sorted(groups.items())], warnings=warnings)
@@ -109,6 +110,10 @@ class SoundEnvironment:
                 for rows in bound.values():
                     for group in rows.values():
                         if not self.rows(group,'step',groups): raise ValueError('Choose a compatible Common step group')
+                if 'materialCategories' in payload:
+                    overrides=materials.category_save(payload['materialCategories'])
+                    if overrides: data['materialCategories']=overrides
+                    else: data.pop('materialCategories',None)
                 if bound: data['materials']=bound
                 else: data.pop('materials',None)
             elif mode=='combat':
@@ -154,6 +159,8 @@ class SoundEnvironment:
             if key not in EVENTS: raise ValueError('Unknown environment event')
             c=cue(group,key,key)
             if c: result['events'][key]=c
+        overrides=materials.category_overrides(data.get('materialCategories',{}))
+        if overrides: result['materialCategories']=overrides
         bound=materials.compile_bindings(data.get('materials',{}),cue)
         if bound: result['materials']=bound
         contacts=combat.compile_bindings(data.get('combat',{}),cue)

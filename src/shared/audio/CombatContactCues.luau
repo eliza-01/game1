@@ -30,7 +30,7 @@ function Cues.Actor(mode)
 end
 function Cues.World(mode,part,material)
     if not Cues.HasWorld(mode) or not part or not material then return nil end
-    local source,family=Surface.Classify(part,material)
+    local source,family=Surface.Classify(part,material,Data.materialCategories)
     local rows=source and worldRows[mode]
     return rows and family and rows[family] or nil
 end

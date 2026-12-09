@@ -90,7 +90,7 @@ class SurfaceWaterBrowser(unittest.TestCase):
         field.select_option(':alt:step');p.once('dialog',lambda d:d.dismiss());p.locator('#sounds-environment-save').click();self.assertEqual(path.read_bytes(),raw)
         p.once('dialog',lambda d:d.accept());p.locator('#sounds-environment-save').click();p.wait_for_function("document.querySelector('#sounds-environment-status').textContent.startsWith('Saved')")
         self.assertEqual(env.load()['materials'],{'surface':{'grass':':alt:step'}})
-        self.b.go('environment-events');enter=p.locator('[data-env-field=waterenter]');enter.wait_for();self.assertEqual(enter.locator('option[value="guardian_01:private:waterenter"]').count(),0)
+        self.b.go('gameplay-events');enter=p.locator('[data-env-field=waterenter]');enter.wait_for();self.assertEqual(enter.locator('option[value="guardian_01:private:waterenter"]').count(),0)
         enter.select_option(':splash:waterenter');p.locator('[data-env-field=waterexit]').select_option(':splash:waterexit');p.locator('#sounds-environment-save').click();p.wait_for_function("document.querySelector('#sounds-environment-status').textContent.startsWith('Saved')")
         self.assertEqual(env.load()['events'],{'waterenter':':splash:waterenter','waterexit':':splash:waterexit'})
         self.b.go('library');p.locator('#sounds-file').set_input_files({'name':'river_waterenter_01.wav','mimeType':'audio/wav','buffer':workspace.wav(value=12)})

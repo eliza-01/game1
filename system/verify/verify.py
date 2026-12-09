@@ -66,6 +66,8 @@ try:
         err('SoundEnvironmentData stale or disabled; restart Control Center and inspect environment warnings')
     else:
         for profile in authored['zones'].values(): env.normalize_zone(profile)
+        if sound_materials.category_overrides(compiled_env.get('materialCategories',{})) != sound_materials.category_overrides(authored.get('materialCategories',{})):
+            err('SoundEnvironmentData material categories stale or invalid')
         cues=compiled_env['cues']
         references=[p[slot] for p in compiled_env['zones'].values() for slot in SLOTS if slot in p]+list(compiled_env['events'].values())
         for event,ref in compiled_env['events'].items():

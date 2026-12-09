@@ -57,7 +57,7 @@ function RunSurface.AppendWarmCues(actor,cues)
         if eligible then break end
     end
     if not eligible then return end
-    for _,family in ipairs({"earth","grass","snow","stone","sand","metal","wood"}) do
+    for _,family in ipairs({"ground","grass","snow","stone","sand","metal","wood"}) do
         local cue=Data.cues[bindings[family]]
         if cue then cues[#cues+1]=cue end
     end
@@ -83,7 +83,7 @@ function RunSurface.Resolve(model)
     params.CollisionGroup=nav.CollisionGroup
     local hit=Workspace:Raycast(nav.Position,Vector3.new(0,-(distance+FLOOR_SLACK),0),params)
     if not hit or hit.Normal.Y<=.2 then return nil end
-    local source,family=Surface.Classify(hit.Instance,hit.Material)
+    local source,family=Surface.Classify(hit.Instance,hit.Material,Data.materialCategories)
     local ref=source and family and bindings[family]
     return ref and Data.cues[ref] or nil
 end

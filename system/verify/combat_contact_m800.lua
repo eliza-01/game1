@@ -47,6 +47,32 @@ eq(bowWorld.World('bow',native,{Name='Limestone'}),'stone')
 eq(bowWorld.World('bow',native,{Name='WoodPlanks'}),'wood')
 eq(bowWorld.World('bow',bridge,{Name='Limestone'}),'wood')
 eq(bowWorld.World('bow',instance('BasePart',{Game1LocationCollisionOwned=true}),{Name='Wood'}),nil)
+-- M800g: both combat consumers read the same native remapping as run.
+modules.data={materialCategories={Limestone='ground',WoodPlanks='stone',Grass=''},cues=data.cues,combat={melee={surface={earth='body',wood='wood',stone='stone'}},bow={surface={ground='arrow',wood='wood',stone='stone'}}}}
+local remapped=dofile('src/shared/audio/CombatContactCues.luau')
+for _,mode in ipairs({'melee','bow'}) do
+    eq(remapped.World(mode,native,{Name='Limestone'}),mode=='melee' and 'body' or 'arrow')
+    eq(remapped.World(mode,terrain,{Name='Sandstone'}),mode=='melee' and 'body' or 'arrow')
+    eq(remapped.World(mode,native,{Name='WoodPlanks'}),'stone')
+    eq(remapped.World(mode,bridge,{Name='WoodPlanks'}),'wood')
+    eq(remapped.World(mode,terrain,{Name='Grass'}),nil)
+end
+-- M800i: both combat modes honor independent Terrain / Part mappings.
+modules.data.materialCategories={terrain={Limestone='sand',Grass=''},parts={Limestone='stone',Grass='wood'}}
+modules.data.combat.melee.surface.sand='body'
+modules.data.combat.bow.surface.sand='arrow'
+local split=dofile('src/shared/audio/CombatContactCues.luau')
+for _,mode in ipairs({'melee','bow'}) do
+    eq(split.World(mode,terrain,{Name='Limestone'}),mode=='melee' and 'body' or 'arrow')
+    eq(split.World(mode,native,{Name='Limestone'}),'stone')
+    eq(split.World(mode,terrain,{Name='Grass'}),nil)
+    eq(split.World(mode,native,{Name='Grass'}),'wood')
+    eq(split.World(mode,bridge,{Name='Limestone'}),'wood')
+end
+modules.data.materialCategories={parts={Limestone='ground'}}
+local oneSource=dofile('src/shared/audio/CombatContactCues.luau')
+eq(oneSource.World('melee',terrain,{Name='Limestone'}),'stone')
+eq(oneSource.World('melee',native,{Name='Limestone'}),'body')
 -- Disabled banks perform no material lookup and create no transport.
 modules.data={cues={}};local disabled=dofile('src/shared/audio/CombatContactCues.luau');assert(not disabled.HasMelee());eq(disabled.World('melee',bridge,{Name='Wood'}),nil);modules.data=data
 local mt={__sub=function(a,b)return {Magnitude=math.abs(a.x-b.x)}end}

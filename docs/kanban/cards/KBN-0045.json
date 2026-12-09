@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "6d38395fd34b638182536b1d405b712e1249d600b9d087bf6e3732857d772651",
+  "specSha256": "57fa05329bcee250190f9b43c451ee8e5de458ba311bcd09ed8fc042169b0482",
   "dependsOn": [],
-  "revision": 17,
-  "updatedAt": "2026-12-09T20:41:19.283738+00:00",
+  "revision": 20,
+  "updatedAt": "2026-12-09T21:00:41.972917+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -116,6 +116,21 @@
     {
       "id": "KBN-0045-T21",
       "title": "M800f: swim registration and actor timeline event",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T22",
+      "title": "M800g: editable native categories and Ground migration",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T23",
+      "title": "M800h: categorized event lists, material search and stable disclosure",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T24",
+      "title": "M800i: independent Terrain / Roblox Parts material categories",
       "done": true
     }
   ],
@@ -305,6 +320,36 @@
       "title": "M800f: native swim stroke timing and separate water contact events",
       "status": "NOT_RUN",
       "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A32",
+      "title": "M800g: native map authoring, compatibility and runtime consumer regression",
+      "status": "PASS",
+      "evidence": "4/4 focused; actual Lua run/melee/bow doubles; Chromium, 83 PASS + 1 unrelated skip, verify.py PASS."
+    },
+    {
+      "id": "KBN-0045-A33",
+      "title": "M800g: Studio/DEV remapped Terrain and native Parts, registered semantic isolation",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A34",
+      "title": "M800h: authoring navigation and save isolation",
+      "status": "PASS",
+      "evidence": "49/49 automated, including 2 focused Chromium tests and real API/store roundtrip; no runtime code changes."
+    },
+    {
+      "id": "KBN-0045-A35",
+      "title": "M800i: source-specific maps, migration, browser and contact regression",
+      "status": "PASS",
+      "evidence": "63/63 automated; actual Lua contact doubles and Chromium; verify.py PASS."
+    },
+    {
+      "id": "KBN-0045-A36",
+      "title": "M800i: native Terrain/Parts split for run/melee/bow",
+      "status": "NOT_RUN",
+      "evidence": "Check Limestone Sand vs Stone and managed semantic isolation in Studio/DEV."
     }
   ]
 }

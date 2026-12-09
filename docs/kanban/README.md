@@ -1,5 +1,11 @@
 # Eyesland Development Kanban — порядок работы
 
+**M800i · Independent native material categories (KBN-0045).** Terrain / Roblox Parts have separate editable material-to-family maps; shared Run/Melee/Bow banks and managed semantic material unchanged. Old shared map migrates to both sources, search/open/source retained; reset current source. См. `docs/workflows/M800I_NATIVE_MATERIAL_SOURCES_RU.md`.
+
+**M800h · Sound authoring organization (KBN-0045).** Environment Events: Weather / Time of day; Gameplay Events: Water contact. Same event manifest, separate page Save, no runtime changes. Material category search + open/filter state preserved across Save, Reset and navigation. См. `docs/workflows/M800H_SOUND_AUTHORING_RU.md`.
+
+**M800g · Editable Roblox material categories (KBN-0045; native NOT_RUN).** Materials: 45 native materials, 43 editable, Ground replaces Earth, Sandstone → Ground default, saved sparse overrides for Terrain / ordinary Parts shared by Run and Melee/Bow; managed semantic identity independent. Legacy Earth bindings preserved, Runtime sourceDigest and category projection verified, no new raycasts/loops, M799b timing preserved. См. `docs/workflows/M800G_MATERIAL_CATEGORIES_RU.md`.
+
 **M800f · Swim sound registration / timeline (KBN-0045; native NOT_RUN).** `swim` added to Library and Characters/NPCs timed events; `swim_move` prefers `swim`, `swim_idle` prefers `idle`, `swim_death` prefers death/fall. Existing animation sampler, Common/Unique, no runtime changes; waterenter/waterexit remain independent. См. `docs/workflows/M800F_SWIM_SOUND_RU.md`.
 
 **M800e · Unified materials / water contact events (KBN-0045; native NOT_RUN).** Run и каждый Melee/Bow используют одну таблицу семи материалов; строгий выбор источника M800c сохранён. Non-destructive legacy merge, conflict review (provisional Terrain), Common waterenter/waterexit for all actors via existing Swimming/water index, 30 Hz local / 4 Hz nearby remote, existing pool, no remotes. Scope: custom M771 water, not Terrain voxel water. См. `docs/workflows/M800E_SURFACE_WATER_RU.md`.

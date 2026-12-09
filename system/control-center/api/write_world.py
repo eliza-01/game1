@@ -73,6 +73,9 @@ def route(path, body, deps):
             manager = deps['lod_manager']
             action = manager.preflight if path.endswith('/preflight') else manager.prepare
             if deps.get('sound_timelines'): deps['sound_timelines'].export()
+            if deps.get('sounds') and deps.get('publication_config'):
+                from api.sounds import environment
+                environment(deps).export()
             return 200, action(body())
         except (ValueError, OSError, RuntimeError, KeyError) as error:
             return 400, {'error': str(error)}
@@ -669,7 +672,11 @@ def route(path, body, deps):
 
     if path == "/api/locations/register":
         try:
-            return out(200, locations.register(body()))
+            result = locations.register(body())
+            if deps.get("sounds") and deps.get("publication_config"):
+                from api.sounds import refresh_environment
+                result["soundWarnings"] = refresh_environment(deps)
+            return out(200, result)
         except Exception as error:
             return out(400, {"error": str(error)})
 
@@ -687,7 +694,11 @@ def route(path, body, deps):
 
     if path == "/api/locations/delete":
         try:
-            return out(200, locations.delete(body()))
+            result = locations.delete(body())
+            if deps.get("sounds") and deps.get("publication_config"):
+                from api.sounds import refresh_environment
+                result["soundWarnings"] = refresh_environment(deps)
+            return out(200, result)
         except Exception as error:
             return out(400, {"error": str(error)})
 

@@ -109,6 +109,7 @@ monster_animations = MonsterAnimationStore(ROOT)
 from services.sound_catalog import SoundCatalog
 from services.sound_timelines import SoundTimelines
 from services.sound_mixer import SoundMixer
+from services.sound_environment import SoundEnvironment
 sounds = SoundCatalog(ROOT, monster_animations)
 monster_spawns = MonsterSpawnStore(ROOT, monsters, monster_animations, run_monster_spawn_bridge)
 # NPC data uses the same proven asset pipelines, with its own SQLite DB and runtime registries.
@@ -222,6 +223,13 @@ try:
 except Exception as exc:
     sound_timelines.write_runtime({})
     print(f'[sound timelines] Runtime export disabled: {exc}')
+
+sound_environment = SoundEnvironment(ROOT, sounds, publication_config)
+try:
+    for warning in sound_environment.export(): print('[sound environment] ' + warning)
+except Exception as exc:
+    sound_environment.write_runtime({'zones':{},'events':{},'cues':{},'sourceDigest':''})
+    print(f'[sound environment] Runtime export disabled: {exc}')
 
 native_layers = NativeLayerCatalog(ROOT)
 try:

@@ -70,7 +70,7 @@ function Service.MeleeArc(root: BasePart, reach: number, arcAngle: number, facin
 end
 
 -- Weather system integration: call LandscapeSwayService.Wind(strength, seconds).
--- Sound is played locally only when a real published asset ID is configured.
+-- M797: client Environment → Events plays the configured approved Common group.
 function Service.Wind(strength: number, seconds: number)
     if not remote then return end
     if type(strength) ~= "number" or strength ~= strength or type(seconds) ~= "number" or seconds ~= seconds then return end

@@ -13,6 +13,4 @@ return table.freeze({
     Duration = 6,
     Decay = 0.75,
     Frequency = 7.5,
-    -- Supply a published wind Sound asset before enabling the sound.
-    WindSoundId = "",
 })

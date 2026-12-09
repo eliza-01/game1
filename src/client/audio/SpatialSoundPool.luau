@@ -14,7 +14,7 @@ local function release(voice)
     local sound=voice.sound
     if sound and sound.Parent then sound:Stop(); sound.Parent=nil
     elseif voice.busy then voice.sound=nil end -- destroyed with source
-    voice.busy=false;voice.key=nil;voice.source=nil
+    voice.busy=false;voice.key=nil;voice.source=nil;voice.baseVolume=nil
 end
 function Pool.new(localParent, mixer)
     return setmetatable({localParent=localParent,mixer=mixer,banks={oneShot={},loop={},music={}},
@@ -32,7 +32,7 @@ function Pool:Update(now, listener)
                 elseif source and (not position or not listener or (position-listener).Magnitude>=sound.RollOffMaxDistance) then release(voice)
                 elseif sound.IsLoaded then
                     if not sound.IsPlaying or (not sound.Looped and now>voice.deadline) then release(voice) end
-                elseif now-voice.started>LOAD_TIMEOUT then
+                elseif now-voice.started>voice.loadTimeout then
                     local id=sound.SoundId
                     if not self.warned[id] then self.warned[id]=true;warn("[game1][sounds] audio unavailable or not permitted: "..id) end
                     release(voice)
@@ -44,24 +44,32 @@ function Pool:Update(now, listener)
     return active
 end
 function Pool:StopLoop(key)
+    local voice=self:LoopVoice(key)
+    if not voice then return false end
+    release(voice);return true
+end
+function Pool:LoopVoice(key)
     for _, bankName in ipairs({"loop","music"}) do
         for _, voice in ipairs(self.banks[bankName]) do
-            if voice.busy and voice.key==key then release(voice);return true end
+            if voice.busy and voice.key==key then return voice end
         end
     end
-    return false
 end
-function Pool:Play(source, cue, listener, channel, priority, key)
+function Pool:LoopState(key)
+    local voice=self:LoopVoice(key)
+    if not voice then return nil end
+    return voice.sound.IsLoaded and "ready" or "loading"
+end
+function Pool:SetLoopGain(key,gain)
+    local voice=self:LoopVoice(key)
+    if not voice then return false end
+    voice.sound.Volume=voice.baseVolume*math.clamp(gain,0,1)
+    return true
+end
+function Pool:Play(source, cue, listener, channel, priority, key, initialGain)
     local position=source and source.Parent and positionOf(source)
     if source and (not position or not listener) then return false end
-    if key~=nil then
-        -- Stable caller-owned key: repeated requests never restart a running loop.
-        for _, bankName in ipairs({"loop","music"}) do
-            for _, v in ipairs(self.banks[bankName]) do
-                if v.busy and v.key==key then return true end
-            end
-        end
-    end
+    if key~=nil and self:LoopVoice(key) then return true end
     local distance=position and (position-listener).Magnitude or 0
     local candidates={}
     for _, variant in ipairs(cue.variants) do
@@ -91,7 +99,7 @@ function Pool:Play(source, cue, listener, channel, priority, key)
     local sound=voice.sound
     sound.SoundId="rbxassetid://"..variant.assetId
     sound.SoundGroup=self.mixer.Group(channel)
-    sound.Volume=variant.volume
+    sound.Volume=variant.volume*(initialGain or 1)
     sound.RollOffMode=Enum.RollOffMode.Linear
     sound.RollOffMinDistance=0
     sound.RollOffMaxDistance=variant.distance
@@ -100,8 +108,9 @@ function Pool:Play(source, cue, listener, channel, priority, key)
     sound.TimePosition=0
     sound.Parent=source or self.localParent
     local now=os.clock()
-    voice.busy=true;voice.source=source;voice.key=key;voice.priority=priority;voice.started=now
-    voice.deadline=now+LOAD_TIMEOUT+variant.duration/sound.PlaybackSpeed+1
+    voice.baseVolume=variant.volume;voice.busy=true;voice.source=source;voice.key=key;voice.priority=priority;voice.started=now
+    voice.loadTimeout=bankName=="music" and 15 or bankName=="loop" and 8 or LOAD_TIMEOUT
+    voice.deadline=now+voice.loadTimeout+variant.duration/sound.PlaybackSpeed+1
     history[cue.group]=variant.key
     sound:Play()
     return true

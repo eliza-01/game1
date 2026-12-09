@@ -51,6 +51,30 @@ except (OSError, ValueError, TypeError, KeyError) as exc:
 finally:
     sys.path.pop(0)
 
+# Environment profiles are linked by ID, never by copied zone geometry or files.
+sys.path.insert(0, str(ROOT / 'system/control-center'))
+try:
+    from services.sound_environment import SoundEnvironment, source_digest, RUNTIME as ENV_RUNTIME, SLOTS
+    import re, json
+    env=SoundEnvironment(ROOT, None, None)
+    authored, zones=env.load(),env.zones()
+    runtime=(ROOT/ENV_RUNTIME).read_text(encoding='utf-8')
+    match=re.search(r"\[(=+)\[(.*)\]\1\]",runtime,re.S)
+    compiled_env=json.loads(match.group(2)) if match else {}
+    if compiled_env.get('sourceDigest') != source_digest(authored,zones):
+        err('SoundEnvironmentData stale or disabled; restart Control Center and inspect environment warnings')
+    else:
+        for profile in authored['zones'].values(): env.normalize_zone(profile)
+        cues=compiled_env['cues']
+        references=[p[slot] for p in compiled_env['zones'].values() for slot in SLOTS if slot in p]+list(compiled_env['events'].values())
+        if set(references)!=set(cues): err('SoundEnvironmentData cue references mismatch')
+        if not set(compiled_env['zones']).issubset(zones): err('SoundEnvironmentData contains unknown zone')
+        if runtime!=env.compiled(compiled_env): err('SoundEnvironmentData invalid generated format')
+except (OSError,ValueError,TypeError,KeyError,AttributeError) as exc:
+    err(f'Sound environment verification failed: {exc}')
+finally:
+    sys.path.pop(0)
+
 # Socket registry must be the exact projection of the saved authoring manifest.
 # Checking this before Rojo starts catches stale generated source on disk.
 import json

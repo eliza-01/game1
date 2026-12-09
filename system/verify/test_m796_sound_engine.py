@@ -54,7 +54,7 @@ class SoundEngineTests(unittest.TestCase):
     def test_client_consumers_use_one_engine(self):
         base=ROOT/'src/client'; engine=(base/'audio/SoundEngine.luau').read_text(); monster=(base/'audio/MonsterSoundController.luau').read_text(); wind=(base/'world/LandscapeSwayController.luau').read_text()
         self.assertIn('Engine.Subscribe',monster);self.assertNotIn('Heartbeat:Connect',monster)
-        self.assertIn('Engine.PlaySpatial',monster);self.assertIn('SoundEngine.PlayLocal',wind)
+        self.assertIn('Engine.PlaySpatial',monster);self.assertIn('EnvironmentSound.PlayEvent',wind); self.assertIn('Engine.PlayLocal',(base/'audio/EnvironmentSoundController.luau').read_text())
         self.assertEqual(engine.count('Heartbeat:Connect'),1)
         makers=[p.relative_to(base).as_posix() for p in base.rglob('*.luau') if 'Instance.new("Sound")' in p.read_text(encoding='utf-8')]
         self.assertEqual(makers,['audio/SpatialSoundPool.luau'])

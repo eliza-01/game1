@@ -44,16 +44,19 @@ function Engine.PlaySpatial(source,cue,channel,priority,position)
     if played then wake() end
     return played
 end
-function Engine.PlayLocal(cue,channel,priority)
-    local played=Pool:Play(nil,cue,nil,channel,priority)
+function Engine.PlayLocal(cue,channel,priority,gain)
+    if gain~=nil and gain<=0 then return false end
+    local played=Pool:Play(nil,cue,nil,channel,priority,nil,gain)
     if played then wake() end
     return played
 end
-function Engine.StartLoop(key,source,cue,channel,priority)
+function Engine.StartLoop(key,source,cue,channel,priority,initialGain)
     assert(type(key)=="string" and key~="","loop key required")
-    local played=Pool:Play(source,cue,listener(),channel,priority,key)
+    local played=Pool:Play(source,cue,listener(),channel,priority,key,initialGain)
     if played then wake() end
     return played
 end
+function Engine.LoopState(key) return Pool:LoopState(key) end
+function Engine.SetLoopGain(key,gain) return Pool:SetLoopGain(key,gain) end
 function Engine.StopLoop(key) return Pool:StopLoop(key) end
 return table.freeze(Engine)

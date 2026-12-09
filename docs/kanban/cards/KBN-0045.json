@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "6f32219e69e7151121019384fc858942ddfcfa2df3c16f970cb58444156c8710",
+  "specSha256": "b71c06da3363583724965e0161e8f5853f02ac30d22dc302383e5172e896d71d",
   "dependsOn": [],
-  "revision": 4,
-  "updatedAt": "2026-12-09T15:40:00+00:00",
+  "revision": 5,
+  "updatedAt": "2026-12-09T15:50:00+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -26,7 +26,7 @@
     {
       "id": "KBN-0045-T03",
       "title": "M797: Environment Events / Zones",
-      "done": false
+      "done": true
     },
     {
       "id": "KBN-0045-T04",
@@ -95,6 +95,18 @@
       "title": "M796b: native volume capture/restore/delete and collision regression",
       "status": "NOT_RUN",
       "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A07",
+      "title": "M797: native volume membership, zone audio and events",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A08",
+      "title": "M797: offline authoring/export and audio module regressions",
+      "status": "PASS",
+      "evidence": "6/6 M797 (Chromium, real stores and write adapter, Lua doubles); 21/21 M795–M796b; 26/26 M747–M751; 5/5 Studio Luau guard; verify.py PASS. Native NOT_RUN."
     }
   ]
 }

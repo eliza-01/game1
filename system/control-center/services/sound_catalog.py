@@ -17,7 +17,7 @@ from sqlite_connection import connect
 import opencloud_assets as cloud
 from services.sound_wav import normalize_wav
 
-EVENTS = ('step', 'attack', 'hit', 'damage', 'death', 'fall', 'land', 'idle', 'combatidle', 'aggro', 'spawn')
+EVENTS = ('step', 'attack', 'hit', 'damage', 'death', 'fall', 'land', 'idle', 'combatidle', 'aggro', 'spawn', 'music', 'ambient', 'wind', 'dawn', 'nightfall')
 DEFAULTS = {event: (1.0, 100) for event in EVENTS}  # M751: neutral gain, linear range in studs
 MAX_BYTES = 20 * 1024 * 1024
 TOKEN = re.compile(r'[a-z0-9]+(?:_[a-z0-9]+)*\Z')

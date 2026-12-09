@@ -22,6 +22,10 @@ def source_carrier(skeleton):
     return name
 
 
+class UnsupportedUpperBodyTopology(ValueError):
+    """Valid authored hierarchy without a supported independent upper branch."""
+
+
 def upper_mask(bones):
     parents = {b['name']: b.get('parent') or '' for b in bones}
     if len(parents) != len(bones) or not parents or any(not name for name in parents):
@@ -35,10 +39,11 @@ def upper_mask(bones):
             visited.add(current)
             current = parents[current]
     def spine(name):
-        return bool(re.fullmatch(r'spine(?:[._]\d+)?', name.lower()))
+        # Preserve exact authored names in the mask; match naming families only.
+        return bool(re.fullmatch(r'(?:spine(?:[._]\d+)?|bip\d+ spine(?:[._]?\d+)?)', name.lower()))
     bridges = [n for n, p in parents.items() if spine(n) and spine(p) and not spine(parents[p])]
     if len(bridges) != 1:
-        raise ValueError('expected exactly one upper-body bridge')
+        raise UnsupportedUpperBodyTopology('expected exactly one upper-body bridge')
     bridge = bridges[0]
     def in_branch(name):
         while name:
@@ -49,9 +54,9 @@ def upper_mask(bones):
     upper = sorted(n for n in parents if in_branch(n))
     lower_tokens = ('pelvis', 'hip', 'thigh', 'shin', 'calf', 'foot', 'toe', 'leg', 'paw', 'hoof', 'heel')
     if any(token in n.lower() for n in upper for token in lower_tokens):
-        raise ValueError('upper-body mask contains lower-body bones')
+        raise UnsupportedUpperBodyTopology('upper-body mask contains lower-body bones')
     if not any('foot' in n.lower() for n in set(parents) - set(upper)):
-        raise ValueError('no independently animated foot bones')
+        raise UnsupportedUpperBodyTopology('no independently animated foot bones')
     return parents, upper, bridge
 
 

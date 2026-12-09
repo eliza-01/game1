@@ -71,6 +71,7 @@
     el('workspace').hidden=!library;
     el('binding-owner-row').hidden=!binding;
     el('mixer-panel').hidden=page!=='mixer';
+    el('environment-panel').hidden=!page.startsWith('environment-');
     document.getElementById('sound-timeline-panel').hidden=!binding;
     document.getElementById('sound-timeline-editor').hidden=page!=='animations';
     document.getElementById('sound-timeline-gameplay').hidden=page!=='gameplay';
@@ -80,7 +81,8 @@
     if(page===next||busy)return;
     const previous=page;stopAudio();window.game1SoundTimelines?.stop();page=next;renderNavigation();
     if(next==='mixer'){if(!mix)run(loadMixer,mixStatus);return;}
-    if(data&&(previous==='library'||previous==='mixer'))syncTimeline(true);
+    if(next.startsWith('environment-')){run(async()=>{await refreshEnvironment();},envStatus);return;}
+    if(data&&(previous==='library'||previous==='mixer'||previous.startsWith('environment-')))syncTimeline(true);
   }
   let mix=null;
   const mixStatus=(message,kind='')=>{el('mixer-status').textContent=message;el('mixer-status').dataset.kind=kind;};
@@ -96,6 +98,67 @@
     const gains=Object.fromEntries(Array.from(el('mixer-channels').querySelectorAll('[data-channel]'),n=>[n.dataset.channel,Number(n.value)/100]));
     mix=await api('/mixer',{gains,revision:mix.revision});showMixer();mixStatus('Saved · next Play / Runtime build','success');
   },mixStatus);};
+  let env=null,envZone='',envDrafts=new Map(),eventDrafts={};
+  const envStatus=(message,kind='')=>{el('environment-status').textContent=message;el('environment-status').dataset.kind=kind;};
+  const defaults={priority:0,fade:2,volume:1,intervalMin:15,intervalMax:45,music:'',day:'',night:'',random:''};
+  const slotTypes={music:'music',day:'ambient',night:'ambient',random:'ambient'};
+  const slotLabels={music:'Music · loop',day:'Ambient day · loop',night:'Ambient night · loop',random:'Random ambience · local one-shot'};
+  const eventLabels={wind:'Wind · landscape gust',dawn:'Dawn · 06:00',nightfall:'Nightfall · 18:00'};
+  const groupSelect=(key,label,event,value)=>{
+    const groups=env.groups.filter(g=>g.events.includes(event));
+    const options=groups.map(g=>`<option value="${escape(g.id)}" ${g.id===value?'selected':''}>${escape(g.label)} · ${g.approvedByEvent[event]||0} approved</option>`).join('');
+    const missing=value&&!groups.some(g=>g.id===value)?`<option value="${escape(value)}" selected>Unavailable · ${escape(value)}</option>`:'';
+    return `<label class="sound-field">${escape(label)}<select data-env-field="${escape(key)}"><option value="">None</option>${options}${missing}</select></label>`;
+  };
+  const zoneDraft=()=>envDrafts.get(envZone)||{...defaults,...env?.zones[envZone]};
+  function showEnvironment(){
+    if(!env)return;
+    const zones=page==='environment-zones';
+    el('environment-heading').textContent=zones?'Zone audio':'Environment events';
+    el('environment-zone-row').hidden=!zones;
+    el('environment-clear').hidden=!zones;
+    el('environment-save').disabled=true;el('environment-clear').disabled=true;
+    const locations=[...env.locations,...Object.keys(env.zones).filter(id=>!env.locations.some(z=>z.id===id)).map(id=>({id,name:'Deleted · '+id,ready:false}))];
+    if(zones){
+      if(!locations.some(z=>z.id===envZone))envZone=locations[0]?.id||'';
+      el('environment-zone').innerHTML=locations.map(z=>`<option value="${escape(z.id)}">${escape(z.name)}${z.ready?'':' · unavailable'}</option>`).join('');
+      el('environment-zone').value=envZone;
+      const current=locations.find(z=>z.id===envZone);
+      if(!current){el('environment-fields').innerHTML='<p class="sound-hint">Create a volume in Zones first, then Reload.</p>';el('environment-warnings').textContent=env.warnings.join(' · ');envStatus('No zones');return;}
+      const draft=zoneDraft();
+      el('environment-fields').innerHTML=Object.entries(slotTypes).map(([k,event])=>groupSelect(k,slotLabels[k],event,draft[k])).join('')+
+        [['priority','Overlap priority',-100,100,1],['fade','Fade · seconds',0,10,.1],['volume','Profile volume',0,1,.05],['intervalMin','Random interval min · seconds',3,600,1],['intervalMax','Random interval max · seconds',3,600,1]].map(([k,label,min,max,step])=>`<label class="sound-field">${label}<input required type="number" data-env-field="${k}" value="${escape(draft[k])}" min="${min}" max="${max}" step="${step}"></label>`).join('');
+      el('environment-save').disabled=!current.ready;
+      el('environment-clear').disabled=!env.zones[envZone];
+    }else{
+      el('environment-fields').innerHTML=Object.entries(eventLabels).map(([k,label])=>groupSelect(k,label,k,eventDrafts[k]??env.events[k]??'')).join('')+'<p class="sound-hint sound-wide">Rain / thunder / storm: no authoritative game event yet.</p>';
+      el('environment-save').disabled=false;
+    }
+    el('environment-warnings').textContent=env.warnings.join(' · ');
+    envStatus('Ready');
+  }
+  async function refreshEnvironment(){
+    const latest=await api('/environment');
+    // Refresh metadata after returning from Library/Zones without overwriting dirty drafts or their revision.
+    if(env&&(envDrafts.size||Object.keys(eventDrafts).length))env={...env,locations:latest.locations,groups:latest.groups,warnings:latest.warnings};
+    else env=latest;
+    showEnvironment();
+  }
+  async function loadEnvironment(){env=await api('/environment');envDrafts.clear();eventDrafts={};showEnvironment();}
+  el('environment-zone').onchange=e=>{envZone=e.target.value;showEnvironment();};
+  el('environment-fields').oninput=e=>{const key=e.target.dataset.envField;if(!key)return;if(page==='environment-zones'){const draft=zoneDraft();draft[key]=e.target.type==='number'?e.target.valueAsNumber:e.target.value;envDrafts.set(envZone,draft);}else eventDrafts[key]=e.target.value;};
+  el('environment-refresh').onclick=()=>run(async()=>{if((envDrafts.size||Object.keys(eventDrafts).length)&&!confirm('Discard unsaved environment edits?'))return;await loadEnvironment();},envStatus);
+  async function saveEnvironment(clear=false){
+    if(page==='environment-zones'){
+      env=await api('/environment',{mode:'zone',id:envZone,profile:clear?null:zoneDraft(),revision:env.revision});envDrafts.delete(envZone);
+    }else{
+      const profile=Object.fromEntries(Object.keys(eventLabels).map(k=>[k,eventDrafts[k]??env.events[k]??'']));
+      env=await api('/environment',{mode:'events',profile,revision:env.revision});eventDrafts={};
+    }
+    showEnvironment();envStatus('Saved · next Play / Runtime build','success');
+  }
+  el('environment-form').onsubmit=e=>{e.preventDefault();run(()=>saveEnvironment(),envStatus);};
+  el('environment-clear').onclick=()=>{if(confirm('Remove audio profile? Zone geometry and audio resources are preserved.'))run(()=>saveEnvironment(true),envStatus);};
   function stop(){active=false;clearTimeout(pollTimer);pollTimer=null;window.game1SoundTimelines?.stop();stopAudio();}
   function stopAudio(){previewToken++;const a=el('player');a.pause();a.removeAttribute('src');a.load();a.hidden=true;if(url){URL.revokeObjectURL(url);url=null;}}
   function play(blob,token,onError=status){if(token!==previewToken||el('player').closest('[hidden]')?.id==='sounds-view')return;url=URL.createObjectURL(blob);const a=el('player');a.src=url;a.hidden=false;a.play().catch(e=>onError('Preview unavailable: '+e.message,'error'));}
@@ -132,7 +195,7 @@
     el('library-owner').innerHTML='<option value="all">All owners</option><option value="common">Common · shared</option>'+Array.from(owners,([slug,name])=>`<option value="monster:${escape(slug)}">${escape(name)} · ${escape(slug)}</option>`).join('');
     el('library-owner').value=[...el('library-owner').options].some(o=>o.value===oldFilter)?oldFilter:'all';
     if(first){el('event').innerHTML='<option value="">Choose event</option>'+eventOptions();el('filter').innerHTML='<option value="">All events</option>'+eventOptions();updateTags(true);}
-    renderNavigation();render();if(page==='mixer'){if(!mix)await loadMixer();}else syncTimeline(prefer);schedulePoll();
+    renderNavigation();render();if(page==='mixer'){if(!mix)await loadMixer();}else if(page.startsWith('environment-')){await refreshEnvironment();}else syncTimeline(prefer);schedulePoll();
   }
   async function run(fn,onError=status){if(busy){onError('Another sound operation is running.','error');return;}busy=true;el('submit').disabled=true;try{await fn();}catch(e){onError(e.message||String(e),'error');}finally{busy=false;el('submit').disabled=false;if(data){filename();el('publish-pending').disabled=!data.publication.configured||!pending().length;}}}
   function readFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Could not read WAV'));reader.readAsDataURL(file);});}
@@ -219,7 +282,7 @@
     if(action==='move-cancel'){row.querySelector('.sound-move').hidden=true;return;}
     if(action==='move-save'){
       const field=k=>row.querySelector(`[data-move=${k}]`), output=row.querySelector('[data-move-feedback]');
-      if(window.game1SoundTimelines?.hasDraft()){output.textContent='Save or discard the unsaved sound bindings before reassigning resources.';output.dataset.kind='error';return;}
+      if(window.game1SoundTimelines?.hasDraft()||envDrafts.size||Object.keys(eventDrafts).length){output.textContent='Save or discard the unsaved sound bindings before reassigning resources.';output.dataset.kind='error';return;}
       try{const result=await api('/reassign',{id,owner:field('owner').value,name:normalize(field('name').value),variant:field('variant').value});latestId=id;el('library-owner').value='all';el('search').value='';el('filter').value=result.event;el('state-filter').value='';await load(true);status('Reassigned · '+result.filename+' · existing audio preserved','success');}catch(error){output.textContent=error.message;output.dataset.kind='error';}return;
     }
     if(action==='preview'){stopAudio();const token=previewToken;const r=await api('/preview?id='+id);const bytes=Uint8Array.from(atob(r.wav),c=>c.charCodeAt(0));play(new Blob([bytes],{type:'audio/wav'}),token);return;}if(action==='save'){const profile=Object.fromEntries(Array.from(row.querySelectorAll('[data-profile]'),n=>[n.dataset.profile,n.value]));const result=await api('/save',{id,profile,events:checked(row)});await load();status('Saved'+(result.exportWarnings?.length?' · '+result.exportWarnings.join('; '):''));return;}status('Roblox · '+action);const r=await api('/'+action,{id});await load();status(r.state+(r.error?' · '+r.error:'')+(r.moderation?' · '+r.moderation:'')+(r.exportWarnings?.length?' · '+r.exportWarnings.join('; '):''));});};

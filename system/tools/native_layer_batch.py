@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import re
 
-from native_layer_trial import ROOT, read_manifest, upper_mask, published_clip, source_carrier
+from native_layer_trial import ROOT, read_manifest, upper_mask, published_clip, source_carrier, UnsupportedUpperBodyTopology
 
 MASK_VERSION = 'upper-v2'
 
@@ -112,7 +112,19 @@ def inventory(root=ROOT, *, allow_incomplete=False):
             profile_sig = profiles[identity]['skeletonSignature' if char else 'skeleton_signature']
             if not signature or signature != profile_sig:
                 raise ValueError('skeleton/profile mismatch: ' + identity)
-            parents, upper, bridge = upper_mask(skeleton['bones'])
+            try:
+                parents, upper, bridge = upper_mask(skeleton['bones'])
+            except UnsupportedUpperBodyTopology as exc:
+                # A non-biped actor cannot use the upper-branch parity trial.
+                # Keep its existing runtime fallback and expose coverage, not a
+                # false READY or a global HTTP failure. Bad ancestry/signatures
+                # remain hard errors; strict authoring batches still fail closed.
+                if not allow_incomplete or char:
+                    raise
+                excluded_sources.append(dict(kind=kind, identity=identity, bindingId=binding['id'],
+                                             reason='UNSUPPORTED_UPPER_BODY_TOPOLOGY',
+                                             coverageBlock='Unsupported upper-body topology: ' + str(exc)))
+                continue
             source = published_clip(manifest, binding[clip_key])
             row = clips[source['clipId']]
             if not re.fullmatch(r'[a-fA-F0-9]{64}', source['sha256']):

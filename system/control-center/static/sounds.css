@@ -72,3 +72,7 @@
 @media(max-width:520px){#sounds-view .sound-nav-group{width:100%}#sounds-view .sound-filters label:first-child{grid-column:1/-1}}
 
 .sound-mixer-channels{max-width:660px;display:grid;gap:8px;margin:12px 0}.sound-mixer-row{display:grid;grid-template-columns:110px minmax(100px,1fr) 58px;gap:12px;align-items:center}.sound-mixer-row output{text-align:right;font-variant-numeric:tabular-nums}.sound-mixer-row:first-child{padding-bottom:8px;border-bottom:1px solid var(--border,#444)}
+
+#sounds-view #sounds-environment-zone-row{max-width:480px;margin-bottom:12px}
+#sounds-view #sounds-environment-fields{max-width:760px}
+#sounds-view #sounds-environment-warnings{display:block;margin-top:8px;overflow-wrap:anywhere}

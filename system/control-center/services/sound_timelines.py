@@ -28,6 +28,13 @@ def approved(row):
             and str(row.get('asset_id') or '').isdigit() and int(row['asset_id']) > 0)
 
 
+def runtime_variants(rows, gain=1, fixed_pitch=False):
+    return [dict(assetId=str(r['asset_id']), key=r['filename'],
+        volume=min(1,r['profile']['volume']*gain), distance=r['profile']['distance'],
+        pitch=0 if fixed_pitch else r['profile']['pitch'], duration=r['duration'])
+        for r in rows if approved(r)]
+
+
 class SoundTimelines:
     def __init__(self, root, catalog, monsters, timelines, config):
         self.root = Path(root)
@@ -150,12 +157,7 @@ class SoundTimelines:
             return self.catalog.reassign(payload)
 
     def variants(self, cue, owner, items):
-        variants=[]
-        for r in self.candidates(items,owner,cue['event'],cue['group'],cue.get('variant','')):
-            if approved(r):
-                variants.append(dict(assetId=str(r['asset_id']), key=r['filename'],
-                    volume=min(1,r['profile']['volume']*cue.get('gain',1)), distance=r['profile']['distance'], pitch=r['profile']['pitch'], duration=r['duration']))
-        return variants
+        return runtime_variants(self.candidates(items,owner,cue['event'],cue['group'],cue.get('variant','')),cue.get('gain',1))
 
     def resolve(self,data,catalog,rows):
         items=catalog['items']; result={}; warnings=[]

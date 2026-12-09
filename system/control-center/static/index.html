@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=739">
-<link rel="stylesheet" href="sounds.css?v=796">
+<link rel="stylesheet" href="sounds.css?v=797">
 </head>
 <body>
 <header>
@@ -426,7 +426,7 @@
 <nav class="sound-nav" aria-label="Sound sections">
 <div class="sound-nav-group"><button data-sound-page="library" type="button" aria-pressed="true">Library</button></div>
 <div class="sound-nav-group"><span>Animations</span><button type="button" disabled title="Planned · M799">Characters</button><button type="button" disabled title="Planned · M799">NPCs</button><button data-sound-page="animations" type="button" aria-pressed="false">Monsters</button></div>
-<div class="sound-nav-group"><span>Environment</span><button type="button" disabled title="Planned · M797">Events</button><button type="button" disabled title="Planned · M797">Zones</button><button type="button" disabled title="Planned · M798">Assets</button><button type="button" disabled title="Planned · M798">Materials</button></div>
+<div class="sound-nav-group"><span>Environment</span><button data-sound-page="environment-events" type="button" aria-pressed="false">Events</button><button data-sound-page="environment-zones" type="button" aria-pressed="false">Zones</button><button type="button" disabled title="Planned · M798">Assets</button><button type="button" disabled title="Planned · M798">Materials</button></div>
 <div class="sound-nav-group"><span>Gameplay</span><button data-sound-page="gameplay" type="button" aria-pressed="false">Monsters</button><button type="button" disabled title="Planned · M800">Other events</button></div>
 <div class="sound-nav-group"><button type="button" disabled title="Planned · M800">Interface</button><button data-sound-page="mixer" type="button" aria-pressed="false">Mixer</button></div>
 </nav><small class="sound-hint">Disabled sections are planned, not active yet.</small>
@@ -467,6 +467,13 @@
 <form id="sounds-mixer-form"><div id="sounds-mixer-channels" class="sound-mixer-channels"></div><div class="actions"><button id="sounds-mixer-save" class="primary" type="submit" disabled>Save mix</button><button id="sounds-mixer-reset" type="button" disabled>Reset to 100%</button></div></form>
 <div id="sounds-mixer-status" class="sound-feedback" role="status">Load project mix.</div>
 <small class="sound-hint">Voice budgets: 24 shared one-shots · 6 loops · 2 music. Combat takes priority over ambience when the one-shot pool is full. Browser WAV preview remains raw.</small>
+</section>
+<section id="sounds-environment-panel" class="panel" hidden>
+<div class="section-title"><div><h3 id="sounds-environment-heading">Environment</h3><small class="sound-hint">Common Library groups · only approved Audio IDs play in Runtime</small></div><button id="sounds-environment-refresh" type="button">Reload</button></div>
+<div id="sounds-environment-zone-row" hidden><label class="sound-field">Zone<select id="sounds-environment-zone"></select></label></div>
+<form id="sounds-environment-form"><div id="sounds-environment-fields" class="sound-fields"></div><div class="actions"><button id="sounds-environment-save" class="primary" type="submit" disabled>Save</button><button id="sounds-environment-clear" type="button" disabled>Remove profile</button></div></form>
+<div id="sounds-environment-status" class="sound-feedback" role="status">Load environment profiles.</div>
+<small id="sounds-environment-warnings" class="sound-hint"></small>
 </section>
 <audio id="sounds-player" controls hidden></audio>
 </div>
@@ -1402,7 +1409,7 @@
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
 <script src="sound-timelines.js?v=795"></script>
-<script src="sounds.js?v=796"></script>
+<script src="sounds.js?v=797"></script>
 <script src="character-assets.js?v=795"></script>
 <script src="interface-icons.js?v=739"></script>
 <script src="asset-section-order.js?v=1"></script>
@@ -1425,7 +1432,7 @@
 <script src="animation-speed-filters.js?v=1"></script>
 <script src="animation-speed.js?v=478"></script>
 <script src="timelines.js?v=360"></script>
-<script src="locations.js?v=79602"></script>
+<script src="locations.js?v=797"></script>
 <script src="shared-asset-retirement.js?v=4"></script>
 <script src="studio-sync.js?v=237"></script>
 <script src="asset-atlas-actions.js?v=1"></script>

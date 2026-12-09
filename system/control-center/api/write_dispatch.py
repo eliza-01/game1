@@ -16,7 +16,7 @@ def _refresh_sound_bindings(path, response, deps):
     if response[0] < 300 and (path.startswith(('/api/monster-animations/','/api/monster-animation-bindings/','/api/monsters/',
                 '/api/npc-animations/','/api/npc-animation-bindings/','/api/npcs/', '/api/animation-bindings/', '/api/characters/'))
             or path.startswith('/api/animations/') and not path.startswith('/api/animations/native-layers/')
-            or path in ('/api/monsters','/api/npcs','/api/characters')):
+            or path in ('/api/monsters','/api/npcs','/api/characters','/api/animations/native-layers/verify')):
         warnings = sounds.refresh_export(deps)
         if warnings and isinstance(response[1], dict):
             response[1]['soundExportWarnings'] = warnings

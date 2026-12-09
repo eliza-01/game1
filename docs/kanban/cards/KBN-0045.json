@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "b44742e73166fea8377560374d5ed81ed2f0d696b997bc9235ac01ca7d943432",
+  "specSha256": "6d38395fd34b638182536b1d405b712e1249d600b9d087bf6e3732857d772651",
   "dependsOn": [],
-  "revision": 14,
-  "updatedAt": "2026-12-09T19:25:08.991213+00:00",
+  "revision": 17,
+  "updatedAt": "2026-12-09T20:41:19.283738+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -101,6 +101,21 @@
     {
       "id": "KBN-0045-T18",
       "title": "M800c: native Roblox surface material families and strict managed identity",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T19",
+      "title": "M800d: one shared player Run sound timeline per rig",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T20",
+      "title": "M800e: unified material binding tables and Common water contact events",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T21",
+      "title": "M800f: swim registration and actor timeline event",
       "done": true
     }
   ],
@@ -254,6 +269,42 @@
       "title": "M800c: material enum families, runtime classification and regression",
       "status": "PASS",
       "evidence": "36/36 automated including real Lua doubles, Chromium, Luau preflight guard; verify.py PASS. Native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A26",
+      "title": "M800d: shared Run authoring/runtime alias and safe migration regression",
+      "status": "PASS",
+      "evidence": "43/43 automated: six M800d including Chromium, real Lua controller with Roblox doubles, M748/M798–M800 and Luau guard; native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A27",
+      "title": "M800d: male/female normal and attack Run foot-contact phase across 1hs/hands/bow",
+      "status": "NOT_RUN",
+      "evidence": "Native common combat Lower parity is not ordinary full-body phase proof. Female durations differ; check actual contact phase for each consumer."
+    },
+    {
+      "id": "KBN-0045-A28",
+      "title": "M800e: merge review / water authoring / runtime observer regression",
+      "status": "PASS",
+      "evidence": "5/5 focused tests including Chromium, real Lua modules with Roblox doubles; broader regression recorded in workflow."
+    },
+    {
+      "id": "KBN-0045-A29",
+      "title": "M800e: Studio/DEV/mobile material and water contact native acceptance",
+      "status": "NOT_RUN",
+      "evidence": "Check shared material cues across native/managed sources, local and remote swimming transitions, jitter and mobile budgets."
+    },
+    {
+      "id": "KBN-0045-A30",
+      "title": "M800f: registration, actor swim timeline and export",
+      "status": "PASS",
+      "evidence": "2/2 focused, Chromium and real stores; 86/86 regression including Lua controller with doubles."
+    },
+    {
+      "id": "KBN-0045-A31",
+      "title": "M800f: native swim stroke timing and separate water contact events",
+      "status": "NOT_RUN",
+      "evidence": ""
     }
   ]
 }

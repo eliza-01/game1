@@ -23,7 +23,7 @@ local bridge=instance('BasePart',{},instance('Model',{Game1DecoAssetSlug='old'})
 local actor=instance('BasePart',{},nil,'Game1ActorBodies')
 local function cue(name,id,radius,volume)return {event='hit',group=name,variants={{key=name,assetId=id,volume=volume or 1,pitch=0,distance=radius,duration=.3}}}end
 local wood,stone,body,arrow,muted=cue('wood','1',80),cue('stone','2',120),cue('body','3',60),cue('arrow','4',100),cue('muted','5',90,0)
-local data={cues={wood=wood,stone=stone,body=body,arrow=arrow,muted=muted,other=cue('unbound','6',200)},combat={melee={assets={wood='wood',stone='stone'},terrain={stone='stone'},actor='body'},bow={actor='arrow',terrain={snow='muted'}}}}
+local data={cues={wood=wood,stone=stone,body=body,arrow=arrow,muted=muted,other=cue('unbound','6',200)},combat={melee={surface={wood='wood',stone='stone'},actor='body'},bow={actor='arrow',surface={snow='muted'}}}}
 modules.data=data
 local Cues=dofile('src/shared/audio/CombatContactCues.luau');modules.cues=Cues
 assert(Cues.HasMelee() and Cues.HasWorld('melee') and not Cues.HasWorld('bow'))
@@ -40,7 +40,7 @@ eq(Cues.World('melee',terrain,{Name='Grass'}),nil)
 eq(Cues.World('bow',terrain,{Name='Snow'}),nil)
 eq(Cues.Actor('bow'),'arrow');eq(Cues.Radius('arrow'),100);eq(Cues.Get('other'),nil);eq(Cues.Get('muted'),nil)
 -- Bow uses exactly the same classifier, but its own bank.
-modules.data={cues=data.cues,combat={bow={assets={wood='wood',stone='stone'}}}}
+modules.data={cues=data.cues,combat={bow={surface={wood='wood',stone='stone'}}}}
 local bowWorld=dofile('src/shared/audio/CombatContactCues.luau')
 assert(bowWorld.HasWorld('bow'))
 eq(bowWorld.World('bow',native,{Name='Limestone'}),'stone')

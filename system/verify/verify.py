@@ -54,7 +54,7 @@ finally:
 # Environment profiles are linked by ID, never by copied zone geometry or files.
 sys.path.insert(0, str(ROOT / 'system/control-center'))
 try:
-    from services.sound_environment import SoundEnvironment, source_digest, RUNTIME as ENV_RUNTIME, SLOTS
+    from services.sound_environment import SoundEnvironment, source_digest, RUNTIME as ENV_RUNTIME, SLOTS, EVENTS
     from services import sound_materials, sound_combat
     import re, json
     env=SoundEnvironment(ROOT, None, None)
@@ -68,15 +68,21 @@ try:
         for profile in authored['zones'].values(): env.normalize_zone(profile)
         cues=compiled_env['cues']
         references=[p[slot] for p in compiled_env['zones'].values() for slot in SLOTS if slot in p]+list(compiled_env['events'].values())
+        for event,ref in compiled_env['events'].items():
+            if event not in EVENTS or ref != event+'|'+authored['events'].get(event,'') or (event in ('waterenter','waterexit') and cues.get(ref,{}).get('event') != event):
+                err('SoundEnvironmentData invalid environment event cue')
         contact=compiled_env.get('materials',{})
         authored_contact=sound_materials.normalize(authored.get('materials',{}))
-        for source, rows in sound_materials.normalize(contact).items():
+        if set(contact) & set(sound_materials.LEGACY):
+            authored_contact=sound_materials.validated(authored.get('materials',{}))
+        for source, rows in sound_materials.validated(contact).items():
             for family, ref in rows.items():
                 references.append(ref)
                 if ref != 'step|' + authored_contact.get(source,{}).get(family,'') or cues.get(ref,{}).get('event') != 'step':
                     err('SoundEnvironmentData invalid contact cue')
         authored_hits={(mode,source,family):group for mode,source,family,group in sound_combat.entries(authored.get('combat',{}))}
-        for mode,source,family,ref in sound_combat.entries(compiled_env.get('combat',{})):
+        authored_hits.update({(mode,source,family):group for mode,source,family,group in sound_combat.entries(authored.get('combat',{}),legacy=True)})
+        for mode,source,family,ref in sound_combat.entries(compiled_env.get('combat',{}),legacy=True):
             references.append(ref)
             if ref != 'hit|' + authored_hits.get((mode,source,family),'') or cues.get(ref,{}).get('event') != 'hit':
                 err('SoundEnvironmentData invalid combat contact cue')

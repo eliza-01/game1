@@ -7,10 +7,11 @@ import re
 import uuid
 from pathlib import Path
 from services.sound_catalog import publication_approved
+from services import sound_run_bindings
 
 
 TIMED = ('step', 'attack', 'death', 'fall', 'idle', 'combatidle')
-ACTOR_TIMED = TIMED + ('jump', 'land', 'equip', 'voice', 'release')
+ACTOR_TIMED = TIMED + ('jump', 'land', 'equip', 'voice', 'release', 'swim')
 GAMEPLAY = ('hit', 'damage', 'land', 'aggro', 'spawn')
 MAX_MARKERS = 32
 
@@ -43,12 +44,14 @@ def runtime_variants(rows, gain=1, fixed_pitch=False):
 
 
 class SoundTimelines:
-    def __init__(self, root, catalog, monsters, timelines, config):
+    def __init__(self, root, catalog, monsters, timelines, config, native_layers=None):
         self.root = Path(root)
         self.catalog, self.monsters, self.timelines, self.config = catalog, monsters, timelines, config
         self.path = self.root / 'assets/manifests/sound-timelines.json'
         self.runtime_path = self.root / 'src/shared/audio/SoundCueData.luau'
         self.lock = catalog.lock
+        self.native_layers = native_layers
+        self.native_run_warning = None
 
     def load(self):
         if not self.path.exists():
@@ -83,6 +86,17 @@ class SoundTimelines:
                         slot=clip.get('slot') or '', variant=clip.get('variant') or 0, looped=bool(clip.get('looped')),
                         weaponSet=clip.get('weapon_set') or '', scope=clip.get('scope') or '',
                         animationRevision=str(clip.get('revision') or ''), animationSourceHash=str(clip.get('sha256') or ''))
+        self.native_run_warning = None
+        try:
+            if self.native_layers is not None:
+                self.native_layers.export_runtime(self.config())
+            # Apply on a copy: an invalid native registry must never disable
+            # unrelated animation/monster sounds or leave partial alias rows.
+            annotated = {key: dict(row) for key, row in rows.items()}
+            sound_run_bindings.annotate(self.root, annotated)
+            rows = annotated
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+            self.native_run_warning = 'Shared Run unavailable: ' + str(exc)
         return snapshot, rows
 
     @staticmethod
@@ -106,6 +120,7 @@ class SoundTimelines:
         key = str(payload.get('key') or '')
         row = rows.get(key)
         if row is None: raise ValueError('Unknown registered animation')
+        if row.get('runCanonicalKey'): raise ValueError('Use the shared Run timeline for this character')
         duration = float(payload.get('duration') or 0)
         if not math.isfinite(duration) or not (0 < duration <= 600 or allow_unknown and duration == 0): raise ValueError('Enter actual clip duration (0–600 s)')
         raw = payload.get('markers')
@@ -126,19 +141,26 @@ class SoundTimelines:
     def snapshot(self):
         with self.lock:
             catalog, rows = self.context(); data = self.load()
+            bindings, _ = sound_run_bindings.project(data['clips'], rows)
             _, warnings = self.resolve(data, catalog, rows)
             combat = {(r['subjectType'],r['subjectId'],r['clipId']):r for r in self.timelines.snapshot()['items']}
             for row in rows.values():
                 attack = combat.get((row['subjectType'],row['subjectId'],row['clipId']), {})
                 row['combatEvents'] = attack.get('events', {})
-                row['duration'] = attack.get('duration', 0)
-            return dict(clips=list(rows.values()), bindings=data['clips'], events=data['events'],
+                row['duration'] = row.get('runDuration', attack.get('duration', 0))
+            return dict(clips=[r for r in rows.values() if not r.get('runCanonicalKey')], bindings=bindings, events=data['events'],
                 timedEvents=TIMED, actorTimedEvents=ACTOR_TIMED, gameplayEvents=GAMEPLAY, warnings=warnings)
 
     def save_clip(self, payload):
         with self.lock:
             catalog, rows = self.context(); key, draft = self.validate_clip(payload,catalog['items'],rows)
             data = self.load()
+            sound_run_bindings.project(data['clips'], rows)
+            row = rows[key]
+            if row.get('runMergeReview') and payload.get('confirmRunMerge') is not True:
+                raise ValueError('Confirm consolidation of previous weapon Run timelines')
+            for alias in row.get('runAliasKeys', []):
+                data['clips'].pop(alias, None)
             if draft['markers']: data['clips'][key] = draft
             else: data['clips'].pop(key, None)
             self.commit(data, catalog, rows)
@@ -179,12 +201,14 @@ class SoundTimelines:
         return runtime_variants(self.candidates(items,owner,cue['event'],cue['group'],cue.get('variant','')),cue.get('gain',1))
 
     def resolve(self,data,catalog,rows):
-        items=catalog['items']; result={}; warnings=[]
+        items=catalog['items']; result={}
+        bindings, warnings = sound_run_bindings.project(data['clips'], rows, runtime=True)
+        if self.native_run_warning: warnings.append(self.native_run_warning)
         def resolve_cue(cue,owner,label):
             variants=self.variants(cue,owner,items)
             if not variants: warnings.append(label+': no approved compatible sound')
             return variants
-        for key, binding in data['clips'].items():
+        for key, binding in bindings.items():
             row=rows.get(key)
             if not row or not row['animationAssetId'].isdigit() or int(row['animationAssetId'])<=0:
                 warnings.append(key+': animation missing/unpublished'); continue
@@ -209,6 +233,8 @@ class SoundTimelines:
             old=actor['clips'].get(asset)
             if old is not None and old!=runtime: raise ValueError('Conflicting sound timelines for reused animation asset: '+key)
             actor['clips'][asset]=runtime
+            if row.get('sharedRun') and not row.get('runMergeReview'):
+                actor['runAliases'] = {alias:asset for alias in row['runAliasAssets']}
         for owner, events in data['events'].items():
             if owner not in {m['slug'] for m in catalog['monsters']}:
                 warnings.append(owner+': monster missing'); continue
@@ -217,6 +243,8 @@ class SoundTimelines:
                 variants=resolve_cue(cue,owner,owner+' '+event)
                 if variants: actor['events'][event]=dict(group=cue['group'],variants=variants)
         for owner, actor in list(result.items()):
+            if any(alias in actor['clips'] for alias in actor.get('runAliases', {})):
+                raise ValueError('Conflicting shared Run animation asset: '+owner)
             variants=[v for c in actor['clips'].values() for m in c['markers'] for v in m['variants']]
             variants += [v for e in actor['events'].values() for v in e['variants']]
             if not variants: del result[owner]; continue

@@ -3,7 +3,7 @@ local Data=require(script.Parent:WaitForChild("SoundEnvironmentData"))
 local Surface=require(script.Parent:WaitForChild("SurfaceSoundMaterial"))
 local banks=Data.combat or {}
 local Cues={}
-local radii,worldEnabled={},{}
+local radii,worldEnabled,worldRows={},{},{}
 for mode, bank in pairs(banks) do
     local function collect(ref)
         local cue=Data.cues[ref]
@@ -16,10 +16,9 @@ for mode, bank in pairs(banks) do
         return radius
     end
     if bank.actor then collect(bank.actor) end
-    for _,source in ipairs({"terrain","assets"}) do
-        for _,ref in pairs(bank[source] or {}) do
-            if (collect(ref) or 0)>0 then worldEnabled[mode]=true end
-        end
+    worldRows[mode]=Surface.Bindings(bank)
+    for _,ref in pairs(worldRows[mode]) do
+        if (collect(ref) or 0)>0 then worldEnabled[mode]=true end
     end
 end
 function Cues.HasWorld(mode)
@@ -32,7 +31,7 @@ end
 function Cues.World(mode,part,material)
     if not Cues.HasWorld(mode) or not part or not material then return nil end
     local source,family=Surface.Classify(part,material)
-    local rows=source and banks[mode][source]
+    local rows=source and worldRows[mode]
     return rows and family and rows[family] or nil
 end
 function Cues.Get(ref)

@@ -218,7 +218,17 @@ try:
     SoundMixer(ROOT, sounds.lock).export()
 except (OSError, ValueError, TypeError) as exc:
     print(f'[sound mixer] Export failed; correct manifest before Runtime build: {exc}')
-sound_timelines = SoundTimelines(ROOT, sounds, monsters, timelines, publication_config)
+native_layers = NativeLayerCatalog(ROOT)
+try:
+    native_layers.export_runtime(publication_config())
+except Exception as exc:
+    # Never leave a previously generated active registry after failed startup validation.
+    from services.native_layer_runtime import write_actor_runtime, write_player_runtime
+    write_actor_runtime(ROOT, {})
+    write_player_runtime(ROOT, {"layers": {}, "curves": {}})
+    print(f"[native layers] Runtime export disabled: {exc}")
+
+sound_timelines = SoundTimelines(ROOT, sounds, monsters, timelines, publication_config, native_layers)
 try:
     for warning in sound_timelines.export(): print('[sound timelines] ' + warning)
 except Exception as exc:
@@ -231,16 +241,6 @@ try:
 except Exception as exc:
     sound_environment.write_runtime({'zones':{},'events':{},'cues':{},'sourceDigest':''})
     print(f'[sound environment] Runtime export disabled: {exc}')
-
-native_layers = NativeLayerCatalog(ROOT)
-try:
-    native_layers.export_runtime(publication_config())
-except Exception as exc:
-    # Never leave a previously generated active registry after failed startup validation.
-    from services.native_layer_runtime import write_actor_runtime, write_player_runtime
-    write_actor_runtime(ROOT, {})
-    write_player_runtime(ROOT, {"layers": {}, "curves": {}})
-    print(f"[native layers] Runtime export disabled: {exc}")
 
 # Application composition root for read-only HTTP adapters. Built once, not per request.
 READ_SOURCES = MappingProxyType({

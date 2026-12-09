@@ -34,7 +34,7 @@ class PublishedReplacement(unittest.TestCase):
     def assert_runtime(self,asset,duration):
         v=self.f.runtime()['guardian_01']['clips']['100']['markers'][0]['variants'][0]
         rt=json.loads((self.f.root/RUNTIME).read_text().split('[=[',1)[1].split(']=]',1)[0])
-        surface=rt['cues'][rt['materials']['terrain']['grass']]['variants'][0]
+        surface=rt['cues'][rt['materials']['surface']['grass']]['variants'][0]
         for variant in (v,surface):
             self.assertEqual(variant['assetId'],asset);self.assertEqual(variant['duration'],duration)
         self.assertEqual(self.f.timeline.path.read_bytes(),self.timeline);self.assertEqual(self.env.load(),self.environment)

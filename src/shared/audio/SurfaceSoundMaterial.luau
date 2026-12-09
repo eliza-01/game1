@@ -40,7 +40,16 @@ function Surface.Classify(part, material)
         return "assets", nil
     end
     -- Hand-built Parts, MeshParts, unions, etc. use their actual contact Material.
-    -- They share the non-Terrain audio bank; no registration or extra ray required.
+    -- All contact sources share the same audio bank; no registration or extra ray required.
     return "assets", material and ROBLOX[material.Name] or nil
+end
+-- Migration read only: old generated modules can survive until the next
+-- Control Center export. New projections contain only `surface`.
+function Surface.Bindings(bank)
+    if bank.surface then return bank.surface end
+    local rows={}
+    for family, ref in pairs(bank.assets or {}) do rows[family]=ref end
+    for family, ref in pairs(bank.terrain or {}) do rows[family]=ref end
+    return rows
 end
 return table.freeze(Surface)

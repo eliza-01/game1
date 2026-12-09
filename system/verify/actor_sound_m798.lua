@@ -47,14 +47,14 @@ local function model(attrs,tracks)
  local m={Parent=true,GetAttribute=function(_,k)return attrs[k]end,FindFirstChild=function(_,k)if k=='Visual' or k=='ImportedRig'then return rig elseif k=='HumanoidRootPart'then return root end end}
  root.model=m;return m,root
 end
-local lb=track('300',.1,true,movement);local la=track('301',.1,false,action)
-local rb=track('300',.1,true,movement);local ra=track('301',.1,false,action)
+local lb=track('311',.1,true,movement);local la=track('301',.1,false,action)
+local rb=track('312',.1,true,movement);local ra=track('301',.1,false,action)
 local nl=track('999',.1,true,lowerPriority);local na=track('301',.1,false,action)
 local lm,lr=model({AnimationProfileId='human_male',LifeState='Alive'},{lb})
 local rm,rr=model({AnimationProfileId='human_male',LifeState='Alive'},{rb})
 local nm,nr=model({NpcSlug='guard_01',Game1NpcRuntime=true,Game1MnpcRigReady=true,LifeState='Alive'},{na,nl})
 local player={Character=lm};local other={Character=rm};services.Players={LocalPlayer=player,GetPlayers=function()return{player,other}end}
-modules.data={character__human_male={subjectType='characters',clipRadius=100,clips={['300']=walk,['301']=attack}},npc__guard_01={subjectType='npcs',clipRadius=100,clips={['300']=walk,['301']=attack}}}
+modules.data={character__human_male={subjectType='characters',clipRadius=100,runAliases={['311']='300',['312']='300',['399']='300'},clips={['300']=walk,['301']=attack}},npc__guard_01={subjectType='npcs',clipRadius=100,clips={['300']=walk,['301']=attack}}}
 local slow,frame;local function cb(dt,p)slow(dt,p);frame(dt,p)end;local voices={};local warmCount=0;modules.engine={Priority={Combat=3,Character=2,OwnStep=4},WarmSteps=function(cues)warmCount=warmCount+1;eq(#cues,2)end,Subscribe=function(fn,fast)if fast then frame=fn else slow=fn end end,PlaySpatial=function(root,marker,channel,priority,position,gain,immediate)voices[#voices+1]={root,marker.event,channel,marker.group,gain,immediate,priority}end}
 modules.localowner={GetSoundTracks=function()return lb,la,'attack',1 end};modules.remote={GetSoundTracks=function()return ra,rb,true,2 end};modules.lod={Visible=function()return true end};modules.visibility={Full=function()return true end};modules.index={Query=function()return{[nm]=true}end};modules.npc={GetSoundLowerTrack=function()return nl,'300',nl end}
 local client=node({character=node({animation=node({CharacterAnimationController='localowner',RemotePlayerAttackController='remote'}),RemoteCharacterLod='lod'}),actor=node({MnpcClientSpatialIndex='index',ActorLocalVisibility='visibility',NpcAttackLocomotionController='npc'})})
@@ -79,4 +79,17 @@ cb(.03,pos);eq(#voices,6) -- no duplicate phase
 lb.TimePosition=.69;frame(.48,pos);eq(#voices,6)
 lb.TimePosition=.71;rb.TimePosition=.71;nl.TimePosition=.71;frame(.02,pos);eq(#voices,7);eq(voices[7][1],lr);eq(warmCount,1)
 slow(.50,pos);eq(#voices,9)
-print('M798 sampler, native handoff, reverse locomotion, bounce, terminal, three actor paths OK')
+-- A weapon/Lower handoff uses the same canonical row and real track phase.
+local newBase=track('399',.72,true,lowerPriority);lb=newBase
+frame(.01,pos);eq(#voices,9)
+newBase.TimePosition=.21;frame(.49,pos);eq(#voices,10);eq(voices[10][1],lr)
+-- M800f: swim strokes are timed one-shots, independent of water enter/exit.
+local swim=track('400',.1,true,movement)
+modules.data.character__human_male.clips['400']={slot='swim_move',markers={{time=.2,event='swim'},{time=.7,event='swim'}}}
+modules.localowner.GetSoundTracks=function()return swim,nil,nil,nil end
+frame(.03,pos);eq(#voices,10)
+swim.TimePosition=.21;frame(.11,pos);eq(#voices,11);eq(voices[11][1],lr);eq(voices[11][2],'swim');eq(voices[11][3],'Characters')
+frame(.03,pos);eq(#voices,11)
+swim.TimePosition=.71;frame(.5,pos);eq(#voices,12);eq(voices[12][2],'swim')
+swim.TimePosition=.21;frame(.5,pos);eq(#voices,13);eq(voices[13][2],'swim')
+print('M798 sampler, native handoff, reverse locomotion, bounce, terminal, three actor paths and M800f swim OK')

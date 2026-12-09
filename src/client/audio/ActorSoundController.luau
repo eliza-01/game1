@@ -116,8 +116,11 @@ local function bestTrack(r, excluded, baseOnly)
     end
     return best
 end
+local function clipRow(actor, asset)
+    return actor.clips[actor.runAliases and actor.runAliases[asset] or asset]
+end
 local function sample(r, state, track, asset, dt, position, mode, playKey)
-    local row = r.actor.clips[asset or Sampler.Asset(track)]
+    local row = clipRow(r.actor, asset or Sampler.Asset(track))
     local selectCue
     Sampler.Step(state, track, row, dt, mode, r.fresh, r.starts[track] == true, function(marker)
         local gain
@@ -159,9 +162,9 @@ local function step(r, dt, position)
     -- Keep one owner per channel. If the locomotion is the only selected
     -- track, keep it in the lower clock so attack transitions do not reset it.
     if base and base == main then base = nil end
-    local row = r.actor.clips[Sampler.Asset(main)]
+    local row = clipRow(r.actor, Sampler.Asset(main))
     if not base and row and (row.slot == "run" or row.slot == "walk") then base, main = main, nil end
-    local baseRow = r.actor.clips[lowerId or Sampler.Asset(base)]
+    local baseRow = clipRow(r.actor, lowerId or Sampler.Asset(base))
     local moving = composed and baseRow and (baseRow.slot == "walk" or baseRow.slot == "run")
     sample(r,r.main,main,nil,dt,position,moving and "nonsteps" or "all",playKey)
     sample(r,r.lower,base,lowerId,dt,position,composed and "steps" or "all")

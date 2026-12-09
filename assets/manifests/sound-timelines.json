@@ -1,5 +1,21 @@
 {
   "clips": {
+    "character__human_female|human_female__base__swim_move__01": {
+      "animationAssetId": "113043347593772",
+      "animationRevision": "1",
+      "animationSourceHash": "be8458aca3f6fb6d7bef884e78415689f0ce3c10ba26eba789ddef2ef49d7ca0",
+      "duration": 0.6333333253860474,
+      "markers": [
+        {
+          "event": "swim",
+          "gain": 1.0,
+          "group": ":move:swim",
+          "id": "mmxgllnxqcx46cd",
+          "normalizedTime": 0.23722627737226276,
+          "variant": ""
+        }
+      ]
+    },
     "character__human_female|human_female__weapon__1hs__run__01": {
       "animationAssetId": "89877200678956",
       "animationRevision": "3",

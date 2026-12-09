@@ -133,14 +133,14 @@
   const defaults={priority:0,fade:2,volume:1,intervalMin:15,intervalMax:45,music:'',day:'',night:'',random:''};
   const slotTypes={music:'music',day:'ambient',night:'ambient',random:'ambient'};
   const slotLabels={music:'Music · loop',day:'Ambient day · loop',night:'Ambient night · loop',random:'Random ambience · local one-shot'};
-  const eventLabels={wind:'Wind · landscape gust',dawn:'Dawn · 06:00',nightfall:'Nightfall · 18:00'};
+  const eventLabels={wind:'Wind · landscape gust',dawn:'Dawn · 06:00',nightfall:'Nightfall · 18:00',waterenter:'Water · enter',waterexit:'Water · exit'};
   const groupSelect=(key,label,event,value,empty='None')=>{
     const groups=env.groups.filter(g=>g.events.includes(event));
     const options=groups.map(g=>`<option value="${escape(g.id)}" ${g.id===value?'selected':''}>${escape(g.label)} · ${g.approvedByEvent[event]||0} approved</option>`).join('');
     const missing=value&&!groups.some(g=>g.id===value)?`<option value="${escape(value)}" selected>Unavailable · ${escape(value)}</option>`:'';
     return `<label class="sound-field">${escape(label)}<select data-env-field="${escape(key)}"><option value="">${escape(empty)}</option>${options}${missing}</select></label>`;
   };
-  const materialSources=['terrain','assets'];
+  const materialSources=['surface'];
   const materialValue=(source,family)=>materialDrafts[`${source}:${family}`]??env.materials?.[source]?.[family]??'';
   const combatModes=['melee','bow'];
   const combatValue=(mode,source,family)=>combatDrafts[`${mode}:${source}:${family||''}`]??(source==='actor'?env.combat?.[mode]?.actor:env.combat?.[mode]?.[source]?.[family])??'';
@@ -167,15 +167,15 @@
       el('environment-clear').disabled=!env.zones[envZone];
     }else if(combat){
       el('environment-fields').innerHTML='<label class="sound-field sound-wide">Contact type<select data-combat-mode><option value="melee">Melee / NPC / Monster</option><option value="bow">Arrow impact</option></select></label><p class="sound-hint sound-wide">Common hit groups · confirmed contacts only. Blank = silent. Registered assets use Surface Material; ordinary Roblox Parts use their native Material. Body is independent of technical collider material.</p>'+groupSelect(`${combatMode}:actor:`,'Actor · body','hit',combatValue(combatMode,'actor'),'None')+
-        materialSources.map(source=>`<div class="sound-material-bank"><b>${source==='terrain'?'Terrain · Roblox':'Assets / Roblox Parts'}</b>${env.materialFamilies.map(family=>groupSelect(`${combatMode}:${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'hit',combatValue(combatMode,source,family),'None')).join('')}</div>`).join('');
+        materialSources.map(source=>`<div class="sound-material-bank"><b>All surfaces</b>${env.materialFamilies.map(family=>groupSelect(`${combatMode}:${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'hit',combatValue(combatMode,source,family),'None')).join('')}</div>`).join('');
       el('environment-fields').querySelector('[data-combat-mode]').value=combatMode;
       el('environment-save').disabled=false;
     }else if(materials){
       el('environment-fields').innerHTML='<p class="sound-hint sound-wide">Common run-step groups · existing Timeline markers own timing. Blank = keep the Timeline sound. Registered assets use Surface Material; ordinary Roblox Parts use their native Material.</p>'+
-        materialSources.map(source=>`<div class="sound-material-bank"><b>${source==='terrain'?'Terrain · Roblox':'Assets / Roblox Parts'}</b>${env.materialFamilies.map(family=>groupSelect(`${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'step',materialValue(source,family),'Timeline fallback')).join('')}</div>`).join('');
+        materialSources.map(source=>`<div class="sound-material-bank"><b>All surfaces</b>${env.materialFamilies.map(family=>groupSelect(`${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'step',materialValue(source,family),'Timeline fallback')).join('')}</div>`).join('');
       el('environment-save').disabled=false;
     }else{
-      el('environment-fields').innerHTML=Object.entries(eventLabels).map(([k,label])=>groupSelect(k,label,k,eventDrafts[k]??env.events[k]??'')).join('')+'<p class="sound-hint sound-wide">Rain / thunder / storm: no authoritative game event yet.</p>';
+      el('environment-fields').innerHTML=Object.entries(eventLabels).map(([k,label])=>groupSelect(k,label,k,eventDrafts[k]??env.events[k]??'')).join('')+'<p class="sound-hint sound-wide">Water enter / exit: spatial Common events from the current swimming mechanic; shared by all actor types. Rain / thunder / storm: no authoritative game event yet.</p>';
       el('environment-save').disabled=false;
     }
     el('environment-warnings').textContent=env.warnings.join(' · ');
@@ -196,11 +196,16 @@
     if(page==='environment-zones'){
       env=await api('/environment',{mode:'zone',id:envZone,profile:clear?null:zoneDraft(),revision:env.revision});envDrafts.delete(envZone);
     }else if(page==='environment-combat'){
+      const conflicts=env.mergeConflicts?.combat||{};
+      const confirmMerge=Object.keys(conflicts).length>0;
+      if(confirmMerge&&!confirm('Merge different Terrain / Assets sound groups for both contact types? Review the selected groups and warnings.'))return;
       const profile=Object.fromEntries(combatModes.map(mode=>[mode,{actor:combatValue(mode,'actor'),...Object.fromEntries(materialSources.map(source=>[source,Object.fromEntries(env.materialFamilies.map(family=>[family,combatValue(mode,source,family)]))]))}]));
-      env=await api('/environment',{mode:'combat',profile,revision:env.revision});combatDrafts={};
+      env=await api('/environment',{mode:'combat',profile,confirmMerge,revision:env.revision});combatDrafts={};
     }else if(page==='environment-materials'){
+      const confirmMerge=Object.keys(env.mergeConflicts?.materials||{}).length>0;
+      if(confirmMerge&&!confirm('Merge different Terrain / Assets sound groups? Review the selected groups and warnings.'))return;
       const profile=Object.fromEntries(materialSources.map(source=>[source,Object.fromEntries(env.materialFamilies.map(family=>[family,materialValue(source,family)]))]));
-      env=await api('/environment',{mode:'materials',profile,revision:env.revision});materialDrafts={};
+      env=await api('/environment',{mode:'materials',profile,confirmMerge,revision:env.revision});materialDrafts={};
     }else{
       const profile=Object.fromEntries(Object.keys(eventLabels).map(k=>[k,eventDrafts[k]??env.events[k]??'']));
       env=await api('/environment',{mode:'events',profile,revision:env.revision});eventDrafts={};

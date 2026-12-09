@@ -5,17 +5,15 @@ local Audio=game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):Wai
 local Data=require(Audio:WaitForChild("SoundEnvironmentData"))
 local Surface=require(Audio:WaitForChild("SurfaceSoundMaterial"))
 local RunSurface={}
-local bindings=Data.materials or {}
+local bindings=Surface.Bindings(Data.materials or {})
 local enabled=next(bindings)~=nil
 local radiusCache={}
 local maxRadius=0
-for _, rows in pairs(bindings) do
-    for _, ref in pairs(rows) do
-        local cue=Data.cues[ref]
-        if cue then
-            for _, variant in ipairs(cue.variants) do
-                if variant.volume>0 then maxRadius=math.max(maxRadius,variant.distance) end
-            end
+for _, ref in pairs(bindings) do
+    local cue=Data.cues[ref]
+    if cue then
+        for _, variant in ipairs(cue.variants) do
+            if variant.volume>0 then maxRadius=math.max(maxRadius,variant.distance) end
         end
     end
 end
@@ -59,12 +57,9 @@ function RunSurface.AppendWarmCues(actor,cues)
         if eligible then break end
     end
     if not eligible then return end
-    for _,source in ipairs({"terrain","assets"}) do
-        local rows=bindings[source] or {}
-        for _,family in ipairs({"earth","grass","snow","stone","sand","metal","wood"}) do
-            local cue=Data.cues[rows[family]]
-            if cue then cues[#cues+1]=cue end
-        end
+    for _,family in ipairs({"earth","grass","snow","stone","sand","metal","wood"}) do
+        local cue=Data.cues[bindings[family]]
+        if cue then cues[#cues+1]=cue end
     end
 end
 function RunSurface.Resolve(model)
@@ -89,7 +84,7 @@ function RunSurface.Resolve(model)
     local hit=Workspace:Raycast(nav.Position,Vector3.new(0,-(distance+FLOOR_SLACK),0),params)
     if not hit or hit.Normal.Y<=.2 then return nil end
     local source,family=Surface.Classify(hit.Instance,hit.Material)
-    local ref=source and family and bindings[source] and bindings[source][family]
+    local ref=source and family and bindings[family]
     return ref and Data.cues[ref] or nil
 end
 -- Only one ray per actual crossing sample (including layered markers).

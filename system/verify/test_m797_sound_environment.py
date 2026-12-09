@@ -56,7 +56,7 @@ class EnvironmentTest(unittest.TestCase):
         self.assertEqual(self.write(p,'location-999999999999')[0],400)
         self.assertEqual(self.runtime(),rt)
     def test_events_atomic_and_publication_refresh(self):
-        events=dict(wind=':gust:wind',dawn='',nightfall='')
+        events=dict(wind=':gust:wind',dawn='',nightfall='',waterenter='',waterexit='')
         self.assertEqual(self.write(events,mode='events')[0],200)
         rt=self.runtime();self.assertIn('wind',rt['events'])
         self.assertEqual(self.write(dict(events,dawn=':gust:wind'),mode='events')[0],400)

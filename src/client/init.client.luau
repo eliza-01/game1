@@ -56,6 +56,8 @@ local soundOk, soundError = pcall(function() require(script:WaitForChild("audio"
 if not soundOk then warn("[game1][sounds] client startup failed: " .. tostring(soundError)) end
 local envSoundOk,envSoundError=pcall(function() require(script:WaitForChild("audio"):WaitForChild("EnvironmentSoundController")).Start() end)
 if not envSoundOk then warn("[game1][sounds] environment startup failed: "..tostring(envSoundError)) end
+local waterSoundOk,waterSoundError=pcall(function() require(script:WaitForChild("audio"):WaitForChild("WaterContactSound")).Start() end)
+if not waterSoundOk then warn("[game1][sounds] water startup failed: "..tostring(waterSoundError)) end
 NpcAttackLocomotionController.Start()
 local actorSoundOk,actorSoundError=pcall(function() require(script:WaitForChild("audio"):WaitForChild("ActorSoundController")).Start() end)
 if not actorSoundOk then warn("[game1][sounds] actor startup failed: "..tostring(actorSoundError)) end

@@ -66,7 +66,10 @@ classify(instance('BasePart',{Game1HouseCollisionOwned=true}),'SmoothPlastic','a
 classify(instance('BasePart',{},nil,'Game1ActorBodies'),'Metal',nil,nil)
 local function cue(group,distance)return {event='step',group=group,variants={{distance=distance,volume=.5}}}end
 local tg,ag,aw,ast=cue(':terrain_grass:step',100),cue(':asset_grass:step',120),cue(':boots_wood:step',80),cue(':boots_stone:step',90)
-modules.data={materials={terrain={grass='tg'},assets={grass='ag',wood='aw',stone='ast'}},cues={tg=tg,ag=ag,aw=aw,ast=ast}}
+-- Legacy decoder uses the same provisional choice as the authoring migration.
+eq(surface.Bindings({terrain={grass='tg'},assets={grass='ag',wood='aw'}}).grass,'tg')
+eq(surface.Bindings({terrain={grass='tg'},assets={grass='ag',wood='aw'}}).wood,'aw')
+modules.data={materials={surface={grass='tg',wood='aw',stone='ast'}},cues={tg=tg,aw=aw,ast=ast}}
 local rayCount,hit,expectedModel,expectedGroup=0,nil,nil,nil
 local Workspace={Raycast=function(_,origin,dir,params)
     rayCount=rayCount+1;eq(params.RespectCanCollide,true);eq(params.IgnoreWater,true)
@@ -92,7 +95,7 @@ expectedModel=player;expectedGroup=nav.CollisionGroup
 setHit(terrain,'Grass')
 local sample=Run.ForSample(player,row);eq(sample(unique),unique);eq(sample(attack),attack);eq(rayCount,0)
 local chosen,gain=sample(step);eq(chosen,tg);eq(gain,.4);eq(sample(step),tg);eq(rayCount,1)
-setHit(grass,'SmoothPlastic');eq(Run.ForSample(player,row)(step),ag);eq(rayCount,2)
+setHit(grass,'SmoothPlastic');eq(Run.ForSample(player,row)(step),tg);eq(rayCount,2)
 setHit(bridge,'SmoothPlastic');eq(Run.ForSample(player,row)(step),aw);eq(rayCount,3)
 setHit(terrain,'Sand');eq(Run.ForSample(player,row)(step),step);eq(rayCount,4)
 setHit(nil);eq(Run.ForSample(player,row)(step),step);eq(rayCount,5)
@@ -100,10 +103,10 @@ setHit(terrain,'Grass',.1);eq(Run.ForSample(player,row)(step),step);eq(rayCount,
 setHit(terrain,'Grass');local same={event='step',group=tg.group,surfaceGain=.5};eq(Run.ForSample(player,row)(same),same);eq(rayCount,7)
 eq(Run.ForSample(player,{slot='walk'}),nil);eq(Run.ForSample(player,{slot='attack'}),nil)
 expectedModel=npc;expectedGroup=npcRoot.CollisionGroup;eq(Run.ForSample(npc,row)(step),tg);eq(rayCount,8)
-eq(Run.Radius({clipRadius=40,clips={a=row}}),120);eq(Run.Radius({clipRadius=150,clips={a=row}}),150)
+eq(Run.Radius({clipRadius=40,clips={a=row}}),100);eq(Run.Radius({clipRadius=150,clips={a=row}}),150)
 eq(Run.Radius({clipRadius=40,clips={a={slot='run',markers={unique}}}}),40)
 eq(Run.Radius({clipRadius=40,clips={a={slot='walk',markers={step}}}}),40)
-local warm={};Run.AppendWarmCues({clips={a=row}},warm);eq(#warm,4);eq(warm[1],tg);eq(warm[2],ag);eq(warm[3],ast);eq(warm[4],aw);eq(rayCount,8)
+local warm={};Run.AppendWarmCues({clips={a=row}},warm);eq(#warm,3);eq(warm[1],tg);eq(warm[2],ast);eq(warm[3],aw);eq(rayCount,8)
 local none={};Run.AppendWarmCues({clips={a={slot='run',markers={unique}}}},none);eq(#none,0)
 -- Actual M798b crossing is still the source of the event; surface changes
 -- between the two markers of a single run cycle, without a new clock.
@@ -125,6 +128,6 @@ eq(#heard,2);eq(heard[2],aw);eq(rayCount,prior+2)
 local count=rayCount
 setHit(nativeDeck,'WoodPlanks');eq(Run.ForSample(npc,row)(step),aw);eq(rayCount,count+1)
 setHit(nativePillar,'Limestone');eq(Run.ForSample(npc,row)(step),ast);eq(rayCount,count+2)
-setHit(nativePillar,'Grass');eq(Run.ForSample(npc,row)(step),ag);eq(rayCount,count+3)
+setHit(nativePillar,'Grass');eq(Run.ForSample(npc,row)(step),tg);eq(rayCount,count+3)
 modules.data={cues={}};local disabled=dofile('src/client/audio/RunSurfaceSound.luau');eq(disabled.ForSample(player,row),nil);eq(disabled.Radius({clipRadius=40}),40);eq(rayCount,count+3)
 print('M799 real classification/physical probe/actual crossing: terrain, asset, alias, LOD-style collider, fallback, gain, radius, no extra query OK')

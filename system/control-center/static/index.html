@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=739">
-<link rel="stylesheet" href="sounds.css?v=795">
+<link rel="stylesheet" href="sounds.css?v=796">
 </head>
 <body>
 <header>
@@ -428,7 +428,7 @@
 <div class="sound-nav-group"><span>Animations</span><button type="button" disabled title="Planned · M799">Characters</button><button type="button" disabled title="Planned · M799">NPCs</button><button data-sound-page="animations" type="button" aria-pressed="false">Monsters</button></div>
 <div class="sound-nav-group"><span>Environment</span><button type="button" disabled title="Planned · M797">Events</button><button type="button" disabled title="Planned · M797">Zones</button><button type="button" disabled title="Planned · M798">Assets</button><button type="button" disabled title="Planned · M798">Materials</button></div>
 <div class="sound-nav-group"><span>Gameplay</span><button data-sound-page="gameplay" type="button" aria-pressed="false">Monsters</button><button type="button" disabled title="Planned · M800">Other events</button></div>
-<div class="sound-nav-group"><button type="button" disabled title="Planned · M800">Interface</button><button type="button" disabled title="Planned · M796">Mixer</button></div>
+<div class="sound-nav-group"><button type="button" disabled title="Planned · M800">Interface</button><button data-sound-page="mixer" type="button" aria-pressed="false">Mixer</button></div>
 </nav><small class="sound-hint">Disabled sections are planned, not active yet.</small>
 <div id="sounds-binding-owner-row" hidden><label class="sound-field">Animated monster<select id="sounds-binding-owner"></select></label></div>
 <div id="sounds-status" class="sound-feedback" role="status" aria-live="polite">Loading catalog…</div></section>
@@ -461,6 +461,12 @@
 <p class="hint">Add/select sounds here. In Studio use arrows to select the marker, scrub and Confirm point; Play previews animation + approved Roblox audio. Manual percentage input is also available.</p>
 </div><div id="sound-timeline-gameplay" hidden><p class="hint">Triggered by actual gameplay, not animation time.</p><div id="sound-timeline-events"></div><button id="sound-timeline-save-events" type="button">Save gameplay sounds</button></div></div>
 <div id="sound-timeline-status" class="status-box" role="status">Ready</div>
+</section>
+<section id="sounds-mixer-panel" class="panel" hidden>
+<div class="section-title"><div><h3>Mixer</h3><small class="sound-hint">Project defaults · apply in the next Studio Play / Runtime build</small></div><button id="sounds-mixer-refresh" type="button">Reload</button></div>
+<form id="sounds-mixer-form"><div id="sounds-mixer-channels" class="sound-mixer-channels"></div><div class="actions"><button id="sounds-mixer-save" class="primary" type="submit" disabled>Save mix</button><button id="sounds-mixer-reset" type="button" disabled>Reset to 100%</button></div></form>
+<div id="sounds-mixer-status" class="sound-feedback" role="status">Load project mix.</div>
+<small class="sound-hint">Voice budgets: 24 shared one-shots · 6 loops · 2 music. Combat takes priority over ambience when the one-shot pool is full. Browser WAV preview remains raw.</small>
 </section>
 <audio id="sounds-player" controls hidden></audio>
 </div>
@@ -1396,7 +1402,7 @@
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
 <script src="sound-timelines.js?v=795"></script>
-<script src="sounds.js?v=795"></script>
+<script src="sounds.js?v=796"></script>
 <script src="character-assets.js?v=795"></script>
 <script src="interface-icons.js?v=739"></script>
 <script src="asset-section-order.js?v=1"></script>

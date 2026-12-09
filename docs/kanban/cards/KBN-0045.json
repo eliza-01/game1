@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "97346705b77ee0d9cddde2a8eb010e447c215f9fea50f36d96df83794d8c81d1",
+  "specSha256": "fb1661710f8df83b876f0b84bdc49615779c2cf023cf58e02092c63b1828a915",
   "dependsOn": [],
-  "revision": 1,
-  "updatedAt": "2026-12-09T14:00:00+00:00",
+  "revision": 2,
+  "updatedAt": "2026-12-09T15:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -21,7 +21,7 @@
     {
       "id": "KBN-0045-T02",
       "title": "M796: общий Sound Engine / Mixer",
-      "done": false
+      "done": true
     },
     {
       "id": "KBN-0045-T03",
@@ -67,6 +67,12 @@
       "title": "M796–M800: Studio / DEV audio correctness and mobile budgets",
       "status": "NOT_RUN",
       "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A04",
+      "title": "M796: Mixer UI/API, native voice contract doubles and sound regression",
+      "status": "PASS",
+      "evidence": "5/5 M796 including Chromium real stores and Lua doubles; M795 5/5; M747–M751 26/26; verify.py PASS. Native Studio/DEV NOT_RUN."
     }
   ]
 }

@@ -108,6 +108,7 @@ monsters = MonsterStore(ROOT)
 monster_animations = MonsterAnimationStore(ROOT)
 from services.sound_catalog import SoundCatalog
 from services.sound_timelines import SoundTimelines
+from services.sound_mixer import SoundMixer
 sounds = SoundCatalog(ROOT, monster_animations)
 monster_spawns = MonsterSpawnStore(ROOT, monsters, monster_animations, run_monster_spawn_bridge)
 # NPC data uses the same proven asset pipelines, with its own SQLite DB and runtime registries.
@@ -211,6 +212,10 @@ def publication_credentials(description: str = ""):
     }
 
 
+try:
+    SoundMixer(ROOT, sounds.lock).export()
+except (OSError, ValueError, TypeError) as exc:
+    print(f'[sound mixer] Export failed; correct manifest before Runtime build: {exc}')
 sound_timelines = SoundTimelines(ROOT, sounds, monsters, timelines, publication_config)
 try:
     for warning in sound_timelines.export(): print('[sound timelines] ' + warning)

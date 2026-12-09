@@ -5,7 +5,7 @@ local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceP
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
+local SoundEngine = require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("SoundEngine"))
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local SystemFolders = require(Shared:WaitForChild("world"):WaitForChild("WorkspaceSystemFolders"))
 local Config = require(Shared:WaitForChild("world"):WaitForChild("LandscapeSwayConfig"))
@@ -195,12 +195,12 @@ end
 local function wind(strength: number, seconds: number)
     if strength <= 0 or seconds <= 0 then return end
     if Config.WindSoundId ~= "" then
-        local sound = Instance.new("Sound")
-        sound.SoundId = Config.WindSoundId
-        sound.Volume = math.clamp(strength, 0, 1) * 0.7
-        sound.Parent = SoundService
-        sound.Ended:Once(function() sound:Destroy() end)
-        sound:Play()
+        local assetId = Config.WindSoundId:match("^rbxassetid://(%d+)$")
+        if assetId then
+            SoundEngine.PlayLocal({group="wind", variants={{key=assetId, assetId=assetId,
+                volume=math.clamp(strength, 0, 1)*0.7, distance=100, pitch=0, duration=60}}},
+                "Ambience", SoundEngine.Priority.Ambient)
+        else warn("[game1][sounds] invalid WindSoundId") end
     end
     scanNearby()
     local count = 0

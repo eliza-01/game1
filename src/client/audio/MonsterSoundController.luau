@@ -1,7 +1,5 @@
 -- Sound observes animation playback. It never writes a Bone, track or AI state.
-local RunService=game:GetService("RunService")
 local ReplicatedStorage=game:GetService("ReplicatedStorage")
-local Workspace=game:GetService("Workspace")
 local Shared=ReplicatedStorage:WaitForChild("Game1Shared")
 local Audio=Shared:WaitForChild("audio")
 local Data=require(Audio:WaitForChild("SoundCueData"))
@@ -9,7 +7,7 @@ local Clock=require(Audio:WaitForChild("SoundMarkerClock"))
 local Index=require(script.Parent.Parent.actor:WaitForChild("MnpcClientSpatialIndex"))
 local Visibility=require(script.Parent.Parent.actor:WaitForChild("ActorLocalVisibility"))
 local Composition=require(script.Parent.Parent.monster:WaitForChild("MonsterAttackLocomotionController"))
-local Pool=require(script.Parent:WaitForChild("SpatialSoundPool"))
+local Engine=require(script.Parent:WaitForChild("SoundEngine"))
 local Controller={}
 local records={}
 local started=false
@@ -17,10 +15,6 @@ local radius=0
 local hasEvents=false
 local hasClips=false
 local MAX_ACTORS=32
-local function listener()
-    local camera=Workspace.CurrentCamera
-    return camera and camera.CFrame.Position or nil
-end
 local function rootOf(model)
     local root=model:FindFirstChild("HumanoidRootPart")
     return root and root:IsA("BasePart") and root or nil
@@ -87,6 +81,11 @@ local function matches(slot,state,life)
     if state=="run" or state=="walk" then return slot=="run" or slot=="walk" end
     return state=="attack" and slot=="attack"
 end
+local function playMarker(record,marker,position)
+    local combat=marker.event=="attack"
+    Engine.PlaySpatial(record.root,marker,combat and "Combat" or "Characters",
+        combat and Engine.Priority.Combat or Engine.Priority.Character,position)
+end
 local function sample(record, channel, track, row, dt, position, mode, terminal)
     if channel.track and channel.track~=track and channel.phase and channel.row and channel.speed>0
         and not channel.looped and channel.row.slot~="death" and not channel.track.IsPlaying
@@ -96,7 +95,7 @@ local function sample(record, channel, track, row, dt, position, mode, terminal)
         Clock.Visit(channel.row.markers,channel.phase,1,false,1,false,function(marker)
             if channel.mode=="nonsteps" and marker.event=="step" then return end
             if channel.mode=="steps" and marker.event~="step" then return end
-            Pool.Play(record.model,marker,position)
+            playMarker(record,marker,position)
         end)
     end
     if not track or not row or track.Length<=0 then channel.track=nil;channel.phase=nil;return end
@@ -111,7 +110,7 @@ local function sample(record, channel, track, row, dt, position, mode, terminal)
     Clock.Visit(row.markers,previous,phase,track.Looped and row.slot~="death",travel,restarted,function(marker)
         if mode=="steps" and marker.event~="step" then return end
         if mode=="nonsteps" and marker.event=="step" then return end
-        Pool.Play(record.model,marker,position)
+        playMarker(record,marker,position)
     end)
     channel.track=track;channel.phase=phase;channel.life=record.model:GetAttribute("LifeState")
     channel.row=row;channel.speed=track.Speed;channel.length=track.Length;channel.looped=track.Looped;channel.mode=mode
@@ -152,20 +151,15 @@ function Controller.Start()
                     if typeof(model)~="Instance" or not model:IsA("Model") then return end
                     local actor=Data[model:GetAttribute("MonsterSlug") or ""]
                     local cue=actor and actor.events[event]
-                    if cue then Pool.Play(model,cue,listener()) end
+                    if cue then Engine.PlaySpatial(rootOf(model),cue,"Combat",Engine.Priority.Combat) end
                 end)
             else warn("[game1][sounds] gameplay cue remote unavailable") end
         end)
     end
-    local elapsed,untilScan=0,0
-    RunService.Heartbeat:Connect(function(dt)
-        elapsed=elapsed+dt
-        if elapsed<1/30 then return end
-        local delta=elapsed;elapsed=0
-        local position=listener()
-        Pool.Update(os.clock(),position)
+    if not hasClips then return end
+    local untilScan=0
+    Engine.Subscribe(function(delta,position)
         if not position then for model in pairs(records) do remove(model) end;return end
-        if not hasClips then return end
         untilScan=untilScan-delta
         if untilScan<=0 then refresh(position);untilScan=0.25 end
         for _, record in pairs(records) do stepRecord(record,delta,position) end

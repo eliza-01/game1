@@ -30,22 +30,24 @@ local attributes={MonsterSlug='guardian',Game1MonsterRuntime=true,Game1MnpcRigRe
 local playing={}
 local animator={AnimationPlayed=signal(),GetPlayingAnimationTracks=function()return playing end,IsDescendantOf=function()return true end}
 local rig={FindFirstChildWhichIsA=function()return animator end}
-local model={Parent=true,GetAttribute=function(_,k)return attributes[k]end,FindFirstChild=function(_,name)return name=='ImportedRig'and rig or name=='HumanoidRootPart'and root end}
+local model={Parent=true,IsA=function(_,kind)return kind=='Model'end,GetAttribute=function(_,k)return attributes[k]end,FindFirstChild=function(_,name)return name=='ImportedRig'and rig or name=='HumanoidRootPart'and root end}
 local function track(id,p,looped)
     return {Animation={AnimationId='rbxassetid://'..id},Length=1,TimePosition=p,Speed=1,WeightTarget=1,WeightCurrent=1,IsPlaying=true,Looped=looped}
 end
 local run=track('10',.1,true);playing={run}
 local lower=nil;local lowerId=nil
 local heard={};local scans=0
-local marker=function(t,e)return {time=t,event=e,group=e,variants={{}}}end
-local data={guardian={radius=50,clipRadius=50,events={},clips={['10']={slot='run',markers={marker(0,'step'),marker(.2,'step'),marker(.98,'step')}},['20']={slot='attack',markers={marker(.2,'attack'),marker(.2,'step')}},['30']={slot='death',markers={marker(.2,'death'),marker(.99,'fall')}}}}}
-local modules={SoundCueData=data,SoundMarkerClock=Clock,MnpcClientSpatialIndex={Query=function()scans=scans+1;return{[model]=true}end},ActorLocalVisibility={Full=function()return true end},MonsterAttackLocomotionController={GetSoundLowerTrack=function()return lower,lowerId end},SpatialSoundPool={Update=function()end,Play=function(_,m)heard[#heard+1]=m.event end}}
-local lookup=setmetatable({},{__index=function(_,k)return k end});lookup.WaitForChild=function(_,k)return k end
-local parent={actor=lookup,monster=lookup};script={Parent={Parent=parent,WaitForChild=lookup.WaitForChild}}
 local heartbeat=signal()
 local workspace={CurrentCamera={CFrame={Position=position}}}
+local marker=function(t,e)return {time=t,event=e,group=e,variants={{}}}end
+local remote={OnClientEvent=signal(),IsA=function(_,kind)return kind=='RemoteEvent'end}
+local data={guardian={radius=50,clipRadius=50,events={hit={group='hit',variants={{}}}},clips={['10']={slot='run',markers={marker(0,'step'),marker(.2,'step'),marker(.98,'step')}},['20']={slot='attack',markers={marker(.2,'attack'),marker(.2,'step')}},['30']={slot='death',markers={marker(.2,'death'),marker(.99,'fall')}}}}}
+local modules={SoundCueData=data,SoundMarkerClock=Clock,MnpcClientSpatialIndex={Query=function()scans=scans+1;return{[model]=true}end},ActorLocalVisibility={Full=function()return true end},MonsterAttackLocomotionController={GetSoundLowerTrack=function()return lower,lowerId end},SoundEngine={Priority={Character=2,Combat=3},Subscribe=function(callback)heartbeat:Connect(function(dt)callback(dt,workspace.CurrentCamera.CFrame.Position)end)end,PlaySpatial=function(source,m,channel,priority)assert(source==root);local combat=m.event=="attack" or not m.event;assert(channel==(combat and "Combat" or "Characters"));assert(priority==(combat and 3 or 2));heard[#heard+1]=m.event or m.group end}}
+local lookup=setmetatable({},{__index=function(_,k)return k end});lookup.WaitForChild=function(_,k)return k end
+local parent={actor=lookup,monster=lookup};script={Parent={Parent=parent,WaitForChild=lookup.WaitForChild}}
 local shared={WaitForChild=function(_,k)if k=='audio'then return lookup else return k end end}
-local replicated={WaitForChild=function(_,k)if k=='Game1Shared'then return shared else return k end end}
+local replicated={WaitForChild=function(_,k)if k=='Game1Shared'then return shared elseif k=='Game1Remotes'then return {WaitForChild=function(_,name)assert(name=='MonsterSoundCue');return remote end} else return k end end}
+task={spawn=function(fn)fn()end};typeof=function(v)return v==model and 'Instance' or type(v)end
 game={GetService=function(_,k)return ({Workspace=workspace,RunService={Heartbeat=heartbeat},ReplicatedStorage=replicated})[k]end}
 require=function(name)return assert(modules[name],name)end
 local controller=dofile('src/client/audio/MonsterSoundController.luau');controller.Start()
@@ -61,5 +63,6 @@ attack.IsPlaying=false;lower=nil;attributes.LifeState='Dying';attributes.Monster
 local death=track('30',.15,false);playing={death};animator.AnimationPlayed:Fire(death);step();death.TimePosition=.21;step(.06);check('death')
 death.TimePosition=.97;step(.04);check('');attributes.LifeState='DeathIdle';death.TimePosition=.98;death.Speed=0;death.Looped=true;step(.04);check('fall');step(.04);check('')
 attributes.Game1MnpcRigReady=false;step(.3);attributes.Game1MnpcRigReady=true;step(.3);check('')
+remote.OnClientEvent:Fire(model,'hit');check('hit');remote.OnClientEvent:Fire(model,'unbound');check('');remote.OnClientEvent:Fire({},'hit');check('')
 assert(scans<15)
 print('M748 actual marker clock/controller: loop, seek, lower ownership, death terminal, late LOD observer OK')

@@ -1,6 +1,7 @@
 """Transport-neutral Sound Registry and independent sound timeline routes."""
 from urllib.parse import parse_qs
 from opencloud_assets import OpenCloudAssetError
+from services.sound_mixer import SoundMixer
 
 
 def refresh_export(deps):
@@ -13,9 +14,10 @@ def refresh_export(deps):
 
 
 def read(parsed,deps):
-    if parsed.path not in ('/api/sounds','/api/sounds/preview','/api/sounds/timelines'): return None
+    if parsed.path not in ('/api/sounds','/api/sounds/preview','/api/sounds/timelines','/api/sounds/mixer'): return None
     try:
         store=deps['sounds']
+        if parsed.path == '/api/sounds/mixer': return 200,SoundMixer(store.root,store.lock).snapshot()
         if parsed.path == '/api/sounds/timelines': return 200,deps['sound_timelines'].snapshot()
         if parsed.path.endswith('/preview'):
             return 200,store.preview(parse_qs(parsed.query).get('id',[''])[0])
@@ -25,9 +27,10 @@ def read(parsed,deps):
 
 def write(path,body,deps):
     action=path.removeprefix('/api/sounds/')
-    if not path.startswith('/api/sounds/') or action not in ('register','save','reassign','publish','refresh','timeline-save','event-save','timeline-open','export'): return None
+    if not path.startswith('/api/sounds/') or action not in ('register','save','reassign','publish','refresh','timeline-save','event-save','timeline-open','export','mixer'): return None
     try:
         data=body(); store=deps['sounds']
+        if action=='mixer': return 200,SoundMixer(store.root,store.lock).save(data)
         timeline=deps.get('sound_timelines')
         if action=='timeline-save': return 200,timeline.save_clip(data)
         if action=='event-save': return 200,timeline.save_events(data)

@@ -13,7 +13,7 @@
 
 ## Следующие этапы (KBN-0045)
 
-- M796: единый playback engine / mixer с отдельными бюджетами one-shot и loop/music; переиспользовать spatial pool, не создавать отдельные schedulers по источникам.
+- M796: CODE COMPLETE, [Sound Engine & Mixer](M796_SOUND_ENGINE_RU.md), native NOT_RUN.
 - M797: Events / Zones; существующий реестр полигонов (XZ), единый resolver текущей зоны, приоритет перекрытия и crossfade. Подписка на существующее состояние среды; не дублировать погоду/время. Для длинного/stereo audio отдельно согласовать формат и ограничения импорта.
 - M798: Assets / Materials; привязка к стабильным slug и механическим событиям, существующий soundFamily, не инстанс Sound на каждое размещение.
 - M799: Animations Characters / NPCs, совместимость с действующими timeline/rig contracts.

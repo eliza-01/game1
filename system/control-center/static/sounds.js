@@ -57,20 +57,21 @@
   function clearDraft(){stopAudio();el('file').value='';el('name').value='';el('variant').value='';el('event').value='';el('source').hidden=true;updateTags(true);el('inference').textContent='Event and variant are detected from the filename when possible.';filename();feedback('Choose a WAV to begin. Registration does not require Open Cloud.');}
   function syncTimeline(prefer=false){
     const timelines=window.game1SoundTimelines;
-    if(page==='library'||!active){timelines?.updateCatalog(data);return;}
+    if((page!=='animations'&&page!=='gameplay')||!active){timelines?.updateCatalog(data);return;}
     const preferred=prefer&&suggestedId!==latestId?latest():null;
     if(preferred)suggestedId=latestId;
     timelines?.context(data,bindingOwner(),preferred);
   }
   function renderNavigation(){
-    const library=page==='library';
+    const library=page==='library', binding=page==='animations'||page==='gameplay';
     document.querySelectorAll('#sounds-view [data-sound-page]').forEach(button=>{
       const selected=button.dataset.soundPage===page;
       button.classList.toggle('primary',selected);button.setAttribute('aria-pressed',String(selected));
     });
     el('workspace').hidden=!library;
-    el('binding-owner-row').hidden=library;
-    document.getElementById('sound-timeline-panel').hidden=library;
+    el('binding-owner-row').hidden=!binding;
+    el('mixer-panel').hidden=page!=='mixer';
+    document.getElementById('sound-timeline-panel').hidden=!binding;
     document.getElementById('sound-timeline-editor').hidden=page!=='animations';
     document.getElementById('sound-timeline-gameplay').hidden=page!=='gameplay';
     document.getElementById('sound-timeline-heading').textContent=page==='gameplay'?'Monster gameplay events':'Sound Timeline';
@@ -78,8 +79,23 @@
   function switchPage(next){
     if(page===next||busy)return;
     const previous=page;stopAudio();window.game1SoundTimelines?.stop();page=next;renderNavigation();
-    if(data&&previous==='library')syncTimeline(true);
+    if(next==='mixer'){if(!mix)run(loadMixer,mixStatus);return;}
+    if(data&&(previous==='library'||previous==='mixer'))syncTimeline(true);
   }
+  let mix=null;
+  const mixStatus=(message,kind='')=>{el('mixer-status').textContent=message;el('mixer-status').dataset.kind=kind;};
+  function showMixer(){
+    el('mixer-channels').innerHTML=Object.entries(mix.gains).map(([name,value])=>`<label class="sound-mixer-row"><b>${escape(name)}</b><input type="range" min="0" max="100" step="0.1" data-channel="${escape(name)}" value="${value*100}"><output>${Math.round(value*1000)/10}%</output></label>`).join('');
+    el('mixer-save').disabled=false;el('mixer-reset').disabled=false;
+  }
+  async function loadMixer(){mix=await api('/mixer');showMixer();mixStatus('Ready');}
+  el('mixer-channels').oninput=e=>{if(e.target.matches('[data-channel]'))e.target.nextElementSibling.textContent=e.target.value+'%';};
+  el('mixer-refresh').onclick=()=>run(async()=>{if(mix&&!confirm('Reload saved mix and discard any edits?'))return;await loadMixer();},mixStatus);
+  el('mixer-reset').onclick=()=>{for(const n of el('mixer-channels').querySelectorAll('[data-channel]')){n.value=100;n.nextElementSibling.textContent='100%';}};
+  el('mixer-form').onsubmit=e=>{e.preventDefault();run(async()=>{
+    const gains=Object.fromEntries(Array.from(el('mixer-channels').querySelectorAll('[data-channel]'),n=>[n.dataset.channel,Number(n.value)/100]));
+    mix=await api('/mixer',{gains,revision:mix.revision});showMixer();mixStatus('Saved · next Play / Runtime build','success');
+  },mixStatus);};
   function stop(){active=false;clearTimeout(pollTimer);pollTimer=null;window.game1SoundTimelines?.stop();stopAudio();}
   function stopAudio(){previewToken++;const a=el('player');a.pause();a.removeAttribute('src');a.load();a.hidden=true;if(url){URL.revokeObjectURL(url);url=null;}}
   function play(blob,token,onError=status){if(token!==previewToken||el('player').closest('[hidden]')?.id==='sounds-view')return;url=URL.createObjectURL(blob);const a=el('player');a.src=url;a.hidden=false;a.play().catch(e=>onError('Preview unavailable: '+e.message,'error'));}
@@ -116,7 +132,7 @@
     el('library-owner').innerHTML='<option value="all">All owners</option><option value="common">Common · shared</option>'+Array.from(owners,([slug,name])=>`<option value="monster:${escape(slug)}">${escape(name)} · ${escape(slug)}</option>`).join('');
     el('library-owner').value=[...el('library-owner').options].some(o=>o.value===oldFilter)?oldFilter:'all';
     if(first){el('event').innerHTML='<option value="">Choose event</option>'+eventOptions();el('filter').innerHTML='<option value="">All events</option>'+eventOptions();updateTags(true);}
-    renderNavigation();render();syncTimeline(prefer);schedulePoll();
+    renderNavigation();render();if(page==='mixer'){if(!mix)await loadMixer();}else syncTimeline(prefer);schedulePoll();
   }
   async function run(fn,onError=status){if(busy){onError('Another sound operation is running.','error');return;}busy=true;el('submit').disabled=true;try{await fn();}catch(e){onError(e.message||String(e),'error');}finally{busy=false;el('submit').disabled=false;if(data){filename();el('publish-pending').disabled=!data.publication.configured||!pending().length;}}}
   function readFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Could not read WAV'));reader.readAsDataURL(file);});}

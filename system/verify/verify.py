@@ -39,6 +39,18 @@ def err(message: str) -> None:
     errors.append(message)
 
 
+# Mixer manifest is the only authored gain configuration; fail stale exports.
+import threading
+sys.path.insert(0, str(ROOT / 'system/control-center'))
+try:
+    from services.sound_mixer import SoundMixer, compiled, RUNTIME
+    if (ROOT / RUNTIME).read_text(encoding='utf-8') != compiled(SoundMixer(ROOT, threading.RLock()).load()):
+        err('SoundMixerData does not match sound-mixer.json; restart Control Center to regenerate')
+except (OSError, ValueError, TypeError, KeyError) as exc:
+    err(f'Sound mixer verification failed: {exc}')
+finally:
+    sys.path.pop(0)
+
 # Socket registry must be the exact projection of the saved authoring manifest.
 # Checking this before Rojo starts catches stale generated source on disk.
 import json

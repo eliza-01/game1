@@ -1,76 +1,109 @@
--- One client-local, bounded pool. Source root is stable across FULL/DUMMY swaps.
--- No emitter Parts, no replication, no loading or changing actor rigs.
+-- Shared bounded voice allocator. Spatial sources are existing BaseParts or
+-- Attachments; local voices live in SoundService. No emitter instances.
 local Pool = {}
-local voices = {}
-local last = setmetatable({}, {__mode="k"})
-local warned = {}
+Pool.__index = Pool
 local random = Random.new()
-local MAX_VOICES = 24
 local LOAD_TIMEOUT = 2
-local function rootOf(model)
-    local root = model and model:FindFirstChild("HumanoidRootPart")
-    return root and root:IsA("BasePart") and root or nil
+local CAPS = {oneShot=24, loop=6, music=2}
+local function positionOf(source)
+    if source:IsA("Attachment") then return source.WorldPosition end
+    if source:IsA("BasePart") then return source.Position end
+    return nil
 end
 local function release(voice)
-    local sound = voice.sound
+    local sound=voice.sound
     if sound and sound.Parent then sound:Stop(); sound.Parent=nil
-    elseif voice.busy then
-        -- A source root was destroyed; the parented Sound was destroyed too.
-        voice.sound=nil
-    end
-    voice.busy=false
+    elseif voice.busy then voice.sound=nil end -- destroyed with source
+    voice.busy=false;voice.key=nil;voice.source=nil
 end
-function Pool.Update(now, listener)
-    for _, voice in ipairs(voices) do
-        if voice.busy then
-            local sound = voice.sound
-            if not sound.Parent then release(voice)
-            elseif not listener or (sound.Parent.Position-listener).Magnitude >= sound.RollOffMaxDistance then release(voice)
-            elseif sound.IsLoaded then
-                if not sound.IsPlaying or now > voice.deadline then release(voice) end
-            elseif now-voice.started > LOAD_TIMEOUT then
-                local id=sound.SoundId
-                if not warned[id] then warned[id]=true; warn("[game1][sounds] audio unavailable or not permitted: "..id) end
-                release(voice)
+function Pool.new(localParent, mixer)
+    return setmetatable({localParent=localParent,mixer=mixer,banks={oneShot={},loop={},music={}},
+        last=setmetatable({}, {__mode="k"}),warned={},localHistory={}},Pool)
+end
+function Pool:Update(now, listener)
+    local active=false
+    for _, bank in pairs(self.banks) do
+        for _, voice in ipairs(bank) do
+            if voice.busy then
+                local sound=voice.sound
+                local source=voice.source
+                local position=source and source.Parent and positionOf(source)
+                if not sound.Parent then release(voice)
+                elseif source and (not position or not listener or (position-listener).Magnitude>=sound.RollOffMaxDistance) then release(voice)
+                elseif sound.IsLoaded then
+                    if not sound.IsPlaying or (not sound.Looped and now>voice.deadline) then release(voice) end
+                elseif now-voice.started>LOAD_TIMEOUT then
+                    local id=sound.SoundId
+                    if not self.warned[id] then self.warned[id]=true;warn("[game1][sounds] audio unavailable or not permitted: "..id) end
+                    release(voice)
+                end
+                active=active or voice.busy
             end
         end
     end
+    return active
 end
-function Pool.Play(model, cue, listener)
-    if not listener or not model or not model.Parent then return end
-    local root = rootOf(model)
-    if not root then return end
-    local distance=(root.Position-listener).Magnitude
+function Pool:StopLoop(key)
+    for _, bankName in ipairs({"loop","music"}) do
+        for _, voice in ipairs(self.banks[bankName]) do
+            if voice.busy and voice.key==key then release(voice);return true end
+        end
+    end
+    return false
+end
+function Pool:Play(source, cue, listener, channel, priority, key)
+    local position=source and source.Parent and positionOf(source)
+    if source and (not position or not listener) then return false end
+    if key~=nil then
+        -- Stable caller-owned key: repeated requests never restart a running loop.
+        for _, bankName in ipairs({"loop","music"}) do
+            for _, v in ipairs(self.banks[bankName]) do
+                if v.busy and v.key==key then return true end
+            end
+        end
+    end
+    local distance=position and (position-listener).Magnitude or 0
     local candidates={}
     for _, variant in ipairs(cue.variants) do
-        if variant.volume>0 and distance<variant.distance then candidates[#candidates+1]=variant end
+        if variant.volume>0 and (not source or distance<variant.distance) then candidates[#candidates+1]=variant end
     end
-    if #candidates==0 then return end
-    local history=last[model]
-    if not history then history={};last[model]=history end
+    if #candidates==0 then return false end
+    local history=self.localHistory
+    if source then
+        history=self.last[source]
+        if not history then history={};self.last[source]=history end
+    end
     local index=random:NextInteger(1,#candidates)
     if #candidates>1 and history[cue.group]==candidates[index].key then index=index%#candidates+1 end
     local variant=candidates[index]
-    local voice
-    for _, v in ipairs(voices) do if not v.busy then voice=v;break end end
-    if not voice and #voices<MAX_VOICES then voice={};voices[#voices+1]=voice end
-    -- Preserve current audio; do not allocate another Sound when saturated.
-    if not voice then return end
-    if not voice.sound then voice.sound=Instance.new("Sound");voice.sound.Name="Game1MonsterCue" end
+    local bankName=key~=nil and (channel=="Music" and "music" or "loop") or "oneShot"
+    local bank=self.banks[bankName]
+    local voice,weakest
+    for _, v in ipairs(bank) do
+        if not v.busy then voice=v;break end
+        if not weakest or v.priority<weakest.priority or (v.priority==weakest.priority and v.started<weakest.started) then weakest=v end
+    end
+    if not voice and #bank<CAPS[bankName] then voice={};bank[#bank+1]=voice end
+    -- Equal priority preserves the existing sound. Only higher priority steals.
+    if not voice and weakest and priority>weakest.priority then voice=weakest;release(voice) end
+    if not voice then return false end
+    if not voice.sound then voice.sound=Instance.new("Sound");voice.sound.Name="Game1AudioVoice" end
     local sound=voice.sound
     sound.SoundId="rbxassetid://"..variant.assetId
+    sound.SoundGroup=self.mixer.Group(channel)
     sound.Volume=variant.volume
-    -- Native linear falloff: full gain at origin, zero at configured range.
-    -- Do not multiply by distance again in the client scheduler.
     sound.RollOffMode=Enum.RollOffMode.Linear
     sound.RollOffMinDistance=0
     sound.RollOffMaxDistance=variant.distance
     sound.PlaybackSpeed=1+random:NextNumber(-variant.pitch,variant.pitch)/100
-    sound.Looped=false
-    sound.Parent=root
+    sound.Looped=key~=nil
+    sound.TimePosition=0
+    sound.Parent=source or self.localParent
     local now=os.clock()
-    voice.busy=true;voice.started=now;voice.deadline=now+LOAD_TIMEOUT+variant.duration/sound.PlaybackSpeed+1
+    voice.busy=true;voice.source=source;voice.key=key;voice.priority=priority;voice.started=now
+    voice.deadline=now+LOAD_TIMEOUT+variant.duration/sound.PlaybackSpeed+1
     history[cue.group]=variant.key
     sound:Play()
+    return true
 end
 return table.freeze(Pool)

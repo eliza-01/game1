@@ -22,3 +22,5 @@ game1_runtime_source.rbxlx
 
 # Durable native animation authoring jobs, local payloads and operation journals.
 .control-center/native-layers/
+
+sounds/

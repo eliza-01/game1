@@ -24,19 +24,28 @@ local function decodeFrame(values: any): CFrame?
     end
     return CFrame.new(table.unpack(values))
 end
-local available, database = pcall(function()
-    return DataStoreService:GetDataStore("game1_character_profiles_v1")
-end)
-if not available then warn("[game1][character-profiles] DataStore unavailable: " .. tostring(database)) end
+local available = false
+local database: any = nil
+if RunService:IsStudio() then
+    print("[game1][character-profiles] Studio session-only")
+else
+    available, database = pcall(function()
+        return DataStoreService:GetDataStore("game1_character_profiles_v1")
+    end)
+    if not available then warn("[game1][character-profiles] DataStore unavailable: " .. tostring(database)) end
+end
 local function key(player: Player): string return "player_" .. tostring(player.UserId) end
 
 function Store.Load(player: Player): (any?, boolean, boolean)
-    local ok, raw = pcall(function()
-        if not available then error("DataStore unavailable") end
-        return database:GetAsync(key(player))
-    end)
+    local ok = false
+    local raw: any = nil
+    if available then
+        ok, raw = pcall(function()
+            return database:GetAsync(key(player))
+        end)
+        if not ok then warn("[game1][character-profiles] read unavailable: " .. tostring(raw)) end
+    end
     if player.Parent ~= Players then return nil, false, false end
-    if not ok then warn("[game1][character-profiles] read unavailable: " .. tostring(raw)) end
     local document = Roster.Decode(if ok then raw else nil)
     if not document or (not ok and not RunService:IsStudio()) then
         warn("[game1][character-profiles] load refused; persistent roster unavailable")

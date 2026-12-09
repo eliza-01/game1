@@ -19,12 +19,13 @@ class NavigationTrace(unittest.TestCase):
             module.write_text(source)
             script = Path(tmp) / 'test.lua'
             script.write_text('''
-local attrs,logs={},{}
-local workspace={GetAttribute=function(_,key) return attrs[key] end}
+local attrs,logs={Game1MonsterNavTrace=true,Game1MonsterNavRouteTrace=true,Game1MonsterNavTraceFilter="old"},{}
+local workspace={GetAttribute=function(_,key) return attrs[key] end,SetAttribute=function(_,key,value) attrs[key]=value end}
 game={GetService=function(_,name) if name=='Workspace' then return workspace end return {IsStudio=function() return true end} end}
 table.freeze=function(t) return t end
 print=function(...) logs[#logs+1]=table.concat({...},' ') end
 local T=assert(loadfile(arg[1]))()
+assert(attrs.Game1MonsterNavTrace==false and attrs.Game1MonsterNavRouteTrace==false and attrs.Game1MonsterNavTraceFilter==nil,"saved flags reset")
 local agent={model={Name='Toad'}}
 local other={model={Name='Wolf'}}
 local params={CollisionGroup='Bodies'}

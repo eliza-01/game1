@@ -3,6 +3,7 @@
 -- DataStore is unavailable (e.g. Studio without API access).
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local Contract = require(Shared:WaitForChild("localization"):WaitForChild("LanguageContract"))
@@ -11,14 +12,20 @@ local Service = {}
 local started = false
 local lastRequest: {[Player]: number} = {}
 local selectedDuringLoad: {[Player]: boolean} = {}
--- GetDataStore itself throws in an unpublished Studio Place. Preference is
--- optional: keep the game/UI usable when cloud persistence is unavailable.
-local storeOk, store = pcall(function()
-    return DataStoreService:GetDataStore("Game1PlayerLanguage_v1")
-end)
-if not storeOk then
-    warn("[game1][language] DataStore unavailable; using per-session language")
-    store = nil
+-- Studio Play is deliberately session-only, even for published places.
+-- Never touch a live account store from simulation.
+local store: any = nil
+if RunService:IsStudio() then
+    print("[game1][language] Studio session-only")
+else
+    local ok, result = pcall(function()
+        return DataStoreService:GetDataStore("Game1PlayerLanguage_v1")
+    end)
+    if ok then
+        store = result
+    else
+        warn("[game1][language] DataStore unavailable; using per-session language:", tostring(result))
+    end
 end
 local ATTRIBUTE = "Game1LanguageChoice"
 local READY = "Game1LanguageReady"

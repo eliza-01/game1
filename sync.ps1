@@ -45,9 +45,7 @@ if ($status) {
     return
 }
 if ($installplugin) {
-    push-location $root
-    try { rojo plugin install; if ($lastexitcode -ne 0) { throw 'rojo plugin installation failed' } }
-    finally { pop-location }
+    & (join-path $root 'system\studio-plugin\install-rojo-plugin.ps1')
 }
 if ($healthy -and -not $restart) { show-rojo $process $info; return }
 if ($healthy -and $restart -and -not (test-rojo-owned $process)) {

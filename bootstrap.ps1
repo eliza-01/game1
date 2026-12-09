@@ -21,7 +21,7 @@ try {
     Need rojo
     & python -m pip install -r (Join-Path $Root 'system\tools\requirements-rojo.txt')
     if ($LASTEXITCODE -ne 0) { throw 'Rojo status dependency installation failed' }
-    rojo plugin install
+    & (Join-Path $Root 'system\studio-plugin\install-rojo-plugin.ps1')
     & (Join-Path $Root 'system\studio-plugin\install.ps1')
     if($ForcePlaceBuild){
         & (Join-Path $Root 'place\build-place.ps1') -Force

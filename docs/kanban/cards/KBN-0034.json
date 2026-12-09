@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0034.md",
-  "specSha256": "48fa4b4585141dcb94b6e7a33979f85bdf1c257e480c3b4ca6b32d493c8d8815",
+  "specSha256": "4078d6f1103b92d94cbc7f053aa866f482ed4781fc729b9fc82a3ffb9114e410",
   "dependsOn": [],
-  "revision": 8,
-  "updatedAt": "2026-11-27T14:08:25+00:00",
+  "revision": 9,
+  "updatedAt": "2026-12-09T16:13:00+00:00",
   "tasks": [
     {
       "id": "KBN-0034-T01",
@@ -22,6 +22,11 @@
       "id": "KBN-0034-T02",
       "title": "Проверить Studio и опубликованный DEV на PC/Mobile, включая реальные DataStore",
       "done": false
+    },
+    {
+      "id": "KBN-0034-T03",
+      "title": "M797b: isolated Studio session-only persistence / quiet Play, native acceptance open",
+      "done": true
     }
   ],
   "acceptance": [
@@ -34,6 +39,12 @@
     {
       "id": "KBN-0034-A02",
       "title": "Проверить конфликт/ошибку DataStore, сохранение прогресса, повторный вход и Character Creation OFF",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0034-A03",
+      "title": "M797b: два Studio Play, language/roster/palette без DataStore warning, отсутствие MONNAV",
       "status": "NOT_RUN",
       "evidence": ""
     }

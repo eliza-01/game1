@@ -101,7 +101,7 @@ ITEMS = [
                  'MonsterHomeRecallVisual отправляется игрокам в радиусе 160 studs: фиолетовый столб на обеих точках через общий BuffCastVisuals, высота не менее 10,4 studs. Видимость и прежнее состояние восстанавливаются после перехода.',
              ]},
              {'title': 'Диагностика Studio Play', 'lines': [
-                 'Server Command Bar: workspace:SetAttribute("Game1MonsterNavTrace", true). Необязательный фильтр: workspace:SetAttribute("Game1MonsterNavTraceFilter", "gremlin"). Output → MONNAV; отключение trace через false.',
+                 'Server Command Bar во время Play: workspace:SetAttribute("Game1MonsterNavTrace", true). При каждом запуске trace сбрасывается в OFF. Необязательный фильтр: workspace:SetAttribute("Game1MonsterNavTraceFilter", "gremlin"). Output → MONNAV; отключение trace через false.',
                  'M585: дополнительно workspace:SetAttribute("Game1MonsterNavRouteTrace", true) включает GRAPH_BEGIN / GRAPH_ROUTE / GRAPH_ENTRY / GRAPH_NODE / GRAPH_TRANSFER / GRAPH_EXIT_EDGE / GRAPH_EXIT / GRAPH_SELECTED_ENTRY / GRAPH_SELECTED_EXIT. ID исходного маршрута, сегмент, координаты, причина отказа и полный путь коллайдера из существующего Raycast; cached=true означает повторное использование результата. Выключить подробности через false.',
                  'BACKEND подтверждает Experimental/Legacy; GRAPH_SEARCH показывает entryCandidates, entries, entryChecks, reachableExits, exitChecks, transferChecks; GRAPH_ROUTE — ранжирование/отсев целой линии; CANDIDATES — routeId и entryRouteId, стоимость и ранг выхода; CLIMB_TIMEOUT, RETURN StuckTimeout и HOME_RECALL_OUT/IN/DONE — переходы восстановления.',
              ]},

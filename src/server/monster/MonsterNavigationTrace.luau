@@ -1,6 +1,13 @@
 -- Studio-only opt-in observation. No additional spatial queries or movement.
 local Workspace=game:GetService("Workspace")
 local inStudio=game:GetService("RunService"):IsStudio()
+-- Authored Workspace attributes can outlive a debugging session. Every Play
+-- starts quiet; enable explicitly from the Server Command Bar during Play.
+if inStudio then
+    Workspace:SetAttribute("Game1MonsterNavTrace", false)
+    Workspace:SetAttribute("Game1MonsterNavRouteTrace", false)
+    Workspace:SetAttribute("Game1MonsterNavTraceFilter", nil)
+end
 local Trace={}
 local records=setmetatable({}, {__mode="k"})
 local owners=setmetatable({}, {__mode="kv"})

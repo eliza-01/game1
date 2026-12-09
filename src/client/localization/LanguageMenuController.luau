@@ -2,6 +2,7 @@
 -- One first-run language picker and an always-available change-language control.
 -- UI selection is local and immediate; server persists a validated preference.
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local State = require(script.Parent:WaitForChild("LanguageState"))
@@ -313,7 +314,11 @@ function Controller.Start()
             if not ok or typeof(response) ~= "table" or response.ok ~= true then
                 warn("[game1][language] preference confirmation unavailable; using local session locale")
             elseif response.persisted == false then
-                warn("[game1][language] preference applied for this session only")
+                if RunService:IsStudio() then
+                    print("[game1][language] preference applied for this Studio session")
+                else
+                    warn("[game1][language] preference applied for this session only")
+                end
             end
         end)
     end)

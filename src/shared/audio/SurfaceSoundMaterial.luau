@@ -1,33 +1,46 @@
--- Contact sound categories are deliberately coarser than Roblox materials.
--- Location semantic material is authoritative on technical collision Parts.
+-- One contact classifier for run steps and confirmed melee/bow contacts.
+-- Native Material is authoritative only on Terrain and unmanaged BaseParts.
 local Resolver = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("LocationSurfaceMaterialResolver"))
 local Surface = {}
-local ROBLOX = {
+-- Complete Enum.Material policy. false = deliberately no matching sound family.
+-- Keep technical Plastic/SmoothPlastic and unsupported acoustic families out of
+-- the seven groups; do not silently make a plastic collider sound like stone.
+local ROBLOX = table.freeze({
     Ground="earth", Mud="earth", Grass="grass", LeafyGrass="grass",
-    Snow="snow", Ice="snow", Glacier="snow", Sand="sand",
+    Snow="snow", Ice="snow", Glacier="snow", Sand="sand", Salt="sand",
     Rock="stone", Slate="stone", Basalt="stone", CrackedLava="stone",
     Limestone="stone", Sandstone="stone", Granite="stone", Marble="stone",
     Concrete="stone", Brick="stone", Cobblestone="stone", Pavement="stone", Pebble="stone",
+    Asphalt="stone", CeramicTiles="stone", ClayRoofTiles="stone", RoofShingles="stone", Plaster="stone",
     Metal="metal", CorrodedMetal="metal", DiamondPlate="metal", Foil="metal",
     Wood="wood", WoodPlanks="wood",
-}
-local AUTHORED = {
+    Plastic=false, SmoothPlastic=false, Neon=false, Fabric=false, Glass=false,
+    ForceField=false, Air=false, Water=false, Cardboard=false, Carpet=false,
+    Leather=false, Rubber=false,
+})
+local AUTHORED = table.freeze({
     soil="earth", grass="grass", foliage="grass", snow="snow", ice="snow", sand="sand",
     stone="stone", rock="stone", concrete="stone", brick="stone", metal="metal", wood="wood",
-}
+    default=false, glass=false, plastic=false, fabric=false,
+})
 function Surface.Classify(part, material)
     if not part then return nil end
-    if part:IsA("Terrain") then return "terrain", ROBLOX[material.Name] end
+    if part:IsA("Terrain") then return "terrain", material and ROBLOX[material.Name] or nil end
     if not part:IsA("BasePart") then return nil end
     -- Bodies are not environment surfaces. Never use their technical material.
     local collisionGroup=part.CollisionGroup
     if collisionGroup=="Game1ActorBodies" or collisionGroup=="Game1NonPlayerBodies" or collisionGroup=="Game1MonsterBodies" then return nil end
-    local asset=Resolver.ForHit(part)
-    local semantic=asset and asset.material or part:GetAttribute("Game1LocationSurfaceMaterial")
-    if semantic and semantic~="default" then return "assets", AUTHORED[semantic] end
-    -- Unclassified primitive colliders (including house colliders) must not
-    -- inherit a guessed nearby visual mesh. An explicitly assigned physical
-    -- material can still classify an ordinary world part or collider.
-    return "assets", ROBLOX[material.Name]
+    local asset, hasIdentity=Resolver.ForHit(part)
+    if asset then return "assets", AUTHORED[asset.material] or nil end
+    -- Unknown/stale registry identity must not masquerade as an ordinary Part.
+    if hasIdentity then return "assets", nil end
+    local semantic=part:GetAttribute("Game1LocationSurfaceMaterial")
+    if semantic~=nil then return "assets", AUTHORED[semantic] or nil end
+    if part:GetAttribute("Game1LocationCollisionOwned")==true or part:GetAttribute("Game1HouseCollisionOwned")==true then
+        return "assets", nil
+    end
+    -- Hand-built Parts, MeshParts, unions, etc. use their actual contact Material.
+    -- They share the non-Terrain audio bank; no registration or extra ray required.
+    return "assets", material and ROBLOX[material.Name] or nil
 end
 return table.freeze(Surface)

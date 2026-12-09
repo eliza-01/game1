@@ -1,5 +1,7 @@
 # Eyesland Development Kanban — порядок работы
 
+**M800c · Native Roblox Surface Audio (KBN-0045).** Общий SurfaceSoundMaterial: 45 Enum.Material, 7 групп / explicit fallback; registry semantic всегда главный, default/unknown и служебные коллайдеры без semantic не используют native Material. Обычные Roblox Parts (например мост) — actual contact Material, прежняя bank Assets / Roblox Parts для run/melee/bow. Без изменения фаз, пула, сетевого контракта, настроек и дополнительных raycasts. См. `docs/workflows/M800C_NATIVE_SURFACE_AUDIO_RU.md`.
+
 **M800b · Published WAV replacement (KBN-0045).** Replace WAV поддерживает опубликованные звуки: immutable history per variant, creator-scoped last-approved fallback (Audio ID и duration), текущий WAV и публикация отдельно от runtime resolution. После approval новый ID автоматически экспортируется в существующие bindings. Pending/submitting/uncertain блокируют замену, definitive failed/rejected позволяют исправить WAV; CAS и lock сохранены. Без изменений игрового кода. См. `docs/workflows/M800B_PUBLISHED_SOUND_REPLACE_RU.md`.
 
 **M800a · Draft WAV replacement (KBN-0045).** Sounds → Library: совпадение канонического filename/variant предлагает Replace WAV с явным подтверждением. Сохраняются ID, имя, группа, tags/profile и bindings, изменяется только ссылка на immutable WAV SHA; на этапе M800a publication history блокировала замену (заменено M800b), CAS id+SHA, сериализация с Publish. Без изменений игрового Runtime. См. `docs/workflows/M800A_SOUND_REPLACE_RU.md`.

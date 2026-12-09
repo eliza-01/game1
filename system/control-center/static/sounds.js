@@ -166,13 +166,13 @@
       el('environment-save').disabled=!current.ready;
       el('environment-clear').disabled=!env.zones[envZone];
     }else if(combat){
-      el('environment-fields').innerHTML='<label class="sound-field sound-wide">Contact type<select data-combat-mode><option value="melee">Melee / NPC / Monster</option><option value="bow">Arrow impact</option></select></label><p class="sound-hint sound-wide">Common hit groups · confirmed contacts only. Blank = silent. Body is independent of technical collider material.</p>'+groupSelect(`${combatMode}:actor:`,'Actor · body','hit',combatValue(combatMode,'actor'),'None')+
-        materialSources.map(source=>`<div class="sound-material-bank"><b>${source==='terrain'?'Terrain · Roblox':'Assets · surface material'}</b>${env.materialFamilies.map(family=>groupSelect(`${combatMode}:${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'hit',combatValue(combatMode,source,family),'None')).join('')}</div>`).join('');
+      el('environment-fields').innerHTML='<label class="sound-field sound-wide">Contact type<select data-combat-mode><option value="melee">Melee / NPC / Monster</option><option value="bow">Arrow impact</option></select></label><p class="sound-hint sound-wide">Common hit groups · confirmed contacts only. Blank = silent. Registered assets use Surface Material; ordinary Roblox Parts use their native Material. Body is independent of technical collider material.</p>'+groupSelect(`${combatMode}:actor:`,'Actor · body','hit',combatValue(combatMode,'actor'),'None')+
+        materialSources.map(source=>`<div class="sound-material-bank"><b>${source==='terrain'?'Terrain · Roblox':'Assets / Roblox Parts'}</b>${env.materialFamilies.map(family=>groupSelect(`${combatMode}:${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'hit',combatValue(combatMode,source,family),'None')).join('')}</div>`).join('');
       el('environment-fields').querySelector('[data-combat-mode]').value=combatMode;
       el('environment-save').disabled=false;
     }else if(materials){
-      el('environment-fields').innerHTML='<p class="sound-hint sound-wide">Common run-step groups · existing Timeline markers own timing. Blank = keep the Timeline sound.</p>'+
-        materialSources.map(source=>`<div class="sound-material-bank"><b>${source==='terrain'?'Terrain · Roblox':'Assets · surface material'}</b>${env.materialFamilies.map(family=>groupSelect(`${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'step',materialValue(source,family),'Timeline fallback')).join('')}</div>`).join('');
+      el('environment-fields').innerHTML='<p class="sound-hint sound-wide">Common run-step groups · existing Timeline markers own timing. Blank = keep the Timeline sound. Registered assets use Surface Material; ordinary Roblox Parts use their native Material.</p>'+
+        materialSources.map(source=>`<div class="sound-material-bank"><b>${source==='terrain'?'Terrain · Roblox':'Assets / Roblox Parts'}</b>${env.materialFamilies.map(family=>groupSelect(`${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'step',materialValue(source,family),'Timeline fallback')).join('')}</div>`).join('');
       el('environment-save').disabled=false;
     }else{
       el('environment-fields').innerHTML=Object.entries(eventLabels).map(([k,label])=>groupSelect(k,label,k,eventDrafts[k]??env.events[k]??'')).join('')+'<p class="sound-hint sound-wide">Rain / thunder / storm: no authoritative game event yet.</p>';

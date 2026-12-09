@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "e9ee4a1d902b1e760d904b3a9199d16674b66045141118d26d19e76fd4f9f4b1",
+  "specSha256": "b44742e73166fea8377560374d5ed81ed2f0d696b997bc9235ac01ca7d943432",
   "dependsOn": [],
-  "revision": 13,
-  "updatedAt": "2026-12-09T19:03:02.521112+00:00",
+  "revision": 14,
+  "updatedAt": "2026-12-09T19:25:08.991213+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -96,6 +96,11 @@
     {
       "id": "KBN-0045-T17",
       "title": "M800b: published WAV replacement with last-approved fallback",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T18",
+      "title": "M800c: native Roblox surface material families and strict managed identity",
       "done": true
     }
   ],
@@ -237,6 +242,18 @@
       "title": "M800b: native Roblox upload, moderation and runtime republish",
       "status": "NOT_RUN",
       "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A24",
+      "title": "M800c: native bridge / registered asset / technical collider in Studio and DEV",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A25",
+      "title": "M800c: material enum families, runtime classification and regression",
+      "status": "PASS",
+      "evidence": "36/36 automated including real Lua doubles, Chromium, Luau preflight guard; verify.py PASS. Native NOT_RUN."
     }
   ]
 }

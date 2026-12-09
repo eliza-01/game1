@@ -1,6 +1,11 @@
 {
   "events": {},
   "materials": {
+    "assets": {
+      "grass": ":boots_grass:step",
+      "stone": ":boots_stone:step",
+      "wood": ":boots_wood:step"
+    },
     "terrain": {
       "grass": ":boots_grass:step",
       "stone": ":boots_stone:step",

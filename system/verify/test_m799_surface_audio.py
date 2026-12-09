@@ -80,6 +80,7 @@ class SurfaceSoundBrowser(unittest.TestCase):
         p=self.page;self.b.go('environment-materials')
         p.locator('[data-env-field="terrain:grass"]').wait_for()
         self.assertEqual(p.locator('.sound-material-bank select').count(),14)
+        self.assertIn('Assets / Roblox Parts',p.locator('.sound-material-bank').nth(1).inner_text())
         terrain=p.locator('[data-env-field="terrain:grass"]');asset=p.locator('[data-env-field="assets:wood"]')
         self.assertEqual(terrain.locator('option[value=":heavy:hit"]').count(),0)
         self.assertEqual(terrain.locator('option[value="guardian_01:heavy:step"]').count(),0)

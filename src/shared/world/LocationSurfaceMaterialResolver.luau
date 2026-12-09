@@ -24,17 +24,22 @@ function Resolver.ForSlug(slug: string?): any?
     return result
 end
 
-function Resolver.ForHit(part: BasePart?): any?
-    if not part then return nil end
+-- The second result preserves the identity boundary even for a missing registry
+-- entry. Consumers must not infer the native Material of managed colliders.
+function Resolver.ForHit(part: BasePart?): (any?, boolean)
+    if not part then return nil, false end
     local ancestor: Instance? = part
     while ancestor do
-        local slug = ancestor:GetAttribute("Game1DecoAssetSlug") or ancestor:GetAttribute("LandscapeAssetSlug")
-        if type(slug) == "string" then
-            return Resolver.ForSlug(slug)
+        local slug = ancestor:GetAttribute("Game1DecoAssetSlug")
+        if type(slug) ~= "string" or slug == "" then
+            slug = ancestor:GetAttribute("LandscapeAssetSlug")
+        end
+        if type(slug) == "string" and slug ~= "" then
+            return Resolver.ForSlug(slug), true
         end
         ancestor = ancestor.Parent
     end
-    return nil -- Unregistered world geometry is deliberately not classified.
+    return nil, false -- Unregistered world geometry.
 end
 
 return table.freeze(Resolver)

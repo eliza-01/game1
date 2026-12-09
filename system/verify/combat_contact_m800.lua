@@ -6,10 +6,10 @@ local function eq(a,b)assert(a==b,tostring(a)..' != '..tostring(b))end
 local function node(t) t=t or {};function t:WaitForChild(k)return assert(self[k],k)end;function t:FindFirstChild(k)return self[k]end;return t end
 local modules={}
 require=function(k)return assert(modules[k],tostring(k))end
-local registry={aliases={old='bridge'},assets={bridge={surfaceMaterial='wood'}}}
+local registry={aliases={old='bridge'},assets={bridge={surfaceMaterial='wood'},plain={surfaceMaterial='default'}}}
 modules.registry=registry
 local src=assert(io.open('src/shared/world/LocationSurfaceMaterialResolver.luau','r')):read('*a')
-src=src:gsub('slug: string%?', 'slug'):gsub('part: BasePart%?', 'part'):gsub('%)%: any%?', ')'):gsub('ancestor: Instance%?', 'ancestor')
+src=src:gsub('slug: string%?', 'slug'):gsub('part: BasePart%?', 'part'):gsub('%)%: any%?', ')'):gsub('%)%: %(any%?, boolean%)', ')'):gsub('ancestor: Instance%?', 'ancestor')
 script={Parent={LocationAssetRegistry='registry'}}
 modules.resolver=assert(load(src,'LocationSurfaceMaterialResolver'))()
 local audio=node({SoundEnvironmentData='data',SurfaceSoundMaterial='surface',CombatContactCues='cues'})
@@ -23,16 +23,30 @@ local bridge=instance('BasePart',{},instance('Model',{Game1DecoAssetSlug='old'})
 local actor=instance('BasePart',{},nil,'Game1ActorBodies')
 local function cue(name,id,radius,volume)return {event='hit',group=name,variants={{key=name,assetId=id,volume=volume or 1,pitch=0,distance=radius,duration=.3}}}end
 local wood,stone,body,arrow,muted=cue('wood','1',80),cue('stone','2',120),cue('body','3',60),cue('arrow','4',100),cue('muted','5',90,0)
-local data={cues={wood=wood,stone=stone,body=body,arrow=arrow,muted=muted,other=cue('unbound','6',200)},combat={melee={assets={wood='wood'},terrain={stone='stone'},actor='body'},bow={actor='arrow',terrain={snow='muted'}}}}
+local data={cues={wood=wood,stone=stone,body=body,arrow=arrow,muted=muted,other=cue('unbound','6',200)},combat={melee={assets={wood='wood',stone='stone'},terrain={stone='stone'},actor='body'},bow={actor='arrow',terrain={snow='muted'}}}}
 modules.data=data
 local Cues=dofile('src/shared/audio/CombatContactCues.luau');modules.cues=Cues
 assert(Cues.HasMelee() and Cues.HasWorld('melee') and not Cues.HasWorld('bow'))
 eq(Cues.World('melee',bridge,{Name='SmoothPlastic'}),'wood')
+local native=instance('BasePart',{},instance('Model'))
+eq(Cues.World('melee',native,{Name='Limestone'}),'stone')
+eq(Cues.World('melee',native,{Name='WoodPlanks'}),'wood')
+eq(Cues.World('melee',bridge,{Name='Limestone'}),'wood')
+eq(Cues.World('melee',instance('BasePart',{},instance('Model',{Game1DecoAssetSlug='plain'})),{Name='Wood'}),nil)
+eq(Cues.World('melee',instance('BasePart',{Game1HouseCollisionOwned=true}),{Name='Wood'}),nil)
 eq(Cues.World('melee',terrain,{Name='Rock'}),'stone')
 eq(Cues.World('melee',actor,{Name='Metal'}),nil)
 eq(Cues.World('melee',terrain,{Name='Grass'}),nil)
 eq(Cues.World('bow',terrain,{Name='Snow'}),nil)
 eq(Cues.Actor('bow'),'arrow');eq(Cues.Radius('arrow'),100);eq(Cues.Get('other'),nil);eq(Cues.Get('muted'),nil)
+-- Bow uses exactly the same classifier, but its own bank.
+modules.data={cues=data.cues,combat={bow={assets={wood='wood',stone='stone'}}}}
+local bowWorld=dofile('src/shared/audio/CombatContactCues.luau')
+assert(bowWorld.HasWorld('bow'))
+eq(bowWorld.World('bow',native,{Name='Limestone'}),'stone')
+eq(bowWorld.World('bow',native,{Name='WoodPlanks'}),'wood')
+eq(bowWorld.World('bow',bridge,{Name='Limestone'}),'wood')
+eq(bowWorld.World('bow',instance('BasePart',{Game1LocationCollisionOwned=true}),{Name='Wood'}),nil)
 -- Disabled banks perform no material lookup and create no transport.
 modules.data={cues={}};local disabled=dofile('src/shared/audio/CombatContactCues.luau');assert(not disabled.HasMelee());eq(disabled.World('melee',bridge,{Name='Wood'}),nil);modules.data=data
 local mt={__sub=function(a,b)return {Magnitude=math.abs(a.x-b.x)}end}

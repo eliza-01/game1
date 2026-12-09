@@ -1,5 +1,6 @@
 --!strict
 local Registry = require(script.Parent:WaitForChild("BalanceRegistry"))
+local RarityBalance = require(script.Parent:WaitForChild("MonsterRarityBalance"))
 local Balance = {}
 Balance.Rules = Registry.rules
 Balance.Test = Registry.test
@@ -70,6 +71,12 @@ end
 function Balance.MonsterAt(level: number, kind: string): any?
     local rows = monstersByType[kind]
     return if rows then rows[level] else nil
+end
+-- M793: resolved once when applying spawn attributes, never on a pose transition.
+Balance.MonsterRarityOffsets = Registry.monsterRarityOffsets
+Balance.MaxMonsterEffectiveLevel = Registry.monsterRarityCurve.maxEffectiveLevel
+function Balance.ResolveMonsterRarity(base: any, rarity: string?): any
+    return RarityBalance.Resolve(base, rarity, Balance.MonsterAt, Registry.monsterRarityOffsets, Registry.monsterRarityCurve)
 end
 function Balance.WeaponDamage(row: any, upgrade: number): number
     local rank = math.clamp(math.floor(upgrade), 0, Registry.rules.maxUpgrade)

@@ -17,10 +17,9 @@ from io import BytesIO
 from PIL import Image
 
 from . import monster_mesh_appearance, game_balance
+from .monster_rarity_balance import TIERS, PROFILES
 
 mutation_lock = RLock()  # serializes authoring across the single Host Agent
-TIERS = ('hard', 'rare', 'mystic', 'immortal', 'hero')
-PROFILES = ('origin', *TIERS)
 KEY = re.compile(r'[A-Za-z][A-Za-z0-9_]{0,63}\Z')
 VERSION = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z')
 

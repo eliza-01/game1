@@ -170,11 +170,11 @@ local function drain()
     draining=false
 end
 
-local function register(model, visual, definition, template, requestedTier)
-    local tier=if type(requestedTier)=="string" then requestedTier else "origin"
+local function register(model, visual, definition, template)
+    local tier=model:GetAttribute("MonsterRarity") or "origin"
     local family=profiles[definition.slug]
     local profile=family and family[tier]
-    model:SetAttribute("MonsterRarity",nil)
+    model:SetAttribute("MonsterTintProfile",nil)
     if not profile then
         if tier~="origin" then mark(model,"FALLBACK","No current saved profile: "..tier) end
         return
@@ -185,8 +185,7 @@ local function register(model, visual, definition, template, requestedTier)
         mark(model,"FALLBACK",tostring(recipes))
         return
     end
-    -- Tier is explicit zone identity; turning off the atlas does not change it.
-    if tier~="origin" then model:SetAttribute("MonsterRarity",tier) end
+    -- Gameplay tier is read-only here, including missing/OFF/failed profiles.
     if not profile.enabled then mark(model,"OFF",nil); return end
     local adjusted=false
     for _, recipe in pairs(recipes) do if recipe.adjusted then adjusted=true; break end end
@@ -217,8 +216,8 @@ local function guarded(model, action, ...)
         warn("[M791][monster-tint] appearance failed: "..tostring(err))
     end
 end
-function Runtime.Register(model, visual, definition, template, requestedTier)
-    guarded(model,register,visual,definition,template,requestedTier)
+function Runtime.Register(model, visual, definition, template)
+    guarded(model,register,visual,definition,template)
 end
 local function attach(model, visual)
     local state=bindings[model]

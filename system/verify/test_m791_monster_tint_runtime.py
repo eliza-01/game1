@@ -67,18 +67,19 @@ class TintRuntimeExport(unittest.TestCase):
 
 class TintRarity(unittest.TestCase):
     setUp=spawns.StudioSpawnTests.setUp
-    def test_explicit_rarity_requires_current_profile(self):
+    def test_explicit_rarity_independent_of_current_profile(self):
         import json
         self.models.rows['toad']={'slug':'toad','name_en':'Toad','status':'PUBLISHED','model_asset_id':'456'}
-        with self.assertRaisesRegex(ValueError,'current saved Tint Lab'):
-            self.store.studio_apply({**self.payload,'rarity':'rare'})
+        initial=self.store.studio_apply({**self.payload,'rarity':'rare'})['record']
+        self.assertEqual(initial['rarity'],'rare')
         path=self.root/'src/server/monster/MonsterTintRegistry.luau';path.parent.mkdir(parents=True,exist_ok=True)
         projection={'schemaVersion':1,'profiles':{'toad':{'rare':{'modelAssetId':'456','enabled':False,'revision':1}}}}
         path.write_text('JSONDecode([==['+json.dumps(projection)+']==])',encoding='utf-8')
-        saved=self.store.studio_apply({**self.payload,'rarity':'rare'})['record']
+        saved=self.store.studio_apply({**self.payload,'expectedUpdatedAtUtc':initial['updatedAtUtc'],'rarity':'rare'})['record']
         self.assertEqual(saved['rarity'],'rare')
         self.assertIn('"rarity":"rare"',self.store.registry_path.read_text())
-        self.assertFalse(self.store.studio_catalog()['tintProfiles']['toad']['rare']['enabled'])
+        self.assertFalse(evolution.read_runtime(self.root)['toad']['rare']['enabled'])
+        self.assertEqual(self.store.studio_catalog()['records'][0]['rarity'],'rare')
         self.assertEqual(self.store._fingerprint(saved),self.store._fingerprint({**saved,'rarity':'origin'}))
 
 class NativeBoundaryDoubles(unittest.TestCase):
@@ -86,7 +87,7 @@ class NativeBoundaryDoubles(unittest.TestCase):
         lua=shutil.which('texlua') or shutil.which('lua')
         if not lua:self.skipTest('standalone Lua unavailable; Studio/DEV acceptance separate')
         text=(ROOT/'src/server/monster/MonsterTintRuntime.luau').read_text(encoding='utf-8')
-        text=text.replace('if appearance then appearance.ColorMapContent else mesh.TextureContent','appearance and appearance.ColorMapContent or mesh.TextureContent').replace('holderCount += 1','holderCount = holderCount + 1').replace('if type(requestedTier)=="string" then requestedTier else "origin"','type(requestedTier)=="string" and requestedTier or "origin"')
+        text=text.replace('if appearance then appearance.ColorMapContent else mesh.TextureContent','appearance and appearance.ColorMapContent or mesh.TextureContent').replace('holderCount += 1','holderCount = holderCount + 1')
         lod=(ROOT/'src/client/actor/MnpcLodController.luau').read_text(encoding='utf-8').split('local function applyTint(record)',1)[1].split('local function createPart',1)[0]
         with tempfile.TemporaryDirectory() as d:
             runtime=Path(d)/'runtime.lua';runtime.write_text(text,encoding='utf-8')

@@ -1,5 +1,13 @@
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
+  "monsterRarityOffsets": {
+    "origin": 0,
+    "hard": 9,
+    "rare": 19,
+    "mystic": 29,
+    "immortal": 39,
+    "hero": 49
+  },
   "rules": {
     "baseDamage": 5,
     "baseDefense": 0,

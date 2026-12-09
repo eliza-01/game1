@@ -110,7 +110,7 @@ class MonsterPopulationM93Tests(unittest.TestCase):
         ordered = (
             'spawnGeometry:RandomSpawnPoint(record)',
             'MnpcLifecycle.Create(',
-            'MonsterInitialAttributes.Apply(model, definition, record, instanceId)',
+            'pcall(MonsterInitialAttributes.Apply, model, definition, record, instanceId)',
             'MnpcLifecycle.AttachRig(model, navigationRoot, template, surface, yaw, "Monster", prepared)',
             'if not prepareVisual(model, visual, rigLease, resolved) then',
             'MnpcLifecycle.Publish(model, navigationRoot, ensureMonstersFolder())',

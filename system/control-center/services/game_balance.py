@@ -3,7 +3,7 @@ JSON is the editable source; the immutable Luau registry is its projection.
 """
 from __future__ import annotations
 from copy import deepcopy
-from services import skill_balance, monster_models
+from services import skill_balance, monster_models, monster_rarity_balance
 import hashlib
 import json
 import math
@@ -38,7 +38,7 @@ def number(v, lo, hi, label, integral=True):
 
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) != {'schemaVersion','rules','levels','weapons','armor','monsters','weaponBindings','monsterModels','monsterStub','test','skills','skilledMonsters'} or data['schemaVersion'] != 5:
+    if not isinstance(data, dict) or set(data) != {'schemaVersion','rules','levels','weapons','armor','monsters','weaponBindings','monsterModels','monsterStub','test','skills','skilledMonsters','monsterRarityOffsets'} or data['schemaVersion'] != 6:
         raise ValueError('Invalid balance schema')
     if not isinstance(data['rules'], dict) or set(data['rules']) != set(RULES):
         raise ValueError('Invalid rules')
@@ -124,6 +124,8 @@ def validate(data):
     if not isinstance(data['monsterStub'], str) or not monster_models.REF.fullmatch(data['monsterStub']):
         raise ValueError('Invalid monster stub reference')
     skill_balance.validate(data, number)
+    monster_rarity_balance.validate_offsets(data['monsterRarityOffsets'], number)
+    monster_rarity_balance.curve(data, number, FIELDS['monsters'])
     return data
 
 
@@ -151,6 +153,7 @@ def _lua(value, depth=0):
 def render(data):
     projection = deepcopy(validate(data))
     projection['resolvedSkilledMonsters'] = skill_balance.resolve(data)
+    projection['monsterRarityCurve'] = monster_rarity_balance.curve(data, number, FIELDS['monsters'])
     return '-- Generated from config/balance/gameplay.json. Edit Database, not this file.\nreturn '+_lua(projection)+'\n'
 
 

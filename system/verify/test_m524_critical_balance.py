@@ -57,7 +57,7 @@ class CriticalBalance(unittest.TestCase):
         self.assertIn('setBase(character, "CritMultiplier", Balance.Rules.critMultiplier)', stats)
         self.assertIn('Critical.Chance(tonumber(attacker:GetAttribute("CritChance")) or 0)', damage)
         self.assertIn('Critical.Multiplier(attacker:GetAttribute("CritMultiplier"))', damage)
-        self.assertIn('if balance then balance.critChance else finite(stats.CritChance, 0)', read('src/server/monster/MonsterInitialAttributes.luau'))
+        self.assertIn('if combatStats then combatStats.critChance else finite(stats.CritChance, 0)', read('src/server/monster/MonsterInitialAttributes.luau'))
         for file in ('AttackDamageResolver', 'BowHitscanService'):
             text = read(f'src/server/combat/{file}.luau')
             self.assertIn('DamageService.Apply(character,', text)

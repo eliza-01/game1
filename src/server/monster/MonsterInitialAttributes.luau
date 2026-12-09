@@ -21,13 +21,21 @@ local function applyMonsterAttributes(model: Model, definition: any, record: any
     local balance = Balance.MonsterForModel(tostring(definition.slug or record.monsterSlug or ""))
     if record.balanceId then balance = assert(Balance.Monster(record.balanceId), "Invalid authored monster balance ID") end
     if record.testOwner then balance = Balance.Monster(record.testBalanceId) end
-    local maxHP = if balance then balance.hp else math.max(1, finite(stats.MaxHP, 100))
+    -- GP calibration always uses its authored row, including Skilled rows. World
+    -- rarity belongs to the spawn record, not the template or a Tint recipe.
+    local rarity = "origin"
+    if not record.testOwner and record.rarity ~= nil then rarity = record.rarity end
+    assert(balance or rarity == "origin", "Non-Origin spawn requires a Database balance row: " .. tostring(record.spawnId))
+    local combatStats = if balance then Balance.ResolveMonsterRarity(balance, rarity) else nil
+    local maxHP = if combatStats then combatStats.hp else math.max(1, finite(stats.MaxHP, 100))
+    model:SetAttribute("MonsterRarity", if record.testOwner then nil else rarity)
+    model:SetAttribute("MonsterEffectiveLevel", if combatStats then combatStats.effectiveLevel else nil)
     model:SetAttribute("MonsterSkillCaster", if balance and balance.skills and record.testOwner then true else nil)
     model:SetAttribute("MonsterBalanceId", if balance then balance.id else "")
     model:SetAttribute("MonsterNameEn", if balance and not balance.skills then balance.nameEn else nil)
     model:SetAttribute("MonsterNameRu", if balance and not balance.skills then balance.nameRu else nil)
-    model:SetAttribute("RewardXP", if balance then balance.xp else 0)
-    model:SetAttribute("RewardGold", if balance then balance.gold else 0)
+    model:SetAttribute("RewardXP", if combatStats then combatStats.xp else 0)
+    model:SetAttribute("RewardGold", if combatStats then combatStats.gold else 0)
     model:SetAttribute("Game1MonsterRuntime", true)
     model:SetAttribute("MonsterSlug", tostring(definition.slug or record.monsterSlug or ""))
     local level = if balance then balance.level else tonumber(stats.Level)
@@ -46,12 +54,12 @@ local function applyMonsterAttributes(model: Model, definition: any, record: any
     model:SetAttribute("BaseMaxHP", maxHP)
     model:SetAttribute("MaxHP", maxHP)
     model:SetAttribute("HP", maxHP)
-    model:SetAttribute("Damage", if balance then balance.damage else math.max(0, finite(stats.Damage, 10)))
+    model:SetAttribute("Damage", if combatStats then combatStats.damage else math.max(0, finite(stats.Damage, 10)))
     model:SetAttribute("AttackSpeed", if balance then balance.attackSpeed else math.max(1, finite(stats.AttackSpeed, 100)))
     model:SetAttribute("RunSpeed", if balance then balance.runSpeed else math.max(0, finite(stats.RunSpeed, CharacterMovementConfig.DefaultRunSpeed)))
     model:SetAttribute("BaseRunSpeed", model:GetAttribute("RunSpeed"))
     model:SetAttribute("MonsterLocomotionMode", "Walk")
-    model:SetAttribute("CritChance", Critical.Chance(if balance then balance.critChance else finite(stats.CritChance, 0)))
+    model:SetAttribute("CritChance", Critical.Chance(if combatStats then combatStats.critChance else finite(stats.CritChance, 0)))
     model:SetAttribute("Defense", if balance then 0 else math.max(0, finite(stats.Defense, 0)))
     local aggressive = if balance then balance.aggressive == true else behavior.aggressive == true
     local aggroRadius = math.clamp(finite(if balance then balance.aggroRadiusStuds else behavior.aggroRadiusStuds, 16), 0, 10000)

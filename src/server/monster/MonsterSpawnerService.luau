@@ -174,7 +174,14 @@ local function spawnOne(state: any): Model?
     -- NPC template metadata must never reclassify this gameplay monster.
     model:SetAttribute("NpcSlug", nil)
     model:SetAttribute("Game1NpcRuntime", nil)
-    MonsterInitialAttributes.Apply(model, definition, record, instanceId)
+    local applied, attributeError = pcall(MonsterInitialAttributes.Apply, model, definition, record, instanceId)
+    if not applied then
+        -- No publication, rig lease or population slot yet. Do not retain a
+        -- partially initialized shell if an authored rarity is invalid.
+        model:Destroy()
+        if record.testOwner then state.testConstructing = nil end
+        error(attributeError, 0)
+    end
     model:SetAttribute("Game1MnpcVisualKind", resolved.kind)
     model:SetAttribute("Game1MnpcVisualSlug", slug)
     model:SetAttribute("Game1MnpcVisualWeaponSet", resolved.equipment and resolved.equipment.weaponSet or nil)
@@ -253,8 +260,8 @@ local function spawnOne(state: any): Model?
     entry.spawnPresentation = spawnPresentation
     population:RegisterInstance(state, model, entry)
     if not record.testOwner and not resolved.stub and resolved.kind == "Monster" then
-        TintRuntime.Register(model, visual, definition, template, record.rarity)
-    elseif not record.testOwner and record.rarity and record.rarity ~= "origin" then
+        TintRuntime.Register(model, visual, definition, template)
+    elseif not record.testOwner and model:GetAttribute("MonsterRarity") ~= "origin" then
         model:SetAttribute("MonsterTintState", "FALLBACK")
         model:SetAttribute("MonsterTintError", "Direct monster template unavailable")
     end

@@ -76,6 +76,14 @@
     {
       "patch": 725,
       "message": "Model в Database Monsters, Gremlin LVL 11, общий выбираемый Stub из Monster/NPC. Однократно: дальность зарегистрированных MNPC <9 studs → 10, 70 строк Database без изменений."
+    },
+    {
+      "patch": 792,
+      "message": "Monster Rarity: смещения эффективного уровня, числовая прогрессия до 84 без новых Monster ID. Игровой спавн пока без изменения."
+    },
+    {
+      "patch": 793,
+      "message": "Monster Rarity: effective HP, ATK, Crit, XP, Gold применяются при спавне; базовый уровень и поведение неизменны, Tint независим."
     }
   ]
 }

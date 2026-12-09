@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": true,
   "specPath": "docs/kanban/specs/KBN-0042.md",
-  "specSha256": "09bd439b9eb6edcf62e4442ac288cf598394da47aa587af25e5fc0a90238565e",
+  "specSha256": "e315eb162b669b9a94a73f7ab0031c9208c8ad637c60bdf0077a2dc0e15bb8a0",
   "dependsOn": [],
-  "revision": 7,
-  "updatedAt": "2026-12-08T08:30:00+00:00",
+  "revision": 10,
+  "updatedAt": "2026-12-08T21:33:00+00:00",
   "tasks": [
     {
       "id": "KBN-0042-T01",
@@ -40,17 +40,37 @@
     },
     {
       "id": "KBN-0042-T06",
-      "title": "Этап 2 (PROPOSED): баланс и награды после отдельного утверждения",
+      "title": "Этап 2 (IN_PROGRESS): M792/M793/M794, effective level, награды и TTK",
       "done": false
     },
     {
       "id": "KBN-0042-T07",
-      "title": "Этап 3 (PROPOSED): выборочное перерождение после отдельного утверждения",
+      "title": "Этап 3 (ON_HOLD): процедурное перерождение",
       "done": false
     },
     {
       "id": "KBN-0042-T08",
       "title": "Origin и 6 Atlas profiles: независимые переключатели, Studio/Asset Manager UI, native приёмка",
+      "done": false
+    },
+    {
+      "id": "KBN-0042-T09",
+      "title": "M792: Rarity Balance foundation, Database и числовая проекция",
+      "done": true
+    },
+    {
+      "id": "KBN-0042-T10",
+      "title": "M793: применение статов и наград в Runtime, независимость от Tint",
+      "done": true
+    },
+    {
+      "id": "KBN-0042-T11",
+      "title": "M794: Monster Spawns, единая запись зоны, независимость от Tint (code complete)",
+      "done": true
+    },
+    {
+      "id": "KBN-0042-T12",
+      "title": "M792–M794: native Studio/Published DEV, фактические награды, LOD/respawn, TTK",
       "done": false
     }
   ],
@@ -63,7 +83,7 @@
     },
     {
       "id": "KBN-0042-A02",
-      "title": "Идентичные игровые характеристики и базовые ресурсы Normal/variants",
+      "title": "M791: равные характеристики; M793: Origin без изменений, effective stats и базовые ресурсы",
       "status": "NOT_RUN",
       "evidence": ""
     },
@@ -87,7 +107,7 @@
     },
     {
       "id": "KBN-0042-A06",
-      "title": "Утверждённые коэффициенты и награды проверены по TTK",
+      "title": "Смещения effective level, HP/ATK/Crit/XP/Gold, TTK и ручная редкость в Studio/DEV",
       "status": "NOT_RUN",
       "evidence": ""
     },
@@ -96,6 +116,24 @@
       "title": "Перерождение, лимиты, безопасность новичков и anti-reroll приняты",
       "status": "NOT_RUN",
       "evidence": ""
+    },
+    {
+      "id": "KBN-0042-A08",
+      "title": "M792: 420 комбинаций, сохранение Database, Origin и 70 IDs, Studio resolver",
+      "status": "NOT_RUN",
+      "evidence": "Offline resolver/API/browser PASS; native NOT_RUN"
+    },
+    {
+      "id": "KBN-0042-A09",
+      "title": "M793: 420 spawn attribute combinations, actual combat/reward, respawn, LOD, GP and Tint fallback",
+      "status": "NOT_RUN",
+      "evidence": "Offline Lua fixture and source contracts PASS; actual Studio/DEV combat and rewards NOT_RUN"
+    },
+    {
+      "id": "KBN-0042-A10",
+      "title": "M794: Studio/Database fixed rarity round-trip, no Tint, CAS, generated zone projection, native QA",
+      "status": "NOT_RUN",
+      "evidence": "Offline 6/6 incl. real Chromium + Store and Lua doubles; native NOT_RUN"
     }
   ]
 }

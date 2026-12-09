@@ -13330,6 +13330,35 @@ function Authoring.new(services)
         local function caption() return (if draft[key] then "☑  " else "☐  ") .. title end
         b = button(caption(), function() draft[key] = not draft[key]; b.Text = caption(); redrawPreview() end)
     end
+    local function rarityField()
+        local fieldDraft = draft
+        local offsets = catalog.monsterRarityOffsets
+        local effective = label("", 30)
+        local buttons = {}
+        local function update()
+            effective.Text = ("Rarity · Base Lv.%d → Effective Lv.%d"):format(selected.level, selected.level + offsets[fieldDraft.rarity])
+            for tier, item in pairs(buttons) do
+                item.Text = (if fieldDraft.rarity == tier then "● " else "○ ") .. tier:sub(1,1):upper() .. tier:sub(2)
+            end
+        end
+        local row
+        for i, tier in ipairs(catalog.monsterRarityLimits.tiers) do
+            if (i-1)%3 == 0 then
+                row = Instance.new("Frame")
+                order += 1; row.LayoutOrder = order; row.Size = UDim2.new(1,0,0,30)
+                row.BackgroundTransparency = 1; row.Parent = content
+            end
+            local item = line(row, "TextButton", "", 30)
+            item.Size = UDim2.new(1/3,-4,1,0); item.Position = UDim2.new(((i-1)%3)/3,0,0,0)
+            buttons[tier] = item
+            item.Activated:Connect(function()
+                if draft ~= fieldDraft or not item.Parent or busy or runService:IsRunning() then return end
+                fieldDraft.rarity = tier
+                update()
+            end)
+        end
+        update()
+    end
     local function cancelDraft()
         if placement then
             local old = placement
@@ -13341,7 +13370,9 @@ function Authoring.new(services)
     end
     local function here(record) return tonumber(record.placeId) == game.PlaceId end
     local function refresh(restore)
-        catalog = request("/api/monster-spawns/catalog")
+        local loaded = request("/api/monster-spawns/catalog")
+        assert(loaded.monsterRarityLimits and loaded.monsterRarityOffsets, "Update Control Center to M794 and refresh Database")
+        catalog = loaded
         if restore then
             local records = {}
             for _, record in ipairs(catalog.records) do if here(record) then table.insert(records, record) end end
@@ -13357,6 +13388,7 @@ function Authoring.new(services)
             mapKey = d.mapKey, spawnRadius = d.spawnRadius, maxAlive = d.maxAlive,
             respawnSeconds = d.respawnSeconds, homeRadiusStuds = d.homeRadiusStuds, enabled = d.enabled,
         }
+        draft.rarity = if existing then (existing.rarity or "origin") else "origin"
         draft.balanceId = row.id; draft.level = row.level; draft.monsterName = if row.nameEn ~= "" then row.nameEn else row.id
         draft.monsterSlug = ""; draft.aggressive = if existing and type(existing.aggressive) == "boolean" then existing.aggressive else row.aggressive
         draft.deathChase = if existing and type(existing.deathChase) == "boolean" then existing.deathChase else row.deathChase
@@ -13376,6 +13408,7 @@ function Authoring.new(services)
         clear()
         button("‹ Levels / cancel draft", function() cancelDraft(); renderList() end)
         label(draft.monsterName .. " · Lv." .. selected.level .. " · " .. selected.type)
+        rarityField()
         if placement then
             button("Cancel placement · Esc", function() placement.Cancel() end)
             label("Click terrain to confirm position. All parameters remain editable.", 38)
@@ -13464,7 +13497,7 @@ function Authoring.new(services)
         local savedSection = section("SAVED ZONES · current Place")
         for _, record in ipairs(catalog.records) do
             if here(record) then
-                local item = button((record.monsterName or "Monster") .. " · " .. tostring(record.level or "?") .. " · " .. (if record.readiness and record.readiness.ready then (if record.stub then "STUB" else "READY") else "PENDING") .. " · " .. record.spawnId:sub(-8), function()
+                local item = button((record.monsterName or "Monster") .. " · " .. tostring(record.level or "?") .. " · " .. (record.rarity or "origin") .. " · " .. (if record.readiness and record.readiness.ready then (if record.stub then "STUB" else "READY") else "PENDING") .. " · " .. record.spawnId:sub(-8), function()
                     for _, species in ipairs(catalog.species) do
                         for _, row in ipairs(species.levels) do
                             if row.id == record.balanceId then choose(row, record); return end

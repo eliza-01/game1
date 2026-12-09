@@ -46,30 +46,31 @@
     if(!spawnData)return;
     const content=$('balance-content');content.replaceChildren();
     const note=node('p','Edit, show or delete saved zones here. Show / Delete require the matching Studio Place in Edit mode. Create / move in Studio → Monster Spawns.');note.className='spawn-note';content.append(note);
-    const body=table(['Monster · LVL','Rarity','Place','Position · studs','Radius','Count','Aggressive','Pursuit mode','Home leash','Respawn · s','Enabled','Status','']);
+    const body=table(['Monster · LVL','Rarity · Effective LVL','Place','Position · studs','Radius','Count','Aggressive','Pursuit mode','Home leash','Respawn · s','Enabled','Status','']);
     body.parentElement.className='spawn-zone-table';
+    const levels=new Map(spawnData.species.flatMap(g=>g.levels.map(l=>[l.id,l])));
     const choices=spawnData.species.flatMap(g=>g.levels.map(l=>[l.id,`${g.nameEn||g.key} · Lv.${l.level} · ${l.type}`]));
+    const tiers=spawnData.monsterRarityLimits.tiers, offsets=spawnData.monsterRarityOffsets;
     for(const r of spawnData.records){
       const tr=node('tr');tr.dataset.identity=r.spawnId;tr.title=r.spawnId;
       const patch=spawnChanges.get(r.spawnId)?.changes||{}, draft={...r,...patch};
       tr.classList.toggle('spawn-dirty',spawnChanges.has(r.spawnId));
       const set=(key,value)=>{draft[key]=value;spawnChange(r,key,value,tr)};
       const opts=r.balanceId?choices:[['',`${r.monsterName||r.monster?.name} · Lv.${r.level??'?'} · legacy`],...choices];
-      const tiers=['origin','hard','rare','mystic','immortal','hero'];
-      const raritySelect=node('select');raritySelect.setAttribute('aria-label','Monster rarity · appearance only');
+      const raritySelect=node('select');raritySelect.setAttribute('aria-label','Monster rarity · effective level');
       const refreshRarity=()=>{
-        const level=spawnData.species.flatMap(g=>g.levels).find(l=>l.id===draft.balanceId);
-        const base=level?level.modelSlug:r.monsterSlug||r.monster?.slug;
-        const family=spawnData.tintProfiles?.[base]||{};
+        const level=levels.get(draft.balanceId||r.legacyBalanceId)?.level;
         const selected=draft.rarity||'origin';
-        raritySelect.replaceChildren(...tiers.filter(t=>t==='origin'||family[t]||t===selected).map(t=>{
-          const option=node('option',t[0].toUpperCase()+t.slice(1)+(t==='origin'?'':family[t]?family[t].enabled?'':' · atlas OFF':' · review'));
+        // Unbound legacy records must acquire an explicit Database identity first.
+        raritySelect.replaceChildren(...tiers.filter(t=>level!=null||t==='origin'||t===selected).map(t=>{
+          const option=node('option',t[0].toUpperCase()+t.slice(1)+(level!=null?` · Lv.${level+offsets[t]}`:''));
           option.value=t;return option;
         }));
         raritySelect.value=selected;
+        raritySelect.title=level!=null?`Base Lv.${level} · Effective Lv.${level+offsets[selected]}`:'Select a Database monster and level to enable rarity';
       };
-      raritySelect.onchange=()=>set('rarity',raritySelect.value);
-      cell(tr,select(opts,draft.balanceId||'',v=>{const next=v||r.balanceId;if(next!==draft.balanceId){set('balanceId',next);if((draft.rarity||'origin')!=='origin')set('rarity','origin');refreshRarity()}}));
+      raritySelect.onchange=()=>{set('rarity',raritySelect.value);refreshRarity()};
+      cell(tr,select(opts,draft.balanceId||'',v=>{const next=v||r.balanceId;if(next!==draft.balanceId){set('balanceId',next);if(!levels.has(next||r.legacyBalanceId)&&(draft.rarity||'origin')!=='origin')set('rarity','origin');refreshRarity()}}));
       refreshRarity();cell(tr,raritySelect);
       cell(tr,String(r.placeId));
       const p=r.position||{};const pos=node('span',[p.x,p.y,p.z].map(v=>Number.isFinite(v)?Number(v.toFixed(2)):'—').join(', '));pos.title=`${p.x}, ${p.y}, ${p.z}`;cell(tr,pos);
@@ -149,6 +150,31 @@
   }
   // Poll only clean, unfocused zones; never replace an active editor.
   setInterval(()=>{if($('database-view').hidden||$('balance-panel').hidden)return;if(tab==='spawnZones'&&!busy&&!spawnChanges.size&&!editing())renderSpawnZones();if(tab==='rescueRoutes'&&!editing())renderRescueRoutes()},3000);
+  function renderRarityBalance(d){
+    const limits=snapshot.monsterRarityLimits, offsets=d.monsterRarityOffsets;
+    const panel=node('details');panel.className='balance-rarity';
+    panel.append(node('summary','Rarity Balance · effective level'));
+    const values=node('div');values.style.cssText='display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:8px 0';
+    const previews=new Map();
+    function update(){
+      let previous=-1;
+      for(const tier of limits.tiers){
+        const value=offsets[tier], valid=Number.isInteger(value)&&value>=0&&value<=limits.maxOffset&&value>previous;
+        previews.get(tier).textContent=valid?`Lv. ${1+value}–${limits.baseLevelCap+value}`:'Invalid offset';
+        previous=value;
+      }
+    }
+    for(const tier of limits.tiers){
+      const field=node('label');field.style.cssText='display:grid;gap:4px;min-width:84px';
+      field.append(node('span',tier[0].toUpperCase()+tier.slice(1)));
+      const input=number(offsets[tier],v=>{offsets[tier]=v;update()});
+      input.min='0';input.max=String(limits.maxOffset);input.step='1';input.style.width='84px';
+      input.dataset.rarityOffset=tier;input.disabled=tier==='origin';
+      const preview=node('small');previews.set(tier,preview);field.append(input,preview);values.append(field);
+    }
+    panel.append(values,node('p',`Strictly increasing offsets · Origin fixed at 0 · max effective LVL ${limits.maxEffectiveLevel}. Stats 36+ extrapolate from the authored melee/ranged curves. Fixed rarity affects HP, ATK, Crit, XP and Gold on next Play.`));
+    update();return panel;
+  }
   function render(){
     $('balance-tabs').replaceChildren();$('balance-content').replaceChildren();$('balance-content').dataset.tab=tab;$('balance-save').disabled=busy||!snapshot||!hasChanges();
     for(const [key,title] of Object.entries(groups)){const b=node('button',title);b.type='button';b.className=key===tab?'primary':'';b.onclick=()=>{tab=key;$('balance-search').value='';render()};$('balance-tabs').append(b)}
@@ -166,7 +192,7 @@
       bindingTable('Weapon model',snapshot.weaponModels,d.weaponBindings,d.weapons);
       return;
     }
-    if(tab==='monsters')$('balance-content').append(window.game1MonsterModelEditor.renderStub(snapshot,()=>{change();render()}));
+    if(tab==='monsters')$('balance-content').append(renderRarityBalance(d),window.game1MonsterModelEditor.renderStub(snapshot,()=>{change();render()}));
     const columns=fields[tab], headers=columns.map(k=>tab==='monsters'&&k==='damage'?'Damage':names[k]);if(tab==='levels')headers.push('Total XP');if(tab==='weapons')headers.push('Grade · required LVL','ATK +0 / max','Craft recipe · fee');
     const body=table(headers);let total=0;
     const xpCells=new Map();
@@ -198,7 +224,7 @@
     busy=true;$('balance-save').disabled=true;const content=$('balance-content');content.inert=true;$('balance-tabs').inert=true;
     let balanceSaved=false;
     try{
-      if(dirty){snapshot=await request('/api/balance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({balance:snapshot.balance,revision:snapshot.revision})});dirty=false;balanceSaved=true;if(!spawnChanges.size)spawnData=null}
+      if(dirty){snapshot=await request('/api/balance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({balance:snapshot.balance,revision:snapshot.revision})});dirty=false;balanceSaved=true;if(!spawnChanges.size)spawnData=null;else if(spawnData)spawnData.monsterRarityOffsets=snapshot.balance.monsterRarityOffsets}
       if(spawnChanges.size){
         const result=await request('/api/monster-spawns/database-update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({updates:[...spawnChanges.values()]})});
         if(spawnData)for(const r of result.records){const i=spawnData.records.findIndex(v=>v.spawnId===r.spawnId);if(i>=0)spawnData.records[i]=r}

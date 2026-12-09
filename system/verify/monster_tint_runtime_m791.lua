@@ -35,15 +35,15 @@ local R=assert(loadfile(arg[1]))()
 local function definition(slug,id)return {slug=slug,status='PUBLISHED',modelAssetId='123',textures={body={assetId=id or '456',sha256='hash'}}} end
 local function rig(parent,id,extra)local visual=node('Model','ImportedRig',parent);local m=node('MeshPart','Body',visual);m.TextureContent=uri(id or '456');if extra then local x=node('MeshPart','Other',visual);x.TextureContent=uri(id or '456');x.reject=true end;return visual,m end
 local function template(id,pbr)local t=node('Model','Template',world);t:SetAttribute('Game1ModelAssetId','123');local _,m=rig(t,id);if pbr then local a=node('SurfaceAppearance','Surface',m);a.ColorMapContent=uri(id or '456') end;return t,m end
-local function spawn(tier,slug,t,id,extra)local m=node('Model','Monster',world);local v,b=rig(m,id,extra);R.Register(m,v,definition(slug,id),t,tier);return m,b,v end
+local function spawn(tier,slug,t,id,extra)local m=node('Model','Monster',world);local v,b=rig(m,id,extra);m:SetAttribute('MonsterRarity',tier or 'origin');R.Register(m,v,definition(slug,id),t);return m,b,v end
 local t,original=template();local a,ma,va=spawn(nil,'wolf',t);local b,mb=spawn(nil,'wolf',t)
 assert(a:GetAttribute('MonsterTintState')=='PENDING' and #jobs==1 and attempts==0)
 va:Destroy();local va2,ma2=rig(a);drain();assert(a:GetAttribute('MonsterTintState')=='READY' and b:GetAttribute('MonsterTintState')=='READY');assert(ma2.TextureContent==mb.TextureContent and ma2.TextureContent.SourceType=='Opaque');assert(original.TextureContent.SourceType=='Uri' and ma.TextureContent.SourceType=='Uri');assert(attempts==1 and generated==1)
 va2:Destroy();local va3,ma3=rig(a);R.Attach(a,va3);assert(ma3.TextureContent==mb.TextureContent and attempts==1)
-local shell=node('Model','Shell',world);R.Register(shell,nil,definition('wolf'),t,nil);assert(shell:GetAttribute('MonsterTintState')=='READY');local sv,sm=rig(shell);R.Attach(shell,sv);assert(sm.TextureContent==mb.TextureContent)
+local shell=node('Model','Shell',world);shell:SetAttribute('MonsterRarity','origin');R.Register(shell,nil,definition('wolf'),t);assert(shell:GetAttribute('MonsterTintState')=='READY');local sv,sm=rig(shell);R.Attach(shell,sv);assert(sm.TextureContent==mb.TextureContent)
 local c,mc=spawn('rare','wolf',t);drain();assert(c:GetAttribute('MonsterRarity')=='rare' and mc.TextureContent==mb.TextureContent and generated==1 and attempts==2)
 local root=RS:FindFirstChild('Game1MonsterTintContent');assert(root:FindFirstChild('wolf_origin'):GetAttribute('A456')==root:FindFirstChild('wolf_rare'):GetAttribute('A456'))
-for _,case in ipairs({{'hard','OFF'},{'mystic','SOURCE'},{'hero','FALLBACK'}})do local x,m=spawn(case[1],'wolf',t);assert(x:GetAttribute('MonsterTintState')==case[2] and m.TextureContent.SourceType=='Uri')end;assert(attempts==2)
+for _,case in ipairs({{'hard','OFF'},{'mystic','SOURCE'},{'hero','FALLBACK'}})do local x,m=spawn(case[1],'wolf',t);assert(x:GetAttribute('MonsterTintState')==case[2] and m.TextureContent.SourceType=='Uri' and x:GetAttribute('MonsterRarity')==case[1])end;assert(attempts==2)
 local pt=template(nil,true);local p,mp=spawn(nil,'pbr',pt);drain();assert(p:GetAttribute('MonsterTintState')=='FALLBACK' and mp.TextureContent.SourceType=='Uri' and attempts==2)
 local f,mf=spawn(nil,'fail',t,nil,true);drain();assert(f:GetAttribute('MonsterTintState')=='FALLBACK' and mf.TextureContent.SourceType=='Uri' and generated==1)
 local s,ms=spawn(nil,'stale',t,'999');assert(s:GetAttribute('MonsterTintState')=='FALLBACK' and ms.TextureContent.SourceType=='Uri')

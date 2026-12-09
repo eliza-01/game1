@@ -42,7 +42,7 @@ class CombatDebugM361(unittest.TestCase):
 
     def test_sparks_require_damage_and_ticker_is_event_driven(self):
         resolver = code('src/server/combat/AttackDamageResolver.luau')
-        body = resolver.split('local finalDamage, killed = DamageService.Apply', 1)[1]
+        body = resolver.split('local finalDamage, killed, accepted = DamageService.Apply', 1)[1]
         self.assertIn('if finalDamage > 0 then', body)
         self.assertLess(body.index('if finalDamage > 0 then'), body.index('HitEffectService.Publish'))
         ticker = code('src/client/combat/effects/HitSparkPoolTicker.luau')

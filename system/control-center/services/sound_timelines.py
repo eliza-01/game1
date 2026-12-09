@@ -6,6 +6,7 @@ import math
 import re
 import uuid
 from pathlib import Path
+from services.sound_catalog import publication_approved
 
 
 TIMED = ('step', 'attack', 'death', 'fall', 'idle', 'combatidle')
@@ -23,17 +24,22 @@ def atomic_text(path, text):
     temp.replace(path)
 
 
+def effective_publication(row):
+    if publication_approved(row): return row
+    previous = row.get('previousApproved')
+    if previous and publication_approved(previous): return dict(row, **previous)
+    return row
+
+
 def approved(row):
-    moderation = re.sub(r'[^a-z]', '', str(row.get('moderation') or '').lower())
-    return (row.get('state') == 'published' and moderation in ('approved', 'moderationstateapproved')
-            and str(row.get('asset_id') or '').isdigit() and int(row['asset_id']) > 0)
+    return publication_approved(effective_publication(row))
 
 
 def runtime_variants(rows, gain=1, fixed_pitch=False):
     return [dict(assetId=str(r['asset_id']), key=r['filename'],
         volume=min(1,r['profile']['volume']*gain), distance=r['profile']['distance'],
         pitch=0 if fixed_pitch else r['profile']['pitch'], duration=r['duration'])
-        for r in rows if approved(r)]
+        for r in map(effective_publication, rows) if publication_approved(r)]
 
 
 class SoundTimelines:

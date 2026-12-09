@@ -55,7 +55,7 @@ finally:
 sys.path.insert(0, str(ROOT / 'system/control-center'))
 try:
     from services.sound_environment import SoundEnvironment, source_digest, RUNTIME as ENV_RUNTIME, SLOTS
-    from services import sound_materials
+    from services import sound_materials, sound_combat
     import re, json
     env=SoundEnvironment(ROOT, None, None)
     authored, zones=env.load(),env.zones()
@@ -75,6 +75,11 @@ try:
                 references.append(ref)
                 if ref != 'step|' + authored_contact.get(source,{}).get(family,'') or cues.get(ref,{}).get('event') != 'step':
                     err('SoundEnvironmentData invalid contact cue')
+        authored_hits={(mode,source,family):group for mode,source,family,group in sound_combat.entries(authored.get('combat',{}))}
+        for mode,source,family,ref in sound_combat.entries(compiled_env.get('combat',{})):
+            references.append(ref)
+            if ref != 'hit|' + authored_hits.get((mode,source,family),'') or cues.get(ref,{}).get('event') != 'hit':
+                err('SoundEnvironmentData invalid combat contact cue')
         if set(references)!=set(cues): err('SoundEnvironmentData cue references mismatch')
         if not set(compiled_env['zones']).issubset(zones): err('SoundEnvironmentData contains unknown zone')
         if runtime!=env.compiled(compiled_env): err('SoundEnvironmentData invalid generated format')

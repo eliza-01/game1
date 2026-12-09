@@ -34,7 +34,7 @@ local function castParts(origin: Vector3, displacement: Vector3, candidates: { B
     params.BruteForceAllSlow = brute
     local hit = Workspace:Raycast(origin, displacement, params)
     if not hit then return nil end
-    return {Instance = hit.Instance, Position = hit.Position, Distance = hit.Distance}
+    return {Instance = hit.Instance, Position = hit.Position, Distance = hit.Distance, Material = hit.Material}
 end
 
 local function castModel(model: Model, origin: Vector3, displacement: Vector3, visualScope: Model?): any?

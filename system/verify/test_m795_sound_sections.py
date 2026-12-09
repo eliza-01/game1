@@ -27,7 +27,7 @@ class SoundSectionContract(unittest.TestCase):
         self.assertIn("locations:'Zones'", (STATIC/'character-assets.js').read_text(encoding='utf8'))
         self.assertIn("'/api/locations/register'", (STATIC/'locations.js').read_text(encoding='utf8'))
         for name in ('sounds.js', 'sound-timelines.js', 'sounds.css', 'locations.js'):
-            self.assertIn(name+'?v='+({'sounds.js':'799','sound-timelines.js':'798','sounds.css':'799','locations.js':'797'}[name]), html)
+            self.assertIn(name+'?v='+({'sounds.js':'800b','sound-timelines.js':'798','sounds.css':'799','locations.js':'797'}[name]), html)
 
 
 @unittest.skipUnless(sync_playwright and shutil.which('chromium'), 'Optional browser regression requires Playwright and Chromium')
@@ -88,6 +88,33 @@ class SoundSectionsBrowser(unittest.TestCase):
         self.assertEqual(p.locator('.sound-row').count(),5)
         self.assertFalse(any(path.endswith('/publish') for _,path in self.calls))
         self.assertEqual(self.f.catalog.row(self.common['id'])['owner'],'')
+    def test_unpublished_wav_replacement_confirm_cancel(self):
+        p=self.page
+        draft=self.f.register(owner='guardian_01',name='draft',value=11,approve=False)
+        original=self.f.catalog.row(draft['id'])
+        p.evaluate('game1SoundsLoad()')
+        p.wait_for_function("document.querySelector('#sounds-status').textContent.startsWith('Ready')")
+        p.locator('#sounds-file').set_input_files({'name':draft['filename'],'mimeType':'audio/wav','buffer':wav(value=12)})
+        self.assertEqual(p.locator('#sounds-owner').input_value(),'guardian_01')
+        self.assertEqual(p.locator('#sounds-submit').inner_text(),'Replace WAV…')
+        self.assertIn('Already registered',p.locator('#sounds-replacement-hint').inner_text())
+        before=self.calls.count(('POST','/api/sounds/register'))
+        p.once('dialog',lambda dialog:dialog.dismiss());p.locator('#sounds-submit').click()
+        p.wait_for_function("document.querySelector('#sounds-register-feedback').textContent==='Replacement cancelled.'")
+        self.assertEqual(self.calls.count(('POST','/api/sounds/register')),before)
+        self.assertEqual(self.f.catalog.row(draft['id']),original)
+        p.once('dialog',lambda dialog:dialog.accept());p.locator('#sounds-submit').click()
+        p.wait_for_function("document.querySelector('#sounds-register-feedback').textContent.startsWith('Replaced ·') && !document.querySelector('#sounds-submit').disabled")
+        after=self.f.catalog.row(draft['id'])
+        self.assertNotEqual(after['sha'],original['sha']);self.assertEqual(after['filename'],original['filename'])
+        self.assertEqual(p.locator('#sounds-submit').inner_text(),'Register')
+        p.locator('#sounds-file').set_input_files({'name':self.common['filename'],'mimeType':'audio/wav','buffer':wav(value=13)})
+        self.assertEqual(p.locator('#sounds-submit').inner_text(),'Replace WAV…')
+        self.assertIn('Already published',p.locator('#sounds-replacement-hint').inner_text())
+        p.once('dialog',lambda dialog:dialog.accept());p.locator('#sounds-submit').click()
+        p.wait_for_function("document.querySelector('#sounds-register-feedback').textContent.startsWith('Replaced ·') && !document.querySelector('#sounds-submit').disabled")
+        self.assertIn('Active Audio ID 900',p.locator(f".sound-row[data-id='{self.common['id']}']").inner_text())
+        self.assertFalse(any(path.endswith('/publish') for _,path in self.calls))
     def test_separate_binding_surfaces_and_unsaved_draft(self):
         p=self.page; self.go('animations')
         p.locator('#sound-timeline-add').wait_for()

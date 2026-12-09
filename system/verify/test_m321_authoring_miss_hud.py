@@ -44,7 +44,7 @@ class MissTests(unittest.TestCase):
         self.assertRegex(resolver, r'if finalDamage > 0 then\s+damagedTargets \+= 1\s+HitEffectService\.Publish\([^\n]*\)\s+end')
         self.assertEqual(resolver.count('damagedTargets += 1'), 1)
         self.assertIn('return hitCount, headshotTarget, damagedTargets', resolver)
-        self.assertIn('local _, _, damaged = AttackDamageResolver.Apply({', attack)
+        self.assertIn('local hitCount, _, damaged = AttackDamageResolver.Apply({', attack)
         self.assertIn('if damaged > 0 then AttackSessionStore.MarkDamage(player, character, serial) end', attack)
         self.assertIn('if not bounced and hitEndEvent.index == hitEndEvent.count then', attack)
         self.assertIn('if completed and completed.serial == serial and not completed.damageDealt then', attack)

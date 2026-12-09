@@ -2,6 +2,7 @@
 -- encounter policy and recovery. One serial, one Hit, one finish, one pursuit.
 local RunService = game:GetService("RunService")
 local CombatRoot = script.Parent.Parent:WaitForChild("combat")
+local ContactAudio = require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("CombatContactEvents"))
 local DamageService = require(CombatRoot:WaitForChild("DamageService"))
 local CombatFeedbackService = require(CombatRoot:WaitForChild("CombatFeedbackService"))
 local HitEffectService = require(CombatRoot:WaitForChild("HitEffectService"))
@@ -101,8 +102,9 @@ function Executor.Begin(agent, target, row, percent, timing, movement, policy, c
     task.delay(hitTime, function()
         if not valid(agent, target, serial) then return end
         if policy.target.AttackStillConnects(agent, target) then
-            local damage, killed = DamageService.Apply(agent.model, target, finite(agent.model:GetAttribute("Damage"), 0) * finite(agent.model:GetAttribute("SkillDamageMultiplier"), 1))
+            local damage, killed, accepted = DamageService.Apply(agent.model, target, finite(agent.model:GetAttribute("Damage"), 0) * finite(agent.model:GetAttribute("SkillDamageMultiplier"), 1))
             local root = policy.target.RootOf(target)
+            if accepted and root then ContactAudio.Actor(root.Position) end
             HitEffectService.Publish(agent.model, target, target:GetAttribute("LastCritical") == true, root and root.Position or nil)
             agent.model:SetAttribute(policy.lastDamageAttribute, damage)
             agent.model:SetAttribute(policy.prefix .. "AttackPhase", damage > 0 and "Hit" or "Miss")

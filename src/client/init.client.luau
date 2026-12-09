@@ -60,6 +60,8 @@ NpcAttackLocomotionController.Start()
 local actorSoundOk,actorSoundError=pcall(function() require(script:WaitForChild("audio"):WaitForChild("ActorSoundController")).Start() end)
 if not actorSoundOk then warn("[game1][sounds] actor startup failed: "..tostring(actorSoundError)) end
 require(script:WaitForChild("actor"):WaitForChild("ActorDeathPoseController")).Start()
+local contactSoundOk,contactSoundError=pcall(function() require(script:WaitForChild("audio"):WaitForChild("CombatContactSound")).Start() end)
+if not contactSoundOk then warn("[game1][sounds] contact startup failed: "..tostring(contactSoundError)) end
 require(CombatRoot:WaitForChild("BowShotVisualController")).Start()
 AttackController.Start(MovementController, CharacterAnimationController, AimPoseController)
 MobileInputController.Start(MovementController, CameraController, AttackController)

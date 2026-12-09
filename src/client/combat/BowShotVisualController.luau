@@ -1,6 +1,7 @@
 -- Client-only visual arrows. Local Release predicts a cosmetic flight; only
 -- the server supplies authoritative contact. No per-frame raycasts or physics.
 -- Bone-local sticking follows the proven RobloxLineage presentation principle.
+local ContactSound = require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("CombatContactSound"))
 local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -98,6 +99,8 @@ end
 local function finish(entry: any)
     local visual: Model = entry.visual
     if not visual.Parent then return end
+    -- Only confirmed flights reach finish; play even if there is no embeddable mesh.
+    ContactSound.Play(entry.contactAudio,entry.point)
     local part: BasePart? = entry.hitPart
     local localContact: Vector3? = entry.hitLocal
     -- Never invent a surface from an actor's broad hitbox or its root pivot.
@@ -285,6 +288,7 @@ local function accept(payload: any)
         direction = span.Unit,
         duration = payload.duration,
         launchedAt = payload.launchedAt,
+        contactAudio = payload.contactAudio,
         hitPart = payload.hitPart,
         hitLocal = payload.hitLocal,
         hitBone = payload.hitBone,

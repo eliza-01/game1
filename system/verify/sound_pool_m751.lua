@@ -1,5 +1,6 @@
 -- Test the actual pool's native attenuation configuration and boundary lifecycle.
 table.freeze=function(t)return t end
+typeof=type -- no fixed world points in this legacy fixture
 Random={new=function()return {NextInteger=function(_,a)return a end,NextNumber=function()return 0 end}end}
 Enum={RollOffMode={Linear='Linear',InverseTapered='InverseTapered'}}
 local made={}

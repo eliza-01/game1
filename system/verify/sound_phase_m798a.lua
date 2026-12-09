@@ -1,5 +1,6 @@
 -- Real clock/sampler and pool; deterministic track / Sound doubles.
 table.freeze=function(t)return t end
+typeof=type -- no fixed world points in this legacy fixture
 math.clamp=function(x,a,b)return math.max(a,math.min(b,x))end
 local clock=dofile('src/shared/audio/SoundMarkerClock.luau')
 local node={}

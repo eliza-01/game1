@@ -1,5 +1,6 @@
 -- Actual modules under deterministic Roblox doubles (no acoustic or network claim).
 table.freeze=function(t)return t end
+typeof=type -- no fixed world points in this legacy fixture
 table.clone=function(t)local r={} for k,v in pairs(t) do r[k]=v end return r end
 Random={new=function()return {NextInteger=function(_,a)return a end,NextNumber=function()return 0 end}end}
 Enum={RollOffMode={Linear='Linear'}}

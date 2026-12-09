@@ -94,7 +94,7 @@ class MeleeMovementParityM419(unittest.TestCase):
         session = read('src/server/combat/AttackSessionStore.luau')
         pure = read('src/shared/combat/MeleeMovingFacing.luau')
         self.assertIn('MeleeMovingFacing.Resolve(root.CFrame.LookVector', service)
-        self.assertIn('MeleeEnvironmentContact.Query(root, reach, arcAngle, facing)', service)
+        self.assertIn('MeleeEnvironmentContact.Query(root, reach, arcAngle, facing, collectAudio)', service)
         self.assertIn('LandscapeSwayService.MeleeArc(root, reach, arcAngle, facing)', service)
         self.assertIn('facingDirection=facing', service)
         self.assertIn('query.facingDirection', damage)

@@ -19,6 +19,7 @@ local MeleeMovingFacing = require(CombatShared:WaitForChild("MeleeMovingFacing")
 local BowAimGeometry = require(CombatShared:WaitForChild("BowAimGeometry"))
 local BowProjectileConfig = require(CombatShared:WaitForChild("BowProjectileConfig"))
 local BowHitscanService = require(script.Parent:WaitForChild("BowHitscanService"))
+local ContactAudio = require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("CombatContactEvents"))
 local MeleeEnvironmentContact = require(script.Parent:WaitForChild("MeleeEnvironmentContact"))
 -- Sway is an optional presentation reaction; it cannot block authoritative hits.
 local swayOk, swayModule = pcall(function()
@@ -87,14 +88,18 @@ local function applyMeleeArc(player: Player, character: Model, root: BasePart,
     if LandscapeSwayService then LandscapeSwayService.MeleeArc(root, reach, arcAngle, facing) end
     -- Environment queries are meaningful only when Bounce is eligible.
     -- In combat, never spend up to five rays looking for contact to suppress.
-    if character:GetAttribute("InCombat") ~= true and HostilePursuitRegistry.Count(character) == 0 then
-        local contact = MeleeEnvironmentContact.Query(root, reach, arcAngle, facing)
+    local bounceEligible = character:GetAttribute("InCombat") ~= true and HostilePursuitRegistry.Count(character) == 0
+    local audioContact
+    local collectAudio = ContactAudio.HasWorld()
+    if bounceEligible then
+        local contact, surface = MeleeEnvironmentContact.Query(root, reach, arcAngle, facing, collectAudio)
+        audioContact = surface
         if contact and triggerWeaponBounce(player, character, serial, clientAttackId, clipId, elapsed, contact) then
             return true
         end
     end
 
-    local _, _, damaged = AttackDamageResolver.Apply({
+    local hitCount, _, damaged = AttackDamageResolver.Apply({
         player=player, character=character, root=root, serial=serial,
         aimOrigin=session.lastAimOrigin,
         aimDirection=session.lastAimDirection, attackRange=reach,
@@ -102,6 +107,14 @@ local function applyMeleeArc(player: Player, character: Model, root: BasePart,
         facingDirection=facing, baseDamage=baseDamage,
     })
     if damaged > 0 then AttackSessionStore.MarkDamage(player, character, serial) end
+    -- Sound-only world contact on a missed actor arc. Reuse bounce rays when already sampled.
+    if collectAudio and hitCount == 0 then
+        if not bounceEligible then
+            local contact, surface = MeleeEnvironmentContact.Query(root, reach, arcAngle, facing, true)
+            audioContact = contact or surface
+        end
+        ContactAudio.World(audioContact)
+    end
     return false
 end
 
@@ -211,6 +224,7 @@ triggerWeaponBounce = function(
     local active = AttackSessionStore.Get(player)
     if active then AttackPresentation.Bounce(character, active.presentation, WeaponBounceConfig.ReverseSpeedMultiplier, recoverySeconds) end
 
+    ContactAudio.World(contact)
     WeaponBounceService.Publish(player, {
         clientAttackId = clientAttackId,
         clipId = clipId,

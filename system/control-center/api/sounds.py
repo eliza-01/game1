@@ -58,7 +58,9 @@ def write(path,body,deps):
             with store.lock:
                 environment(deps).assert_reassign(store.row(data['id']))
                 result=timeline.reassign(data)
-        else: result=store.publish(data['id'],deps['publication_credentials'](),action)
+        else:
+            result=store.publish(data['id'],deps['publication_credentials'](),action)
+            result['replaceable']=store.replaceable(result['sha'])
         if timeline is not None: result['exportWarnings']=refresh_export(deps)
         result.setdefault('exportWarnings',[]).extend(refresh_environment(deps))
         return 200,result

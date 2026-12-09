@@ -3,7 +3,8 @@
   "materials": {
     "terrain": {
       "grass": ":boots_grass:step",
-      "stone": ":boots_stone:step"
+      "stone": ":boots_stone:step",
+      "wood": ":boots_wood:step"
     }
   },
   "schemaVersion": 1,

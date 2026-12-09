@@ -1,5 +1,6 @@
 -- Actual runtime modules with deterministic Roblox doubles.
 table.freeze=function(t)return t end
+typeof=type -- no fixed world points in this legacy fixture
 math.clamp=function(x,a,b)return math.max(a,math.min(x,b))end
 local mt={}
 local function vec(x,y,z)return setmetatable({X=x,Y=y,Z=z},mt)end

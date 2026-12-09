@@ -17,6 +17,7 @@ local EntityHitboxService = require(script.Parent:WaitForChild("EntityHitboxServ
 local DamageService = require(script.Parent:WaitForChild("DamageService"))
 local CombatFeedbackService = require(script.Parent:WaitForChild("CombatFeedbackService"))
 local HitEffectService = require(script.Parent:WaitForChild("HitEffectService"))
+local ContactCues = require(Shared:WaitForChild("audio"):WaitForChild("CombatContactCues"))
 local Surface = require(script.Parent:WaitForChild("ArrowSurfaceContact"))
 
 local swayOk, swayModule = pcall(function()
@@ -186,6 +187,7 @@ function Service.Capture(character: Model, cameraOrigin: Vector3,
         contactBoneLocal = boneLocal,
         -- For a World hit, the camera chooses an actual collision surface.
         worldHit = worldWithinRange and actor == nil,
+        worldAudio = worldWithinRange and not actor and ContactCues.World("bow",world.Instance,world.Material) or nil,
         launchLocal = if launch then root.CFrame:PointToObjectSpace(launch) else nil,
     }
 end
@@ -233,7 +235,8 @@ local function publish(payload: any, shooter: Player)
     if not remote then return end
     local center = payload.origin
     local finish = payload.point
-    local rangeSquared = Policy.VisualReplicationRadius * Policy.VisualReplicationRadius
+    local radius = math.max(Policy.VisualReplicationRadius, ContactCues.Radius(payload.contactAudio) + 16)
+    local rangeSquared = radius * radius
     for _, player in ipairs(Players:GetPlayers()) do
         local character = player.Character
         local root = character and (character:FindFirstChild("RootCollider") or character:FindFirstChild("NavigationRoot"))
@@ -337,6 +340,7 @@ function Service.Release(player: Player, character: Model, snapshot: any, client
         damageDealt, _killed, accepted = DamageService.Apply(character, target,
             damage * (if headshot then AttackConfig.HeadshotDamageMultiplier else 1), headshot, false, true)
         if accepted then
+            payload.contactAudio = ContactCues.Actor("bow")
             target:SetAttribute("LastHitZone", if headshot then "head" else "body")
             target:SetAttribute("LastHeadshot", headshot)
             HitEffectService.Publish(character, target, target:GetAttribute("LastCritical") == true, snapshot.point)
@@ -350,6 +354,12 @@ function Service.Release(player: Player, character: Model, snapshot: any, client
             payload.hitBone = nil
             payload.hitBoneLocal = nil
         end
+    end
+    -- Never publish sound for a miss, rejected actor or an out-of-range surface.
+    if not allowed and blocker then
+        payload.contactAudio = ContactCues.World("bow",blocker.Instance,blocker.Material)
+    elseif allowed and withinRange and snapshot.worldHit and not target then
+        payload.contactAudio = snapshot.worldAudio
     end
     publish(payload, player)
     if not accepted then

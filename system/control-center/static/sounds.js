@@ -34,6 +34,8 @@
   }
   function mismatch(){const f=el('file').files[0];if(!owner()||!f)return '';const hit=sourceOwner(f.name);return hit.error||(hit.slug&&hit.slug!==owner()?`Filename belongs to ${hit.prefix}, not ${prefix()}. Select the correct actor.`:'');}
   const groupName=r=>r.filename.replace(/_\d{2,3}\.wav$/i,'');
+  const approved=r=>r.state==='published'&&r.asset_id&&['approved','moderationstateapproved'].includes(String(r.moderation||'').toLowerCase().replace(/[^a-z]/g,''));
+  const previousLabel=r=>!approved(r)&&r.previousApproved?' · Active Audio ID '+r.previousApproved.asset_id+' (until replacement approved)':'';
   const isPending=r=>r.state==='pending'&&r.operation||r.state==='published'&&r.asset_id&&['','pending','reviewing','inreview','unknown','unspecified','moderationstatepending','moderationstatereviewing','moderationstateunspecified','moderationstateunknown','moderationstateinreview'].includes(String(r.moderation||'').toLowerCase().replace(/[^a-z]/g,''));
   function latest(){return data?.items.find(r=>r.id===latestId);}
 
@@ -59,12 +61,21 @@
     el('extra').innerHTML=choices(data.events.filter(e=>e!==el('event').value),selected);
     el('tag-count').textContent=checked(el('extra')).length?`· ${checked(el('extra')).length} selected`:'';
   }
+  function selectedCollision(){
+    const variant=el('variant').value;
+    if(!data||!el('file').files[0]||!variant)return null;
+    return data.items.find(r=>r.owner===owner()&&r.name===el('name').value&&r.event===el('event').value&&r.variant===Number(variant))||null;
+  }
   function filename(){
     if(!data)return;
     const n=el('variant').value||nextVariant(),name=el('name').value,event=el('event').value;
     el('variant').placeholder=`Auto · ${n?String(nextVariant()).padStart(2,'0'):'—'}`;
     el('filename').textContent=(name||owner())&&event&&n?[prefix(),name,event,String(n).padStart(2,'0')].filter(Boolean).join('_')+'.wav':'—';
     el('local-preview').disabled=!el('file').files[0]||busy;
+    const collision=selectedCollision(),hint=el('replacement-hint');
+    hint.hidden=!collision;
+    hint.textContent=collision?(collision.replaceable?(approved(collision)||collision.previousApproved?'Already published · Replace WAV. Current audio stays active until the new version is approved.':'Already registered · Replace WAV to keep the existing sound and its bindings.'):'Publication already started · finish the existing publication before replacing.') : '';
+    if(!busy)el('submit').textContent=collision?.replaceable?'Replace WAV…':'Register';
   }
   function clearDraft(){stopAudio();el('file').value='';el('name').value='';el('variant').value='';el('event').value='';el('source').hidden=true;updateTags(true);el('inference').textContent='Event and variant are detected from the filename when possible.';filename();feedback('Choose a WAV to begin. Registration does not require Open Cloud.');}
   function syncTimeline(prefer=false){
@@ -117,7 +128,7 @@
     const gains=Object.fromEntries(Array.from(el('mixer-channels').querySelectorAll('[data-channel]'),n=>[n.dataset.channel,Number(n.value)/100]));
     mix=await api('/mixer',{gains,revision:mix.revision});showMixer();mixStatus('Saved · next Play / Runtime build','success');
   },mixStatus);};
-  let env=null,envZone='',envDrafts=new Map(),eventDrafts={},materialDrafts={};
+  let env=null,envZone='',envDrafts=new Map(),eventDrafts={},materialDrafts={},combatDrafts={},combatMode="melee";
   const envStatus=(message,kind='')=>{el('environment-status').textContent=message;el('environment-status').dataset.kind=kind;};
   const defaults={priority:0,fade:2,volume:1,intervalMin:15,intervalMax:45,music:'',day:'',night:'',random:''};
   const slotTypes={music:'music',day:'ambient',night:'ambient',random:'ambient'};
@@ -131,12 +142,14 @@
   };
   const materialSources=['terrain','assets'];
   const materialValue=(source,family)=>materialDrafts[`${source}:${family}`]??env.materials?.[source]?.[family]??'';
-  const dirtyEnvironment=()=>envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length;
+  const combatModes=['melee','bow'];
+  const combatValue=(mode,source,family)=>combatDrafts[`${mode}:${source}:${family||''}`]??(source==='actor'?env.combat?.[mode]?.actor:env.combat?.[mode]?.[source]?.[family])??'';
+  const dirtyEnvironment=()=>envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length||Object.keys(combatDrafts).length;
   const zoneDraft=()=>envDrafts.get(envZone)||{...defaults,...env?.zones[envZone]};
   function showEnvironment(){
     if(!env)return;
-    const zones=page==='environment-zones',materials=page==='environment-materials';
-    el('environment-heading').textContent=zones?'Zone audio':materials?'Run · surface contact':'Environment events';
+    const zones=page==='environment-zones',materials=page==='environment-materials',combat=page==='environment-combat';
+    el('environment-heading').textContent=zones?'Zone audio':materials?'Run · surface contact':combat?'Combat contacts':'Environment events';
     el('environment-zone-row').hidden=!zones;
     el('environment-clear').hidden=!zones;
     el('environment-save').disabled=true;el('environment-clear').disabled=true;
@@ -152,6 +165,11 @@
         [['priority','Overlap priority',-100,100,1],['fade','Fade · seconds',0,10,.1],['volume','Profile volume',0,1,.05],['intervalMin','Random interval min · seconds',3,600,1],['intervalMax','Random interval max · seconds',3,600,1]].map(([k,label,min,max,step])=>`<label class="sound-field">${label}<input required type="number" data-env-field="${k}" value="${escape(draft[k])}" min="${min}" max="${max}" step="${step}"></label>`).join('');
       el('environment-save').disabled=!current.ready;
       el('environment-clear').disabled=!env.zones[envZone];
+    }else if(combat){
+      el('environment-fields').innerHTML='<label class="sound-field sound-wide">Contact type<select data-combat-mode><option value="melee">Melee / NPC / Monster</option><option value="bow">Arrow impact</option></select></label><p class="sound-hint sound-wide">Common hit groups · confirmed contacts only. Blank = silent. Body is independent of technical collider material.</p>'+groupSelect(`${combatMode}:actor:`,'Actor · body','hit',combatValue(combatMode,'actor'),'None')+
+        materialSources.map(source=>`<div class="sound-material-bank"><b>${source==='terrain'?'Terrain · Roblox':'Assets · surface material'}</b>${env.materialFamilies.map(family=>groupSelect(`${combatMode}:${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'hit',combatValue(combatMode,source,family),'None')).join('')}</div>`).join('');
+      el('environment-fields').querySelector('[data-combat-mode]').value=combatMode;
+      el('environment-save').disabled=false;
     }else if(materials){
       el('environment-fields').innerHTML='<p class="sound-hint sound-wide">Common run-step groups · existing Timeline markers own timing. Blank = keep the Timeline sound.</p>'+
         materialSources.map(source=>`<div class="sound-material-bank"><b>${source==='terrain'?'Terrain · Roblox':'Assets · surface material'}</b>${env.materialFamilies.map(family=>groupSelect(`${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'step',materialValue(source,family),'Timeline fallback')).join('')}</div>`).join('');
@@ -170,13 +188,16 @@
     else env=latest;
     showEnvironment();
   }
-  async function loadEnvironment(){env=await api('/environment');envDrafts.clear();eventDrafts={};materialDrafts={};showEnvironment();}
+  async function loadEnvironment(){env=await api('/environment');envDrafts.clear();eventDrafts={};materialDrafts={};combatDrafts={};showEnvironment();}
   el('environment-zone').onchange=e=>{envZone=e.target.value;showEnvironment();};
-  el('environment-fields').oninput=e=>{const key=e.target.dataset.envField;if(!key)return;if(page==='environment-zones'){const draft=zoneDraft();draft[key]=e.target.type==='number'?e.target.valueAsNumber:e.target.value;envDrafts.set(envZone,draft);}else if(page==='environment-materials')materialDrafts[key]=e.target.value;else eventDrafts[key]=e.target.value;};
+  el('environment-fields').oninput=e=>{if(e.target.matches('[data-combat-mode]')){combatMode=e.target.value;showEnvironment();return;}const key=e.target.dataset.envField;if(!key)return;if(page==='environment-zones'){const draft=zoneDraft();draft[key]=e.target.type==='number'?e.target.valueAsNumber:e.target.value;envDrafts.set(envZone,draft);}else if(page==='environment-materials')materialDrafts[key]=e.target.value;else if(page==='environment-combat')combatDrafts[key]=e.target.value;else eventDrafts[key]=e.target.value;};
   el('environment-refresh').onclick=()=>run(async()=>{if(dirtyEnvironment()&&!confirm('Discard unsaved environment edits?'))return;await loadEnvironment();},envStatus);
   async function saveEnvironment(clear=false){
     if(page==='environment-zones'){
       env=await api('/environment',{mode:'zone',id:envZone,profile:clear?null:zoneDraft(),revision:env.revision});envDrafts.delete(envZone);
+    }else if(page==='environment-combat'){
+      const profile=Object.fromEntries(combatModes.map(mode=>[mode,{actor:combatValue(mode,'actor'),...Object.fromEntries(materialSources.map(source=>[source,Object.fromEntries(env.materialFamilies.map(family=>[family,combatValue(mode,source,family)]))]))}]));
+      env=await api('/environment',{mode:'combat',profile,revision:env.revision});combatDrafts={};
     }else if(page==='environment-materials'){
       const profile=Object.fromEntries(materialSources.map(source=>[source,Object.fromEntries(env.materialFamilies.map(family=>[family,materialValue(source,family)]))]));
       env=await api('/environment',{mode:'materials',profile,revision:env.revision});materialDrafts={};
@@ -206,7 +227,7 @@
     el('publish-pending').textContent='Publish pending · '+pending().length;
     const groups=new Map();for(const r of rows){if(!groups.has(r.group))groups.set(r.group,[]);groups.get(r.group).push(r);}
     el('count').textContent=`${groups.size} ${groups.size===1?'group':'groups'} · ${rows.length} ${rows.length===1?'variant':'variants'}`;
-    el('list').innerHTML=Array.from(groups.values(),items=>`<details class="sound-group" open><summary>${escape(groupName(items[0]))} · ${items.length} · ${items[0].owner?'Unique':'Common'} <span class="sound-event">${escape(items[0].event)}</span></summary>${items.map(r=>`<div class="sound-row" data-id="${r.id}"><div><b>${escape(r.filename)}</b> <span class="pill" data-pub-state>${escape(r.state)}${r.moderation?' · '+escape(r.moderation):''}</span> <span class="sound-event">${escape(r.event)}</span></div><small data-pub-meta>${r.duration.toFixed(2)} s · ${r.rate} Hz ${r.asset_id?' · Audio ID '+escape(r.asset_id):''}${r.sourceAvailable?'':' · Source missing'}</small><div data-pub-error ${r.error?'':'hidden'}>${escape(r.error||'')}</div><div class="actions"><button data-action="preview" ${r.sourceAvailable?'':'disabled'}>Play</button>${r.state==='registered'?`<button data-action="publish" ${data.publication.configured&&r.sourceAvailable?'':'disabled'}>Publish</button>`:r.operation||r.asset_id?'<button data-action="refresh">Check Roblox</button>':''}<button data-action="move">Reassign…</button></div><div class="sound-move" hidden><label class="sound-field">Owner<select data-move="owner"><option value="">Common · shared</option>${allOwners().map(m=>`<option value="${escape(m.slug)}" ${r.owner===m.slug?'selected':''}>${escape(m.name)} · ${escape(m.filePrefix||m.slug)}</option>`).join('')}</select></label><label class="sound-field">Sound name<input data-move="name" value="${escape(r.name)}" placeholder="Optional for Unique"></label><label class="sound-field">Variant<input type="number" min="1" max="999" data-move="variant" value="${r.variant}"></label><div class="actions"><button data-action="move-save" class="primary">Save owner</button><button data-action="move-cancel">Cancel</button></div><small data-move-feedback role="status"></small></div><details><summary>Playback / additional tags</summary><div class="character-grid"><label>Volume<input data-profile="volume" type="number" min="0" max="1" step=".05" value="${r.profile.volume}"></label><label>Distance · studs<input data-profile="distance" type="number" min="1" max="300" value="${r.profile.distance}"></label><label>Pitch ± %<input data-profile="pitch" type="number" min="0" max="20" value="${r.profile.pitch}"></label></div><div class="sound-tags">${choices(data.events.filter(e=>e!==r.event),r.events)}</div><button data-action="save">Save settings</button></details></div>`).join('')}</details>`).join('')||'<div class="sound-empty"><strong>'+ (data.items.length>0?'No matching sounds':'Your sound library is empty') +'</strong><p>'+ (data.items.length?'Change the filters or register a sound for this library.':'Choose a WAV, register it locally, then publish when ready.') +'</p></div>';
+    el('list').innerHTML=Array.from(groups.values(),items=>`<details class="sound-group" open><summary>${escape(groupName(items[0]))} · ${items.length} · ${items[0].owner?'Unique':'Common'} <span class="sound-event">${escape(items[0].event)}</span></summary>${items.map(r=>`<div class="sound-row" data-id="${r.id}"><div><b>${escape(r.filename)}</b> <span class="pill" data-pub-state>${escape(r.state)}${r.moderation?' · '+escape(r.moderation):''}</span> <span class="sound-event">${escape(r.event)}</span></div><small data-pub-meta>${r.duration.toFixed(2)} s · ${r.rate} Hz ${r.asset_id?' · Audio ID '+escape(r.asset_id):''}${escape(previousLabel(r))}${r.sourceAvailable?'':' · Source missing'}</small><div data-pub-error ${r.error?'':'hidden'}>${escape(r.error||'')}</div><div class="actions"><button data-action="preview" ${r.sourceAvailable?'':'disabled'}>Play</button>${r.state==='registered'?`<button data-action="publish" ${data.publication.configured&&r.sourceAvailable?'':'disabled'}>Publish</button>`:r.operation||r.asset_id?'<button data-action="refresh">Check Roblox</button>':''}<button data-action="move">Reassign…</button></div><div class="sound-move" hidden><label class="sound-field">Owner<select data-move="owner"><option value="">Common · shared</option>${allOwners().map(m=>`<option value="${escape(m.slug)}" ${r.owner===m.slug?'selected':''}>${escape(m.name)} · ${escape(m.filePrefix||m.slug)}</option>`).join('')}</select></label><label class="sound-field">Sound name<input data-move="name" value="${escape(r.name)}" placeholder="Optional for Unique"></label><label class="sound-field">Variant<input type="number" min="1" max="999" data-move="variant" value="${r.variant}"></label><div class="actions"><button data-action="move-save" class="primary">Save owner</button><button data-action="move-cancel">Cancel</button></div><small data-move-feedback role="status"></small></div><details><summary>Playback / additional tags</summary><div class="character-grid"><label>Volume<input data-profile="volume" type="number" min="0" max="1" step=".05" value="${r.profile.volume}"></label><label>Distance · studs<input data-profile="distance" type="number" min="1" max="300" value="${r.profile.distance}"></label><label>Pitch ± %<input data-profile="pitch" type="number" min="0" max="20" value="${r.profile.pitch}"></label></div><div class="sound-tags">${choices(data.events.filter(e=>e!==r.event),r.events)}</div><button data-action="save">Save settings</button></details></div>`).join('')}</details>`).join('')||'<div class="sound-empty"><strong>'+ (data.items.length>0?'No matching sounds':'Your sound library is empty') +'</strong><p>'+ (data.items.length?'Change the filters or register a sound for this library.':'Choose a WAV, register it locally, then publish when ready.') +'</p></div>';
     el('submit').disabled=busy;filename();
   }
   async function load(prefer=false){
@@ -226,9 +247,12 @@
   }
   async function run(fn,onError=status){if(busy){onError('Another sound operation is running.','error');return;}busy=true;el('submit').disabled=true;try{await fn();}catch(e){onError(e.message||String(e),'error');}finally{busy=false;el('submit').disabled=false;if(data){filename();el('publish-pending').disabled=!data.publication.configured||!pending().length;}}}
   function readFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Could not read WAV'));reader.readAsDataURL(file);});}
-  function fillFromFile(){
+  function fillFromFile(matchRegistered=false){
     const f=el('file').files[0];if(!f||!data)return;
-    stopAudio();const parsed=infer(f.name,true);
+    stopAudio();
+    const exact=matchRegistered&&data.items.find(r=>r.filename.toLowerCase()===f.name.toLowerCase()&&(!r.owner||allOwners().some(m=>m.slug===r.owner)));
+    if(exact)el('owner').value=exact.owner;
+    const parsed=exact?{name:exact.name,event:exact.event,variant:exact.variant}:infer(f.name,true);
     el('name').value=parsed.name;el('event').value=parsed.event;el('variant').value=parsed.variant?Number(parsed.variant):'';
     updateTags(true);el('source').hidden=false;el('source-name').textContent=f.name;el('source-meta').textContent=`${(f.size/1024).toFixed(1)} KiB · local source`;
     el('inference').textContent=parsed.event?`Detected event: ${parsed.event}.`+(parsed.variant?' Variant detected.':' Variant will be assigned automatically.'):parsed.ambiguous?'Several events in filename. Choose the intended event.':'No known event in filename. Choose it once.';
@@ -236,6 +260,8 @@
   }
   function normalizeName(){
     if(!data)return;
+    // Existing catalog names are canonical; do not strip an event token from them.
+    if(selectedCollision()){filename();return;}
     const parsed=infer(el('name').value);
     // Never override a deliberate event selection. Strip a redundant matching suffix/token.
     if(parsed.name&&parsed.event&&(!el('event').value||el('event').value===parsed.event)){
@@ -253,7 +279,7 @@
   el('binding-owner').onchange=()=>{if(window.game1SoundTimelines&&!window.game1SoundTimelines.canSwitch()){el('binding-owner').value=window.game1SoundTimelines.owner();return;}lastBinding[bindingType()]=bindingOwner();stopAudio();syncTimeline();};
   el('library-owner').onchange=render;el('search').oninput=render;el('filter').onchange=render;el('state-filter').onchange=render;
   el('name').oninput=filename;el('name').onblur=normalizeName;el('event').onchange=()=>{updateTags();filename();};el('variant').oninput=filename;el('extra').onchange=()=>{el('tag-count').textContent=checked(el('extra')).length?`· ${checked(el('extra')).length} selected`:'';};el('clear').onclick=()=>{if(!busy&&data)clearDraft();};
-  el('file').onchange=fillFromFile;el('drop').ondragover=e=>e.preventDefault();el('drop').ondrop=e=>{e.preventDefault();if(e.dataTransfer.files.length!==1){feedback('Select one WAV per registration','error');return;}el('file').files=e.dataTransfer.files;fillFromFile();};
+  el('file').onchange=()=>fillFromFile(true);el('drop').ondragover=e=>e.preventDefault();el('drop').ondrop=e=>{e.preventDefault();if(e.dataTransfer.files.length!==1){feedback('Select one WAV per registration','error');return;}el('file').files=e.dataTransfer.files;fillFromFile(true);};
   el('local-preview').onclick=()=>{const f=el('file').files[0];if(f){stopAudio();play(f,previewToken,feedback);}else feedback('Choose a WAV first','error');};
   el('register').onsubmit=e=>{
     e.preventDefault();
@@ -269,16 +295,21 @@
       if(owner()&&!allOwners().some(m=>m.slug===owner()))invalid('owner','Choose an available owner.');
       const wrong=mismatch();if(wrong)invalid('owner',wrong);
       const payload={owner:owner(),name,event,variant,sourceFilename:f.name,events:checked(el('extra'))};
-      feedback('Registering WAV locally…','busy');el('submit').textContent='Registering…';
+      const collision=selectedCollision();
+      if(collision?.replaceable){
+        if(!confirm(`Replace ${collision.filename}? Existing bindings, tags and playback settings will be preserved. Approved audio stays active until the new version is approved. Publish separately.`)){feedback('Replacement cancelled.');return;}
+        payload.replace={id:collision.id,sha:collision.sha};
+      }
+      feedback(payload.replace?'Replacing WAV locally…':'Registering WAV locally…','busy');el('submit').textContent=payload.replace?'Replacing…':'Registering…';
       payload.wav=await readFile(f);
       const result=await api('/register',payload);
       // A successful POST is already durable even if the follow-up refresh fails.
       clearDraft();el('library-owner').value='all';el('search').value='';el('filter').value=event;el('state-filter').value='';
-      const message=(result.existing?'Already registered · ':'Registered · ')+result.filename+' · Publish separately.'+(result.conversion?' Converted: '+result.conversion+'.':'');
+      const message=(result.replaced?'Replaced · ':result.existing?'Already registered · ':'Registered · ')+result.filename+' · Publish separately.'+(result.conversion?' Converted: '+result.conversion+'.':'');
       feedback(message,'success');
       latestId=result.id;try{await load(true);}catch(error){feedback(message+' Library refresh failed: '+error.message,'error');}
       if(result.exportWarnings?.length)status(result.exportWarnings.join('; '),'error');
-    },feedback).finally(()=>{el('submit').textContent='Register';});
+    },feedback);
   };
   // One request at a time; update only publication fields to preserve open editors and drafts.
   function schedulePoll(){
@@ -295,12 +326,14 @@
       const result=await api('/refresh',{id:item.id});pollDelay=5000;if(!active||data!==snapshot)return;
       for(const r of data.items.filter(r=>r.sha===item.sha)){
         Object.assign(r,Object.fromEntries(['state','operation','asset_id','moderation','error'].map(k=>[k,result[k]])));
+        // Refresh authoritative replaceability after moderation (including other creators).
+        r.replaceable=result.replaceable===true;
         const row=el('list').querySelector(`[data-id="${r.id}"]`);if(!row)continue;
         row.querySelector('[data-pub-state]').textContent=r.state+(r.moderation?' · '+r.moderation:'');
-        row.querySelector('[data-pub-meta]').textContent=`${r.duration.toFixed(2)} s · ${r.rate} Hz`+(r.asset_id?' · Audio ID '+r.asset_id:'')+(r.sourceAvailable?'':' · Source missing');
+        row.querySelector('[data-pub-meta]').textContent=`${r.duration.toFixed(2)} s · ${r.rate} Hz`+(r.asset_id?' · Audio ID '+r.asset_id:'')+previousLabel(r)+(r.sourceAvailable?'':' · Source missing');
         const err=row.querySelector('[data-pub-error]');err.textContent=r.error||'';err.hidden=!r.error;
       }
-      window.game1SoundTimelines?.updateCatalog(data);
+      filename();window.game1SoundTimelines?.updateCatalog(data);
       if(result.state!==previous||result.moderation!==previousModeration||result.exportWarnings?.length)status(result.exportWarnings?.join('; ')||'Roblox publication updated');
     }catch(error){pollDelay=Math.min(60000,pollDelay*2);status('Roblox status check will retry · '+error.message,'error');}
     finally{pollInFlight=false;schedulePoll();}

@@ -85,6 +85,9 @@ function ServiceCatalog.Build(root: Instance)
         {name = "CharacterRegenerationService", critical = false, dependsOn = {"CharacterService"}, start = function()
             require(character:WaitForChild("CharacterRegenerationService")).Start()
         end},
+        {name = "CombatContactEvents", critical = false, start = function()
+            require(root:WaitForChild("audio"):WaitForChild("CombatContactEvents")).Start()
+        end},
         {name = "MonsterSoundEvents", critical = false, start = function()
             require(root:WaitForChild("audio"):WaitForChild("MonsterSoundEvents")).Start()
         end},

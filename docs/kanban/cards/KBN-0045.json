@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "e26bc9ec57e0e30b7b7e07393c38fec8394c5b1eb384b581daeaccda4a7d018c",
+  "specSha256": "e9ee4a1d902b1e760d904b3a9199d16674b66045141118d26d19e76fd4f9f4b1",
   "dependsOn": [],
-  "revision": 10,
-  "updatedAt": "2026-12-09T18:20:48.679157+00:00",
+  "revision": 13,
+  "updatedAt": "2026-12-09T19:03:02.521112+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -40,8 +40,8 @@
     },
     {
       "id": "KBN-0045-T06",
-      "title": "M800: Gameplay Combat / Effects",
-      "done": false
+      "title": "M800: Gameplay Combat · confirmed melee / bow contacts",
+      "done": true
     },
     {
       "id": "KBN-0045-T07",
@@ -81,6 +81,21 @@
     {
       "id": "KBN-0045-T14",
       "title": "M799b: локальные шаги в фазе, warm pool, диагностика",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T15",
+      "title": "Gameplay · remaining Effects / status bindings",
+      "done": false
+    },
+    {
+      "id": "KBN-0045-T16",
+      "title": "M800a: confirmed draft WAV replacement",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T17",
+      "title": "M800b: published WAV replacement with last-approved fallback",
       "done": true
     }
   ],
@@ -189,7 +204,37 @@
     },
     {
       "id": "KBN-0045-A18",
-      "title": "M799b: native foot contact phase and audible sync at slow/normal run",
+      "title": "M799b: owner local step timing acceptance",
+      "status": "PASS",
+      "evidence": "Owner confirmed local step sync after M799b in Studio, 09.12.2026 («идеально спасибо»). Exact slow/normal and DEV/mobile coverage not recorded."
+    },
+    {
+      "id": "KBN-0045-A19",
+      "title": "M800: approved contact bindings, runtime pool and authority regressions",
+      "status": "PASS",
+      "evidence": "5/5 M800; 99/103 broader suite, same four historical failing tests on M799b baseline. Real SQLite, Chromium, Lua doubles. Native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A20",
+      "title": "M800: native melee/bow hit timing, collider material, own steps and DEV/mobile",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A21",
+      "title": "M800a: replace/cancel, immutable aliases, publication guard",
+      "status": "PASS",
+      "evidence": "4/4 SQLite/API tests; real Chromium replacement/cancel regression PASS; mocked cloud, no runtime changes."
+    },
+    {
+      "id": "KBN-0045-A22",
+      "title": "M800b: replacement, approved export continuity and creator isolation",
+      "status": "PASS",
+      "evidence": "73/73 automated including 8/8 M800a+b, Chromium, Luau guard; mocked cloud, native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A23",
+      "title": "M800b: native Roblox upload, moderation and runtime republish",
       "status": "NOT_RUN",
       "evidence": ""
     }

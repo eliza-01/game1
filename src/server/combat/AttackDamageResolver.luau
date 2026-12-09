@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CombatShared = ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("combat")
 local Config = require(CombatShared:WaitForChild("AttackConfig"))
 local AttackAimGeometry = require(CombatShared:WaitForChild("AttackAimGeometry"))
+local ContactAudio = require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("CombatContactEvents"))
 local DamageService = require(script.Parent:WaitForChild("DamageService"))
 local HitEffectService = require(script.Parent:WaitForChild("HitEffectService"))
 local EntityHitboxService = require(script.Parent:WaitForChild("EntityHitboxService"))
@@ -62,7 +63,7 @@ function AttackDamageResolver.Apply(query: DamageQuery): (number, Model?, number
             local hitZone = if isHeadshot then "head" else "body"
             local damageMultiplier = if isHeadshot then Config.HeadshotDamageMultiplier else 1
             local rawDamage = (query.baseDamage or tonumber(character:GetAttribute("Damage")) or 0) * damageMultiplier
-            local finalDamage, killed = DamageService.Apply(character, model, rawDamage, isHeadshot)
+            local finalDamage, killed, accepted = DamageService.Apply(character, model, rawDamage, isHeadshot)
             model:SetAttribute("LastHitZone", hitZone)
             model:SetAttribute("LastHeadshot", isHeadshot)
             if isHeadshot then
@@ -72,6 +73,7 @@ function AttackDamageResolver.Apply(query: DamageQuery): (number, Model?, number
             elseif character:GetAttribute("LastAttackHitZone") == nil then
                 character:SetAttribute("LastAttackHitZone", "body")
             end
+            if accepted then ContactAudio.Actor(hitPosition) end
             if finalDamage > 0 then
                 damagedTargets += 1
                 HitEffectService.Publish(character, model, model:GetAttribute("LastCritical") == true, hitPosition)

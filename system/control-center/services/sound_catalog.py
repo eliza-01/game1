@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+from contextlib import nullcontext
 import hashlib
 import io
 import json
@@ -59,6 +60,26 @@ def tags(data, event):
     return sorted(set(extra) | {event})
 
 
+def moderation_key(row):
+    return re.sub(r'[^a-z]', '', str(row.get('moderation') or '').lower())
+
+
+def publication_approved(row):
+    return (row.get('state') == 'published' and moderation_key(row) in ('approved', 'moderationstateapproved')
+            and str(row.get('asset_id') or '').isdigit() and int(row['asset_id']) > 0)
+
+
+def publication_terminal(row):
+    return (publication_approved(row) or row.get('state') == 'failed' or
+            (row.get('state') == 'published' and moderation_key(row) in
+             ('rejected', 'moderationstaterejected', 'blocked', 'moderationstateblocked')))
+
+
+def replacement_allowed(publications):
+    # Never abandon an in-flight or ambiguous publication. A definitive failure may be replaced.
+    return all(publication_terminal(dict(row)) for row in publications)
+
+
 class SoundCatalog:
     def __init__(self, root, animations, subjects=None):
         self.root = Path(root)
@@ -82,6 +103,11 @@ class SoundCatalog:
                     operation TEXT NOT NULL DEFAULT '', asset_id TEXT NOT NULL DEFAULT '',
                     moderation TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '', updated REAL NOT NULL,
                     PRIMARY KEY(sha,creator));
+                CREATE TABLE IF NOT EXISTS sound_variant_revisions (
+                    revision INTEGER PRIMARY KEY AUTOINCREMENT, variant_id INTEGER NOT NULL, sha TEXT NOT NULL,
+                    FOREIGN KEY(variant_id) REFERENCES sound_variants(id), FOREIGN KEY(sha) REFERENCES sound_content(sha));
+                CREATE INDEX IF NOT EXISTS sound_variants_sha ON sound_variants(sha);
+                CREATE INDEX IF NOT EXISTS sound_variant_revisions_variant ON sound_variant_revisions(variant_id, revision);
             ''')
 
     def monsters(self):
@@ -155,15 +181,26 @@ class SoundCatalog:
 
     def snapshot(self, config, subject_entries=None):
         with self.lock, connect(self.db) as c:
+            c.execute("BEGIN")
             rows = c.execute('''SELECT v.*, b.rate,b.duration,p.state,p.operation,p.asset_id,p.moderation,p.error
                 FROM sound_variants v JOIN sound_content b ON b.sha=v.sha
                 LEFT JOIN sound_publications p ON p.sha=v.sha AND p.creator=?
                 ORDER BY v.owner,v.name,v.event,v.variant''', (self.creator(config),)).fetchall()
+            blocked = {r['sha'] for r in c.execute("""SELECT p.* FROM sound_publications p
+                WHERE EXISTS (SELECT 1 FROM sound_variants v WHERE v.sha=p.sha)""") if not publication_terminal(dict(r))}
+            previous = {}
+            for row in c.execute("""SELECT h.variant_id,p.sha,p.state,p.asset_id,p.moderation,b.duration
+                FROM sound_variant_revisions h JOIN sound_publications p ON p.sha=h.sha AND p.creator=?
+                JOIN sound_content b ON b.sha=h.sha ORDER BY h.revision DESC""", (self.creator(config),)):
+                r = dict(row)
+                if publication_approved(r): previous.setdefault(r.pop('variant_id'),r)
         items = []
         for row in rows:
             r = dict(row)
             r['events'] = json.loads(r['events']); r['profile'] = json.loads(r['profile'])
             r['state'] = r['state'] or 'registered'
+            r['replaceable'] = r['sha'] not in blocked
+            if r['id'] in previous: r['previousApproved'] = previous[r['id']]
             r['group'] = ':'.join((r['owner'], r['name'], r['event']))
             r['sourceAvailable'] = self.path(r['sha']).is_file()
             items.append(r)
@@ -184,9 +221,17 @@ class SoundCatalog:
         rate,duration = inspect_wav(raw)
         sha = hashlib.sha256(raw).hexdigest()
         events, settings = tags(data,event), profile(data.get('profile',{}),event)
-        with self.lock, connect(self.db) as c:
+        replacement = data.get('replace')
+        if replacement is not None and (not isinstance(replacement, dict)
+                or type(replacement.get('id')) is not int or replacement['id'] <= 0
+                or not isinstance(replacement.get('sha'), str) or not SHA.fullmatch(replacement['sha'])):
+            raise ValueError('Replacement requires the existing sound ID and SHA256')
+        # Same lock order as publication: never change a source while it is being submitted.
+        with (self.publication_lock if replacement is not None else nullcontext()), self.lock, connect(self.db) as c:
             c.execute('BEGIN IMMEDIATE')
             variant = data.get('variant')
+            if replacement is not None and variant in ('', None):
+                raise ValueError('Replacement requires an explicit variant')
             if variant in ('',None):
                 used = {r[0] for r in c.execute('SELECT variant FROM sound_variants WHERE owner=? AND name=? AND event=?',(owner,name,event))}
                 variant = next((i for i in range(1,1000) if i not in used),0)
@@ -195,10 +240,16 @@ class SoundCatalog:
             variant = int(variant)
             filename = self.filename(prefix,name,event,variant)
             existing = c.execute('SELECT id,sha,filename FROM sound_variants WHERE owner=? AND name=? AND event=? AND variant=?',(owner,name,event,variant)).fetchone()
+            if replacement is not None:
+                if not existing or existing['id'] != replacement['id'] or existing['sha'] != replacement['sha']:
+                    raise ValueError('Sound changed since selection; refresh the library and confirm again')
+                if not replacement_allowed(c.execute('SELECT * FROM sound_publications WHERE sha=?', (existing['sha'],))):
+                    raise ValueError('Publication is still pending or uncertain; resolve the existing publication before replacing')
             if existing:
                 if existing['sha'] == sha: return {'id':existing['id'],'filename':existing['filename'],'existing':True,'conversion':conversion}
-                raise ValueError('Variant already registered; choose another variant')
-            if c.execute('SELECT id FROM sound_variants WHERE filename=?',(filename,)).fetchone():
+                if replacement is None:
+                    raise ValueError('Variant already registered; confirm replacement or choose another variant')
+            if not existing and c.execute('SELECT id FROM sound_variants WHERE filename=?',(filename,)).fetchone():
                 raise ValueError('Filename belongs to another sound; choose another name or variant')
             dest = self.path(sha)
             dest.parent.mkdir(parents=True,exist_ok=True)
@@ -207,6 +258,11 @@ class SoundCatalog:
             else:
                 tmp=dest.with_suffix('.tmp'); tmp.write_bytes(raw); tmp.replace(dest)
             c.execute('INSERT OR IGNORE INTO sound_content VALUES (?,?,?)',(sha,rate,duration))
+            if existing:
+                # Preserve the previous approved publication for each creator until the new WAV is approved.
+                c.execute('INSERT INTO sound_variant_revisions(variant_id,sha) VALUES (?,?)', (existing['id'],existing['sha']))
+                c.execute('UPDATE sound_variants SET sha=? WHERE id=?', (sha,existing['id']))
+                return {'id':existing['id'],'filename':existing['filename'],'replaced':True,'existing':False,'conversion':conversion}
             cur=c.execute('INSERT INTO sound_variants(owner,name,event,variant,sha,filename,events,profile) VALUES (?,?,?,?,?,?,?,?)',
                           (owner,name,event,variant,sha,filename,json.dumps(events),json.dumps(settings)))
             return {'id':cur.lastrowid,'filename':filename,'existing':False,'conversion':conversion}
@@ -246,6 +302,10 @@ class SoundCatalog:
         if hashlib.sha256(raw).hexdigest()!=r['sha']: raise ValueError('Stored WAV hash mismatch')
         return {'wav':base64.b64encode(raw).decode('ascii'),'filename':r['filename']}
 
+    def replaceable(self, sha):
+        with self.lock, connect(self.db) as c:
+            return replacement_allowed(c.execute('SELECT * FROM sound_publications WHERE sha=?', (sha,)))
+
     def _publication(self,sha,creator):
         with connect(self.db) as c:
             r=c.execute('SELECT * FROM sound_publications WHERE sha=? AND creator=?',(sha,creator)).fetchone()
@@ -260,10 +320,11 @@ class SoundCatalog:
         return self._publication(sha,creator)
 
     def publish(self,ident,credentials,action):
-        r=self.row(ident); sha=r['sha']; creator=self.creator(credentials); key=credentials['apiKey']
+        creator=self.creator(credentials); key=credentials['apiKey']
         if not creator or not key: raise ValueError('Configure Open Cloud publication')
         # Serialize submissions, including aliases. Never resubmit an ambiguous create.
         with self.publication_lock:
+            r=self.row(ident); sha=r['sha']
             p=self._publication(sha,creator)
             if action=='publish' and p is None:
                 path=self.path(sha)

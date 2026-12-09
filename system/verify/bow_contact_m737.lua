@@ -47,6 +47,7 @@ local b,bp,bm=actor('other',25)
 local dead,dp,dm=actor('corpse',10,{Damageable=false,LifeState='Dying',Game1MonsterRuntime=true})
 local npc,np,nm=actor('npc',12,{Damageable=false,LifeState='Alive',Game1NpcRuntime=true})
 local wall=part('wall',Workspace,30)
+local terrain=node('Terrain','Terrain',Workspace);terrain.Position=v(30,0,0)
 local surfaces, regions={},{}
 local rays,queries=0,0
 local querySpans={}
@@ -63,7 +64,7 @@ function Workspace:Raycast(origin,delta,params)
         end
         if not excluded and dx>=0 and dx<=delta.X and (not p.onlyNock or origin.Y>1)
             and (not best or dx<best.Distance) then
-            best={Instance=p,Position=v(x,origin.Y,0),Distance=dx}
+            best={Instance=p,Position=v(x,origin.Y,0),Distance=dx,Material={Name="Rock"}}
         end
     end
     return best
@@ -88,6 +89,8 @@ local AttackConfig={DebugLogs=false,HeadshotDamageMultiplier=2,MaxAimDistance=42
 local Factory={ActiveDefinition=function()return 'arrow',nil,145 end}
 local Surface={ResolveEntity=function(model,origin,dir,distance)return {Instance=model.mesh,Position=origin+dir*distance,Distance=distance}end,
  Resolve=function()return nil end}
+local ContactCues={World=function(mode,p,m)assert(mode=='bow' and m.Name=='Rock');return p==terrain and 'terrain_stone' or p==wall and 'asset_stone' or nil end,
+ Actor=function(mode)assert(mode=='bow');return 'arrow_body' end,Radius=function(ref)return ref and 100 or 0 end}
 local TestIsolation={Allows=function(_,t)return not t.attrs.isolated end}
 local Isolation=TestIsolation
 local RunService={IsStudio=function()return false end}
@@ -125,42 +128,44 @@ end
 -- Proxy-only miss: no false actor attachment; real wall is the visual contact.
 reset({ap,am,wall},{})
 local snap=capture();assert(snap.target==nil and snap.contactPart==wall and snap.aimedState=='in_range')
-local shot,damage=release(snap);assert(damage==0 and shot.hitPart==wall and #feedbacks==0 and outcomes[1]=='in_range')
+local shot,damage=release(snap);assert(damage==0 and shot.hitPart==wall and shot.contactAudio=="asset_stone" and #feedbacks==0 and outcomes[1]=='in_range')
 assert(queries==1,'wall should prevent far query')
+-- Terrain has a real contact but no embeddable BasePart in this fixture.
+reset({terrain},{});shot,damage=release(capture());assert(damage==0 and not shot.hitPart and shot.contactAudio=='terrain_stone')
 -- Confirmed actor still damages/embeds, uses exactly one hitbox query.
 reset({ap,am,wall},{{a,20,'head'}})
 snap=capture();assert(snap.target==a and snap.zone=='head' and snap.contactPart==am)
-shot,damage=release(snap);assert(damage==40 and shot.target==a and shot.hitPart==am and a.attrs.HP==60 and queries==1 and #feedbacks==1 and feedbacks[1].headshot and #outcomes==0)
+shot,damage=release(snap);assert(damage==40 and shot.target==a and shot.hitPart==am and shot.contactAudio=="arrow_body" and a.attrs.HP==60 and queries==1 and #feedbacks==1 and feedbacks[1].headshot and #outcomes==0)
 -- A lethal accepted hit retains the original contact even after Damageable=false.
 reset({ap},{{a,20}});a.attrs.HP=10
 shot,damage=release(capture());assert(damage==20 and a.attrs.LifeState=='Dying' and not a.attrs.Damageable and shot.target==a and shot.hitPart==am and #feedbacks==1)
 -- Actual hitbox contact without a valid visual surface still damages; no fake embed.
 reset({ap},{{a,20}});local originalMesh=a.mesh;a.mesh=nil
-shot,damage=release(capture());assert(damage==20 and shot.target==a and not shot.hitPart and #feedbacks==1);a.mesh=originalMesh
+shot,damage=release(capture());assert(damage==20 and shot.target==a and not shot.hitPart and shot.contactAudio=="arrow_body" and #feedbacks==1);a.mesh=originalMesh
 -- An accepted 0 hit is not a rejection or Miss; display zero, not fake critical/headshot.
 reset({ap},{{a,20,'head'}});a.attrs.Defense=100
-shot,damage=release(capture());assert(damage==0 and a.attrs.HP==100 and shot.target==a and shot.hitPart==am)
+shot,damage=release(capture());assert(damage==0 and a.attrs.HP==100 and shot.target==a and shot.hitPart==am and shot.contactAudio=="arrow_body")
 assert(#feedbacks==1 and feedbacks[1].damage==0 and not feedbacks[1].headshot and not feedbacks[1].critical and #outcomes==0)
 -- Target dies between capture and release: no embed, no damage, one outcome.
 reset({ap},{{a,20}});snap=capture();a.attrs.LifeState='Dying';a.attrs.Damageable=false
-shot,damage=release(snap);assert(not shot.target and not shot.hitPart and damage==0 and #feedbacks==0 and outcomes[1]=='in_range')
+shot,damage=release(snap);assert(not shot.target and not shot.hitPart and not shot.contactAudio and damage==0 and #feedbacks==0 and outcomes[1]=='in_range')
 -- Dead / noncombat NPC shells and another actor's proxy cannot mask a valid target.
 reset({dp,np,ap,bp},{{b,25}});shot,damage=release(capture());assert(shot.target==b and shot.hitPart==bm and damage==20 and a.attrs.HP==100)
 -- Real wall between camera and hitbox prevents damage. Nock-only wall does too.
-wall.Position=v(15,0,0);reset({ap,wall},{{a,20}});shot,damage=release(capture());assert(not shot.target and shot.hitPart==wall and damage==0)
-wall.onlyNock=true;reset({ap,wall},{{a,20}});snap=capture();assert(snap.target==a);shot,damage=release(snap);assert(not shot.target and shot.hitPart==wall and damage==0 and outcomes[1]=='in_range');wall.onlyNock=nil
+wall.Position=v(15,0,0);reset({ap,wall},{{a,20}});shot,damage=release(capture());assert(not shot.target and shot.hitPart==wall and shot.contactAudio=="asset_stone" and damage==0)
+wall.onlyNock=true;reset({ap,wall},{{a,20}});snap=capture();assert(snap.target==a);shot,damage=release(snap);assert(not shot.target and shot.hitPart==wall and shot.contactAudio=="asset_stone" and damage==0 and outcomes[1]=='in_range');wall.onlyNock=nil
 -- Far uses only untested remainder and no damage. Wall in that remainder suppresses Far.
-wall.Position=v(70,0,0);reset({},{{a,80}});snap=capture();assert(snap.aimedState=='out_of_range_monster' and snap.target==nil and queries==2 and querySpans[2][1]==querySpans[1][2]);shot,damage=release(snap);assert(not shot.hitPart and damage==0 and outcomes[1]=='out_of_range_monster')
+wall.Position=v(70,0,0);reset({},{{a,80}});snap=capture();assert(snap.aimedState=='out_of_range_monster' and snap.target==nil and queries==2 and querySpans[2][1]==querySpans[1][2]);shot,damage=release(snap);assert(not shot.hitPart and not shot.contactAudio and damage==0 and outcomes[1]=='out_of_range_monster')
 reset({wall},{{a,80}});snap=capture();assert(snap.aimedState==nil and not snap.target)
 -- Isolation denies damage and attachment even on a previously valid snapshot.
-reset({ap},{{a,20}});snap=capture();a.attrs.isolated=true;shot,damage=release(snap);assert(not shot.target and not shot.hitPart and damage==0 and #feedbacks==0)
+reset({ap},{{a,20}});snap=capture();a.attrs.isolated=true;shot,damage=release(snap);assert(not shot.target and not shot.hitPart and not shot.contactAudio and damage==0 and #feedbacks==0)
 -- A different actor's shell must never authorize an isolated hitbox candidate.
 reset({bp},{{a,20}});a.attrs.isolated=true
 snap=capture();assert(not snap.target and snap.aimedState=='in_range')
 -- Reject at the damage boundary (separate from an accepted zero).
 reset({ap},{{a,20}});snap=capture();local apply=DamageService.Apply
 DamageService.Apply=function(...)return 0,false,false end
-shot,damage=release(snap);assert(not shot.target and not shot.hitPart and not shot.hitBone and not shot.zone and #feedbacks==0 and fx==0);DamageService.Apply=apply
+shot,damage=release(snap);assert(not shot.target and not shot.hitPart and not shot.hitBone and not shot.zone and not shot.contactAudio and #feedbacks==0 and fx==0);DamageService.Apply=apply
 -- A malformed world snapshot can never embed into an actor, even its corpse.
 reset({},{});snap={point=v(20,0,0),worldHit=true,contactPart=dp,contactLocal=v(0,0,0)}
 shot,damage=release(snap);assert(not shot.hitPart and damage==0)
@@ -169,7 +174,7 @@ local dense={};for i=1,12 do local _,p=actor('shell'..i,i,{Damageable=false,Life
 reset(dense,{{a,20}});assert(capture()==nil and rays==12 and queries==0)
 -- Empty space remains silent outside pursuit; no extra world query for Far.
 reset({},{});snap=capture();assert(not snap.aimedState and not snap.contactPart and queries==2 and rays==1)
-shot,damage=release(snap);assert(not shot.hitPart and damage==0 and outcomes[1]=='none')
+shot,damage=release(snap);assert(not shot.hitPart and not shot.contactAudio and damage==0 and outcomes[1]=='none')
 -- Contact policy works on streamed nested visual identity and non-actor props.
 assert(Contact.CanEmbed(am,a));assert(not Contact.CanEmbed(am,nil));assert(not Contact.CanEmbed(am,b));assert(not Contact.CanEmbed(dp,nil));assert(Contact.CanEmbed(wall,nil))
 -- Other weapon families remain silent for zero damage unless explicitly opted in.

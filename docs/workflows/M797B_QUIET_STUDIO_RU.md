@@ -29,3 +29,7 @@ Windows report 09.12.2026: Rojo XML audit, binary build, installed SHA256 и з�
 ## QA
 
 Профильный `test_m797b_quiet_studio.py`: адаптированный Lua исполняет три store modules, real roster и palette, проверяет 0 cloud calls в Studio, live success/open/read/write failure и fail-closed, проверяет Edit cleanup с неоднозначностью, клиентское сообщение и installer contracts. `test_m567_navigation_trace.py` проверяет сохранённые flags и ручное enable/disable, фильтр, dedup, trace wrapper. Native: Edit cleanup + save; запустить два Play подряд, изменить язык/создать персонажа/сохранить цвет; MONNAV и четыре сообщения из задачи отсутствуют, реальные новые ошибки не скрыты. Published DEV — реальная повторная загрузка данных и сохранение, не заменять DEV Studio проверкой. Sounds M798 следующий.
+
+## Windows / Studio: подтверждение владельца 09.12.2026
+
+M797c installer завершился, SHA256 выведен; старый дубликат `RojoManagedPlugin.rbxm` вынесен из Plugins. Edit cleanup отключил misplaced toolbar Script и очистил MONNAV flags. Один Play log 19:35 подтвердил отсутствие четырёх исходных предупреждений, session-only и отсутствие MONNAV в переданном логе. Повторный Play и функциональная приёмка account stores / DEV отдельно не подтверждены.

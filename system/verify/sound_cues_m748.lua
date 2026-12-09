@@ -50,12 +50,13 @@ local replicated={WaitForChild=function(_,k)if k=='Game1Shared'then return share
 task={spawn=function(fn)fn()end};typeof=function(v)return v==model and 'Instance' or type(v)end
 game={GetService=function(_,k)return ({Workspace=workspace,RunService={Heartbeat=heartbeat},ReplicatedStorage=replicated})[k]end}
 require=function(name)return assert(modules[name],name)end
+modules.TrackCueSampler=dofile('src/client/audio/TrackCueSampler.luau')
 local controller=dofile('src/client/audio/MonsterSoundController.luau');controller.Start()
 local function step(dt)heartbeat:Fire(dt or .04)end
 local function check(want)assert(table.concat(heard,',')==want,table.concat(heard,',')..' != '..want);heard={}end
 step();check('');run.TimePosition=.15;step(.05);run.TimePosition=.21;step(.06);check('step')
 -- A loop and initial marker are driven by actual phase, not time since spawn.
-run.TimePosition=.95;step(.04);check('');run.TimePosition=.02;step(.08);check('step,step')
+run.TimePosition=.95;step(.04);check('');run.TimePosition=.02;step(.08);check('step,step') -- two authored end/start contacts
 local attack=track('20',.15,false);run.IsPlaying=false;playing={attack};attributes.MonsterAnimationState='attack';animator.AnimationPlayed:Fire(attack)
 lower=track('10',.15,true);lowerId='10';step(.04);check('');attack.TimePosition=.21;lower.TimePosition=.21;step(.06);check('attack,step')
 -- Death interrupts the lower composition, and the known terminal hold finishes only the remaining cue.

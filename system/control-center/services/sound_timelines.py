@@ -9,6 +9,7 @@ from pathlib import Path
 
 
 TIMED = ('step', 'attack', 'death', 'fall', 'idle', 'combatidle')
+ACTOR_TIMED = TIMED + ('jump', 'land', 'equip', 'voice', 'release')
 GAMEPLAY = ('hit', 'damage', 'land', 'aggro', 'spawn')
 MAX_MARKERS = 32
 
@@ -52,7 +53,8 @@ class SoundTimelines:
         return data
 
     def context(self):
-        snapshot = self.catalog.snapshot(self.config())
+        subject_entries = list(self.catalog.subjects.entries()) if self.catalog.subjects else []
+        snapshot = self.catalog.snapshot(self.config(), subject_entries)
         rows = {}
         for monster in self.monsters.list():
             slug = monster['slug']
@@ -64,6 +66,17 @@ class SoundTimelines:
                     clipName=clip.get('name') or ident, animationAssetId=str(clip.get('asset_id') or ''),
                     slot=clip.get('slot') or '', variant=clip.get('variant') or 0, looped=bool(clip.get('looped')),
                     animationRevision=str(clip.get('revision') or ''), animationSourceHash=str(clip.get('sha256') or ''))
+        if self.catalog.subjects:
+            for owner, clips in subject_entries:
+                for clip in clips:
+                    ident = str(clip['clip_id'])
+                    key = owner['slug'] + '|' + ident
+                    rows[key] = dict(key=key, owner=owner['slug'], subjectId=owner['subjectId'], subjectType=owner['subjectType'],
+                        subjectName=owner['name'], modelAssetId=owner['modelAssetId'], clipId=ident,
+                        clipName=clip.get('name') or ident, animationAssetId=str(clip.get('asset_id') or '') if clip.get('status') in ('PUBLISHED','COMMON') and not clip.get('document_only') else '',
+                        slot=clip.get('slot') or '', variant=clip.get('variant') or 0, looped=bool(clip.get('looped')),
+                        weaponSet=clip.get('weapon_set') or '', scope=clip.get('scope') or '',
+                        animationRevision=str(clip.get('revision') or ''), animationSourceHash=str(clip.get('sha256') or ''))
         return snapshot, rows
 
     @staticmethod
@@ -75,7 +88,7 @@ class SoundTimelines:
         if not isinstance(raw, dict): raise ValueError('Invalid cue')
         event, group, variant = (str(raw.get(k) or '') for k in ('event','group','variant'))
         if event not in allowed or not self.candidates(items, owner, event, group, variant):
-            raise ValueError('Select a sound/group available for this monster and event')
+            raise ValueError('Select a sound/group available for this actor and event')
         result = dict(event=event, group=group, variant=variant)
         # Optional per-binding volume multiplier; other profile values remain registry-owned.
         gain = float(raw.get('gain', 1))
@@ -86,14 +99,14 @@ class SoundTimelines:
     def validate_clip(self, payload, items, rows, allow_unknown=False):
         key = str(payload.get('key') or '')
         row = rows.get(key)
-        if row is None: raise ValueError('Unknown registered monster animation')
+        if row is None: raise ValueError('Unknown registered animation')
         duration = float(payload.get('duration') or 0)
         if not math.isfinite(duration) or not (0 < duration <= 600 or allow_unknown and duration == 0): raise ValueError('Enter actual clip duration (0–600 s)')
         raw = payload.get('markers')
         if not isinstance(raw, list) or len(raw)>MAX_MARKERS: raise ValueError('At most 32 sound markers per clip')
         markers, seen = [], set()
         for entry in raw:
-            marker = self.cue(entry, row['subjectId'], TIMED, items)
+            marker = self.cue(entry, row.get('owner',row['subjectId']), TIMED if row['subjectType']=='monsters' else ACTOR_TIMED, items)
             ident = str(entry.get('id') or uuid.uuid4().hex)
             if not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}', ident) or ident in seen: raise ValueError('Duplicate/invalid marker ID')
             seen.add(ident)
@@ -108,13 +121,13 @@ class SoundTimelines:
         with self.lock:
             catalog, rows = self.context(); data = self.load()
             _, warnings = self.resolve(data, catalog, rows)
-            combat = {r['subjectId']+'|'+r['clipId']:r for r in self.timelines.snapshot()['items'] if r['subjectType']=='monsters'}
+            combat = {(r['subjectType'],r['subjectId'],r['clipId']):r for r in self.timelines.snapshot()['items']}
             for row in rows.values():
-                attack = combat.get(row['key'], {})
+                attack = combat.get((row['subjectType'],row['subjectId'],row['clipId']), {})
                 row['combatEvents'] = attack.get('events', {})
                 row['duration'] = attack.get('duration', 0)
             return dict(clips=list(rows.values()), bindings=data['clips'], events=data['events'],
-                timedEvents=TIMED, gameplayEvents=GAMEPLAY, warnings=warnings)
+                timedEvents=TIMED, actorTimedEvents=ACTOR_TIMED, gameplayEvents=GAMEPLAY, warnings=warnings)
 
     def save_clip(self, payload):
         with self.lock:
@@ -171,7 +184,8 @@ class SoundTimelines:
                 warnings.append(key+': animation missing/unpublished'); continue
             if any(binding.get(k) != row[k] for k in ('animationAssetId','animationRevision','animationSourceHash')):
                 warnings.append(key+': animation changed; review and save sound timeline'); continue
-            owner=row['subjectId']; actor=result.setdefault(owner,dict(clips={},events={},radius=0))
+            owner=row.get('owner',row['subjectId']); actor=result.setdefault(owner,dict(clips={},events={},radius=0))
+            if row['subjectType']!='monsters': actor['subjectType']=row['subjectType']
             asset=row['animationAssetId']; markers=[]
             for marker in binding['markers']:
                 variants=resolve_cue(marker,owner,key+' '+marker['id'])
@@ -226,7 +240,7 @@ class SoundTimelines:
             definitions=[]
             for i, marker in enumerate(draft['markers'],1):
                 definitions.append(dict(name=marker['id'],label=f"{i:02d} · {marker['event']} · {(marker['group'].split(':')[1] or marker['group'].split(':')[0])}",
-                    variants=self.variants(marker,row['subjectId'],catalog['items'])))
+                    variants=self.variants(marker,row.get('owner',row['subjectId']),catalog['items'])))
             session=self.timelines.begin_sound_session(row,draft,definitions)
         # Do not keep a catalog lock while the Studio bridge calls back into host.
         studio=bridge(session,definitions)

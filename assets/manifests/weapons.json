@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
   "project": "game1",
-  "activeWeaponSlug": "newbie_bow",
+  "activeWeaponSlug": "dragon_divider",
   "options": {
     "weaponTypes": [
       "dagger",

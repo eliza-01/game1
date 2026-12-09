@@ -1084,6 +1084,16 @@ function CharacterAnimationController.WaitForPrewarm(model: Model, current: () -
     return false
 end
 
+-- Audio observes the same playback owners; private attack sampler included.
+function CharacterAnimationController.GetSoundTracks(model)
+    if model ~= character then return nil, nil, nil end
+    local action = currentAction and currentAction.IsPlaying and currentAction or nil
+    local base = currentLoop
+    if action and currentActionSlot ~= "attack" then base = nil end
+    if character:GetAttribute("LifeState") ~= "Alive" then base = nil end
+    return base, action, currentActionSlot, currentActionToken
+end
+
 function CharacterAnimationController.Start()
 	if started then
 		return

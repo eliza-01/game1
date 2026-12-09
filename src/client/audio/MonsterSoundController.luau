@@ -3,7 +3,7 @@ local ReplicatedStorage=game:GetService("ReplicatedStorage")
 local Shared=ReplicatedStorage:WaitForChild("Game1Shared")
 local Audio=Shared:WaitForChild("audio")
 local Data=require(Audio:WaitForChild("SoundCueData"))
-local Clock=require(Audio:WaitForChild("SoundMarkerClock"))
+local Sampler=require(script.Parent:WaitForChild("TrackCueSampler"))
 local Index=require(script.Parent.Parent.actor:WaitForChild("MnpcClientSpatialIndex"))
 local Visibility=require(script.Parent.Parent.actor:WaitForChild("ActorLocalVisibility"))
 local Composition=require(script.Parent.Parent.monster:WaitForChild("MonsterAttackLocomotionController"))
@@ -26,16 +26,13 @@ local function remove(model)
         records[model]=nil
     end
 end
-local function assetOf(track)
-    return track.Animation and tostring(track.Animation.AnimationId):match("(%d+)$") or ""
-end
 local function fullRig(model)
     local rig=model:FindFirstChild("ImportedRig")
     if not rig or not Visibility.Full(model) or model:GetAttribute("Game1MnpcRigReady")~=true then return nil end
     return rig
 end
 local function rememberTrack(record,track,played)
-    local row=record.actor.clips[assetOf(track)]
+    local row=record.actor.clips[Sampler.Asset(track)]
     if row then
         record.tracks[track]=row
         if played then record.starts[track]=true end
@@ -45,7 +42,7 @@ local function refresh(position)
     local candidates={}
     for model in pairs(Index.Query(position,radius)) do
         local actor=Data[model:GetAttribute("MonsterSlug") or ""]
-        if actor and next(actor.clips) and model:GetAttribute("Game1MonsterRuntime")==true then
+        if actor and not actor.subjectType and next(actor.clips) and model:GetAttribute("Game1MonsterRuntime")==true then
             local root=rootOf(model)
             local rig=fullRig(model)
             local animator=rig and rig:FindFirstChildWhichIsA("Animator",true)
@@ -87,33 +84,9 @@ local function playMarker(record,marker,position)
         combat and Engine.Priority.Combat or Engine.Priority.Character,position)
 end
 local function sample(record, channel, track, row, dt, position, mode, terminal)
-    if channel.track and channel.track~=track and channel.phase and channel.row and channel.speed>0
-        and not channel.looped and channel.row.slot~="death" and not channel.track.IsPlaying
-        and channel.phase + (dt+0.02)*channel.speed/channel.length>=1 then
-        -- Natural terminal edge can fall between two sampling ticks. Never
-        -- replay a whole interrupted clip or a fading old attack.
-        Clock.Visit(channel.row.markers,channel.phase,1,false,1,false,function(marker)
-            if channel.mode=="nonsteps" and marker.event=="step" then return end
-            if channel.mode=="steps" and marker.event~="step" then return end
-            playMarker(record,marker,position)
-        end)
-    end
-    if not track or not row or track.Length<=0 then channel.track=nil;channel.phase=nil;return end
-    local phase=math.clamp(track.TimePosition/track.Length,0,1)
-    local previous=channel.track==track and channel.phase or nil
-    local restarted=record.starts[track]==true or (previous==nil and not record.fresh and channel.track~=track)
-    local travel=math.max(0,track.Speed)*dt/track.Length
-    -- Terminal hold intentionally stops ~20ms before end. Only a client that
-    -- observed this death may finish its remaining cues, never a late observer.
-    if terminal and previous~=nil and channel.life=="Dying" and not restarted then phase=1;travel=1 end
-    if terminal and previous==nil then restarted=false end
-    Clock.Visit(row.markers,previous,phase,track.Looped and row.slot~="death",travel,restarted,function(marker)
-        if mode=="steps" and marker.event~="step" then return end
-        if mode=="nonsteps" and marker.event=="step" then return end
+    Sampler.Step(channel,track,row,dt,mode,record.fresh,record.starts[track]==true,function(marker)
         playMarker(record,marker,position)
-    end)
-    channel.track=track;channel.phase=phase;channel.life=record.model:GetAttribute("LifeState")
-    channel.row=row;channel.speed=track.Speed;channel.length=track.Length;channel.looped=track.Looped;channel.mode=mode
+    end,nil,terminal)
 end
 local function stepRecord(record,dt,position)
     local model=record.model
@@ -139,8 +112,10 @@ function Controller.Start()
     if started or not next(Data) then return end
     started=true
     for _, actor in pairs(Data) do
-        if next(actor.clips) then hasClips=true;radius=math.max(radius,actor.clipRadius) end
-        hasEvents=hasEvents or next(actor.events)~=nil
+        if not actor.subjectType then
+            if next(actor.clips) then hasClips=true;radius=math.max(radius,actor.clipRadius) end
+            hasEvents=hasEvents or next(actor.events)~=nil
+        end
     end
     if hasEvents then
         task.spawn(function()
@@ -150,7 +125,7 @@ function Controller.Start()
                 remote.OnClientEvent:Connect(function(model,event)
                     if typeof(model)~="Instance" or not model:IsA("Model") then return end
                     local actor=Data[model:GetAttribute("MonsterSlug") or ""]
-                    local cue=actor and actor.events[event]
+                    local cue=actor and not actor.subjectType and actor.events[event]
                     if cue then Engine.PlaySpatial(rootOf(model),cue,"Combat",Engine.Priority.Combat) end
                 end)
             else warn("[game1][sounds] gameplay cue remote unavailable") end

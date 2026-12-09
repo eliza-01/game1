@@ -188,6 +188,17 @@ local function step(dt: number)
     Pool:Cleanup(os.clock())
 end
 
+-- Same actual lower-body track as the pose owner, including native layers.
+function Controller.GetSoundLowerTrack(model)
+    local entry = entries[model]
+    local sampler = entry and entry.sampler
+    if entry and sampler and entry.weight >= 0.5 and sampler.track and sampler.track.IsPlaying
+        and sampler.track.Length > 0 then
+        return sampler.track, tostring(model:GetAttribute("NpcAttackPursuitAnimationId") or ""), sampler.track
+    end
+    return nil, nil, sampler and sampler.track
+end
+
 function Controller.Start()
     if started then return end
     started = true

@@ -60,7 +60,7 @@ class AnimationSharedMixin:
     def shared_rows(self, family: str = '') -> list[dict]:
         query = """SELECT s.family,s.scope,s.weapon_set,s.slot,s.variant,s.source_binding_id,
                    b.character_id AS source_character,b.clip_id,b.weight,b.looped,b.priority,
-                   c.asset_id,c.sha256,c.published_sha256,c.prepared_path,c.moderation_state,c.name
+                   c.asset_id,c.sha256,c.published_sha256,c.prepared_path,c.moderation_state,c.name,c.revision
                    FROM animation_shared_bindings s
                    JOIN animation_bindings b ON b.id=s.source_binding_id
                    JOIN animation_clips c ON c.id=b.clip_id

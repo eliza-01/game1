@@ -195,6 +195,14 @@ local function watchPlayer(player)
     if player.Character then bind(player, player.Character) end
 end
 
+-- Read-only: the observer may own a private attack sampler, not the Animator.
+function Controller.GetSoundTracks(player, model)
+    local entry = entries[player]
+    if not entry or entry.model ~= model or not entry.state then return nil, nil, false end
+    local _, attack, base = entry.composer.GetTraceState()
+    return attack or entry.track, base, true, entry.state.serial
+end
+
 function Controller.Start()
     if started then return end
     started = true

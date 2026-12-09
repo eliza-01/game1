@@ -1,0 +1,68 @@
+-- Run real sampler/controller with narrow Roblox doubles. No mock clock.
+local function eq(a,b) assert(a==b,tostring(a).." != "..tostring(b)) end
+table.freeze=function(t)return t end
+table.clear=function(t)for k in pairs(t)do t[k]=nil end end
+math.clamp=function(x,a,b)return math.max(a,math.min(b,x))end
+local nativeRequire=require
+local modules={}
+local function node(t) t=t or {}; function t:WaitForChild(k) return assert(self[k],k) end; return t end
+local shared=node({audio=node({SoundMarkerClock='clock',SoundCueData='data'})})
+local services={ReplicatedStorage=node({Game1Shared=shared})}
+game={GetService=function(_,k)return assert(services[k],k)end}
+require=function(k)return assert(modules[k],tostring(k))end
+modules.clock=dofile('src/shared/audio/SoundMarkerClock.luau')
+local Sampler=dofile('src/client/audio/TrackCueSampler.luau');modules.sampler=Sampler
+local walk={slot='run',markers={{time=.2,event='step'},{time=.7,event='step'}}}
+local attack={slot='attack',markers={{time=0,event='attack'},{time=.25,event='release'},{time=.99,event='attack'}}}
+local death={slot='death',markers={{time=.98,event='death'}}}
+local function track(id,phase,looped,priority)
+ return {Animation={AnimationId='rbxassetid://'..id},TimePosition=phase,Length=1,Speed=1,IsPlaying=true,Looped=looped,WeightTarget=1,WeightCurrent=1,Priority=priority}
+end
+local a=track('300',.1,true);local state={};local out={}
+local function emit(m)out[#out+1]=m.event end
+local function visit(t,row,dt,fresh,started,key,terminal)Sampler.Step(state,t,row,dt,'all',fresh,started,emit,key,terminal)end
+visit(a,walk,.03,true,false);eq(#out,0);a.TimePosition=.21;visit(a,walk,.11,false,false);eq(#out,1)
+local next=track('300',.22,true);visit(next,walk,.01,false,true);eq(#out,1) -- native handoff, no replay
+next.Speed=-1;next.TimePosition=.19;visit(next,walk,.03,false,false);eq(#out,2)
+local b=track('301',.02,false);visit(b,attack,.03,false,true,1);eq(#out,3);b.TimePosition=.26;visit(b,attack,.24,false,false,1);eq(#out,4)
+b.Speed=-1;b.TimePosition=.1;visit(b,attack,.16,false,false,2);eq(#out,4) -- bounce
+b.Speed=1;b.TimePosition=.02;visit(b,attack,.03,false,true,3);eq(#out,5) -- new attack
+b.TimePosition=.98;visit(b,attack,.96,false,false,3);eq(#out,6);b.IsPlaying=false;visit(nil,nil,.02,false,false);eq(#out,7) -- terminal .99
+local d=track('302',.95,false);visit(d,death,.03,true,false);d.TimePosition=.975;d.Speed=0;visit(d,death,.03,false,false,nil,true);eq(#out,8)
+visit(d,death,.03,false,false,nil,true);visit(d,death,.03,false,false,nil,true);eq(#out,8)
+state={};visit(d,death,.03,true,false,nil,true);visit(d,death,.03,false,false,nil,true);eq(#out,8) -- late death observer
+
+-- Exercise actual controller selection for local sampler, remote sampler,
+-- and NPC native lower source using the same clock, root and engine double.
+local idle={Value=0};local movement={Value=1};local action={Value=2};local lowerPriority={Value=4}
+Enum={AnimationPriority={Core={},Idle=idle,Movement=movement,Action=action}}
+local pos=setmetatable({},{__sub=function()return {Magnitude=1}end})
+local function animator(tracks)
+ local sig={};function sig:Connect(fn)self.fn=fn;return{Disconnect=function()sig.fn=nil end}end
+ return {AnimationPlayed=sig,GetPlayingAnimationTracks=function()return tracks end}
+end
+local function model(attrs,tracks)
+ local rig={FindFirstChildWhichIsA=function()return animator(tracks)end};local an=animator(tracks);rig.FindFirstChildWhichIsA=function()return an end
+ local root={Position=pos,Parent=true,IsA=function(_,k)return k=='BasePart'end}
+ local m={Parent=true,GetAttribute=function(_,k)return attrs[k]end,FindFirstChild=function(_,k)if k=='Visual' or k=='ImportedRig'then return rig elseif k=='HumanoidRootPart'then return root end end}
+ root.model=m;return m,root
+end
+local lb=track('300',.1,true,movement);local la=track('301',.1,false,action)
+local rb=track('300',.1,true,movement);local ra=track('301',.1,false,action)
+local nl=track('999',.1,true,lowerPriority);local na=track('301',.1,false,action)
+local lm,lr=model({AnimationProfileId='human_male',LifeState='Alive'},{lb})
+local rm,rr=model({AnimationProfileId='human_male',LifeState='Alive'},{rb})
+local nm,nr=model({NpcSlug='guard_01',Game1NpcRuntime=true,Game1MnpcRigReady=true,LifeState='Alive'},{na,nl})
+local player={Character=lm};local other={Character=rm};services.Players={LocalPlayer=player,GetPlayers=function()return{player,other}end}
+modules.data={character__human_male={subjectType='characters',clipRadius=100,clips={['300']=walk,['301']=attack}},npc__guard_01={subjectType='npcs',clipRadius=100,clips={['300']=walk,['301']=attack}}}
+local cb;local voices={};modules.engine={Priority={Combat=3,Character=2},Subscribe=function(fn)cb=fn end,PlaySpatial=function(root,marker,channel)voices[#voices+1]={root,marker.event,channel}end}
+modules.localowner={GetSoundTracks=function()return lb,la,'attack',1 end};modules.remote={GetSoundTracks=function()return ra,rb,true,2 end};modules.lod={Visible=function()return true end};modules.visibility={Full=function()return true end};modules.index={Query=function()return{[nm]=true}end};modules.npc={GetSoundLowerTrack=function()return nl,'300',nl end}
+local client=node({character=node({animation=node({CharacterAnimationController='localowner',RemotePlayerAttackController='remote'}),RemoteCharacterLod='lod'}),actor=node({MnpcClientSpatialIndex='index',ActorLocalVisibility='visibility',NpcAttackLocomotionController='npc'})})
+script={Parent=node({Parent=client,SoundEngine='engine',TrackCueSampler='sampler'})}
+local C=dofile('src/client/audio/ActorSoundController.luau');C.Start();assert(cb);cb(.03,pos);eq(#voices,0)
+lb.TimePosition=.21;rb.TimePosition=.21;nl.TimePosition=.21;la.TimePosition=.26;ra.TimePosition=.26;na.TimePosition=.26
+cb(.16,pos);eq(#voices,6)
+local counts={};for _,v in ipairs(voices)do counts[v[1]]=(counts[v[1]]or 0)+1;eq(v[3],v[2]=='step' and 'Characters' or 'Combat')end
+eq(counts[lr],2);eq(counts[rr],2);eq(counts[nr],2)
+cb(.03,pos);eq(#voices,6) -- no duplicate phase
+print('M798 sampler, native handoff, reverse locomotion, bounce, terminal, three actor paths OK')

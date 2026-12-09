@@ -57,6 +57,8 @@ if not soundOk then warn("[game1][sounds] client startup failed: " .. tostring(s
 local envSoundOk,envSoundError=pcall(function() require(script:WaitForChild("audio"):WaitForChild("EnvironmentSoundController")).Start() end)
 if not envSoundOk then warn("[game1][sounds] environment startup failed: "..tostring(envSoundError)) end
 NpcAttackLocomotionController.Start()
+local actorSoundOk,actorSoundError=pcall(function() require(script:WaitForChild("audio"):WaitForChild("ActorSoundController")).Start() end)
+if not actorSoundOk then warn("[game1][sounds] actor startup failed: "..tostring(actorSoundError)) end
 require(script:WaitForChild("actor"):WaitForChild("ActorDeathPoseController")).Start()
 require(CombatRoot:WaitForChild("BowShotVisualController")).Start()
 AttackController.Start(MovementController, CharacterAnimationController, AimPoseController)

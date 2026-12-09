@@ -15,9 +15,9 @@
 
 - M796: CODE COMPLETE, [Sound Engine & Mixer](M796_SOUND_ENGINE_RU.md), native NOT_RUN.
 - M797: Events / Zones; существующий реестр полигонов (XZ), единый resolver текущей зоны, приоритет перекрытия и crossfade. Подписка на существующее состояние среды; не дублировать погоду/время. Для длинного/stereo audio отдельно согласовать формат и ограничения импорта.
-- M798: Assets / Materials; привязка к стабильным slug и механическим событиям, существующий soundFamily, не инстанс Sound на каждое размещение.
-- M799: Animations Characters / NPCs, совместимость с действующими timeline/rig contracts.
-- M800: оставшиеся Gameplay / Interface. Все номера предварительные.
+- M799: Assets / Materials; привязка к стабильным slug и механическим событиям, существующий soundFamily, не инстанс Sound на каждое размещение.
+- M798: Animations Characters / NPCs, совместимость с действующими timeline/rig contracts.
+- M800: Gameplay Combat / Effects; M801: Interface. Все номера предварительные.
 
 ## Проверки
 

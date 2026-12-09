@@ -1,26 +1,39 @@
--- Pure normalized crossing policy. Never backfill an out-of-range observer or
--- replay an arbitrary seek. One bounded cycle of cues after a frame hitch.
+-- Pure normalized crossing policy. Phase is measured from the actual track;
+-- travel is only a plausibility bound, not a second playback clock.
 local Clock = {}
-function Clock.Visit(markers, previous, current, looped, travel, restarted, visit)
-    local function range(lo, hi)
+function Clock.Visit(markers, previous, current, looped, travel, restarted, visit, tolerance)
+    local bound = math.abs(travel) + (tolerance or 0.0001)
+    local function forward(lo, hi)
         for _, marker in ipairs(markers) do
             if marker.time > lo and marker.time <= hi then visit(marker) end
         end
     end
+    local function backward(lo, hi)
+        for i = #markers, 1, -1 do
+            local marker = markers[i]
+            if marker.time >= lo and marker.time < hi then visit(marker) end
+        end
+    end
+    -- An entire unobserved loop cannot be reconstructed from a phase sample.
+    if looped and bound >= 1 then return end
     if restarted then
-        -- A fresh play can be phase-offset (e.g. pooled running legs).
-        -- Only a genuinely near-zero start is eligible for initial cues.
-        if current <= math.min(0.25, travel + 0.06) then range(-1, current) end
+        -- Only a physically reachable start may include the time-zero cue.
+        if travel >= 0 and current <= bound then forward(-1, current) end
         return
     end
-    if previous == nil or current == previous or travel >= 1 and looped then return end
-    if current > previous then
-        if current - previous <= travel + 0.15 then range(previous, current) end
-    elseif looped and previous + travel + 0.15 >= 1 and current <= (previous+travel+0.15)%1 then
-        -- For a hitch longer than a full cycle, avoid catch-up bursts.
-        if travel >= 1 then return end
-        range(previous, 1)
-        range(-1, current)
+    if previous == nil or current == previous then return end
+    if travel >= 0 then
+        if current > previous then
+            if current - previous <= bound then forward(previous, current) end
+        elseif looped and 1 - previous + current <= bound then
+            forward(previous, 1)
+            forward(-1, current)
+        end
+    elseif current < previous then
+        if previous - current <= bound then backward(current, previous) end
+    elseif looped and previous + 1 - current <= bound then
+        backward(0, previous)
+        backward(current, 1)
     end
 end
 return table.freeze(Clock)

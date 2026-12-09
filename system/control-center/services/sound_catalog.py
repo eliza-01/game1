@@ -17,7 +17,7 @@ from sqlite_connection import connect
 import opencloud_assets as cloud
 from services.sound_wav import normalize_wav
 
-EVENTS = ('step', 'attack', 'hit', 'damage', 'death', 'fall', 'land', 'idle', 'combatidle', 'aggro', 'spawn', 'music', 'ambient', 'wind', 'dawn', 'nightfall')
+EVENTS = ('step', 'attack', 'hit', 'damage', 'death', 'fall', 'land', 'idle', 'combatidle', 'aggro', 'spawn', 'music', 'ambient', 'wind', 'dawn', 'nightfall', 'jump', 'equip', 'voice', 'release')
 DEFAULTS = {event: (1.0, 100) for event in EVENTS}  # M751: neutral gain, linear range in studs
 MAX_BYTES = 20 * 1024 * 1024
 TOKEN = re.compile(r'[a-z0-9]+(?:_[a-z0-9]+)*\Z')
@@ -60,9 +60,10 @@ def tags(data, event):
 
 
 class SoundCatalog:
-    def __init__(self, root, animations):
+    def __init__(self, root, animations, subjects=None):
         self.root = Path(root)
         self.animations = animations
+        self.subjects = subjects
         self.db = self.root / '.control-center' / 'game1_sounds.db'
         self.db.parent.mkdir(parents=True, exist_ok=True)
         self.content = self.root / 'assets' / 'sounds' / 'content'
@@ -104,6 +105,11 @@ class SoundCatalog:
                 r['filePrefix'] = r['slug']
         return result
 
+    def owners(self, monsters=None, subject_entries=None):
+        monsters = self.monsters() if monsters is None else monsters
+        extra = [owner for owner, _ in (subject_entries if subject_entries is not None else self.subjects.entries())] if self.subjects else []
+        return [dict(r, subjectType='monsters', subjectId=r['slug']) for r in monsters] + extra
+
     @staticmethod
     def source_owner(stem, monsters):
         stem = re.sub(r'[^a-z0-9]+','_',str(stem).lower().removesuffix('.wav')).strip('_')
@@ -118,9 +124,9 @@ class SoundCatalog:
         return '', ''
 
     def identity(self, owner, name, event, source=''):
-        monsters = self.monsters() if owner else []
+        monsters = self.owners() if owner else []
         selected = next((r for r in monsters if r['slug']==owner),None)
-        if owner and selected is None: raise ValueError('Choose a monster with registered animations')
+        if owner and selected is None: raise ValueError('Choose an actor with registered animations')
         if owner and source:
             detected,_ = self.source_owner(source,monsters)
             if detected and detected != owner:
@@ -147,7 +153,7 @@ class SoundCatalog:
             raise ValueError('Invalid content identity')
         return self.content / f'{sha}.wav'
 
-    def snapshot(self, config):
+    def snapshot(self, config, subject_entries=None):
         with self.lock, connect(self.db) as c:
             rows = c.execute('''SELECT v.*, b.rate,b.duration,p.state,p.operation,p.asset_id,p.moderation,p.error
                 FROM sound_variants v JOIN sound_content b ON b.sha=v.sha
@@ -161,7 +167,8 @@ class SoundCatalog:
             r['group'] = ':'.join((r['owner'], r['name'], r['event']))
             r['sourceAvailable'] = self.path(r['sha']).is_file()
             items.append(r)
-        return {'items':items,'monsters':self.monsters(),'events':list(EVENTS), 'defaults':DEFAULTS,
+        monsters = self.monsters()
+        return {'items':items,'monsters':monsters,'owners':self.owners(monsters, subject_entries),'events':list(EVENTS), 'defaults':DEFAULTS,
                 'publication':{k:config.get(k) for k in ('configured','creatorType','creatorId')}}
 
     def register(self, data):

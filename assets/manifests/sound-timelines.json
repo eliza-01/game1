@@ -1,5 +1,29 @@
 {
   "clips": {
+    "character__human_female|human_female__weapon__1hs__run__01": {
+      "animationAssetId": "89877200678956",
+      "animationRevision": "3",
+      "animationSourceHash": "b162c571a6fe7f8bac79a1192a1fea4dc65462feeddc6180aa7d8824f0c34cbb",
+      "duration": 1.6666666269302368,
+      "markers": [
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": ":boots_grass:step",
+          "id": "mmxgdmw1lprndli",
+          "normalizedTime": 0.20786516853932585,
+          "variant": ""
+        },
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": ":boots_grass:step",
+          "id": "mmxgdnkarw83olu",
+          "normalizedTime": 0.6629213483146067,
+          "variant": ""
+        }
+      ]
+    },
     "wooden_guardian|monster__wooden_guardian__death__00": {
       "animationAssetId": "86253576244531",
       "animationRevision": "1",

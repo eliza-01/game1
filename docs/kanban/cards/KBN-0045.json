@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "b71c06da3363583724965e0161e8f5853f02ac30d22dc302383e5172e896d71d",
+  "specSha256": "62e927fc08408b8ae6ae5130f2069ac606afbc4389811b4462187f18f01481b7",
   "dependsOn": [],
-  "revision": 5,
-  "updatedAt": "2026-12-09T15:50:00+00:00",
+  "revision": 8,
+  "updatedAt": "2026-12-09T17:28:00+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -30,17 +30,17 @@
     },
     {
       "id": "KBN-0045-T04",
-      "title": "M798: Environment Assets / Materials",
+      "title": "M799: Environment Assets / Materials",
       "done": false
     },
     {
       "id": "KBN-0045-T05",
-      "title": "M799: Animations Characters / NPCs",
-      "done": false
+      "title": "M798: Animations Characters / NPCs",
+      "done": true
     },
     {
       "id": "KBN-0045-T06",
-      "title": "M800: Gameplay / Interface",
+      "title": "M800: Gameplay Combat / Effects",
       "done": false
     },
     {
@@ -56,6 +56,21 @@
     {
       "id": "KBN-0045-T09",
       "title": "M796b: объёмные Zones / Capture selected Parts",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T10",
+      "title": "M801: Interface",
+      "done": false
+    },
+    {
+      "id": "KBN-0045-T11",
+      "title": "M798a: фактическая фаза шагов и отмена просроченного звука",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T12",
+      "title": "M798b: уменьшение пропусков шагов, сохранение слоёв и вариантов",
       "done": true
     }
   ],
@@ -107,6 +122,42 @@
       "title": "M797: offline authoring/export and audio module regressions",
       "status": "PASS",
       "evidence": "6/6 M797 (Chromium, real stores and write adapter, Lua doubles); 21/21 M795–M796b; 26/26 M747–M751; 5/5 Studio Luau guard; verify.py PASS. Native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A09",
+      "title": "M798: authoring and animation sound regression",
+      "status": "PASS",
+      "evidence": "5/5 M798: real SQLite, Chromium, Lua doubles, M748 8/8; native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A10",
+      "title": "M798: native Studio / DEV local, remote and NPC audio",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A11",
+      "title": "M798a: slow phase/seek/cold audio regression",
+      "status": "PASS",
+      "evidence": "2/2 M798a; M798 5/5, M748 8/8, M796 5/5, M797 6/6, Luau guard 5/5; baseline reproduces 2 early cues; native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A12",
+      "title": "M798a: native slow walk/run timing and cold sound",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A13",
+      "title": "M798b: phase jitter, layering, cold load and voice cap regression",
+      "status": "PASS",
+      "evidence": "31/31 M798/M748/M796/M797/Luau guard; verify.py PASS. Lua doubles; native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A14",
+      "title": "M798b: native footstep continuity, slow/normal walk/run and variants",
+      "status": "NOT_RUN",
+      "evidence": ""
     }
   ]
 }

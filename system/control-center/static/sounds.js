@@ -11,16 +11,28 @@
   const feedback=(t,kind='')=>{const n=el('register-feedback');n.textContent=t;n.dataset.kind=kind;};
   const owner=()=>el('owner').value;
   const bindingOwner=()=>el('binding-owner').value;
-  const prefix=()=>data?.monsters.find(m=>m.slug===owner())?.filePrefix||owner();
+  const allOwners=()=>data?.owners||data?.monsters||[];
+  const animationPage=()=>page.startsWith('animations');
+  const bindingType=()=>page==='animations-characters'?'characters':page==='animations-npcs'?'npcs':'monsters';
+  const ownerOptions=rows=>rows.map(m=>`<option value="${escape(m.slug)}">${escape(m.name)} · ${escape(m.filePrefix||m.slug)} · ${m.clips} clips</option>`).join('');
+  const lastBinding={};
+  function updateBindingOwners(){
+    const kind=bindingType(),rows=allOwners().filter(m=>(m.subjectType||'monsters')===kind);
+    const select=el('binding-owner'),previous=select.value;
+    select.innerHTML=ownerOptions(rows);
+    const preferred=previous&&rows.some(m=>m.slug===previous)?previous:lastBinding[kind];
+    if(rows.some(m=>m.slug===preferred))select.value=preferred;
+  }
+  const prefix=()=>allOwners().find(m=>m.slug===owner())?.filePrefix||owner();
   function sourceOwner(value){
     const stem=normalize(value.replace(/\.wav$/i,''));
-    const identities=(data?.monsters||[]).flatMap(m=>[m.slug,m.filePrefix||m.slug].map(p=>({slug:m.slug,prefix:p}))).sort((a,b)=>b.prefix.length-a.prefix.length);
+    const identities=allOwners().flatMap(m=>[m.slug,m.filePrefix||m.slug].map(p=>({slug:m.slug,prefix:p}))).sort((a,b)=>b.prefix.length-a.prefix.length);
     const hit=identities.find(m=>stem===m.prefix||stem.startsWith(m.prefix+'_'));
     if(!hit)return {};
-    if(/^\d+(?:_|$)/.test(stem.slice(hit.prefix.length).replace(/^_/,'')))return {error:'Unregistered monster identity in filename'};
+    if(/^\d+(?:_|$)/.test(stem.slice(hit.prefix.length).replace(/^_/,'')))return {error:'Unregistered actor identity in filename'};
     return hit;
   }
-  function mismatch(){const f=el('file').files[0];if(!owner()||!f)return '';const hit=sourceOwner(f.name);return hit.error||(hit.slug&&hit.slug!==owner()?`Filename belongs to ${hit.prefix}, not ${prefix()}. Select the correct monster.`:'');}
+  function mismatch(){const f=el('file').files[0];if(!owner()||!f)return '';const hit=sourceOwner(f.name);return hit.error||(hit.slug&&hit.slug!==owner()?`Filename belongs to ${hit.prefix}, not ${prefix()}. Select the correct actor.`:'');}
   const groupName=r=>r.filename.replace(/_\d{2,3}\.wav$/i,'');
   const isPending=r=>r.state==='pending'&&r.operation||r.state==='published'&&r.asset_id&&['','pending','reviewing','inreview','unknown','unspecified','moderationstatepending','moderationstatereviewing','moderationstateunspecified','moderationstateunknown','moderationstateinreview'].includes(String(r.moderation||'').toLowerCase().replace(/[^a-z]/g,''));
   function latest(){return data?.items.find(r=>r.id===latestId);}
@@ -57,13 +69,13 @@
   function clearDraft(){stopAudio();el('file').value='';el('name').value='';el('variant').value='';el('event').value='';el('source').hidden=true;updateTags(true);el('inference').textContent='Event and variant are detected from the filename when possible.';filename();feedback('Choose a WAV to begin. Registration does not require Open Cloud.');}
   function syncTimeline(prefer=false){
     const timelines=window.game1SoundTimelines;
-    if((page!=='animations'&&page!=='gameplay')||!active){timelines?.updateCatalog(data);return;}
+    if((!animationPage()&&page!=='gameplay')||!active){timelines?.updateCatalog(data);return;}
     const preferred=prefer&&suggestedId!==latestId?latest():null;
     if(preferred)suggestedId=latestId;
     timelines?.context(data,bindingOwner(),preferred);
   }
   function renderNavigation(){
-    const library=page==='library', binding=page==='animations'||page==='gameplay';
+    const library=page==='library', binding=animationPage()||page==='gameplay';
     document.querySelectorAll('#sounds-view [data-sound-page]').forEach(button=>{
       const selected=button.dataset.soundPage===page;
       button.classList.toggle('primary',selected);button.setAttribute('aria-pressed',String(selected));
@@ -73,16 +85,23 @@
     el('mixer-panel').hidden=page!=='mixer';
     el('environment-panel').hidden=!page.startsWith('environment-');
     document.getElementById('sound-timeline-panel').hidden=!binding;
-    document.getElementById('sound-timeline-editor').hidden=page!=='animations';
+    document.getElementById('sound-timeline-editor').hidden=!animationPage();
     document.getElementById('sound-timeline-gameplay').hidden=page!=='gameplay';
     document.getElementById('sound-timeline-heading').textContent=page==='gameplay'?'Monster gameplay events':'Sound Timeline';
   }
   function switchPage(next){
     if(page===next||busy)return;
-    const previous=page;stopAudio();window.game1SoundTimelines?.stop();page=next;renderNavigation();
+    const previous=page,oldType=bindingType();
+    const nextType=next==='animations-characters'?'characters':next==='animations-npcs'?'npcs':'monsters';
+    const timeline=window.game1SoundTimelines, current=timeline?.owner();
+    const nextOwners=allOwners().filter(m=>(m.subjectType||'monsters')===nextType);
+    if((next.startsWith('animations')||next==='gameplay')&&current&&!nextOwners.some(m=>m.slug===current)&&!timeline.canSwitch())return;
+    if(animationPage()||page==='gameplay')lastBinding[oldType]=bindingOwner();
+    stopAudio();window.game1SoundTimelines?.stop();page=next;renderNavigation();
+    if(data&&(animationPage()||page==='gameplay'))updateBindingOwners();
     if(next==='mixer'){if(!mix)run(loadMixer,mixStatus);return;}
     if(next.startsWith('environment-')){run(async()=>{await refreshEnvironment();},envStatus);return;}
-    if(data&&(previous==='library'||previous==='mixer'||previous.startsWith('environment-')))syncTimeline(true);
+    if(data&&(animationPage()||page==='gameplay'))syncTimeline(previous==='library'||previous==='mixer'||previous.startsWith('environment-'));
   }
   let mix=null;
   const mixStatus=(message,kind='')=>{el('mixer-status').textContent=message;el('mixer-status').dataset.kind=kind;};
@@ -177,21 +196,19 @@
     el('publish-pending').textContent='Publish pending · '+pending().length;
     const groups=new Map();for(const r of rows){if(!groups.has(r.group))groups.set(r.group,[]);groups.get(r.group).push(r);}
     el('count').textContent=`${groups.size} ${groups.size===1?'group':'groups'} · ${rows.length} ${rows.length===1?'variant':'variants'}`;
-    el('list').innerHTML=Array.from(groups.values(),items=>`<details class="sound-group" open><summary>${escape(groupName(items[0]))} · ${items.length} · ${items[0].owner?'Unique':'Common'} <span class="sound-event">${escape(items[0].event)}</span></summary>${items.map(r=>`<div class="sound-row" data-id="${r.id}"><div><b>${escape(r.filename)}</b> <span class="pill" data-pub-state>${escape(r.state)}${r.moderation?' · '+escape(r.moderation):''}</span> <span class="sound-event">${escape(r.event)}</span></div><small data-pub-meta>${r.duration.toFixed(2)} s · ${r.rate} Hz ${r.asset_id?' · Audio ID '+escape(r.asset_id):''}${r.sourceAvailable?'':' · Source missing'}</small><div data-pub-error ${r.error?'':'hidden'}>${escape(r.error||'')}</div><div class="actions"><button data-action="preview" ${r.sourceAvailable?'':'disabled'}>Play</button>${r.state==='registered'?`<button data-action="publish" ${data.publication.configured&&r.sourceAvailable?'':'disabled'}>Publish</button>`:r.operation||r.asset_id?'<button data-action="refresh">Check Roblox</button>':''}<button data-action="move">Reassign…</button></div><div class="sound-move" hidden><label class="sound-field">Owner<select data-move="owner"><option value="">Common · shared</option>${data.monsters.map(m=>`<option value="${escape(m.slug)}" ${r.owner===m.slug?'selected':''}>${escape(m.name)} · ${escape(m.filePrefix||m.slug)}</option>`).join('')}</select></label><label class="sound-field">Sound name<input data-move="name" value="${escape(r.name)}" placeholder="Optional for Unique"></label><label class="sound-field">Variant<input type="number" min="1" max="999" data-move="variant" value="${r.variant}"></label><div class="actions"><button data-action="move-save" class="primary">Save owner</button><button data-action="move-cancel">Cancel</button></div><small data-move-feedback role="status"></small></div><details><summary>Playback / additional tags</summary><div class="character-grid"><label>Volume<input data-profile="volume" type="number" min="0" max="1" step=".05" value="${r.profile.volume}"></label><label>Distance · studs<input data-profile="distance" type="number" min="1" max="300" value="${r.profile.distance}"></label><label>Pitch ± %<input data-profile="pitch" type="number" min="0" max="20" value="${r.profile.pitch}"></label></div><div class="sound-tags">${choices(data.events.filter(e=>e!==r.event),r.events)}</div><button data-action="save">Save settings</button></details></div>`).join('')}</details>`).join('')||'<div class="sound-empty"><strong>'+ (data.items.length>0?'No matching sounds':'Your sound library is empty') +'</strong><p>'+ (data.items.length?'Change the filters or register a sound for this library.':'Choose a WAV, register it locally, then publish when ready.') +'</p></div>';
+    el('list').innerHTML=Array.from(groups.values(),items=>`<details class="sound-group" open><summary>${escape(groupName(items[0]))} · ${items.length} · ${items[0].owner?'Unique':'Common'} <span class="sound-event">${escape(items[0].event)}</span></summary>${items.map(r=>`<div class="sound-row" data-id="${r.id}"><div><b>${escape(r.filename)}</b> <span class="pill" data-pub-state>${escape(r.state)}${r.moderation?' · '+escape(r.moderation):''}</span> <span class="sound-event">${escape(r.event)}</span></div><small data-pub-meta>${r.duration.toFixed(2)} s · ${r.rate} Hz ${r.asset_id?' · Audio ID '+escape(r.asset_id):''}${r.sourceAvailable?'':' · Source missing'}</small><div data-pub-error ${r.error?'':'hidden'}>${escape(r.error||'')}</div><div class="actions"><button data-action="preview" ${r.sourceAvailable?'':'disabled'}>Play</button>${r.state==='registered'?`<button data-action="publish" ${data.publication.configured&&r.sourceAvailable?'':'disabled'}>Publish</button>`:r.operation||r.asset_id?'<button data-action="refresh">Check Roblox</button>':''}<button data-action="move">Reassign…</button></div><div class="sound-move" hidden><label class="sound-field">Owner<select data-move="owner"><option value="">Common · shared</option>${allOwners().map(m=>`<option value="${escape(m.slug)}" ${r.owner===m.slug?'selected':''}>${escape(m.name)} · ${escape(m.filePrefix||m.slug)}</option>`).join('')}</select></label><label class="sound-field">Sound name<input data-move="name" value="${escape(r.name)}" placeholder="Optional for Unique"></label><label class="sound-field">Variant<input type="number" min="1" max="999" data-move="variant" value="${r.variant}"></label><div class="actions"><button data-action="move-save" class="primary">Save owner</button><button data-action="move-cancel">Cancel</button></div><small data-move-feedback role="status"></small></div><details><summary>Playback / additional tags</summary><div class="character-grid"><label>Volume<input data-profile="volume" type="number" min="0" max="1" step=".05" value="${r.profile.volume}"></label><label>Distance · studs<input data-profile="distance" type="number" min="1" max="300" value="${r.profile.distance}"></label><label>Pitch ± %<input data-profile="pitch" type="number" min="0" max="20" value="${r.profile.pitch}"></label></div><div class="sound-tags">${choices(data.events.filter(e=>e!==r.event),r.events)}</div><button data-action="save">Save settings</button></details></div>`).join('')}</details>`).join('')||'<div class="sound-empty"><strong>'+ (data.items.length>0?'No matching sounds':'Your sound library is empty') +'</strong><p>'+ (data.items.length?'Change the filters or register a sound for this library.':'Choose a WAV, register it locally, then publish when ready.') +'</p></div>';
     el('submit').disabled=busy;filename();
   }
   async function load(prefer=false){
     const fresh=await api(), first=!data;data=fresh;
-    const oldOwner=owner(), oldBinding=bindingOwner(), oldFilter=el('library-owner').value;
-    const options=data.monsters.map(m=>`<option value="${escape(m.slug)}">${escape(m.name)} · ${escape(m.filePrefix||m.slug)} · ${m.clips} clips</option>`).join('');
+    const oldOwner=owner(), oldFilter=el('library-owner').value;
+    const options=ownerOptions(allOwners());
     el('owner').innerHTML='<option value="">Common · shared</option>'+options;
     // Never silently register a staged WAV under Common if its selected owner disappeared.
-    if(oldOwner&&!data.monsters.some(m=>m.slug===oldOwner))el('owner').insertAdjacentHTML('beforeend',`<option value="${escape(oldOwner)}" disabled>Unavailable · ${escape(oldOwner)}</option>`);
+    if(oldOwner&&!allOwners().some(m=>m.slug===oldOwner))el('owner').insertAdjacentHTML('beforeend',`<option value="${escape(oldOwner)}" disabled>Unavailable · ${escape(oldOwner)}</option>`);
     el('owner').value=oldOwner;
-    el('binding-owner').innerHTML=options;
-    if(oldBinding&&data.monsters.some(m=>m.slug===oldBinding))el('binding-owner').value=oldBinding;
-    else if(oldBinding){el('binding-owner').insertAdjacentHTML('beforeend',`<option value="${escape(oldBinding)}" disabled>Unavailable · ${escape(oldBinding)}</option>`);el('binding-owner').value=oldBinding;}
-    const owners=new Map(data.monsters.map(m=>[m.slug,m.name]));for(const row of data.items)if(row.owner&&!owners.has(row.owner))owners.set(row.owner,row.owner);
+    updateBindingOwners();
+    const owners=new Map(allOwners().map(m=>[m.slug,m.name]));for(const row of data.items)if(row.owner&&!owners.has(row.owner))owners.set(row.owner,row.owner);
     el('library-owner').innerHTML='<option value="all">All owners</option><option value="common">Common · shared</option>'+Array.from(owners,([slug,name])=>`<option value="monster:${escape(slug)}">${escape(name)} · ${escape(slug)}</option>`).join('');
     el('library-owner').value=[...el('library-owner').options].some(o=>o.value===oldFilter)?oldFilter:'all';
     if(first){el('event').innerHTML='<option value="">Choose event</option>'+eventOptions();el('filter').innerHTML='<option value="">All events</option>'+eventOptions();updateTags(true);}
@@ -223,7 +240,7 @@
   el('publish-pending').onclick=()=>run(async()=>{const rows=pending();for(let i=0;i<rows.length;i++){status(`Publishing ${i+1}/${rows.length} · ${rows[i].filename}`);const r=await api('/publish',{id:rows[i].id});if(r.state==='uncertain'||r.state==='failed'){await load();throw Error(r.error||r.state);}}await load();status('Submitted · checking Roblox automatically');});
   document.querySelectorAll('#sounds-view [data-sound-page]').forEach(button=>{button.onclick=()=>switchPage(button.dataset.soundPage);});
   el('owner').onchange=()=>{if(data){if(el('file').files[0])fillFromFile();else filename();}};
-  el('binding-owner').onchange=()=>{if(window.game1SoundTimelines&&!window.game1SoundTimelines.canSwitch()){el('binding-owner').value=window.game1SoundTimelines.owner();return;}stopAudio();syncTimeline();};
+  el('binding-owner').onchange=()=>{if(window.game1SoundTimelines&&!window.game1SoundTimelines.canSwitch()){el('binding-owner').value=window.game1SoundTimelines.owner();return;}lastBinding[bindingType()]=bindingOwner();stopAudio();syncTimeline();};
   el('library-owner').onchange=render;el('search').oninput=render;el('filter').onchange=render;el('state-filter').onchange=render;
   el('name').oninput=filename;el('name').onblur=normalizeName;el('event').onchange=()=>{updateTags();filename();};el('variant').oninput=filename;el('extra').onchange=()=>{el('tag-count').textContent=checked(el('extra')).length?`· ${checked(el('extra')).length} selected`:'';};el('clear').onclick=()=>{if(!busy&&data)clearDraft();};
   el('file').onchange=fillFromFile;el('drop').ondragover=e=>e.preventDefault();el('drop').ondrop=e=>{e.preventDefault();if(e.dataTransfer.files.length!==1){feedback('Select one WAV per registration','error');return;}el('file').files=e.dataTransfer.files;fillFromFile();};
@@ -239,7 +256,7 @@
       if((!name&&!owner())||(name&&(!/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(name)||name.length>64)))invalid('name','Enter a sound name (lowercase letters, digits and underscores).');
       if(!data.events.includes(event))invalid('event','Choose the sound event.');
       if(variant&&(!/^\d{1,3}$/.test(variant)||Number(variant)<1||Number(variant)>999))invalid('variant','Variant must be 1–999 or empty for Auto.');
-      if(owner()&&!data.monsters.some(m=>m.slug===owner()))invalid('owner','Choose an available owner.');
+      if(owner()&&!allOwners().some(m=>m.slug===owner()))invalid('owner','Choose an available owner.');
       const wrong=mismatch();if(wrong)invalid('owner',wrong);
       const payload={owner:owner(),name,event,variant,sourceFilename:f.name,events:checked(el('extra'))};
       feedback('Registering WAV locally…','busy');el('submit').textContent='Registering…';

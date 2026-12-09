@@ -110,11 +110,12 @@ from services.sound_catalog import SoundCatalog
 from services.sound_timelines import SoundTimelines
 from services.sound_mixer import SoundMixer
 from services.sound_environment import SoundEnvironment
-sounds = SoundCatalog(ROOT, monster_animations)
 monster_spawns = MonsterSpawnStore(ROOT, monsters, monster_animations, run_monster_spawn_bridge)
 # NPC data uses the same proven asset pipelines, with its own SQLite DB and runtime registries.
 npcs = MonsterStore(ROOT, kind="npc")
 npc_animations = MonsterAnimationStore(ROOT, kind="npc")
+from services.sound_subjects import SoundSubjects
+sounds = SoundCatalog(ROOT, monster_animations, SoundSubjects(store, animations, npcs, npc_animations))
 npc_equipment = NpcEquipmentStore(ROOT, npcs, weapons)
 def run_npc_spawn_bridge(action, **kwargs):
     return run_monster_spawn_bridge(action, entity_kind="npc", **kwargs)

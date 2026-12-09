@@ -27,7 +27,7 @@ class SoundSectionContract(unittest.TestCase):
         self.assertIn("locations:'Zones'", (STATIC/'character-assets.js').read_text(encoding='utf8'))
         self.assertIn("'/api/locations/register'", (STATIC/'locations.js').read_text(encoding='utf8'))
         for name in ('sounds.js', 'sound-timelines.js', 'sounds.css', 'locations.js'):
-            self.assertIn(name+'?v='+('796' if name in ('sounds.js','sounds.css') else '795'), html)
+            self.assertIn(name+'?v='+('796' if name in ('sounds.js','sounds.css') else '79601' if name=='locations.js' else '795'), html)
 
 
 @unittest.skipUnless(sync_playwright and shutil.which('chromium'), 'Optional browser regression requires Playwright and Chromium')
@@ -59,7 +59,10 @@ class SoundSectionsBrowser(unittest.TestCase):
         parsed = urlparse(path)
         self.calls.append((method, parsed.path))
         if parsed.path.startswith('/api/locations'):
-            return (200, self.locations.snapshot()) if method == 'GET' else (200, getattr(self.locations, parsed.path.rsplit('/',1)[1])(body))
+            try:
+                return (200, self.locations.snapshot()) if method == 'GET' else (200, getattr(self.locations, parsed.path.rsplit('/',1)[1])(body))
+            except Exception as exc:
+                return (400, {'error':str(exc)})
         result = sounds.read(parsed, self.deps) if method == 'GET' else sounds.write(parsed.path, lambda: body, self.deps)
         return result or (404, {'error':parsed.path})
     def tearDown(self): self.assertEqual(self.errors, [])
@@ -146,7 +149,7 @@ class SoundSectionsBrowser(unittest.TestCase):
         self.assertEqual(current['asset_id'],'902')
         self.assertEqual(current['owner'],'')
     def test_zone_display_round_trip(self):
-        def bridge(action, **kw): return {'placeId':42,'markerPath':'Workspace.Game1Authoring.Locations.zone'}
+        def bridge(action, **kw): return {'placeId':42,'markerPath':'Workspace.system.Game1Authoring.Locations.zone','synchronized':True}
         self.locations=LocationStore(self.f.root,bridge)
         row=self.locations.register({'locationId':'location-123456789abc','name':'Start Village','placeId':42,'points':[{'x':0,'y':0,'z':0},{'x':10,'y':0,'z':0},{'x':10,'y':0,'z':10}]})['record']
         p=self.page;p.add_script_tag(path=str(STATIC/'locations.js'));p.evaluate('game1LocationsLoad()')
@@ -158,3 +161,31 @@ class SoundSectionsBrowser(unittest.TestCase):
         p.wait_for_function("document.querySelector('#location-operation').textContent.includes('zone saved')")
         saved=self.locations.snapshot()['records'][0]
         self.assertEqual(saved['locationId'],row['locationId']); self.assertEqual(saved['points'],row['points']); self.assertEqual(saved['name'],'Village')
+
+    def test_zone_create_delete_failure_and_retry(self):
+        calls = []
+        offline = False
+        points = [{'x':0,'y':0,'z':0},{'x':10,'y':0,'z':0},{'x':10,'y':0,'z':10}]
+        def bridge(action, **kw):
+            calls.append(action)
+            if offline and action == 'delete': raise RuntimeError('Studio offline')
+            return {'placeId':42,'markerPath':'Workspace.system.Game1Authoring.Locations.zone',
+                    'synchronized':True,'closed':True,'points':points,'deleted':True}
+        self.locations=LocationStore(self.f.root,bridge)
+        p=self.page; p.add_script_tag(path=str(STATIC/'locations.js')); p.evaluate('game1LocationsLoad()')
+        p.locator('#location-name').fill('Test Forest')
+        p.locator('#location-draw').click()
+        p.wait_for_function("document.querySelector('#location-operation').textContent.includes('contour ready')")
+        p.locator('#location-save').click()
+        p.wait_for_function("document.querySelector('#location-operation').textContent.includes('zone saved')")
+        self.assertEqual(self.locations.snapshot()['recordCount'],1)
+        offline=True
+        p.once('dialog',lambda dialog:dialog.accept()); p.locator('#location-delete').click()
+        p.wait_for_function("document.querySelector('#location-operation').textContent.includes('Studio offline')")
+        self.assertEqual(self.locations.snapshot()['recordCount'],1)
+        self.assertEqual(p.locator('[data-location-id]').count(),1)
+        offline=False
+        p.once('dialog',lambda dialog:dialog.accept()); p.locator('#location-delete').click()
+        p.wait_for_function("document.querySelector('#location-operation strong').textContent==='deleted'")
+        self.assertEqual(self.locations.snapshot()['recordCount'],0)
+        self.assertEqual(calls,['draw','upsert','delete','delete'])

@@ -207,6 +207,8 @@ class LocationStore:
         location_id = str(payload.get("locationId") or "").strip().casefold() or f"location-{uuid.uuid4().hex}"
         existing = manifest["records"].get(location_id) or {}
         name = " ".join(str(payload.get("name") or existing.get("name") or "New Location").strip().split()) or "New Location"
+        if len(name) > 80:
+            raise ValueError("Location name must contain from 1 to 80 characters")
         result = self.bridge(
             "draw",
             operation_id=str(uuid.uuid4()),
@@ -214,8 +216,10 @@ class LocationStore:
             name=name,
             place_id=int(payload.get("placeId") or existing.get("placeId") or 0),
             points=payload.get("points") if isinstance(payload.get("points"), list) else existing.get("points") or [],
-            timeout_seconds=300,
+            timeout_seconds=315,
         )
+        if result.get("closed") is not True:
+            raise ValueError("Studio did not confirm a closed polygon")
         draft = {
             **existing,
             "locationId": location_id,
@@ -223,7 +227,7 @@ class LocationStore:
             "placeId": int(result.get("placeId") or 0),
             "points": result.get("points") or [],
         }
-        self._validate_polygon(draft["points"])
+        draft["points"] = self._validate_polygon(draft["points"])
         return {"ok": True, "draft": draft, "studio": result}
 
     def register(self, payload: dict) -> dict:
@@ -232,57 +236,56 @@ class LocationStore:
         existing = manifest["records"].get(location_id) or {}
         record = self._validate_record({**existing, **payload})
         fingerprint = self._fingerprint(record)
-        prior_sync = existing.get("studioSync") or {}
-        studio_current = (
-            bool(existing)
-            and prior_sync.get("status") == "synced"
-            and prior_sync.get("recordFingerprint") == fingerprint
-        )
-
-        if studio_current:
-            record["studioSync"] = dict(prior_sync)
-            studio = {"ok": True, "synchronized": True, "skipped": True, "reason": "studio-fields-unchanged"}
-        else:
-            try:
-                studio = self.bridge(
-                    "upsert",
-                    operation_id=str(uuid.uuid4()),
-                    location_id=record["locationId"],
-                    name=record["name"],
-                    place_id=record["placeId"],
-                    points=record["points"],
-                    timeout_seconds=30,
-                )
-                record["studioSync"] = {
-                    "status": "synced",
-                    "recordFingerprint": fingerprint,
-                    "placeId": int(studio.get("placeId") or record["placeId"]),
-                    "markerPath": str(studio.get("markerPath") or ""),
-                    "syncedAtUtc": utc_now(),
-                }
-            except Exception as exc:
-                studio = {"ok": False, "synchronized": False, "error": str(exc)}
-                record["studioSync"] = {
-                    "status": "error",
-                    "recordFingerprint": fingerprint,
-                    "error": str(exc),
-                    "attemptedAtUtc": utc_now(),
-                }
+        # A fingerprint proves only the last acknowledged write, not current Studio state.
+        # Always upsert so Save also repairs missing markers and removes draft previews.
+        try:
+            studio = self.bridge(
+                "upsert",
+                operation_id=str(uuid.uuid4()),
+                location_id=record["locationId"],
+                name=record["name"],
+                place_id=record["placeId"],
+                points=record["points"],
+                timeout_seconds=30,
+            )
+            if studio.get("synchronized") is not True or not studio.get("markerPath"):
+                raise ValueError("Studio did not confirm the zone marker upsert")
+            record["studioSync"] = {
+                "status": "synced",
+                "recordFingerprint": fingerprint,
+                "placeId": int(studio.get("placeId") or record["placeId"]),
+                "markerPath": str(studio["markerPath"]),
+                "syncedAtUtc": utc_now(),
+            }
+        except Exception as exc:
+            studio = {"ok": False, "synchronized": False, "error": str(exc)}
+            record["studioSync"] = {
+                "status": "error",
+                "recordFingerprint": fingerprint,
+                "error": str(exc),
+                "attemptedAtUtc": utc_now(),
+            }
         manifest["records"][record["locationId"]] = record
         self._commit(manifest)
         return {"ok": True, "record": self._record_view(record), "studio": studio}
 
     def select(self, payload: dict) -> dict:
         location_id = str(payload.get("locationId") or "").strip().casefold()
-        if location_id not in self._load()["records"]:
+        record = self._load()["records"].get(location_id)
+        if not record:
             raise ValueError("Location is not registered")
-        return self.bridge("select", operation_id=str(uuid.uuid4()), location_id=location_id, timeout_seconds=30)
+        return self.bridge("select", operation_id=str(uuid.uuid4()), location_id=location_id,
+                           place_id=record["placeId"], timeout_seconds=30)
 
     def restore(self) -> dict:
         manifest = self._load()
-        records = [self._core(record) for record in manifest["records"].values()]
+        records = [self._core(self._validate_record(record)) for record in manifest["records"].values()]
         result = self.bridge("sync", operation_id=str(uuid.uuid4()), records=records, timeout_seconds=45)
+        if result.get("synchronized") is not True:
+            raise ValueError("Studio did not confirm marker restore")
         synced_ids = {str(value) for value in (result.get("syncedLocationIds") or [])}
+        if not synced_ids.issubset(manifest["records"]):
+            raise ValueError("Studio returned unregistered zone IDs")
         now = utc_now()
         for record in manifest["records"].values():
             if record["locationId"] not in synced_ids:
@@ -300,14 +303,17 @@ class LocationStore:
     def delete(self, payload: dict) -> dict:
         manifest = self._load()
         location_id = str(payload.get("locationId") or "").strip().casefold()
-        removed = manifest["records"].pop(location_id, None)
-        if not removed:
+        record = manifest["records"].get(location_id)
+        if not record:
             raise ValueError("Location is not registered")
+        # Keep the canonical record until the matching Studio acknowledges deletion.
+        # A lost response can be retried: the Studio delete is idempotent.
+        studio = self.bridge("delete", operation_id=str(uuid.uuid4()), location_id=location_id,
+                             place_id=record["placeId"], timeout_seconds=30)
+        if studio.get("synchronized") is not True:
+            raise ValueError("Studio did not confirm zone deletion; registry kept")
+        del manifest["records"][location_id]
         self._commit(manifest)
-        try:
-            studio = self.bridge("delete", operation_id=str(uuid.uuid4()), location_id=location_id, timeout_seconds=30)
-        except Exception as exc:
-            studio = {"ok": False, "error": str(exc)}
         return {"ok": True, "locationId": location_id, "studio": studio}
 
     def validate(self) -> dict:

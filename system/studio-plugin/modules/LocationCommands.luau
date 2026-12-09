@@ -23,7 +23,7 @@ return function(Context)
             Body = HttpService:JSONEncode(payload),
         })
         if not response.Success then
-            error("game1 Location authoring result bridge rejected response: " .. tostring(response.StatusCode))
+            error("game1 Location authoring result bridge rejected response: " .. tostring(response.StatusCode) .. " " .. tostring(response.Body))
         end
     end
 
@@ -49,7 +49,8 @@ return function(Context)
             return nil
         end
         for _, child in ipairs(folder:GetChildren()) do
-            if child:IsA("Model") and tostring(child:GetAttribute("LocationId") or "") == locationId then
+            if child:IsA("Model") and child:GetAttribute("Game1LocationMarker") == true
+                and tostring(child:GetAttribute("LocationId") or "") == locationId then
                 return child
             end
         end
@@ -153,16 +154,20 @@ return function(Context)
         corner.Parent = text
     end
 
-    local function clearCopies(locationId: string, preview: boolean)
-        for _, child in ipairs(locationFolder():GetChildren()) do
-            if child:IsA("Model") then
+    local function clearCopies(locationId: string, preview: boolean, existingFolder: Folder?)
+        local folder = existingFolder or locationFolder()
+        local removed = 0
+        for _, child in ipairs(folder:GetChildren()) do
+            if child:IsA("Model") and child:GetAttribute("Game1LocationMarker") == true then
                 local registered = not preview and tostring(child:GetAttribute("LocationId") or "") == locationId
                 local previewCopy = tostring(child:GetAttribute("PreviewForLocationId") or "") == locationId
                 if registered or previewCopy then
                     child:Destroy()
+                    removed += 1
                 end
             end
         end
+        return removed
     end
 
     local function createLocationMarker(data: any, preview: boolean): Model
@@ -174,7 +179,10 @@ return function(Context)
         if #values < 3 then
             error("Registered Location polygon must contain at least 3 points")
         end
-        clearCopies(locationId, preview)
+        local folder = locationFolder()
+        -- Build off-tree before replacing the registered marker.
+        local points = {}
+        for _, raw in ipairs(values) do table.insert(points, pointFromData(raw)) end
 
         local marker = Instance.new("Model")
         marker.Name = markerName(data)
@@ -185,13 +193,9 @@ return function(Context)
         end
         marker:SetAttribute("LocationName", tostring(data.name or "Location"))
         marker:SetAttribute("PlaceId", tonumber(data.placeId) or game.PlaceId)
-        marker.Parent = locationFolder()
 
         local color = preview and Color3.fromRGB(255, 161, 84) or Color3.fromRGB(66, 214, 177)
-        local points = {}
-        for index, raw in ipairs(values) do
-            local world = pointFromData(raw)
-            table.insert(points, world)
+        for index, world in ipairs(points) do
             local vertex = markerPart(
                 marker,
                 string.format("Point_%03d", index),
@@ -212,19 +216,29 @@ return function(Context)
             marker.PrimaryPart = first
             addLabel(marker, first, data, preview)
         end
+        clearCopies(locationId, preview, folder)
+        marker.Parent = folder
         Selection:Set({ marker })
         return marker
     end
 
     local function createDrawPreview(data: any): (Model, Part)
         local locationId = tostring(data.locationId or "")
-        clearCopies(locationId, true)
+        local folder = locationFolder()
+        -- Only one draft is authored at a time; abandoned previews are not zones.
+        for _, child in ipairs(folder:GetChildren()) do
+            if child:IsA("Model") and child:GetAttribute("Game1LocationMarker") == true
+                and child:GetAttribute("PreviewForLocationId") ~= nil then
+                child:Destroy()
+            end
+        end
         local marker = Instance.new("Model")
         marker.Name = "DRAW_" .. markerName(data)
         marker:SetAttribute("Game1LocationMarker", true)
         marker:SetAttribute("PreviewForLocationId", locationId)
         marker:SetAttribute("LocationName", tostring(data.name or "Location"))
-        marker.Parent = locationFolder()
+        marker:SetAttribute("PlaceId", game.PlaceId)
+        marker.Parent = folder
         local liveEdge = markerPart(
             marker,
             "LiveEdge",
@@ -248,6 +262,7 @@ return function(Context)
     end
 
     local function drawResult(data: any): any
+        print("[game1][zones] draw started · click vertices; close at first point or Enter; Esc cancels")
         local mouse = plugin:GetMouse()
         local marker, liveEdge = createDrawPreview(data)
         local color = Color3.fromRGB(255, 161, 84)
@@ -275,6 +290,7 @@ return function(Context)
             if mouse.Target:IsDescendantOf(marker) then
                 return
             end
+            if #points >= 128 then return end
             local world = mouse.Hit.Position
             table.insert(points, world)
             local index = #points
@@ -297,11 +313,15 @@ return function(Context)
             end
         end)
         local inputConnection = UserInputService.InputBegan:Connect(function(input, processed)
-            if not processed and input.KeyCode == Enum.KeyCode.Escape then
+            if processed then return end
+            if input.KeyCode == Enum.KeyCode.Escape then
                 cancelled = true
+            elseif input.KeyCode == Enum.KeyCode.Return and #points >= 3 then
+                finished = true
             end
         end)
 
+        local deactivateConnection = plugin.Deactivation:Connect(function() cancelled = true end)
         local deadline = os.clock() + 295
         repeat
             task.wait(0.05)
@@ -309,6 +329,7 @@ return function(Context)
         moveConnection:Disconnect()
         clickConnection:Disconnect()
         inputConnection:Disconnect()
+        deactivateConnection:Disconnect()
         plugin:Deactivate()
 
         if not finished then
@@ -336,7 +357,7 @@ return function(Context)
 
     local function validatePlace(data: any)
         local expectedPlaceId = tonumber(data.placeId) or 0
-        if expectedPlaceId > 0 and game.PlaceId > 0 and expectedPlaceId ~= game.PlaceId then
+        if expectedPlaceId > 0 and expectedPlaceId ~= game.PlaceId then
             error(string.format("Open PlaceId %d does not match Location PlaceId %d", game.PlaceId, expectedPlaceId))
         end
     end
@@ -359,6 +380,9 @@ return function(Context)
             end
             validatePlace(data)
             local action = tostring(data.action or "")
+            if action ~= "sync" and not payload.locationId:match("^location%-%w[%w%-]+$") then
+                error("Location command has invalid locationId")
+            end
             if action == "draw" then
                 return drawResult(data)
             elseif action == "upsert" then
@@ -377,35 +401,45 @@ return function(Context)
                 end
                 return { markerPath = marker:GetFullName(), synchronized = true }
             elseif action == "delete" then
-                local marker = findLocationMarker(tostring(data.locationId or ""))
-                if marker then
-                    marker:Destroy()
+                local system, moves = SystemFolders.Plan(Workspace)
+                assert(#moves == 0, "Migrate system in Edit Command Bar first; see M757 workflow")
+                local root = system and system:FindFirstChild(AUTHORING_ROOT)
+                local folder = root and root:FindFirstChild(LOCATION_FOLDER)
+                -- Deleting an already absent marker is safe and idempotent. Do not create folders.
+                local removed = 0
+                if folder then
+                    assert(folder:IsA("Folder"), "Location marker container must be a Folder")
+                    removed = clearCopies(tostring(data.locationId or ""), false, folder)
                 end
-                for _, child in ipairs(locationFolder():GetChildren()) do
-                    if child:IsA("Model")
-                        and tostring(child:GetAttribute("PreviewForLocationId") or "") == tostring(data.locationId or "") then
-                        child:Destroy()
-                    end
-                end
-                return { deleted = marker ~= nil, synchronized = true }
+                return { deleted = removed > 0, removed = removed, synchronized = true }
             elseif action == "sync" then
                 local folder = locationFolder()
-                for _, child in ipairs(folder:GetChildren()) do
-                    if child:IsA("Model") and child:GetAttribute("Game1LocationMarker") == true then
-                        child:Destroy()
-                    end
-                end
                 local created = 0
                 local skipped = 0
                 local syncedLocationIds = {}
+                local synced = {}
+                -- Restore valid records first. A failed upsert must not wipe unrelated markers.
                 for _, record in ipairs(typeof(data.records) == "table" and data.records or {}) do
                     local recordPlaceId = tonumber(record.placeId) or 0
-                    if recordPlaceId == 0 or game.PlaceId == 0 or recordPlaceId == game.PlaceId then
+                    if recordPlaceId == 0 or recordPlaceId == game.PlaceId then
                         createLocationMarker(record, false)
                         created += 1
-                        table.insert(syncedLocationIds, tostring(record.locationId or ""))
+                        local id = tostring(record.locationId or "")
+                        synced[id] = true
+                        table.insert(syncedLocationIds, id)
                     else
                         skipped += 1
+                    end
+                end
+                for _, child in ipairs(folder:GetChildren()) do
+                    if child:IsA("Model") and child:GetAttribute("Game1LocationMarker") == true then
+                        local markerPlaceId = tonumber(child:GetAttribute("PlaceId")) or 0
+                        if markerPlaceId == 0 or markerPlaceId == game.PlaceId then
+                            if not synced[tostring(child:GetAttribute("LocationId") or "")]
+                                or child:GetAttribute("PreviewForLocationId") ~= nil then
+                                child:Destroy()
+                            end
+                        end
                     end
                 end
                 return {
@@ -426,6 +460,11 @@ return function(Context)
             payload.error = tostring(resultOrError)
         end
 
+        if payload.error then
+            warn("[game1][zones] " .. payload.action .. " failed: " .. payload.error)
+        else
+            print("[game1][zones] " .. payload.action .. " complete · " .. payload.locationId)
+        end
         local postOk, postError = pcall(postResult, payload)
         if not postOk then
             warn("[game1 plugin] failed to report Location result: " .. tostring(postError))

@@ -4,6 +4,7 @@ import http.server
 import json
 import re
 import time
+import threading
 
 PROJECT = "game1"
 PORT = 43137
@@ -398,6 +399,7 @@ def run_location_authoring_bridge(
     result: dict | None = None
     command_claimed = False
     command_claimed_at: float | None = None
+    claim_lock = threading.Lock()
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, _format: str, *_args) -> None:
@@ -422,11 +424,12 @@ def run_location_authoring_bridge(
             if self.path != "/command":
                 self._json(404, {"ok": False})
                 return
-            if command_claimed:
-                self._json(409, {"ok": False, "reason": "command-already-claimed"})
-                return
-            command_claimed = True
-            command_claimed_at = time.monotonic()
+            with claim_lock:
+                if command_claimed:
+                    self._json(409, {"ok": False, "reason": "command-already-claimed"})
+                    return
+                command_claimed = True
+                command_claimed_at = time.monotonic()
             self._json(200, command)
 
         def do_POST(self) -> None:
@@ -444,8 +447,22 @@ def run_location_authoring_bridge(
                     raise ValueError("unexpected Location authoring bridge result identity")
                 if str(incoming.get("operationId") or "") != operation_id:
                     raise ValueError("unexpected Location authoring operation id")
-                result = incoming
-                self._json(200, {"ok": True})
+                if incoming.get("schemaVersion") != 1 or incoming.get("action") != action:
+                    raise ValueError("unexpected Location authoring schema/action")
+                if incoming.get("locationId") != command["locationId"]:
+                    raise ValueError("unexpected Location authoring location id")
+                if not incoming.get("error"):
+                    if command["placeId"] > 0 and incoming.get("placeId") != command["placeId"]:
+                        raise ValueError("unexpected Location authoring PlaceId")
+                    if action == "draw" and (incoming.get("closed") is not True or not isinstance(incoming.get("points"), list)):
+                        raise ValueError("Studio did not confirm a closed polygon")
+                    if action != "draw" and incoming.get("synchronized") is not True:
+                        raise ValueError("Studio did not confirm synchronization")
+                with claim_lock:
+                    if not command_claimed or result is not None:
+                        raise ValueError("Location command was not claimed or already completed")
+                    self._json(200, {"ok": True})
+                    result = incoming
             except Exception as exc:
                 self._json(400, {"ok": False, "error": str(exc)})
 

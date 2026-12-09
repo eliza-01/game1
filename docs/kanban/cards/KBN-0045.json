@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "fb1661710f8df83b876f0b84bdc49615779c2cf023cf58e02092c63b1828a915",
+  "specSha256": "7c84fd6a14476dc9e379b92cec437798747869febefbf9a9d2160725d2e2df6b",
   "dependsOn": [],
-  "revision": 2,
-  "updatedAt": "2026-12-09T15:00:00+00:00",
+  "revision": 3,
+  "updatedAt": "2026-12-09T15:12:00+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -47,6 +47,11 @@
       "id": "KBN-0045-T07",
       "title": "Native Studio / DEV и мобильная приёмка",
       "done": false
+    },
+    {
+      "id": "KBN-0045-T08",
+      "title": "M796a: Zones / Bridge hotfix",
+      "done": true
     }
   ],
   "acceptance": [
@@ -73,6 +78,12 @@
       "title": "M796: Mixer UI/API, native voice contract doubles and sound regression",
       "status": "PASS",
       "evidence": "5/5 M796 including Chromium real stores and Lua doubles; M795 5/5; M747–M751 26/26; verify.py PASS. Native Studio/DEV NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A05",
+      "title": "M796a: native create / cancel / save / delete / restore",
+      "status": "NOT_RUN",
+      "evidence": ""
     }
   ]
 }

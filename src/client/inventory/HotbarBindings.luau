@@ -1,0 +1,38 @@
+-- A shortcut references an inventory slot; it never consumes or copies an item.
+local Bindings = {}
+function Bindings.Create(config)
+    local items, shortcuts = {}, {}
+    local self = {}
+    local function valid(index, limit)
+        return type(index) == "number" and index >= 1 and index <= limit and index == math.floor(index)
+    end
+    function self.SetItems(rows)
+        table.clear(items)
+        for _, row in ipairs(rows) do
+            if type(row) == "table" and valid(row.slot, config.InventorySlots)
+                and type(row.slug) == "string" and row.slug ~= "" and config.StubLetters[row.weaponType] then
+                items[row.slot] = row
+            end
+        end
+        for index = 1, config.HotbarSlots do
+            if not items[shortcuts[index]] then shortcuts[index] = nil end
+        end
+    end
+    function self.Item(slot) return items[slot] end
+    function self.Bound(index) return shortcuts[index] end
+    function self.Assign(index, slot)
+        if not valid(index, config.HotbarSlots) or not valid(slot, config.InventorySlots) or not items[slot] then return false end
+        shortcuts[index] = slot
+        return true
+    end
+    function self.Move(from, to)
+        if not valid(from, config.HotbarSlots) or not valid(to, config.HotbarSlots) or not shortcuts[from] then return false end
+        shortcuts[from], shortcuts[to] = shortcuts[to], shortcuts[from]
+        return true
+    end
+    function self.Clear(index)
+        if valid(index, config.HotbarSlots) then shortcuts[index] = nil end
+    end
+    return table.freeze(self)
+end
+return table.freeze(Bindings)

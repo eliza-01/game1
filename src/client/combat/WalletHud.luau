@@ -1,5 +1,5 @@
 --!strict
--- Read-only projection of the server's existing Gold attribute.
+-- Gold projection; the desktop coin itself is the dev inventory button.
 local Players=game:GetService("Players")
 local Input=game:GetService("UserInputService")
 local TextService=game:GetService("TextService")
@@ -14,19 +14,34 @@ local AMOUNT_PADDING=12
 local AMOUNT_X=COIN_SIZE+GAP
 function View.Start()
     local player=Players.LocalPlayer
+    -- TouchEnabled is a hardware capability, not a phone identifier.
+    local desktop=not Input.TouchEnabled or Input.KeyboardEnabled
     local gui=Instance.new("ScreenGui"); gui.Name="Game1Wallet"; gui.ResetOnSpawn=false; gui.DisplayOrder=20; gui.Enabled=false
     gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets; gui.Parent=player:WaitForChild("PlayerGui")
     local plate=Instance.new("Frame"); plate.Name="Gold"; plate.AnchorPoint=Vector2.new(0,1); plate.Size=UDim2.fromOffset(116,COIN_SIZE)
     plate.BackgroundTransparency=1; plate.Active=false
-    plate:SetAttribute("WorldInputPassthrough",true); plate.Parent=gui
-    local coin=Instance.new("Frame"); coin.Size=UDim2.fromOffset(COIN_SIZE,COIN_SIZE); coin.Position=UDim2.fromOffset(0,0); coin.BackgroundTransparency=1; coin.Active=false; coin.Parent=plate
+    -- The wallet is HUD, not a touch movement/camera surface. In particular,
+    -- do not put a passthrough ancestor above the interactive coin.
+    plate.Parent=gui
+    local coin: GuiObject
+    if desktop then
+        local button=Instance.new("TextButton")
+        button.Text=""; button.AutoButtonColor=false; button.Selectable=false
+        button.Interactable=false; button.Active=false
+        coin=button
+    else
+        -- No mobile inventory or button. Consume the read-only coin's touch.
+        coin=Instance.new("Frame"); coin.Active=true
+    end
+    coin.Name="Coin"; coin.Size=UDim2.fromOffset(COIN_SIZE,COIN_SIZE); coin.Position=UDim2.fromOffset(0,0)
+    coin.BackgroundTransparency=1; coin.BorderSizePixel=0; coin.Parent=plate
     Icons.Mount(coin,"Coins",nil,1)
     local valuePlate=Instance.new("Frame"); valuePlate.Name="AmountBackground"; valuePlate.Position=UDim2.fromOffset(AMOUNT_X,(COIN_SIZE-AMOUNT_HEIGHT)/2); valuePlate.Size=UDim2.new(1,-AMOUNT_X,0,AMOUNT_HEIGHT); valuePlate.Active=false; Theme.Apply(valuePlate); valuePlate.Parent=plate
     local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,8); corner.Parent=valuePlate
     local number=Instance.new("TextLabel"); number.BackgroundTransparency=1; number.Position=UDim2.fromOffset(6,0); number.Size=UDim2.new(1,-12,1,0); number.Font=Enum.Font.GothamBold; number.TextSize=17; number.TextXAlignment=Enum.TextXAlignment.Left; number.TextColor3=Color3.fromRGB(255,222,135); number.TextTruncate=Enum.TextTruncate.AtEnd; number.Parent=valuePlate
     local function resize()
         local bounds=Layout.Resolve(gui.AbsoluteSize.X,gui.AbsoluteSize.Y)
-        plate.Position=UDim2.new(0,bounds.margin,1,-(if Input.TouchEnabled then bounds.margin+bounds.stick+bounds.gap else bounds.margin))
+        plate.Position=UDim2.new(0,bounds.margin,1,-(if not desktop then bounds.margin+bounds.stick+bounds.gap else bounds.margin))
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize); resize()
     local connections: {RBXScriptConnection}={}
@@ -46,5 +61,22 @@ function View.Start()
         update()
     end
     player.CharacterAdded:Connect(bind); player.CharacterRemoving:Connect(function(c) if watched==c then bind(nil) end end); bind(player.Character)
+
+    -- Temporary desktop inventory uses the existing coin artwork as its toggle.
+    if desktop then
+        gui:SetAttribute("DevInventoryState","initializing")
+        task.spawn(function()
+            local ok, err=pcall(function()
+                local folder=script.Parent.Parent:WaitForChild("inventory",15)
+                local module=folder and folder:WaitForChild("DevInventoryController",15)
+                assert(module,"missing DevInventoryController; check Rojo Sync")
+                require(module).Attach(gui, plate, coin)
+            end)
+            if not ok then
+                gui:SetAttribute("DevInventoryState","startup_error")
+                warn("[game1][dev-inventory] startup failed: "..tostring(err))
+            end
+        end)
+    end
 end
 return table.freeze(View)

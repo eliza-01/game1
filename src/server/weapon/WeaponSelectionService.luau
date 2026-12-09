@@ -8,9 +8,13 @@ local Config = require(Shared:WaitForChild("weapon"):WaitForChild("WeaponSelecti
 local Access = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 local WeaponEquipService = require(script.Parent:WaitForChild("WeaponEquipService"))
 
+local InventoryConfig = require(Shared:WaitForChild("inventory"):WaitForChild("DevInventoryConfig"))
+local InventorySession = require(script.Parent.Parent:WaitForChild("inventory"):WaitForChild("DevInventorySession"))
+
 local Service = {}
 local started = false
 local lastChange: {[Player]: number} = {}
+local inventory: any = nil
 
 local function remote(parent: Instance, name: string): RemoteFunction
     local existing = parent:FindFirstChild(name)
@@ -49,7 +53,7 @@ local function catalogFor(player: Player)
     }
 end
 
-local function selectWeapon(player: Player, request: any)
+local function selectWeapon(player: Player, request: any, ownedSlot: boolean?)
     if not Access.ServerAllowed(player) then return {ok = false, error = "Developer debug access denied"} end
     if player:GetAttribute("Game1GameplayTestActive") == true then return {ok=false,error="Use Gameplay Test"} end
     if not Config.Enabled then return { ok = false, error = "Выбор оружия отключён" } end
@@ -68,13 +72,15 @@ local function selectWeapon(player: Player, request: any)
     if character:GetAttribute("AttackEndsAt") ~= nil then return {ok=false,error="Finish current attack first"} end
     local slug = string.lower(request)
     if slug ~= "" then
-        local allowed = false
-        for _, row in ipairs(WeaponEquipService.ListAvailable()) do
-            if row.slug == slug then allowed = true; break end
+        local row = WeaponEquipService.GetAvailable(slug)
+        if not row or not tonumber(row.modelAssetId) then
+            return { ok = false, error = "Оружие не опубликовано" }
         end
-        if not allowed then return { ok = false, error = "Оружие не опубликовано" } end
     end
     local previous = tostring(character:GetAttribute("EquippedWeaponSlug") or "")
+    -- The inventory resolves the slot on the server before entering this transaction.
+    -- Reusing an already equipped shortcut must not clone the weapon or play audio.
+    if ownedSlot and previous == slug then return {ok = true, selectedWeaponSlug = slug} end
     local success, ok, reason = pcall(function()
         if slug == "" then
             WeaponEquipService.Unequip(character)
@@ -105,9 +111,31 @@ function Service.Start()
     started = true
     local remotes = ReplicatedStorage:WaitForChild("Game1Remotes")
     remote(remotes, "GetWeaponSelectionCatalog").OnServerInvoke = catalogFor
-    remote(remotes, "SelectWeapon").OnServerInvoke = selectWeapon
+    remote(remotes, "SelectWeapon").OnServerInvoke = function(player, request)
+        return selectWeapon(player, request) -- never accept the internal ownedSlot flag from the client
+    end
+    if InventoryConfig.Enabled then
+        inventory = InventorySession.Create(InventoryConfig, WeaponEquipService)
+        local function grant(player)
+            if Access.ServerAllowed(player) then inventory.Grant(player) end
+        end
+        Players.PlayerAdded:Connect(grant)
+        for _, player in ipairs(Players:GetPlayers()) do grant(player) end
+        remote(remotes, "GetDevInventory").OnServerInvoke = function(player)
+            if not Access.ServerAllowed(player) then return {enabled = false, items = {}} end
+            grant(player) -- covers authorization arriving after PlayerAdded
+            return {enabled = true, items = inventory.Snapshot(player)}
+        end
+        remote(remotes, "UseDevInventoryItem").OnServerInvoke = function(player, slot)
+            if not Access.ServerAllowed(player) then return {ok = false, error = "Developer debug access denied"} end
+            local item = inventory.Resolve(player, slot)
+            if not item then return {ok = false, error = "Inventory slot is empty or invalid"} end
+            return selectWeapon(player, item.slug, true)
+        end
+    end
     Players.PlayerRemoving:Connect(function(player)
         lastChange[player] = nil
+        if inventory then inventory.Remove(player) end
     end)
 end
 

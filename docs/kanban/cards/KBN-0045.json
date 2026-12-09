@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "e004b411228cacee4dcc25f3755b01e20289ad870c45c014bd566a65f61d4acb",
+  "specSha256": "27afc998ba038cad0b253d025d607e5201bc48dc61e498bf425fe83af70a8a59",
   "dependsOn": [],
-  "revision": 21,
-  "updatedAt": "2026-12-09T21:23:37.450761+00:00",
+  "revision": 22,
+  "updatedAt": "2026-12-09T22:21:48.809900+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -365,6 +365,18 @@
     {
       "id": "KBN-0045-A38",
       "title": "M800j: Studio/DEV weapon changes and own step regression",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A39",
+      "title": "M802b: overlapping switch sounds and bounded pool",
+      "status": "PASS",
+      "evidence": "Actual shared pool + state module Lua doubles: repeated/different Audio IDs, delayed loads, saturation, step protection."
+    },
+    {
+      "id": "KBN-0045-A40",
+      "title": "M802b: native hotbar rapid weapon switches",
       "status": "NOT_RUN",
       "evidence": ""
     }

@@ -50,8 +50,9 @@ class BufferShop(unittest.TestCase):
 
     def test_wallet_and_coin_presentation(self):
         wallet=read('src/client/combat/WalletHud.luau')
-        for token in ('GetAttribute("Gold")','WorldInputPassthrough','AnchorPoint=Vector2.new(0,1)','bounds.stick','"Gold","LifeState"'):
+        for token in ('GetAttribute("Gold")','AnchorPoint=Vector2.new(0,1)','bounds.stick','"Gold","LifeState"'):
             self.assertIn(token,wallet)
+        self.assertNotIn('WorldInputPassthrough',wallet)  # M802a: wallet clicks must not move/attack
         self.assertNotIn('G %d',read('src/client/combat/PlayerHealthHudController.luau'))
         fx=read('src/client/dev/GameplayBufferCoins.luau')
         for token in ('for i=1,amount do','CanCollide=false','CanQuery=false','CanTouch=false','origin:Lerp(target,t)','folder:Destroy()','connection:Disconnect()','t>=1 then finish()'):

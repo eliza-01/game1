@@ -33,9 +33,10 @@ function Switch.Start()
                 if not cue then return end
                 local root=character:FindFirstChild("NavigationRoot") or character:FindFirstChild("HumanoidRootPart")
                 if root and root:IsA("BasePart") then
-                    -- Fixed-point one-shot uses the existing bounded contact
-                    -- voice policy, which protects warmed local footstep IDs.
-                    Engine.PlaySpatial(root.Position,cue,"Characters",Engine.Priority.Character)
+                    -- Independent one-shots; the local switch outranks other
+                    -- contacts but remains below the local footstep priority.
+                    local priority=player==Players.LocalPlayer and Engine.Priority.OwnSwitch or Engine.Priority.Character
+                    Engine.PlaySpatial(root.Position,cue,"Characters",priority)
                 end
             end)
         end

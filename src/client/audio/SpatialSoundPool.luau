@@ -23,7 +23,7 @@ local function release(voice)
     local sound=voice.sound
     if sound and sound.Parent then sound:Stop(); sound.Parent=voice.warmParent
     elseif voice.busy then voice.sound=nil end -- destroyed with source
-    voice.busy=false;voice.key=nil;voice.source=nil;voice.baseVolume=nil;voice.pendingStep=nil;voice.pendingImpact=nil
+    voice.busy=false;voice.key=nil;voice.source=nil;voice.baseVolume=nil;voice.pendingStep=nil;voice.pendingImpact=nil;voice.pendingSwitch=nil;voice.event=nil
 end
 function Pool.new(localParent, mixer)
     return setmetatable({localParent=localParent,mixer=mixer,banks={oneShot={},loop={},music={}},
@@ -39,10 +39,11 @@ function Pool:Update(now, listener)
                 local position=source and source.Parent and positionOf(source)
                 if not sound.Parent then release(voice)
                 elseif source and (not position or not listener or (position-listener).Magnitude>=sound.RollOffMaxDistance) then release(voice)
-                elseif voice.pendingStep or voice.pendingImpact then
-                    -- Start a cold contact only inside its short freshness window.
-                    if now > (voice.pendingStep or voice.pendingImpact) then release(voice)
-                    elseif sound.IsLoaded then voice.pendingStep=nil;voice.pendingImpact=nil;sound:Play() end
+                elseif voice.pendingStep or voice.pendingImpact or voice.pendingSwitch then
+                    -- Steps/impacts have short freshness windows; equipment cues
+                    -- can finish loading independently of subsequent switches.
+                    if now > (voice.pendingStep or voice.pendingImpact or voice.pendingSwitch) then release(voice)
+                    elseif sound.IsLoaded then voice.pendingStep=nil;voice.pendingImpact=nil;voice.pendingSwitch=nil;sound:Play() end
                 elseif sound.IsLoaded then
                     if not sound.IsPlaying or (not sound.Looped and now>voice.deadline) then release(voice) end
                 elseif now-voice.started>voice.loadTimeout then
@@ -144,6 +145,7 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
     local bankName=key~=nil and (channel=="Music" and "music" or "loop") or "oneShot"
     local bank=self.banks[bankName]
     local footstep=bankName=="oneShot" and cue.event=="step" and source~=nil
+    local weaponSwitch=point~=nil and cue.event=="weaponswitch"
     local now=os.clock()
     -- Local contacts prefer a ready variant of the SAME group; never queue
     -- a late substitute. Normal variation still applies when both are ready.
@@ -166,7 +168,7 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
         end
     end
     local soundId="rbxassetid://"..variant.assetId
-    local voice,weakest,matching,empty,warmIdle
+    local voice,weakest,matching,empty,warmIdle,oldestSwitch
     for _, v in ipairs(bank) do
         if not v.busy then
             voice=voice or v
@@ -188,7 +190,10 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
                 matching=matching or v
                 if v.sound.IsLoaded then matching=v;break end
             end
-        elseif not weakest or v.priority<weakest.priority or (v.priority==weakest.priority and v.started<weakest.started) then weakest=v end
+        elseif not weaponSwitch or not v.warm then
+            if not weakest or v.priority<weakest.priority or (v.priority==weakest.priority and v.started<weakest.started) then weakest=v end
+            if weaponSwitch and v.event=="weaponswitch" and v.priority<=priority and (not oldestSwitch or v.started<oldestSwitch.started) then oldestSwitch=v end
+        end
     end
     if point then
         -- Never overwrite idle local-step warm IDs for an impact.
@@ -199,8 +204,10 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
         elseif #bank<CAPS[bankName] then voice=nil end
     end
     if not voice and #bank<CAPS[bankName] then voice={};bank[#bank+1]=voice end
-    -- Equal priority preserves the existing sound. Only higher priority steals.
+    -- Each switch owns its own voice; only at saturation may a new switch
+    -- replace an older switch of equal/lower priority. Warm steps are protected.
     if not voice and weakest and priority>weakest.priority then voice=weakest;release(voice) end
+    if not voice and weaponSwitch and oldestSwitch then voice=oldestSwitch;release(voice) end
     if not voice then return false,"pool",soundId end
     if point then
         if not voice.contactEmitter then
@@ -232,13 +239,16 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
     sound.Parent=source or self.localParent
     -- Keep a used impact asset loaded in its own existing idle voice.
     if point then voice.warmParent=self.localParent end
-    voice.baseVolume=variant.volume;voice.busy=true;voice.source=source;voice.key=key;voice.priority=priority;voice.started=now
+    voice.baseVolume=variant.volume;voice.busy=true;voice.source=source;voice.key=key;voice.priority=priority;voice.started=now;voice.event=cue.event
     voice.loadTimeout=bankName=="music" and 15 or bankName=="loop" and 8 or LOAD_TIMEOUT
     voice.deadline=now+voice.loadTimeout+variant.duration/sound.PlaybackSpeed+1
     history[cue.group]=variant.key
     if footstep and not sound.IsLoaded then
         if immediateStep then release(voice);return false,"cold",soundId end
         voice.pendingStep=now+STEP_LOAD_WINDOW
+        return true,"pending",soundId
+    elseif weaponSwitch and not sound.IsLoaded then
+        voice.pendingSwitch=now+LOAD_TIMEOUT
         return true,"pending",soundId
     elseif point and not sound.IsLoaded then
         voice.pendingImpact=now+IMPACT_LOAD_WINDOW

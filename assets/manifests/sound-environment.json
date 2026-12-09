@@ -16,5 +16,10 @@
     }
   },
   "schemaVersion": 1,
+  "weaponSwitch": {
+    "bigsword": ":bigsword:weaponswitch",
+    "dagger": ":dagger:weaponswitch",
+    "sword": ":sword_01_wav:weaponswitch"
+  },
   "zones": {}
 }

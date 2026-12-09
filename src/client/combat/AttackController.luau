@@ -393,5 +393,6 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
     Players.LocalPlayer.CharacterRemoving:Connect(repeatInput.Clear)
     Players.LocalPlayer:WaitForChild("PlayerGui"):GetAttributeChangedSignal("Game1CharacterSceneInputBlocked"):Connect(repeatInput.Clear)
     Players.LocalPlayer.PlayerGui:GetAttributeChangedSignal("Game1SettingsInputBlocked"):Connect(repeatInput.Clear)
+    Players.LocalPlayer.PlayerGui:GetAttributeChangedSignal("Game1InventoryInputBlocked"):Connect(repeatInput.Clear)
 end
 return AttackController

@@ -1,5 +1,11 @@
 # Engineering rules — all game1 code
 
+**M802b · Weapon switch overlap (KBN-0045; native NOT_RUN).** Independent switch one-shots overlap (including repeated Audio ID); cold load deadline 2 s instead of 180 ms, own switch priority below own steps, bounded oldest-switch replacement only at saturation. Existing 24/6/2 pool, warm steps, contact expiry, equipment validation/cooldown unchanged. См. `docs/workflows/M800J_WEAPON_SWITCH_AUDIO_RU.md`.
+
+**M802a · Inventory coin input (KBN-0046; native pending).** Wallet coin itself is the desktop TextButton; no proxy hitbox, explicit Active/Interactable, desktop includes touch-capable PC with keyboard. Read-only phone coin consumes HUD touches, no mobile inventory. Event-driven modal refresh, diagnostic `DevInventoryState`, no new remotes or scheduler. См. `docs/workflows/M802_DEV_INVENTORY_RU.md`.
+
+**M802 · Dev inventory / PC hotbar (KBN-0046; native NOT_RUN).** Session-only server starter dagger/sword/bigsword/bow; 3×3 coin-toggle overlay, 10 empty shortcuts, drag/1–9/0/click, shared authorized equip transaction + M800j audio. PC only; no phone changes, DataStore, polling or new scheduler; two bounded dev RemoteFunctions. Existing test selector and Gameplay Test preserved. См. `docs/workflows/M802_DEV_INVENTORY_RU.md`.
+
 **M800j · Weapon switch audio (KBN-0045; native NOT_RUN).** Gameplay Events: Common `weaponswitch` by destination weapon category, hands included. Server committed equipment state, silent initial/rollback, client lifecycle signals and shared bounded spatial pool, no new remotes or scheduler; existing animation equip and step timing untouched. См. `docs/workflows/M800J_WEAPON_SWITCH_AUDIO_RU.md`.
 
 **M800i · Independent native material categories (KBN-0045).** Terrain / Roblox Parts have separate editable material-to-family maps; shared Run/Melee/Bow banks and managed semantic material unchanged. Old shared map migrates to both sources, search/open/source retained; reset current source. См. `docs/workflows/M800I_NATIVE_MATERIAL_SOURCES_RU.md`.

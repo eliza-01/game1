@@ -49,6 +49,9 @@
       "CharacterTemplate": {
         "$path": "modules/CharacterTemplate.luau"
       },
+      "StudioPrimitiveGeometry": {
+        "$path": "modules/StudioPrimitiveGeometry.luau"
+      },
       "LocationCommands": {
         "$path": "modules/LocationCommands.luau"
       },

@@ -661,9 +661,9 @@ def route(path, body, deps):
         except Exception as error:
             return out(400, {"error": str(error)})
 
-    if path == "/api/locations/draw":
+    if path == "/api/locations/capture":
         try:
-            return out(200, locations.draw(body()))
+            return out(200, locations.capture(body()))
         except Exception as error:
             return out(400, {"error": str(error)})
 

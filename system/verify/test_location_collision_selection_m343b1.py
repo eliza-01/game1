@@ -78,15 +78,16 @@ class CollisionMultiSelectM343B1(unittest.TestCase):
         """Modern Studio wedges are Part.Shape enums; older class wedges still work."""
         plugin = ROOT / 'system/studio-plugin/modules'
         authoring = (plugin / 'StudioLocationCollisionAuthoring.luau').read_text(encoding='utf-8')
-        producer = authoring.split('local function shapeOf(', 1)[1].split('\nend', 1)[0]
+        self.assertIn('StudioPrimitiveGeometry).ShapeOf', authoring)
+        producer = (plugin / 'StudioPrimitiveGeometry.luau').read_text(encoding='utf-8')
         for shape in ('Block', 'Ball', 'Cylinder', 'Wedge', 'CornerWedge'):
             self.assertIn(f'if shape == Enum.PartType.{shape} then return "{shape}" end', producer)
         for class_name, recipe_shape in (('WedgePart', 'Wedge'), ('CornerWedgePart', 'CornerWedge')):
             self.assertIn(f'if part:IsA("{class_name}") then return "{recipe_shape}" end', producer)
         parts = (plugin / 'StudioLocationCollisionParts.luau').read_text(encoding='utf-8')
         for class_name, recipe_shape in (('WedgePart', 'Wedge'), ('CornerWedgePart', 'CornerWedge')):
-            self.assertIn(f'recipe.shape == "{recipe_shape}"', parts)
-            self.assertIn(f'Instance.new("{class_name}")', parts)
+            self.assertIn('Primitive.Create(recipe.shape)', parts)
+            self.assertIn(f'Instance.new("{class_name}")', producer)
 
     def test_new_part_wedge_shapes_are_valid_blueprint_recipes(self):
         from services.location_collision_blueprint import validate

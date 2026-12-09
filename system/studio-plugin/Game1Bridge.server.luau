@@ -93,10 +93,8 @@ local locationCommands = LocationCommands({
     HttpService = HttpService,
     Selection = Selection,
     Workspace = Workspace,
-    UserInputService = UserInputService,
     BRIDGE_URL = BRIDGE_URL,
     BRIDGE_TOKEN = BRIDGE_TOKEN,
-    plugin = plugin,
 })
 
 local decoManager = DecoManager.new({

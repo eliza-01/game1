@@ -85,9 +85,6 @@ function Visibility:_setItem(instance: Instance, marker: Instance)
     local shown = if marker:GetAttribute("Game1NpcSpawnMarker") == true
         then self.npcVisible else self.visible
     if marker:GetAttribute("Game1MonsterSpawnMarker") == true and marker:GetAttribute("SpawnState") == "preview" then shown = true end
-    -- Drawing must stay visible even when the global Markers preference is hidden.
-    if marker:GetAttribute("Game1LocationMarker") == true
-        and marker:GetAttribute("PreviewForLocationId") ~= nil then shown = true end
     if not shown then
         if self.original[instance] == nil then
             local ok, old = pcall(function() return (instance :: any)[property] end)

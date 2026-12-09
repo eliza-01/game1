@@ -110,16 +110,16 @@ class LocationDecoEnvironmentM169Tests(unittest.TestCase):
             studio_plugin_text=self.studio, install_plugin_text=read('system/studio-plugin/install.ps1'))
         self.assertIn('m54 Location Assets publication name policy missing', issues)
 
-    def test_locations_rejects_missing_polygon_validation(self):
+    def test_locations_rejects_missing_volume_validation(self):
         with self.change_file('system/control-center/location_store.py',
-                              lambda s: s.replace('_validate_polygon', 'removed_polygon')):
+                              lambda s: s.replace('_validate_parts', 'removed_parts')):
             issues = []
             check_location_authoring(ROOT, issues.append,
                 index_text=read('system/control-center/static/index.html'),
                 host_agent_text=self.host,
                 studio_bridge_text=read('system/control-center/studio_bridge.py'),
                 studio_plugin_text=self.studio)
-        self.assertIn('m41 LocationStore missing _validate_polygon', issues)
+        self.assertIn('m41 LocationStore missing _validate_parts', issues)
 
     def test_locations_rejects_manifest_project(self):
         with self.change_file('assets/manifests/locations.json',

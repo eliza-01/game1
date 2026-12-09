@@ -190,7 +190,7 @@ class WriteRoutingM88(unittest.TestCase):
             "/api/npc-spawns/select", "/api/npc-spawns/delete", "/api/npc-spawns/restore",
             "/api/npc-spawns/validate", "/api/monsters", "/api/monster-spawns/studio-apply",
             "/api/animation-speed-scaling/custom",
-            "/api/animation-speed-scaling", "/api/options", "/api/locations/draw",
+            "/api/animation-speed-scaling", "/api/options", "/api/locations/capture",
             "/api/locations/register", "/api/locations/select", "/api/locations/restore",
             "/api/locations/delete", "/api/locations/validate", "/api/timelines/open",
             "/api/timelines/editor-event", "/api/timelines/save",

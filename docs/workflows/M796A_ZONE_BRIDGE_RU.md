@@ -1,5 +1,7 @@
 # M796a · Zones / Bridge hotfix
 
+> Superseded by M796b volume authoring; polygon Draw and preview retired. See M796B_ZONE_VOLUMES_RU.md.
+
 База: диагностический архив 2026-12-09 17:52, M796. В архиве реестр зон пуст; в логе Play отмечено Markers hidden. Конкретной ошибки Draw в логе нет. M757 workspace migration сохраняется; автоматический перенос/слияние папок запрещён. Формат Location ID, manifest, registry, API paths и Runtime не меняются.
 
 - StudioMarkerVisibility не скрывает polygon preview, даже если общий Markers OFF. Registered markers сохраняют общую настройку. После 3 точек — первая вершина или Enter; Esc/деактивация отменяют; максимум 128 точек. Повторный Draw убирает ранее оставленный preview. Новых toolbar buttons нет.

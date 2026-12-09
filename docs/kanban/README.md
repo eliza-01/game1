@@ -1,5 +1,7 @@
 # Eyesland Development Kanban — порядок работы
 
+**M796b · Volumetric Zones (KBN-0045; native NOT_RUN).** Заменяет M796a Draw: Capture selection читает 1..256 primitive Parts с shape/size/worldCFrame; общий `StudioPrimitiveGeometry` с Collision Capture/Apply. API/Bridge/manifest/registry schema 2; старые полигоны архивируются и требуют Recapture, исходные Parts не меняются. Markers и Play cleanup сохранены. Runtime membership и audio bindings — M797. См. `docs/workflows/M796B_ZONE_VOLUMES_RU.md`.
+
 **M796a · Zones / Bridge hotfix (KBN-0045; native NOT_RUN).** Polygon preview видим при Markers OFF, Enter/первая вершина замыкают контур, Esc отменяет. Save всегда upsert; Delete сохраняет запись до подтверждения Studio; проверка ID/action/PlaceId и явного ACK. Restore не удаляет посторонние маркеры. M757 migration contract сохранён, Runtime неизменен. См. `docs/workflows/M796A_ZONE_BRIDGE_RU.md`.
 
 **M796 · Sound Engine & Mixer (KBN-0045, IN_PROGRESS; native NOT_RUN).** Sounds → Mixer сохраняет семь проектных gains в `sound-mixer.json` и генерирует `SoundMixerData`; defaults 100%. Общий клиентский SoundEngine переиспользует SpatialSoundPool: 24 one-shot + 6 loops + 2 music, приоритет Combat над ambience, один условный 30 Hz scheduler. Звуки монстров и старый optional wind cue проходят через движок, native SoundGroups, без новых remotes, emitter Parts или ID. Следующий этап M797 — Events/Zones, crossfade и реальные фоновые привязки. См. `docs/workflows/M796_SOUND_ENGINE_RU.md`.

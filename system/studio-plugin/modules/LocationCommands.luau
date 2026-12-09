@@ -1,13 +1,12 @@
 local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
--- Polygon Location authoring commands for game1 Asset Manager.
+local Primitive = require(script.Parent.StudioPrimitiveGeometry)
+-- Volumetric Zone authoring commands for game1 Asset Manager.
 return function(Context)
     local HttpService = Context.HttpService
     local Selection = Context.Selection
     local Workspace = Context.Workspace
-    local UserInputService = Context.UserInputService
     local BRIDGE_URL = Context.BRIDGE_URL
     local BRIDGE_TOKEN = Context.BRIDGE_TOKEN
-    local plugin = Context.plugin
 
     local AUTHORING_ROOT = "Game1Authoring"
     local LOCATION_FOLDER = "Locations"
@@ -67,67 +66,7 @@ return function(Context)
         return string.format("%s_%s", safeName(data.name), shortId)
     end
 
-    local function pointFromData(value: any): Vector3
-        if typeof(value) ~= "table" then
-            error("Location point is invalid")
-        end
-        local x = tonumber(value.x)
-        local y = tonumber(value.y)
-        local z = tonumber(value.z)
-        if not x or not y or not z then
-            error("Location point coordinates are invalid")
-        end
-        return Vector3.new(x, y, z)
-    end
-
-    local function markerPart(
-        parent: Instance,
-        name: string,
-        size: Vector3,
-        cframe: CFrame,
-        color: Color3,
-        transparency: number
-    ): Part
-        local item = Instance.new("Part")
-        item.Name = name
-        item.Anchored = true
-        item.CanCollide = false
-        item.CanTouch = false
-        item.CanQuery = false
-        item.CastShadow = false
-        item.Material = Enum.Material.Neon
-        item.Color = color
-        item.Transparency = transparency
-        item.Size = size
-        item.CFrame = cframe
-        item.Parent = parent
-        return item
-    end
-
-    local function linePart(
-        parent: Instance,
-        name: string,
-        a: Vector3,
-        b: Vector3,
-        color: Color3,
-        transparency: number
-    ): Part?
-        local delta = b - a
-        local length = delta.Magnitude
-        if length < 0.02 then
-            return nil
-        end
-        return markerPart(
-            parent,
-            name,
-            Vector3.new(0.16, 0.16, length),
-            CFrame.lookAt((a + b) * 0.5, b),
-            color,
-            transparency
-        )
-    end
-
-    local function addLabel(marker: Model, adornee: BasePart, data: any, preview: boolean)
+    local function addLabel(marker: Model, adornee: BasePart, data: any)
         local billboard = Instance.new("BillboardGui")
         billboard.Name = "Label"
         billboard.Adornee = adornee
@@ -146,7 +85,7 @@ return function(Context)
         text.TextColor3 = Color3.fromRGB(246, 248, 251)
         text.TextSize = 14
         text.TextWrapped = true
-        text.Text = string.format("%s\nLocation%s", tostring(data.name or "Location"), preview and " · DRAW" or "")
+        text.Text = string.format("%s\nZone", tostring(data.name or "Zone"))
         text.Parent = billboard
 
         local corner = Instance.new("UICorner")
@@ -154,205 +93,81 @@ return function(Context)
         corner.Parent = text
     end
 
-    local function clearCopies(locationId: string, preview: boolean, existingFolder: Folder?)
-        local folder = existingFolder or locationFolder()
+    local function clearCopies(locationId: string, folder: Folder)
         local removed = 0
         for _, child in ipairs(folder:GetChildren()) do
-            if child:IsA("Model") and child:GetAttribute("Game1LocationMarker") == true then
-                local registered = not preview and tostring(child:GetAttribute("LocationId") or "") == locationId
-                local previewCopy = tostring(child:GetAttribute("PreviewForLocationId") or "") == locationId
-                if registered or previewCopy then
-                    child:Destroy()
-                    removed += 1
-                end
+            if child:IsA("Model") and child:GetAttribute("Game1LocationMarker") == true
+                and (tostring(child:GetAttribute("LocationId") or "") == locationId
+                    or tostring(child:GetAttribute("PreviewForLocationId") or "") == locationId) then
+                child:Destroy()
+                removed += 1
             end
         end
         return removed
     end
 
-    local function createLocationMarker(data: any, preview: boolean): Model
-        local locationId = tostring(data.locationId or "")
-        if not locationId:match("^location%-%w[%w%-]+$") then
-            error("Location command has invalid locationId")
-        end
-        local values = typeof(data.points) == "table" and data.points or {}
-        if #values < 3 then
-            error("Registered Location polygon must contain at least 3 points")
-        end
-        local folder = locationFolder()
-        -- Build off-tree before replacing the registered marker.
-        local points = {}
-        for _, raw in ipairs(values) do table.insert(points, pointFromData(raw)) end
-
+    local function createLocationMarker(data: any): Model
+        local id = tostring(data.locationId or "")
+        assert(id:match("^location%-%w[%w%-]+$"), "Invalid zone ID")
+        local values = data.parts
+        assert(type(values) == "table" and #values >= 1 and #values <= 256, "Expected 1..256 volume Parts")
         local marker = Instance.new("Model")
         marker.Name = markerName(data)
         marker:SetAttribute("Game1LocationMarker", true)
-        marker:SetAttribute("LocationId", preview and "" or locationId)
-        if preview then
-            marker:SetAttribute("PreviewForLocationId", locationId)
-        end
-        marker:SetAttribute("LocationName", tostring(data.name or "Location"))
+        marker:SetAttribute("LocationId", id)
+        marker:SetAttribute("LocationName", tostring(data.name or "Zone"))
         marker:SetAttribute("PlaceId", tonumber(data.placeId) or game.PlaceId)
-
-        local color = preview and Color3.fromRGB(255, 161, 84) or Color3.fromRGB(66, 214, 177)
-        for index, world in ipairs(points) do
-            local vertex = markerPart(
-                marker,
-                string.format("Point_%03d", index),
-                Vector3.new(0.75, 0.75, 0.75),
-                CFrame.new(world),
-                color,
-                0.08
-            )
-            vertex.Shape = Enum.PartType.Ball
-            vertex:SetAttribute("LocationVertexIndex", index)
-        end
-        for index = 1, #points do
-            local nextIndex = index == #points and 1 or index + 1
-            linePart(marker, string.format("Edge_%03d", index), points[index], points[nextIndex], color, 0.08)
-        end
-        local first = marker:FindFirstChild("Point_001")
-        if first and first:IsA("BasePart") then
-            marker.PrimaryPart = first
-            addLabel(marker, first, data, preview)
-        end
-        clearCopies(locationId, preview, folder)
-        marker.Parent = folder
-        Selection:Set({ marker })
+        local ok, err = pcall(function()
+            for i, recipe in ipairs(values) do
+                assert(type(recipe.size) == "table" and #recipe.size == 3 and type(recipe.worldCFrame) == "table" and #recipe.worldCFrame == 12, "Invalid volume recipe")
+                for _, dim in ipairs(recipe.size) do assert(type(dim) == "number" and dim > 0.001 and dim <= 4096, "Invalid volume size") end
+                for _, value in ipairs(recipe.worldCFrame) do assert(type(value) == "number" and value == value and math.abs(value) <= 1000000, "Invalid volume frame") end
+                local item = Primitive.Create(recipe.shape)
+                item.Parent = marker
+                item.Name = string.format("Volume_%03d", i)
+                item:SetAttribute("Game1ZoneVolume", true)
+                item.Size = Vector3.new(table.unpack(recipe.size))
+                item.CFrame = CFrame.new(table.unpack(recipe.worldCFrame))
+                item.Anchored = true
+                item.CanCollide = false
+                item.CanTouch = false
+                item.CanQuery = false
+                item.CastShadow = false
+                item.Color = Color3.fromRGB(66, 214, 177)
+                item.Material = Enum.Material.SmoothPlastic
+                item.Transparency = 0.78
+                if i == 1 then marker.PrimaryPart = item; addLabel(marker, item, data) end
+            end
+            local folder = locationFolder()
+            clearCopies(id, folder)
+            marker.Parent = folder
+        end)
+        if not ok then marker:Destroy(); error(err) end
         return marker
     end
 
-    local function createDrawPreview(data: any): (Model, Part)
-        local locationId = tostring(data.locationId or "")
-        local folder = locationFolder()
-        -- Only one draft is authored at a time; abandoned previews are not zones.
-        for _, child in ipairs(folder:GetChildren()) do
-            if child:IsA("Model") and child:GetAttribute("Game1LocationMarker") == true
-                and child:GetAttribute("PreviewForLocationId") ~= nil then
-                child:Destroy()
-            end
-        end
-        local marker = Instance.new("Model")
-        marker.Name = "DRAW_" .. markerName(data)
-        marker:SetAttribute("Game1LocationMarker", true)
-        marker:SetAttribute("PreviewForLocationId", locationId)
-        marker:SetAttribute("LocationName", tostring(data.name or "Location"))
-        marker:SetAttribute("PlaceId", game.PlaceId)
-        marker.Parent = folder
-        local liveEdge = markerPart(
-            marker,
-            "LiveEdge",
-            Vector3.new(0.1, 0.1, 0.1),
-            CFrame.new(),
-            Color3.fromRGB(255, 161, 84),
-            0.2
-        )
-        return marker, liveEdge
-    end
-
-    local function updateLiveEdge(liveEdge: Part, a: Vector3?, b: Vector3?)
-        if not a or not b or (b - a).Magnitude < 0.02 then
-            liveEdge.Transparency = 1
-            return
-        end
-        local length = (b - a).Magnitude
-        liveEdge.Size = Vector3.new(0.12, 0.12, length)
-        liveEdge.CFrame = CFrame.lookAt((a + b) * 0.5, b)
-        liveEdge.Transparency = 0.22
-    end
-
-    local function drawResult(data: any): any
-        print("[game1][zones] draw started · click vertices; close at first point or Enter; Esc cancels")
-        local mouse = plugin:GetMouse()
-        local marker, liveEdge = createDrawPreview(data)
-        local color = Color3.fromRGB(255, 161, 84)
-        local points: { Vector3 } = {}
-        local finished = false
-        local cancelled = false
-        local firstVertex: Part? = nil
-
-        plugin:Activate(true)
-        local moveConnection = mouse.Move:Connect(function()
-            if #points > 0 and mouse.Target then
-                updateLiveEdge(liveEdge, points[#points], mouse.Hit.Position)
-            end
-        end)
-        local clickConnection = mouse.Button1Down:Connect(function()
-            if not mouse.Target then
-                return
-            end
-            if firstVertex and mouse.Target == firstVertex then
-                if #points >= 3 then
-                    finished = true
+    local function captureResult(data: any)
+        local picked = Selection:Get()
+        assert(#picked >= 1 and #picked <= 256, "Select 1..256 primitive Parts in Workspace")
+        local parts = {}
+        for _, item in ipairs(picked) do
+            assert(item:IsA("BasePart") and item:IsDescendantOf(Workspace), "Select primitive Parts in Workspace, not Models or Folders")
+            local camera = Workspace.CurrentCamera
+            assert(not camera or not item:IsDescendantOf(camera), "Cannot capture Camera Parts")
+            local shape = Primitive.ShapeOf(item)
+            local cursor = item.Parent
+            while cursor and cursor ~= Workspace do
+                if cursor:GetAttribute("Game1LocationMarker") == true then
+                    assert(item:GetAttribute("Game1ZoneVolume") == true and cursor:GetAttribute("LocationId") == data.locationId, "Cannot capture another zone or old polygon markers")
                 end
-                return
+                assert(cursor:GetAttribute("Game1MonsterSpawnMarker") ~= true and cursor:GetAttribute("Game1NpcSpawnMarker") ~= true, "Cannot capture actor spawn markers")
+                assert(cursor.Name ~= "__Game1LocationCollisionPreview" and cursor.Name ~= "__Game1HouseCollisionPreview", "Cannot capture collision previews")
+                cursor = cursor.Parent
             end
-            if mouse.Target:IsDescendantOf(marker) then
-                return
-            end
-            if #points >= 128 then return end
-            local world = mouse.Hit.Position
-            table.insert(points, world)
-            local index = #points
-            local vertex = markerPart(
-                marker,
-                string.format("Point_%03d", index),
-                Vector3.new(1.05, 1.05, 1.05),
-                CFrame.new(world),
-                color,
-                0.04
-            )
-            vertex.Shape = Enum.PartType.Ball
-            vertex:SetAttribute("LocationVertexIndex", index)
-            if index == 1 then
-                firstVertex = vertex
-                vertex.CanQuery = true
-                addLabel(marker, vertex, data, true)
-            elseif index > 1 then
-                linePart(marker, string.format("Edge_%03d", index - 1), points[index - 1], world, color, 0.08)
-            end
-        end)
-        local inputConnection = UserInputService.InputBegan:Connect(function(input, processed)
-            if processed then return end
-            if input.KeyCode == Enum.KeyCode.Escape then
-                cancelled = true
-            elseif input.KeyCode == Enum.KeyCode.Return and #points >= 3 then
-                finished = true
-            end
-        end)
-
-        local deactivateConnection = plugin.Deactivation:Connect(function() cancelled = true end)
-        local deadline = os.clock() + 295
-        repeat
-            task.wait(0.05)
-        until finished or cancelled or os.clock() >= deadline
-        moveConnection:Disconnect()
-        clickConnection:Disconnect()
-        inputConnection:Disconnect()
-        deactivateConnection:Disconnect()
-        plugin:Deactivate()
-
-        if not finished then
-            marker:Destroy()
-            error(cancelled and "Location drawing was cancelled" or "Location drawing timed out")
+            assert(item:GetAttribute("Game1LocationCollisionOwned") ~= true and item:GetAttribute("Game1HouseCollisionOwned") ~= true, "Select original Parts, not generated asset collisions")
+            table.insert(parts, {shape = shape, size = {item.Size.X, item.Size.Y, item.Size.Z}, worldCFrame = {item.CFrame:GetComponents()}})
         end
-        liveEdge:Destroy()
-        if firstVertex then
-            firstVertex.CanQuery = false
-        end
-        linePart(marker, string.format("Edge_%03d", #points), points[#points], points[1], color, 0.08)
-
-        local resultPoints = {}
-        for _, world in ipairs(points) do
-            table.insert(resultPoints, { x = world.X, y = world.Y, z = world.Z })
-        end
-        Selection:Set({ marker })
-        return {
-            points = resultPoints,
-            placeId = game.PlaceId,
-            markerPath = marker:GetFullName(),
-            closed = true,
-        }
+        return {parts = parts, captured = true, placeId = game.PlaceId}
     end
 
     local function validatePlace(data: any)
@@ -364,7 +179,7 @@ return function(Context)
 
     local function handle(data: any)
         local payload = {
-            schemaVersion = 1,
+            schemaVersion = 2,
             project = "game1",
             command = "location-authoring",
             action = tostring(data.action or ""),
@@ -375,7 +190,7 @@ return function(Context)
         }
 
         local ok, resultOrError = xpcall(function()
-            if tostring(data.project or "") ~= "game1" or tonumber(data.schemaVersion) ~= 1 then
+            if tostring(data.project or "") ~= "game1" or tonumber(data.schemaVersion) ~= 2 then
                 error("invalid game1 Location command")
             end
             validatePlace(data)
@@ -383,21 +198,27 @@ return function(Context)
             if action ~= "sync" and not payload.locationId:match("^location%-%w[%w%-]+$") then
                 error("Location command has invalid locationId")
             end
-            if action == "draw" then
-                return drawResult(data)
+            if action == "capture" then
+                return captureResult(data)
             elseif action == "upsert" then
-                local marker = createLocationMarker(data, false)
+                local marker = createLocationMarker(data)
+                Selection:Set({marker})
                 return { markerPath = marker:GetFullName(), synchronized = true }
             elseif action == "select" then
                 local marker = findLocationMarker(tostring(data.locationId or ""))
                 if not marker then
                     error("Registered Location marker was not found in Studio")
                 end
-                Selection:Set({ marker })
-                local root = marker.PrimaryPart
+                local volumes = {}
+                for _, child in ipairs(marker:GetChildren()) do
+                    if child:IsA("BasePart") and child:GetAttribute("Game1ZoneVolume") == true then table.insert(volumes, child) end
+                end
+                Selection:Set(#volumes > 0 and volumes or {marker})
+                local center, size = marker:GetBoundingBox()
                 local camera = Workspace.CurrentCamera
-                if root and camera then
-                    camera.CFrame = CFrame.lookAt(root.Position + Vector3.new(18, 16, 18), root.Position)
+                if camera then
+                    local distance = math.max(18, size.Magnitude * 0.75)
+                    camera.CFrame = CFrame.lookAt(center.Position + Vector3.new(1, 0.8, 1) * distance, center.Position)
                 end
                 return { markerPath = marker:GetFullName(), synchronized = true }
             elseif action == "delete" then
@@ -409,7 +230,7 @@ return function(Context)
                 local removed = 0
                 if folder then
                     assert(folder:IsA("Folder"), "Location marker container must be a Folder")
-                    removed = clearCopies(tostring(data.locationId or ""), false, folder)
+                    removed = clearCopies(tostring(data.locationId or ""), folder)
                 end
                 return { deleted = removed > 0, removed = removed, synchronized = true }
             elseif action == "sync" then
@@ -422,7 +243,7 @@ return function(Context)
                 for _, record in ipairs(typeof(data.records) == "table" and data.records or {}) do
                     local recordPlaceId = tonumber(record.placeId) or 0
                     if recordPlaceId == 0 or recordPlaceId == game.PlaceId then
-                        createLocationMarker(record, false)
+                        createLocationMarker(record)
                         created += 1
                         local id = tostring(record.locationId or "")
                         synced[id] = true

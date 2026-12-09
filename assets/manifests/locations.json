@@ -1,5 +1,44 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "project": "game1",
-  "records": {}
+  "records": {
+    "location-5f0d3cdad961439cb9791a4e4379c849": {
+      "locationId": "location-5f0d3cdad961439cb9791a4e4379c849",
+      "name": "Main Square",
+      "placeId": 0,
+      "parts": [
+        {
+          "shape": "Block",
+          "size": [
+            340.58636474609375,
+            52.52836227416992,
+            264.5541076660156
+          ],
+          "worldCFrame": [
+            355.80023193359375,
+            -37.094444274902344,
+            -259.255615234375,
+            0.7507504224777222,
+            0.0,
+            -0.6605860590934753,
+            0.0,
+            1.0,
+            0.0,
+            0.6605860590934753,
+            0.0,
+            0.7507504224777222
+          ]
+        }
+      ],
+      "createdAtUtc": "2026-12-09T15:41:57.991181Z",
+      "updatedAtUtc": "2026-12-09T15:41:57.991181Z",
+      "studioSync": {
+        "status": "synced",
+        "recordFingerprint": "95bd672691083415ab8b20bad6beee5406a25d453942ca221efd5aaa382ca22a",
+        "placeId": 0,
+        "markerPath": "Workspace.system.Game1Authoring.Locations.Main_Square_5f0d3cda",
+        "syncedAtUtc": "2026-12-09T15:41:58.652787Z"
+      }
+    }
+  }
 }

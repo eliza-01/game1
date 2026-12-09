@@ -40,7 +40,7 @@ class MarkerVisibilityRecoveryM106(unittest.TestCase):
         self.assertIn('marker:SetAttribute(if kind == "npc"', ACTOR_MARKERS)
         self.assertIn('marker:SetAttribute("Game1LocationMarker", true)', LOCATION_MARKERS)
         self.assertIn('part.Transparency = transparency', ACTOR_MARKERS)
-        self.assertIn('item.Transparency = transparency', LOCATION_MARKERS)
+        self.assertIn('item.Transparency = 0.78', LOCATION_MARKERS)
         self.assertNotIn('Transparency = if self.visible', MARKERS)
         self.assertNotIn('marker:Destroy()', MARKERS)
 

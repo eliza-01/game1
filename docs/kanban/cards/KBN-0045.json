@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "7c84fd6a14476dc9e379b92cec437798747869febefbf9a9d2160725d2e2df6b",
+  "specSha256": "6f32219e69e7151121019384fc858942ddfcfa2df3c16f970cb58444156c8710",
   "dependsOn": [],
-  "revision": 3,
-  "updatedAt": "2026-12-09T15:12:00+00:00",
+  "revision": 4,
+  "updatedAt": "2026-12-09T15:40:00+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -52,6 +52,11 @@
       "id": "KBN-0045-T08",
       "title": "M796a: Zones / Bridge hotfix",
       "done": true
+    },
+    {
+      "id": "KBN-0045-T09",
+      "title": "M796b: объёмные Zones / Capture selected Parts",
+      "done": true
     }
   ],
   "acceptance": [
@@ -82,6 +87,12 @@
     {
       "id": "KBN-0045-A05",
       "title": "M796a: native create / cancel / save / delete / restore",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A06",
+      "title": "M796b: native volume capture/restore/delete and collision regression",
       "status": "NOT_RUN",
       "evidence": ""
     }

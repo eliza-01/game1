@@ -2,6 +2,7 @@
 -- Authored Parts can be selected anywhere. Only GENERATED Parts are owned here;
 -- never delete hand-made Parts or mutate the original Blender/Roblox pivot.
 local Transform = require(script.Parent.StudioLocationCollisionTransform)
+local Primitive = require(script.Parent.StudioPrimitiveGeometry)
 local Collision = {}
 
 local OWNED = "Game1LocationCollisionOwned"
@@ -158,16 +159,7 @@ function Collision.Prepare(root: Model, blueprint: any, revision: any, sha: any,
     local warnings = {}
     local good, failure = pcall(function()
         for _, recipe in ipairs(recipes(blueprint)) do
-            local part: BasePart
-            if recipe.shape == "Wedge" then
-                part = Instance.new("WedgePart")
-            elseif recipe.shape == "CornerWedge" then
-                part = Instance.new("CornerWedgePart")
-            else
-                part = Instance.new("Part")
-                if recipe.shape == "Ball" then part.Shape = Enum.PartType.Ball end
-                if recipe.shape == "Cylinder" then part.Shape = Enum.PartType.Cylinder end
-            end
+            local part = Primitive.Create(recipe.shape)
             table.insert(stage, part)
             part.Name = "__Game1Collision_" .. recipe.id
             part:SetAttribute(ownedKey, true)

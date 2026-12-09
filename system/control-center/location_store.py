@@ -8,10 +8,11 @@ import math
 import re
 import uuid
 
-SCHEMA_VERSION = 1
-RUNTIME_SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+RUNTIME_SCHEMA_VERSION = 2
 PROJECT = "game1"
-MAX_POINTS = 128
+MAX_PARTS = 256
+SHAPES = {"Block", "Ball", "Cylinder", "Wedge", "CornerWedge"}
 
 
 def utc_now() -> str:
@@ -28,40 +29,8 @@ def _finite(value: object, label: str) -> float:
     return number
 
 
-def _orientation(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]) -> float:
-    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-
-
-def _on_segment(a: tuple[float, float], b: tuple[float, float], point: tuple[float, float]) -> bool:
-    return (
-        min(a[0], b[0]) - 1e-7 <= point[0] <= max(a[0], b[0]) + 1e-7
-        and min(a[1], b[1]) - 1e-7 <= point[1] <= max(a[1], b[1]) + 1e-7
-        and abs(_orientation(a, b, point)) <= 1e-7
-    )
-
-
-def _segments_intersect(
-    a: tuple[float, float],
-    b: tuple[float, float],
-    c: tuple[float, float],
-    d: tuple[float, float],
-) -> bool:
-    o1 = _orientation(a, b, c)
-    o2 = _orientation(a, b, d)
-    o3 = _orientation(c, d, a)
-    o4 = _orientation(c, d, b)
-    if ((o1 > 0 > o2) or (o1 < 0 < o2)) and ((o3 > 0 > o4) or (o3 < 0 < o4)):
-        return True
-    return (
-        (abs(o1) <= 1e-7 and _on_segment(a, b, c))
-        or (abs(o2) <= 1e-7 and _on_segment(a, b, d))
-        or (abs(o3) <= 1e-7 and _on_segment(c, d, a))
-        or (abs(o4) <= 1e-7 and _on_segment(c, d, b))
-    )
-
-
 class LocationStore:
-    """Project-owned polygon locations authored in Studio Edit mode."""
+    """Project-owned volumetric zones authored in Studio Edit mode."""
 
     def __init__(self, root: Path, bridge):
         self.root = root.resolve()
@@ -78,6 +47,19 @@ class LocationStore:
         self.manifest_path.parent.mkdir(parents=True, exist_ok=True)
         if not self.manifest_path.is_file():
             self._atomic_json(self.manifest_path, self._empty())
+        raw = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        if raw.get("schemaVersion") == 1 and raw.get("project") == PROJECT and isinstance(raw.get("records"), dict):
+            # Preserve polygon source verbatim; no arbitrary height or extrusion.
+            if raw["records"]:
+                backup = self.manifest_path.with_name("locations.polygon-v1.backup.json")
+                if backup.exists() and json.loads(backup.read_text(encoding="utf-8")) != raw:
+                    raise ValueError("Polygon backup already exists with different content; archive it before migration")
+                if not backup.exists():
+                    self._atomic_json(backup, raw)
+            raw = {**raw, "schemaVersion": SCHEMA_VERSION, "records": {
+                key: {**{k: row[k] for k in ("locationId", "name", "placeId", "createdAtUtc", "updatedAtUtc") if k in row},
+                      "parts": [], "needsCapture": True} for key, row in raw["records"].items()}}
+            self._atomic_json(self.manifest_path, raw)
         manifest = self._load()
         self._write_registry(manifest)
 
@@ -93,68 +75,39 @@ class LocationStore:
         return value
 
     @staticmethod
-    def _normalize_points(raw_points: object) -> list[dict]:
-        if not isinstance(raw_points, list):
-            raise ValueError("Location polygon points are missing")
-        if len(raw_points) < 3:
-            raise ValueError("Location polygon must contain at least 3 points")
-        if len(raw_points) > MAX_POINTS:
-            raise ValueError(f"Location polygon cannot contain more than {MAX_POINTS} points")
-        points = []
-        for index, raw in enumerate(raw_points, start=1):
-            if not isinstance(raw, dict):
-                raise ValueError(f"Location point {index} is invalid")
-            points.append({
-                "x": round(_finite(raw.get("x"), f"Point {index} X"), 4),
-                "y": round(_finite(raw.get("y"), f"Point {index} Y"), 4),
-                "z": round(_finite(raw.get("z"), f"Point {index} Z"), 4),
-            })
-        return points
-
-    @classmethod
-    def _validate_polygon(cls, raw_points: object) -> list[dict]:
-        points = cls._normalize_points(raw_points)
-        xz = [(point["x"], point["z"]) for point in points]
-        if len({(round(x, 4), round(z, 4)) for x, z in xz}) < 3:
-            raise ValueError("Location polygon must contain at least 3 unique X/Z points")
-
-        count = len(xz)
-        for index in range(count):
-            a = xz[index]
-            b = xz[(index + 1) % count]
-            if math.dist(a, b) < 0.01:
-                raise ValueError(f"Location polygon edge {index + 1} is too short")
-            for other in range(index + 1, count):
-                if other == index or other == (index + 1) % count or (other + 1) % count == index:
-                    continue
-                c = xz[other]
-                d = xz[(other + 1) % count]
-                if _segments_intersect(a, b, c, d):
-                    raise ValueError("Location polygon must not self-intersect")
-
-        twice_area = 0.0
-        for index, current in enumerate(xz):
-            following = xz[(index + 1) % count]
-            twice_area += current[0] * following[1] - following[0] * current[1]
-        if abs(twice_area) < 2.0:
-            raise ValueError("Location polygon area is too small")
-        return points
+    def _validate_parts(raw_parts: object) -> list[dict]:
+        if not isinstance(raw_parts, list) or not 1 <= len(raw_parts) <= MAX_PARTS:
+            raise ValueError(f"Select from 1 to {MAX_PARTS} primitive Parts in Studio")
+        parts = []
+        for index, raw in enumerate(raw_parts, 1):
+            if not isinstance(raw, dict) or not isinstance(raw.get("shape"), str) or raw["shape"] not in SHAPES:
+                raise ValueError(f"Zone Part {index}: unsupported primitive shape")
+            def numbers(key, count):
+                values = raw.get(key)
+                if not isinstance(values, list) or len(values) != count:
+                    raise ValueError(f"Zone Part {index}: invalid {key}")
+                return [_finite(value, f"Part {index} {key}") for value in values]
+            size = numbers("size", 3)
+            cf = numbers("worldCFrame", 12)
+            if any(not 0.001 < v <= 4096 for v in size) or any(abs(v) > 1000000 for v in cf[:3]):
+                raise ValueError(f"Zone Part {index}: size or position out of range")
+            axes = [cf[3:6], cf[6:9], cf[9:12]]
+            dot = lambda a, b: sum(x*y for x, y in zip(a, b))
+            if any(abs(dot(axis, axis)-1) > 1e-4 for axis in axes) or any(abs(dot(axes[i], axes[j])) > 1e-4 for i in range(3) for j in range(i)):
+                raise ValueError(f"Zone Part {index}: invalid rotation basis")
+            a,b,c = axes
+            det = dot(a, [b[1]*c[2]-b[2]*c[1], b[2]*c[0]-b[0]*c[2], b[0]*c[1]-b[1]*c[0]])
+            if abs(det-1) > 1e-4:
+                raise ValueError(f"Zone Part {index}: invalid rotation determinant")
+            parts.append({"shape": raw["shape"], "size": size, "worldCFrame": cf})
+        return parts
 
     @staticmethod
     def _core(record: dict) -> dict:
-        return {
-            "locationId": str(record.get("locationId") or ""),
-            "name": str(record.get("name") or ""),
-            "placeId": int(record.get("placeId") or 0),
-            "points": [
-                {
-                    "x": float(point.get("x") or 0),
-                    "y": float(point.get("y") or 0),
-                    "z": float(point.get("z") or 0),
-                }
-                for point in (record.get("points") or [])
-            ],
-        }
+        return {"locationId": str(record.get("locationId") or ""),
+                "name": str(record.get("name") or ""),
+                "placeId": int(record.get("placeId") or 0),
+                "parts": record.get("parts") or []}
 
     @classmethod
     def _fingerprint(cls, record: dict) -> str:
@@ -171,13 +124,13 @@ class LocationStore:
         place_id = _finite(payload.get("placeId", 0), "Place ID")
         if place_id < 0 or not place_id.is_integer():
             raise ValueError("Place ID must be a non-negative integer")
-        points = self._validate_polygon(payload.get("points"))
+        parts = self._validate_parts(payload.get("parts"))
         now = utc_now()
         return {
             "locationId": location_id,
             "name": name,
             "placeId": int(place_id),
-            "points": points,
+            "parts": parts,
             "createdAtUtc": str(payload.get("createdAtUtc") or now),
             "updatedAtUtc": now,
         }
@@ -187,7 +140,9 @@ class LocationStore:
         sync = record.get("studioSync") or {}
         synchronized = sync.get("status") == "synced" and sync.get("recordFingerprint") == self._fingerprint(record)
         value["syncState"] = "synced" if synchronized else ("error" if sync.get("status") == "error" else "stale")
-        value["pointCount"] = len(record.get("points") or [])
+        if record.get("needsCapture"):
+            value["syncState"] = "needs capture"
+        value["partCount"] = len(record.get("parts") or [])
         return value
 
     def snapshot(self) -> dict:
@@ -202,32 +157,33 @@ class LocationStore:
             "registryPath": self.registry_path.relative_to(self.root).as_posix(),
         }
 
-    def draw(self, payload: dict) -> dict:
+    def capture(self, payload: dict) -> dict:
         manifest = self._load()
         location_id = str(payload.get("locationId") or "").strip().casefold() or f"location-{uuid.uuid4().hex}"
         existing = manifest["records"].get(location_id) or {}
         name = " ".join(str(payload.get("name") or existing.get("name") or "New Location").strip().split()) or "New Location"
+        if not re.fullmatch(r"location-[a-z0-9-]{12,64}", location_id):
+            raise ValueError("Location ID is invalid")
         if len(name) > 80:
             raise ValueError("Location name must contain from 1 to 80 characters")
         result = self.bridge(
-            "draw",
+            "capture",
             operation_id=str(uuid.uuid4()),
             location_id=location_id,
             name=name,
             place_id=int(payload.get("placeId") or existing.get("placeId") or 0),
-            points=payload.get("points") if isinstance(payload.get("points"), list) else existing.get("points") or [],
-            timeout_seconds=315,
+            timeout_seconds=30,
         )
-        if result.get("closed") is not True:
-            raise ValueError("Studio did not confirm a closed polygon")
+        if result.get("captured") is not True:
+            raise ValueError("Studio did not confirm Part capture")
         draft = {
             **existing,
             "locationId": location_id,
             "name": name,
             "placeId": int(result.get("placeId") or 0),
-            "points": result.get("points") or [],
+            "parts": self._validate_parts(result.get("parts")),
+            "needsCapture": False,
         }
-        draft["points"] = self._validate_polygon(draft["points"])
         return {"ok": True, "draft": draft, "studio": result}
 
     def register(self, payload: dict) -> dict:
@@ -237,7 +193,7 @@ class LocationStore:
         record = self._validate_record({**existing, **payload})
         fingerprint = self._fingerprint(record)
         # A fingerprint proves only the last acknowledged write, not current Studio state.
-        # Always upsert so Save also repairs missing markers and removes draft previews.
+        # Always upsert so Save also repairs missing markers.
         try:
             studio = self.bridge(
                 "upsert",
@@ -245,7 +201,7 @@ class LocationStore:
                 location_id=record["locationId"],
                 name=record["name"],
                 place_id=record["placeId"],
-                points=record["points"],
+                parts=record["parts"],
                 timeout_seconds=30,
             )
             if studio.get("synchronized") is not True or not studio.get("markerPath"):
@@ -279,6 +235,8 @@ class LocationStore:
 
     def restore(self) -> dict:
         manifest = self._load()
+        if any(row.get("needsCapture") for row in manifest["records"].values()):
+            raise ValueError("Recapture or delete old polygon zones before restoring markers")
         records = [self._core(self._validate_record(record)) for record in manifest["records"].values()]
         result = self.bridge("sync", operation_id=str(uuid.uuid4()), records=records, timeout_seconds=45)
         if result.get("synchronized") is not True:
@@ -322,6 +280,9 @@ class LocationStore:
         seen: set[str] = set()
         for key, source in manifest["records"].items():
             try:
+                if source.get("needsCapture"):
+                    errors.append(f"{key}: recapture volume Parts")
+                    continue
                 record = self._validate_record(source)
                 if key != record["locationId"]:
                     errors.append(f"record key mismatch: {key}")
@@ -340,7 +301,7 @@ class LocationStore:
         return {"ok": True, "recordCount": len(manifest["records"]), "registryCurrent": True}
 
     def _runtime_payload(self, manifest: dict) -> dict:
-        records = [self._core(row) for _, row in sorted(manifest["records"].items())]
+        records = [self._core(row) for _, row in sorted(manifest["records"].items()) if not row.get("needsCapture")]
         digest = hashlib.sha256(
             json.dumps(records, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
@@ -357,7 +318,7 @@ class LocationStore:
         self.registry_path.parent.mkdir(parents=True, exist_ok=True)
         self.registry_path.write_text(
             "-- generated from assets/manifests/locations.json. do not edit by hand.\n"
-            "-- client-readable polygon location registry.\n"
+            "-- client-readable volumetric zone registry.\n"
             "local HttpService = game:GetService(\"HttpService\")\n\n"
             f"local data = HttpService:JSONDecode([==[{encoded}]==])\n\n"
             "return table.freeze(data)\n",

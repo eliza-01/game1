@@ -1,4 +1,4 @@
-"""Read-only Location polygon authoring and editor contracts (M169)."""
+"""Read-only Location volume authoring and editor contracts (M169)."""
 
 import json
 import re
@@ -24,14 +24,14 @@ def check_location_authoring(root: Path, report_error: Callable[[str], None], *,
             report_error(f"m41 Location authoring file missing: {path.relative_to(root)}")
     if location_manifest_path.is_file():
         location_manifest = json.loads(location_manifest_path.read_text(encoding="utf-8"))
-        if location_manifest.get("schemaVersion") != 1 or location_manifest.get("project") != "game1" or not isinstance(location_manifest.get("records"), dict):
+        if location_manifest.get("schemaVersion") != 2 or location_manifest.get("project") != "game1" or not isinstance(location_manifest.get("records"), dict):
             report_error("m41 locations.json schema/project is invalid")
     location_store_text = location_store_path.read_text(encoding="utf-8") if location_store_path.is_file() else ""
     for required in [
         "class LocationStore",
-        "_validate_polygon",
-        "must not self-intersect",
-        "def draw",
+        "_validate_parts",
+        "invalid rotation basis",
+        "def capture",
         "def register",
         "def restore",
         "LocationRegistry.luau",
@@ -40,24 +40,24 @@ def check_location_authoring(root: Path, report_error: Callable[[str], None], *,
             report_error(f"m41 LocationStore missing {required}")
     location_js_text = location_js_path.read_text(encoding="utf-8") if location_js_path.is_file() else ""
     for required in [
-        "/api/locations/draw",
+        "/api/locations/capture",
         "/api/locations/register",
         "/api/locations/select",
         "/api/locations/restore",
         "/api/locations/delete",
         "/api/locations/validate",
-        "click the first point",
+        "capture selection",
     ]:
         if required not in location_js_text:
             report_error(f"m41 Locations UI missing {required}")
-    for required in ['id="nav-locations"', 'id="locations-view"', 'location-assets.css?v=1']:
+    for required in ['id="nav-locations"', 'id="locations-view"', 'location-assets.css?v=2']:
         if required not in index_m35_text:
             report_error(f"m41 Asset Manager Locations section missing {required}")
     if not re.search(r'locations\.js\?v=\d+', index_m35_text):
         report_error('m41 Asset Manager Locations section missing versioned locations.js')
     for required in [
         '"/api/locations"',
-        'path == "/api/locations/draw"',
+        'path == "/api/locations/capture"',
         'path == "/api/locations/register"',
         'path == "/api/locations/restore"',
     ]:
@@ -75,9 +75,9 @@ def check_location_authoring(root: Path, report_error: Callable[[str], None], *,
         'AUTHORING_ROOT = "Game1Authoring"',
         'LOCATION_FOLDER = "Locations"',
         'Game1LocationMarker',
-        'PreviewForLocationId',
-        'plugin:Activate(true)',
-        'mouse.Button1Down',
+        'Selection:Get()',
+        'Game1ZoneVolume',
+        'worldCFrame',
         'syncedLocationIds',
     ]:
         if required not in location_plugin_text:
@@ -97,6 +97,6 @@ def check_location_authoring(root: Path, report_error: Callable[[str], None], *,
     ]:
         if required not in location_js_text or required not in location_css_text:
             report_error(f"m42 Location UI structure missing {required}")
-    for required in ["Zone details", "Studio contour", "draw in Studio", "registry paths"]:
+    for required in ["Zone details", "Studio volumes", "capture selection", "registry paths"]:
         if required not in location_js_text:
             report_error(f"m42 Location UI copy missing {required}")

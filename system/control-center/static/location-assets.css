@@ -19,11 +19,11 @@
 #locations-view .location-record span,#locations-view .location-record strong,#locations-view .location-record small{display:block;min-width:0}
 #locations-view .location-record strong{font-size:12px}
 #locations-view .location-record small{margin-top:4px;color:var(--muted);font-size:10px;line-height:1.35;overflow-wrap:anywhere}
-#locations-view .location-record i,#locations-view .location-state,#locations-view .location-point-badge{font-style:normal;font-size:9px;font-weight:800;letter-spacing:.08em;border:1px solid var(--line);border-radius:999px;padding:4px 7px;white-space:nowrap}
+#locations-view .location-record i,#locations-view .location-state,#locations-view .location-part-badge{font-style:normal;font-size:9px;font-weight:800;letter-spacing:.08em;border:1px solid var(--line);border-radius:999px;padding:4px 7px;white-space:nowrap}
 #locations-view .location-record i.synced,#locations-view .location-state.synced{color:var(--mint);border-color:#42d6b166}
 #locations-view .location-record i.stale,#locations-view .location-state.stale,#locations-view .location-state.edited{color:var(--orange);border-color:#ff9f4366}
 #locations-view .location-record i.error,#locations-view .location-state.error{color:var(--danger);border-color:#ff657766}
-#locations-view .location-state.draft,#locations-view .location-point-badge{color:var(--muted)}
+#locations-view .location-state.draft,#locations-view .location-part-badge{color:var(--muted)}
 #locations-view .location-empty{display:grid;place-items:center;min-height:110px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:11px;text-align:center;padding:16px}
 #locations-view .location-editor-section{padding:16px 0}
 #locations-view .location-editor-section:first-of-type{padding-top:4px}
@@ -40,10 +40,10 @@
 #locations-view .location-geometry strong{font-size:12px}
 #locations-view .location-geometry small{margin-top:4px;color:var(--muted);font-size:10px;line-height:1.45}
 #locations-view .location-geometry.ready{border-color:#42d6b155;background:#42d6b10a}
-#locations-view .location-geometry.ready .location-point-badge{color:var(--mint);border-color:#42d6b166}
+#locations-view .location-geometry.ready .location-part-badge{color:var(--mint);border-color:#42d6b166}
 #locations-view .location-geometry details{margin-top:11px;padding-top:10px;border-top:1px solid var(--line)}
 #locations-view .location-geometry summary{cursor:pointer;color:var(--muted);font-size:10px}
-#locations-view .location-points{margin-top:8px;max-height:220px;overflow:auto;font:10px ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.65;color:var(--muted)}
+#locations-view .location-parts{margin-top:8px;max-height:220px;overflow:auto;font:10px ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.65;color:var(--muted)}
 #locations-view .location-action-zone{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding-top:15px;border-top:1px solid var(--line)}
 #locations-view .location-primary-actions,#locations-view .location-secondary-actions{display:flex;gap:7px;flex-wrap:wrap;margin:0}
 #locations-view .location-primary-actions button{min-width:150px}

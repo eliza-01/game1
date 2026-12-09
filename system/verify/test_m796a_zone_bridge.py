@@ -1,4 +1,4 @@
-"""M796a: polygon store lifecycle, real loopback bridge and marker contract."""
+"""M796a: volume store lifecycle, real loopback bridge and marker contract."""
 import concurrent.futures
 import json
 from pathlib import Path
@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / 'system/control-center'))
 import studio_bridge
 from location_store import LocationStore
 
-POINTS = [dict(x=0, y=2, z=0), dict(x=10, y=2, z=0), dict(x=10, y=2, z=10)]
+PARTS = [dict(shape="Block", size=[10,20,10], worldCFrame=[0,2,0,1,0,0,0,1,0,0,0,1])]
 
 
 class ZoneStoreTest(unittest.TestCase):
@@ -32,17 +32,17 @@ class ZoneStoreTest(unittest.TestCase):
             raise studio_bridge.StudioBridgeError('Studio offline')
         if self.fail == 'unconfirmed':
             return {}
-        return dict(placeId=42, points=POINTS, closed=True, synchronized=True,
+        return dict(placeId=42, parts=PARTS, captured=True, synchronized=True,
                     markerPath='Workspace.system.Game1Authoring.Locations.zone', deleted=False,
                     syncedLocationIds=[r['locationId'] for r in kw.get('records', [])])
 
     def new(self):
-        draft = self.store.draw({'name': 'Forest'})['draft']
+        draft = self.store.capture({'name': 'Forest'})['draft']
         self.assertEqual(self.store.snapshot()['recordCount'], 0)
         self.assertEqual(draft['placeId'], 42)
         return draft
 
-    def test_draw_save_select_restore_delete(self):
+    def test_capture_save_select_restore_delete(self):
         draft = self.new()
         row = self.store.register(draft)['record']
         self.assertEqual(row['syncState'], 'synced')
@@ -76,8 +76,8 @@ class ZoneStoreTest(unittest.TestCase):
         self.assertEqual(self.store.register(draft)['record']['syncState'], 'error')
         self.assertEqual([a for a, _ in self.calls].count('upsert'), 3)
 
-    def test_invalid_polygon_never_commits(self):
-        draft = self.new(); draft['points'] = POINTS[:2]
+    def test_invalid_volume_never_commits(self):
+        draft = self.new(); draft['parts'] = []
         with self.assertRaises(ValueError):
             self.store.register(draft)
         self.assertEqual(self.store.snapshot()['recordCount'], 0)
@@ -112,7 +112,7 @@ class LoopbackTest(unittest.TestCase):
             self.assertEqual(request('/command')[0], 409)
             reply = {**cmd, 'synchronized':True, 'deleted':False}
             for delta in ({'action':'upsert'}, {'locationId':'location-999999999999'},
-                          {'placeId':41}, {'operationId':'other'}, {'schemaVersion':2},
+                          {'placeId':41}, {'operationId':'other'}, {'schemaVersion':1},
                           {'synchronized':False}):
                 self.assertEqual(request('/location-authoring-result', {**reply, **delta})[0], 400)
                 self.assertFalse(future.done())
@@ -121,13 +121,15 @@ class LoopbackTest(unittest.TestCase):
 
 
 class PluginContract(unittest.TestCase):
-    def test_drawing_and_delete_contract(self):
+    def test_capture_and_delete_contract(self):
         modules = ROOT/'system/studio-plugin/modules'
         visibility = (modules/'StudioMarkerVisibility.luau').read_text(encoding='utf8')
         commands = (modules/'LocationCommands.luau').read_text(encoding='utf8')
-        self.assertIn('and marker:GetAttribute("PreviewForLocationId") ~= nil then shown = true end', visibility)
-        self.assertIn('Enum.KeyCode.Return and #points >= 3', commands)
-        self.assertIn('deactivateConnection:Disconnect()', commands)
+        self.assertIn('Game1LocationMarker', visibility)
+        self.assertNotIn('PreviewForLocationId', visibility)
+        self.assertIn('Selection:Get()', commands)
+        self.assertIn('item.CFrame:GetComponents()', commands)
+        self.assertNotIn('plugin:Activate', commands)
         delete = commands.split('elseif action == "delete" then',1)[1].split('elseif action == "sync"',1)[0]
         self.assertIn('SystemFolders.Plan(Workspace)', delete)
         self.assertIn('clearCopies(', delete)

@@ -370,13 +370,13 @@ def run_location_authoring_bridge(
     location_id: str = "",
     name: str = "",
     place_id: int = 0,
-    points: list[dict] | None = None,
+    parts: list[dict] | None = None,
     records: list[dict] | None = None,
     timeout_seconds: float = 45.0,
 ) -> dict:
-    """Run one polygon Location authoring operation in Studio Edit mode."""
+    """Run one volumetric Zone authoring operation in Studio Edit mode."""
     action = str(action or "").strip().lower()
-    if action not in {"draw", "upsert", "select", "delete", "sync"}:
+    if action not in {"capture", "upsert", "select", "delete", "sync"}:
         raise StudioBridgeError(f"unsupported Location authoring action: {action}")
     operation_id = str(operation_id or "").strip()
     if not operation_id:
@@ -386,14 +386,14 @@ def run_location_authoring_bridge(
 
     command = {
         "command": "location-authoring",
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "project": PROJECT,
         "action": action,
         "operationId": operation_id,
         "locationId": str(location_id or ""),
         "name": str(name or ""),
         "placeId": int(place_id or 0),
-        "points": points if isinstance(points, list) else [],
+        "parts": parts if isinstance(parts, list) else [],
         "records": records if isinstance(records, list) else [],
     }
     result: dict | None = None
@@ -447,16 +447,16 @@ def run_location_authoring_bridge(
                     raise ValueError("unexpected Location authoring bridge result identity")
                 if str(incoming.get("operationId") or "") != operation_id:
                     raise ValueError("unexpected Location authoring operation id")
-                if incoming.get("schemaVersion") != 1 or incoming.get("action") != action:
+                if incoming.get("schemaVersion") != 2 or incoming.get("action") != action:
                     raise ValueError("unexpected Location authoring schema/action")
                 if incoming.get("locationId") != command["locationId"]:
                     raise ValueError("unexpected Location authoring location id")
                 if not incoming.get("error"):
                     if command["placeId"] > 0 and incoming.get("placeId") != command["placeId"]:
                         raise ValueError("unexpected Location authoring PlaceId")
-                    if action == "draw" and (incoming.get("closed") is not True or not isinstance(incoming.get("points"), list)):
-                        raise ValueError("Studio did not confirm a closed polygon")
-                    if action != "draw" and incoming.get("synchronized") is not True:
+                    if action == "capture" and (incoming.get("captured") is not True or not isinstance(incoming.get("parts"), list)):
+                        raise ValueError("Studio did not confirm Part capture")
+                    if action != "capture" and incoming.get("synchronized") is not True:
                         raise ValueError("Studio did not confirm synchronization")
                 with claim_lock:
                     if not command_claimed or result is not None:

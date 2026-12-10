@@ -76,8 +76,8 @@ local function play(pool,c,priority,x)return pool:Play(point(x or 0),c,point(0),
 local function tick(pool,t)now=t;pool:Update(now,point(0))end
 local pool=Pool.new(parent,mixer)
 assert(play(pool,sword));local first=pool.banks.oneShot[1].sound
-now=.35;assert(play(pool,bow));local second=pool.banks.oneShot[2].sound
-now=.7;assert(play(pool,sword));local third=pool.banks.oneShot[3].sound
+now=.12;assert(play(pool,bow));local second=pool.banks.oneShot[2].sound
+now=.24;assert(play(pool,sword));local third=pool.banks.oneShot[3].sound
 assert(first~=third and first.IsPlaying and second.IsPlaying and third.IsPlaying)
 assert(first.stops==0 and second.stops==0 and third.stops==0)
 assert(not play(pool,bow,2,100)) -- distance cull preserved

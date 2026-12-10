@@ -4,4 +4,5 @@
 return table.freeze({
     Enabled = true,
     CooldownSeconds = 0.35,
+    HotbarCooldownSeconds = 0.10, -- bounded equip requests, independent of sound duration
 })

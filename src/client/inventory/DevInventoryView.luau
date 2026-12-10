@@ -1,5 +1,5 @@
 -- PC-only minimal view: nine inventory slots, ten shortcuts and one reusable
--- drag ghost. Full-viewport layer keeps mouse and GUI coordinates consistent.
+-- drag ghost. Only the inventory grid has a dark background.
 local View = {}
 local GAP = 4
 local EMPTY = Color3.fromRGB(25, 27, 31)
@@ -51,13 +51,10 @@ function View.Create(wallet, plate, coin, config)
     gui.DisplayOrder = 21
     gui.Enabled = false
     gui.Parent = wallet.Parent
-    local shade = frame(gui, "DarkOverlay", 1)
-    shade.BackgroundColor3 = Color3.new(0, 0, 0)
-    shade.BackgroundTransparency = 0.36
-    shade.Size = UDim2.fromScale(1, 1)
-    shade.Active = true
-    shade.Visible = false
     local grid = frame(gui, "Inventory", 2)
+    grid.BackgroundColor3 = Color3.new(0, 0, 0)
+    grid.BackgroundTransparency = 0.36
+    grid.Active = true
     grid.AnchorPoint = Vector2.new(0.5, 0.5)
     grid.Position = UDim2.fromScale(0.5, 0.5)
     grid.Visible = false
@@ -114,7 +111,6 @@ function View.Create(wallet, plate, coin, config)
         -- Controller.canUse gates the inventory, not the coin presentation.
     end
     function view.SetOpen(open)
-        shade.Visible = open
         grid.Visible = open
         gui.DisplayOrder = open and 140 or 21
         wallet.DisplayOrder = open and 141 or walletOrder
@@ -139,6 +135,7 @@ function View.Create(wallet, plate, coin, config)
         ghost.Visible = true
     end
     function view.MoveGhost(position)
+        -- Both positions use CoreUI safe-inset coordinates. Convert to GUI-local.
         ghost.Position = UDim2.fromOffset(position.X - gui.AbsolutePosition.X, position.Y - gui.AbsolutePosition.Y)
     end
     function view.EndDrag() ghost.Visible = false end

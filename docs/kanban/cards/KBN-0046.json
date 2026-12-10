@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0046.md",
-  "specSha256": "536b4f8956fb58ae0d81cb2ee502d380b4829d0d3e18358fe9697d69bba85b0d",
+  "specSha256": "3a18d25b5255e71819377823c56a6a8047099d5558b71a5491f44ff859d751fd",
   "dependsOn": [],
-  "revision": 5,
-  "updatedAt": "2026-12-10T03:10:00+00:00",
+  "revision": 6,
+  "updatedAt": "2026-12-10T03:30:00+00:00",
   "tasks": [
     {
       "id": "KBN-0046-T01",
@@ -34,13 +34,13 @@
       "id": "KBN-0046-A01",
       "title": "Offline actual modules with Lua Roblox doubles and registry integration",
       "status": "PASS",
-      "evidence": "M802g 6/6 PASS actual WalletHud + original HudIcons + inventory via Roblox doubles; original atlas ID/rect verified. Native NOT_RUN."
+      "evidence": "M802h real module Lua doubles: coordinate inset, grid-only background, 100 ms hotbar interval, latest pending request, bounded retry, attack/focus cancellation; original wallet art and server ownership regression."
     },
     {
       "id": "KBN-0046-A02",
       "title": "Native Studio / published DEV desktop & mobile, combat input and audio",
       "status": "NOT_RUN",
-      "evidence": "M802g restores original artwork after owner reported G glyph. Native coin click/render/PC/mobile acceptance open. Normal Rojo live sync, no restart."
+      "evidence": "Native Studio/DEV pending: centered drag/drop, compact inventory background, rapid key/click switching and overlapping audio. Normal live Rojo sync."
     }
   ]
 }

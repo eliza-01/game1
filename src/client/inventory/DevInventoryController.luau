@@ -58,6 +58,14 @@ function Controller.Attach(wallet, plate, coin)
     local characterConnections, connections = {}, {}
     local disposed = false
     local lastRequest = -math.huge
+    local pending, scheduled = nil, false
+    local requestGeneration = 0
+    local cooldown = SelectionConfig.HotbarCooldownSeconds
+
+    local function cancelPending()
+        pending = nil
+        requestGeneration = requestGeneration + 1
+    end
 
     local function connect(signal, callback)
         local connection = signal:Connect(callback)
@@ -96,19 +104,33 @@ function Controller.Attach(wallet, plate, coin)
         end
         available = reason == "ready"
         wallet:SetAttribute("DevInventoryState", reason)
-        if not available then setOpen(false) end
+        if not available then cancelPending(); setOpen(false) end
         view.SetAvailable(available)
         render()
     end
-    local function equip(index)
-        if not canUse() or busy then return end
-        local itemSlot = bindings.Bound(index)
-        local item = itemSlot and bindings.Item(itemSlot)
-        if not item then return end
-        local now = os.clock()
-        if now - lastRequest < SelectionConfig.CooldownSeconds then return end
-        if watched:GetAttribute("AttackEndsAt") ~= nil then return end
-        lastRequest = now
+    -- At most one in-flight request and one latest pending intent. Audio is
+    -- a separate observer of the committed equipment state, never an input lock.
+    local function flushEquip()
+        if busy or not pending then return end
+        if not canUse() or pending.character ~= watched or watched:GetAttribute("AttackEndsAt") ~= nil then
+            cancelPending()
+            return
+        end
+        local remaining = cooldown - (os.clock() - lastRequest)
+        if remaining > 0 then
+            if not scheduled then
+                scheduled = true
+                task.delay(remaining, function()
+                    scheduled = false
+                    flushEquip()
+                end)
+            end
+            return
+        end
+        local request = pending
+        pending = nil
+        local itemSlot = request.slot
+        lastRequest = os.clock()
         busy = true
         task.spawn(function()
             -- The server validates the slot; client slugs/weapon types are never sent.
@@ -116,9 +138,31 @@ function Controller.Attach(wallet, plate, coin)
             busy = false
             if not disposed and (not invoked or type(result) ~= "table") then
                 warn("[game1][dev-inventory] equip request failed")
+            elseif invoked and type(result) == "table" and not pending and request.retry
+                and request.generation == requestGeneration and type(result.retryAfter) == "number"
+                and result.retryAfter > 0 and result.retryAfter <= cooldown then
+                -- Network jitter can make the server's interval shorter than
+                -- the client's. Retry once, unless a newer intent superseded it.
+                request.retry = false
+                pending = request
+                lastRequest = math.max(lastRequest, os.clock() + result.retryAfter - cooldown)
             end
             -- Never predict equipment; the replicated EquippedWeaponSlug owns highlighting.
+            flushEquip()
         end)
+    end
+    local function equip(index)
+        if not canUse() or watched:GetAttribute("AttackEndsAt") ~= nil then return end
+        local itemSlot = bindings.Bound(index)
+        local item = itemSlot and bindings.Item(itemSlot)
+        if not item then return end
+        pending = {slot = itemSlot, character = watched, generation = requestGeneration, retry = true}
+        flushEquip()
+    end
+    -- InputObject.Position and GuiBase2d.AbsolutePosition share the CoreUI
+    -- safe-inset coordinates, unlike GetMouseLocation (raw viewport pixels).
+    local function pointerPosition(input)
+        return Vector2.new(input.Position.X, input.Position.Y)
     end
     local function beginDrag(kind, index, input)
         if not canUse() or input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
@@ -127,7 +171,7 @@ function Controller.Attach(wallet, plate, coin)
         local item = itemSlot and bindings.Item(itemSlot)
         if not item then return end
         drag = {kind = kind, index = index, slot = itemSlot, item = item,
-            origin = Input:GetMouseLocation(), moving = false}
+            origin = pointerPosition(input), moving = false}
     end
     connect(view.Toggle.InputBegan, function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 and canUse() then
@@ -149,7 +193,7 @@ function Controller.Attach(wallet, plate, coin)
     connect(Input.InputChanged, function(input)
         if not drag or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
         if not canUse() then clearDrag(); return end
-        local position = Input:GetMouseLocation()
+        local position = pointerPosition(input)
         if not drag.moving and (position - drag.origin).Magnitude >= 4 then
             drag.moving = true
             if open then
@@ -163,7 +207,7 @@ function Controller.Attach(wallet, plate, coin)
     connect(Input.InputEnded, function(input)
         if not drag or input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
         local state = drag
-        local position = Input:GetMouseLocation()
+        local position = pointerPosition(input)
         local moving = state.moving or (position - state.origin).Magnitude >= 4
         clearDrag()
         if not canUse() then return end
@@ -176,7 +220,7 @@ function Controller.Attach(wallet, plate, coin)
             equip(target)
         end
     end)
-    connect(Input.WindowFocusReleased, clearDrag)
+    connect(Input.WindowFocusReleased, function() clearDrag(); cancelPending() end)
     -- Explicit key routing, no mobile touch buttons. Sink empty slots too, so
     -- the native Roblox tool hotkeys cannot compete with the custom hotbar.
     Actions:BindActionAtPriority(ACTION, function(_, state, input)
@@ -190,6 +234,7 @@ function Controller.Attach(wallet, plate, coin)
     local function bindCharacter(character)
         for _, connection in ipairs(characterConnections) do connection:Disconnect() end
         table.clear(characterConnections)
+        cancelPending()
         setOpen(false)
         watched = character
         if character then
@@ -207,6 +252,7 @@ function Controller.Attach(wallet, plate, coin)
     connect(GuiService:GetPropertyChangedSignal("MenuIsOpen"), refresh)
     connect(wallet.Destroying, function()
         disposed = true
+        cancelPending()
         playerGui:SetAttribute(BLOCK, nil)
         Actions:UnbindAction(ACTION)
         for _, connection in ipairs(connections) do connection:Disconnect() end

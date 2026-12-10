@@ -1,5 +1,7 @@
 # Навигация по документации game1
 
+**M802h · Compact inventory / hotbar responsiveness (KBN-0046; native pending).** Drag input and GUI positions use one coordinate space, grid-only dark background; hotbar 100 ms anti-spam and one latest pending request (bounded retry on server throttle), old selector 350 ms, existing authoritative equip/attack guards and overlapping audio unchanged. No new remotes or polling; normal live Rojo sync. См. `docs/workflows/M802_DEV_INVENTORY_RU.md`.
+
 **M802g · Original coin artwork (KBN-0046; native pending).** Restore pre-M802f HudIcons byte-for-byte, original coin Frame and `Icons.Mount(coin,"Coins",nil,1)`. Remove added G placeholder and special fallback. Desktop coin InputBegan (MouseButton1 only) toggles the existing inventory; mobile read-only, no extra button. Independent wallet bootstrap, server isolation, input guards and normal live Rojo sync retained. См. `docs/workflows/M802_DEV_INVENTORY_RU.md`.
 
 **M802e · Inventory startup isolation (KBN-0046; native pending).** Missing Rojo inventory modules no longer suspend WeaponSelectionService or subsequent server bootstrap: optional DevInventoryService health, immediate server dependency checks, bounded client waits; read-only Edit check of five modules after normal live sync. No new remotes, timers or runtime feature changes. См. `docs/workflows/M802_DEV_INVENTORY_RU.md`.

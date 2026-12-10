@@ -68,7 +68,7 @@ local denied=player('',false)
 local late=player('',true)
 local Players={LocalPlayer=owner,PlayerAdded=signal(),PlayerRemoving=signal(),GetPlayers=function()return {owner,denied}end}
 local access={ServerAllowed=function(p)return p.allowed end,ServerEnabled=function()return true end,ClientAllowed=function()return true end}
-local selectionConfig={Enabled=true,CooldownSeconds=.35}
+local selectionConfig=dofile('src/shared/weapon/WeaponSelectionConfig.luau')
 local Shared=node{inventory=node{DevInventoryConfig=config},weapon=node{WeaponSelectionConfig=selectionConfig},dev=node{PublishedDebugAccess=access}}
 local remotes=node{}
 local ReplicatedStorage=node{Game1Shared=Shared,Game1Remotes=remotes}
@@ -124,8 +124,10 @@ expect(not use.OnServerInvoke(owner,nil).ok)
 expect(equips==0)
 expect(use.OnServerInvoke(owner,4).ok and equips==0,'same weapon does not clone')
 advance(); expect(use.OnServerInvoke(owner,1).ok and owner.Character:GetAttribute('EquippedWeaponSlug')==slugs.dagger and equips==1)
-expect(not use.OnServerInvoke(owner,2).ok,'shared cooldown')
+local limited=use.OnServerInvoke(owner,2);expect(not limited.ok and limited.retryAfter>0 and limited.retryAfter<=.10,'hotbar spam guard')
 expect(not selector.OnServerInvoke(owner,slugs.sword,true).ok,'selector shares cooldown')
+now=now+.12;expect(use.OnServerInvoke(owner,3).ok and owner.Character:GetAttribute('EquippedWeaponSlug')==slugs.bigsword,'hotbar can switch before old 350ms interval')
+now=now+.12;expect(use.OnServerInvoke(owner,1).ok,'independent next switch')
 advance(); owner.Character:SetAttribute('AttackEndsAt',999); expect(not use.OnServerInvoke(owner,2).ok); owner.Character:SetAttribute('AttackEndsAt',nil)
 advance(); owner.Character:SetAttribute('LifeState','Dead'); expect(not use.OnServerInvoke(owner,2).ok); owner.Character:SetAttribute('LifeState','Alive')
 advance(); owner:SetAttribute('Game1GameplayTestActive',true); expect(not use.OnServerInvoke(owner,2).ok); owner:SetAttribute('Game1GameplayTestActive',nil)
@@ -168,6 +170,9 @@ Enum={Font={GothamBold='GothamBold'},ApplyStrokeMode={Border='Border'},ScreenIns
     ContextActionPriority={High={Value=3000}},ContextActionResult={Pass='pass',Sink='sink'},KeyCode={}}
 for _,key in ipairs({'One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Zero'}) do Enum.KeyCode[key]=key end
 local atlasLoaded=true
+-- Nonzero left/top safe insets: full-viewport ScreenGui has a negative
+-- origin in CoreUI coordinates; raw mouse coordinates are NOT GUI coordinates.
+local inset=vector(8,36)
 local function guiObject(class)
     local props={Name=class,ClassName=class,Visible=true,Enabled=true,Interactable=true,AnchorPoint=vector(0,0),Position=UDim2.fromOffset(0,0),Size=UDim2.fromScale(1,1),DisplayOrder=20,ZIndex=1,
         InputBegan=signal(),Activated=signal(),Destroying=signal(),IsLoaded=class=="ImageLabel" and atlasLoaded}
@@ -188,7 +193,8 @@ local function guiObject(class)
         __index=function(_,k)
             if k=='AbsoluteSize' then return getSize() end
             if k=='AbsolutePosition' then
-                if class=='ScreenGui' or class=='PlayerGui' then return vector(0,0) end
+                if class=='ScreenGui' then return vector(-inset.X,-inset.Y) end
+                if class=='PlayerGui' then return vector(0,0) end
                 local p,s=props.Parent.AbsolutePosition,props.Parent.AbsoluteSize
                 local my=getSize();local v=props.Position;local a=props.AnchorPoint
                 return vector(p.X+s.X*v.sx+v.ox-my.X*a.X,p.Y+s.Y*v.sy+v.oy-my.Y*a.Y)
@@ -208,7 +214,7 @@ local plate=guiObject('Frame');plate.Name='Gold';plate.AnchorPoint=vector(0,1);p
 local coin=guiObject('Frame');coin.Name='Coin';coin.Active=true;coin.Interactable=true;coin.Size=UDim2.fromOffset(56,56);coin.Parent=plate
 local pointer=vector(0,0)
 local focused=nil
-local Input={TouchEnabled=false,KeyboardEnabled=true,InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal(),GetMouseLocation=function()return pointer end,GetFocusedTextBox=function()return focused end}
+local Input={TouchEnabled=false,KeyboardEnabled=true,InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal(),GetMouseLocation=function()return vector(pointer.X+inset.X,pointer.Y+inset.Y) end,GetFocusedTextBox=function()return focused end}
 local menuChanged=signal()
 local GuiService={MenuIsOpen=false,GetPropertyChangedSignal=function(_,k) expect(k=="MenuIsOpen");return menuChanged end}
 local action, keyCount
@@ -217,7 +223,21 @@ services.UserInputService=Input;services.GuiService=GuiService;services.ContextA
 local getRequests,useRequests=0,0
 function get:InvokeServer()getRequests=getRequests+1;return self.OnServerInvoke(owner)end
 function use:InvokeServer(slot)useRequests=useRequests+1;return self.OnServerInvoke(owner,slot)end
-task={spawn=function(fn)fn()end}
+local timers={}
+local delayedSpawn=nil
+local holdSpawn=false
+task={spawn=function(fn) if holdSpawn then expect(not delayedSpawn);delayedSpawn=fn else fn() end end,
+    delay=function(seconds,fn) timers[#timers+1]={at=now+seconds,fn=fn} end}
+local function runTimers(seconds)
+    now=now+seconds
+    local current=timers;timers={}
+    for _,timer in ipairs(current) do
+        if timer.at<=now then timer.fn() else timers[#timers+1]=timer end
+    end
+end
+local function releaseRequest()
+    local fn=assert(delayedSpawn);delayedSpawn=nil;holdSpawn=false;fn()
+end
 local View=dofile('src/client/inventory/DevInventoryView.luau')
 script={Parent=node{HotbarBindings=Bindings,DevInventoryView=View}}
 local Controller=dofile('src/client/inventory/DevInventoryController.luau')
@@ -226,9 +246,11 @@ Input.TouchEnabled=true;Input.KeyboardEnabled=false;Controller.Attach(wallet,pla
 Input.KeyboardEnabled=true;Controller.Attach(wallet,plate,coin)
 expect(getRequests==1 and keyCount==10)
 local ui=assert(gui:FindFirstChild('Game1DevInventory'))
-local grid=assert(ui:FindFirstChild('Inventory'));local bar=assert(ui:FindFirstChild('Hotbar'));local shade=assert(ui:FindFirstChild('DarkOverlay'))
+local grid=assert(ui:FindFirstChild('Inventory'));local bar=assert(ui:FindFirstChild('Hotbar'))
+expect(not ui:FindFirstChild('DarkOverlay'),'no fullscreen overlay')
+expect(grid.BackgroundTransparency==0.36 and grid.Active and grid.BackgroundColor3[1]==0 and grid.BackgroundColor3[2]==0 and grid.BackgroundColor3[3]==0)
 local ghost=assert(ui:FindFirstChild('DragGhost'));local toggle=assert(plate:FindFirstChild('Coin'))
-expect(ui.Enabled and not grid.Visible and not shade.Visible and toggle.Active and toggle.Interactable and wallet.DisplayOrder==20 and wallet:GetAttribute("DevInventoryState")=="ready")
+expect(ui.Enabled and not grid.Visible and toggle.Active and toggle.Interactable and wallet.DisplayOrder==20 and wallet:GetAttribute("DevInventoryState")=="ready")
 for i,letter in ipairs({'d','s','B','b'})do expect(grid:FindFirstChild('Item'..i).Text==letter)end
 for i=5,9 do expect(grid:FindFirstChild('Item'..i).Text=='')end
 for i=1,10 do expect(bar:FindFirstChild('Shortcut'..i).Text=='')end
@@ -236,26 +258,55 @@ local function key(k)
     return action('Game1DevInventoryHotbar',Enum.UserInputState.Begin,{KeyCode=k})
 end
 expect(key('One')=='sink' and useRequests==0)
-toggle.InputBegan:Fire({UserInputType='left'});expect(grid.Visible and shade.Visible and gui:GetAttribute('Game1InventoryInputBlocked') and wallet.DisplayOrder>ui.DisplayOrder)
+toggle.InputBegan:Fire({UserInputType='left'});expect(grid.Visible and gui:GetAttribute('Game1InventoryInputBlocked') and wallet.DisplayOrder>ui.DisplayOrder)
 local function center(obj)local p,s=obj.AbsolutePosition,obj.AbsoluteSize;return vector(p.X+s.X/2,p.Y+s.Y/2)end
+local function pointerEvent(kind)
+    return {UserInputType=kind,Position={X=pointer.X,Y=pointer.Y,Z=0}}
+end
+local function ghostCentered()
+    local c=center(ghost)
+    expect(math.abs(c.X-pointer.X)<0.001 and math.abs(c.Y-pointer.Y)<0.001,'ghost center must follow GUI pointer')
+end
 local function drop(from,to)
-    pointer=center(from);from.InputBegan:Fire({UserInputType='left'})
-    pointer=center(to);Input.InputChanged:Fire({UserInputType='move'});expect(ghost.Visible)
-    Input.InputEnded:Fire({UserInputType='left'});expect(not ghost.Visible)
+    pointer=center(from);from.InputBegan:Fire(pointerEvent('left'))
+    pointer=center(to);Input.InputChanged:Fire(pointerEvent('move'));expect(ghost.Visible);ghostCentered()
+    -- Release near the lower/right edge: raw mouse would miss the slot.
+    local p,s=to.AbsolutePosition,to.AbsoluteSize
+    pointer=vector(p.X+s.X-1,p.Y+s.Y-1)
+    Input.InputChanged:Fire(pointerEvent('move'));ghostCentered()
+    Input.InputEnded:Fire(pointerEvent('left'));expect(not ghost.Visible)
 end
 local one=bar:FindFirstChild('Shortcut1');local ten=bar:FindFirstChild('Shortcut10')
 local dagger=grid:FindFirstChild('Item1');local bow=grid:FindFirstChild('Item4')
 drop(dagger,one);drop(bow,ten);expect(one.Text=='d' and ten.Text=='b' and dagger.Text=='d' and useRequests==0)
 drop(one,ten);expect(one.Text=='b' and ten.Text=='d' and useRequests==0)
 -- Focus loss cancels a partially dragged item; no assignment/remote.
-pointer=center(bow);bow.InputBegan:Fire({UserInputType='left'});pointer=center(ten);Input.InputChanged:Fire({UserInputType='move'});expect(ghost.Visible);Input.WindowFocusReleased:Fire();Input.InputEnded:Fire({UserInputType='left'});expect(ten.Text=='d' and not ghost.Visible)
+pointer=center(bow);bow.InputBegan:Fire(pointerEvent('left'));pointer=center(ten);Input.InputChanged:Fire(pointerEvent('move'));expect(ghost.Visible);Input.WindowFocusReleased:Fire();Input.InputEnded:Fire(pointerEvent('left'));expect(ten.Text=='d' and not ghost.Visible)
 advance();expect(key('Zero')=='sink' and useRequests==1 and owner.Character:GetAttribute('EquippedWeaponSlug')==slugs.dagger)
 advance();focused={};expect(key('One')=='pass' and useRequests==1);focused=nil
 advance();expect(key('One')=='sink' and useRequests==2 and owner.Character:GetAttribute('EquippedWeaponSlug')==slugs.bow)
+-- A second key press inside the throttle is not lost. No audio service is
+-- consulted, even though a previous sound could still be playing.
+now=now+.02;expect(key('Zero')=='sink' and useRequests==2)
+runTimers(.11);expect(useRequests==3 and owner.Character:GetAttribute('EquippedWeaponSlug')==slugs.dagger)
+-- A press while the previous RemoteFunction is pending keeps latest intent.
+advance();holdSpawn=true;expect(key('One')=='sink' and delayedSpawn)
+now=now+.02;expect(key('Zero')=='sink');expect(key('One')=='sink');expect(key('Zero')=='sink')
+releaseRequest();expect(useRequests==4 and owner.Character:GetAttribute('EquippedWeaponSlug')==slugs.bow)
+runTimers(.11);expect(useRequests==5 and owner.Character:GetAttribute('EquippedWeaponSlug')==slugs.dagger)
+-- Server throttle from a separate request: bounded retry after explicit rejection.
+advance();expect(selector.OnServerInvoke(owner,slugs.sword).ok)
+expect(key('One')=='sink' and useRequests==6 and owner.Character:GetAttribute('EquippedWeaponSlug')==slugs.sword)
+runTimers(.11);expect(useRequests==7 and owner.Character:GetAttribute('EquippedWeaponSlug')==slugs.bow)
+-- A queued request must not execute while dead / attacking / after focus loss.
+now=now+.02;expect(key('Zero')=='sink');owner.Character:SetAttribute('AttackEndsAt',999)
+runTimers(.11);expect(useRequests==7);owner.Character:SetAttribute('AttackEndsAt',nil)
+advance();expect(key('One')=='sink' and useRequests==8)
+now=now+.02;expect(key('Zero')=='sink');Input.WindowFocusReleased:Fire();runTimers(.11);expect(useRequests==8)
 ten.InputBegan:Fire({UserInputType='right'});expect(ten.Text=='')
-toggle.InputBegan:Fire({UserInputType='left'});expect(not grid.Visible and not shade.Visible and gui:GetAttribute('Game1InventoryInputBlocked')==nil and wallet.DisplayOrder==20 and ui.Enabled)
+toggle.InputBegan:Fire({UserInputType='left'});expect(not grid.Visible and gui:GetAttribute('Game1InventoryInputBlocked')==nil and wallet.DisplayOrder==20 and ui.Enabled)
 -- Clicking an occupied hotbar slot is also a use; no dragging while closed.
-advance();pointer=center(one);one.InputBegan:Fire({UserInputType='left'});Input.InputEnded:Fire({UserInputType='left'});expect(useRequests==3)
+advance();pointer=center(one);one.InputBegan:Fire(pointerEvent('left'));Input.InputEnded:Fire(pointerEvent('left'));expect(useRequests==9)
 owner.Character:SetAttribute('LifeState','Dead');expect(not ui.Enabled and toggle.Interactable and toggle.Active and key('One')=='pass')
 local old=owner.Character;owner.CharacterRemoving:Fire(old);owner.Character=character(slugs.sword);owner.CharacterAdded:Fire(owner.Character);expect(ui.Enabled and one.Text=='b' and not grid.Visible)
 toggle.InputBegan:Fire({UserInputType='left'});owner:SetAttribute('Game1GameplayTestActive',true);expect(not ui.Enabled and not grid.Visible and gui:GetAttribute('Game1InventoryInputBlocked')==nil);owner:SetAttribute('Game1GameplayTestActive',nil)

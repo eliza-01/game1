@@ -58,8 +58,10 @@ local function selectWeapon(player: Player, request: any, ownedSlot: boolean?)
         return { ok = false, error = "Некорректный ID оружия" }
     end
     local now = os.clock()
-    if now - (lastChange[player] or -math.huge) < Config.CooldownSeconds then
-        return { ok = false, error = "Слишком частая смена оружия" }
+    local cooldown = ownedSlot and Config.HotbarCooldownSeconds or Config.CooldownSeconds
+    local remaining = cooldown - (now - (lastChange[player] or -math.huge))
+    if remaining > 0 then
+        return { ok = false, error = "Слишком частая смена оружия", retryAfter = ownedSlot and remaining or nil }
     end
     lastChange[player] = now
     local character = player.Character

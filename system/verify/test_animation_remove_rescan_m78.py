@@ -32,7 +32,7 @@ class RemoveRescanTests(unittest.TestCase):
         return MonsterAnimationStore(self.root, kind=kind)
 
     def seed_clip(self, animations, kind):
-        name = 'sample_1hs_idle_special_01.rbxm' if kind == 'npc' else 'sample_idle_special_01.rbxm'
+        name = 'sample_01_1hs_idle_special_01.rbxm' if kind == 'npc' else 'sample_idle_special_01.rbxm'
         source = self.folder / name
         source.write_bytes(b'original published bytes')
         scan = animations.scan_folder('sample', str(self.folder))

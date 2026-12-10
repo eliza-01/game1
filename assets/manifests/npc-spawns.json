@@ -25,7 +25,8 @@
         "placeId": 0,
         "markerPath": "Workspace.Game1Authoring.NpcSpawns.Warsmith_6de4624d",
         "syncedAtUtc": "2026-11-20T16:53:50.609288Z"
-      }
+      },
+      "npcDefinitionId": "npc_6de4624d878b4e7b9e7a4d77406b071b"
     },
     "spawn-7b6f92b8a5734282b50bde01ef420933": {
       "spawnId": "spawn-7b6f92b8a5734282b50bde01ef420933",
@@ -50,7 +51,8 @@
         "placeId": 0,
         "markerPath": "Workspace.Game1Authoring.NpcSpawns.Guard_02_7b6f92b8",
         "syncedAtUtc": "2026-11-20T15:23:39.185314Z"
-      }
+      },
+      "npcDefinitionId": "npc_7b6f92b8a5734282b50bde01ef420933"
     },
     "spawn-2057f9cd572c4a97b64d2b0d4191b6df": {
       "spawnId": "spawn-2057f9cd572c4a97b64d2b0d4191b6df",
@@ -75,7 +77,8 @@
         "placeId": 0,
         "markerPath": "Workspace.Game1Authoring.NpcSpawns.Guard_02_2057f9cd",
         "syncedAtUtc": "2026-11-22T02:18:40.014800Z"
-      }
+      },
+      "npcDefinitionId": "npc_2057f9cd572c4a97b64d2b0d4191b6df"
     },
     "spawn-aa726438ed494dd7b2b6c7a9acabcb72": {
       "spawnId": "spawn-aa726438ed494dd7b2b6c7a9acabcb72",
@@ -100,7 +103,8 @@
         "placeId": 0,
         "markerPath": "Workspace.Game1Authoring.NpcSpawns.Guard_02_aa726438",
         "syncedAtUtc": "2026-12-04T19:01:30.646975Z"
-      }
+      },
+      "npcDefinitionId": "npc_aa726438ed494dd7b2b6c7a9acabcb72"
     },
     "spawn-f47b7c8534c5472495bd60db035ad995": {
       "spawnId": "spawn-f47b7c8534c5472495bd60db035ad995",
@@ -125,7 +129,8 @@
         "placeId": 0,
         "markerPath": "Workspace.Game1Authoring.NpcSpawns.Guard_02_f47b7c85",
         "syncedAtUtc": "2026-12-04T19:03:52.783464Z"
-      }
+      },
+      "npcDefinitionId": "npc_f47b7c8534c5472495bd60db035ad995"
     },
     "spawn-dcbfd2e4d62c425bba88ea56950d4c81": {
       "spawnId": "spawn-dcbfd2e4d62c425bba88ea56950d4c81",
@@ -150,7 +155,111 @@
         "placeId": 0,
         "markerPath": "Workspace.system.Game1Authoring.NpcSpawns.Guard_02_dcbfd2e4",
         "syncedAtUtc": "2026-12-05T18:52:23.074520Z"
+      },
+      "npcDefinitionId": "npc_dcbfd2e4d62c425bba88ea56950d4c81"
+    }
+  },
+  "npcProfiles": {
+    "civilian": {
+      "name": "Civilian",
+      "stats": {
+        "MaxHP": 100,
+        "Damage": 0,
+        "Defense": 0,
+        "AttackSpeed": 100,
+        "RunSpeed": 50,
+        "CritChance": 0
+      },
+      "behavior": {
+        "retaliateWhenAttacked": false,
+        "attackRadiusStuds": 3
       }
+    },
+    "city_guard": {
+      "name": "City Guard",
+      "stats": {
+        "MaxHP": 1000,
+        "Damage": 30,
+        "Defense": 0,
+        "AttackSpeed": 180,
+        "RunSpeed": 100,
+        "CritChance": 10
+      },
+      "behavior": {
+        "retaliateWhenAttacked": true,
+        "attackRadiusStuds": 10
+      }
+    },
+    "elite_guard": {
+      "name": "Elite Guard",
+      "stats": {
+        "MaxHP": 3000,
+        "Damage": 75,
+        "Defense": 10,
+        "AttackSpeed": 200,
+        "RunSpeed": 110,
+        "CritChance": 20
+      },
+      "behavior": {
+        "retaliateWhenAttacked": true,
+        "attackRadiusStuds": 10
+      }
+    }
+  },
+  "npcDefinitions": {
+    "npc_6de4624d878b4e7b9e7a4d77406b071b": {
+      "id": "npc_6de4624d878b4e7b9e7a4d77406b071b",
+      "assetSlug": "warsmith",
+      "name": "",
+      "title": "",
+      "profileId": "asset_default",
+      "stats": {},
+      "behavior": {}
+    },
+    "npc_7b6f92b8a5734282b50bde01ef420933": {
+      "id": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "assetSlug": "guard_02",
+      "name": "",
+      "title": "",
+      "profileId": "asset_default",
+      "stats": {},
+      "behavior": {}
+    },
+    "npc_2057f9cd572c4a97b64d2b0d4191b6df": {
+      "id": "npc_2057f9cd572c4a97b64d2b0d4191b6df",
+      "assetSlug": "guard_02",
+      "name": "",
+      "title": "",
+      "profileId": "asset_default",
+      "stats": {},
+      "behavior": {}
+    },
+    "npc_aa726438ed494dd7b2b6c7a9acabcb72": {
+      "id": "npc_aa726438ed494dd7b2b6c7a9acabcb72",
+      "assetSlug": "guard_02",
+      "name": "",
+      "title": "",
+      "profileId": "asset_default",
+      "stats": {},
+      "behavior": {}
+    },
+    "npc_f47b7c8534c5472495bd60db035ad995": {
+      "id": "npc_f47b7c8534c5472495bd60db035ad995",
+      "assetSlug": "guard_02",
+      "name": "",
+      "title": "",
+      "profileId": "asset_default",
+      "stats": {},
+      "behavior": {}
+    },
+    "npc_dcbfd2e4d62c425bba88ea56950d4c81": {
+      "id": "npc_dcbfd2e4d62c425bba88ea56950d4c81",
+      "assetSlug": "guard_02",
+      "name": "",
+      "title": "",
+      "profileId": "asset_default",
+      "stats": {},
+      "behavior": {}
     }
   }
 }

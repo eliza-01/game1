@@ -28,7 +28,7 @@ class SharedNpcRootBindingTests(unittest.TestCase):
             store = MonsterAnimationStore(root, kind="npc")
             inbox = root / "inbox"
             inbox.mkdir()
-            (inbox / "donor_base_death.rbxm").write_bytes(b"animation")
+            (inbox / "donor_01_base_death.rbxm").write_bytes(b"animation")
             store.scan_folder("donor", str(inbox))
             with store.connect() as db:
                 db.execute("UPDATE monster_animation_clips SET asset_id='123456789', published_sha256=sha256")

@@ -8,6 +8,10 @@ import uuid
 from pathlib import Path
 from services.sound_catalog import publication_approved
 from services import sound_run_bindings
+from weapon_store import WEAPON_TYPES
+
+OVERRIDE_WEAPONS = ("hands", *WEAPON_TYPES)
+OVERRIDE_EVENTS = ("attack", "release", "equip")
 
 
 TIMED = ('step', 'attack', 'death', 'fall', 'idle', 'combatidle')
@@ -128,6 +132,20 @@ class SoundTimelines:
         markers, seen = [], set()
         for entry in raw:
             marker = self.cue(entry, row.get('owner',row['subjectId']), TIMED if row['subjectType']=='monsters' else ACTOR_TIMED, items)
+            overrides = entry.get('weaponOverrides', {})
+            if not isinstance(overrides, dict): raise ValueError('Invalid weapon overrides')
+            if overrides:
+                if row['subjectType'] != 'characters' or marker['event'] not in OVERRIDE_EVENTS:
+                    raise ValueError('Weapon overrides are only available for character attack/release/equip')
+                resolved = {}
+                for weapon, override in overrides.items():
+                    if weapon not in OVERRIDE_WEAPONS or not isinstance(override, dict):
+                        raise ValueError('Invalid weapon override')
+                    if 'event' in override and override['event'] != marker['event']:
+                        raise ValueError('Weapon override event must match marker')
+                    cue = self.cue(dict(override, event=marker['event']), row.get('owner',row['subjectId']), OVERRIDE_EVENTS, items)
+                    resolved[weapon] = {k:cue[k] for k in ('group','variant','gain')}
+                marker['weaponOverrides'] = resolved
             ident = str(entry.get('id') or uuid.uuid4().hex)
             if not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}', ident) or ident in seen: raise ValueError('Duplicate/invalid marker ID')
             seen.add(ident)
@@ -149,7 +167,8 @@ class SoundTimelines:
                 row['combatEvents'] = attack.get('events', {})
                 row['duration'] = row.get('runDuration', attack.get('duration', 0))
             return dict(clips=[r for r in rows.values() if not r.get('runCanonicalKey')], bindings=bindings, events=data['events'],
-                timedEvents=TIMED, actorTimedEvents=ACTOR_TIMED, gameplayEvents=GAMEPLAY, warnings=warnings)
+                timedEvents=TIMED, actorTimedEvents=ACTOR_TIMED, gameplayEvents=GAMEPLAY, warnings=warnings,
+                overrideWeapons=OVERRIDE_WEAPONS, overrideEvents=OVERRIDE_EVENTS)
 
     def save_clip(self, payload):
         with self.lock:
@@ -191,7 +210,8 @@ class SoundTimelines:
             def uses(cue):
                 return cue.get('group')==group and (not cue.get('variant') or cue['variant']==row['filename']) and cue.get('event') in json.loads(row['events'])
             for key,binding in data['clips'].items():
-                if any(uses(cue) for cue in binding['markers']): usages.append(key)
+                if any(uses(cue) or any(uses(dict(o,event=cue['event'])) for o in cue.get('weaponOverrides',{}).values())
+                       for cue in binding['markers']): usages.append(key)
             for owner,events in data['events'].items():
                 if any(uses(cue) for cue in events.values()): usages.append(owner+' gameplay')
             if usages: raise ValueError('Sound is used in: '+', '.join(usages)+'. Remove/reassign these bindings first.')
@@ -219,8 +239,17 @@ class SoundTimelines:
             asset=row['animationAssetId']; markers=[]
             for marker in binding['markers']:
                 variants=resolve_cue(marker,owner,key+' '+marker['id'])
-                if variants:
+                overrides = {}
+                if row['subjectType']=='characters' and marker['event'] in OVERRIDE_EVENTS:
+                    for weapon, override in marker.get('weaponOverrides',{}).items():
+                        if weapon not in OVERRIDE_WEAPONS: continue
+                        ov = dict(override,event=marker['event'])
+                        ov_variants = resolve_cue(ov,owner,key+' '+marker['id']+' '+weapon)
+                        if ov_variants:
+                            overrides[weapon] = dict(event=marker['event'],group=ov['group'],variants=ov_variants)
+                if variants or overrides:
                     runtime_marker=dict(time=marker['normalizedTime'], event=marker['event'], group=marker['group'], variants=variants)
+                    if overrides: runtime_marker['weaponOverrides'] = overrides
                     # Material overrides use another group's base volumes.
                     # Retain the authored contact gain without applying it twice to fallback variants.
                     if row['slot']=='run' and marker['event']=='step' and marker['group'].startswith(':') and marker.get('gain',1)!=1:
@@ -230,6 +259,7 @@ class SoundTimelines:
             # A native track has an asset identity, not a binding ID. Reject
             # conflicting timelines for one asset rather than replaying both.
             runtime=dict(slot=row['slot'], markers=markers)
+            if any(m.get('weaponOverrides') for m in markers): runtime['hasWeaponOverrides'] = True
             old=actor['clips'].get(asset)
             if old is not None and old!=runtime: raise ValueError('Conflicting sound timelines for reused animation asset: '+key)
             actor['clips'][asset]=runtime
@@ -245,11 +275,13 @@ class SoundTimelines:
         for owner, actor in list(result.items()):
             if any(alias in actor['clips'] for alias in actor.get('runAliases', {})):
                 raise ValueError('Conflicting shared Run animation asset: '+owner)
-            variants=[v for c in actor['clips'].values() for m in c['markers'] for v in m['variants']]
+            clip_variants=[v for c in actor['clips'].values() for m in c['markers']
+                           for cue in (m,*m.get('weaponOverrides',{}).values()) for v in cue['variants']]
+            variants=list(clip_variants)
             variants += [v for e in actor['events'].values() for v in e['variants']]
             if not variants: del result[owner]; continue
             actor['radius']=max(v['distance'] for v in variants)
-            actor['clipRadius']=max((v['distance'] for c in actor['clips'].values() for m in c['markers'] for v in m['variants']), default=0)
+            actor['clipRadius']=max((v['distance'] for v in clip_variants), default=0)
         return result,warnings
 
     def write_runtime(self, resolved):
@@ -277,9 +309,10 @@ class SoundTimelines:
             catalog,rows=self.context(); key,draft=self.validate_clip(payload,catalog['items'],rows,allow_unknown=True); row=rows[key]
             if not row['modelAssetId'].isdigit() or not row['animationAssetId'].isdigit(): raise ValueError('Publish model and animation first')
             definitions=[]
-            for i, marker in enumerate(draft['markers'],1):
-                definitions.append(dict(name=marker['id'],label=f"{i:02d} · {marker['event']} · {(marker['group'].split(':')[1] or marker['group'].split(':')[0])}",
-                    variants=self.variants(marker,row.get('owner',row['subjectId']),catalog['items'])))
+            owner = row.get('owner',row['subjectId'])
+            for i, cue in enumerate(draft['markers'],1):
+                definitions.append(dict(name=cue['id'],label=f"{i:02d} · {cue['event']} · {(cue['group'].split(':')[1] or cue['group'].split(':')[0])}",
+                    variants=self.variants(cue,owner,catalog['items'])))
             session=self.timelines.begin_sound_session(row,draft,definitions)
         # Do not keep a catalog lock while the Studio bridge calls back into host.
         studio=bridge(session,definitions)

@@ -90,3 +90,20 @@
 #sounds-view .sound-category-tools .sound-field{flex:1;min-width:160px}
 #sounds-view .sound-category-tools [data-category-count]{align-self:center;white-space:nowrap}
 @media(max-width:520px){#sounds-view .sound-event-section .sound-field{grid-template-columns:minmax(0,1fr)}}
+
+/* M803b: compact marker / override controls, scoped to Sounds. */
+#sounds-view .sound-marker-fields{display:grid;grid-template-columns:repeat(2,minmax(75px,1fr)) minmax(160px,2.4fr) minmax(120px,1.8fr) minmax(65px,.65fr) auto auto;gap:8px;align-items:end;min-width:0}
+#sounds-view .sound-marker-fields > label,#sounds-view .sound-override-row > label{display:grid;gap:4px;min-width:0;margin:0;font-size:12px;color:var(--muted,#a9b5c3)}
+#sounds-view .sound-marker-fields :is(input,select),#sounds-view .sound-override-row :is(input,select){width:100%;min-width:0;max-width:none;box-sizing:border-box;font-size:12px}
+#sounds-view .sound-marker-fields > button,#sounds-view .sound-override-row > button{width:auto;min-width:0;white-space:nowrap;font-size:12px;padding:7px 10px}
+#sounds-view .sound-cue-overrides{margin-top:8px;border-top:1px solid var(--line,#394650);padding-top:6px;min-width:0}
+#sounds-view .sound-cue-overrides > summary{padding:4px 0;font-size:12px;font-weight:600}
+#sounds-view :is(.sound-override-head,.sound-override-row){display:grid;grid-template-columns:minmax(78px,.8fr) minmax(160px,2.5fr) minmax(120px,1.8fr) minmax(65px,.7fr) 54px;gap:8px;align-items:center;padding:4px 6px;min-width:0}
+#sounds-view .sound-override-head{font-size:11px;color:var(--muted,#a9b5c3)}
+#sounds-view .sound-override-row{border-top:1px solid var(--line,#394650)}
+#sounds-view .sound-override-row > strong{font-size:12px;color:var(--muted,#a9b5c3)}
+#sounds-view .sound-override-row.is-custom > strong{color:var(--text,#e6edf3)}
+#sounds-view .sound-override-row > label > span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#sounds-view .sound-override-row :disabled{opacity:.55}
+@media(max-width:1150px){#sounds-view .sound-marker-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){#sounds-view .sound-override-head{display:none}#sounds-view .sound-override-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#sounds-view .sound-override-row > strong{grid-column:1/-1}#sounds-view .sound-override-row > label > span{position:static;width:auto;height:auto;clip-path:none;white-space:normal}#sounds-view .sound-marker-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -91,12 +91,42 @@ local function release(state: any, entity: Model, scheduleRespawn: boolean, exte
     end
 end
 
+-- Resolve once per spawn, never in the AI/presentation loop. The visual asset
+-- still owns rig, equipment, animation, sound and LOD identity.
+local function resolveIdentity(record, asset)
+    local id = record.npcDefinitionId
+    local stats = table.clone(asset.stats or {})
+    local behavior = table.clone(asset.behavior or {})
+    if id == nil then
+        -- A pre-M803 saved Place is safe until the authoring manifest exports.
+        return {}, stats, behavior
+    end
+    local identity = (NpcSpawnRegistry.definitions or {})[id]
+    if not identity or identity.assetSlug ~= record.monsterSlug then
+        return nil
+    end
+    if identity.profileId ~= "asset_default" then
+        local profile = (NpcSpawnRegistry.profiles or {})[identity.profileId]
+        if not profile then return nil end
+        stats = table.clone(profile.stats or {})
+        behavior = table.clone(profile.behavior or {})
+    end
+    for key, value in pairs(identity.stats or {}) do stats[key] = value end
+    for key, value in pairs(identity.behavior or {}) do behavior[key] = value end
+    return identity, stats, behavior
+end
+
 local function spawnOne(state: any): boolean
     local record = state.record
     local slug = tostring(record.monsterSlug or "") -- internal spawn serialization is shared with monsters
     local definition = (NpcRegistry.npcs or {})[slug]
     if not definition or definition.status ~= "PUBLISHED" then
         warn("[game1][npc] NPC is missing or unpublished: " .. slug)
+        return false
+    end
+    local identity, stats, behavior = resolveIdentity(record, definition)
+    if not identity then
+        warn("[game1][npc] missing/mismatched definition or profile: " .. tostring(record.npcDefinitionId))
         return false
     end
     local template = modelAtPath(tostring(definition.serverStoragePath or ""))
@@ -115,9 +145,14 @@ local function spawnOne(state: any): boolean
     entity:SetAttribute("NpcWeaponSet", equipmentContext.weaponSet)
     entity:SetAttribute("Game1NpcRuntime", true)
     entity:SetAttribute("NpcSlug", slug)
+    entity:SetAttribute("NpcDefinitionId", identity.id)
+    entity:SetAttribute("NpcProfileId", identity.profileId)
+    if identity.name and identity.name ~= "" then entity:SetAttribute("NpcDisplayName", identity.name) end
+    if identity.title and identity.title ~= "" then entity:SetAttribute("NpcTitle", identity.title) end
     entity:SetAttribute("Game1MnpcFullModelId", tostring(definition.modelAssetId or ""))
     -- Same authored attack range used by NpcCombatAIService.Bind.
-    entity:SetAttribute("NpcAttackRadius", math.max(0, finite((definition.behavior or {}).attackRadiusStuds, 3)))
+    entity:SetAttribute("NpcAttackRadius", math.max(0, finite(behavior.attackRadiusStuds, 3)))
+    entity:SetAttribute("NpcRetaliateWhenAttacked", behavior.retaliateWhenAttacked == true)
     local initialShell = prepared ~= nil and Demand.CanSpawnShell(entity, root, template)
     local visual, rigLease
     if not initialShell then
@@ -129,7 +164,6 @@ local function spawnOne(state: any): boolean
         end
     end
     MnpcLifecycle.Publish(entity, root, folder())
-    local stats = definition.stats or {}
     local hp = math.max(1, finite(stats.MaxHP, 100))
     local profile = (NpcAnimationRegistry.profiles or {})[slug]
     local weaponSet, aligned = equipmentContext.weaponSet, false

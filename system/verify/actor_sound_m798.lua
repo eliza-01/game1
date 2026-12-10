@@ -14,6 +14,8 @@ modules.clock=dofile('src/shared/audio/SoundMarkerClock.luau')
 local Sampler=dofile('src/client/audio/TrackCueSampler.luau');modules.sampler=Sampler
 local walk={slot='run',markers={{time=.2,event='step'},{time=.7,event='step'}}}
 local attack={slot='attack',markers={{time=0,event='attack'},{time=.25,event='release'},{time=.99,event='attack'}}}
+-- M803a: same marker/phase, different actual weapon; NPC uses Default.
+attack.markers[2].group='default';attack.markers[2].weaponOverrides={dagger={event='release',group='dagger'},sword={event='release',group='sword'}};attack.hasWeaponOverrides=true
 local death={slot='death',markers={{time=.98,event='death'}}}
 local function track(id,phase,looped,priority)
  return {Animation={AnimationId='rbxassetid://'..id},TimePosition=phase,Length=1,Speed=1,IsPlaying=true,Looped=looped,WeightTarget=1,WeightCurrent=1,Priority=priority}
@@ -56,7 +58,7 @@ local nm,nr=model({NpcSlug='guard_01',Game1NpcRuntime=true,Game1MnpcRigReady=tru
 local player={Character=lm};local other={Character=rm};services.Players={LocalPlayer=player,GetPlayers=function()return{player,other}end}
 modules.data={character__human_male={subjectType='characters',clipRadius=100,runAliases={['311']='300',['312']='300',['399']='300'},clips={['300']=walk,['301']=attack}},npc__guard_01={subjectType='npcs',clipRadius=100,clips={['300']=walk,['301']=attack}}}
 local slow,frame;local function cb(dt,p)slow(dt,p);frame(dt,p)end;local voices={};local warmCount=0;modules.engine={Priority={Combat=3,Character=2,OwnStep=4},WarmSteps=function(cues)warmCount=warmCount+1;eq(#cues,2)end,Subscribe=function(fn,fast)if fast then frame=fn else slow=fn end end,PlaySpatial=function(root,marker,channel,priority,position,gain,immediate)voices[#voices+1]={root,marker.event,channel,marker.group,gain,immediate,priority}end}
-modules.localowner={GetSoundTracks=function()return lb,la,'attack',1 end};modules.remote={GetSoundTracks=function()return ra,rb,true,2 end};modules.lod={Visible=function()return true end};modules.visibility={Full=function()return true end};modules.index={Query=function()return{[nm]=true}end};modules.npc={GetSoundLowerTrack=function()return nl,'300',nl end}
+modules.localowner={GetSoundTracks=function()return lb,la,'attack',1,'dagger' end};modules.remote={GetSoundTracks=function()return ra,rb,true,2,'sword' end};modules.lod={Visible=function()return true end};modules.visibility={Full=function()return true end};modules.index={Query=function()return{[nm]=true}end};modules.npc={GetSoundLowerTrack=function()return nl,'300',nl end}
 local client=node({character=node({animation=node({CharacterAnimationController='localowner',RemotePlayerAttackController='remote'}),RemoteCharacterLod='lod'}),actor=node({MnpcClientSpatialIndex='index',ActorLocalVisibility='visibility',NpcAttackLocomotionController='npc'})})
 modules.runSurface={ForSample=function(model,row)
     if model==lm and row==walk then return function(marker)
@@ -70,6 +72,7 @@ lb.TimePosition=.21;rb.TimePosition=.21;nl.TimePosition=.21;la.TimePosition=.26;
 cb(.16,pos);eq(#voices,6)
 local counts={};for _,v in ipairs(voices)do counts[v[1]]=(counts[v[1]]or 0)+1;eq(v[3],v[2]=='step' and 'Characters' or 'Combat')end
 eq(counts[lr],2);eq(counts[rr],2);eq(counts[nr],2)
+for _,v in ipairs(voices)do if v[2]=='release' then eq(v[4],v[1]==lr and 'dagger' or v[1]==rr and 'sword' or 'default') end end
 for _,v in ipairs(voices)do
     if v[1]==lr and v[2]=='step' then eq(v[4],':wood:step');eq(v[5],.4);eq(v[6],true);eq(v[7],4)
     else eq(v[5],nil) end

@@ -9,7 +9,7 @@ local STEP_HITCH = .12
 function Sampler.Asset(track)
     return track and track.Animation and tostring(track.Animation.AnimationId):match("(%d+)$") or ""
 end
-function Sampler.Step(state, track, row, dt, mode, fresh, restarted, visit, playKey, terminal)
+function Sampler.Step(state, track, row, dt, mode, fresh, restarted, visit, playKey, terminal, weapon)
     -- Natural one-shot completion between ticks (never a full interrupted
     -- clip). The old owner and old filter are retained only for this edge.
     if state.track and state.row and state.phase and state.length > 0 and state.speed > 0
@@ -19,11 +19,11 @@ function Sampler.Step(state, track, row, dt, mode, fresh, restarted, visit, play
         Clock.Visit(state.row.markers,state.phase,1,false,1,false,function(marker)
             if state.mode == "steps" and marker.event ~= "step" then return end
             if marker.event == "step" then return end -- never synthesize an unobserved foot contact
-            visit(marker)
+            visit(marker, state.weapon)
         end)
     end
     if not track or not row or not track.IsPlaying or track.Length <= 0 then
-        state.track, state.row, state.phase, state.playKey = nil, nil, nil, nil
+        state.track, state.row, state.phase, state.playKey, state.weapon = nil, nil, nil, nil, nil
         return
     end
     local phase = math.clamp(track.TimePosition / track.Length, 0, 1)
@@ -60,7 +60,7 @@ function Sampler.Step(state, track, row, dt, mode, fresh, restarted, visit, play
             end
             return
         end
-        visit(marker)
+        visit(marker, weapon)
     end
     if terminal and (row.slot == "death" or row.slot == "swim_death") then
         if same and state.track == track and not fresh and previous < 1 then
@@ -85,6 +85,6 @@ function Sampler.Step(state, track, row, dt, mode, fresh, restarted, visit, play
     -- sampling every crossed fresh marker is allowed (including layers).
     if lastStep then visit(lastStep) end
     state.track, state.row, state.phase, state.playKey = track, row, phase, playKey
-    state.length, state.speed, state.looped, state.mode = track.Length, speed, track.Looped, mode
+    state.length, state.speed, state.looped, state.mode, state.weapon = track.Length, speed, track.Looped, mode, weapon
 end
 return table.freeze(Sampler)

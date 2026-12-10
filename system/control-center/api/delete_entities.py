@@ -58,7 +58,7 @@ def route(path, body, deps):
         try:
             used = npc_spawns.monster_usage(slug)
             if used:
-                raise ValueError("delete NPC spawn points first: " + ", ".join(used[:8]))
+                raise ValueError("delete NPC spawn points and unused NPC definitions first: " + ", ".join(used[:8]))
             npc_animations.delete_profile(slug)
             npcs.delete(slug)
             npc_equipment.delete(slug)

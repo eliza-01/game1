@@ -30,7 +30,7 @@ class ConnectExistingAnimationsTests(unittest.TestCase):
         self.store = MonsterAnimationStore(self.root, kind='npc')
         self.inbox = self.root / 'inbox'
         self.inbox.mkdir()
-        for filename in ('donor_base_idle.rbxm','donor_1hs_attack_01.rbxm','donor_1hs_attack_02.rbxm'):
+        for filename in ('donor_01_base_idle.rbxm','donor_01_1hs_attack_01.rbxm','donor_01_1hs_attack_02.rbxm'):
             (self.inbox / filename).write_bytes(filename.encode())
         self.store.scan_folder('donor', str(self.inbox))
         with self.store.connect() as db:
@@ -130,7 +130,7 @@ class ConnectExistingAnimationsTests(unittest.TestCase):
     def test_scan_target_creates_local_clip_not_modifying_donor(self):
         idle=self.select('idle')
         self.connect(idle)
-        (self.inbox/'target_base_idle.rbxm').write_bytes(b'local different animation')
+        (self.inbox/'target_01_base_idle.rbxm').write_bytes(b'local different animation')
         donor_before = next(row for row in self.store.snapshot('donor')['items'] if row['clip_id']==idle['clip_id'])
         self.store.scan_folder('target',str(self.inbox))
         destination=self.store.snapshot('target')['items'][0]

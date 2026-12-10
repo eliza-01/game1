@@ -313,9 +313,10 @@ function NpcCombatAIService.Bind(model: Model, root: BasePart, resetAtHome: () -
     if not humanoid then return nil end
     local definition = (NpcRegistry.npcs or {})[tostring(model:GetAttribute("NpcSlug") or "")]
     local behavior = definition and definition.behavior or {}
-    local retaliate = behavior.retaliateWhenAttacked == true
+    local configuredRetaliation = model:GetAttribute("NpcRetaliateWhenAttacked")
+    local retaliate = if type(configuredRetaliation) == "boolean" then configuredRetaliation else behavior.retaliateWhenAttacked == true
     local homeRadius = math.clamp(finite(model:GetAttribute("NpcHomeRadiusStuds"), 16), 1, 10000)
-    local attackRadius = math.max(0, finite(behavior.attackRadiusStuds, 3))
+    local attackRadius = math.max(0, finite(model:GetAttribute("NpcAttackRadius"), finite(behavior.attackRadiusStuds, 3)))
     local profile = (NpcAnimationRegistry.profiles or {})[tostring(model:GetAttribute("NpcSlug") or "")]
     local weaponSet = tostring(model:GetAttribute("NpcWeaponSet") or "unarmed")
     local home = root.CFrame

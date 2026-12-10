@@ -71,6 +71,17 @@
       "looped": false,
       "priority": "Action",
       "variants": false
+    },
+    {
+      "group": "interaction",
+      "slot": "dialog",
+      "state": "dialog",
+      "role": "base",
+      "label": "dialog · optional · runtime pending",
+      "looped": true,
+      "priority": "Action",
+      "variants": false,
+      "runtimePending": true
     }
   ],
   "weaponSets": [
@@ -120,6 +131,7 @@
       "updated_at": 1791812294.4214725,
       "content_updated_at": 1791812271.1105022,
       "published_at": 1791812294.4214725,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -138,6 +150,7 @@
       "updated_at": 1791812298.0757275,
       "content_updated_at": 1791812271.1105022,
       "published_at": 1791812298.0757275,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -156,6 +169,7 @@
       "updated_at": 1791812301.7076497,
       "content_updated_at": 1791812271.1105022,
       "published_at": 1791812301.7076497,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -174,6 +188,7 @@
       "updated_at": 1791812305.3968866,
       "content_updated_at": 1791812271.1105022,
       "published_at": 1791812305.3968866,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -192,6 +207,7 @@
       "updated_at": 1791812352.8855588,
       "content_updated_at": 1791812271.1105022,
       "published_at": 1791812309.193965,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -210,6 +226,7 @@
       "updated_at": 1791812312.5182602,
       "content_updated_at": 1791812271.1105022,
       "published_at": 1791812312.5182602,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -228,6 +245,7 @@
       "updated_at": 1791812316.0862262,
       "content_updated_at": 1791812271.1105022,
       "published_at": 1791812316.0862262,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -246,6 +264,7 @@
       "updated_at": 1791964463.8481565,
       "content_updated_at": 1791964441.2710176,
       "published_at": 1791964463.8481565,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -264,6 +283,7 @@
       "updated_at": 1791964467.146287,
       "content_updated_at": 1791964441.2710176,
       "published_at": 1791964467.146287,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -282,6 +302,7 @@
       "updated_at": 1791964470.6069512,
       "content_updated_at": 1791964441.2710176,
       "published_at": 1791964470.6069512,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -300,6 +321,7 @@
       "updated_at": 1792149698.5223515,
       "content_updated_at": 1792149650.3808606,
       "published_at": 1792149698.5223515,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -318,6 +340,7 @@
       "updated_at": 1791964474.449952,
       "content_updated_at": 1791964441.2710176,
       "published_at": 1791964474.449952,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -336,6 +359,7 @@
       "updated_at": 1792149997.0462773,
       "content_updated_at": 1792149959.7733622,
       "published_at": 1792149997.0462773,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -354,6 +378,7 @@
       "updated_at": 1792149699.0359225,
       "content_updated_at": 1792149650.3808606,
       "published_at": 1792149699.0359225,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -372,6 +397,7 @@
       "updated_at": 1791964488.563674,
       "content_updated_at": 1791964441.2710176,
       "published_at": 1791964488.563674,
+      "source_origin": "",
       "status": "PUBLISHED"
     },
     {
@@ -390,6 +416,7 @@
       "updated_at": 1791964492.157886,
       "content_updated_at": 1791964441.2710176,
       "published_at": 1791964492.157886,
+      "source_origin": "",
       "status": "PUBLISHED"
     }
   ],

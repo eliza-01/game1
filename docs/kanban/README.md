@@ -1,5 +1,11 @@
 # Eyesland Development Kanban — порядок работы
 
+**M803b · Compact Sound Timeline (KBN-0045).** Weapon overrides — одна строка на тип оружия, общие заголовки, disabled inherited controls, сохранение open/closed при Save/Refresh; Preview weapon удалён, Studio preview использует Default, WAV preview — выбранную строку. Runtime и bindings не изменены. См. `docs/workflows/M803A_WEAPON_SOUND_OVERRIDES_RU.md`.
+
+**M803a · Weapon Sound Overrides (KBN-0045; native NOT_RUN).** Restores missing M802i functionality on installed M803: Characters attack/release/equip, one marker with Default + sparse weapon-type group/variant/gain, approved fallback, Studio preview selection, captured attack weapon on local/observer playback. Existing step phases, NPCs, pool and remotes unchanged. См. `docs/workflows/M803A_WEAPON_SOUND_OVERRIDES_RU.md`.
+
+**M803 · NPC definitions / profiles (KBN-0047; native NOT_RUN).** Asset visual/animation identity unchanged; shared stats/AI profile, unique Name/Title, sparse overrides, independent Spawn. Idempotent migration of authored spawns; one source filename provenance column and persistent warning after explicit noncanonical assignment. Dialog optional authoring only; M804 runtime interaction pending. Normal live Rojo sync. См. `docs/workflows/M803_NPC_DEFINITIONS_RU.md`.
+
 **M802h · Compact inventory / hotbar responsiveness (KBN-0046; native pending).** Drag input and GUI positions use one coordinate space, grid-only dark background; hotbar 100 ms anti-spam and one latest pending request (bounded retry on server throttle), old selector 350 ms, existing authoritative equip/attack guards and overlapping audio unchanged. No new remotes or polling; normal live Rojo sync. См. `docs/workflows/M802_DEV_INVENTORY_RU.md`.
 
 **M802g · Original coin artwork (KBN-0046; native pending).** Restore pre-M802f HudIcons byte-for-byte, original coin Frame and `Icons.Mount(coin,"Coins",nil,1)`. Remove added G placeholder and special fallback. Desktop coin InputBegan (MouseButton1 only) toggles the existing inventory; mobile read-only, no extra button. Independent wallet bootstrap, server isolation, input guards and normal live Rojo sync retained. См. `docs/workflows/M802_DEV_INVENTORY_RU.md`.

@@ -200,7 +200,7 @@ function Controller.GetSoundTracks(player, model)
     local entry = entries[player]
     if not entry or entry.model ~= model or not entry.state then return nil, nil, false end
     local _, attack, base = entry.composer.GetTraceState()
-    return attack or entry.track, base, true, entry.state.serial
+    return attack or entry.track, base, true, entry.state.serial, entry.weapon or "hands"
 end
 
 function Controller.Start()

@@ -43,7 +43,7 @@ class M67Tests(unittest.TestCase):
     def test_subtypes_can_reuse_same_slot_variant_without_collision(self):
         inbox=self.root/'inbox';inbox.mkdir()
         for prefix in ('base','1hs','2hs'):
-            (inbox/f'generic_npc_{prefix}_idle_special_01.rbxm').write_bytes(prefix.encode())
+            (inbox/f'generic_npc_01_{prefix}_idle_special_01.rbxm').write_bytes(prefix.encode())
         result=self.anim.scan_folder('generic_npc',str(inbox))
         self.assertEqual(result['recognized'],3)
         self.assertEqual({r['weaponSet'] for r in self.anim.snapshot('generic_npc')['items']},{'base','1hs','2hs'})
@@ -52,7 +52,7 @@ class M67Tests(unittest.TestCase):
 
     def test_atomic_rename_preserves_publication_weight_disarm_and_bytes(self):
         inbox=self.root/'inbox';inbox.mkdir()
-        (inbox/'generic_npc_1hs_idle_special_01.rbxm').write_bytes(b'published bytes')
+        (inbox/'generic_npc_01_1hs_idle_special_01.rbxm').write_bytes(b'published bytes')
         row=self.anim.scan_folder('generic_npc',str(inbox))['items'][0]
         clip=row['clipId']
         original=self.anim.snapshot('generic_npc')['items'][0]
@@ -73,7 +73,7 @@ class M67Tests(unittest.TestCase):
         self.assertEqual((self.root/migrated['source_path']).read_bytes(),b'published bytes')
         self.assertFalse((self.root/original['source_path']).exists())
         self.assertTrue((inbox/'generic_npc_01_base_idle_special_01.rbxm').is_file())
-        self.assertFalse((inbox/'generic_npc_1hs_idle_special_01.rbxm').exists())
+        self.assertFalse((inbox/'generic_npc_01_1hs_idle_special_01.rbxm').exists())
         rescanned=self.anim.scan_folder('generic_npc',str(inbox))
         self.assertEqual(rescanned['recognized'],1)
         self.assertEqual(len(self.anim.snapshot('generic_npc')['items']),1)
@@ -84,7 +84,7 @@ class M67Tests(unittest.TestCase):
 
     def test_disarm_only_special_and_bad_type(self):
         inbox=self.root/'inbox';inbox.mkdir()
-        (inbox/'generic_npc_base_idle.rbxm').write_bytes(b'idle')
+        (inbox/'generic_npc_01_base_idle.rbxm').write_bytes(b'idle')
         binding=self.anim.scan_folder('generic_npc',str(inbox))['items'][0]['clipId']
         row=self.anim.snapshot('generic_npc')['items'][0]
         with self.assertRaisesRegex(ValueError,'only available for idle_special'):

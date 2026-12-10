@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "9138b0d6e072b7dc257e8e0451d9dd16cb2843add53d1ff506eb1c0e623b2a33",
+  "specSha256": "f79b34ee9573bc7b1dabb7ff59d3d1ff5abcc4c3c47506fb34a3b98b7a7a4322",
   "dependsOn": [],
-  "revision": 23,
-  "updatedAt": "2026-12-09T22:59:05.991119+00:00",
+  "revision": 25,
+  "updatedAt": "2026-12-10T15:54:30.536706+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -136,6 +136,11 @@
     {
       "id": "KBN-0045-T25",
       "title": "M800j: Gameplay Events · weapon switch by category",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T26",
+      "title": "M803a: восстановление M802i · Weapon Sound Overrides",
       "done": true
     }
   ],
@@ -385,6 +390,18 @@
       "title": "M802d: atomic multi-WAV registration and confirmed replacement",
       "status": "PASS",
       "evidence": "6/6 focused, 61/61 profile/regression including Chromium and actual SQLite; cloud/native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A42",
+      "title": "M803a: validation, export, browser, Lua controller",
+      "status": "PASS",
+      "evidence": "5/5 focused automated; actual stores, Chromium, Lua playback doubles."
+    },
+    {
+      "id": "KBN-0045-A43",
+      "title": "M803a: Native Studio/DEV weapon-specific audio",
+      "status": "NOT_RUN",
+      "evidence": ""
     }
   ]
 }

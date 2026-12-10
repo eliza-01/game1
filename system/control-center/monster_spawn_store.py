@@ -8,6 +8,7 @@ import re
 import uuid
 import threading
 from services import game_balance, monster_models, monster_rarity_balance
+import npc_definitions
 from datetime import datetime, timezone
 
 SCHEMA_VERSION = 1
@@ -71,10 +72,16 @@ class MonsterSpawnStore:
                     default = self.monsters.former_spawn_leash_for_migration(str(record.get("monsterSlug") or ""))
                 record["homeRadiusStuds"] = default
                 changed = True
+        identity_upgrade = self.kind == "npc" and npc_definitions.migrate(manifest)
+        if identity_upgrade and manifest["records"]:
+            backup = self.manifest_path.with_suffix(".m803.backup.json")
+            if not backup.exists():
+                backup.write_bytes(self.manifest_path.read_bytes())
         if changed:
             backup = self.manifest_path.with_suffix(".m732.backup.json" if removed_aggro else ".m396.backup.json")
             if not backup.exists():
                 backup.write_bytes(self.manifest_path.read_bytes())
+        if changed or identity_upgrade:
             self._commit(manifest)
         else:
             self._write_registry(manifest)
@@ -105,6 +112,8 @@ class MonsterSpawnStore:
             "enabled": record.get("enabled") is not False,
         }
         result["homeRadiusStuds"] = float(record.get("homeRadiusStuds", 16 if npc else 150))
+        if npc and record.get("npcDefinitionId"):
+            result["npcDefinitionId"] = record["npcDefinitionId"]
         if not npc:
             result["spawnRadius"] = float(record.get("spawnRadius") or 0)
             result["maxAlive"] = int(record.get("maxAlive") or 1)
@@ -121,6 +130,7 @@ class MonsterSpawnStore:
 
     def _fingerprint(self, record: dict) -> str:
         marker = self._core(record, npc=self.kind == "npc")
+        marker.pop("npcDefinitionId", None)  # identity edits do not move a Studio marker
         marker.pop("homeRadiusStuds", None)
         marker.pop("aggressive", None)
         marker.pop("rarity", None)  # gameplay setting, not marker geometry
@@ -155,6 +165,16 @@ class MonsterSpawnStore:
         rows = self.animations.list_for_monster(str(monster["slug"]))
         published_slots = {str(row.get("slot") or "") for row in rows if str(row.get("status") or "") == "PUBLISHED"}
         needed = ("idle", "death") if self.kind == "npc" else REQUIRED_ANIMATION_SLOTS
+        coverage = {}
+        if self.kind == "npc":
+            from npc_animation_taxonomy import SLOTS
+            coverage = {slot: {"published": 0, "registered": 0, "namingWarnings": 0} for slot in SLOTS}
+            for row in rows:
+                slot = row.get("slot")
+                if slot in coverage:
+                    coverage[slot]["registered"] += 1
+                    coverage[slot]["published"] += int(row.get("status") == "PUBLISHED")
+                    coverage[slot]["namingWarnings"] += int(bool(row.get("namingWarning")))
         missing = [slot for slot in needed if slot not in published_slots]
         # NPC presentation is optional: a published rig can stand in its bind pose,
         # and the death lifecycle can complete without an animation track. Monsters
@@ -171,6 +191,7 @@ class MonsterSpawnStore:
             "status": str(monster.get("status") or ""),
             "modelAssetId": str(monster.get("model_asset_id") or ""),
             "publishedAnimationSlots": sorted(published_slots),
+            **({"animationCoverage": coverage} if self.kind == "npc" else {}),
         }
 
     def _validate(self, payload: dict) -> dict:
@@ -233,6 +254,8 @@ class MonsterSpawnStore:
             except ValueError as exc:
                 raise ValueError("NPC placedAtUtc must be an ISO-8601 UTC timestamp") from exc
             result["placedAtUtc"] = parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+            if payload.get("npcDefinitionId"):
+                result["npcDefinitionId"] = payload["npcDefinitionId"]
         else:
             result["spawnRadius"] = radius
             result["maxAlive"] = int(max_alive)
@@ -262,7 +285,7 @@ class MonsterSpawnStore:
                     result["deathChase"] = payload["deathChase"]
         return result
 
-    def _record_view(self, record: dict, data=None, resolver=None) -> dict:
+    def _record_view(self, record: dict, data=None, resolver=None, manifest=None) -> dict:
         value = json.loads(json.dumps(record))
         value.pop("aggroRadiusStuds", None)
         if self.kind == "npc":
@@ -294,6 +317,12 @@ class MonsterSpawnStore:
             "nameRu": str(monster.get("name_ru") or ""),
             "status": str(monster.get("status") or ""),
         }
+        if self.kind == "npc" and record.get("npcDefinitionId"):
+            identity = npc_definitions.resolve_link(manifest if manifest is not None else self._load(), record)
+            value["npcDefinition"] = identity
+            value["effectiveProfile"] = npc_definitions.effective(manifest if manifest is not None else self._load(), identity, monster)
+            if identity["name"]:
+                value["monster"]["name"] = identity["name"]
         value["readiness"] = self.readiness(str(monster["slug"]))
         if self.kind == "monster":
             if data is None and (self.root / "config/balance/gameplay.json").is_file():
@@ -474,10 +503,11 @@ class MonsterSpawnStore:
                 "reasons": ready["reasons"],
                 "animationReady": bool(ready["animationReady"]),
                 "missingAnimationSlots": ready["missingAnimationSlots"],
+                **({"profileDefaults": npc_definitions.asset_defaults(row), "animationCoverage": ready["animationCoverage"]} if self.kind == "npc" else {}),
                 **(game_balance.monster_spawn_defaults(data, row) if self.kind == "monster" else {}),
             })
         resolver = monster_models.Resolver(data, self.visual_stores) if data else None
-        records = [self._record_view(row, data, resolver) for _, row in sorted(manifest["records"].items())]
+        records = [self._record_view(row, data, resolver, manifest) for _, row in sorted(manifest["records"].items())]
         if self.kind == "npc":
             records.sort(key=lambda row: (row.get("placedAtUtc") or "", row["spawnId"]), reverse=True)
         return {
@@ -485,6 +515,9 @@ class MonsterSpawnStore:
             "project": PROJECT,
             "records": records,
             "recordCount": len(records),
+            **({"npcDefinitions": list(manifest["npcDefinitions"].values()),
+                "npcProfiles": [{"id": key, **row} for key, row in manifest["npcProfiles"].items()]}
+               if self.kind == "npc" else {}),
             "monsters": monster_rows,
             "defaults": ({"mapKey": "main", "respawnSeconds": 10, "homeRadiusStuds": 16} if self.kind == "npc"
                          else {"mapKey": "main", "respawnSeconds": 10, "homeRadiusStuds": 150, "spawnRadius": 15, "maxAlive": 3}),
@@ -498,7 +531,11 @@ class MonsterSpawnStore:
         if not ready["ready"]:
             raise ValueError("Monster Spawn is blocked: " + " ".join(ready["reasons"]))
         spawn_id = str(payload.get("spawnId") or "").strip().lower() or f"spawn-{uuid.uuid4().hex}"
-        existing = self._load()["records"].get(spawn_id) or {}
+        manifest = self._load()
+        existing = manifest["records"].get(spawn_id) or {}
+        identity_id = payload.get("npcDefinitionId", existing.get("npcDefinitionId"))
+        if self.kind == "npc" and identity_id:
+            npc_definitions.resolve_link(manifest, {"npcDefinitionId": identity_id, "monsterSlug": monster["slug"]})
         behavior = self._spawn_behavior(monster, {**existing, **payload}) if self.kind == "monster" else {}
         result = self.bridge(
             "place",
@@ -531,6 +568,8 @@ class MonsterSpawnStore:
             draft.pop("spawnRadius", None)
             draft.pop("maxAlive", None)
             draft["placedAtUtc"] = utc_now()
+            if identity_id:
+                draft["npcDefinitionId"] = identity_id
         else:
             draft["spawnRadius"] = float(payload.get("spawnRadius", existing.get("spawnRadius", 0)))
             draft["maxAlive"] = int(payload.get("maxAlive", existing.get("maxAlive", 1)))
@@ -539,6 +578,10 @@ class MonsterSpawnStore:
         return {"ok": True, "draft": draft, "studio": result, "readiness": ready}
 
     def register(self, payload: dict) -> dict:
+        with self._lock:
+            return self._register_locked(payload)
+
+    def _register_locked(self, payload: dict) -> dict:
         manifest = self._load()
         spawn_id = str(payload.get("spawnId") or "").strip().lower()
         existing = manifest["records"].get(spawn_id) or {}
@@ -546,6 +589,12 @@ class MonsterSpawnStore:
         ready = self.readiness(record["monsterSlug"])
         if not ready["ready"]:
             raise ValueError("Monster Spawn is blocked: " + " ".join(ready["reasons"]))
+        if self.kind == "npc":
+            if not record.get("npcDefinitionId"):
+                identity = npc_definitions.default_definition(record)
+                manifest["npcDefinitions"].setdefault(identity["id"], identity)
+                record["npcDefinitionId"] = identity["id"]
+            npc_definitions.resolve_link(manifest, record)
         manifest["records"][record["spawnId"]] = record
         self._commit(manifest)
         try:
@@ -571,7 +620,7 @@ class MonsterSpawnStore:
             }
         manifest["records"][record["spawnId"]] = record
         self._commit(manifest)
-        return {"ok": True, "record": self._record_view(record), "studio": studio}
+        return {"ok": True, "record": self._record_view(record, manifest=manifest), "studio": studio}
 
     def select(self, payload: dict) -> dict:
         spawn_id = str(payload.get("spawnId") or "").strip().lower()
@@ -592,6 +641,10 @@ class MonsterSpawnStore:
             return {"ok": True, **result}
 
     def delete(self, payload: dict) -> dict:
+        with self._lock:
+            return self._delete_locked(payload)
+
+    def _delete_locked(self, payload: dict) -> dict:
         manifest = self._load()
         spawn_id = str(payload.get("spawnId") or "").strip().lower()
         removed = manifest["records"].pop(spawn_id, None)
@@ -605,6 +658,10 @@ class MonsterSpawnStore:
         return {"ok": True, "spawnId": spawn_id, "studio": studio}
 
     def restore(self) -> dict:
+        with self._lock:
+            return self._restore_locked()
+
+    def _restore_locked(self) -> dict:
         manifest = self._load()
         records = []
         for record in manifest["records"].values():
@@ -622,6 +679,8 @@ class MonsterSpawnStore:
     def validate(self) -> dict:
         manifest = self._load()
         errors = []
+        if self.kind == "npc":
+            npc_definitions.validate_catalog(manifest, self.monsters)
         for key, source in manifest["records"].items():
             try:
                 row = self._validate(source)
@@ -641,7 +700,8 @@ class MonsterSpawnStore:
     def monster_usage(self, slug: str) -> list[str]:
         slug = str(slug or "").strip().lower()
         result = []
-        for row in self._load()["records"].values():
+        manifest = self._load()
+        for row in manifest["records"].values():
             if str(row.get("monsterSlug") or "") == slug:
                 result.append(row["spawnId"])
             elif self.kind == "monster" and row.get("balanceId"):
@@ -649,13 +709,52 @@ class MonsterSpawnStore:
                 model = self._model_for_row(self._balance_row(row["balanceId"], data), data)
                 if model and model["slug"] == slug:
                     result.append(row["spawnId"])
+        if self.kind == "npc":
+            placed = {row.get("npcDefinitionId") for row in manifest["records"].values()}
+            result.extend(row["id"] for row in manifest.get("npcDefinitions", {}).values()
+                          if row["assetSlug"] == slug and row["id"] not in placed)
         return result
+
+    def save_npc_identity(self, payload: dict):
+        if self.kind != "npc" or not isinstance(payload, dict):
+            raise ValueError("NPC authoring only")
+        with self._lock:
+            manifest = self._load()
+            action = payload.get("action")
+            if action == "definition":
+                row = npc_definitions.save_definition(manifest, payload, self.monsters)
+            elif action == "profile":
+                row = npc_definitions.save_profile(manifest, payload)
+            elif action == "delete-definition":
+                key = payload.get("id")
+                if any(record.get("npcDefinitionId") == key for record in manifest["records"].values()):
+                    raise ValueError("Remove NPC placements before deleting its definition")
+                row = manifest["npcDefinitions"].pop(key, None)
+                if not row:
+                    raise ValueError("Unknown NPC definition")
+            elif action == "delete-profile":
+                key = payload.get("id")
+                if any(row["profileId"] == key for row in manifest["npcDefinitions"].values()):
+                    raise ValueError("Profile is used by NPC definitions")
+                row = manifest["npcProfiles"].pop(key, None)
+                if not row:
+                    raise ValueError("Unknown NPC profile")
+            else:
+                raise ValueError("Unknown NPC identity action")
+            npc_definitions.validate_catalog(manifest, self.monsters)
+            self._commit(manifest)
+            return {"ok": True, "item": row}
 
     def _write_registry(self, manifest: dict):
         records = [self._core(row, npc=self.kind == "npc") for _, row in sorted(manifest["records"].items())]
-        digest = hashlib.sha256(json.dumps(records, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        payload = {"schemaVersion": 1, "project": PROJECT, "sourceDigest": digest, "records": records}
+        identities = ({"definitions": manifest["npcDefinitions"], "profiles": manifest["npcProfiles"]}
+                      if self.kind == "npc" else {})
+        digest_source = {"records": records, **identities} if identities else records
+        digest = hashlib.sha256(json.dumps(digest_source, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        payload = {"schemaVersion": 1, "project": PROJECT, "sourceDigest": digest, "records": records, **identities}
         encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        # Authored names/titles cannot close the Luau long-string delimiter.
+        encoded = encoded.replace("]==]", r"\u005d==]")
         self.registry_path.parent.mkdir(parents=True, exist_ok=True)
         game_balance.atomic(self.registry_path,
             "-- generated. do not edit by hand.\n"

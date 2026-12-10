@@ -68,7 +68,7 @@ class NpcPipelineTests(unittest.TestCase):
         animation_folder = self.root / "animation-inbox"
         animation_folder.mkdir(parents=True, exist_ok=True)
         for slot in ("idle", "death", "attack_01"):
-            (animation_folder / f"blacksmith_1hs_{slot}.rbxm").write_bytes(slot.encode())
+            (animation_folder / f"blacksmith_01_1hs_{slot}.rbxm").write_bytes(slot.encode())
         scan = self.npc_animations.scan_folder("blacksmith", str(animation_folder))
         self.assertEqual(scan["recognized"], 3)
         self.assertEqual(scan["created"], 3)
@@ -117,9 +117,13 @@ class NpcPipelineTests(unittest.TestCase):
         folder.mkdir()
         (folder / legacy).write_bytes(b"fake-rbxm-contract-only")
         result = self.npc_animations.scan_folder("blacksmith", str(folder))
-        self.assertEqual(result["recognized"], 1)
-        self.assertEqual(result["unassigned"], [])
-        self.assertEqual(result["items"][0]["slot"], "combat_idle")
+        self.assertEqual(result["recognized"], 0)
+        self.assertEqual(result["unassigned"][0]["suggested"], {"slot": "combat_idle", "variant": 0, "weaponSet": "1hs"})
+        self.npc_animations.assign_file("blacksmith", str(folder / legacy), "combat_idle", 0, "1hs")
+        row = self.npc_animations.list_for_monster("blacksmith")[0]
+        self.assertIn("Non-standard", row["namingWarning"])
+        self.assertEqual(self.npc_animations.scan_folder("blacksmith", str(folder))["unchanged"], 1)
+        self.assertTrue(self.npc_animations.list_for_monster("blacksmith")[0]["namingWarning"])
         self.assertTrue((self.root / "assets/source/npcs/blacksmith/animations/blacksmith_01_1hs_combat_idle.rbxm").is_file())
 
     def test_unassigned_npc_message_is_not_labeled_monster(self):
@@ -225,12 +229,12 @@ class NpcPipelineTests(unittest.TestCase):
         folder.mkdir()
         for slug in ("blacksmith", "innkeeper"):
             for slot in ("idle", "idle_special_01", "idle_special_02"):
-                (folder / f"{slug}_1hs_{slot}.rbxm").write_bytes(f"{slug}/{slot}".encode())
+                (folder / f"{slug}_01_1hs_{slot}.rbxm").write_bytes(f"{slug}/{slot}".encode())
         # Each scanned folder contains only clips for that profile.
         for slug in ("blacksmith", "innkeeper"):
             individual = folder / slug
             individual.mkdir()
-            for file in folder.glob(f"{slug}_1hs_*.rbxm"):
+            for file in folder.glob(f"{slug}_01_1hs_*.rbxm"):
                 file.rename(individual / file.name)
             self.assertEqual(self.npc_animations.scan_folder(slug, str(individual))["recognized"], 3)
         with self.npc_animations.connect() as db:

@@ -602,6 +602,7 @@ def route(path, body, deps):
             return out(400, {"error": str(error)})
 
     npc_spawn_actions = {
+        "/api/npc-spawns/identity": lambda body: npc_spawns.save_npc_identity(body),
         "/api/npc-spawns/place": lambda body: npc_place_spawn(body),
         "/api/npc-spawns/register": lambda body: npc_register_spawn(body),
         "/api/npc-spawns/select": lambda body: npc_spawns.select(body),

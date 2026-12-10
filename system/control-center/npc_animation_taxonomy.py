@@ -37,7 +37,7 @@ def validate_compatibility(values: object) -> list[str]:
 
 SLOTS = {
     "idle": False, "idle_special": True, "walk": False, "run": False,
-    "combat_idle": False, "attack": True, "death": False,
+    "combat_idle": False, "attack": True, "death": False, "dialog": False,
 }
 ALIAS = {
     "special_idle": "idle_special", "sp_wait": "idle_special", "wait_idle": "idle",
@@ -85,6 +85,8 @@ def parse(name: str, slug: str, *, allow_legacy: bool = True) -> dict | None:
         return None
     if SLOTS[slot]:
         variant = max(1, variant)
+        if variant > 999:
+            return None
     elif variant:
         return None
     return {"weaponSet": weapon_set, "slot": slot, "variant": variant}

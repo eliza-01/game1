@@ -35,6 +35,12 @@ SLOT_CATALOG = [
     {"group": "life", "slot": "death", "state": "death", "role": "base", "label": "death", "looped": False, "priority": "Action", "variants": False},
 ]
 SLOT_BY_NAME = {row["slot"]: row for row in SLOT_CATALOG}
+NPC_SLOT_CATALOG = SLOT_CATALOG + [
+    {"group": "interaction", "slot": "dialog", "state": "dialog", "role": "base",
+     "label": "dialog · optional · runtime pending", "looped": True, "priority": "Action",
+     "variants": False, "runtimePending": True},
+]
+NPC_SLOT_BY_NAME = {row["slot"]: row for row in NPC_SLOT_CATALOG}
 
 
 def _safe_token(value: str) -> str:
@@ -79,7 +85,7 @@ def classify(path: Path, slug: str, npc: bool = False) -> dict | None:
         "dead": "death",
         "die": "death",
     }
-    slot = aliases.get(body)
+    slot = "dialog" if npc and body == "dialog" else aliases.get(body)
     if not slot:
         special_idle = re.fullmatch(r"(?:spwait|idlespecial)0*([0-9]+)", body)
         if special_idle:
@@ -90,9 +96,10 @@ def classify(path: Path, slug: str, npc: bool = False) -> dict | None:
         if atk:
             slot = "attack"
             variant = max(1, int(atk.group(1)))
-    if slot not in SLOT_BY_NAME:
+    catalog = NPC_SLOT_BY_NAME if npc else SLOT_BY_NAME
+    if slot not in catalog:
         return None
-    definition = SLOT_BY_NAME[slot]
+    definition = catalog[slot]
     if definition.get("variants"):
         variant = max(1, variant)
     else:
@@ -103,12 +110,12 @@ def classify(path: Path, slug: str, npc: bool = False) -> dict | None:
 def filename_rules(slug: str, npc: bool = False) -> list[dict]:
     prefix = _safe_token(slug)
     rows = []
-    for definition in SLOT_CATALOG:
+    for definition in (NPC_SLOT_CATALOG if npc else SLOT_CATALOG):
         variant = 1 if definition.get("variants") else 0
         rows.append({
             **definition,
             "state": definition.get("state") or definition["slot"],
-            "variantPattern": "01..n" if definition.get("variants") else "",
+            "variantPattern": "01..999" if definition.get("variants") else "",
             "canonicalFilename": npc_filename(prefix, "base", definition["slot"], variant) if npc else monster_filename(prefix, definition["slot"], variant),
         })
     return rows
@@ -263,6 +270,8 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
                 )
             outcome = "changed" if content_changed else "unchanged"
         if self.kind == "npc":
+            connection.execute("UPDATE monster_animation_clips SET source_origin=? WHERE id=?",
+                               (source.as_posix(), clip_id))
             connection.execute(
                 """INSERT INTO monster_animation_bindings(id,monster_slug,slot,variant,clip_id,weight,looped,priority,created_at,updated_at,weapon_set,disarm)
                    VALUES(?,?,?,?,?,?,?,?,?,?,?,0)
@@ -292,8 +301,20 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
         if len(files) > MAX_SCAN_FILES:
             raise ValueError(f"monster animation scan found more than {MAX_SCAN_FILES} files; choose a narrower folder")
         candidates, unassigned = [], []
+        origins = {}
+        if self.kind == "npc":
+            with self.connect() as connection:
+                for row in connection.execute("""SELECT c.source_origin,b.weapon_set,b.slot,b.variant
+                    FROM monster_animation_bindings b JOIN monster_animation_clips c ON c.id=b.clip_id
+                    WHERE b.monster_slug=? AND c.monster_slug=? AND c.source_origin<>''""", (slug, slug)):
+                    definition = NPC_SLOT_BY_NAME.get(row["slot"])
+                    if definition:
+                        origin = str(row["source_origin"])
+                        if origin in origins:
+                            raise ValueError("An NPC source file is assigned to multiple animation coordinates: " + origin)
+                        origins[origin] = {**definition, "weaponSet": row["weapon_set"], "variant": int(row["variant"])}
         for path in files:
-            binding = classify(path, slug, npc=self.kind == "npc")
+            binding = origins.get(path.as_posix()) or classify(path, slug, npc=self.kind == "npc")
             if binding is None:
                 unassigned.append({
                     "path": str(path),
@@ -307,6 +328,21 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
         # A duplicate semantic slot must never overwrite a surviving registration.
         # Report both files for explicit assignment instead of guessing which wins.
         recognized, conflicts = partition_scan_candidates(candidates, kind=self.kind)
+        if self.kind == "npc":
+            by_path = {str(path): binding for path, binding in candidates}
+            for row in conflicts:
+                binding = by_path[row["path"]]
+                row["suggested"] = {key: binding[key] for key in ("weaponSet", "slot", "variant")}
+            accepted = []
+            for path, binding in recognized:
+                expected = npc_filename(slug, binding["weaponSet"], binding["slot"], binding["variant"], path.suffix.lower())
+                if path.name != expected and path.as_posix() not in origins:
+                    unassigned.append({"path": str(path), "filename": path.name,
+                                       "reason": "Non-standard NPC animation name; confirm its semantic slot. Expected " + expected,
+                                       "suggested": {key: binding[key] for key in ("weaponSet", "slot", "variant")}})
+                else:
+                    accepted.append((path, binding))
+            recognized = accepted
         unassigned.extend(conflicts)
         created = changed = unchanged = 0
         imported = []
@@ -341,9 +377,10 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
             except ValueError as exc:
                 raise ValueError("manual assignment must use a file from the current scan folder") from exc
         slot = _safe_token(slot)
-        if slot not in SLOT_BY_NAME:
-            raise ValueError(f"unknown monster animation state: {slot}")
-        definition = SLOT_BY_NAME[slot]
+        catalog = NPC_SLOT_BY_NAME if self.kind == "npc" else SLOT_BY_NAME
+        if slot not in catalog:
+            raise ValueError(f"unknown animation state: {slot}")
+        definition = catalog[slot]
         variant = max(1, int(variant or 0)) if definition.get("variants") else 0
         binding = {"slot": slot, "variant": variant, **definition}
         if self.kind == "npc":
@@ -352,6 +389,14 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
             binding["weaponSet"] = weapon_set
         now = time.time()
         with self.connect() as connection:
+            if self.kind == "npc":
+                npc_filename(slug, weapon_set, slot, variant, source.suffix.lower())
+                existing = connection.execute("""SELECT b.weapon_set,b.slot,b.variant
+                    FROM monster_animation_bindings b JOIN monster_animation_clips c ON c.id=b.clip_id
+                    WHERE b.monster_slug=? AND c.monster_slug=? AND c.source_origin=?""",
+                    (slug, slug, source.as_posix())).fetchall()
+                if any((row["weapon_set"],row["slot"],row["variant"]) != (weapon_set,slot,variant) for row in existing):
+                    raise ValueError("Source is already assigned to another NPC slot; remove its old binding first")
             outcome, item = self._register(connection, slug, source, binding, now)
         self.export()
         return {"monsterSlug": slug, "outcome": outcome, "item": item}
@@ -367,7 +412,7 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
         if not slug:
             return []
         with self.connect() as connection:
-            extra = "b.weapon_set,b.disarm,b.compatible_sets," if self.kind == "npc" else ""
+            extra = "b.weapon_set,b.disarm,b.compatible_sets,c.source_origin," if self.kind == "npc" else ""
             rows = connection.execute(
                 f"""SELECT b.id AS binding_id,b.monster_slug,b.slot,b.variant,b.clip_id,b.weight,b.looped,b.priority,
                           {extra}c.monster_slug AS clip_owner,c.name,c.source_path,c.prepared_path,c.sha256,c.source_sha256,c.asset_id,c.published_sha256,c.moderation_state,c.revision,c.published_at
@@ -378,7 +423,7 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
         result = []
         for row in rows:
             value = dict(row)
-            definition = SLOT_BY_NAME.get(str(value.get("slot") or ""), {})
+            definition = (NPC_SLOT_BY_NAME if self.kind == "npc" else SLOT_BY_NAME).get(str(value.get("slot") or ""), {})
             value["state"] = str(definition.get("state") or value.get("slot") or "")
             value["role"] = str(definition.get("role") or "base")
             if self.kind == "npc":
@@ -387,7 +432,12 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
                 value["linked"] = value["sourceNpc"] != str(value["monster_slug"])
                 value["disarm"] = bool(value["disarm"])
                 value["compatibleWith"] = self._compatible_for_binding(value)
-                value["canonicalFilename"] = npc_filename(slug, value["weapon_set"], value["slot"], value["variant"], Path(value["source_path"]).suffix)
+                value["canonicalFilename"] = npc_filename(slug, value["weapon_set"], value["slot"], value["variant"], Path(value["source_path"]).suffix.lower())
+                value["sourceFilename"] = Path(value["source_origin"] or value["source_path"]).name
+                expected = Path(value["source_path"]).name if value["linked"] else value["canonicalFilename"]
+                value["namingWarning"] = ("Non-standard source filename: " + value["sourceFilename"] + " · expected " + expected
+                                          if value["sourceFilename"] != expected else "")
+                value["runtimePending"] = bool(definition.get("runtimePending"))
             else:
                 value["canonicalFilename"] = monster_filename(slug, value["slot"], value["variant"], Path(value["source_path"]).suffix)
             value["modelSlug"] = model_slug(slug)
@@ -408,7 +458,7 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
         compatible = bool(profile and monster and str(profile.get("skeleton_signature") or "") == str(monster.get("skeleton_signature") or ""))
         return {
             "schemaVersion": SCHEMA_VERSION, "project": PROJECT, "monsterSlug": selected, "monsters": monsters,
-            "modelSlug": model_slug(selected), "profile": profile, "skeletonCompatible": compatible, "slotCatalog": SLOT_CATALOG, "weaponSets": (list(WEAPON_SETS) if self.kind == "npc" else []),
+            "modelSlug": model_slug(selected), "profile": profile, "skeletonCompatible": compatible, "slotCatalog": (NPC_SLOT_CATALOG if self.kind == "npc" else SLOT_CATALOG), "weaponSets": (list(WEAPON_SETS) if self.kind == "npc" else []),
             "equipmentSets": (list(EQUIPMENT_SETS) if self.kind == "npc" else []),
             "filenameRules": filename_rules(selected, npc=self.kind == "npc"), "items": items,
             "summary": {
@@ -426,7 +476,7 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
         for row in clips:
             row["status"] = self._status(row)
         manifest_bindings = [{key: value for key, value in row.items() if key != "playback_speed_percent"} for row in bindings]
-        payload = {"schemaVersion": SCHEMA_VERSION, "project": PROJECT, "slotCatalog": SLOT_CATALOG, "weaponSets": (list(WEAPON_SETS) if self.kind == "npc" else []), "profiles": profiles, "clips": clips, "bindings": manifest_bindings}
+        payload = {"schemaVersion": SCHEMA_VERSION, "project": PROJECT, "slotCatalog": (NPC_SLOT_CATALOG if self.kind == "npc" else SLOT_CATALOG), "weaponSets": (list(WEAPON_SETS) if self.kind == "npc" else []), "profiles": profiles, "clips": clips, "bindings": manifest_bindings}
         manifest = self.root / f"assets/manifests/{self.kind}-animations.json"
         manifest.parent.mkdir(parents=True, exist_ok=True)
         manifest.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -438,7 +488,7 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
             if not clip:
                 continue
             internal_slot = str(binding["slot"])
-            definition = SLOT_BY_NAME.get(internal_slot, {})
+            definition = (NPC_SLOT_BY_NAME if self.kind == "npc" else SLOT_BY_NAME).get(internal_slot, {})
             state = str(definition.get("state") or internal_slot)
             role = str(definition.get("role") or "base")
             profile = profiles_map.setdefault(str(binding["monster_slug"]), {"skeletonSignature": "", "slots": {}})

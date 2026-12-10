@@ -103,7 +103,7 @@ class MonsterAnimationBindingsMixin:
         try:
             with self.connect() as connection:
                 row = connection.execute("""SELECT b.monster_slug,b.slot,b.variant,b.weapon_set,b.clip_id,
-                     c.source_path,c.prepared_path,c.name FROM monster_animation_bindings b
+                     c.source_path,c.prepared_path,c.name,c.source_origin FROM monster_animation_bindings b
                      JOIN monster_animation_clips c ON c.id=b.clip_id WHERE b.id=?""", (binding_id,)).fetchone()
                 if not row:
                     raise ValueError("unknown NPC animation binding")
@@ -135,12 +135,18 @@ class MonsterAnimationBindingsMixin:
                     "SELECT scan_root FROM monster_animation_profiles WHERE monster_slug=?", (slug,)
                 ).fetchone()
                 scan_root = Path(str(scan["scan_root"] or "")).resolve() if scan else None
+                origin = str(row["source_origin"] or "")
+                new_origin = origin
                 if scan_root and scan_root.is_dir():
                     old_set = str(row["weapon_set"])
                     old_filename = npc_filename(slug, old_set, slot, variant, ext)
                     legacy_filename = f"{slug}_{old_set}_{slot}{'_%02d' % variant if variant else ''}{ext}"
                     candidates = {p.resolve() for name in {old_filename, legacy_filename}
                                   for p in scan_root.rglob(name) if p.is_file()}
+                    if origin:
+                        origin_path = Path(origin).resolve()
+                        if origin_path.is_relative_to(scan_root) and origin_path.is_file():
+                            candidates.add(origin_path)
                     matches = [p for p in sorted(candidates) if not self._managed(p)
                                and self._sha256(p) == self._sha256(old_path)]
                     if len(matches) > 1:
@@ -148,11 +154,12 @@ class MonsterAnimationBindingsMixin:
                     if matches:
                         source = matches[0]
                         dest = source.with_name(expected)
-                        if source != dest:
-                            if dest.exists():
+                        if source.name != dest.name:
+                            if dest.exists() and source != dest:
                                 raise ValueError("scan source destination already exists: " + str(dest))
                             source.replace(dest)
                             moved_files.append((source, dest))
+                        new_origin = dest.as_posix()
                 if old_path != new_path:
                     new_path.parent.mkdir(parents=True, exist_ok=True)
                     old_path.replace(new_path)
@@ -160,8 +167,8 @@ class MonsterAnimationBindingsMixin:
                 now = time.time()
                 connection.execute("UPDATE monster_animation_bindings SET weapon_set=?,updated_at=? WHERE id=?",
                                    (weapon_set, now, binding_id))
-                connection.execute("""UPDATE monster_animation_clips SET name=?,source_path=?,prepared_path=?,updated_at=? WHERE id=?""",
-                                   (Path(expected).stem, canonical.as_posix(), canonical.as_posix(), now, str(row["clip_id"])))
+                connection.execute("""UPDATE monster_animation_clips SET name=?,source_path=?,prepared_path=?,source_origin=?,updated_at=? WHERE id=?""",
+                                   (Path(expected).stem, canonical.as_posix(), canonical.as_posix(), new_origin, now, str(row["clip_id"])))
         except Exception:
             for source, destination in reversed(moved_files):
                 if destination.exists():

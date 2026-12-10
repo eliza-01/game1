@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=739">
-<link rel="stylesheet" href="sounds.css?v=800h">
+<link rel="stylesheet" href="sounds.css?v=803b">
 </head>
 <body>
 <header>
@@ -1360,13 +1360,23 @@
 </div>
 
 <div class="panel hero npc-spawn-hero">
-<div><span class="eyebrow">npc spawn authoring · studio handshake</span><h2>npc spawns</h2><p>choose a registered npc, place a marker by clicking a surface in Studio, then register population settings. one spawn record owns position, radius, max alive, respawn delay and enabled state.</p></div>
+<div><span class="eyebrow">npc spawn authoring · studio handshake</span><h2>npc spawns</h2><p>create or select an NPC identity, inherit its visual asset and profile, then place it in Studio. One spawn record owns position, home leash, respawn delay and enabled state.</p></div>
 <div class="metrics"><div><b id="npc-spawn-count">0</b><span>registered spawns</span></div><div><b id="npc-spawn-synced">0</b><span>studio synced</span></div><div><b id="npc-spawn-stale">0</b><span>stale</span></div></div>
 </div>
 <div class="npc-spawn-workflow monster-spawn-workflow">
 <div class="panel character-card">
-<span class="eyebrow">06 · npc and readiness</span><h3>spawn npc</h3>
-<label>npc<select id="npc-spawn-npc"></select></label>
+<span class="eyebrow">06 · identity and asset</span><h3>NPC definition</h3>
+<label>NPC<select id="npc-identity-select"></select></label>
+<label>Asset<select id="npc-spawn-npc"></select></label>
+<div class="character-grid"><label>Name<input id="npc-identity-name" maxlength="80" placeholder="Asset name"></label><label>Title · optional<input id="npc-identity-title" maxlength="80"></label></div>
+<label>Profile<select id="npc-identity-profile"></select></label>
+<details class="naming-guide" id="npc-identity-overrides"><summary>Profile · individual overrides</summary>
+<small class="hint">Empty fields inherit the selected profile. Overrides apply only to this NPC definition.</small>
+<div id="npc-identity-fields" class="character-grid"></div>
+<div class="actions"><button id="npc-profile-create" type="button">save values as new profile</button><button id="npc-profile-update" type="button">update shared profile</button><button id="npc-profile-delete" type="button" class="danger">delete profile</button></div>
+</details>
+<div class="actions"><button id="npc-identity-save" type="button" class="primary">save NPC</button><button id="npc-identity-new" type="button">new NPC</button><button id="npc-identity-delete" type="button" class="danger">delete NPC</button></div>
+<small id="npc-identity-status" class="hint">Save an NPC definition before placement.</small>
 <div id="npc-spawn-readiness" class="status-box"><strong>select npc</strong><span>a published model is required; NPC animations are optional for spawning.</span></div>
 <hr class="card-separator">
 <span class="eyebrow">07 · placement</span><h3 class="subheading">point in Studio</h3>
@@ -1409,7 +1419,7 @@
 <div id="app-busy-overlay" class="app-busy-overlay" hidden><div class="app-busy-card"><div class="app-busy-spinner" aria-hidden="true"></div><div id="app-busy-text">Processing…</div></div></div>
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
-<script src="sound-timelines.js?v=800f"></script>
+<script src="sound-timelines.js?v=803b"></script>
 <script src="sounds.js?v=802d"></script>
 <script src="character-assets.js?v=795"></script>
 <script src="interface-icons.js?v=739"></script>
@@ -1471,8 +1481,9 @@
 <script src="monster-mesh-appearance.js?v=775"></script>
 <script src="monster-tint-profiles.js?v=791"></script>
 <script src="monster-assets.js?v=790"></script>
-<script src="npc-assets.js?v=777"></script>
-<script src="npc-spawns.js?v=777"></script>
+<script src="npc-assets.js?v=803"></script>
+<script src="npc-identities.js?v=803"></script>
+<script src="npc-spawns.js?v=803"></script>
 <script src="real-estate.js?v=435&visual=400&runtime=387&rig=186&atlas=202&physics=232&reuse=411"></script>
 <script src="real-estate-mesh-workflow.js?v=423"></script>
 <script src="real-estate-placement.js?v=2"></script>

@@ -40,9 +40,11 @@ class OverheadPoolM646(unittest.TestCase):
         s = (ROOT/'src/client/combat/HealthBarView.luau').read_text()
         # Adapt only Luau syntax; keep actual view behavior and callbacks intact.
         s = s.replace(': {[string]: string}', '').replace(': {[string]: any}', '')
-        s = re.sub(r': (?:Instance|UICorner|Model|BasePart|PlayerGui|Tween|Frame|UIStroke|Color3|number|string|boolean|any)(?:\?)?(?=[,)=\s]|$)', '', s)
+        s = re.sub(r': (?:Instance|UICorner|Model|BasePart|PlayerGui|Tween|Frame|UIStroke|TextLabel|Color3|number|string|boolean|any)(?:\?)?(?=[,)=\s]|$)', '', s)
         s = s.replace(': {RBXScriptConnection}', '').replace('generation += 1', 'generation = generation + 1')
         conversions = {
+            'if isMonster then Rarity.StarColor(model:GetAttribute("MonsterRarity")) else nil': 'isMonster and Rarity.StarColor(model:GetAttribute("MonsterRarity")) or nil',
+            'if hasPersonalName then displayName(model, monster) else Language.FromSource(displayName(model, monster))': 'hasPersonalName and displayName(model, monster) or Language.FromSource(displayName(model, monster))',
             'return if Language.Current() == "ru-ru" and type(russian) == "string" and russian ~= "" then russian else english': 'return (Language.Current() == "ru-ru" and type(russian) == "string" and russian ~= "") and russian or english',
             'local text = if monster then tostring': 'local text = monster and tostring',
             'else tostring(model:GetAttribute("CharacterDisplayName") or model.Name)': 'or tostring(model:GetAttribute("CharacterDisplayName") or model.Name)',

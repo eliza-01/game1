@@ -9,6 +9,7 @@ local all={}
 Instance={new=function(class)
  local i={ClassName=class,attrs={}}
  function i:SetAttribute(k,v) self.attrs[k]=v end
+ function i:Clone() local c=Instance.new(self.ClassName);for k,v in pairs(self) do if k~="Parent" then c[k]=v end end;return c end
  function i:Destroy() self.Parent=nil;self.destroyed=true end
  all[#all+1]=i;return i
 end}
@@ -24,8 +25,8 @@ local text={GetTextSize=function(_,s,size) return {X=#s*size} end}
 local lang={locale='en-us',Changed=signal(),FromSource=function(s)return s end,Current=function()return lang.locale end,Has=function()return false end};lang.Current=function()return lang.locale end
 local iconCount=0
 local icons={Create=function(parent) iconCount=iconCount+1;local p=Instance.new('Frame');p.Parent=parent;return p,{} end,DangerColor=function()return 'danger' end}
-local node={};node.Parent=node;function node:WaitForChild(k) if k=='localization' then return self end;return k end
-script={Parent=node};game={GetService=function(_,k)return ({TweenService=tween,TextService=text})[k]end};require=function(k)return ({LanguageState=lang,MonsterIconView=icons,NpcDisplayNameFormatter={Format=function(s)return s end}})[k]end
+local node={};node.Parent=node;function node:WaitForChild(k) if k=='localization' or k=='Game1Shared' or k=='monster' then return self end;return k end
+script={Parent=node};game={GetService=function(_,k)return ({TweenService=tween,TextService=text,ReplicatedStorage=node})[k]end};require=function(k)return ({LanguageState=lang,MonsterIconView=icons,MonsterRarity={StarColor=function()return nil end,NormalColor="red"},NpcDisplayNameFormatter={Format=function(s)return s end}})[k]end
 local View=assert(loadfile(arg[1]))()
 local function model(attrs)
  local m={Name='actor',attrs=attrs,signals={}}
@@ -55,6 +56,11 @@ v.Bind(parent,b,br,style);v.SetMaxDistance(500);v.SetSegments(true,true)
 assert(gui.Adornee==br and gui.Enabled and fill.Size=='0.2,1' and title.Text=='Guard' and gui.attrs.WorldInputPassthrough==nil and tweenCount==1)
 a:Set('HP',90);stale();assert(fill.Size=='0.2,1' and tweenCount==1)
 lang.locale='ru-ru';lang.Changed:Fire();assert(gui.MaxDistance==500 and tweenCount==1)
-v.Unbind();v.Bind(parent,a,ar,style);assert(title.Text=='Гремлин' and fill.Size=='0.9,1');v.Destroy()
+b:Set('NpcDefinitionId','npc_marcus');b:Set('NpcDisplayName','Marcus 02');b:Set('NpcTitle','North Gate Guard')
+local role;for _,i in ipairs(all) do if i.Name=='NpcTitle' then role=i end end
+assert(role and role.Visible and role.Text=='North Gate Guard' and title.Text=='Marcus 02')
+b:Set('NpcTitle','');assert(not role.Visible)
+b:Set('NpcTitle','North Gate Guard');assert(role.Visible)
+v.Unbind();v.Bind(parent,a,ar,style);assert(title.Text=='Гремлин' and fill.Size=='0.9,1' and not role.Visible and role.Text=='');v.Destroy()
 for _,s in pairs(a.signals) do assert(next(s.listeners)==nil) end;assert(next(lang.Changed.listeners)==nil and gui.destroyed)
 print('M646 actual HealthBarView bind/unbind, stale HP, tween, locale, GP portrait, NPC distance OK')

@@ -36,8 +36,8 @@ class AnimationScanConflictsM84(unittest.TestCase):
 
     def test_npc_two_aliases_are_unassigned_and_safe(self):
         animations = self.store("npc")
-        names = ("example_1hs_combat_idle.rbxm", "example_1hs_idle_combat.rbxm",
-                 "example_base_death.rbxm")
+        names = ("example_01_1hs_combat_idle.rbxm", "example_1hs_idle_combat.rbxm",
+                 "example_01_base_death.rbxm")
         self.seed(names)
         result = animations.scan_folder("example", str(self.inbox))
         self.assertEqual(result["created"], 1)
@@ -49,7 +49,7 @@ class AnimationScanConflictsM84(unittest.TestCase):
 
     def test_removed_registration_stays_archived_after_conflicting_scan(self):
         animations = self.store("npc")
-        path = self.inbox / "example_1hs_combat_idle.rbxm"
+        path = self.inbox / "example_01_1hs_combat_idle.rbxm"
         path.write_bytes(b"published-original")
         animations.scan_folder("example", str(self.inbox))
         row = animations.snapshot("example")["items"][0]

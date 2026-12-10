@@ -28,7 +28,14 @@
           "group": ":sword:attack",
           "id": "mmxgqxzru6gyi1p",
           "normalizedTime": 0.3886861313868613,
-          "variant": ""
+          "variant": "",
+          "weaponOverrides": {
+            "dagger": {
+              "gain": 1.0,
+              "group": ":dagger:attack",
+              "variant": ""
+            }
+          }
         }
       ]
     },
@@ -44,7 +51,14 @@
           "group": ":sword:attack",
           "id": "mmxgskx38efn1sb",
           "normalizedTime": 0.4276155717761557,
-          "variant": ""
+          "variant": "",
+          "weaponOverrides": {
+            "dagger": {
+              "gain": 1.0,
+              "group": ":dagger:attack",
+              "variant": ""
+            }
+          }
         }
       ]
     },
@@ -60,7 +74,14 @@
           "group": ":sword:attack",
           "id": "mmxgsnoc9h29rwp",
           "normalizedTime": 0.4604622871046229,
-          "variant": ""
+          "variant": "",
+          "weaponOverrides": {
+            "dagger": {
+              "gain": 1.0,
+              "group": ":dagger:attack",
+              "variant": ""
+            }
+          }
         }
       ]
     },

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "KBN-0047",
+  "title": "NPC identities · profiles · animation contract",
+  "domain": "Gameplay",
+  "status": "VALIDATING",
+  "priority": "P1",
+  "owner": "Owner + Codex",
+  "favorite": false,
+  "specPath": "docs/kanban/specs/KBN-0047.md",
+  "specSha256": "772dfeec258be112ff96031b881d82b31705e4b1786d4b0a351ac86693387788",
+  "dependsOn": [],
+  "revision": 1,
+  "updatedAt": "2026-12-10T05:30:00+00:00",
+  "tasks": [
+    {
+      "id": "KBN-0047-T01",
+      "title": "Asset / Profile / Definition / Spawn and migration",
+      "done": true
+    },
+    {
+      "id": "KBN-0047-T02",
+      "title": "NPC animation slots, provenance and naming warning",
+      "done": true
+    },
+    {
+      "id": "KBN-0047-T03",
+      "title": "Native Studio and DEV validation",
+      "done": false
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "KBN-0047-A01",
+      "title": "Repository, Chromium and runtime resolver / pooled view tests",
+      "status": "PASS",
+      "evidence": "M803 six profile tests, existing M646 pooled view tests, last dump 6/6 placements preserved; published animation ID preserved on rename."
+    },
+    {
+      "id": "KBN-0047-A02",
+      "title": "Native Studio / DEV NPC definitions, LOD and animation/audio regression",
+      "status": "NOT_RUN",
+      "evidence": "Owner acceptance pending. M804 dialog interaction not in M803."
+    }
+  ]
+}

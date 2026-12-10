@@ -73,6 +73,10 @@ end
 
 local NpcDisplayNameFormatter = require(script.Parent:WaitForChild("NpcDisplayNameFormatter"))
 local function displayName(model: Model, monster: boolean): string
+    local personalName = model:GetAttribute("NpcDisplayName")
+    if model:GetAttribute("NpcDefinitionId") ~= nil and type(personalName) == "string" and personalName ~= "" then
+        return personalName -- explicit name, no slug formatter or digit stripping
+    end
     local text = rawDisplayName(model, monster)
     if model:GetAttribute("Game1NpcRuntime") == true or model:GetAttribute("NpcSlug") ~= nil then
         return NpcDisplayNameFormatter.Format(text)
@@ -83,6 +87,8 @@ end
 function HealthBarView.Create(): any
     local model, anchor, currentStyle
     local monster, layout, nameText, level
+    local npcTitle: TextLabel? = nil
+    local npcTitleHeight = 0
     local generation = 0
     local maxDistanceOverride = nil
 
@@ -225,6 +231,7 @@ function HealthBarView.Create(): any
         local enabled = visibleName or visibleHP or showPortrait
         if gui.Enabled ~= enabled then gui.Enabled = enabled end
         if titleLine.Visible ~= visibleName then titleLine.Visible = visibleName end
+        if npcTitle then npcTitle.Visible = visibleName and npcTitleHeight > 0 end
         if plate.Visible ~= visibleHP then plate.Visible = visibleHP end
         debugLine.Visible = hasPortrait and visibleName
     end
@@ -244,7 +251,9 @@ function HealthBarView.Create(): any
     function view.ApplyStyle(settings: {[string]: any})
         if not model then return end
         currentStyle = settings
-        nameText = Language.FromSource(displayName(model, monster))
+        local personalName = model:GetAttribute("NpcDisplayName")
+        local hasPersonalName = model:GetAttribute("NpcDefinitionId") ~= nil and type(personalName) == "string" and personalName ~= ""
+        nameText = if hasPersonalName then displayName(model, monster) else Language.FromSource(displayName(model, monster))
         title.Text = nameText
         level = if monster then tonumber(model:GetAttribute("Level")) else nil
         number.Visible = monster and level ~= nil and level > 0
@@ -266,6 +275,22 @@ function HealthBarView.Create(): any
         local starWidth = if star.Visible then measure("*", titleSize) else 0
         local levelWidth = if number.Visible then measure(number.Text, levelSize) + 5 else 0
         local lineWidth = math.max(width + 28, nameWidth + starWidth + levelWidth + 6)
+        local role = model:GetAttribute("NpcTitle")
+        npcTitleHeight = 0
+        if model:GetAttribute("NpcDefinitionId") ~= nil and type(role) == "string" and role ~= "" then
+            if not npcTitle then
+                npcTitle = title:Clone()
+                npcTitle.Name = "NpcTitle"
+                npcTitle.TextColor3 = Color3.fromRGB(228, 194, 115)
+                npcTitle.Parent = gui
+            end
+            npcTitle.Text = role
+            npcTitle.TextSize = math.max(10, titleSize - 2)
+            npcTitleHeight = npcTitle.TextSize + 4
+            lineWidth = math.max(lineWidth, measure(role, npcTitle.TextSize) + 6)
+            npcTitle.Position = UDim2.fromOffset(0, portraitHeight)
+            npcTitle.Size = UDim2.fromOffset(lineWidth, npcTitleHeight)
+        end
         local statsHeight = if hasPortrait then 17 else 0
         if hasPortrait then
             debugLine.Text = string.format("%s · %d HP · %d ATK%s",
@@ -273,7 +298,7 @@ function HealthBarView.Create(): any
                 tonumber(model:GetAttribute("MaxHP")) or 0, tonumber(model:GetAttribute("Damage")) or 0,
                 if model:GetAttribute("GameplayTestVisualPlaceholder") then " · proxy" else "")
         end
-        gui.Size = UDim2.fromOffset(lineWidth, lineHeight + height + 13 + portraitHeight + statsHeight)
+        gui.Size = UDim2.fromOffset(lineWidth, lineHeight + height + 13 + portraitHeight + statsHeight + npcTitleHeight)
         -- A generous camera-distance cap avoids clipping a monster whose root
         -- is within the actual player-centered radius in third-person view.
         if monster then
@@ -281,7 +306,7 @@ function HealthBarView.Create(): any
         end
         if maxDistanceOverride then gui.MaxDistance = maxDistanceOverride end
         gui.StudsOffsetWorldSpace = Vector3.new(0, baseOffset + spec.offsetStuds + (if hasPortrait then 1 else 0), 0)
-        titleLine.Position = UDim2.fromOffset(0, portraitHeight)
+        titleLine.Position = UDim2.fromOffset(0, portraitHeight + npcTitleHeight)
         titleLine.Size = UDim2.fromOffset(lineWidth, lineHeight)
         title.TextSize = titleSize
         title.Size = UDim2.fromOffset(nameWidth, lineHeight)
@@ -290,9 +315,9 @@ function HealthBarView.Create(): any
         number.Size = UDim2.fromOffset(levelWidth, lineHeight)
         number.TextXAlignment = Enum.TextXAlignment.Right
         plate.Size = UDim2.fromOffset(width, height)
-        debugLine.Position = UDim2.fromOffset(0, portraitHeight + lineHeight)
+        debugLine.Position = UDim2.fromOffset(0, portraitHeight + npcTitleHeight + lineHeight)
         debugLine.Size = UDim2.fromOffset(lineWidth, statsHeight)
-        plate.Position = UDim2.new(0.5, 0, 0, portraitHeight + lineHeight + statsHeight + 2)
+        plate.Position = UDim2.new(0.5, 0, 0, portraitHeight + npcTitleHeight + lineHeight + statsHeight + 2)
         border.Thickness = spec.border
         local pad = math.min(3, math.max(1, math.floor(height / 7)))
         track.Position = UDim2.fromOffset(pad, pad)
@@ -346,6 +371,8 @@ function HealthBarView.Create(): any
         gui.MaxDistance = 260
         gui.StudsOffsetWorldSpace = Vector3.zero
         title.Text, number.Text, debugLine.Text = "", "", ""
+        npcTitleHeight = 0
+        if npcTitle then npcTitle.Text = ""; npcTitle.Visible = false end
         titleLine.Visible, number.Visible, star.Visible, debugLine.Visible, plate.Visible = false, false, false, false, false
         star.TextColor3 = Rarity.NormalColor
         fill.Size = UDim2.fromScale(0, 1)
@@ -398,6 +425,11 @@ function HealthBarView.Create(): any
         end
         for _, attribute in ipairs({"Level", "MonsterAggressive", "MonsterRarity", "MonsterNameRu", "NpcDisplayName", "CharacterDisplayName"}) do
             connect(model:GetAttributeChangedSignal(attribute), function() view.ApplyStyle(currentStyle) end)
+        end
+        if model:GetAttribute("Game1NpcRuntime") == true or model:GetAttribute("NpcSlug") ~= nil then
+            for _, attribute in ipairs({"NpcTitle", "NpcDefinitionId"}) do
+                connect(model:GetAttributeChangedSignal(attribute), function() view.ApplyStyle(currentStyle) end)
+            end
         end
         connect(model:GetAttributeChangedSignal("HP"), update)
         connect(model:GetAttributeChangedSignal("MaxHP"), function() view.ApplyStyle(currentStyle) end)

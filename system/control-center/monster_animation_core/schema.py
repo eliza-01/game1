@@ -68,6 +68,10 @@ class MonsterAnimationSchemaMixin:
                 """
             )
             clip_columns = {str(row[1]) for row in connection.execute("PRAGMA table_info(monster_animation_clips)")}
+            if self.kind == "npc" and "source_origin" not in clip_columns:
+                # Preserve actual authoring filename; managed canonical copies
+                # alone cannot prove that the imported file followed the standard.
+                connection.execute("ALTER TABLE monster_animation_clips ADD COLUMN source_origin TEXT NOT NULL DEFAULT ''")
             if "source_sha256" not in clip_columns:
                 connection.execute("ALTER TABLE monster_animation_clips ADD COLUMN source_sha256 TEXT NOT NULL DEFAULT ''")
             if "content_updated_at" not in clip_columns:

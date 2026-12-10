@@ -49,6 +49,7 @@ local currentActionComposed = false
 local currentActionTimeline = nil
 local currentActionClipId = ""
 local currentActionToken = 0
+local currentActionSoundWeapon = nil
 local attackLowerBodyActive = false
 local connections = {}
 local lifeTransition = false
@@ -800,6 +801,7 @@ function CharacterAnimationController.PlayAction(slot: string)
         track.Looped = false
         track:Play(0.06, 1, speed)
         currentAction = track
+        currentActionSoundWeapon = character:GetAttribute("EquippedWeaponType") or "hands"
         currentActionSlot = slot
         currentActionLockedUntil = 0
         currentActionClipId = clipId
@@ -836,6 +838,7 @@ function CharacterAnimationController.PlayAction(slot: string)
     currentAction = nil  -- the track is purely optional presentation
     currentActionComposed = false
     currentActionSlot = "attack"
+    currentActionSoundWeapon = boundCharacter:GetAttribute("EquippedWeaponType") or "hands"
     currentActionClipId = clipId
     currentActionTimeline = timeline
     currentActionLockedUntil = actionStartedAt + runtimeDuration
@@ -1091,7 +1094,7 @@ function CharacterAnimationController.GetSoundTracks(model)
     local base = currentLoop
     if action and currentActionSlot ~= "attack" then base = nil end
     if character:GetAttribute("LifeState") ~= "Alive" then base = nil end
-    return base, action, currentActionSlot, currentActionToken
+    return base, action, currentActionSlot, currentActionToken, action and currentActionSoundWeapon or nil
 end
 
 function CharacterAnimationController.Start()

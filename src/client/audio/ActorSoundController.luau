@@ -119,15 +119,28 @@ end
 local function clipRow(actor, asset)
     return actor.clips[actor.runAliases and actor.runAliases[asset] or asset]
 end
-local function sample(r, state, track, asset, dt, position, mode, playKey)
+local function sample(r, state, track, asset, dt, position, mode, playKey, weapon)
     local row = clipRow(r.actor, asset or Sampler.Asset(track))
     local selectCue
-    Sampler.Step(state, track, row, dt, mode, r.fresh, r.starts[track] == true, function(marker)
+    if r.player and row and row.hasWeaponOverrides and not weapon then
+        -- Fallback for ordinary replicated non-attack tracks (e.g. equip).
+        -- Attack owners return their captured type. Do not recapture on a handoff.
+        if state.row == row and state.track == track and not r.starts[track] and state.playKey == playKey then
+            weapon = state.weapon
+        else
+            weapon = r.model:GetAttribute("EquippedWeaponType") or "hands"
+        end
+    end
+    if weapon == "" then weapon = "hands" end
+    Sampler.Step(state, track, row, dt, mode, r.fresh, r.starts[track] == true, function(marker, cueWeapon)
         local gain
         local authoredTime=marker.time
         if marker.event=="step" then
             if selectCue==nil then selectCue=RunSurface.ForSample(r.model,row) or false end
             if selectCue then marker,gain=selectCue(marker) end
+        end
+        if r.player and marker.weaponOverrides and cueWeapon then
+            marker = marker.weaponOverrides[cueWeapon] or marker
         end
         local combat = marker.event == "attack" or marker.event == "release"
         local ownStep=r.player==Players.LocalPlayer and marker.event=="step"
@@ -138,19 +151,19 @@ local function sample(r, state, track, asset, dt, position, mode, playKey)
                 :format(Sampler.Asset(track),authoredTime or -1,track.TimePosition/track.Length,track.Speed,track.Length,
                 tostring(marker.group),tostring(id),tostring(reason or played)))
         end
-    end, playKey, r.model:GetAttribute("LifeState") == "DeathIdle")
+    end, playKey, r.model:GetAttribute("LifeState") == "DeathIdle", weapon)
 end
 local function step(r, dt, position)
     if not r.model.Parent or not r.root.Parent or subject(r.model,r.player) ~= r.actor or rigOf(r.model,r.player) ~= r.rig
         or (r.root.Position-position).Magnitude > r.radius then remove(r.model); return end
-    local main, base, lowerId, composed, playKey
+    local main, base, lowerId, composed, playKey, weapon
     if r.player == Players.LocalPlayer then
         local slot
-        base, main, slot, playKey = Local.GetSoundTracks(r.model)
+        base, main, slot, playKey, weapon = Local.GetSoundTracks(r.model)
         composed = main ~= nil and slot == "attack"
         -- No Animator search for local source selection; the owner knows both tracks.
     elseif r.player then
-        main, base, composed, playKey = Remote.GetSoundTracks(r.player,r.model)
+        main, base, composed, playKey, weapon = Remote.GetSoundTracks(r.player,r.model)
         if composed then base = base or bestTrack(r, main, true)
         else main = bestTrack(r, nil, false) end
     else
@@ -166,7 +179,7 @@ local function step(r, dt, position)
     if not base and row and (row.slot == "run" or row.slot == "walk") then base, main = main, nil end
     local baseRow = clipRow(r.actor, lowerId or Sampler.Asset(base))
     local moving = composed and baseRow and (baseRow.slot == "walk" or baseRow.slot == "run")
-    sample(r,r.main,main,nil,dt,position,moving and "nonsteps" or "all",playKey)
+    sample(r,r.main,main,nil,dt,position,moving and "nonsteps" or "all",playKey,weapon)
     sample(r,r.lower,base,lowerId,dt,position,composed and "steps" or "all")
     r.fresh=false;table.clear(r.starts)
 end

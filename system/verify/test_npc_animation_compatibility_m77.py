@@ -22,8 +22,8 @@ class M77CompatibilityTests(unittest.TestCase):
         self.anim = MonsterAnimationStore(self.root, kind='npc')
         inbox = self.root / 'inbox'
         inbox.mkdir()
-        for name in ('generic_base_idle_special_01.rbxm','generic_1hs_idle_special_01.rbxm',
-                     'generic_unarmed_attack_01.rbxm','generic_base_death.rbxm'):
+        for name in ('generic_01_base_idle_special_01.rbxm','generic_01_1hs_idle_special_01.rbxm',
+                     'generic_01_unarmed_attack_01.rbxm','generic_01_base_death.rbxm'):
             (inbox / name).write_bytes(name.encode())
         self.anim.scan_folder('generic', str(inbox))
 
@@ -90,7 +90,7 @@ class M77CompatibilityTests(unittest.TestCase):
 
     def test_unarmed_is_own_animation_set_with_melee_damage(self):
         self.assertIn('unarmed',WEAPON_SETS)
-        self.assertEqual(parse('generic_unarmed_attack_01.rbxm','generic')['weaponSet'],'unarmed')
+        self.assertEqual(parse('generic_01_unarmed_attack_01.rbxm','generic')['weaponSet'],'unarmed')
         self.assertEqual(self.find('unarmed','attack')['compatibleWith'],['unarmed'])
         equipment = (ROOT/'src/server/npc/NpcEquipmentService.luau').read_text()
         self.assertIn('WeaponAttackMovement.AnimationSetForType("hands")',equipment)

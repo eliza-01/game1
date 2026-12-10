@@ -208,7 +208,7 @@ class SoundCatalog:
         return {'items':items,'monsters':monsters,'owners':self.owners(monsters, subject_entries),'events':list(EVENTS), 'defaults':DEFAULTS,
                 'publication':{k:config.get(k) for k in ('configured','creatorType','creatorId')}}
 
-    def register(self, data):
+    def _prepare_registration(self, data):
         owner = str(data.get('owner',''))
         name, event = str(data.get('name','')), str(data.get('event',''))
         prefix,name = self.identity(owner,name,event,data.get('sourceFilename',''))
@@ -226,46 +226,107 @@ class SoundCatalog:
                 or type(replacement.get('id')) is not int or replacement['id'] <= 0
                 or not isinstance(replacement.get('sha'), str) or not SHA.fullmatch(replacement['sha'])):
             raise ValueError('Replacement requires the existing sound ID and SHA256')
+        return owner,name,event,prefix,raw,conversion,rate,duration,sha,events,settings,replacement,data.get('variant')
+
+    def _register_prepared(self, c, prepared, created=None):
+        owner,name,event,prefix,raw,conversion,rate,duration,sha,events,settings,replacement,variant = prepared
+        if replacement is not None and variant in ('', None):
+            raise ValueError('Replacement requires an explicit variant')
+        if variant in ('',None):
+            used = {r[0] for r in c.execute('SELECT variant FROM sound_variants WHERE owner=? AND name=? AND event=?',(owner,name,event))}
+            variant = next((i for i in range(1,1000) if i not in used),0)
+        if isinstance(variant,bool) or not re.fullmatch(r'[0-9]{1,3}',str(variant)) or not 1<=int(variant)<=999:
+            raise ValueError('Variant must be 01–999')
+        variant = int(variant)
+        filename = self.filename(prefix,name,event,variant)
+        existing = c.execute('SELECT id,sha,filename FROM sound_variants WHERE owner=? AND name=? AND event=? AND variant=?',(owner,name,event,variant)).fetchone()
+        if replacement is not None:
+            if not existing or existing['id'] != replacement['id'] or existing['sha'] != replacement['sha']:
+                raise ValueError('Sound changed since selection; refresh the library and confirm again')
+            if not replacement_allowed(c.execute('SELECT * FROM sound_publications WHERE sha=?', (existing['sha'],))):
+                raise ValueError('Publication is still pending or uncertain; resolve the existing publication before replacing')
+        if existing:
+            if existing['sha'] == sha: return {'id':existing['id'],'filename':existing['filename'],'existing':True,'conversion':conversion}
+            if replacement is None:
+                raise ValueError('Variant already registered; confirm replacement or choose another variant')
+        if not existing and c.execute('SELECT id FROM sound_variants WHERE filename=?',(filename,)).fetchone():
+            raise ValueError('Filename belongs to another sound; choose another name or variant')
+        dest = self.path(sha)
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        if dest.exists():
+            if hashlib.sha256(dest.read_bytes()).hexdigest()!=sha: raise ValueError('Stored WAV hash mismatch')
+        else:
+            tmp=dest.with_suffix('.tmp')
+            try:
+                tmp.write_bytes(raw); tmp.replace(dest)
+            finally:
+                tmp.unlink(missing_ok=True)
+            if created is not None and not c.execute('SELECT 1 FROM sound_content WHERE sha=?',(sha,)).fetchone():
+                created.append(dest)
+        c.execute('INSERT OR IGNORE INTO sound_content VALUES (?,?,?)',(sha,rate,duration))
+        if existing:
+            # Preserve the previous approved publication for each creator until the new WAV is approved.
+            c.execute('INSERT INTO sound_variant_revisions(variant_id,sha) VALUES (?,?)', (existing['id'],existing['sha']))
+            c.execute('UPDATE sound_variants SET sha=? WHERE id=?', (sha,existing['id']))
+            return {'id':existing['id'],'filename':existing['filename'],'replaced':True,'existing':False,'conversion':conversion}
+        cur=c.execute('INSERT INTO sound_variants(owner,name,event,variant,sha,filename,events,profile) VALUES (?,?,?,?,?,?,?,?)',
+                      (owner,name,event,variant,sha,filename,json.dumps(events),json.dumps(settings)))
+        return {'id':cur.lastrowid,'filename':filename,'existing':False,'conversion':conversion}
+
+    def register(self, data):
+        prepared = self._prepare_registration(data)
         # Same lock order as publication: never change a source while it is being submitted.
-        with (self.publication_lock if replacement is not None else nullcontext()), self.lock, connect(self.db) as c:
+        with (self.publication_lock if prepared[-2] is not None else nullcontext()), self.lock, connect(self.db) as c:
             c.execute('BEGIN IMMEDIATE')
-            variant = data.get('variant')
-            if replacement is not None and variant in ('', None):
-                raise ValueError('Replacement requires an explicit variant')
-            if variant in ('',None):
-                used = {r[0] for r in c.execute('SELECT variant FROM sound_variants WHERE owner=? AND name=? AND event=?',(owner,name,event))}
-                variant = next((i for i in range(1,1000) if i not in used),0)
-            if isinstance(variant,bool) or not re.fullmatch(r'[0-9]{1,3}',str(variant)) or not 1<=int(variant)<=999:
-                raise ValueError('Variant must be 01–999')
-            variant = int(variant)
-            filename = self.filename(prefix,name,event,variant)
-            existing = c.execute('SELECT id,sha,filename FROM sound_variants WHERE owner=? AND name=? AND event=? AND variant=?',(owner,name,event,variant)).fetchone()
-            if replacement is not None:
-                if not existing or existing['id'] != replacement['id'] or existing['sha'] != replacement['sha']:
-                    raise ValueError('Sound changed since selection; refresh the library and confirm again')
-                if not replacement_allowed(c.execute('SELECT * FROM sound_publications WHERE sha=?', (existing['sha'],))):
-                    raise ValueError('Publication is still pending or uncertain; resolve the existing publication before replacing')
-            if existing:
-                if existing['sha'] == sha: return {'id':existing['id'],'filename':existing['filename'],'existing':True,'conversion':conversion}
-                if replacement is None:
-                    raise ValueError('Variant already registered; confirm replacement or choose another variant')
-            if not existing and c.execute('SELECT id FROM sound_variants WHERE filename=?',(filename,)).fetchone():
-                raise ValueError('Filename belongs to another sound; choose another name or variant')
-            dest = self.path(sha)
-            dest.parent.mkdir(parents=True,exist_ok=True)
-            if dest.exists():
-                if hashlib.sha256(dest.read_bytes()).hexdigest()!=sha: raise ValueError('Stored WAV hash mismatch')
-            else:
-                tmp=dest.with_suffix('.tmp'); tmp.write_bytes(raw); tmp.replace(dest)
-            c.execute('INSERT OR IGNORE INTO sound_content VALUES (?,?,?)',(sha,rate,duration))
-            if existing:
-                # Preserve the previous approved publication for each creator until the new WAV is approved.
-                c.execute('INSERT INTO sound_variant_revisions(variant_id,sha) VALUES (?,?)', (existing['id'],existing['sha']))
-                c.execute('UPDATE sound_variants SET sha=? WHERE id=?', (sha,existing['id']))
-                return {'id':existing['id'],'filename':existing['filename'],'replaced':True,'existing':False,'conversion':conversion}
-            cur=c.execute('INSERT INTO sound_variants(owner,name,event,variant,sha,filename,events,profile) VALUES (?,?,?,?,?,?,?,?)',
-                          (owner,name,event,variant,sha,filename,json.dumps(events),json.dumps(settings)))
-            return {'id':cur.lastrowid,'filename':filename,'existing':False,'conversion':conversion}
+            return self._register_prepared(c, prepared)
+
+    def register_batch(self, data):
+        """One group, explicit numbered source variants, one SQLite transaction.
+
+        Keep the existing transport size budget; no publication is triggered.
+        """
+        files = data.get('files')
+        if not isinstance(files,list) or not 2 <= len(files) <= 999:
+            raise ValueError('Select 2–999 WAV variants from one group')
+        shared = {key:data[key] for key in ('owner','name','event','events','profile') if key in data}
+        if not isinstance(shared.get('name',''),str) or not isinstance(shared.get('event',''),str):
+            raise ValueError('Invalid sound group')
+        prefix,name = self.identity(str(shared.get('owner','')),shared.get('name',''),shared.get('event',''))
+        stems = {'_'.join(filter(None,(prefix,name,shared['event']))), '_'.join(filter(None,(name,shared['event'])))}
+        group, seen, size = None, set(), 0
+        entries = []
+        for item in files:
+            if not isinstance(item,dict): raise ValueError('Invalid WAV variant')
+            filename = item.get('sourceFilename','')
+            match = re.fullmatch(r'([a-z0-9]+(?:_[a-z0-9]+)*)_([0-9]{2,3})\.wav',filename) if isinstance(filename,str) else None
+            if not match or not 1 <= int(match[2]) <= 999 or match[1] not in stems or (group is not None and match[1]!=group):
+                raise ValueError('All WAV filenames must share one canonical group and differ only by variant number (01–999)')
+            group, variant = match[1], int(match[2])
+            if variant in seen: raise ValueError('Duplicate WAV variant: '+filename)
+            seen.add(variant)
+            encoded = item.get('wav')
+            if not isinstance(encoded,str): raise ValueError('Invalid WAV encoding: '+filename)
+            size += len(encoded)*3//4 - (len(encoded)-len(encoded.rstrip('=')))
+            if size > MAX_BYTES: raise ValueError('Combined WAV size must be at most 20 MiB')
+            entries.append(dict(shared,sourceFilename=filename,variant=variant,wav=encoded,replace=item.get('replace')))
+        prepared = []
+        for entry in entries:
+            try: prepared.append(self._prepare_registration(entry))
+            except (ValueError,TypeError,OSError) as exc: raise ValueError(entry['sourceFilename']+': '+str(exc)) from exc
+        # All files are decoded and validated before mutation; publication and replacement CAS stay serialized.
+        created = []
+        with (self.publication_lock if any(p[-2] is not None for p in prepared) else nullcontext()), self.lock:
+            try:
+                with connect(self.db) as c:
+                    c.execute('BEGIN IMMEDIATE')
+                    result = []
+                    for entry, value in zip(entries,prepared):
+                        try: result.append(self._register_prepared(c,value,created))
+                        except (ValueError,TypeError,OSError) as exc: raise ValueError(entry['sourceFilename']+': '+str(exc)) from exc
+            except Exception:
+                for path in created: path.unlink(missing_ok=True)
+                raise
+        return {'items':result}
 
     def row(self, ident):
         with connect(self.db) as c:

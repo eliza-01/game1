@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "27afc998ba038cad0b253d025d607e5201bc48dc61e498bf425fe83af70a8a59",
+  "specSha256": "9138b0d6e072b7dc257e8e0451d9dd16cb2843add53d1ff506eb1c0e623b2a33",
   "dependsOn": [],
-  "revision": 22,
-  "updatedAt": "2026-12-09T22:21:48.809900+00:00",
+  "revision": 23,
+  "updatedAt": "2026-12-09T22:59:05.991119+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -379,6 +379,12 @@
       "title": "M802b: native hotbar rapid weapon switches",
       "status": "NOT_RUN",
       "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A41",
+      "title": "M802d: atomic multi-WAV registration and confirmed replacement",
+      "status": "PASS",
+      "evidence": "6/6 focused, 61/61 profile/regression including Chromium and actual SQLite; cloud/native NOT_RUN."
     }
   ]
 }

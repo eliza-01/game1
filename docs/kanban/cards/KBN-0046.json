@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0046.md",
-  "specSha256": "df8966eb4cde2cc11c3c7249d20d83faf6b67f9cde76c5e7212faf2bedb1ff39",
+  "specSha256": "536b4f8956fb58ae0d81cb2ee502d380b4829d0d3e18358fe9697d69bba85b0d",
   "dependsOn": [],
-  "revision": 2,
-  "updatedAt": "2026-12-10T00:30:00+00:00",
+  "revision": 5,
+  "updatedAt": "2026-12-10T03:10:00+00:00",
   "tasks": [
     {
       "id": "KBN-0046-T01",
@@ -34,13 +34,13 @@
       "id": "KBN-0046-A01",
       "title": "Offline actual modules with Lua Roblox doubles and registry integration",
       "status": "PASS",
-      "evidence": "4/4 M802; 47 PASS / 1 SKIP / 6 baseline failures in 54 tests; M800j 4/4, M139 guard 5/5, verify.py PASS. Native NOT_RUN."
+      "evidence": "M802g 6/6 PASS actual WalletHud + original HudIcons + inventory via Roblox doubles; original atlas ID/rect verified. Native NOT_RUN."
     },
     {
       "id": "KBN-0046-A02",
       "title": "Native Studio / published DEV desktop & mobile, combat input and audio",
       "status": "NOT_RUN",
-      "evidence": "M802 owner reported coin click no-op; M802a direct coin + input guard + diagnostic state, pending native retest."
+      "evidence": "M802g restores original artwork after owner reported G glyph. Native coin click/render/PC/mobile acceptance open. Normal Rojo live sync, no restart."
     }
   ]
 }

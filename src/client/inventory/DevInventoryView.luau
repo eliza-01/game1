@@ -82,7 +82,7 @@ function View.Create(wallet, plate, coin, config)
     ghost.Visible = false
     ghost.Parent = gui
 
-    -- The wallet owns the actual coin button; no transparent sibling hitbox
+    -- The wallet owns the original coin Frame; no transparent sibling hitbox
     -- and no separate position/anchor synchronization.
     local view = {Gui = gui, Toggle = coin, Inventory = inventory, Hotbar = hotbar}
     local walletOrder = wallet.DisplayOrder
@@ -110,8 +110,8 @@ function View.Create(wallet, plate, coin, config)
 
     function view.SetAvailable(available)
         gui.Enabled = available
-        coin.Active = available
-        coin.Interactable = available
+        -- The wallet owns the coin and always consumes its pointer input.
+        -- Controller.canUse gates the inventory, not the coin presentation.
     end
     function view.SetOpen(open)
         shade.Visible = open

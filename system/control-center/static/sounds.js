@@ -67,8 +67,90 @@
     if(!data||!el('file').files[0]||!variant)return null;
     return data.items.find(r=>r.owner===owner()&&r.name===el('name').value&&r.event===el('event').value&&r.variant===Number(variant))||null;
   }
+  const batchFiles=()=>Array.from(el('file').files);
+  function batchNames(files){
+    const seen=new Set();let stem='',size=0;
+    if(files.length<2||files.length>999)throw Error('Select 2–999 WAV variants from one group.');
+    const rows=files.map(file=>{
+      const m=/^([a-z0-9]+(?:_[a-z0-9]+)*)_([0-9]{2,3})\.wav$/.exec(file.name);
+      if(!m||Number(m[2])<1||Number(m[2])>999)throw Error(`Invalid numbered WAV: ${file.name}. Use _01 to _999.`);
+      if(stem&&stem!==m[1])throw Error('Select one sound group: filenames may differ only by variant number.');
+      stem=m[1];const variant=Number(m[2]);
+      if(seen.has(variant))throw Error(`Duplicate variant: ${file.name}`);
+      seen.add(variant);size+=file.size;
+      if(!file.size||file.size>20*1024*1024)throw Error(`Invalid WAV size: ${file.name}`);
+      return {file,variant};
+    });
+    if(size>20*1024*1024)throw Error('Combined WAV size must be at most 20 MiB per registration.');
+    return {stem,size,rows:rows.sort((a,b)=>a.variant-b.variant)};
+  }
+  function batchPlan(){
+    const plan=batchNames(batchFiles()),event=el('event').value,name=el('name').value;
+    if(!data.events.includes(event)||(!name&&!owner())||name.length>64)throw Error('Use one canonical sound name and event.');
+    if(owner()&&!allOwners().some(m=>m.slug===owner()))throw Error('Choose an available owner.');
+    const stems=[[prefix(),name,event],[name,event]].map(parts=>parts.filter(Boolean).join('_'));
+    if(!stems.includes(plan.stem))throw Error('Selected group does not match the WAV filenames.');
+    const wrong=mismatch();if(wrong)throw Error(wrong);
+    for(const row of plan.rows){
+      row.filename=[prefix(),name,event,String(row.variant).padStart(2,'0')].filter(Boolean).join('_')+'.wav';
+      row.collision=data.items.find(r=>r.owner===owner()&&r.name===name&&r.event===event&&r.variant===row.variant);
+    }
+    return plan;
+  }
+  function renderBatch(){
+    const hint=el('replacement-hint');el('local-preview').textContent='Preview first';el('local-preview').disabled=busy;
+    el('variant').placeholder='From filenames';el('filename').textContent='—';hint.hidden=true;
+    try{
+      const plan=batchPlan(),collisions=plan.rows.filter(r=>r.collision),blocked=collisions.filter(r=>!r.collision.replaceable);
+      el('filename').textContent=plan.rows.map(r=>r.filename).join(', ');
+      hint.hidden=!collisions.length;hint.textContent=blocked.length?`Publication in progress: ${blocked.map(r=>r.filename).join(', ')}. Finish publication before replacing.`:collisions.length?`${collisions.length} existing variant(s) · confirmation required. Approved audio remains active until replacement approval.`:'';
+      el('submit').disabled=busy||blocked.length>0;
+      if(!busy)el('submit').textContent=collisions.length?`Register / Replace ${plan.rows.length} WAVs…`:`Register ${plan.rows.length} WAVs`;
+    }catch(error){hint.hidden=false;hint.textContent=error.message;el('submit').disabled=true;if(!busy)el('submit').textContent='Register WAVs';}
+  }
+  function fillBatch(matchRegistered){
+    const files=batchFiles();stopAudio();el('source').hidden=false;el('source-name').textContent=`${files.length} WAV variants`;
+    el('source-meta').textContent=`${(files.reduce((sum,f)=>sum+f.size,0)/1024).toFixed(1)} KiB · ${files.map(f=>f.name).join(', ')}`;
+    el('name').value='';el('event').value='';el('variant').value='';
+    el('inference').textContent='Batch: one group, variant numbers taken from filenames.';
+    try{
+      const plan=batchNames(files),exact=matchRegistered&&data.items.find(r=>files.some(f=>f.name===r.filename)&&(!r.owner||allOwners().some(m=>m.slug===r.owner)));
+      if(exact)el('owner').value=exact.owner;
+      const parts=plan.stem.split('_'),event=parts.pop();
+      if(!data.events.includes(event))throw Error('The primary event must be immediately before the variant number.');
+      let name=parts.join('_');const hit=sourceOwner(plan.stem);
+      if(owner()&&hit.slug===owner())name=name===hit.prefix?'':name.slice(hit.prefix.length+1);
+      el('name').value=name;el('event').value=event;updateTags(true);
+      const resolved=batchPlan();feedback(`${resolved.rows.length} WAV variants ready. Register locally; publish separately.`);
+    }catch(error){updateTags(true);feedback(error.message,'error');}
+    filename();
+  }
+  async function submitBatch(){
+    const plan=batchPlan(),collisions=plan.rows.filter(r=>r.collision);
+    if(collisions.some(r=>!r.collision.replaceable))throw Error('Finish the existing publication before replacing.');
+    if(collisions.length&&!confirm(`Replace ${collisions.length} existing WAV variant(s)?\n${collisions.map(r=>r.filename).join('\n')}\nBindings and settings are preserved. Approved audio stays active until replacement approval.`)){feedback('Replacement cancelled.');return;}
+    const event=el('event').value,payload={owner:owner(),name:el('name').value,event,events:checked(el('extra')),files:[]};
+    el('file').disabled=true;el('owner').disabled=true;
+    try{
+      for(const row of plan.rows){
+        feedback(`Reading ${payload.files.length+1}/${plan.rows.length} · ${row.file.name}`,'busy');
+        const item={sourceFilename:row.file.name,wav:await readFile(row.file)};
+        if(row.collision)item.replace={id:row.collision.id,sha:row.collision.sha};
+        payload.files.push(item);
+      }
+      feedback(`Registering ${plan.rows.length} WAVs locally…`,'busy');
+      const result=await api('/register',payload),items=result.items;
+      const message=`Registered batch · ${items.filter(r=>!r.existing&&!r.replaced).length} new · ${items.filter(r=>r.replaced).length} replaced · ${items.filter(r=>r.existing).length} unchanged. Publish separately.`;
+      clearDraft();el('library-owner').value='all';el('search').value='';el('filter').value=event;el('state-filter').value='';latestId=items.at(-1).id;
+      feedback(message,'success');try{await load(true);}catch(error){feedback(message+' Library refresh failed: '+error.message,'error');}
+      if(result.exportWarnings?.length)status(result.exportWarnings.join('; '),'error');
+    }finally{el('file').disabled=false;el('owner').disabled=false;}
+  }
   function filename(){
     if(!data)return;
+    const batch=batchFiles().length>1;el('name').readOnly=batch;el('event').disabled=batch;el('variant').disabled=batch;
+    if(batch){renderBatch();return;}
+    el('local-preview').textContent='Preview';if(!busy)el('submit').disabled=false;
     const n=el('variant').value||nextVariant(),name=el('name').value,event=el('event').value;
     el('variant').placeholder=`Auto · ${n?String(nextVariant()).padStart(2,'0'):'—'}`;
     el('filename').textContent=(name||owner())&&event&&n?[prefix(),name,event,String(n).padStart(2,'0')].filter(Boolean).join('_')+'.wav':'—';
@@ -297,7 +379,8 @@
   async function run(fn,onError=status){if(busy){onError('Another sound operation is running.','error');return;}busy=true;el('submit').disabled=true;try{await fn();}catch(e){onError(e.message||String(e),'error');}finally{busy=false;el('submit').disabled=false;if(data){filename();el('publish-pending').disabled=!data.publication.configured||!pending().length;}}}
   function readFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Could not read WAV'));reader.readAsDataURL(file);});}
   function fillFromFile(matchRegistered=false){
-    const f=el('file').files[0];if(!f||!data)return;
+    const f=el('file').files[0];if(!data)return;if(!f){clearDraft();return;}
+    if(batchFiles().length>1){fillBatch(matchRegistered);return;}
     stopAudio();
     const exact=matchRegistered&&data.items.find(r=>r.filename.toLowerCase()===f.name.toLowerCase()&&(!r.owner||allOwners().some(m=>m.slug===r.owner)));
     if(exact)el('owner').value=exact.owner;
@@ -308,7 +391,7 @@
     filename();const wrong=mismatch();feedback(wrong||(owner()&&!sourceOwner(f.name).slug?'No registered monster prefix detected. The selected owner will be applied.':'Review the canonical name and register locally.'),wrong?'error':'');
   }
   function normalizeName(){
-    if(!data)return;
+    if(!data||batchFiles().length>1)return;
     // Existing catalog names are canonical; do not strip an event token from them.
     if(selectedCollision()){filename();return;}
     const parsed=infer(el('name').value);
@@ -328,12 +411,13 @@
   el('binding-owner').onchange=()=>{if(window.game1SoundTimelines&&!window.game1SoundTimelines.canSwitch()){el('binding-owner').value=window.game1SoundTimelines.owner();return;}lastBinding[bindingType()]=bindingOwner();stopAudio();syncTimeline();};
   el('library-owner').onchange=render;el('search').oninput=render;el('filter').onchange=render;el('state-filter').onchange=render;
   el('name').oninput=filename;el('name').onblur=normalizeName;el('event').onchange=()=>{updateTags();filename();};el('variant').oninput=filename;el('extra').onchange=()=>{el('tag-count').textContent=checked(el('extra')).length?`· ${checked(el('extra')).length} selected`:'';};el('clear').onclick=()=>{if(!busy&&data)clearDraft();};
-  el('file').onchange=()=>fillFromFile(true);el('drop').ondragover=e=>e.preventDefault();el('drop').ondrop=e=>{e.preventDefault();if(e.dataTransfer.files.length!==1){feedback('Select one WAV per registration','error');return;}el('file').files=e.dataTransfer.files;fillFromFile(true);};
+  el('file').onchange=()=>fillFromFile(true);el('drop').ondragover=e=>e.preventDefault();el('drop').ondrop=e=>{e.preventDefault();if(busy||!e.dataTransfer.files.length)return;el('file').files=e.dataTransfer.files;fillFromFile(true);};
   el('local-preview').onclick=()=>{const f=el('file').files[0];if(f){stopAudio();play(f,previewToken,feedback);}else feedback('Choose a WAV first','error');};
   el('register').onsubmit=e=>{
     e.preventDefault();
     run(async()=>{
       if(!data)throw Error('Catalog is not loaded. Click Refresh.');
+      if(batchFiles().length>1){await submitBatch();return;}
       normalizeName();
       const f=el('file').files[0],name=el('name').value,event=el('event').value,variant=el('variant').value;
       function invalid(field,message){el(field).focus();throw Error(message);}

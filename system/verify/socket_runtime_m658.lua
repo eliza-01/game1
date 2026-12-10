@@ -18,7 +18,7 @@ for _,enabled in ipairs({true,false}) do
     if name=="DebugDockProfile" then return {Resolve=function()return {slots={HS=1,TL=2,CS=3,AG=4}}end} end
     if name=="ProjectInfo" then return {Name="game1",Version="test"} end
     if name=="RuntimeVersion" then return {Version="test"} end
-    return {Start=function() starts[name]=(starts[name] or 0)+1 end}
+    return {Start=function() starts[name]=(starts[name] or 0)+1 end, StartInventory=function() starts.DevInventoryService=(starts.DevInventoryService or 0)+1 end}
   end
   local catalog=assert(load(server,"server","t",env))()
   for _,entry in ipairs(catalog.Build(node)) do entry.start() end

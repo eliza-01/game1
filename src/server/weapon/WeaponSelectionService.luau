@@ -8,9 +8,6 @@ local Config = require(Shared:WaitForChild("weapon"):WaitForChild("WeaponSelecti
 local Access = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 local WeaponEquipService = require(script.Parent:WaitForChild("WeaponEquipService"))
 
-local InventoryConfig = require(Shared:WaitForChild("inventory"):WaitForChild("DevInventoryConfig"))
-local InventorySession = require(script.Parent.Parent:WaitForChild("inventory"):WaitForChild("DevInventorySession"))
-
 local Service = {}
 local started = false
 local lastChange: {[Player]: number} = {}
@@ -114,29 +111,43 @@ function Service.Start()
     remote(remotes, "SelectWeapon").OnServerInvoke = function(player, request)
         return selectWeapon(player, request) -- never accept the internal ownedSlot flag from the client
     end
-    if InventoryConfig.Enabled then
-        inventory = InventorySession.Create(InventoryConfig, WeaponEquipService)
-        local function grant(player)
-            if Access.ServerAllowed(player) then inventory.Grant(player) end
-        end
-        Players.PlayerAdded:Connect(grant)
-        for _, player in ipairs(Players:GetPlayers()) do grant(player) end
-        remote(remotes, "GetDevInventory").OnServerInvoke = function(player)
-            if not Access.ServerAllowed(player) then return {enabled = false, items = {}} end
-            grant(player) -- covers authorization arriving after PlayerAdded
-            return {enabled = true, items = inventory.Snapshot(player)}
-        end
-        remote(remotes, "UseDevInventoryItem").OnServerInvoke = function(player, slot)
-            if not Access.ServerAllowed(player) then return {ok = false, error = "Developer debug access denied"} end
-            local item = inventory.Resolve(player, slot)
-            if not item then return {ok = false, error = "Inventory slot is empty or invalid"} end
-            return selectWeapon(player, item.slug, true)
-        end
-    end
     Players.PlayerRemoving:Connect(function(player)
         lastChange[player] = nil
         if inventory then inventory.Remove(player) end
     end)
+end
+
+-- Optional DEV feature: server-owned script instances already exist at Play
+-- startup. Never yield indefinitely for a missing Rojo-managed folder.
+function Service.StartInventory()
+    if inventory or not Config.Enabled or not Access.ServerEnabled() then return end
+    local sharedFolder = Shared:FindFirstChild("inventory")
+    local configModule = assert(sharedFolder and sharedFolder:FindFirstChild("DevInventoryConfig"),
+        "missing Game1Shared.inventory.DevInventoryConfig; stop Play and check Rojo Sync")
+    local InventoryConfig = require(configModule)
+    if not InventoryConfig.Enabled then return end
+    local serverFolder = script.Parent.Parent:FindFirstChild("inventory")
+    local sessionModule = assert(serverFolder and serverFolder:FindFirstChild("DevInventorySession"),
+        "missing Game1Server.inventory.DevInventorySession; stop Play and check Rojo Sync")
+    local InventorySession = require(sessionModule)
+    local remotes = assert(ReplicatedStorage:FindFirstChild("Game1Remotes"), "weapon selection remotes unavailable")
+    inventory = InventorySession.Create(InventoryConfig, WeaponEquipService)
+    local function grant(player)
+        if Access.ServerAllowed(player) then inventory.Grant(player) end
+    end
+    Players.PlayerAdded:Connect(grant)
+    for _, player in ipairs(Players:GetPlayers()) do grant(player) end
+    remote(remotes, "GetDevInventory").OnServerInvoke = function(player)
+        if not Access.ServerAllowed(player) then return {enabled = false, items = {}} end
+        grant(player) -- covers authorization arriving after PlayerAdded
+        return {enabled = true, items = inventory.Snapshot(player)}
+    end
+    remote(remotes, "UseDevInventoryItem").OnServerInvoke = function(player, slot)
+        if not Access.ServerAllowed(player) then return {ok = false, error = "Developer debug access denied"} end
+        local item = inventory.Resolve(player, slot)
+        if not item then return {ok = false, error = "Inventory slot is empty or invalid"} end
+        return selectWeapon(player, item.slug, true)
+    end
 end
 
 return table.freeze(Service)

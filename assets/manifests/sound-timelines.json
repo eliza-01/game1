@@ -16,6 +16,54 @@
         }
       ]
     },
+    "character__human_female|human_female__weapon__1hs__attack__01": {
+      "animationAssetId": "129682558481362",
+      "animationRevision": "1",
+      "animationSourceHash": "eb9325a2f6e1a629b014ef32f3a17e3792eecfd03383002abd428b9ad298bb71",
+      "duration": 1.5,
+      "markers": [
+        {
+          "event": "attack",
+          "gain": 1.0,
+          "group": ":sword:attack",
+          "id": "mmxgqxzru6gyi1p",
+          "normalizedTime": 0.3886861313868613,
+          "variant": ""
+        }
+      ]
+    },
+    "character__human_female|human_female__weapon__1hs__attack__02": {
+      "animationAssetId": "79185256878313",
+      "animationRevision": "1",
+      "animationSourceHash": "b62dc50f719a1702785a5982f486162d515ec3ae63a85927c38c3527d0287064",
+      "duration": 1.5,
+      "markers": [
+        {
+          "event": "attack",
+          "gain": 1.0,
+          "group": ":sword:attack",
+          "id": "mmxgskx38efn1sb",
+          "normalizedTime": 0.4276155717761557,
+          "variant": ""
+        }
+      ]
+    },
+    "character__human_female|human_female__weapon__1hs__attack__03": {
+      "animationAssetId": "88975288879136",
+      "animationRevision": "1",
+      "animationSourceHash": "f320fb435c77569226ab04bc18b4e993933cfd1da89f546b2390177bc5142352",
+      "duration": 1.4666666984558105,
+      "markers": [
+        {
+          "event": "attack",
+          "gain": 1.0,
+          "group": ":sword:attack",
+          "id": "mmxgsnoc9h29rwp",
+          "normalizedTime": 0.4604622871046229,
+          "variant": ""
+        }
+      ]
+    },
     "character__human_female|human_female__weapon__1hs__run__01": {
       "animationAssetId": "89877200678956",
       "animationRevision": "3",

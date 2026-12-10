@@ -13,6 +13,9 @@ local function signal()
         function c:Disconnect() s.handlers[self]=nil end
         return c
     end
+    function s:Once(fn)
+        local c; c=self:Connect(function(...) c:Disconnect();fn(...) end);return c
+    end
     function s:Fire(...)
         local copy=table.clone(self.handlers)
         for c,fn in pairs(copy) do if self.handlers[c] then fn(...) end end
@@ -74,7 +77,7 @@ local warnings={}
 warn=function(msg) warnings[#warnings+1]=msg end
 local now=100; os.clock=function()return now end
 local function advance() now=now+1 end
-local function expect(condition, message) assert(condition,message or 'expectation failed') end
+local function expect(condition, message) if not condition then error(message or 'expectation failed',2) end end
 local root=node{inventory=node{DevInventorySession=Session}}
 script={Parent=node{Parent=root,WeaponEquipService=weapons}}
 game={GetService=function(_,k)return assert(services[k],k)end}
@@ -85,7 +88,27 @@ Instance={new=function(class)
     return setmetatable({IsA=function(_,k)return k==class end}, {__newindex=function(t,k,v)rawset(t,k,v); if k=='Parent' then v[t.Name]=t end end})
 end}
 local service=dofile(assert(arg[1]))
-service.Start(); service.Start()
+-- A missing new directory must not prevent the original selector or later services.
+local originalShared = Shared.inventory
+local originalServer = root.inventory
+Shared.inventory = nil; root.inventory = nil
+local bootstrap=dofile(assert(arg[4]))
+local later=false
+local snapshot, healthy=bootstrap.StartAll({
+    {name='WeaponSelectionService',critical=false,start=service.Start},
+    {name='DevInventoryService',critical=false,dependsOn={'WeaponSelectionService'},start=service.StartInventory},
+    {name='LaterUIService',critical=false,start=function() later=true end},
+})
+expect(healthy and later and snapshot.WeaponSelectionService.status=='ready' and snapshot.DevInventoryService.status=='failed' and snapshot.LaterUIService.status=='ready')
+service.Start()
+expect(remotes.SelectWeapon and remotes.GetWeaponSelectionCatalog and not remotes.GetDevInventory)
+local ok, err = pcall(service.StartInventory)
+expect(not ok and tostring(err):find('Game1Shared.inventory.DevInventoryConfig',1,true))
+Shared.inventory = originalShared
+ok, err = pcall(service.StartInventory)
+expect(not ok and tostring(err):find('Game1Server.inventory.DevInventorySession',1,true))
+root.inventory = originalServer
+service.StartInventory(); service.StartInventory()
 local get=assert(remotes.GetDevInventory); local use=assert(remotes.UseDevInventoryItem)
 local selector=assert(remotes.SelectWeapon)
 local snapshot=get.OnServerInvoke(owner)
@@ -144,9 +167,10 @@ Enum={Font={GothamBold='GothamBold'},ApplyStrokeMode={Border='Border'},ScreenIns
     UserInputType={MouseButton1='left',MouseButton2='right',MouseMovement='move'},UserInputState={Begin='begin',End='end'},
     ContextActionPriority={High={Value=3000}},ContextActionResult={Pass='pass',Sink='sink'},KeyCode={}}
 for _,key in ipairs({'One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Zero'}) do Enum.KeyCode[key]=key end
+local atlasLoaded=true
 local function guiObject(class)
-    local props={Name=class,ClassName=class,Visible=true,Enabled=true,AnchorPoint=vector(0,0),Position=UDim2.fromOffset(0,0),Size=UDim2.fromScale(1,1),DisplayOrder=20,
-        InputBegan=signal(),Activated=signal(),Destroying=signal()}
+    local props={Name=class,ClassName=class,Visible=true,Enabled=true,Interactable=true,AnchorPoint=vector(0,0),Position=UDim2.fromOffset(0,0),Size=UDim2.fromScale(1,1),DisplayOrder=20,ZIndex=1,
+        InputBegan=signal(),Activated=signal(),Destroying=signal(),IsLoaded=class=="ImageLabel" and atlasLoaded}
     local children,changes={},{}
     local object=attrs({})
     local function getSize()
@@ -181,7 +205,7 @@ Instance.new=guiObject
 local gui=guiObject('PlayerGui')
 local wallet=guiObject('ScreenGui');wallet.Name='Game1Wallet';wallet.Parent=gui
 local plate=guiObject('Frame');plate.Name='Gold';plate.AnchorPoint=vector(0,1);plate.Size=UDim2.fromOffset(116,56);plate.Position=UDim2.new(0,14,1,-14);plate.Parent=wallet
-local coin=guiObject('TextButton');coin.Name='Coin';coin.Size=UDim2.fromOffset(56,56);coin.Parent=plate
+local coin=guiObject('Frame');coin.Name='Coin';coin.Active=true;coin.Interactable=true;coin.Size=UDim2.fromOffset(56,56);coin.Parent=plate
 local pointer=vector(0,0)
 local focused=nil
 local Input={TouchEnabled=false,KeyboardEnabled=true,InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal(),GetMouseLocation=function()return pointer end,GetFocusedTextBox=function()return focused end}
@@ -212,7 +236,7 @@ local function key(k)
     return action('Game1DevInventoryHotbar',Enum.UserInputState.Begin,{KeyCode=k})
 end
 expect(key('One')=='sink' and useRequests==0)
-toggle.Activated:Fire();expect(grid.Visible and shade.Visible and gui:GetAttribute('Game1InventoryInputBlocked') and wallet.DisplayOrder>ui.DisplayOrder)
+toggle.InputBegan:Fire({UserInputType='left'});expect(grid.Visible and shade.Visible and gui:GetAttribute('Game1InventoryInputBlocked') and wallet.DisplayOrder>ui.DisplayOrder)
 local function center(obj)local p,s=obj.AbsolutePosition,obj.AbsoluteSize;return vector(p.X+s.X/2,p.Y+s.Y/2)end
 local function drop(from,to)
     pointer=center(from);from.InputBegan:Fire({UserInputType='left'})
@@ -229,12 +253,12 @@ advance();expect(key('Zero')=='sink' and useRequests==1 and owner.Character:GetA
 advance();focused={};expect(key('One')=='pass' and useRequests==1);focused=nil
 advance();expect(key('One')=='sink' and useRequests==2 and owner.Character:GetAttribute('EquippedWeaponSlug')==slugs.bow)
 ten.InputBegan:Fire({UserInputType='right'});expect(ten.Text=='')
-toggle.Activated:Fire();expect(not grid.Visible and not shade.Visible and gui:GetAttribute('Game1InventoryInputBlocked')==nil and wallet.DisplayOrder==20 and ui.Enabled)
+toggle.InputBegan:Fire({UserInputType='left'});expect(not grid.Visible and not shade.Visible and gui:GetAttribute('Game1InventoryInputBlocked')==nil and wallet.DisplayOrder==20 and ui.Enabled)
 -- Clicking an occupied hotbar slot is also a use; no dragging while closed.
 advance();pointer=center(one);one.InputBegan:Fire({UserInputType='left'});Input.InputEnded:Fire({UserInputType='left'});expect(useRequests==3)
-owner.Character:SetAttribute('LifeState','Dead');expect(not ui.Enabled and not toggle.Interactable and not toggle.Active and key('One')=='pass')
+owner.Character:SetAttribute('LifeState','Dead');expect(not ui.Enabled and toggle.Interactable and toggle.Active and key('One')=='pass')
 local old=owner.Character;owner.CharacterRemoving:Fire(old);owner.Character=character(slugs.sword);owner.CharacterAdded:Fire(owner.Character);expect(ui.Enabled and one.Text=='b' and not grid.Visible)
-toggle.Activated:Fire();owner:SetAttribute('Game1GameplayTestActive',true);expect(not ui.Enabled and not grid.Visible and gui:GetAttribute('Game1InventoryInputBlocked')==nil);owner:SetAttribute('Game1GameplayTestActive',nil)
+toggle.InputBegan:Fire({UserInputType='left'});owner:SetAttribute('Game1GameplayTestActive',true);expect(not ui.Enabled and not grid.Visible and gui:GetAttribute('Game1InventoryInputBlocked')==nil);owner:SetAttribute('Game1GameplayTestActive',nil)
 expect(ui.Enabled);gui:SetAttribute('Game1SettingsInputBlocked',true);expect(not ui.Enabled and wallet:GetAttribute('DevInventoryState')=='settings');gui:SetAttribute('Game1SettingsInputBlocked',nil);expect(ui.Enabled)
 GuiService.MenuIsOpen=true;menuChanged:Fire();expect(not ui.Enabled and wallet:GetAttribute('DevInventoryState')=='roblox_menu')
 GuiService.MenuIsOpen=false;menuChanged:Fire();expect(ui.Enabled and toggle.Active and wallet:GetAttribute('DevInventoryState')=='ready')
@@ -243,27 +267,54 @@ wallet:Destroy();expect(action==nil and gui:GetAttribute('Game1InventoryInputBlo
 print('actual desktop UI/controller drag, input and lifecycle PASS')
 
 -- End-to-end WalletHud construction, with native API doubles. No direct
--- controller call: the production wallet must supply the actual coin button.
+-- controller call: the production wallet must supply the original coin Frame.
 local walletPath=assert(arg[2], 'adapted WalletHud source required')
-local function mountWallet(touch,keyboard)
+-- Execute the actual shared sprite renderer against the real generated atlas
+-- data, not a fake successful Icons.Mount. Native fetch readiness is doubled.
+local Art=dofile('src/client/HudIconArt.luau')
+Enum.AspectType={FitWithinMaxSize='fit'};Enum.ScaleType={Fit='fit'}
+services.ContentProvider={PreloadAsync=function()end,GetAssetFetchStatus=function()return 'Success'end}
+task.delay=function()end -- readiness is driven by the explicit IsLoaded event below
+script={Parent=node{HudIconArt=Art,HudPressFeedback={Bind=function()end}}}
+local RealIcons=dofile(assert(arg[5]))
+local function mountedIcon(coin)
+    local canvas=assert(coin:FindFirstChild('HudIcon'))
+    local sprite=assert(canvas:FindFirstChild('AtlasSprite'))
+    local rect=Art.Atlas.Sprites[Art.DefaultSprites.Coins]
+    expect(sprite.Image==Art.Atlas.Image and sprite.ImageRectOffset.X==rect[1] and sprite.ImageRectOffset.Y==rect[2])
+    expect(sprite.ImageRectSize.X==rect[3] and sprite.ImageRectSize.Y==rect[4])
+    expect(coin:IsA('Frame') and coin.BackgroundTransparency==1 and canvas:IsA('Frame'))
+    local label=canvas:FindFirstChild('AtlasUnavailable')
+    if label then expect(label.Text=='Coins' and label.Visible==false) end
+    return canvas,sprite
+end
+local function mountWallet(touch,keyboard,options)
+    options=options or {}
     Input.TouchEnabled=touch;Input.KeyboardEnabled=keyboard
     owner.Character:SetAttribute('Gold',0)
+    if options.missingGold then owner.Character:SetAttribute('Gold',nil) end
     owner.PlayerGui=gui
     function owner:WaitForChild(k) return self[k] end
     local parent=node{character=node{mobile=node{MobileLayout={Resolve=function()return {margin=14,stick=80,gap=4}end}}},
-        HudButtonTheme={Apply=function()end},HudIcons={Mount=function(target,state)expect(state=='Coins');target:SetAttribute('ArtMounted',true)end},
+        HudButtonTheme={Apply=function()end},HudIcons=options.artError and {Mount=function()error('art failure')end} or RealIcons,
         inventory=node{DevInventoryController=Controller}}
+    if options.missingInventory then parent.inventory=nil end
     script={Parent=node{Parent=parent}}
     services.TextService={GetTextSize=function()return vector(16,16)end}
     Enum.ScreenInsets.CoreUISafeInsets='CoreUISafeInsets';Enum.TextXAlignment={Left='Left'};Enum.TextTruncate={AtEnd='AtEnd'}
     UDim={new=function(a,b)return {a,b}end}
-    dofile(walletPath).Start()
-    return assert(gui:FindFirstChild('Game1Wallet'))
+    local module=dofile(walletPath)
+    module.Start()
+    local mounted=assert(gui:FindFirstChild('Game1Wallet'))
+    module.Start() -- duplicate Start does not replace the wallet or inventory
+    expect(gui:FindFirstChild('Game1Wallet')==mounted)
+    return mounted
 end
 local before=getRequests
 local mobileWallet=mountWallet(true,false)
 local mobilePlate=assert(mobileWallet:FindFirstChild('Gold'));local mobileCoin=assert(mobilePlate:FindFirstChild('Coin'))
-expect(mobileCoin:IsA('Frame') and mobileCoin.Active and mobileCoin:GetAttribute('ArtMounted'))
+expect(mobileCoin:IsA('Frame') and mobileCoin.Active)
+mountedIcon(mobileCoin)
 expect(mobilePlate:GetAttribute('WorldInputPassthrough')==nil and getRequests==before and not gui:FindFirstChild('Game1DevInventory'))
 -- The actual world input guard must reject a touch over the read-only coin,
 -- not reject unrelated free movement touches.
@@ -278,16 +329,44 @@ mobileWallet:Destroy()
 local pcWallet=mountWallet(false,true)
 local pcPlate=assert(pcWallet:FindFirstChild('Gold'));local pcCoin=assert(pcPlate:FindFirstChild('Coin'))
 local pcInventory=assert(gui:FindFirstChild('Game1DevInventory'));local pcGrid=assert(pcInventory:FindFirstChild('Inventory'))
-expect(pcWallet.Enabled and pcCoin:IsA('TextButton') and pcCoin.Active and pcCoin.Interactable and pcCoin:GetAttribute('ArtMounted'))
+expect(pcWallet.Enabled and pcCoin:IsA('Frame') and pcCoin.Active and pcCoin.Interactable)
+mountedIcon(pcCoin)
 expect(pcPlate:GetAttribute('WorldInputPassthrough')==nil and getRequests==before+1 and not pcGrid.Visible)
-pcCoin.Activated:Fire();expect(pcGrid.Visible and gui:GetAttribute('Game1InventoryInputBlocked'))
-pcCoin.Activated:Fire();expect(not pcGrid.Visible and gui:GetAttribute('Game1InventoryInputBlocked')==nil)
+pcCoin.InputBegan:Fire({UserInputType='right'});expect(not pcGrid.Visible)
+pcCoin.InputBegan:Fire({UserInputType='touch'});expect(not pcGrid.Visible)
+pcCoin.InputBegan:Fire({UserInputType='left'});expect(pcGrid.Visible and gui:GetAttribute('Game1InventoryInputBlocked'))
+pcCoin.InputBegan:Fire({UserInputType='left'});expect(not pcGrid.Visible and gui:GetAttribute('Game1InventoryInputBlocked')==nil)
 pcWallet:Destroy()
 -- A denied/broken snapshot must not silently look like an available button.
 local originalInvoke=get.InvokeServer
 get.InvokeServer=function()return {enabled=false,items={}}end
 local badWallet=mountWallet(false,true)
 expect(badWallet:GetAttribute('DevInventoryState')=='snapshot_unavailable' and not gui:FindFirstChild('Game1DevInventory'))
-expect(not badWallet:FindFirstChild('Gold'):FindFirstChild('Coin').Active)
+expect(badWallet.Enabled and badWallet:FindFirstChild('Gold'):FindFirstChild('Coin').Active and badWallet:GetAttribute('WalletState')=='ready')
 badWallet:Destroy();get.InvokeServer=originalInvoke
 print('actual WalletHud desktop click, mobile input guard and failed snapshot PASS')
+-- Wallet remains visible even if optional Inventory code is missing or gold
+-- replication is late. Actual server value arrives later, never a fake zero.
+local brokenWallet=mountWallet(false,true,{missingGold=true,missingInventory=true})
+local brokenPlate=assert(brokenWallet:FindFirstChild('Gold'))
+local brokenCoin=assert(brokenPlate:FindFirstChild('Coin'))
+local amount=assert(brokenPlate:FindFirstChild('AmountBackground'):FindFirstChild('Amount'))
+expect(brokenWallet.Enabled and brokenCoin.Active and brokenCoin.Interactable)
+mountedIcon(brokenCoin)
+expect(brokenWallet:GetAttribute('WalletState')=='waiting_gold' and brokenWallet:GetAttribute('DevInventoryState')=='startup_error' and amount.Text=='—')
+expect(not gui:FindFirstChild('Game1DevInventory'))
+owner.Character:SetAttribute('Gold',123);expect(brokenWallet.Enabled and brokenWallet:GetAttribute('WalletState')=='ready' and amount.Text=='123')
+owner.Character:SetAttribute('LifeState','Dead');expect(not brokenWallet.Enabled)
+owner.Character:SetAttribute('LifeState','Alive');expect(brokenWallet.Enabled and amount.Text=='123')
+brokenWallet:Destroy()
+-- Cold atlas: original renderer behavior, no immediate fake coin glyph.
+atlasLoaded=false
+local coldWallet=mountWallet(false,true)
+local coldCoin=assert(coldWallet:FindFirstChild('Gold'):FindFirstChild('Coin'))
+local canvas,sprite=mountedIcon(coldCoin)
+local temporary=assert(canvas:FindFirstChild('AtlasUnavailable'))
+expect(not temporary.Visible and temporary.Text=='Coins' and coldWallet.Enabled)
+sprite.IsLoaded=true
+expect(sprite.ImageTransparency==0 and not canvas:FindFirstChild('AtlasUnavailable'))
+coldWallet:Destroy();atlasLoaded=true
+print('wallet isolation: missing inventory, late Gold, original cold atlas, idempotent Start PASS')

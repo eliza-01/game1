@@ -436,7 +436,7 @@
 <section class="panel sound-register-panel"><div class="section-title"><h3>Register sound</h3></div>
 <form id="sounds-register" novalidate>
 <label class="sound-field">Owner<select id="sounds-owner"><option value="">Common · shared</option></select></label>
-<div id="sounds-drop" class="sound-drop"><label for="sounds-file">Choose WAV or drop here</label><input id="sounds-file" type="file" accept=".wav,audio/wav"><small>PCM / float WAV · mono or stereo · 8–48 kHz · max 60 s / 20 MiB<br>Converted to mono PCM 16-bit when needed</small></div>
+<div id="sounds-drop" class="sound-drop"><label for="sounds-file">Choose WAV variant(s) or drop here</label><input id="sounds-file" type="file" accept=".wav,audio/wav" multiple><small>PCM / float WAV · mono or stereo · 8–48 kHz · max 60 s / 20 MiB<br>Batch: one group, numbered variants, max 20 MiB combined<br>Converted to mono PCM 16-bit when needed</small></div>
 <div id="sounds-source" class="sound-source" hidden><b id="sounds-source-name"></b><small id="sounds-source-meta"></small></div>
 <div class="sound-fields"><label class="sound-field sound-wide">Sound name<input id="sounds-name" maxlength="64" placeholder="heavy (optional for Unique)" autocomplete="off"></label>
 <label class="sound-field">Event<select id="sounds-event" aria-required="true"></select></label>
@@ -1410,7 +1410,7 @@
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
 <script src="sound-timelines.js?v=800f"></script>
-<script src="sounds.js?v=800j"></script>
+<script src="sounds.js?v=802d"></script>
 <script src="character-assets.js?v=795"></script>
 <script src="interface-icons.js?v=739"></script>
 <script src="asset-section-order.js?v=1"></script>

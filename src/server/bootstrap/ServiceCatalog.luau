@@ -113,6 +113,9 @@ function ServiceCatalog.Build(root: Instance)
         {name = "WeaponSelectionService", critical = false, dependsOn = {"CharacterService"}, start = function()
             require(root:WaitForChild("weapon"):WaitForChild("WeaponSelectionService")).Start()
         end},
+        {name = "DevInventoryService", critical = false, dependsOn = {"WeaponSelectionService"}, start = function()
+            require(root:WaitForChild("weapon"):WaitForChild("WeaponSelectionService")).StartInventory()
+        end},
         {name = "TestLoadoutService", critical = false, dependsOn = {"CharacterService", "AttackService"}, start = function()
             if publishedDebugEnabled() then
                 local TestLoadoutService = require(dev:WaitForChild("TestLoadoutService"))

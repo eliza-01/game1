@@ -6,11 +6,13 @@ local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Actions = game:GetService("ContextActionService")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
-local Config = require(Shared:WaitForChild("inventory"):WaitForChild("DevInventoryConfig"))
+local inventoryFolder = Shared:WaitForChild("inventory", 10)
+local Config = require(assert(inventoryFolder and inventoryFolder:WaitForChild("DevInventoryConfig", 10),
+    "missing Game1Shared.inventory.DevInventoryConfig; stop Play and check Rojo Sync"))
 local SelectionConfig = require(Shared:WaitForChild("weapon"):WaitForChild("WeaponSelectionConfig"))
 local Access = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
-local Bindings = require(script.Parent:WaitForChild("HotbarBindings"))
-local View = require(script.Parent:WaitForChild("DevInventoryView"))
+local Bindings = require(assert(script.Parent:WaitForChild("HotbarBindings", 10), "missing HotbarBindings; check Rojo Sync"))
+local View = require(assert(script.Parent:WaitForChild("DevInventoryView", 10), "missing DevInventoryView; check Rojo Sync"))
 local Controller = {}
 local ACTION = "Game1DevInventoryHotbar"
 local BLOCK = "Game1InventoryInputBlocked"
@@ -26,9 +28,9 @@ function Controller.Attach(wallet, plate, coin)
         wallet:SetAttribute("DevInventoryState", "disabled")
         return
     end
-    if not coin:IsA("TextButton") then
+    if not coin:IsA("Frame") then
         wallet:SetAttribute("DevInventoryState", "invalid_coin")
-        warn("[game1][dev-inventory] wallet coin is not a TextButton")
+        warn("[game1][dev-inventory] wallet coin is not a Frame")
         return
     end
     local remotes = ReplicatedStorage:WaitForChild("Game1Remotes", 15)
@@ -127,8 +129,10 @@ function Controller.Attach(wallet, plate, coin)
         drag = {kind = kind, index = index, slot = itemSlot, item = item,
             origin = Input:GetMouseLocation(), moving = false}
     end
-    connect(view.Toggle.Activated, function()
-        if canUse() then setOpen(not open) end
+    connect(view.Toggle.InputBegan, function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 and canUse() then
+            setOpen(not open)
+        end
     end)
     for i, button in ipairs(view.Inventory) do
         connect(button.InputBegan, function(input) beginDrag("inventory", i, input) end)

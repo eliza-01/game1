@@ -1,3 +1,14 @@
+-- Wallet is a core HUD projection, not a dependency of combat or optional DEV.
+-- Mount it independently: a yielding animation/audio/service startup cannot hide it.
+task.spawn(function()
+    local ok, err = pcall(function()
+        local combat = assert(script:WaitForChild("combat", 10), "combat HUD folder missing")
+        local wallet = assert(combat:WaitForChild("WalletHud", 10), "WalletHud missing")
+        require(wallet).Start()
+    end)
+    if not ok then warn("[game1][wallet] startup failed: " .. tostring(err)) end
+end)
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
@@ -72,7 +83,6 @@ MobileInputController.Start(MovementController, CameraController, AttackControll
 WeaponBounceController.Start(CharacterAnimationController, AttackController)
 MnpcOverheadController.Start()
 PlayerHealthHudController.Start()
-require(CombatRoot:WaitForChild("WalletHud")).Start()
 DeathRespawnController.Start()
 if socketsEnabled then
     local HouseSocketPromptController = require(script:WaitForChild("world"):WaitForChild("HouseSocketPromptController"))

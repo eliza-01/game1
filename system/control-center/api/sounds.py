@@ -51,7 +51,7 @@ def write(path,body,deps):
         if action=='event-save': return 200,timeline.save_events(data)
         if action=='timeline-open': return 200,timeline.open(data,deps['run_timeline_editor_bridge'])
         if action=='export': return 200,{'warnings':timeline.export()+environment(deps).export()}
-        if action=='register': result=store.register(data)
+        if action=='register': result=store.register_batch(data) if 'files' in data else store.register(data)
         elif action=='save': result=store.save(data)
         elif action=='reassign':
             if timeline is None: raise ValueError('Sound binding registry unavailable')

@@ -94,11 +94,11 @@ check(true,true,false,true,true,true)
 local studio,enabled,draft,hub=false,false,false,false
 local requires={}
 local node={}
-node.WaitForChild=function(_,name) if name=="Game1Shared" or name=="dev" or name=="character" or name=="combat" or name=="monster" or name=="npc" or name=="world" or name=="weapon" or name=="localization" then return node end return name end
+node.WaitForChild=function(_,name) if name=="Game1Shared" or name=="dev" or name=="character" or name=="combat" or name=="monster" or name=="npc" or name=="world" or name=="weapon" or name=="localization" or name=="audio" then return node end return name end
 game={GetService=function(_,name) if name=="RunService" then return {IsStudio=function() return studio end} end return node end}
 require=function(name)
  if name=="PublishedDebugAccess" then return {ServerEnabled=function() return enabled end,GameplayTestEnabled=function() return (studio and (not draft or hub)) or (not studio and enabled) end} end
- requires[name]=true; return {Start=function() end, WorldSocketsEnabled=function() return true end}
+ requires[name]=true; return {Start=function() end, StartInventory=function() end, WorldSocketsEnabled=function() return true end}
 end
 local catalog=assert(loadfile(arg[1]))()
 local debugNames={PublishedDebugAccessService=true,CustomScalingDebugService=true,TestLoadoutService=true,HouseSocketDebugService=true,CameraDebugService=true,HealthUiDebugService=true,UiPresentationDebugService=true}

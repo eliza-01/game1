@@ -58,7 +58,7 @@ class BufferShop(unittest.TestCase):
         for token in ('for i=1,amount do','CanCollide=false','CanQuery=false','CanTouch=false','origin:Lerp(target,t)','folder:Destroy()','connection:Disconnect()','t>=1 then finish()'):
             self.assertIn(token,fx)
         init=read('src/client/init.client.luau')
-        self.assertIn('WaitForChild("WalletHud")).Start()',init)
+        self.assertIn('require(wallet).Start()',init)
         self.assertIn('WaitForChild("GameplayBufferController")).Start()',init)
 
 if __name__=='__main__': unittest.main()

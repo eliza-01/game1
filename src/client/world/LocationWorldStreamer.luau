@@ -33,6 +33,7 @@ local LodAssetReadiness = require(script.Parent:WaitForChild("LodAssetReadiness"
 local AssetMeshPreloader = require(script.Parent.Parent:WaitForChild("AssetMeshPreloader"))
 local LodDiagnostics = require(script.Parent:WaitForChild("LodDiagnostics"))
 local Appearance = require(World:WaitForChild("RuntimeVisualAppearance"))
+local ExtraSolid = require(World:WaitForChild("ExtraSolidAppearance"))
 local MnpcLodController = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcLodController"))
 local DebugIdentity = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugIdentity"))
 local EffectDistances = require(script.Parent:WaitForChild("WorldEffectDistances"))
@@ -174,6 +175,15 @@ local function available(record, status, candidate, metadata, level)
         end
         return candidate:IsA("MeshPart") and metadata.kind == "meshpart"
     end
+    if record.extraSolid and not ExtraSolid.CanReduce(record.extraSolid, metadata, LodAssembly.AppearanceName) then
+        -- Cache the rejected generation in the existing assembly failure map;
+        -- the next valid level (or FULL) is chosen by the same scheduler.
+        record.failedAssemblies = record.failedAssemblies or {}
+        record.failedAssemblyGenerations = record.failedAssemblyGenerations or {}
+        record.failedAssemblies[level] = candidate
+        record.failedAssemblyGenerations[level] = metadata.generation
+        return false
+    end
     return metadata.count > 0 and (candidate:IsA("MeshPart") or candidate:IsA("Model"))
 end
 
@@ -242,7 +252,7 @@ function Streamer.Start()
                 cframe = transform(row.cframe), size = Vector3.new(table.unpack(row.size)),
                 pivotFrame = transform(row.pivot),
                 mode = manifest.modes[row.slug], distances = Policy.WithHysteresis(manifest.assetDistances[row.slug], manifest.hysteresis), desired = nil, actual = "UNLOADED", part = nil, distance = math.huge,
-                modelPath = row.modelPath, components = row.components,
+                modelPath = row.modelPath, components = row.components, extraSolid = row.extraSolid,
                 componentContract = componentsSignature(row.components),
                 prototypeDirty = true, prototypeDesired = nil, prototypeActual = nil,
                 actualPrototype = nil, actualPrototypeGeneration = nil,
@@ -367,16 +377,23 @@ function Streamer.Start()
         if record.house then return houseAdapter:Prepare(transition) end
         local asset = Registry.assets[record.slug]
         local job, reason
+        local function paintPlacement(mesh, definition, reduced)
+            if record.extraSolid then
+                ExtraSolid.Apply(mesh, ExtraSolid.Resolve(record.extraSolid, mesh, reduced, LodAssembly.AppearanceName))
+            else
+                paint(mesh, definition, reduced)
+            end
+        end
         if variant ~= "FULL" and (record.components or prototype:IsA("Model")) then
             job, reason = LodAssembly.Prepare(prototype, record.pivotFrame, record.fullBounds, function(mesh)
-                paint(mesh, asset, true)
+                paintPlacement(mesh, asset, true)
             end, transition.metadata)
         elseif prototype:IsA("MeshPart") then
             job = LodAssembly.PrepareSingle(prototype, record, function(mesh)
-                paint(mesh, asset, variant ~= "FULL")
+                paintPlacement(mesh, asset, variant ~= "FULL")
             end)
         elseif variant == "FULL" and record.components then
-            job, reason = LocationCompositeVisual.Prepare(prototype, record, paint, asset, transition.metadata)
+            job, reason = LocationCompositeVisual.Prepare(prototype, record, paintPlacement, asset, transition.metadata)
         end
         return job, reason, reason == "root unavailable" or reason == "component unavailable"
     end

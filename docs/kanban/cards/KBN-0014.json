@@ -93,6 +93,11 @@
       "id": "KBN-0014-T17",
       "title": "Проверить non-uniform Size Collision Blueprint на старых заборах, Scan/Sync и Undo в Studio (M350)",
       "done": false
+    },
+    {
+      "id": "KBN-0014-T18",
+      "title": "M803c · Shared Mesh ID: подтверждение публикации, отдельная unresolved группа и защита Runtime",
+      "done": true
     }
   ],
   "acceptance": [
@@ -137,9 +142,15 @@
       "title": "M350: неравномерные старые MeshPart Size, ограничение shear и Undo проверены в Studio",
       "status": "NOT_RUN",
       "evidence": ""
+    },
+    {
+      "id": "KBN-0014-A08",
+      "title": "M803c · Native Edit Scan _01/_03, конфликт ownership и LOD counts",
+      "status": "NOT_RUN",
+      "evidence": ""
     }
   ],
-  "revision": 6,
-  "updatedAt": "2026-11-22T18:37:09+00:00",
-  "specSha256": "6b61f33287f83f2fe6066e125fbe24edf2d21d98bbca72e06de1d033e91c8749"
+  "revision": 7,
+  "updatedAt": "2026-12-11T14:23:00+00:00",
+  "specSha256": "63da1020ac9ac18a7b4c886a20509164cbf20f8183554abcf583af2c24d33be9"
 }

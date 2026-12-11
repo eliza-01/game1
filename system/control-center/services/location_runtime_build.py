@@ -6,7 +6,6 @@ Unsupported models fail closed rather than being partially stripped.
 """
 from __future__ import annotations
 
-import base64
 import hashlib
 import json
 import math
@@ -246,20 +245,19 @@ def placement_shape_problem(row):
     return ''
 
 
-def _require_standard_streaming(row, model=None):
-    extra = row.get('appearanceOverride') is True
-    if model is not None:
-        attrs = model.findtext('./Properties/BinaryString[@name="AttributesSerialize"]') or ''
-        if attrs:
-            try:
-                raw = base64.b64decode(''.join(attrs.split()), validate=True)
-            except ValueError as exc:
-                raise ValueError(str(row.get('path')) + ': invalid serialized attributes') from exc
-            # The Studio action removes the attribute on Restore Standard.
-            # Conservative name check also catches a changed/saved Place after Scan.
-            extra = extra or b'Game1AppearanceOverride' in raw
-    if extra:
-        raise ValueError(str(row.get('path')) + ': Extra requires M755 Runtime/LOD support; disable streaming for this asset type or Restore Standard and rescan')
+def _extra_match(row, model, meshes):
+    from .location_extra_runtime import compile_appearance
+    profile, reason = compile_appearance(row, meshes, _name)
+    if reason:
+        return {**row, '_extraResident': reason}, model, None
+    return {**row, 'extraSolid': profile}, model, meshes
+
+
+def _split_extra(matched):
+    streamed = [row for row, _model, mesh in matched if mesh is not None]
+    resident = [{'path': row['path'], 'slug': row['slug'], 'id': row['placementId'], 'reason': row['_extraResident']}
+                for row, _model, mesh in matched if mesh is None]
+    return streamed, resident
 
 
 def _verify(source_tree, rows, targets):
@@ -290,14 +288,15 @@ def _verify(source_tree, rows, targets):
         if len(models) != 1:
             raise ValueError(f'{path}: expected one Model in saved XML, got {len(models)}')
         model = models[0]
-        _require_standard_streaming(row, model)
+        from .location_extra_runtime import verify_flag
+        extra = verify_flag(row, model)
         from .location_runtime_composite import is_composite, validate_xml
         if is_composite(row):
             # All effects and the rig_carrier are preserved. Only the
             # identified visible MeshParts become lightweight Part proxies.
             components = validate_xml(model, row, name=_name, cframe=_cframe,
                 vector3=_vector3, mesh_id=_mesh_id, near=_near)
-            found.append((row, model, components))
+            found.append(_extra_match(row, model, components) if extra else (row, model, components))
             continue
         items = [child for child in model if child.tag == 'Item']
         visuals = [c for c in items if c.get('class') == 'MeshPart']
@@ -339,7 +338,12 @@ def _verify(source_tree, rows, targets):
                     raise ValueError(f'{path}: visual-only asset must have {name}=false in saved XML')
         if not row.get('placementId') or row.get('issues') or row.get('ambiguous') or row.get('duplicateId'):
             raise ValueError(f'{path}: unresolved placement diagnostics')
-        found.append((row, model, mesh))
+        matched = _extra_match(row, model, [mesh]) if extra else (row, model, mesh)
+        if extra and matched[2] is not None:
+            matched = (matched[0], model, mesh)
+        found.append(matched)
+        if matched[2] is None:
+            continue
         for node in (mesh, *mesh_children):
             ref = node.get('referent')
             if not ref or ref in removed:
@@ -351,7 +355,7 @@ def _verify(source_tree, rows, targets):
     # Runtime Manifest and collision Parts retain their world CFrames.
     # Never permit arbitrary references (including another Model's PrimaryPart).
     owned_primary_parts = {id(model): mesh.get('referent') for _row, model, mesh in found
-                           if not isinstance(mesh, list)}
+                           if mesh is not None and not isinstance(mesh, list)}
     for node in _items(source_tree.getroot()):
         if node.get('referent') in removed:
             continue
@@ -432,15 +436,16 @@ def _read_embedded_manifest(marker):
     return json.loads(encoded)
 
 
-def _runtime_payload(rows, *, snapshot_id, catalog_digest, settings=None, houses=None):
+def _runtime_payload(rows, *, snapshot_id, catalog_digest, settings=None, houses=None, resident_extra=None):
     """Validated published geometry + per-type capability + distance policy.
 
     This remains compiler-owned data. A runtime client never chooses cloud IDs.
     """
     from .location_streaming_config import DEFAULT_SETTINGS, validate_settings, runtime_mode, distance_profile
     settings = validate_settings(settings or DEFAULT_SETTINGS)
+    resident_extra = resident_extra or []
     targets = sorted({row['slug'] for row in rows})
-    if (not targets and not houses) or len(targets) > 64 or any(runtime_mode(settings, slug) == 'off' for slug in targets):
+    if (not targets and not houses and not resident_extra) or len(targets) > 64 or any(runtime_mode(settings, slug) == 'off' for slug in targets):
         raise ValueError('No valid selected Runtime streaming types')
     placements = []
     compound_signatures = {}
@@ -464,6 +469,8 @@ def _runtime_payload(rows, *, snapshot_id, catalog_digest, settings=None, houses
             raise ValueError(f"{row['path']}: invalid runtime visual size")
         entry = {'id': row['placementId'], 'slug': row['slug'],
             'pivot': pivot, 'cframe': visual[0]['cframe'], 'size': visual[0]['size']}
+        if row.get('extraSolid'):
+            entry['extraSolid'] = row['extraSolid']
         if composite:
             entry['modelPath'] = row['path'].split('.')[1:]
             if not entry['modelPath'] or any(not segment or '.' in segment
@@ -475,7 +482,7 @@ def _runtime_payload(rows, *, snapshot_id, catalog_digest, settings=None, houses
             if previous != signature:
                 raise ValueError(f"{row['slug']}: different Mesh IDs/parts across placements; Sync first")
         placements.append(entry)
-    if len(placements) > 5000:
+    if len(placements) + len(resident_extra) > 5000:
         raise ValueError('Runtime manifest exceeds 5000 placements')
     payload = {
         'schemaVersion': 4, 'hysteresis': settings['hysteresis'], 'kind': RUNTIME_MANIFEST_KIND,
@@ -486,6 +493,8 @@ def _runtime_payload(rows, *, snapshot_id, catalog_digest, settings=None, houses
         'assetDistances': {slug: distance_profile(settings, slug) for slug in targets},
         'placements': placements,
     }
+    if resident_extra:
+        payload['residentExtras'] = [{'id': row['id'], 'slug': row['slug']} for row in resident_extra]
     if houses:
         payload['houses'] = houses
     # Check the same bounded transport that will be written by the compiler.
@@ -561,6 +570,10 @@ def build_rows(overview, registry, settings=None):
     selected = []
     by_slug = {r['slug']:r for r in overview['items']}
     from .location_streaming_config import runtime_mode
+    for row in report['placements']:
+        candidates = row.get('candidateSlugs') or []
+        if any(runtime_mode(settings, slug) != 'off' for slug in candidates):
+            raise ValueError(str(row.get('path')) + ': unresolved shared Mesh ID; verify ownership before Runtime')
     # The immutable Scan, not a hand-authored slug allowlist, defines coverage.
     # Disabled types are explicit author decisions, never the implicit default.
     active = sorted({item['slug'] for item in overview['items']
@@ -600,7 +613,6 @@ def build_rows(overview, registry, settings=None):
     if not selected:
         raise ValueError('Select at least one eligible Location Asset for Runtime streaming')
     for row in selected:
-        _require_standard_streaming(row)
         reason = placement_shape_problem(row)
         if reason:
             raise ValueError(str(row.get('path')) + ': ' + reason)
@@ -670,6 +682,7 @@ class RuntimePlaceBuilder:
         landmark_ranges, landmark_residents = landmark_inventory(tree, (row['path'] for row in rows))
         targets = sorted({row['slug'] for row in rows})
         selected = _verify(tree, rows, targets)
+        streamed, resident_extra = _split_extra(selected)
         from .house_runtime_compilation import inspect as inspect_houses, payload as house_payload
         house_rows = inspect_houses(tree, house_inputs or {})
         prepared_houses = house_payload(house_rows, house_inputs) if house_rows else None
@@ -681,8 +694,8 @@ class RuntimePlaceBuilder:
             if match and match.group(1) not in (house_inputs or {}):
                 slug = match.group(1)
                 untouched_houses[slug] = untouched_houses.get(slug, 0) + 1
-        _runtime_payload(rows, snapshot_id=0, catalog_digest='preflight',
-                         settings=settings, houses=prepared_houses)
+        _runtime_payload(streamed, snapshot_id=0, catalog_digest='preflight',
+                         settings=settings, houses=prepared_houses, resident_extra=resident_extra)
         _apply_workspace_streaming(tree, settings)
         if any(_name(node) == RUNTIME_MANIFEST_NAME for node in _items(tree.getroot())):
             raise ValueError('Saved authoring Place already contains a Runtime marker')
@@ -692,11 +705,12 @@ class RuntimePlaceBuilder:
         if _sha(source) != source_digest:
             raise ValueError('Source XML changed during Preflight; rerun Preflight after saving')
         return {'source': str(source), 'sourceSha256': source_digest,
-                'eligible': len(selected), 'houseCount': len(house_rows),
+                'eligible': len(streamed), 'residentExtra': resident_extra,
+                'streamedExtra': sum(bool(r.get('extraSolid')) for r in streamed), 'houseCount': len(house_rows),
                 'houseMeshParts': sum(len(r['parts']) for r in house_rows),
                 'untouchedHouseCounts': untouched_houses,
                 'untouchedHouseModels': sum(untouched_houses.values()),
-                'counts': {slug: sum(r['slug'] == slug for r in rows) for slug in targets},
+                'counts': {slug: sum(r['slug'] == slug for r in streamed) for slug in sorted({r['slug'] for r in streamed})},
                 'sourceBytes': source.stat().st_size,
                 'authoringMarkersToStrip': len(authoring_refs),
                 'waterSurfaceCount': len(waters),
@@ -724,6 +738,12 @@ class RuntimePlaceBuilder:
         from .landmark_runtime_validation import inventory as landmark_inventory
         source_landmarks = landmark_inventory(tree, (row['path'] for row in rows))
         matched = _verify(tree, rows, sorted({r['slug'] for r in rows}))
+        retained_collision_models = sum(any(n.get('class') in COLLISION_CLASSES for n in row['hierarchy']) for row, _model, _mesh in matched)
+        rows, resident_extra = _split_extra(matched)
+        resident_xml = {model.get('referent'): etree.tostring(model) for _row, model, mesh in matched if mesh is None}
+        matched = [(row, model, mesh) for row, model, mesh in matched if mesh is not None]
+        if resident_extra != meta['residentExtra']:
+            raise ValueError('Extra placement plan changed during preparation')
         from .house_runtime_compilation import inspect as inspect_houses, transform as transform_houses, payload as house_payload
         selected_houses = inspect_houses(tree, house_inputs or {})
         prepared_houses = house_payload(selected_houses, house_inputs) if selected_houses else None
@@ -760,7 +780,7 @@ class RuntimePlaceBuilder:
             authored_refs = _strip_authoring_markers(tree)
             removed_refs.update(authored_refs)
             runtime_payload = _runtime_payload(rows, snapshot_id=snapshot_id, catalog_digest=catalog_digest,
-                                               settings=settings, houses=prepared_houses)
+                                               settings=settings, houses=prepared_houses, resident_extra=resident_extra)
             _apply_workspace_streaming(tree, settings)
             _embed_runtime_manifest(tree, runtime_payload)
             runtime = build_dir / 'runtime_place.rbxlx'
@@ -788,6 +808,10 @@ class RuntimePlaceBuilder:
                 prop = _property(workspace_nodes[0], tag, property_name)
                 if prop.text != expected_value:
                     raise RuntimeError('Runtime Workspace streaming value mismatch: ' + property_name)
+            if resident_xml:
+                preserved = {node.get('referent'): etree.tostring(node) for node in _items(rebuilt.getroot()) if node.get('referent') in resident_xml}
+                if preserved != resident_xml:
+                    raise RuntimeError('Resident Extra appearance/geometry changed during compilation')
             after_refs = [node.get('referent') for node in _items(rebuilt.getroot())]
             if any(in_root(path, AUTHORING)
                    for path, _ in _model_paths(rebuilt.getroot())):
@@ -859,10 +883,11 @@ class RuntimePlaceBuilder:
                 'convertedHouseVisualMeshParts': converted_house_parts,
                 'housePlacements': len(selected_houses),
                 'untouchedHouseCounts': meta['untouchedHouseCounts'],
+                'residentExtra': resident_extra, 'streamedExtra': meta['streamedExtra'],
                 'blockFireCount': meta['blockFireCount'], 'blockFireTextureIds': meta['blockFireTextureIds'],
                 'landmarkRangeCount': meta['landmarkRangeCount'], 'landmarkResidentCount': meta['landmarkResidentCount'],
-                'retainedCollisionModels': sum(any(n.get('class') in COLLISION_CLASSES for n in row['hierarchy']) for row in rows),
-                'retainedPlacementRoots': len(rows),
+                'retainedCollisionModels': retained_collision_models,
+                'retainedPlacementRoots': len(rows) + len(resident_extra),
                 'removedAuthoringInstances': len(authored_refs), 'publishAllowed': False,
                 'placements': rows,
             }
@@ -875,6 +900,7 @@ class RuntimePlaceBuilder:
                 'placements': len(rows), 'housePlacements': len(selected_houses),
                 'convertedHouseVisualMeshParts': converted_house_parts,
                 'untouchedHouseCounts': meta['untouchedHouseCounts'],
+                'residentExtra': resident_extra, 'streamedExtra': meta['streamedExtra'],
                 'blockFireCount': meta['blockFireCount'], 'blockFireTextureIds': meta['blockFireTextureIds'],
                 'landmarkRangeCount': meta['landmarkRangeCount'], 'landmarkResidentCount': meta['landmarkResidentCount'],
                 'runtimeVisualMarker': RUNTIME_MANIFEST_NAME,
@@ -889,6 +915,7 @@ class RuntimePlaceBuilder:
                     'removedVisualMeshParts': sum(len(x) if isinstance(x, list) else 1 for _row, _model, x in matched), 'convertedHouseVisualMeshParts': converted_house_parts,
                     'housePlacements': len(selected_houses),
                     'untouchedHouseCounts': meta['untouchedHouseCounts'],
+                    'residentExtra': resident_extra, 'streamedExtra': meta['streamedExtra'],
                 'blockFireCount': meta['blockFireCount'], 'blockFireTextureIds': meta['blockFireTextureIds'],
                 'landmarkRangeCount': meta['landmarkRangeCount'], 'landmarkResidentCount': meta['landmarkResidentCount'],
                     'removedAuthoringInstances': len(authored_refs),

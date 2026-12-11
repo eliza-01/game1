@@ -133,7 +133,7 @@ class LocationLodManager:
     def location_rows(self, overview, settings):
         # Real Estate may be the only Runtime domain. Every registered
         # placed Location Asset uses the published LOD chain unless explicitly Off.
-        if not any((item['count'] or item['protectedCount']) and
+        if not any((item['count'] or item['protectedCount'] or item.get('unresolvedCount')) and
                    runtime_mode(settings, item['slug']) != 'off' for item in overview['items']):
             return []
         return build_rows(overview, self.registry, settings)
@@ -151,8 +151,13 @@ class LocationLodManager:
         protected = report.get('protected', []) if report else []
         grouped = defaultdict(list)
         external_by_slug = defaultdict(list)
+        unresolved_by_slug = defaultdict(list)
         for row in rows:
-            grouped[row['slug']].append(row)
+            if row.get('candidateSlugs'):
+                for slug in row['candidateSlugs']:
+                    unresolved_by_slug[slug].append(row)
+            else:
+                grouped[row['slug']].append(row)
         for row in protected:
             # Each external Model remains outside the Deco placement list.
             # A shared Mesh ID without an unambiguous slug remains unassigned.
@@ -172,6 +177,7 @@ class LocationLodManager:
         for slug in sorted(set(by_slug) | set(grouped) | (set(external_by_slug) - {''})):
             asset = by_slug.get(slug)
             placements = grouped[slug]
+            unresolved = unresolved_by_slug[slug]
             external = external_by_slug[slug]
             lod1 = (asset or {}).get('lod1') or {}
             lod2 = (asset or {}).get('lod2') or {}
@@ -181,7 +187,7 @@ class LocationLodManager:
             issues = {
                 'missingId': sum(not r.get('placementId') for r in placements),
                 'duplicateId': sum(r.get('duplicateId') is True for r in placements),
-                'ambiguous': sum(r.get('ambiguous') is True for r in placements),
+                'ambiguous': sum(r.get('ambiguous') is True for r in placements) + len(unresolved),
                 'noModel': sum(r.get('hasModel') is not True for r in placements),
                 'collisionReview': sum(r.get('needsCollision') is True or
                                        r.get('needsRecapture') is True for r in placements),
@@ -194,14 +200,16 @@ class LocationLodManager:
                 or r.get('needsCollision') is True or r.get('needsPhysics') is True
                 or r.get('needsRecapture') is True
                 or r.get('issues'))]
+            problem_rows.extend(unresolved)
             for name, count in issues.items():
-                counts[name] += count
+                counts[name] += count - (len(unresolved) if name == 'ambiguous' else 0)
             mode = settings['modes'].get(slug, 'auto')
             structural_issues = [placement_shape_problem(r) for r in placements if placement_shape_problem(r)]
             painter_ready = all(r.get('runtimeCandidate') is True for r in external)
             eligible = bool(asset and (placements or external) and asset.get('status') == 'PUBLISHED' and
                 asset.get('model_asset_id') and painter_ready and not problem_rows and not structural_issues)
-            reason = ('Нет размещений' if not placements and not external else
+            reason = ('Не подтверждён владелец общего Mesh ID' if unresolved else
+                'Нет размещений' if not placements and not external else
                 'Не опубликован FULL' if not asset or asset.get('status') != 'PUBLISHED' or not asset.get('model_asset_id') else
                 'LandscapePainter: нужен новый Scan/Sync для Runtime' if not painter_ready else
                 'Ошибки Place Registry' if problem_rows else
@@ -216,7 +224,7 @@ class LocationLodManager:
                 'availableStreamingMode': catalog_mode(asset) if asset else 'full',
                 'streamingEligible': eligible, 'streamingReason': reason,
                 'slug': slug, 'category': (asset or {}).get('category') or '',
-                'count': len(placements), 'runtimePainterCount':sum(r.get('runtimeCandidate') is True for r in external), 'fullStatus': (asset or {}).get('status') or 'NOT_REGISTERED',
+                'count': len(placements), 'unresolvedCount': len(unresolved), 'runtimePainterCount':sum(r.get('runtimeCandidate') is True for r in external), 'fullStatus': (asset or {}).get('status') or 'NOT_REGISTERED',
                 'fullModelId': str((asset or {}).get('model_asset_id') or ''),
                 'lod1Status': lod1.get('status') or 'NOT_REGISTERED',
                 'lod1ModelId': str(lod1.get('modelAssetId') or '') if lod1_active else '',
@@ -286,7 +294,7 @@ class LocationLodManager:
                         'registeredTypes': len(by_slug), 'lod1Types': sum(
                             i['lod1Status'] == 'PUBLISHED' for i in items),
                         'missingId': counts['missingId'], 'duplicateId': counts['duplicateId'],
-                        'ambiguous': counts['ambiguous'], 'noModel': counts['noModel'],
+                        'ambiguous': counts['ambiguous'] + sum(bool(r.get('candidateSlugs')) for r in rows), 'noModel': counts['noModel'],
                         'collisionReview': counts['collisionReview'], 'truncated': counts['truncated'],
                         'scanWarnings': len(warnings)},
             'items': items, 'revisions': [

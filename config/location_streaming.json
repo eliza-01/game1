@@ -54,7 +54,6 @@
     "cooking_pot_01": "full",
     "main_statue": "full",
     "blossom_tree_02": "lod1",
-    "christmas_tree_01": "full",
     "dry_tree_02": "full",
     "thuja_02": "full"
   },
@@ -99,11 +98,6 @@
       "hide": 300
     },
     "wooden_bar_01": {
-      "lod1": 120,
-      "lod2": 260,
-      "hide": 300
-    },
-    "christmas_tree_01": {
       "lod1": 120,
       "lod2": 260,
       "hide": 300
@@ -339,11 +333,6 @@
       "hide": 400
     },
     "gates_01": {
-      "lod1": 120,
-      "lod2": 260,
-      "hide": 400
-    },
-    "christmas_tree_02": {
       "lod1": 120,
       "lod2": 260,
       "hide": 400

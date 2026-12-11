@@ -27,12 +27,17 @@
           "gain": 1.0,
           "group": ":sword:attack",
           "id": "mmxgqxzru6gyi1p",
-          "normalizedTime": 0.3886861313868613,
+          "normalizedTime": 0.3619221411192214,
           "variant": "",
           "weaponOverrides": {
             "dagger": {
               "gain": 1.0,
               "group": ":dagger:attack",
+              "variant": ""
+            },
+            "sword": {
+              "gain": 1.0,
+              "group": ":sword:attack",
               "variant": ""
             }
           }
@@ -50,12 +55,17 @@
           "gain": 1.0,
           "group": ":sword:attack",
           "id": "mmxgskx38efn1sb",
-          "normalizedTime": 0.4276155717761557,
+          "normalizedTime": 0.36313868613138683,
           "variant": "",
           "weaponOverrides": {
             "dagger": {
               "gain": 1.0,
               "group": ":dagger:attack",
+              "variant": ""
+            },
+            "sword": {
+              "gain": 1.0,
+              "group": ":sword:attack",
               "variant": ""
             }
           }
@@ -79,6 +89,11 @@
             "dagger": {
               "gain": 1.0,
               "group": ":dagger:attack",
+              "variant": ""
+            },
+            "sword": {
+              "gain": 1.0,
+              "group": ":sword:attack",
               "variant": ""
             }
           }

@@ -8,11 +8,12 @@
   const $action = message => {byId('pr-action-status').textContent = message;};
   const active = () => !!source.scan && !source.stale && !source.busy;
   const groups = () => (source.scan?.placements || []).reduce((acc,row) => {
-    (acc[row.appearanceOverride ? `Extra / ${row.slug}` : row.slug] ||= []).push(row);return acc;
+    const group = row.candidateSlugs?.length ? 'Unresolved · shared Mesh ID' : row.appearanceOverride ? `Extra / ${row.slug}` : row.slug;
+    (acc[group] ||= []).push(row);return acc;
   }, {});
   const needsRepair = row => row.canRepair === true && !row.requiresRepublish && !row.ambiguous && (row.needsStructure || row.duplicateId);
-  const needsTransform = row => row.canSync && row.needsTransform === true;
-  const needsSync = row => row.canSync && !needsTransform(row) && (row.needsMesh || row.needsRig || row.needsTexture || row.needsMaterial || row.needsAlpha || row.needsCollision || row.needsPhysics);
+  const needsTransform = row => row.canSync && !row.ambiguous && row.needsTransform === true;
+  const needsSync = row => row.canSync && !row.ambiguous && !needsTransform(row) && (row.needsMesh || row.needsRig || row.needsTexture || row.needsMaterial || row.needsAlpha || row.needsCollision || row.needsPhysics);
 
   function buttons() {
     for (const name of ['pr-scan','pr-select-all','pr-repair-all','pr-sync-all']) {
@@ -67,7 +68,7 @@
   }
 
   function item(row) {
-    const issues=(row.issues || []).map(v=>`<span class="pr-warning">${html(v)}</span>`).join('');
+    const issues=[...(row.issues || []), ...(row.candidateSlugs?.length ? [row.candidateSlugs.join(" / ")] : [])].map(v=>`<span class="pr-warning">${html(v)}</span>`).join('');
     const repair=needsRepair(row),sync=needsSync(row),transform=needsTransform(row);
     const position=row.duplicateId && Array.isArray(row.transform?.position) && row.transform.position.length===3
       ? ` · Position ${row.transform.position.map(v=>Number(v).toFixed(2)).join(', ')}` : '';
@@ -75,8 +76,8 @@
       <div class="pr-item-heading"><strong>${html(row.name)}</strong>
         <code>${html(row.key)} · ${html(row.placementId || 'нет Placement ID')}</code></div>
       <div class="pr-path" title="${html(row.path)}">${html(row.path)}${html(position)}</div>
-      <div class="pr-status-row"><span class="${row.needsMesh?'pr-old':'pr-ok'}">Mesh ${row.needsMesh?'✕ устарел':'✓ актуален'}</span>
-        ${row.appearanceOverride?'<span class="pr-ok">Extra · authored appearance</span>':`<span class="${row.needsTexture?'pr-old':'pr-ok'}">Texture ${row.needsTexture?'✕ устарела':'✓ актуальна'}</span>`}
+      <div class="pr-status-row">${row.candidateSlugs?.length ? '<span class="pr-old">Publication identity · unresolved</span>' : `<span class="${row.needsMesh?'pr-old':'pr-ok'}">Mesh ${row.needsMesh?'✕ устарел':'✓ актуален'}</span>
+        ${row.appearanceOverride?'<span class="pr-ok">Extra · authored appearance</span>':`<span class="${row.needsTexture?'pr-old':'pr-ok'}">Texture ${row.needsTexture?'✕ устарела':'✓ актуальна'}</span>`}`}
         ${row.needsRig?'<span class="pr-old">Rig ✕ отличается состав MeshPart</span>':''}
         ${row.needsMaterial?'<span class="pr-old">Материал ✕ требует Sync</span>':''}
         ${row.needsAlpha?'<span class="pr-old">Alpha ✕ требует Sync</span>':''}

@@ -3,6 +3,7 @@
 local HttpService = game:GetService("HttpService")
 local Contract = {}
 local Policy = require(script.Parent:WaitForChild("LocationLodDistancePolicy"))
+local ExtraSolid = require(script.Parent:WaitForChild("ExtraSolidAppearance"))
 local EffectPolicy = require(script.Parent:WaitForChild("WorldEffectDistancePolicy"))
 local CharacterPolicy = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CharacterLodPolicy"))
 Contract.Kind = "game1-location-visual-stream-v1"
@@ -170,12 +171,18 @@ function Contract.Validate(manifest, registry)
         or type(manifest.modes) ~= "table" then
         return false, "invalid runtime manifest envelope"
     end
+    local resident = manifest.residentExtras
+    if resident == nil then resident = {} end
+    if type(resident) ~= "table" or #resident + #manifest.placements > Contract.MaxPlacements then
+        return false, "invalid resident Extra placements"
+    end
+    local residentCount = #resident
     if manifest.light ~= nil and not EffectPolicy.Valid(manifest.light) then return false, "invalid Light distances" end
     if manifest.characters ~= nil and not CharacterPolicy.Valid(manifest.characters) then return false, "invalid Characters distances" end
     if manifest.houses ~= nil then
         local okay, why = validHouseData(manifest.houses, manifest.hysteresis)
         if not okay then return false, why end
-    elseif #manifest.targets == 0 or #manifest.placements == 0 then
+    elseif residentCount == 0 and (#manifest.targets == 0 or #manifest.placements == 0) then
         return false, "runtime manifest needs Location or House placements"
     end
     if #manifest.targets == 0 and #manifest.placements > 0 then
@@ -207,6 +214,13 @@ function Contract.Validate(manifest, registry)
         if not allowed[slug] then return false, "unexpected asset distances" end
     end
     local ids, used = {}, {}
+    for _, row in ipairs(resident) do
+        if type(row) ~= "table" or type(row.id) ~= "string" or row.id == "" or ids[row.id]
+            or type(row.slug) ~= "string" or not registry.assets[row.slug] then
+            return false, "invalid resident Extra identity"
+        end
+        ids[row.id] = true
+    end
     for _, row in ipairs(manifest.placements) do
         if type(row) ~= "table" or type(row.id) ~= "string" or row.id == ""
             or ids[row.id] or not allowed[row.slug]
@@ -235,6 +249,9 @@ function Contract.Validate(manifest, registry)
             end
         elseif row.modelPath ~= nil then
             return false, "Location model path without components"
+        end
+        if row.extraSolid ~= nil and not ExtraSolid.Validate(row.extraSolid, row.components) then
+            return false, "invalid Extra solid appearance: " .. row.id
         end
         ids[row.id], used[row.slug] = true, true
     end

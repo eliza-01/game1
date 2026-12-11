@@ -1,0 +1,136 @@
+{
+  "asset": {
+    "slug": "christmas_tree_01",
+    "name_en": "Christmas Tree 01",
+    "category": "tree",
+    "model_path": "assets/source/location-assets/tree/christmas_tree_01/model/christmas_tree_01.fbx",
+    "model_sha256": "3e6ec6619c78817f8e7ae80ecf934344d48c8bec512dfe57c1f050ec84badd74",
+    "model_asset_id": "134562114875868",
+    "model_published_sha256": "3e6ec6619c78817f8e7ae80ecf934344d48c8bec512dfe57c1f050ec84badd74",
+    "model_moderation_state": "Approved",
+    "destructible": 0,
+    "revision": 15,
+    "created_at": 1791465860.1735055,
+    "updated_at": 1796660846.2581217,
+    "published_at": 1796660846.2581217,
+    "mesh_options_json": "{\"christmas_tree_01\": {\"alphaEnabled\": false, \"appearanceMode\": \"material_atlas\", \"atlasVariantId\": 64, \"collisionFidelity\": \"Box\", \"doubleSided\": false, \"glass\": false, \"noCollide\": true, \"visualColor\": \"#FFFFFF\", \"visualMaterial\": \"Plastic\"}}",
+    "surface_material": "wood",
+    "alpha_enabled": 0,
+    "appearance_mode": "material_atlas",
+    "visual_material": "Plastic",
+    "visual_color": "#FFFFFF"
+  },
+  "publications": [
+    {
+      "id": 4,
+      "asset_slug": "christmas_tree_01",
+      "kind": "model",
+      "revision": 1,
+      "asset_id": "135618055671248",
+      "operation_path": "operations/b39b1861-d1f5-400c-8000-00e04d54c69c",
+      "sha256": "3d0275623bdb3030da26a4673727f15737e45dfc1fe390930e41a3d83cf1ad48",
+      "moderation_state": "Approved",
+      "published_at": 1791465896.631322
+    },
+    {
+      "id": 5,
+      "asset_slug": "christmas_tree_01",
+      "kind": "texture",
+      "revision": 1,
+      "asset_id": "130407188742566",
+      "operation_path": "operations/2c3b908c-84fb-46c2-b0f9-53ba24be0679",
+      "sha256": "9de5d31b2ae82633f6f91ee9705040c4fd5c03d579424189faa9bafe03ce6386",
+      "moderation_state": "Reviewing",
+      "published_at": 1791465902.8469105
+    },
+    {
+      "id": 46,
+      "asset_slug": "christmas_tree_01",
+      "kind": "model",
+      "revision": 2,
+      "asset_id": "85387848014219",
+      "operation_path": "operations/0d4ef97d-9d14-46ea-a385-4ec39d435262",
+      "sha256": "844f11ea8b9ad3e3a830df2f1d2f423dda64c988d3ef22b0322d852e73a02a1e",
+      "moderation_state": "Approved",
+      "published_at": 1793883203.2871084
+    },
+    {
+      "id": 48,
+      "asset_slug": "christmas_tree_01",
+      "kind": "model",
+      "revision": 3,
+      "asset_id": "136703637428538",
+      "operation_path": "operations/ef1bd39f-8a53-41ab-995f-7cc8e2d1f186",
+      "sha256": "701895213556605bcc44c40125fbb6729ddba13d767e58a860d58cc4b75ed949",
+      "moderation_state": "Approved",
+      "published_at": 1793888161.6780365
+    },
+    {
+      "id": 60,
+      "asset_slug": "christmas_tree_01",
+      "kind": "model",
+      "revision": 8,
+      "asset_id": "119656116694676",
+      "operation_path": "operations/a2e1542a-6168-4b35-8631-31d1d529e14a",
+      "sha256": "fb1c7635d8e8530cad006c28186855b63ccc5242b72371902c570bebaeb38b0a",
+      "moderation_state": "Approved",
+      "published_at": 1794093776.9550889
+    },
+    {
+      "id": 94,
+      "asset_slug": "christmas_tree_01",
+      "kind": "model",
+      "revision": 14,
+      "asset_id": "97517585346577",
+      "operation_path": "operations/c7a88b8b-b82c-4797-9576-48bd23cde826",
+      "sha256": "6b65edcc79e510ac36b597ea8db3b826b23365cb7eeb2a252bd52775017580d4",
+      "moderation_state": "Approved",
+      "published_at": 1795192381.9345405
+    },
+    {
+      "id": 137,
+      "asset_slug": "christmas_tree_01",
+      "kind": "model",
+      "revision": 15,
+      "asset_id": "134562114875868",
+      "operation_path": "operations/b3a0e9bc-ad08-4b2b-b1de-4bdf80c58fb7",
+      "sha256": "3e6ec6619c78817f8e7ae80ecf934344d48c8bec512dfe57c1f050ec84badd74",
+      "moderation_state": "Approved",
+      "published_at": 1796660846.2581217
+    }
+  ],
+  "rigManifests": [
+    {
+      "asset_slug": "christmas_tree_01",
+      "model_asset_id": "119656116694676",
+      "source_sha256": "fb1c7635d8e8530cad006c28186855b63ccc5242b72371902c570bebaeb38b0a",
+      "manifest_json": "{\"boneHash\": \"5cd352dfffdf202098ad67c20419436a605f627797c7a339e5372b6201ab4e47\", \"bones\": [{\"matrix\": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0], \"name\": \"Bone\", \"parent\": \"\"}, {\"matrix\": [1.0, 0.0, 2e-07, 0.0, 2e-07, 0.0, -1.0, 0.0, 0.0, 0.9999999, 0.0, 4.7806559, 0.0, 0.0, 0.0, 1.0], \"name\": \"Bone.001\", \"parent\": \"Bone\"}, {\"matrix\": [1.0, 0.0, 2e-07, 0.0, 2e-07, 0.0, -1.0, 0.0, 0.0, 0.9999999, 0.0, 8.7243443, 0.0, 0.0, 0.0, 1.0], \"name\": \"Bone.002\", \"parent\": \"Bone.001\"}], \"carrierName\": \"rig_carrier\", \"inventoryHash\": \"da81a9aa62e1a6ce3232a02fe867139f0b86f60d9d292ce5de355c5084512327\", \"parts\": [{\"name\": \"christmas_tree_01\", \"role\": \"visual\", \"vertices\": 1870}, {\"name\": \"col_mesh\", \"role\": \"collider\", \"vertices\": 75}, {\"name\": \"rig_carrier\", \"role\": \"rig_carrier\", \"vertices\": 9}], \"rigKind\": \"skinned\", \"schemaVersion\": 2, \"sourceSha256\": \"\", \"structuralHash\": \"41977f6f7bce55298b08eb163141a8a059544ef31e0eaa8a017b603b0553ce51\"}",
+      "created_at": 1794093776.9550889
+    },
+    {
+      "asset_slug": "christmas_tree_01",
+      "model_asset_id": "134562114875868",
+      "source_sha256": "3e6ec6619c78817f8e7ae80ecf934344d48c8bec512dfe57c1f050ec84badd74",
+      "manifest_json": "{\"boneHash\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"bones\": [], \"carrierName\": null, \"inventoryHash\": \"3920eaf29616b8dd97a93fcc99bcce2b097b57b385f3e6b3818e40d13afebec3\", \"parts\": [{\"name\": \"christmas_tree_01\", \"role\": \"visual\", \"vertices\": 1416}], \"rigKind\": \"static\", \"schemaVersion\": 2, \"sourceSha256\": \"\", \"structuralHash\": \"405933e88e05918a2102313fd2ac24d5efca976ae27e5d6c78a193a8cef78759\"}",
+      "created_at": 1796660846.2581217
+    },
+    {
+      "asset_slug": "christmas_tree_01",
+      "model_asset_id": "97517585346577",
+      "source_sha256": "6b65edcc79e510ac36b597ea8db3b826b23365cb7eeb2a252bd52775017580d4",
+      "manifest_json": "{\"boneHash\": \"5cd352dfffdf202098ad67c20419436a605f627797c7a339e5372b6201ab4e47\", \"bones\": [{\"matrix\": [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0], \"name\": \"Bone\", \"parent\": \"\"}, {\"matrix\": [1.0, 0.0, 2e-07, 0.0, 2e-07, 0.0, -1.0, 0.0, 0.0, 0.9999999, 0.0, 4.7806559, 0.0, 0.0, 0.0, 1.0], \"name\": \"Bone.001\", \"parent\": \"Bone\"}, {\"matrix\": [1.0, 0.0, 2e-07, 0.0, 2e-07, 0.0, -1.0, 0.0, 0.0, 0.9999999, 0.0, 8.7243443, 0.0, 0.0, 0.0, 1.0], \"name\": \"Bone.002\", \"parent\": \"Bone.001\"}], \"carrierName\": \"rig_carrier\", \"inventoryHash\": \"70ad219d524a688a63895960f94d446b27546501b9edb6367783ab7e0f614bd1\", \"parts\": [{\"name\": \"christmas_tree_01\", \"role\": \"visual\", \"vertices\": 1870}, {\"name\": \"rig_carrier\", \"role\": \"rig_carrier\", \"vertices\": 9}], \"rigKind\": \"skinned\", \"schemaVersion\": 2, \"sourceSha256\": \"\", \"structuralHash\": \"4da643b424e37fad6e87621f37c9b6a88011ab137be76dac833d08b6363f7b37\"}",
+      "created_at": 1795192381.9345405
+    }
+  ],
+  "collisionBlueprints": [
+    {
+      "asset_slug": "christmas_tree_01",
+      "revision": 1,
+      "blueprint_json": "{\"anchor\":{\"localCFrame\":[0.0025634765625,-0.3813133239746094,0.0263671875,1.0,1.1641532182693481e-09,0.0,1.1641532182693481e-09,1.0000001192092896,0.0,0.0,0.0,1.0000001192092896],\"meshId\":\"98989995672883\",\"size\":[9.282806396484375,16.3681640625,9.652566909790039]},\"parts\":[{\"canQuery\":true,\"canTouch\":true,\"collisionGroup\":\"Default\",\"id\":\"Part\",\"localCFrame\":[-0.09979248046875,-2.5790958404541016,0.4254913330078125,-0.9798950552940369,0.03598528355360031,0.19624166190624237,0.03513920679688454,0.9993520975112915,-0.007792588323354721,-0.1963949203491211,-0.0007401430048048496,-0.9805246591567993],\"name\":\"Part\",\"shape\":\"Block\",\"size\":[2.5580098628997803,11.15198802947998,2.0]}],\"pivot\":\"Model:GetPivot()\",\"schemaVersion\":2}",
+      "sha256": "01a9177664e14b058740a69309d91abfa22e80afc8e8d2e68ca6e5eb42c3a3de",
+      "captured_at": 1795197743.8818548
+    }
+  ],
+  "lodResources": [],
+  "sourceFilesPreserved": true
+}

@@ -24,6 +24,7 @@ local compiledCount = 0
 local buckets: {[string]: {[any]: boolean}} = {}
 local started = false
 local compiledTargets: {[string]: boolean} = {}
+local residentExtras: {[string]: string} = {}
 local function key(x: number, z: number, grassOnly: boolean): string
     return (grassOnly and "grass:" or "woody:") .. x .. ":" .. z
 end
@@ -86,7 +87,12 @@ local function register(model: Model)
     unregister(model)
     if not model:IsDescendantOf(Workspace) then return end
     local slug = modelSlug(model)
-    if not slug or compiledTargets[slug] then return end
+    if not slug then return end
+    if compiledTargets[slug] then
+        -- A type may now contain both compiled and retained Extra placements.
+        local id = model:GetAttribute("Game1DecoInstanceId")
+        if type(id) ~= "string" or residentExtras[id] ~= slug then return end
+    end
     local records = {}
     for _, part in ipairs(model:GetDescendants()) do
         if part:IsA("MeshPart") and not Physics.IsLocationCarrier(part)
@@ -109,7 +115,7 @@ end
 local function watch(model: Model)
     if watched[model] then return end
     watched[model] = model.AttributeChanged:Connect(function(name)
-        if name == "Game1DecoAssetSlug" or name == "LandscapeAssetSlug" then schedule(model) end
+        if name == "Game1DecoAssetSlug" or name == "LandscapeAssetSlug" or name == "Game1DecoInstanceId" then schedule(model) end
     end)
 end
 local function unwatch(model: Model)
@@ -153,6 +159,7 @@ local function runtimeIndex(): boolean
     -- Only streamed slugs use compiled immutable volumes. LOD-disabled
     -- flora remain ordinary Workspace models and need Studio-style indexing.
     for _, slug in ipairs(manifest.targets) do compiledTargets[slug] = true end
+    for _, placement in ipairs(manifest.residentExtras or {}) do residentExtras[placement.id] = placement.slug end
     for _, placement in ipairs(manifest.placements) do
         local slug = canonicalFlora(placement.slug)
         if slug then

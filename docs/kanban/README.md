@@ -1,5 +1,13 @@
 # Eyesland Development Kanban — порядок работы
 
+**M803c · Place Registry shared Mesh ID (KBN-0014; native NOT_RUN).** Разные Location Assets могут иметь один Mesh ID (christmas_tree_01/03). Для managed placement проверяем ближайшего владельца, slug/alias, уникальный исторический Model ID и полное совпадение Mesh inventory; повторная проверка перед записью. Неоднозначные объекты — отдельная группа, без Repair/Sync, LOD учитывает кандидатов как блокеры, а не размещения. Runtime код/ассеты неизменны. См. `docs/workflows/M803C_SHARED_MESH_ID_RU.md`.
+
+**M803d · Christmas Tree retirement (KBN-0014).** Одноразовая локальная миграция: удаляет регистрации `christmas_tree_01/02`, их алиасы и LOD-профили; `christmas_tree_03` и все независимые атласы неизменны. Workspace очищается владельцем вручную. SQLite/manifest backup, повторный запуск безопасен. См. `docs/workflows/M803D_CHRISTMAS_TREE_RETIREMENT_RU.md`.
+
+**M803f · Extra MaterialVariant XML (KBN-0014; native NOT_RUN).** Saved XML uses `MaterialVariantSerialized` for the public `MaterialVariant` property. Read either spelling, reject missing/duplicate/invalid/mismatched values, keep exact resident fallback; no Runtime or Studio plugin changes. См. `docs/workflows/M803E_EXTRA_RUNTIME_RU.md`.
+
+**M803e · Extra Runtime/LOD (KBN-0014; native NOT_RUN).** M755b solid Material/Color: verified saved XML → sparse placement appearance → existing FULL/LOD1/LOD2/Hide. Multi-material LOD requires bijective name coverage; incompatible level falls back to FULL/valid LOD. Texture/PBR/opaque or unsupported appearance remains exactly authored in Workspace per placement (explicit Preflight report), no type-wide Off. Flora mixed resident/streamed identity synchronized; no new templates, remotes or scheduler. См. `docs/workflows/M803E_EXTRA_RUNTIME_RU.md`.
+
 **M803b · Compact Sound Timeline (KBN-0045).** Weapon overrides — одна строка на тип оружия, общие заголовки, disabled inherited controls, сохранение open/closed при Save/Refresh; Preview weapon удалён, Studio preview использует Default, WAV preview — выбранную строку. Runtime и bindings не изменены. См. `docs/workflows/M803A_WEAPON_SOUND_OVERRIDES_RU.md`.
 
 **M803a · Weapon Sound Overrides (KBN-0045; native NOT_RUN).** Restores missing M802i functionality on installed M803: Characters attack/release/equip, one marker with Default + sparse weapon-type group/variant/gain, approved fallback, Studio preview selection, captured attack weapon on local/observer playback. Existing step phases, NPCs, pool and remotes unchanged. См. `docs/workflows/M803A_WEAPON_SOUND_OVERRIDES_RU.md`.

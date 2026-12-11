@@ -64,4 +64,35 @@ function Published.ResolveOldVersion(entry: any, root: Model?, visualMeshId: str
     return "", true
 end
 
+-- Shared visual Mesh IDs do not identify a slug. Only a managed placement
+-- with matching slug/alias, a uniquely owned historical Model ID and its
+-- complete published geometry can disambiguate it. Names/textures alone
+-- are editable and are never permission to Repair or Sync.
+function Published.ResolveSharedOwner(root, owners)
+    local claim = root:GetAttribute("Game1DecoAssetSlug")
+    local stamp = tostring(root:GetAttribute("Game1DecoPublishedModelAssetId") or "")
+    local placementId = tostring(root:GetAttribute("Game1DecoInstanceId") or "")
+    if stamp == "" or placementId == "" then return nil end
+    local found, publication
+    for _, entry in ipairs(owners) do
+        for _, version in ipairs(entry.models) do
+            if version.modelAssetId == stamp then
+                if found then return nil end
+                found, publication = entry, version
+            end
+        end
+    end
+    if not found then return nil end
+    local claimed = claim == found.slug
+    for _, alias in ipairs(found.aliases or {}) do
+        if claim == alias then claimed = true end
+    end
+    if not claimed then return nil end
+    if History.MatchesInventory(root, publication)
+        or History.MatchesRetiredStaticInventory(root, publication, found) then
+        return found
+    end
+    return nil
+end
+
 return table.freeze(Published)

@@ -243,7 +243,7 @@
       const available=availableMode(item);
       const canEdit=Boolean(item.distances);
       return `<tr><td><strong class="lm-slug">${escape(item.slug)}</strong><small>${escape(item.category||'Location Asset')}${!item.recognizedByCatalog ? ' · нет в актуальном опубликованном каталоге':''}</small></td>
-        <td class="lm-count">${compact(item.count)} <small>pcs</small>${item.protectedCount ? `<small class="lm-protected-count">+${compact(item.protectedCount)} Painter/other (${compact(item.runtimePainterCount||0)} ready)</small>` : ''}</td>
+        <td class="lm-count">${compact(item.count)} <small>pcs</small>${item.unresolvedCount ? `<small class="lm-protected-count">${compact(item.unresolvedCount)} unresolved candidates</small>` : ''}${item.protectedCount ? `<small class="lm-protected-count">+${compact(item.protectedCount)} Painter/other (${compact(item.runtimePainterCount||0)} ready)</small>` : ''}</td>
         <td><span class="lm-dot lm-${item.indicator}" title="${escape(indicators[item.indicator])}"></span>
           <span class="lm-quality">${escape(indicators[item.indicator])}</span><small>${lod1}</small></td>
         <td>${flags.length ? `<span class="lm-flag">${flags.map(escape).join(' · ')}</span>` : '<span class="lm-ok">—</span>'}
@@ -401,15 +401,16 @@
       const unselectedLocations=plan.untouchedLocations||[];
       const omitted=untouchedHouses.reduce((count,[,n])=>count+n,0);
       const exclusions=[
+        ...(plan.residentExtra||[]).map(item=>`${item.path}: Extra остаётся FULL (${item.reason})`),
         ...untouchedHouses.map(([slug,n])=>`${slug}: ${n} домов остаются в Workspace`),
         ...unselectedLocations.map(item=>`${item.slug}: ${item.count} остаются в Workspace${item.eligible?'':' (структура не поддержана)'}`)
       ];
-      $('lod-build-preview').textContent = `Snapshot #${plan.snapshotRevision} · Location: ${plan.eligible} MeshParts · Real Estate: ${plan.houseCount||0} домов / ${plan.houseMeshParts||0} MeshParts → technical Parts · ` +
+      $('lod-build-preview').textContent = `Snapshot #${plan.snapshotRevision} · Location: ${plan.eligible} размещений · Real Estate: ${plan.houseCount||0} домов / ${plan.houseMeshParts||0} MeshParts → technical Parts · ` +
         Object.entries(plan.counts || {}).map(([slug,count])=>`${slug}: ${count}`).join(' · ') +
         ` · зарегистрированные Plot-пивоты не требуют совпадения с домами Workspace` +
         ` · защищённых объектов не трогаем: ${plan.protectedNotModified}` +
         ` · Индивидуальные дистанции: ${Object.keys(plan.assetDistances||{}).length} типов` +
-        ` · Extra Range: ${plan.landmarkRangeCount||0} · Resident landmarks: ${plan.landmarkResidentCount||0}` +
+        ` · Extra streaming: ${plan.streamedExtra||0} · Extra FULL: ${(plan.residentExtra||[]).length} · Extra Range: ${plan.landmarkRangeCount||0} · Resident landmarks: ${plan.landmarkResidentCount||0}` +
         ` · Block Fire: ${plan.blockFireCount||0} · Image ID: ${(plan.blockFireTextureIds||[]).join(", ")||"—"}` +
         (plan.light ? ` · Light/Fire/Sway/Firefly: ${[plan.light.light,plan.light.fire,plan.light.sway,plan.light.firefly].join(" / ")} studs` : '') +
         (plan.characters ? ` · Characters Full/Medium/Far/Hide/Hysteresis: ${characterFields.map(key=>plan.characters[key]).join(' / ')} studs` : '') +
@@ -420,7 +421,7 @@
       $('lod-build-execute').hidden = false;
       $('lod-build-execute').disabled = false;
       $('lod-build-status').textContent = exclusions.length
-        ? 'Preflight OK, НО часть объектов останется в Workspace — смотри список выше. Включи их streaming profile либо собери частичный Runtime Draft.'
+        ? 'Preflight OK, НО часть объектов останется в Workspace — смотри список выше. Extra FULL сохраняет исходное оформление; остальные исключения определяются streaming profile.'
         : 'Preflight OK. Build создаст проверенный backup и отдельную Runtime XML-копию; ничего не удалит в Studio.';
     } catch(error) {
       $('lod-build-status').textContent = `Preflight остановлен: ${error.message}`;
@@ -441,6 +442,7 @@
       $('lod-build-status').textContent = `Runtime draft создан: Location ${result.removedVisualMeshParts} MeshParts удалены · Real Estate ${result.housePlacements||0} домов / ${result.convertedHouseVisualMeshParts||0} MeshParts заменены прокси.` +
         ` Block Fire: ${result.blockFireCount||0} сохранено. Extra Range: ${result.landmarkRangeCount||0} · Resident: ${result.landmarkResidentCount||0}.` +
         (remaining.length ? ` ВНИМАНИЕ: ${remaining.map(([slug,n])=>`${slug} × ${n}`).join(', ')} остались FULL в Workspace.` : '') +
+        ` Extra streaming: ${result.streamedExtra||0} · Extra FULL: ${(result.residentExtra||[]).length}.` +
         ' Публикация ЗАБЛОКИРОВАНА до Studio / мобильной проверки.';
       $('lod-build-preview').innerHTML = `<div>Backup: ${escape(result.backupPath)}</div>
         <div class="lm-runtime-path-row"><span>Runtime: ${escape(result.runtimePath)}</span><button type="button" data-runtime-reveal="${escape(result.buildId)}" ${result.buildId?'':'disabled'}>Открыть папку</button></div>

@@ -2,8 +2,8 @@
 return table.freeze({
 	schemaVersion = 5,
 	project = "game1",
-	activeArchetypeId = "human_male",
-	defaultArchetypeId = "human_male",
+	activeArchetypeId = "human_female",
+	defaultArchetypeId = "human_female",
 	studioAdminArchetypeId = "human_female",
 	archetypes = {
 		table.freeze({

@@ -1,4 +1,4 @@
-"""M754: immutable Extra evidence, actual Lua copy policy, fail-closed compiler."""
+"""M754: immutable Extra evidence, actual Lua copy policy, fail-closed Scan/XML mode consistency."""
 import base64
 import json
 from pathlib import Path
@@ -35,20 +35,20 @@ class PlacementAppearanceM754(unittest.TestCase):
         item.pop('appearanceOverride')
         self.assertEqual(LocationPlaceRegistry._summary(validate_report(report, catalog))['extraPlacements'], 0)
 
-    def test_selected_extra_is_blocked_even_if_saved_after_scan(self):
+    def test_extra_flag_change_is_blocked_even_if_saved_after_scan(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             path, rows = fixture(root)
             builder = RuntimePlaceBuilder(root)
             rows[0]['appearanceOverride'] = True
-            with self.assertRaisesRegex(ValueError, 'Extra requires M755'):
+            with self.assertRaisesRegex(ValueError, 'Extra flag differs from Scan'):
                 builder.inspect(rows)
             rows[0].pop('appearanceOverride')
             tree = ET.parse(path)
             model = next(n for n in tree.iter('Item') if n.get('referent') == 'RBX_MODEL_0')
             ET.SubElement(model.find('Properties'), 'BinaryString', name='AttributesSerialize').text = base64.b64encode(b'\x01\x00\x00\x00\x17\x00\x00\x00Game1AppearanceOverride\x03\x01').decode()
             tree.write(path, encoding='utf-8', xml_declaration=True)
-            with self.assertRaisesRegex(ValueError, 'Extra requires M755'):
+            with self.assertRaisesRegex(ValueError, 'Extra flag differs from Scan'):
                 builder.inspect(rows)
             meta = builder.inspect(rows[1:])
             result = builder.prepare(rows[1:], expected_sha=meta['sourceSha256'], snapshot_id=1, catalog_digest='test')

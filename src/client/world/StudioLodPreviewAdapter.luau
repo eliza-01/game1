@@ -8,6 +8,7 @@ local Contract = require(World:WaitForChild("StudioLodPreviewContract"))
 local Policy = require(World:WaitForChild("LocationLodDistancePolicy"))
 local Physics = require(World:WaitForChild("MeshPhysicsCore"))
 local Registry = require(World:WaitForChild("LocationAssetRegistry"))
+local ExtraSolid = require(World:WaitForChild("ExtraSolidAppearance"))
 local LodAssembly = require(script.Parent:WaitForChild("LocationLodAssembly"))
 local DebugIdentity = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugIdentity"))
 local DebugAppearance = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugOverrides"))
@@ -114,8 +115,6 @@ function Adapter:Refresh()
     local nextManaged = {}
     for part, entry in pairs(self.inventory) do
         if not data or not part:IsDescendantOf(Workspace) then continue end
-        -- M754: keep authored Extra geometry FULL until compiled appearance is supported.
-        if not entry.house and entry.root:GetAttribute("Game1AppearanceOverride") == true then continue end
         local profile = if entry.house then data.houses[entry.slug] else data.locations[entry.slug]
         if not profile then continue end
         local spec = if entry.house then profile.parts[part.Name] else profile
@@ -133,6 +132,16 @@ function Adapter:Refresh()
         record.parts[part] = if old and old.parts[part] ~= nil then old.parts[part] else self.originalTransparency(part)
         if not old or old.parts[part] == nil then record.actual = nil end
         nextManaged[part] = true
+    end
+    for key, record in pairs(nextRecords) do
+        if not record.house and record.root:GetAttribute("Game1AppearanceOverride") == true then
+            record.extraSolid = ExtraSolid.Capture(record.parts)
+            if not record.extraSolid then
+                -- UV/PBR/ambiguous appearance remains in its source instance.
+                for part in pairs(record.parts) do nextManaged[part] = nil end
+                nextRecords[key] = nil
+            end
+        end
     end
     for key, old in pairs(self.records) do
         self:_unwatch(old)
@@ -243,18 +252,31 @@ function Adapter:Step(budget)
                                 and not record.sourceNames[name] then return end
                         end
                     end
+                    if record.extraSolid and not ExtraSolid.CanReduce(record.extraSolid,
+                        LodAssembly.BuildMetadata(template), LodAssembly.AppearanceName) then
+                        record.failedTemplate = template
+                        return
+                    end
                     if template:IsA("MeshPart") and record.source then
                         replacement = template:Clone()
                         replacement.Name = record.source.Name .. "__PreviewLOD"
                         replacement.CFrame = record.source.CFrame
                         replacement.Size = record.source.Size
-                        copyAppearance(replacement, record.source)
+                        if record.extraSolid then
+                            ExtraSolid.Apply(replacement, ExtraSolid.Resolve(record.extraSolid, replacement, true, LodAssembly.AppearanceName))
+                        else
+                            copyAppearance(replacement, record.source)
+                        end
                     elseif not record.house then
                         -- Only substitute once the complete known FULL set is
                         -- present (native streaming can deliver children late).
                         if not asset then return end
                         local assemblyError
                         replacement, assemblyError = LodAssembly.Create(template, record.root:GetPivot(), record.sourceParts, function(mesh)
+                            if record.extraSolid then
+                                ExtraSolid.Apply(mesh, ExtraSolid.Resolve(record.extraSolid, mesh, true, LodAssembly.AppearanceName))
+                                return
+                            end
                             local match = LodAssembly.AppearanceName(mesh, record.sourceNames)
                             if match then copyAppearance(mesh, record.sourceNames[match])
                             elseif record.source then copyAppearance(mesh, record.source)

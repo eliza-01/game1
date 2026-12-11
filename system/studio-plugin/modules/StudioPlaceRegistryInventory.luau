@@ -1,6 +1,6 @@
 local Carrier = require(script.Parent.StudioLocationRigCarrier)
 -- M240: Registry-backed Location Assets ONLY. Scan is strictly read-only.
--- No Workspace classification by name/category; only immutable published Mesh IDs.
+-- No Workspace classification by name/category; shared Mesh IDs require verified publication ownership.
 local History = require(script.Parent.StudioPublishedMeshHistory)
 local Ownership = require(script.Parent.StudioLocationPlacementOwner)
 local ExternalOwners = require(script.Parent.StudioPlaceRegistryExternalOwners)
@@ -398,6 +398,27 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
         local eligible=#candidate.owners==1
         local entry=candidate.owners[1]
         local root=if eligible then closestPublishedRoot(part,entry) else nil
+        local sharedOwner=false
+        local candidateSlugs=nil
+        if not eligible then
+            -- ForPart stops at the nearest claimed boundary (never a grouping
+            -- ancestor). Reuse it instead of inventing a second owner rule.
+            for _, owner in ipairs(candidate.owners) do
+                local owned=Ownership.ForPart(workspaceService,part,owner.slug,owner.aliases)
+                if owned then
+                    if not Ownership.HasNestedPlacements(owned)
+                        and Published.ResolveSharedOwner(owned,candidate.owners)==owner then
+                        entry,root,eligible,sharedOwner=owner,owned,true,true
+                    end
+                    break
+                end
+            end
+            if not eligible then
+                candidateSlugs={}
+                for _, owner in ipairs(candidate.owners) do table.insert(candidateSlugs,owner.slug) end
+                table.sort(candidateSlugs)
+            end
+        end
         local unverified=if eligible and not root then unverifiedOwnedRoot(part,entry) else nil
         local visualParts={part}
         if root then
@@ -510,7 +531,7 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
                 warn("Структура размещения не соответствует канонической публикации: "..structuralState)
             end
         end
-        if not eligible then warn("Один Mesh ID встречается у нескольких Location Assets") end
+        if not eligible then warn("Общий Mesh ID: принадлежность к публикации не подтверждена; Repair/Sync заблокированы") end
         if unverified then
             warn("Model и Placement ID существуют, но состав MeshParts не совпадает с историей публикации — ручная проверка")
         elseif not root then
@@ -600,7 +621,8 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
         else
             meshStates[part]=state(part)
         end
-        local row={key=key,slug=if eligible then entry.slug else candidate.owners[1].slug,
+        local row={key=key,slug=if eligible then entry.slug else "",
+            candidateSlugs=candidateSlugs,
             name=placement.Name,path=placement:GetFullName(),placementId=assigned,
             modelAssetId=if eligible then oldId else "",meshId=original.meshId,
             textureId=original.textureId,expectedMeshId=if eligible then entry.model else "",
@@ -608,7 +630,7 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
             needsMesh=needsMesh,needsRig=needsRig,needsTexture=needsTexture,needsMaterial=needsMaterial,needsAlpha=needsAlpha,
             needsPhysics=needsPhysics,
             needsCollision=needsCollision,needsRecapture=needsRecapture,
-            collisionRevision=entry.collisionRevision,needsStructure=structuralState ~= "current" or not root or badName or meshNameMismatch or assigned==""
+            collisionRevision=if eligible then entry.collisionRevision else 0,needsStructure=structuralState ~= "current" or not root or badName or meshNameMismatch or assigned==""
                 or (root and root:GetAttribute("Game1DecoAssetSlug")~=entry.slug),
 
             duplicateId=false,ambiguous=not eligible or provenForeignClaim or unverified~=nil,
@@ -675,6 +697,9 @@ function Inventory.Scan(workspaceService: Workspace, catalog: any, service: any)
             rootPivot=if root then root:GetPivot() else nil,
             rootPrimary=if root then root.PrimaryPart else nil,
             row=row,entry=if eligible then entry else nil,structuralState=structuralState,
+            sharedOwners=if sharedOwner then candidate.owners else nil,
+            sharedPublication=if sharedOwner then root:GetAttribute("Game1DecoPublishedModelAssetId") else nil,
+            sharedClaim=if sharedOwner then root:GetAttribute("Game1DecoAssetSlug") else nil,
             oldVersion=oldId,hasImporterRoot=hasImporterRoot,transformPlan=transformPlan,
             collisionCurrent=if root and eligible then Collision.Current(root,entry.collisionBlueprint,entry.collisionRevision,entry.collisionSha) else false,
             currentVisual=eligible and Published.VisualCurrent(entry,id(part.MeshId))}
@@ -735,6 +760,14 @@ function Inventory.Validate(ref: any): boolean
     end
     if not ref or ref.part.Parent==nil or ref.placement.Parent==nil then return false end
     if ref.root then
+        if ref.sharedOwners then
+            if ref.root:GetAttribute("Game1DecoInstanceId")~=ref.row.placementId
+                or ref.root:GetAttribute("Game1DecoPublishedModelAssetId")~=ref.sharedPublication
+                or ref.root:GetAttribute("Game1DecoAssetSlug")~=ref.sharedClaim
+                or Ownership.ForPart(workspace,ref.part,ref.entry.slug,ref.entry.aliases)~=ref.root
+                or Ownership.HasNestedPlacements(ref.root)
+                or Published.ResolveSharedOwner(ref.root,ref.sharedOwners)~=ref.entry then return false end
+        end
         if Extra.Enabled(ref.root)~=(ref.row.appearanceOverride==true) then return false end
         if ref.root.Parent~=ref.rootParent or ref.root.PrimaryPart~=ref.rootPrimary
             or ref.root:GetPivot()~=ref.rootPivot then return false end

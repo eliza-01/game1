@@ -85,7 +85,19 @@ def validate_report(report: dict, catalog: dict) -> list[dict]:
     known = {r['slug'] for r in catalog['items']}
     seen = set()
     for row in rows:
-        if not isinstance(row, dict) or row.get('slug') not in known:
+        if not isinstance(row, dict):
+            raise ValueError('Place Registry returned an invalid placement')
+        if 'candidateSlugs' in row:
+            candidates = row['candidateSlugs']
+            if (row.get('slug') != '' or not isinstance(candidates, list)
+                    or not 2 <= len(candidates) <= len(known)
+                    or any(not isinstance(slug, str) or slug not in known for slug in candidates)
+                    or len(set(candidates)) != len(candidates)
+                    or row.get('ambiguous') is not True or row.get('canSync') is not False
+                    or row.get('canRepair', False) is not False
+                    or row.get('needsTransform', False) is not False):
+                raise ValueError('invalid unresolved shared Mesh ID ownership')
+        elif row.get('slug') not in known:
             raise ValueError('Place Registry returned an unregistered Location Asset')
         key = row.get('key')
         if not isinstance(key, str) or not re.fullmatch(r'p[1-9][0-9]{0,4}', key) or key in seen:

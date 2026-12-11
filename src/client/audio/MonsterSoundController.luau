@@ -119,12 +119,20 @@ end
 function Controller.Start()
     if started or not next(Data) then return end
     started=true
+    local deathCues={}
     for _, actor in pairs(Data) do
         if not actor.subjectType then
             if next(actor.clips) then hasClips=true;radius=math.max(radius,RunSurface.Radius(actor)) end
             hasEvents=hasEvents or next(actor.events)~=nil
+            for _, row in pairs(actor.clips) do
+                if row.slot=="death" then
+                    for _,marker in ipairs(row.markers) do deathCues[#deathCues+1]=marker end
+                end
+            end
+            if actor.events.death then deathCues[#deathCues+1]=actor.events.death end
         end
     end
+    if #deathCues>0 then Engine.WarmCues(deathCues,Engine.Priority.Combat) end
     if hasEvents then
         task.spawn(function()
             local folder=ReplicatedStorage:WaitForChild("Game1Remotes",20)

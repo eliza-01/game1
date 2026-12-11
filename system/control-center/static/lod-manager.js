@@ -416,6 +416,7 @@
         (plan.characters ? ` · Characters Full/Medium/Far/Hide/Hysteresis: ${characterFields.map(key=>plan.characters[key]).join(' / ')} studs` : '') +
         ` · Workspace Target ${plan.workspace.targetRadius} studs · SHA256 исходника: ${plan.sourceSha256}` +
         (plan.scriptSha256 ? ` · Rojo scripts: ${plan.scriptCount} verified · ${plan.scriptSha256.slice(0,16)}…` : '') +
+        (plan.audioPermissions ? ` · Audio grants: ${plan.audioPermissions.confirmed} verified receipts · Universe ${plan.audioPermissions.universe||"—"}` : '') +
         (exclusions.length ? `\nНЕ ВКЛЮЧЕНЫ В RUNTIME STREAMING (${omitted} домов, ${unselectedLocations.reduce((n,x)=>n+x.count,0)} Location):\n${exclusions.join('\n')}` : '');
       $('lod-build-preview').hidden = false;
       $('lod-build-execute').hidden = false;

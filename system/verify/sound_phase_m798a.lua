@@ -90,6 +90,7 @@ track.TimePosition=.24;sample(state,track,attack,.033,false,false,out);eq(#out,0
 track.Speed=-1;track.TimePosition=.19;sample(state,track,attack,.05,false,false,out);eq(#out,0)
 
 -- Cold step voices must not queue Sound:Play or burst after loading.
+warn=function()end
 local now=0;os.clock=function()return now end
 Random={new=function()return {NextInteger=function(_,a)return a end,NextNumber=function()return 0 end}end}
 Enum={RollOffMode={Linear='Linear'}}

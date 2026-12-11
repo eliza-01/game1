@@ -25,6 +25,7 @@ local function player(m)return {Character=m,CharacterAdded=signal(),CharacterRem
 local own=player(model());local other=player(model())
 local Players={LocalPlayer=own,PlayerAdded=signal(),PlayerRemoving=signal(),GetPlayers=function()return {own,other}end}
 local plays,priorities={},{};local Engine={Priority={Character=2,OwnSwitch=3.5},PlaySpatial=function(position,cue,channel,priority)assert(position.x==1 and channel=='Characters');plays[#plays+1]=cue;priorities[#priorities+1]=priority end}
+local warmed=0;Engine.WarmCues=function(cues,priority)assert(#cues==6 and priority==3.5);warmed=warmed+1 end
 local data={weaponSwitch={hands='h',sword='s',bow='b',dagger='d',bigsword='g',dualswords='u'},cues={h='hands',s='sword',b='bow',d='dagger',g='bigsword',u='dualswords'}}
 local Shared=node{audio=node{SoundEnvironmentData=data}}
 local services={Players=Players,ReplicatedStorage=node{Game1Shared=Shared}}
@@ -32,7 +33,7 @@ game={GetService=function(_,k)return assert(services[k],k)end};script={Parent=no
 local State=dofile('src/server/weapon/WeaponSwitchAudioState.luau')
 local Switch=dofile('src/client/audio/WeaponSwitchSound.luau')
 State.Commit(other.Character,'bow','old') -- existing replicated baseline
-Switch.Start();Switch.Start();assert(#plays==0)
+Switch.Start();Switch.Start();assert(#plays==0 and warmed==1)
 local m=own.Character
 State.Commit(m,'sword','s1');assert(#plays==0 and m.attrs[attr]=='s|sword|s1')
 State.Commit(m,'sword','s1');assert(#plays==0)
@@ -52,6 +53,7 @@ print('weapon switch actual server/client module PASS')
 local mt={__sub=function(a,b)return {Magnitude=math.abs(a.x-b.x)}end}
 local function point(x)return setmetatable({x=x},mt)end
 typeof=function(v)return getmetatable(v)==mt and 'Vector3' or type(v)end
+warn=function()end
 local now=0;os.clock=function()return now end
 Random={new=function()return {NextInteger=function(_,a)return a end,NextNumber=function()return 0 end}end}
 Enum={RollOffMode={Linear='Linear'}}

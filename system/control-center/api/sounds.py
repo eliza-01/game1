@@ -3,6 +3,7 @@ from urllib.parse import parse_qs
 from opencloud_assets import OpenCloudAssetError
 from services.sound_mixer import SoundMixer
 from services.sound_environment import SoundEnvironment
+from services.sound_catalog import publication_approved
 
 def environment(deps):
     store=deps['sounds']
@@ -35,15 +36,25 @@ def read(parsed,deps):
         if parsed.path == '/api/sounds/timelines': return 200,deps['sound_timelines'].snapshot()
         if parsed.path.endswith('/preview'):
             return 200,store.preview(parse_qs(parsed.query).get('id',[''])[0])
-        return 200,store.snapshot(deps['publication_config']())
+        catalog=store.snapshot(deps['publication_config']())
+        catalog['permissions']=store.permissions.snapshot(catalog['items'])
+        return 200,catalog
     except (ValueError,TypeError,KeyError,OSError) as exc: return 400,{'error':str(exc)}
 
 
 def write(path,body,deps):
     action=path.removeprefix('/api/sounds/')
-    if not path.startswith('/api/sounds/') or action not in ('register','save','reassign','publish','refresh','timeline-save','event-save','timeline-open','export','mixer','environment'): return None
+    if not path.startswith('/api/sounds/') or action not in ('register','save','reassign','publish','refresh','timeline-save','event-save','timeline-open','export','mixer','environment','permission-settings','permission-grant'): return None
     try:
         data=body(); store=deps['sounds']
+        if action in ('permission-settings','permission-grant'):
+            permissions=store.permissions
+            if action=='permission-settings': permissions.save(data)
+            else:
+                if not isinstance(data,dict) or set(data)!={'universe'}: raise ValueError('Confirm target Universe ID')
+                items=store.snapshot(deps['publication_config']())['items']
+                permissions.grant(permissions.catalog_ids(items),deps['publication_credentials'](),expected_universe=data['universe'])
+            return 200,permissions.snapshot(store.snapshot(deps['publication_config']())['items'])
         if action=='environment': return 200,environment(deps).save(data)
         if action=='mixer': return 200,SoundMixer(store.root,store.lock).save(data)
         timeline=deps.get('sound_timelines')
@@ -61,6 +72,17 @@ def write(path,body,deps):
         else:
             result=store.publish(data['id'],deps['publication_credentials'](),action)
             result['replaceable']=store.replaceable(result['sha'])
+            permissions=store.permissions
+            settings=permissions.settings()
+            if settings['automatic'] and publication_approved(result):
+                # Moderation is independent; a permission failure must not corrupt publication state.
+                try:
+                    permissions.grant({result['asset_id']},deps['publication_credentials'](),
+                                      expected_universe=settings['universe'],automatic=True)
+                except (ValueError,RuntimeError) as exc:
+                    result['permissionWarning']=str(exc)
+            catalog=store.snapshot(deps['publication_config']())
+            result['permissions']=permissions.snapshot(catalog['items'])
         if timeline is not None: result['exportWarnings']=refresh_export(deps)
         result.setdefault('exportWarnings',[]).extend(refresh_environment(deps))
         return 200,result

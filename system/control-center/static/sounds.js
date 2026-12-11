@@ -349,8 +349,49 @@
     return data.items.filter(r=>(filterOwner==='all'||(filterOwner==='common'?!r.owner:filterOwner==='monster:'+r.owner))&&(!filter||r.events.includes(filter))&&(!state||r.state===state)&&r.filename.includes(search));
   }
   function pending(){return Array.from(new Map(visibleRows().filter(r=>r.state==='registered'&&r.sourceAvailable).map(r=>[r.sha,r])).values());}
+  function accessText(r){
+    const effective=approved(r)?r:r.previousApproved;
+    if(!effective?.asset_id)return '';
+    const receipt=data?.permissions?.entries?.[effective.asset_id];
+    const prefix=approved(r)?'':'Previous Audio · ';
+    return prefix+(receipt?.state==='granted'?'Access granted':receipt?.state==='failed'?'Grant failed · '+receipt.detail:'Access unverified'+(receipt?.detail?' · '+receipt.detail:''));
+  }
+  let permissionDraft=false;
+  function renderPermissions(){
+    const p=data?.permissions;if(!p)return;
+    if(!permissionDraft){el('universe').value=p.universe;el('permission-auto').checked=p.automatic;}
+    el('permission-count').textContent=`· ${p.confirmed}/${p.total} confirmed`;
+    el('permission-grant').disabled=busy||!data.publication.configured||!p.universe||permissionDraft||p.total===p.confirmed;
+    el('permission-save').disabled=busy;
+    el('permission-check').disabled=busy;
+  }
+  function permissionRows(){
+    for(const r of data.items){const n=el('list').querySelector(`[data-id="${r.id}"] [data-pub-access]`);if(n){n.textContent=accessText(r);n.hidden=!n.textContent;}}
+    renderPermissions();
+  }
+  el('universe').oninput=el('permission-auto').onchange=()=>{permissionDraft=true;renderPermissions();};
+  el('permission-save').onclick=()=>run(async()=>{
+    const universe=el('universe').value.trim(),automatic=el('permission-auto').checked;
+    if(automatic&&!confirm(`Automatically grant newly approved Audio assets to Universe ${universe}? Roblox grants cannot be removed.`))return;
+    data.permissions=await api('/permission-settings',{universe,automatic});permissionDraft=false;permissionRows();
+    el('permission-status').textContent='Saved target · '+data.permissions.universe;
+  });
+  el('permission-check').onclick=()=>run(async()=>{
+    const fresh=await api();data.permissions=fresh.permissions;permissionRows();
+    el('permission-status').textContent='Saved Open Cloud grant receipts checked. Unverified does not mean denied.';
+  });
+  el('permission-grant').onclick=()=>run(async()=>{
+    const p=data.permissions;if(permissionDraft||!p?.universe)return;
+    if(!confirm(`Grant Use access to ${p.total-p.confirmed} unverified Audio IDs for Universe ${p.universe}? This cannot be undone.`))return;
+    el('permission-status').textContent='Requesting Roblox permissions…';
+    try{data.permissions=await api('/permission-grant',{universe:p.universe});permissionRows();
+      const details=[...new Set(Object.values(data.permissions.entries).filter(r=>r.state!=='granted'&&r.detail).map(r=>r.detail))].slice(0,3);
+      el('permission-status').textContent=`${data.permissions.confirmed}/${data.permissions.total} confirmed · ${data.permissions.total-data.permissions.confirmed} unverified / failed`+(details.length?' · '+details.join('; '):'');
+    }catch(error){el('permission-status').textContent=error.message;throw error;}
+  });
   function render(){
     if(!data)return;
+    renderPermissions();
     const rows=visibleRows();
     el('cloud').textContent=data.publication.configured?'Open Cloud ready':'Open Cloud not configured';
     el('publish-pending').disabled=busy||!data.publication.configured||!pending().length;
@@ -358,7 +399,7 @@
     el('publish-pending').textContent='Publish pending · '+pending().length;
     const groups=new Map();for(const r of rows){if(!groups.has(r.group))groups.set(r.group,[]);groups.get(r.group).push(r);}
     el('count').textContent=`${groups.size} ${groups.size===1?'group':'groups'} · ${rows.length} ${rows.length===1?'variant':'variants'}`;
-    el('list').innerHTML=Array.from(groups.values(),items=>`<details class="sound-group" open><summary>${escape(groupName(items[0]))} · ${items.length} · ${items[0].owner?'Unique':'Common'} <span class="sound-event">${escape(items[0].event)}</span></summary>${items.map(r=>`<div class="sound-row" data-id="${r.id}"><div><b>${escape(r.filename)}</b> <span class="pill" data-pub-state>${escape(r.state)}${r.moderation?' · '+escape(r.moderation):''}</span> <span class="sound-event">${escape(r.event)}</span></div><small data-pub-meta>${r.duration.toFixed(2)} s · ${r.rate} Hz ${r.asset_id?' · Audio ID '+escape(r.asset_id):''}${escape(previousLabel(r))}${r.sourceAvailable?'':' · Source missing'}</small><div data-pub-error ${r.error?'':'hidden'}>${escape(r.error||'')}</div><div class="actions"><button data-action="preview" ${r.sourceAvailable?'':'disabled'}>Play</button>${r.state==='registered'?`<button data-action="publish" ${data.publication.configured&&r.sourceAvailable?'':'disabled'}>Publish</button>`:r.operation||r.asset_id?'<button data-action="refresh">Check Roblox</button>':''}<button data-action="move">Reassign…</button></div><div class="sound-move" hidden><label class="sound-field">Owner<select data-move="owner"><option value="">Common · shared</option>${allOwners().map(m=>`<option value="${escape(m.slug)}" ${r.owner===m.slug?'selected':''}>${escape(m.name)} · ${escape(m.filePrefix||m.slug)}</option>`).join('')}</select></label><label class="sound-field">Sound name<input data-move="name" value="${escape(r.name)}" placeholder="Optional for Unique"></label><label class="sound-field">Variant<input type="number" min="1" max="999" data-move="variant" value="${r.variant}"></label><div class="actions"><button data-action="move-save" class="primary">Save owner</button><button data-action="move-cancel">Cancel</button></div><small data-move-feedback role="status"></small></div><details><summary>Playback / additional tags</summary><div class="character-grid"><label>Volume<input data-profile="volume" type="number" min="0" max="1" step=".05" value="${r.profile.volume}"></label><label>Distance · studs<input data-profile="distance" type="number" min="1" max="300" value="${r.profile.distance}"></label><label>Pitch ± %<input data-profile="pitch" type="number" min="0" max="20" value="${r.profile.pitch}"></label></div><div class="sound-tags">${choices(data.events.filter(e=>e!==r.event),r.events)}</div><button data-action="save">Save settings</button></details></div>`).join('')}</details>`).join('')||'<div class="sound-empty"><strong>'+ (data.items.length>0?'No matching sounds':'Your sound library is empty') +'</strong><p>'+ (data.items.length?'Change the filters or register a sound for this library.':'Choose a WAV, register it locally, then publish when ready.') +'</p></div>';
+    el('list').innerHTML=Array.from(groups.values(),items=>`<details class="sound-group" open><summary>${escape(groupName(items[0]))} · ${items.length} · ${items[0].owner?'Unique':'Common'} <span class="sound-event">${escape(items[0].event)}</span></summary>${items.map(r=>`<div class="sound-row" data-id="${r.id}"><div><b>${escape(r.filename)}</b> <span class="pill" data-pub-state>${escape(r.state)}${r.moderation?' · '+escape(r.moderation):''}</span> <span class="sound-event">${escape(r.event)}</span></div><small data-pub-meta>${r.duration.toFixed(2)} s · ${r.rate} Hz ${r.asset_id?' · Audio ID '+escape(r.asset_id):''}${escape(previousLabel(r))}${r.sourceAvailable?'':' · Source missing'}</small><small data-pub-access ${accessText(r)?'':'hidden'}>${escape(accessText(r))}</small><div data-pub-error ${r.error?'':'hidden'}>${escape(r.error||'')}</div><div class="actions"><button data-action="preview" ${r.sourceAvailable?'':'disabled'}>Play</button>${r.state==='registered'?`<button data-action="publish" ${data.publication.configured&&r.sourceAvailable?'':'disabled'}>Publish</button>`:r.operation||r.asset_id?'<button data-action="refresh">Check Roblox</button>':''}<button data-action="move">Reassign…</button></div><div class="sound-move" hidden><label class="sound-field">Owner<select data-move="owner"><option value="">Common · shared</option>${allOwners().map(m=>`<option value="${escape(m.slug)}" ${r.owner===m.slug?'selected':''}>${escape(m.name)} · ${escape(m.filePrefix||m.slug)}</option>`).join('')}</select></label><label class="sound-field">Sound name<input data-move="name" value="${escape(r.name)}" placeholder="Optional for Unique"></label><label class="sound-field">Variant<input type="number" min="1" max="999" data-move="variant" value="${r.variant}"></label><div class="actions"><button data-action="move-save" class="primary">Save owner</button><button data-action="move-cancel">Cancel</button></div><small data-move-feedback role="status"></small></div><details><summary>Playback / additional tags</summary><div class="character-grid"><label>Volume<input data-profile="volume" type="number" min="0" max="1" step=".05" value="${r.profile.volume}"></label><label>Distance · studs<input data-profile="distance" type="number" min="1" max="300" value="${r.profile.distance}"></label><label>Pitch ± %<input data-profile="pitch" type="number" min="0" max="20" value="${r.profile.pitch}"></label></div><div class="sound-tags">${choices(data.events.filter(e=>e!==r.event),r.events)}</div><button data-action="save">Save settings</button></details></div>`).join('')}</details>`).join('')||'<div class="sound-empty"><strong>'+ (data.items.length>0?'No matching sounds':'Your sound library is empty') +'</strong><p>'+ (data.items.length?'Change the filters or register a sound for this library.':'Choose a WAV, register it locally, then publish when ready.') +'</p></div>';
     el('submit').disabled=busy;filename();
   }
   async function load(prefer=false){
@@ -376,7 +417,7 @@
     if(first){el('event').innerHTML='<option value="">Choose event</option>'+eventOptions();el('filter').innerHTML='<option value="">All events</option>'+eventOptions();updateTags(true);}
     renderNavigation();render();if(page==='mixer'){if(!mix)await loadMixer();}else if(profilePage(page)){await refreshEnvironment();}else syncTimeline(prefer);schedulePoll();
   }
-  async function run(fn,onError=status){if(busy){onError('Another sound operation is running.','error');return;}busy=true;el('submit').disabled=true;try{await fn();}catch(e){onError(e.message||String(e),'error');}finally{busy=false;el('submit').disabled=false;if(data){filename();el('publish-pending').disabled=!data.publication.configured||!pending().length;}}}
+  async function run(fn,onError=status){if(busy){onError('Another sound operation is running.','error');return;}busy=true;el('submit').disabled=true;try{renderPermissions();await fn();}catch(e){onError(e.message||String(e),'error');}finally{busy=false;el('submit').disabled=false;if(data){filename();el('publish-pending').disabled=!data.publication.configured||!pending().length;renderPermissions();}}}
   function readFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Could not read WAV'));reader.readAsDataURL(file);});}
   function fillFromFile(matchRegistered=false){
     const f=el('file').files[0];if(!data)return;if(!f){clearDraft();return;}
@@ -466,8 +507,9 @@
         row.querySelector('[data-pub-meta]').textContent=`${r.duration.toFixed(2)} s · ${r.rate} Hz`+(r.asset_id?' · Audio ID '+r.asset_id:'')+previousLabel(r)+(r.sourceAvailable?'':' · Source missing');
         const err=row.querySelector('[data-pub-error]');err.textContent=r.error||'';err.hidden=!r.error;
       }
+      if(result.permissions){data.permissions=result.permissions;permissionRows();}
       filename();window.game1SoundTimelines?.updateCatalog(data);
-      if(result.state!==previous||result.moderation!==previousModeration||result.exportWarnings?.length)status(result.exportWarnings?.join('; ')||'Roblox publication updated');
+      if(result.state!==previous||result.moderation!==previousModeration||result.exportWarnings?.length||result.permissionWarning)status(result.permissionWarning||result.exportWarnings?.join('; ')||'Roblox publication updated');
     }catch(error){pollDelay=Math.min(60000,pollDelay*2);status('Roblox status check will retry · '+error.message,'error');}
     finally{pollInFlight=false;schedulePoll();}
   }

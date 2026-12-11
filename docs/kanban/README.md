@@ -1,5 +1,11 @@
 # Eyesland Development Kanban — порядок работы
 
+**M803j · Water contact audio (KBN-0045; native NOT_RUN).** Both approved splash cues use existing typed warm queue and ordinary 2 s one-shot readiness rather than 180 ms hit expiry; own priority below steps. Existing Swimming observer / 4 Hz nearby geometry and pool budgets unchanged; no new remotes, timers or instances. See `docs/workflows/M803J_WATER_AUDIO_RU.md`.
+
+**M803i · Asset Permissions (KBN-0045; cloud/native NOT_RUN).** Sounds Library → Experience access: explicit Universe / auto grant after Approved; official batch Universe Use, local confirmed receipts per Universe+Audio ID, partial errors / dedup, exact generated Audio IDs checked at Preflight and Prepare. No live ACL GET, no Runtime or plugin changes. См. `docs/workflows/M803I_ASSET_PERMISSIONS_RU.md`.
+
+**M803g · Published Audio Reliability (KBN-0045; native NOT_RUN).** Общий лимит 16 protected step voices (включая cold miss и повторный warm), 24+6+2 playback; typed ContentProvider preload: 64 queued IDs / 1 temporary unparented Sound / 10 s demand retry, priority own step > switch > death. Explicit pending one-shot readiness; own step never delayed, existing animation clocks/contacts preserved. Deduplicated Warning for Observability. См. `docs/workflows/M803G_AUDIO_RELIABILITY_RU.md`.
+
 **M803c · Place Registry shared Mesh ID (KBN-0014; native NOT_RUN).** Разные Location Assets могут иметь один Mesh ID (christmas_tree_01/03). Для managed placement проверяем ближайшего владельца, slug/alias, уникальный исторический Model ID и полное совпадение Mesh inventory; повторная проверка перед записью. Неоднозначные объекты — отдельная группа, без Repair/Sync, LOD учитывает кандидатов как блокеры, а не размещения. Runtime код/ассеты неизменны. См. `docs/workflows/M803C_SHARED_MESH_ID_RU.md`.
 
 **M803d · Christmas Tree retirement (KBN-0014).** Одноразовая локальная миграция: удаляет регистрации `christmas_tree_01/02`, их алиасы и LOD-профили; `christmas_tree_03` и все независимые атласы неизменны. Workspace очищается владельцем вручную. SQLite/manifest backup, повторный запуск безопасен. См. `docs/workflows/M803D_CHRISTMAS_TREE_RETIREMENT_RU.md`.

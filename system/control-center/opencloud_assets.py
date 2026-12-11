@@ -423,3 +423,22 @@ def create_audio_asset(file_path: Path, *, display_name: str, description: str,
     if not operation.startswith('operations/'):
         raise OpenCloudAssetError('create audio returned no operation path')
     return operation
+
+
+def grant_universe_use(universe_id: str, asset_ids: list[str], *, api_key: str, timeout: float = 30.0) -> dict:
+    """Official Open Cloud batch grant (Universe / Use); no dependency expansion."""
+    def positive(value):
+        value = str(value)
+        if not value.isascii() or not value.isdigit() or not 0 < int(value) < 2**63:
+            raise OpenCloudAssetError('Invalid Roblox ID for permission grant')
+        return int(value)
+    universe = str(positive(universe_id))
+    ids = sorted({positive(i) for i in asset_ids})
+    if not ids or len(ids) > 50 or not str(api_key or '').strip():
+        raise OpenCloudAssetError('Permission grant requires 1–50 assets and an Open Cloud API key')
+    body = {'subjectType':'Universe','subjectId':universe,'action':'Use',
+            'requests':[{'assetId':i,'grantToDependencies':False} for i in ids]}
+    req = request.Request('https://apis.roblox.com/asset-permissions-api/v1/assets/permissions',
+        data=json.dumps(body).encode('utf-8'), headers={'x-api-key':str(api_key).strip(),
+        'Content-Type':'application/json','Accept':'application/json','User-Agent':'game1-asset-manager/0.6'}, method='PATCH')
+    return _json_http(req, timeout)

@@ -71,7 +71,8 @@ class SurfaceWaterTest(unittest.TestCase):
         self.assertIn('not enter and not exit',w);self.assertIn('local MAX_REMOTE=32',w);self.assertIn('local REMOTE_INTERVAL=.25',w)
         for forbidden in ('Heartbeat:Connect','RemoteEvent','Instance.new','Raycast('):self.assertNotIn(forbidden,w)
         self.assertIn('Contact.AudioSurface(c.model,c.root)',w);self.assertIn('character:GetAttribute("Swimming")',w)
-        self.assertIn('Engine.PlaySpatial(p,cue,"Characters",Engine.Priority.Character,position)',w)
+        self.assertIn('Engine.PlaySpatial(p,cue,"Characters",priority,position)',w)
+        self.assertIn('Engine.WarmCues(cues,Engine.Priority.OwnWater)',w)
 
 @unittest.skipUnless(workspace.sync_playwright and shutil.which('chromium'),'Requires Chromium and Playwright')
 class SurfaceWaterBrowser(unittest.TestCase):

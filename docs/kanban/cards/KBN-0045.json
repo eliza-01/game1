@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "f79b34ee9573bc7b1dabb7ff59d3d1ff5abcc4c3c47506fb34a3b98b7a7a4322",
+  "specSha256": "bf883372a4e3e1a416a493487b6d335efcc55f64dd7040ce54c170c32a6abd72",
   "dependsOn": [],
-  "revision": 25,
-  "updatedAt": "2026-12-10T15:54:30.536706+00:00",
+  "revision": 28,
+  "updatedAt": "2026-12-11T21:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -141,6 +141,16 @@
     {
       "id": "KBN-0045-T26",
       "title": "M803a: восстановление M802i · Weapon Sound Overrides",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T27",
+      "title": "M803i: Experience access · bulk / auto grant / preflight gate",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T28",
+      "title": "M803j: water splash readiness / preload",
       "done": true
     }
   ],
@@ -400,6 +410,42 @@
     {
       "id": "KBN-0045-A43",
       "title": "M803a: Native Studio/DEV weapon-specific audio",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A44",
+      "title": "M803g: bounded warm reservations / typed preload / readiness",
+      "status": "PASS",
+      "evidence": "Actual Lua pool and preloader doubles; cold steps, queue/dedup/priority and switch/death readiness; prior phase and overlap regressions."
+    },
+    {
+      "id": "KBN-0045-A45",
+      "title": "M803g: real mobile Published DEV repeated join audio",
+      "status": "FAIL",
+      "evidence": "Owner: M803g did not restore all mobile sounds. Client showed permission denied; manual grant to Experience restored one sound."
+    },
+    {
+      "id": "KBN-0045-A46",
+      "title": "M803i: Open Cloud transport contract / SQLite / Chromium / build gate",
+      "status": "PASS",
+      "evidence": "Mocked official PATCH response, partial receipt and universe isolation, approval hook and runtime reference gates, Chromium controls; no live Roblox request."
+    },
+    {
+      "id": "KBN-0045-A47",
+      "title": "M803i: Live Open Cloud grant + published mobile audio",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A48",
+      "title": "M803j: splash cold load and observer regressions",
+      "status": "PASS",
+      "evidence": "Real Lua modules under doubles: warm groups, local/remote priority, cold readiness and expiry; native NOT_RUN."
+    },
+    {
+      "id": "KBN-0045-A49",
+      "title": "M803j: native water enter/exit PC / mobile",
       "status": "NOT_RUN",
       "evidence": ""
     }

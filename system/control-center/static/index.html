@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=739">
-<link rel="stylesheet" href="sounds.css?v=803b">
+<link rel="stylesheet" href="sounds.css?v=803i">
 </head>
 <body>
 <header>
@@ -449,6 +449,10 @@
 <div id="sounds-register-feedback" class="sound-feedback" role="status" aria-live="polite">Choose a WAV to begin. Registration does not require Open Cloud.</div>
 </form></section>
 <section class="panel sound-library-panel"><div class="section-title"><div><h3>Sound groups</h3><small id="sounds-count" class="sound-hint"></small></div><button id="sounds-publish-pending" type="button">Publish pending</button></div>
+<details id="sounds-permission-panel" class="sound-permissions"><summary>Experience access <small id="sounds-permission-count" class="sound-hint"></small></summary>
+<div class="sound-permission-controls"><label class="sound-field">Universe ID<input id="sounds-universe" inputmode="numeric" placeholder="10775940789"></label><label class="sound-permission-auto"><input id="sounds-permission-auto" type="checkbox"> Auto grant after approval</label><button id="sounds-permission-save" type="button">Save target</button></div>
+<div class="actions"><button id="sounds-permission-check" type="button">Check saved grants</button><button id="sounds-permission-grant" type="button" class="primary">Grant unverified access</button></div><small class="sound-hint" id="sounds-permission-status" role="status">Use grants cannot be undone. Only saved Open Cloud confirmations are counted.</small>
+</details>
 <div class="sound-filters"><label class="sound-field">Owner<select id="sounds-library-owner"><option value="all">All owners</option><option value="common">Common · shared</option></select></label><label class="sound-field">Search<input id="sounds-search" type="search" placeholder="heavy_fall"></label><label class="sound-field">Event<select id="sounds-filter"></select></label><label class="sound-field">Status<select id="sounds-state-filter"><option value="">All states</option><option value="registered">Registered</option><option value="pending">Pending</option><option value="published">Published</option><option value="failed">Failed</option><option value="uncertain">Uncertain</option></select></label></div>
 <div id="sounds-list"></div></section>
 </div>
@@ -1420,7 +1424,7 @@
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
 <script src="sound-timelines.js?v=803b"></script>
-<script src="sounds.js?v=802d"></script>
+<script src="sounds.js?v=803i"></script>
 <script src="character-assets.js?v=795"></script>
 <script src="interface-icons.js?v=739"></script>
 <script src="asset-section-order.js?v=1"></script>
@@ -1456,7 +1460,7 @@
 <script src="location-instance-manager.js?v=351&geometry=2&collision=1&review=354"></script>
 <script src="place-registry.js?v=803c"></script>
 <script src="mnpc-lod-manager.js?v=651"></script>
-<script src="lod-manager.js?v=803c"></script>
+<script src="lod-manager.js?v=803i"></script>
 <script src="location-publication-state.js?v=253"></script>
 <script src="location-sync-grouping.js?v=262"></script>
 <script src="lod-reuse-picker.js?v=411"></script>

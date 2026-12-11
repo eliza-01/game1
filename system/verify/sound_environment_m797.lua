@@ -58,6 +58,7 @@ local services={RunService=run,Workspace={},SoundService=service,Players={LocalP
 game={PlaceId=42,GetService=function(_,name)return assert(services[name],name)end};script={Parent=shared}
 local modules={SpatialSoundPool=dofile('src/client/audio/SpatialSoundPool.luau'),SoundMixer={Group=function(name)return name end},ZoneVolumeIndex=Index,EnvironmentAudioTrack=dofile('src/client/audio/EnvironmentAudioTrack.luau')}
 require=function(name)return assert(modules[name],name)end
+modules.SoundContentPreloader={WarmCues=function()end,Request=function()end}
 local engine=dofile('src/client/audio/SoundEngine.luau');modules.SoundEngine=engine
 local function cue(name,id)return {group=name,variants={{key=name,assetId=tostring(id),volume=.8,distance=100,pitch=0,duration=2}}}end
 local A,B,C=cue('a',1),cue('b',2),cue('c',3)

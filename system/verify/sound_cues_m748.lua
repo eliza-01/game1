@@ -52,6 +52,7 @@ game={GetService=function(_,k)return ({Workspace=workspace,RunService={Heartbeat
 require=function(name)return assert(modules[name],name)end
 modules.RunSurfaceSound={ForSample=function()return nil end,Radius=function(actor)return actor.clipRadius end}
 modules.TrackCueSampler=dofile('src/client/audio/TrackCueSampler.luau')
+modules.SoundEngine.WarmCues=function(cues,priority)assert(#cues==2 and priority==3 and cues[1].event=="death")end
 local controller=dofile('src/client/audio/MonsterSoundController.luau');controller.Start()
 local function step(dt)heartbeat:Fire(dt or .04)end
 local function check(want)assert(table.concat(heard,',')==want,table.concat(heard,',')..' != '..want);heard={}end

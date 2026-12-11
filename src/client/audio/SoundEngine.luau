@@ -5,7 +5,8 @@ local SoundService=game:GetService("SoundService")
 local Mixer=require(script.Parent:WaitForChild("SoundMixer"))
 local Pool=require(script.Parent:WaitForChild("SpatialSoundPool")).new(SoundService,Mixer)
 local Engine={}
-Engine.Priority=table.freeze({Ambient=1, Character=2, Combat=3, Interface=3, OwnSwitch=3.5, OwnStep=4})
+local Preloader=require(script.Parent:WaitForChild("SoundContentPreloader"))
+Engine.Priority=table.freeze({Ambient=1, Character=2, Combat=3, Interface=3, OwnSwitch=3.5, OwnWater=3.5, OwnStep=4})
 local subscribers={}
 local frameSubscribers={}
 local connection=nil
@@ -53,16 +54,22 @@ function Engine.Subscribe(callback, frameAccurate)
     bank[callback]=true;wake()
     return function() bank[callback]=nil end
 end
-function Engine.WarmSteps(cues) Pool:WarmSteps(cues) end
+function Engine.WarmCues(cues,priority) Preloader.WarmCues(cues,priority) end
+function Engine.WarmSteps(cues)
+    Pool:WarmSteps(cues)
+    Preloader.WarmCues(cues,Engine.Priority.OwnStep)
+end
 function Engine.PlaySpatial(source,cue,channel,priority,position,gain,immediateStep)
     if not source or (gain~=nil and gain<=0) then return false end
     local played,reason,id=Pool:Play(source,cue,position or listener(),channel,priority,nil,gain,immediateStep)
+    if id and (reason=="cold" or reason=="pending") then Preloader.Request(id,priority) end
     if played then wake() end
     return played,reason,id
 end
 function Engine.PlayLocal(cue,channel,priority,gain)
     if gain~=nil and gain<=0 then return false end
-    local played=Pool:Play(nil,cue,nil,channel,priority,nil,gain)
+    local played,reason,id=Pool:Play(nil,cue,nil,channel,priority,nil,gain)
+    if id and reason=="pending" then Preloader.Request(id,priority) end
     if played then wake() end
     return played
 end

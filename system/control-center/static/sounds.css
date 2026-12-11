@@ -107,3 +107,12 @@
 #sounds-view .sound-override-row :disabled{opacity:.55}
 @media(max-width:1150px){#sounds-view .sound-marker-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){#sounds-view .sound-override-head{display:none}#sounds-view .sound-override-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#sounds-view .sound-override-row > strong{grid-column:1/-1}#sounds-view .sound-override-row > label > span{position:static;width:auto;height:auto;clip-path:none;white-space:normal}#sounds-view .sound-marker-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* M803i: compact authoring-only experience grant controls. */
+#sounds-view .sound-permissions{border:1px solid var(--line,#394650);border-radius:8px;padding:10px;margin-bottom:12px;display:grid;gap:8px}
+#sounds-view .sound-permissions summary{font-weight:600;cursor:pointer}
+#sounds-view .sound-permission-controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:8px 0}
+#sounds-view .sound-permission-controls .sound-field{flex:1;min-width:120px}
+#sounds-view .sound-permission-auto{display:flex;align-items:center;gap:6px;font-size:12px}
+#sounds-view .sound-permission-auto input{width:auto}
+#sounds-view #sounds-permission-status{display:block;margin-top:8px;overflow-wrap:anywhere}

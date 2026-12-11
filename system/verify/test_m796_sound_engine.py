@@ -57,7 +57,12 @@ class SoundEngineTests(unittest.TestCase):
         self.assertIn('Engine.PlaySpatial',monster);self.assertIn('EnvironmentSound.PlayEvent',wind); self.assertIn('Engine.PlayLocal',(base/'audio/EnvironmentSoundController.luau').read_text())
         self.assertEqual(engine.count('Heartbeat:Connect'),1)
         makers=[p.relative_to(base).as_posix() for p in base.rglob('*.luau') if 'Instance.new("Sound")' in p.read_text(encoding='utf-8')]
-        self.assertEqual(makers,['audio/SpatialSoundPool.luau'])
+        self.assertEqual(sorted(makers),['audio/SoundContentPreloader.luau','audio/SpatialSoundPool.luau'])
+        preloader=(base/'audio/SoundContentPreloader.luau').read_text()
+        self.assertEqual(preloader.count('Instance.new("Sound")'),1)
+        self.assertIn('probe:Destroy()',preloader)
+        self.assertNotIn('probe.Parent',preloader)
+        self.assertNotIn('Heartbeat',preloader)
         self.assertEqual((ROOT/RUNTIME).read_text(),compiled(SoundMixer(ROOT,threading.RLock()).load()))
 
 

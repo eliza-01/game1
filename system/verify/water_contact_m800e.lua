@@ -25,8 +25,8 @@ local queries=0
 local spatial={Query=function(_,_)queries=queries+1;return candidates end}
 local calls=0
 local contact={AudioSurface=function(m,r)calls=calls+1;eq(r,m.root);if m.wet then return 1 end end}
-local heard={};local callback;local subscribes=0
-local engine={Priority={Character=2},Subscribe=function(fn)callback=fn;subscribes=subscribes+1 end,PlaySpatial=function(pos,cue,channel,priority,listener)eq(channel,'Characters');eq(priority,2);heard[#heard+1]={cue=cue.group,pos=pos};return true end}
+local heard={};local callback;local subscribes=0;local warmed={}
+local engine={Priority={Character=2,OwnWater=3.5},WarmCues=function(cues,priority)eq(priority,3.5);warmed[#warmed+1]=cues end,Subscribe=function(fn)callback=fn;subscribes=subscribes+1 end,PlaySpatial=function(pos,cue,channel,priority,listener)eq(channel,'Characters');eq(priority,pos.X==0 and 3.5 or 2);heard[#heard+1]={cue=cue.group,pos=pos};return true end}
 local data={cues={a={group='enter',variants={{volume=1,distance=100}}},b={group='exit',variants={{volume=1,distance=100}}}},events={waterenter='a',waterexit='b'}}
 local modules={data=data,contact=contact,spatial=spatial,engine=engine}
 require=function(k)return assert(modules[k],tostring(k))end
@@ -34,7 +34,7 @@ local shared=node({audio=node({SoundEnvironmentData='data'}),character=node({Sur
 game={GetService=function(_,k)return ({Players=p,ReplicatedStorage=node({Game1Shared=shared})})[k]end}
 script={Parent=node({SoundEngine='engine',Parent=node({actor=node({MnpcClientSpatialIndex='spatial'})})})}
 local W=dofile('src/client/audio/WaterContactSound.luau')
-W.Start();W.Start();eq(subscribes,1)
+W.Start();W.Start();eq(subscribes,1);eq(#warmed,1);eq(#warmed[1],2);eq(warmed[1][1],data.cues.a);eq(warmed[1][2],data.cues.b)
 local function tick(n,dt)for _=1,n do callback(dt or 1/30,v(0,0,0)) end end
 tick(12);eq(#heard,0);eq(calls,6)
 -- Local owner does not query geometry, and short state chatter is ignored.
@@ -53,9 +53,9 @@ for i=1,50 do local m=model('extra'..i,5+i/10,false,false);candidates[m]=true en
 local before=calls;tick(1,.25);eq(calls-before,32)
 -- No events / no audible variants: no scheduler. Only exit configured: no
 -- accidental exit sound on entry (Lua truthiness edge case).
-modules.data={events={},cues={}};dofile('src/client/audio/WaterContactSound.luau').Start();eq(subscribes,1)
+modules.data={events={},cues={}};dofile('src/client/audio/WaterContactSound.luau').Start();eq(subscribes,1);eq(#warmed,1)
 modules.data={events={waterexit='b'},cues={b=data.cues.b}};candidates={};remote.attrs.LifeState='Dying';own.root.Position=v(0,3,0);own.attrs.Swimming=false
-local one=dofile('src/client/audio/WaterContactSound.luau');one.Start();eq(subscribes,2)
+local one=dofile('src/client/audio/WaterContactSound.luau');one.Start();eq(subscribes,2);eq(#warmed,2);eq(#warmed[2],1);eq(warmed[2][1],data.cues.b)
 tick(8);own.attrs.Swimming=true;tick(3);eq(#heard,6);own.attrs.Swimming=false;tick(3);eq(#heard,7);eq(heard[7].cue,'exit')
 -- Execute the actual shared geometry. The only Luau syntax adaptation is
 -- its pre-existing inline if expression; geometry itself is not substituted.

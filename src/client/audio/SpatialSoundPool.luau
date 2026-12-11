@@ -22,12 +22,23 @@ end
 local function release(voice)
     local sound=voice.sound
     if sound and sound.Parent then sound:Stop(); sound.Parent=voice.warmParent
-    elseif voice.busy then voice.sound=nil end -- destroyed with source
-    voice.busy=false;voice.key=nil;voice.source=nil;voice.baseVolume=nil;voice.pendingStep=nil;voice.pendingImpact=nil;voice.pendingSwitch=nil;voice.event=nil
+    elseif voice.busy then voice.sound=nil;voice.warm=nil;voice.warmParent=nil end -- destroyed with source
+    voice.busy=false;voice.key=nil;voice.source=nil;voice.baseVolume=nil;voice.pendingStep=nil;voice.pendingImpact=nil;voice.pendingSwitch=nil;voice.pendingLoad=nil;voice.event=nil
 end
 function Pool.new(localParent, mixer)
     return setmetatable({localParent=localParent,mixer=mixer,banks={oneShot={},loop={},music={}},
-        last=setmetatable({}, {__mode="k"}),warned={},localHistory={}},Pool)
+        last=setmetatable({}, {__mode="k"}),warned={},misses={},localHistory={}},Pool)
+end
+-- Bounded, actionable warnings for Observability (not one log per step).
+function Pool:ReportMiss(reason,id,event,threshold)
+    local key=reason..":"..id
+    if self.warned[key] then return end
+    local n=(self.misses[key] or 0)+1
+    self.misses[key]=n
+    if n >= (threshold or 1) then
+        self.warned[key]=true;self.misses[key]=nil
+        warn("[game1][sounds] "..reason.." · "..tostring(event or "cue").." · "..id)
+    end
 end
 function Pool:Update(now, listener)
     local active=false
@@ -39,16 +50,17 @@ function Pool:Update(now, listener)
                 local position=source and source.Parent and positionOf(source)
                 if not sound.Parent then release(voice)
                 elseif source and (not position or not listener or (position-listener).Magnitude>=sound.RollOffMaxDistance) then release(voice)
-                elseif voice.pendingStep or voice.pendingImpact or voice.pendingSwitch then
+                elseif voice.pendingStep or voice.pendingImpact or voice.pendingSwitch or voice.pendingLoad then
                     -- Steps/impacts have short freshness windows; equipment cues
                     -- can finish loading independently of subsequent switches.
-                    if now > (voice.pendingStep or voice.pendingImpact or voice.pendingSwitch) then release(voice)
-                    elseif sound.IsLoaded then voice.pendingStep=nil;voice.pendingImpact=nil;voice.pendingSwitch=nil;sound:Play() end
+                    if now > (voice.pendingStep or voice.pendingImpact or voice.pendingSwitch or voice.pendingLoad) then
+                        self:ReportMiss("load expired",sound.SoundId,voice.event,voice.pendingStep and 3 or 1)
+                        release(voice)
+                    elseif sound.IsLoaded then voice.pendingStep=nil;voice.pendingImpact=nil;voice.pendingSwitch=nil;voice.pendingLoad=nil;sound:Play() end
                 elseif sound.IsLoaded then
                     if not sound.IsPlaying or (not sound.Looped and now>voice.deadline) then release(voice) end
                 elseif now-voice.started>voice.loadTimeout then
-                    local id=sound.SoundId
-                    if not self.warned[id] then self.warned[id]=true;warn("[game1][sounds] audio unavailable or not permitted: "..id) end
+                    self:ReportMiss("load expired",sound.SoundId,voice.event,voice.event=="step" and 3 or 1)
                     release(voice)
                 end
                 active=active or voice.busy
@@ -82,6 +94,17 @@ function Pool:SetLoopGain(key,gain)
 end
 -- Warm actual reusable Sound objects, not a second pool. Keep one variant
 -- per distinct group first, then additional variants. No playback or timer.
+local function markWarm(bank,voice,parent)
+    if not voice.warm then
+        local count=0
+        for _,other in ipairs(bank) do if other.warm then count=count+1 end end
+        if count<STEP_WARM_CAP then voice.warm=true end
+    end
+    -- Keep even an unreserved cold voice loading, but do not protect it from
+    -- reuse by other one-shots. The 8 non-reserved slots cannot disappear.
+    voice.warmParent=parent
+    voice.sound.Parent=parent
+end
 function Pool:WarmSteps(cues)
     local bank=self.banks.oneShot
     local ids,seen={},{}
@@ -113,11 +136,10 @@ function Pool:WarmSteps(cues)
             if #bank<CAPS.oneShot then free={};bank[#bank+1]=free end
             if free then
                 local sound=ensureSound(free)
-                sound.SoundId=id;sound.Parent=self.localParent
-                free.warm=true;free.warmParent=self.localParent
+                sound.SoundId=id;markWarm(bank,free,self.localParent)
             end
         elseif not found.busy then
-            found.sound.Parent=self.localParent;found.warm=true;found.warmParent=self.localParent
+            markWarm(bank,found,self.localParent)
         end
     end
 end
@@ -146,6 +168,7 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
     local bank=self.banks[bankName]
     local footstep=bankName=="oneShot" and cue.event=="step" and source~=nil
     local weaponSwitch=point~=nil and cue.event=="weaponswitch"
+    local waterContact=point~=nil and (cue.event=="waterenter" or cue.event=="waterexit")
     local now=os.clock()
     -- Local contacts prefer a ready variant of the SAME group; never queue
     -- a late substitute. Normal variation still applies when both are ready.
@@ -168,7 +191,7 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
         end
     end
     local soundId="rbxassetid://"..variant.assetId
-    local voice,weakest,matching,empty,warmIdle,oldestSwitch
+    local voice,weakest,matching,empty,warmIdle,oldestSwitch,reusable
     for _, v in ipairs(bank) do
         if not v.busy then
             voice=voice or v
@@ -177,7 +200,9 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
                     matching=matching or v
                     if v.sound.IsLoaded then matching=v;break end
                 end
-                if not v.warm then empty=empty or v else warmIdle=warmIdle or v end
+                if not v.warm then
+                    if not v.sound then empty=empty or v else reusable=reusable or v end
+                else warmIdle=warmIdle or v end
             elseif not footstep then
                 if not v.warm then voice=v;break end
                 warmIdle=warmIdle or v;voice=nil
@@ -197,7 +222,7 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
     end
     if point then
         -- Never overwrite idle local-step warm IDs for an impact.
-        voice=matching or empty
+        voice=matching or empty or reusable
     elseif not footstep and not voice and #bank>=CAPS[bankName] then voice=warmIdle end
     if footstep then
         if matching or empty then voice=matching or empty
@@ -208,7 +233,10 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
     -- replace an older switch of equal/lower priority. Warm steps are protected.
     if not voice and weakest and priority>weakest.priority then voice=weakest;release(voice) end
     if not voice and weaponSwitch and oldestSwitch then voice=oldestSwitch;release(voice) end
-    if not voice then return false,"pool",soundId end
+    if not voice then
+        if immediateStep or weaponSwitch or waterContact or cue.event=="death" or cue.event=="fall" then self:ReportMiss("pool rejected",soundId,cue.event,3) end
+        return false,"pool",soundId
+    end
     if point then
         if not voice.contactEmitter then
             local emitter=Instance.new("Attachment")
@@ -224,7 +252,8 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
         sound.Parent=source
         if not sound.IsLoaded then
             -- Keep the object warming in SoundService, never a delayed Play.
-            sound.Parent=self.localParent;voice.warm=true;voice.warmParent=self.localParent
+            markWarm(bank,voice,self.localParent)
+            self:ReportMiss("cold local step",soundId,cue.event,3)
             return false,"cold",soundId
         end
     end
@@ -244,14 +273,22 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
     voice.deadline=now+voice.loadTimeout+variant.duration/sound.PlaybackSpeed+1
     history[cue.group]=variant.key
     if footstep and not sound.IsLoaded then
-        if immediateStep then release(voice);return false,"cold",soundId end
+        if immediateStep then self:ReportMiss("cold local step",soundId,cue.event,3);release(voice);return false,"cold",soundId end
         voice.pendingStep=now+STEP_LOAD_WINDOW
         return true,"pending",soundId
     elseif weaponSwitch and not sound.IsLoaded then
         voice.pendingSwitch=now+LOAD_TIMEOUT
         return true,"pending",soundId
+    elseif waterContact and not sound.IsLoaded then
+        -- Splash is a discrete movement event, not a millisecond-fresh hit.
+        -- Reuse the normal bounded one-shot load deadline, never the impact window.
+        voice.pendingLoad=now+LOAD_TIMEOUT
+        return true,"pending",soundId
     elseif point and not sound.IsLoaded then
         voice.pendingImpact=now+IMPACT_LOAD_WINDOW
+        return true,"pending",soundId
+    elseif bankName=="oneShot" and not sound.IsLoaded then
+        voice.pendingLoad=now+LOAD_TIMEOUT
         return true,"pending",soundId
     else sound:Play() end
     return true,"play",soundId

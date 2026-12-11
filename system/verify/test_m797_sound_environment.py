@@ -88,7 +88,16 @@ class EnvironmentTest(unittest.TestCase):
             def preflight(_,payload): return {'ok':True}
         dependencies['lod_manager']=Build()
         (self.f.root/RUNTIME).write_text('stale')
-        self.assertEqual(write_world.route('/api/lod-manager/preflight',lambda:{},dependencies),(200,{'ok':True}))
+        # M803i: export remains fresh, but an approved bound Audio ID needs a confirmed grant.
+        code,error=write_world.route('/api/lod-manager/preflight',lambda:{},dependencies)
+        self.assertEqual(code,400);self.assertIn('Universe ID',error['error'])
+        self.f.catalog.permissions.save({'universe':'42','automatic':False})
+        from unittest.mock import patch
+        with patch('opencloud_assets.grant_universe_use',side_effect=lambda u,ids,**kw:{'successAssetIds':list(map(int,ids))}):
+            permissions=self.f.catalog.permissions
+            permissions.grant(permissions.catalog_ids(self.f.catalog.snapshot(self.f.config)['items']),{'apiKey':'test'},expected_universe='42')
+        code,result=write_world.route('/api/lod-manager/preflight',lambda:{},dependencies)
+        self.assertEqual(code,200,result);self.assertTrue(result['ok']);self.assertEqual(result['audioPermissions']['universe'],'42')
         self.assertIn(ZONE,self.runtime()['zones'])
 
     def test_actual_lua(self):

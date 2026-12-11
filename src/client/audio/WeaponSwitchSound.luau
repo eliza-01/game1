@@ -11,6 +11,12 @@ local bindings=Data.weaponSwitch or {}
 function Switch.Start()
     if started or not next(bindings) then return end
     started=true
+    local cues={}
+    for _,kind in ipairs({"hands","dagger","sword","bigsword","bow","dualswords"}) do
+        local cue=Data.cues[bindings[kind] or ""]
+        if cue then cues[#cues+1]=cue end
+    end
+    Engine.WarmCues(cues,Engine.Priority.OwnSwitch)
     local records={}
     local function removeCharacter(record)
         if record.changed then record.changed:Disconnect();record.changed=nil end

@@ -32,6 +32,7 @@ local modules={SoundMixerData=dofile('src/shared/audio/SoundMixerData.luau'),Spa
 require=function(name)return assert(modules[name],name)end
 modules.SoundMixer=dofile('src/client/audio/SoundMixer.luau')
 local mixer=modules.SoundMixer
+modules.SoundContentPreloader={WarmCues=function()end,Request=function()end}
 local engine=dofile('src/client/audio/SoundEngine.luau')
 local cue={group='test',variants={{key='a',assetId='42',volume=.5,distance=40,pitch=0,duration=2}}}
 local ambient,combat=engine.Priority.Ambient,engine.Priority.Combat

@@ -295,13 +295,16 @@ class SoundTimelines:
         atomic_text(self.path,json.dumps(data,ensure_ascii=False,indent=2,sort_keys=True,allow_nan=False)+'\n')
         self.write_runtime(resolved)
 
-    def export(self):
+    def export(self, *, audio_ids=None):
         with self.lock:
             data=self.load()
             if not data['clips'] and not data['events']:
                 self.write_runtime({}); return []
             catalog,rows=self.context(); resolved,warnings=self.resolve(data,catalog,rows)
             self.write_runtime(resolved)
+            if audio_ids is not None:
+                from services.asset_permissions import collect_audio_ids
+                collect_audio_ids(resolved,audio_ids)
             return warnings
 
     def open(self,payload,bridge):

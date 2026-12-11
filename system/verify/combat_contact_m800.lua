@@ -1,3 +1,4 @@
+warn=function()end
 -- Execute shared material/cue lookup, server transport, client playback and the
 -- real bounded pool under Roblox doubles. Native audio/geometry is separate QA.
 table.freeze=function(t)return t end

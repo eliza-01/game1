@@ -197,9 +197,13 @@ class SoundEnvironment:
     def write_runtime(self,data):
         atomic_text(self.root/RUNTIME,self.compiled(data))
 
-    def export(self):
+    def export(self, *, audio_ids=None):
         with self.lock:
-            resolved,warnings=self.resolve(self.load(),self.zones(),self.groups()); self.write_runtime(resolved); return warnings
+            resolved,warnings=self.resolve(self.load(),self.zones(),self.groups()); self.write_runtime(resolved)
+            if audio_ids is not None:
+                from services.asset_permissions import collect_audio_ids
+                collect_audio_ids(resolved,audio_ids)
+            return warnings
 
     def assert_reassign(self,row):
         group=':'.join((row['owner'],row['name'],row['event']))

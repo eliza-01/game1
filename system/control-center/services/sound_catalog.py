@@ -17,6 +17,7 @@ from pathlib import Path, PureWindowsPath
 from sqlite_connection import connect
 import opencloud_assets as cloud
 from services.sound_wav import normalize_wav
+from services.asset_permissions import AssetPermissions
 
 EVENTS = ('step', 'attack', 'hit', 'damage', 'death', 'fall', 'land', 'idle', 'combatidle', 'aggro', 'spawn', 'music', 'ambient', 'wind', 'dawn', 'nightfall', 'jump', 'equip', 'voice', 'release', 'waterenter', 'waterexit', 'swim', 'weaponswitch')
 DEFAULTS = {event: (1.0, 100) for event in EVENTS}  # M751: neutral gain, linear range in studs
@@ -109,6 +110,8 @@ class SoundCatalog:
                 CREATE INDEX IF NOT EXISTS sound_variants_sha ON sound_variants(sha);
                 CREATE INDEX IF NOT EXISTS sound_variant_revisions_variant ON sound_variant_revisions(variant_id, revision);
             ''')
+
+        self.permissions = AssetPermissions(self)
 
     def monsters(self):
         # Read the same registered bindings as Animations, not a second species registry.

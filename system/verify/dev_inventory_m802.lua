@@ -47,7 +47,7 @@ end
 local function player(slug, allowed)
     return attrs({Character=character(slug),CharacterAdded=signal(),CharacterRemoving=signal(),allowed=allowed})
 end
-local slugs={dagger='newbie_dagger',sword='newbie_sword_01',bigsword='newbie_slayer_01',bow='newbie_bow'}
+local slugs={dagger='newbie_dagger',sword='newbie_sword_01',bigsword='newbie_slayer_01',bow='newbie_bow',axe='newbie_axe'}
 local models={}; for kind,slug in pairs(slugs) do models[slug]={slug=slug,weaponType=kind,modelAssetId='42'} end
 models.other={slug='other',weaponType='sword',modelAssetId='42'}
 local equips,unequips,restores=0,0,0
@@ -112,14 +112,14 @@ service.StartInventory(); service.StartInventory()
 local get=assert(remotes.GetDevInventory); local use=assert(remotes.UseDevInventoryItem)
 local selector=assert(remotes.SelectWeapon)
 local snapshot=get.OnServerInvoke(owner)
-expect(snapshot.enabled and #snapshot.items==4)
+expect(snapshot.enabled and #snapshot.items==5)
 for i,kind in ipairs(config.StarterTypes) do
     expect(snapshot.items[i].slot==i and snapshot.items[i].weaponType==kind and snapshot.items[i].slug==slugs[kind])
 end
 snapshot.items[1].slug='other' -- returned copies must not change server ownership
 expect(get.OnServerInvoke(owner).items[1].slug==slugs.dagger)
 expect(not get.OnServerInvoke(denied).enabled and not use.OnServerInvoke(denied,1).ok)
-for _,slot in ipairs({0,5,10,1.5,math.huge,0/0,'1','other',{},true}) do expect(not use.OnServerInvoke(owner,slot).ok) end
+for _,slot in ipairs({0,6,10,1.5,math.huge,0/0,'1','other',{},true}) do expect(not use.OnServerInvoke(owner,slot).ok) end
 expect(not use.OnServerInvoke(owner,nil).ok)
 expect(equips==0)
 expect(use.OnServerInvoke(owner,4).ok and equips==0,'same weapon does not clone')
@@ -135,14 +135,14 @@ advance(); failSlug=slugs.sword; expect(not use.OnServerInvoke(owner,2).ok and r
 advance(); expect(use.OnServerInvoke(owner,2).ok and owner:GetAttribute('SelectedWeaponSlug')==slugs.sword and owner:GetAttribute('Game1PlaytestWeaponChosen'))
 advance(); expect(selector.OnServerInvoke(owner,'other').ok,'legacy debug selector stays usable')
 expect(not use.OnServerInvoke(late,1).ok,'not granted before joining')
-Players.PlayerAdded:Fire(late); expect(#get.OnServerInvoke(late).items==4)
+Players.PlayerAdded:Fire(late); expect(#get.OnServerInvoke(late).items==5)
 advance(); expect(use.OnServerInvoke(late,3).ok and late.Character:GetAttribute('EquippedWeaponSlug')==slugs.bigsword)
 Players.PlayerRemoving:Fire(late); expect(not use.OnServerInvoke(late,3).ok,'session is released')
 local newOwner=player('',false); Players.PlayerAdded:Fire(newOwner); newOwner.allowed=true
-expect(#get.OnServerInvoke(newOwner).items==4,'late debug authorization')
+expect(#get.OnServerInvoke(newOwner).items==5,'late debug authorization')
 local missingWeapons=table.clone(weapons); missingWeapons.TestModel=function(kind) if kind~='sword' then return slugs[kind] end end
 local missing=Session.Create(config,missingWeapons); missing.Grant(owner)
-expect(#missing.Snapshot(owner)==3 and missing.Resolve(owner,2)==nil and missing.Resolve(owner,3).slug==slugs.bigsword,'missing slot remains empty, no index shift')
+expect(#missing.Snapshot(owner)==4 and missing.Resolve(owner,2)==nil and missing.Resolve(owner,3).slug==slugs.bigsword,'missing slot remains empty, no index shift')
 expect(#warnings==1)
 print('server session + actual remote selection path PASS')
 
@@ -238,6 +238,8 @@ end
 local function releaseRequest()
     local fn=assert(delayedSpawn);delayedSpawn=nil;holdSpawn=false;fn()
 end
+Enum.TextXAlignment={Left="Left",Center="Center",Right="Right"}; Enum.TextYAlignment={Center="Center",Bottom="Bottom"}
+script={Parent={Parent=node{HudIcons={Has=function() return false end}}}}
 local View=dofile('src/client/inventory/DevInventoryView.luau')
 script={Parent=node{HotbarBindings=Bindings,DevInventoryView=View}}
 local Controller=dofile('src/client/inventory/DevInventoryController.luau')
@@ -251,8 +253,8 @@ expect(not ui:FindFirstChild('DarkOverlay'),'no fullscreen overlay')
 expect(grid.BackgroundTransparency==0.36 and grid.Active and grid.BackgroundColor3[1]==0 and grid.BackgroundColor3[2]==0 and grid.BackgroundColor3[3]==0)
 local ghost=assert(ui:FindFirstChild('DragGhost'));local toggle=assert(plate:FindFirstChild('Coin'))
 expect(ui.Enabled and not grid.Visible and toggle.Active and toggle.Interactable and wallet.DisplayOrder==20 and wallet:GetAttribute("DevInventoryState")=="ready")
-for i,letter in ipairs({'d','s','B','b'})do expect(grid:FindFirstChild('Item'..i).Text==letter)end
-for i=5,9 do expect(grid:FindFirstChild('Item'..i).Text=='')end
+for i,letter in ipairs({'d','s','B','b','a'})do expect(grid:FindFirstChild('Item'..i).Text==letter)end
+for i=6,9 do expect(grid:FindFirstChild('Item'..i).Text=='')end
 for i=1,10 do expect(bar:FindFirstChild('Shortcut'..i).Text=='')end
 local function key(k)
     return action('Game1DevInventoryHotbar',Enum.UserInputState.Begin,{KeyCode=k})

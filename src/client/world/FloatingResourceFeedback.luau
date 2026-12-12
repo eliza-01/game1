@@ -144,6 +144,12 @@ function Feedback.Show(items: {any})
     end
 end
 
+function Feedback.Notice(message: string)
+    local anchor, offset = anchorForPlayer()
+    if not anchor then return end
+    showLine(anchor, offset, Language.FromSource(message), false, 1, UiSettings.Current().resource, true, nil)
+end
+
 -- Studio-only caller owns the returned preview and destroys it on each change.
 -- It is the exact same head anchor, text measurement and padding as gameplay.
 function Feedback.Preview(config: {[string]: any}): BillboardGui?

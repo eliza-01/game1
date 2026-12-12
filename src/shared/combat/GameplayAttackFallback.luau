@@ -7,7 +7,7 @@ Fallback.ClipId = "gp_melee_timing_only"
 function Fallback.Allowed(character: Model): boolean
     local kind = tostring(character:GetAttribute("EquippedWeaponType") or "")
     return Access.GameplayTestEnabled() and character:GetAttribute("GameplayTestKind") == "player"
-        and (kind == "sword" or kind == "dagger" or kind == "bigsword" or kind == "dualswords")
+        and (kind == "sword" or kind == "axe" or kind == "dagger" or kind == "bigsword" or kind == "dualswords")
 end
 function Fallback.Resolve(character: Model): any?
     if not Fallback.Allowed(character) then return nil end

@@ -25,7 +25,7 @@ for _,dims in ipairs({{568,280},{640,300},{667,320},{780,350},{844,390},{960,430
         assert(a.y>=b.contextBottom and a.size>0 and a.x>=0)
         assert(a.x+a.width<=w and a.y+a.size<=h)
         assert(a.width==2*a.size+a.gap)
-        local weaponLeft=b.weapon.margin+2*b.weapon.size+b.weapon.gap
+        local weaponLeft=b.weapon.width
         assert(a.x>=weaponLeft or a.y+a.size<=h-b.weapon.height)
         -- Same slots for one or both actions; no count in placement.
         for _,index in ipairs({1,2}) do

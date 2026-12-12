@@ -39,7 +39,7 @@ DEFAULT_SETTINGS = {
 # selects the highest published LOD for every enabled registered type.
 MODES = ('auto', 'off', 'full', 'lod1', 'lod2')
 # Moving gates and the skinned grass pilot need their intact authored geometry.
-MECHANICAL_RESIDENTS = frozenset({'gates_01', 'grass_02'})
+MECHANICAL_RESIDENTS = frozenset({'gates_01', 'grass_02', 'christmas_tree_03'})
 
 
 def runtime_mode(settings: dict, slug: str) -> str:

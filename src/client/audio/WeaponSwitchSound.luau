@@ -12,7 +12,7 @@ function Switch.Start()
     if started or not next(bindings) then return end
     started=true
     local cues={}
-    for _,kind in ipairs({"hands","dagger","sword","bigsword","bow","dualswords"}) do
+    for _,kind in ipairs({"hands","dagger","sword","bigsword","bow","dualswords","axe"}) do
         local cue=Data.cues[bindings[kind] or ""]
         if cue then cues[#cues+1]=cue end
     end

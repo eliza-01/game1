@@ -50,7 +50,7 @@ function Layout.Resolve(width, height)
         aim = aimBox,
         skills = skills,
         weapon = {size = weapon, gap = weaponGap, margin = weaponMargin,
-            height = weaponMargin + 2*weapon + weaponGap},
+            height = weaponMargin + 2*weapon + weaponGap, width = weaponMargin + 3*weapon + 2*weaponGap},
         clusterWidth = maxLeft - margin,
         contextBottom = maxTop + gap,
         contextWidth = math.floor(math.clamp(width * 0.36, 152, 230)),
@@ -90,7 +90,7 @@ function Layout.InteractionIcons(width, height, preferredSize)
     local available = height - bounds.weapon.height - gap - bottom
     if available < preferredSize then
         -- Stay above skills; move left of weapon slots on short displays.
-        right = bounds.weapon.margin + 2 * bounds.weapon.size + bounds.weapon.gap + gap
+        right = bounds.weapon.width + gap
         available = height - bounds.margin - bottom
     end
     local size = math.max(1, math.min(preferredSize, math.floor(available), math.floor((width - right - gap) / 2)))

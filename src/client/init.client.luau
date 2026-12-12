@@ -9,6 +9,13 @@ task.spawn(function()
     if not ok then warn("[game1][wallet] startup failed: " .. tostring(err)) end
 end)
 
+task.spawn(function()
+    local ok, err = pcall(function()
+        require(script:WaitForChild("inventory"):WaitForChild("ItemInventoryFeedback")).Start()
+    end)
+    if not ok then warn("[game1][inventory] feedback startup: " .. tostring(err)) end
+end)
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")

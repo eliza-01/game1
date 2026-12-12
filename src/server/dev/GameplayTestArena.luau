@@ -96,7 +96,7 @@ function Arena.BuildZonePlatform(parent: Instance, origin: CFrame, spacing: numb
 end
 
 function Arena.ShowWeapons(parent: Instance, origin: CFrame, character: Model)
-    local types = {sword=0, dagger=1, bigsword=2, bow=3, dualswords=4}
+    local types = {sword=0, dagger=1, bigsword=2, bow=3, dualswords=4, axe=5}
     for _, row in ipairs(Balance.Weapons) do
         local model = Weapons.CloneTestDisplay(row.type)
         if model then

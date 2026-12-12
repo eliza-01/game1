@@ -29,8 +29,36 @@ return table.freeze({
 			locomotionMode = "Run",
 			runSpeedMultiplier = 1,
 		}),
+		["axe"] = table.freeze({
+			animationSet = "1hs",
+			locomotionMode = "Run",
+			runSpeedMultiplier = 1,
+		}),
 	}),
 	weapons = table.freeze({
+		["newbie_axe"] = table.freeze({
+			slug = "newbie_axe",
+			nameEn = "Newbie Axe",
+			nameRu = "Топор Новичка",
+			weaponType = "axe",
+			rarity = "common",
+			attackRadiusStuds = 7,
+			meleeArcAngleDegrees = 108,
+			status = "PUBLISHED",
+			modelAssetId = "98087242454283",
+			serverStoragePath = "ServerStorage.weapons.1hs.newbie_axe.model.newbie_axe",
+			statModifiers = table.freeze({
+				["AttackSpeed"] = 50,
+				["Damage"] = 10,
+			}),
+			atlasVariantId = 0,
+			textures = table.freeze({
+				["starter_axe_01"] = table.freeze({
+					assetId = "114414624522732",
+					sha256 = "697f198b97b642a92552dd6da2525250e01a55ee445461bd2016734e6cc8f7dd",
+				}),
+			}),
+		}),
 		["newbie_slayer_01"] = table.freeze({
 			slug = "newbie_slayer_01",
 			nameEn = "Newbie Slayer 01",
@@ -97,29 +125,6 @@ return table.freeze({
 				["newbie_dagger_01"] = table.freeze({
 					assetId = "93664090329756",
 					sha256 = "33acf7c94a464b263a936c0e8acb4d03bd891eeddd803b2976c6d2eafb1270b2",
-				}),
-			}),
-		}),
-		["newbie_axe"] = table.freeze({
-			slug = "newbie_axe",
-			nameEn = "Newbie Axe",
-			nameRu = "Топор Новичка",
-			weaponType = "sword",
-			rarity = "common",
-			attackRadiusStuds = 7,
-			meleeArcAngleDegrees = 108,
-			status = "PUBLISHED",
-			modelAssetId = "98087242454283",
-			serverStoragePath = "ServerStorage.weapons.1hs.newbie_axe.model.newbie_axe",
-			statModifiers = table.freeze({
-				["AttackSpeed"] = 50,
-				["Damage"] = 10,
-			}),
-			atlasVariantId = 0,
-			textures = table.freeze({
-				["starter_axe_01"] = table.freeze({
-					assetId = "114414624522732",
-					sha256 = "697f198b97b642a92552dd6da2525250e01a55ee445461bd2016734e6cc8f7dd",
 				}),
 			}),
 		}),

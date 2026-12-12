@@ -76,6 +76,12 @@ function ServiceCatalog.Build(root: Instance)
         {name = "BowHitscanService", critical = false, dependsOn = {"EntityHitboxService"}, start = function()
             require(combat:WaitForChild("BowHitscanService")).Start()
         end},
+        {name = "ItemInventoryService", critical = false, start = function()
+            require(root:WaitForChild("inventory"):WaitForChild("ItemInventoryService")).Start()
+        end},
+        {name = "GatheringService", critical = false, dependsOn = {"EnvironmentAssetService", "ItemInventoryService"}, start = function()
+            require(root:WaitForChild("gathering"):WaitForChild("GatheringService")).Start()
+        end},
         {name = "AttackService", critical = true, dependsOn = {"EntityHitboxService"}, start = function()
             require(combat:WaitForChild("AttackService")).Start()
         end},

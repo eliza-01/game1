@@ -217,6 +217,7 @@ class LocationLodManager:
             if slug in MECHANICAL_RESIDENTS:
                 eligible = False
                 reason = ('Трава · цельный skinned rig, native Streaming, static LOD OFF' if slug == 'grass_02'
+                          else 'Gathering · серверный ресурс, native Streaming, static LOD OFF' if slug == 'christmas_tree_03'
                           else 'Подвижные створки · серверная геометрия, static LOD OFF')
             items.append({
                 'distances': distance_profile(settings, slug) if asset else None,

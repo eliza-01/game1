@@ -10,7 +10,9 @@ function Bindings.Create(config)
         table.clear(items)
         for _, row in ipairs(rows) do
             if type(row) == "table" and valid(row.slot, config.InventorySlots)
-                and type(row.slug) == "string" and row.slug ~= "" and config.StubLetters[row.weaponType] then
+                and type(row.slug) == "string" and row.slug ~= ""
+                and (config.StubLetters[row.weaponType] or (type(row.itemId) == "number"
+                    and type(row.quantity) == "number" and row.quantity > 0)) then
                 items[row.slot] = row
             end
         end
@@ -21,7 +23,7 @@ function Bindings.Create(config)
     function self.Item(slot) return items[slot] end
     function self.Bound(index) return shortcuts[index] end
     function self.Assign(index, slot)
-        if not valid(index, config.HotbarSlots) or not valid(slot, config.InventorySlots) or not items[slot] then return false end
+        if not valid(index, config.HotbarSlots) or not valid(slot, config.InventorySlots) or not items[slot] or not config.StubLetters[items[slot].weaponType] then return false end
         shortcuts[index] = slot
         return true
     end

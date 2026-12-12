@@ -225,7 +225,7 @@
   };
   const pageEvents=()=>eventSections[page].flatMap(([,keys])=>keys);
   const switchKey=kind=>'weapon:'+kind;
-  const switchLabels={hands:'Hands · unequip',dagger:'Dagger',sword:'Sword',bigsword:'Bigsword',bow:'Bow',dualswords:'Dualswords'};
+  const switchLabels={hands:'Hands · unequip',dagger:'Dagger',sword:'Sword',bigsword:'Bigsword',bow:'Bow',dualswords:'Dualswords',axe:'Axe'};
   function eventList(){
     const weapon=page==='gameplay-events'?`<section class="sound-wide sound-event-section"><h4>Weapon switch</h4>${env.weaponSwitchTypes.map(k=>groupSelect(switchKey(k),switchLabels[k]||k,'weaponswitch',eventDrafts[switchKey(k)]??env.weaponSwitch[k]??'')).join('')}</section>`:'';
     return eventSections[page].map(([label,keys])=>`<section class="sound-wide sound-event-section"><h4>${escape(label)}</h4>${keys.map(k=>groupSelect(k,eventLabels[k],k,eventDrafts[k]??env.events[k]??'')).join('')}</section>`).join('')+weapon+

@@ -132,6 +132,8 @@ function Service.StartInventory()
     local sessionModule = assert(serverFolder and serverFolder:FindFirstChild("DevInventorySession"),
         "missing Game1Server.inventory.DevInventorySession; stop Play and check Rojo Sync")
     local InventorySession = require(sessionModule)
+    local materialModule = serverFolder:FindFirstChild("ItemInventoryService")
+    local materials = materialModule and require(materialModule)
     local remotes = assert(ReplicatedStorage:FindFirstChild("Game1Remotes"), "weapon selection remotes unavailable")
     inventory = InventorySession.Create(InventoryConfig, WeaponEquipService)
     local function grant(player)
@@ -142,7 +144,11 @@ function Service.StartInventory()
     remote(remotes, "GetDevInventory").OnServerInvoke = function(player)
         if not Access.ServerAllowed(player) then return {enabled = false, items = {}} end
         grant(player) -- covers authorization arriving after PlayerAdded
-        return {enabled = true, items = inventory.Snapshot(player)}
+        local rows = inventory.Snapshot(player)
+        if materials then
+            for _, row in ipairs(materials.Snapshot(player)) do table.insert(rows, row) end
+        end
+        return {enabled = true, items = rows}
     end
     remote(remotes, "UseDevInventoryItem").OnServerInvoke = function(player, slot)
         if not Access.ServerAllowed(player) then return {ok = false, error = "Developer debug access denied"} end

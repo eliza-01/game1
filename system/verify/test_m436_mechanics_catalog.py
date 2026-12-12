@@ -22,7 +22,7 @@ class MechanicsM436(unittest.TestCase):
         cls.house = cls.catalog['domains'][0]['items']
 
     def test_technical_cards_are_compact_complete_and_extensible(self):
-        self.assertEqual([d['id'] for d in self.catalog['domains']], ['house','npc','monster','character'])
+        self.assertEqual([d['id'] for d in self.catalog['domains']], ['house','assets','npc','monster','lod','character','gathering'])
         self.assertEqual(len(self.house), 10)
         self.assertEqual(len({card['id'] for card in self.house}), len(self.house))
         for card in self.house:
@@ -32,7 +32,7 @@ class MechanicsM436(unittest.TestCase):
                 self.assertTrue((ROOT/source['path']).is_file(), (card['id'], source['path']))
                 self.assertEqual(permitted_source(card['id'], source['id'])[0], source['path'])
         # M447: NPC/Monster/Character share service-level cards, not per-slug claims.
-        self.assertEqual([len(d['items']) for d in DOMAINS], [10, 3, 3, 5])
+        self.assertEqual([len(d['items']) for d in DOMAINS], [10, 3, 4, 6, 1, 8, 1])
         for domain in self.catalog['domains']:
             for item in domain['items']:
                 for source in item['sources']:
@@ -110,7 +110,7 @@ class MechanicsM436(unittest.TestCase):
         app = (ROOT/'system/control-center/static/character-assets.js').read_text('utf-8')
         view = (ROOT/'system/control-center/static/mechanics.js').read_text('utf-8')
         for needle in ('nav-mechanics', 'mechanics-view', 'mechanics-domains', 'mechanics-list', 'mechanics-refresh',
-                       'mechanics.css?v=442','mechanics.js?v=442'):
+                       'mechanics.css?v=788','mechanics.js?v=806'):
             self.assertIn(needle,index)
         for needle in ('ASSET_MANAGER_VIEWS', "setView('mechanics')", "view!=='mechanics'", "window.game1MechanicsLoad"):
             self.assertIn(needle,app)

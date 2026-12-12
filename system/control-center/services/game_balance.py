@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / 'config/balance/gameplay.json'
 OUTPUT = ROOT / 'src/shared/balance/BalanceRegistry.luau'
 LOCK = RLock()
-TYPES = ('dagger', 'sword', 'bigsword', 'bow', 'dualswords')
+TYPES = ('dagger', 'sword', 'bigsword', 'bow', 'dualswords', 'axe')
 RARITIES = ('common', 'uncommon', 'rare', 'mythical', 'legendary', 'immortal')
 FIELDS = {
     'levels': {'hp': (1, 1000000), 'xpNext': (0, 100000000), 'attackBonus': (0, 1000000)},
@@ -50,7 +50,7 @@ def validate(data):
     number(data['test']['yaw'], -360, 360, 'yaw', False)
     number(data['test']['maxGroup'], 1, 12, 'maxGroup')
     if type(data['test']['skilledEnabled']) is not bool: raise ValueError('Invalid skilledEnabled')
-    counts = {'levels': 35, 'weapons': 34, 'armor': 8, 'monsters': 70}
+    counts = {'levels': 35, 'weapons': 35, 'armor': 8, 'monsters': 70}
     for group, fields in FIELDS.items():
         rows = data[group]
         if not isinstance(rows, list) or len(rows) != counts[group]:
@@ -61,6 +61,7 @@ def validate(data):
             if group == 'weapons':
                 extra |= {'type','rarity'}
                 if isinstance(row, dict) and row.get('type') == 'dualswords': extra.add('recipe')
+                if isinstance(row, dict) and row.get('type') == 'axe': extra.add('gatheringPower')
             if not isinstance(row, dict) or set(row) != set(fields) | extra:
                 raise ValueError(f'{group}: invalid row {i}')
             if group == 'levels':
@@ -85,6 +86,8 @@ def validate(data):
                     raise ValueError('Ranged attack range must be at least 8 studs')
             if group == 'weapons' and (row['type'] not in TYPES or row['rarity'] not in RARITIES):
                 raise ValueError('Invalid weapon type / rarity')
+            if group == 'weapons' and row['type'] == 'axe':
+                number(row['gatheringPower'], 1, 100, 'gatheringPower')
     species = {}
     for row in data['monsters']:
         if not row['nameEn']: continue

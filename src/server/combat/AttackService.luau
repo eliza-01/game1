@@ -27,6 +27,12 @@ local swayOk, swayModule = pcall(function()
 end)
 local LandscapeSwayService = if swayOk then swayModule else nil
 local AttackDamageResolver = require(script.Parent:WaitForChild("AttackDamageResolver"))
+local gatheringOk, gatheringModule = pcall(function()
+    local folder = assert(script.Parent.Parent:FindFirstChild("gathering"), "Gathering folder missing")
+    return require(assert(folder:FindFirstChild("GatheringService"), "GatheringService missing"))
+end)
+local GatheringService = if gatheringOk then gatheringModule else nil
+if not gatheringOk then warn("[game1][gathering] combat integration unavailable: " .. tostring(gatheringModule)) end
 local CombatFeedbackService = require(script.Parent:WaitForChild("CombatFeedbackService"))
 local AttackFeedbackTargeting = require(script.Parent:WaitForChild("AttackFeedbackTargeting"))
 local AttackSessionStore = require(script.Parent:WaitForChild("AttackSessionStore"))
@@ -107,6 +113,13 @@ local function applyMeleeArc(player: Player, character: Model, root: BasePart,
         facingDirection=facing, baseDamage=baseDamage,
     })
     if damaged > 0 then AttackSessionStore.MarkDamage(player, character, serial) end
+    -- Preserve the complete combat pipeline. A swing that did not contact an
+    -- actor may resolve one server-owned resource, only for a valid tool.
+    if GatheringService and hitCount == 0 and not session.gatheringContact and session.weaponType == "axe"
+        and GatheringService.TryHit(player, character, root, reach, arcAngle, facing) then
+        session.gatheringContact = true
+        return false
+    end
     -- Sound-only world contact on a missed actor arc. Reuse bounce rays when already sampled.
     if collectAudio and hitCount == 0 then
         if not bounceEligible then
@@ -138,7 +151,7 @@ local function scheduleMeleeArc(player: Player, character: Model, root: BasePart
             math.max(0, os.clock() - started), baseDamage)
         if not bounced and hitEndEvent.index == hitEndEvent.count then
             local completed = AttackSessionStore.Get(player)
-            if completed and completed.serial == serial and not completed.damageDealt then
+            if completed and completed.serial == serial and not completed.damageDealt and not completed.gatheringContact then
                 local range = math.clamp(tonumber(character:GetAttribute("AttackRadius")) or Config.Range,
                     1, Config.MaxAimDistance)
                 local aimedState = AttackFeedbackTargeting.Evaluate(character, currentRoot,

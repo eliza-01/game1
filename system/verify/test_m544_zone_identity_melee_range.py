@@ -33,7 +33,7 @@ class ZoneIdentityM544(unittest.TestCase):
 
     def test_reach_seed_and_skilled_projection(self):
         data = balance.load()
-        expected = {'sword': 9, 'dagger': 9, 'bigsword': 10, 'dualswords': 8, 'bow': 40}
+        expected = {'sword': 9, 'dagger': 9, 'bigsword': 10, 'dualswords': 8, 'bow': 40, 'axe': 9}
         for row in data['weapons']:
             self.assertEqual(row['radius'], expected[row['type']], row['id'])
         for row in data['monsters'] + skill_balance.resolve(data):

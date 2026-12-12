@@ -27,7 +27,7 @@ class BalanceDatabase(unittest.TestCase):
         self.assertEqual(len(self.data['levels']),35)
         self.assertEqual(len(self.data['monsters']),70)
         # Individual values are editable; do not pin the user's balance.
-        self.assertEqual(len(self.data['weapons']),34)
+        self.assertEqual(len(self.data['weapons']),35)
         self.assertEqual(len(self.data['armor']),8)
         self.assertEqual(self.data['levels'][-1]['xpNext'],0)
 

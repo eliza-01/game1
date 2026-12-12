@@ -9,6 +9,7 @@ export type Session = {
     clientAttackId: number,
     untilTime: number,
     damageDealt: boolean,
+    gatheringContact: boolean?,
     hitResolved: boolean,
     meleeResolvedCount: number,
     meleeHitCount: number?,

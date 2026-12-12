@@ -1,12 +1,12 @@
 --!strict
--- Four fixed playtest category slots; the existing picker owns all equipment requests.
+-- Five fixed playtest category slots; the existing picker owns all equipment requests.
 local GuiService = game:GetService("GuiService")
 local Layout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileLayout"))
 local ActionRegistry = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileActionRegistry"))
 local Theme = require(script.Parent.Parent:WaitForChild("HudButtonTheme"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local Slots = {}
-local TYPES = {"dagger", "sword", "bigsword", "bow"}
+local TYPES = {"dagger", "sword", "bigsword", "bow", "axe"}
 function Slots.Create(gui: ScreenGui, choose: (string) -> ())
     local buttons: {[string]: TextButton} = {}
     for _, kind in ipairs(TYPES) do
@@ -26,7 +26,13 @@ function Slots.Create(gui: ScreenGui, choose: (string) -> ())
         -- Keep the selected outline round, matching the badge art.
         corner.CornerRadius = UDim.new(0.5, 0)
         corner.Parent = button
-        Icons.Apply(button, kind)
+        if kind == "axe" and not Icons.Has(kind) then
+            button.Text = "Axe" -- no fabricated atlas rectangle
+            button.TextScaled = true
+            button.TextColor3 = Color3.new(1,1,1)
+        else
+            Icons.Apply(button, kind)
+        end
         ActionRegistry.Register(button, "Weapon", function() choose(kind) end)
         buttons[kind] = button
     end
@@ -40,8 +46,10 @@ function Slots.Create(gui: ScreenGui, choose: (string) -> ())
         for i, kind in ipairs(TYPES) do
             local button = buttons[kind]
             button.Size = UDim2.fromOffset(box.size, box.size)
-            button.Position = UDim2.new(1,-box.margin-((i-1)%2)*(box.size+box.gap),0,
-                box.margin+math.floor((i-1)/2)*(box.size+box.gap))
+            local column = if i == 5 then 2 else (i-1)%2
+            local line = if i == 5 then 0 else math.floor((i-1)/2)
+            button.Position = UDim2.new(1,-box.margin-column*(box.size+box.gap),0,
+                box.margin+line*(box.size+box.gap))
         end
     end
     function result.SetSelected(kind: any)

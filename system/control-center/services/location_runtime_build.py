@@ -653,6 +653,8 @@ class RuntimePlaceBuilder:
         if self.require_scripts:
             from .item_catalog import ItemCatalog
             ItemCatalog(self.root).verify()
+            from mechanics import gathering
+            gathering.verify(self.root)
             from .mnpc_template_runtime_validation import validate as validate_mnpc_templates
             validate_mnpc_templates(self.root, tree)
             from .gameplay_icon_runtime import runtime_image_id

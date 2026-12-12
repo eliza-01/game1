@@ -20,6 +20,7 @@
   },
   "schemaVersion": 1,
   "weaponSwitch": {
+    "axe": ":sword_01_wav:weaponswitch",
     "bigsword": ":bigsword:weaponswitch",
     "dagger": ":dagger:weaponswitch",
     "sword": ":sword_01_wav:weaponswitch"

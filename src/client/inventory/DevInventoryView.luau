@@ -1,6 +1,7 @@
 -- PC-only minimal view: nine inventory slots, ten shortcuts and one reusable
 -- drag ghost. Only the inventory grid has a dark background.
 local View = {}
+local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local GAP = 4
 local EMPTY = Color3.fromRGB(25, 27, 31)
 local RED = Color3.fromRGB(164, 37, 39)
@@ -118,6 +119,31 @@ function View.Create(wallet, plate, coin, config)
     local function draw(button, item)
         button.Text = item and config.StubLetters[item.weaponType] or ""
         button.BackgroundColor3 = item and RED or EMPTY
+        local icon = button:FindFirstChild("MaterialIcon")
+        if item and item.itemId then
+            button.Text = tostring(item.quantity)
+            if not (item.iconKey and Icons.Has(item.iconKey)) then button.Text = item.name .. " ×" .. item.quantity end
+            button.BackgroundColor3 = EMPTY
+            button.TextXAlignment = Enum.TextXAlignment.Right
+            button.TextYAlignment = Enum.TextYAlignment.Bottom
+            if icon and icon:GetAttribute("ItemId") ~= item.itemId then icon:Destroy(); icon = nil end
+            if not icon and item.iconKey and Icons.Has(item.iconKey) then
+                icon = Instance.new("Frame")
+                icon.Name = "MaterialIcon"
+                icon.BackgroundTransparency = 1
+                icon.ZIndex = button.ZIndex
+                icon.Active = false
+                icon.Size = UDim2.fromScale(0.7, 0.7)
+                icon.Position = UDim2.fromScale(0.05, 0.05)
+                icon.Parent = button
+                Icons.Mount(icon, item.iconKey)
+                icon:SetAttribute("ItemId", item.itemId)
+            end
+        else
+            if icon then icon:Destroy() end
+            button.TextXAlignment = Enum.TextXAlignment.Center
+            button.TextYAlignment = Enum.TextYAlignment.Center
+        end
     end
     function view.Render(bindings, equipped)
         for i, button in ipairs(inventory) do draw(button, bindings.Item(i)) end

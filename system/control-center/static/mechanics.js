@@ -5,6 +5,7 @@
   if (!root) return;
   const get = id => document.getElementById(id);
   const state = {catalog: null, domain: 'house', query: '', open: null, mode: new Map(), sources: new Map(), errors: new Map(), fireplaceSettings: null, fireplaceLimits: null, fireplaceBusy: false};
+  state.mode.set('woodcutting','settings');
   state.mode.set('windmill-02','settings');
   state.mode.set('gates-01','settings');
   state.mode.set('grass-02','settings');
@@ -230,11 +231,42 @@
       });
     }catch(error){if(host.isConnected)host.replaceChildren(element('p','mx-error',error.message));}
   }
+  async function renderGathering(host) {
+    host.append(element('p','mx-lead','christmas_tree_03 · Axe · Wood #1'));
+    try {
+      const response=await fetch('/api/mechanics/gathering-settings');
+      const data=await response.json();
+      if(!response.ok||!data.settings)throw new Error(data.error||`HTTP ${response.status}`);
+      if(!host.isConnected)return;
+      const form=element('form','mx-settings'),grid=element('div','mx-setting-grid');
+      const labels={HitsToDeplete:'Hits to deplete',RewardQuantity:'Wood per tree',RespawnSeconds:'Respawn · sec',ReachStuds:'Reach · studs'};
+      for(const [key,value] of Object.entries(data.settings)){
+        const field=element('label','mx-setting'),input=element('input');
+        input.type='number';input.name=key;input.required=true;input.step='1';
+        input.min=String(data.limits[key][0]);input.max=String(data.limits[key][1]);input.value=String(value);
+        field.append(element('span','mx-setting-name',labels[key]),input);grid.append(field);
+      }
+      const actions=element('div','mx-settings-actions'),save=element('button','primary','Save');save.type='submit';
+      actions.append(save,element('p','mx-footnote','Tool power: Database → Weapons. Sync Studio and restart Play after Save.'));
+      form.append(grid,actions);host.append(form);
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();if(!form.reportValidity()||save.disabled)return;
+        save.disabled=true;
+        try{
+          const settings=Object.fromEntries(Object.keys(data.settings).map(k=>[k,Number(form.elements.namedItem(k).value)]));
+          const result=await fetch('/api/mechanics/gathering-settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings,expected:data.settings})});
+          const body=await result.json();if(!result.ok)throw new Error(body.error||`HTTP ${result.status}`);
+          data.settings=body.settings;status('Gathering saved · Studio Sync required.');
+          state.sources.delete('woodcutting:gathering-profile');
+        }catch(error){status(error.message,true)}finally{save.disabled=false}
+      });
+    } catch(error){host.append(element('p','mx-error',error.message));}
+  }
   function renderBody(item, body) {
     const mode = state.mode.get(item.id) || 'brief';
     body.replaceChildren();
     const switcher = element('div', 'mx-switcher');
-    for (const [key, label] of [['brief','Кратко'], ['full','Полная карта'], ['scripts','Скрипты'], ...((item.id === 'fireplace' || ASSET_SETTINGS[item.id]) ? [['settings','Настройки']] : [])]) {
+    for (const [key, label] of [['brief','Кратко'], ['full','Полная карта'], ['scripts','Скрипты'], ...((item.id === 'fireplace' || item.id === 'woodcutting' || ASSET_SETTINGS[item.id]) ? [['settings','Настройки']] : [])]) {
       switcher.append(makeButton(label, mode === key, () => selectMode(item, body, key)));
     }
     body.append(switcher);
@@ -260,6 +292,8 @@
       }
       const references = element('p', 'mx-footnote', 'Источники: действующие Luau-модули и техническая документация проекта. Полный текст доступен во вкладке «Скрипты».');
       content.append(references);
+    } else if (mode === 'settings' && item.id === 'woodcutting') {
+      void renderGathering(content);
     } else if (mode === 'settings' && item.id === 'fireplace') {
       renderSettings(item, body, content);
     } else if (mode === 'settings' && ASSET_SETTINGS[item.id]) {

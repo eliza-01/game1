@@ -371,7 +371,7 @@ function WeaponEquipService.TestModel(weaponType: string): (string?, boolean)
         if model and model:IsA("Model") then return slug, false end
         return nil, false
     end
-    local preferred = {sword="newbie_sword_01", dagger="newbie_dagger", bow="newbie_bow"}
+    local preferred = {sword="newbie_sword_01", dagger="newbie_dagger", bow="newbie_bow", axe="newbie_axe"}
     local candidates = {}
     for slug, row in pairs(WeaponRegistry.weapons or {}) do
         if row.weaponType == weaponType and tonumber(row.modelAssetId) then table.insert(candidates, slug) end

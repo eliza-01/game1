@@ -105,7 +105,7 @@ class DevInventoryM802(unittest.TestCase):
         self.assertNotIn('DevInventoryToggle',view)
         self.assertIn('not Access.ClientAllowed()',controller)
         self.assertIn('use:InvokeServer(itemSlot)',controller)
-        self.assertEqual(controller.count('InvokeServer('),2)
+        self.assertEqual(controller.count('InvokeServer('),3)
         self.assertIn('Game1GameplayTestActive',controller)
         for path in ('src/client/UiInputGuard.luau','src/client/combat/AttackController.luau'):
             self.assertIn('Game1InventoryInputBlocked',read(path))

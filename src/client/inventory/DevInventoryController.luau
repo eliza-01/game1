@@ -51,6 +51,8 @@ function Controller.Attach(wallet, plate, coin)
     local player = Players.LocalPlayer
     local playerGui = wallet.Parent
     local bindings = Bindings.Create(Config)
+    local equipmentRows = {}
+    for _, row in ipairs(snapshot.items) do if row.weaponType then table.insert(equipmentRows, row) end end
     bindings.SetItems(snapshot.items)
     local view = View.Create(wallet, plate, coin, Config)
     local open, available, busy = false, false, false
@@ -83,6 +85,32 @@ function Controller.Attach(wallet, plate, coin)
     end
     local function render()
         view.Render(bindings, watched and watched:GetAttribute("EquippedWeaponSlug"))
+    end
+    local materialVersion = 0
+    local function applyMaterials(rows)
+        local all = table.clone(equipmentRows)
+        for _, row in ipairs(rows) do table.insert(all, row) end
+        bindings.SetItems(all)
+        render()
+    end
+    local changed = remotes:FindFirstChild("ItemInventoryChanged")
+    if changed and changed:IsA("RemoteEvent") then
+        connect(changed.OnClientEvent, function(payload)
+            if type(payload) == "table" and type(payload.materials) == "table" then
+                materialVersion = materialVersion + 1
+                applyMaterials(payload.materials)
+            end
+        end)
+        -- Catch grants arriving between initial RPC and event subscription.
+        local version = materialVersion
+        task.spawn(function()
+            local success, latest = pcall(function() return get:InvokeServer() end)
+            if not disposed and version == materialVersion and success and type(latest) == "table"
+                and latest.enabled and type(latest.items) == "table" then
+                bindings.SetItems(latest.items)
+                render()
+            end
+        end)
     end
     local function canUse()
         return available and not disposed and not GuiService.MenuIsOpen and Input:GetFocusedTextBox() == nil
@@ -169,7 +197,7 @@ function Controller.Attach(wallet, plate, coin)
         if kind == "inventory" and not open then return end
         local itemSlot = kind == "inventory" and index or bindings.Bound(index)
         local item = itemSlot and bindings.Item(itemSlot)
-        if not item then return end
+        if not item or not item.weaponType then return end
         drag = {kind = kind, index = index, slot = itemSlot, item = item,
             origin = pointerPosition(input), moving = false}
     end

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "id": "KBN-0049",
+  "title": "Gathering · Woodcutting and session item stacks",
+  "domain": "Gameplay",
+  "status": "VALIDATING",
+  "priority": "P1",
+  "owner": "Owner + Codex",
+  "favorite": false,
+  "specPath": "docs/kanban/specs/KBN-0049.md",
+  "dependsOn": [
+    "KBN-0048"
+  ],
+  "revision": 1,
+  "updatedAt": "2026-12-12T19:10:00+00:00",
+  "tasks": [
+    {
+      "id": "KBN-0049-T01",
+      "title": "Axe class, server gathering, material stacks, authoring",
+      "done": true
+    },
+    {
+      "id": "KBN-0049-T02",
+      "title": "Native Studio / two-player / published DEV acceptance",
+      "done": false
+    },
+    {
+      "id": "KBN-0049-T03",
+      "title": "M807 falling, stump and gathering presentation",
+      "done": false
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "KBN-0049-A01",
+      "title": "Offline domain, contact and migration tests",
+      "status": "PASS",
+      "evidence": "M806 5 tests (actual Lua modules with Roblox API doubles, SQLite migration, real authoring handlers, Chromium). Selected regressions 68/68 PASS; native NOT_RUN."
+    },
+    {
+      "id": "KBN-0049-A02",
+      "title": "Native Studio and published DEV",
+      "status": "NOT_RUN",
+      "evidence": "See M806 workflow."
+    }
+  ],
+  "specSha256": "11e12b96954e6cac9b0912846550486e35f10c6bb2131b9c54243ff5c2a3e7a2"
+}

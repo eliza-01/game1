@@ -23,11 +23,12 @@ from opencloud_assets import (
 SCHEMA_VERSION = 3
 PROJECT = "game1"
 ACTIVE_KEY = "active_weapon_slug"
-WEAPON_TYPES = ("dagger", "sword", "bigsword", "bow", "dualswords")
+WEAPON_TYPES = ("dagger", "sword", "bigsword", "bow", "dualswords", "axe")
 ATTACK_LOCOMOTION_MODES = ("Run", "Walk")
 ATTACK_MOVEMENT_DEFAULTS = {
     "dagger": {"animationSet": "1hs", "locomotionMode": "Run", "runSpeedMultiplier": 1.0},
     "sword": {"animationSet": "1hs", "locomotionMode": "Run", "runSpeedMultiplier": 1.0},
+    "axe": {"animationSet": "1hs", "locomotionMode": "Run", "runSpeedMultiplier": 1.0},
     "bigsword": {"animationSet": "2hs", "locomotionMode": "Walk", "runSpeedMultiplier": 0.75},
     "bow": {"animationSet": "bow", "locomotionMode": "Walk", "runSpeedMultiplier": 0.75},
     "dualswords": {"animationSet": "dualswords", "locomotionMode": "Run", "runSpeedMultiplier": 1.0},
@@ -170,6 +171,10 @@ class WeaponStore:
             # already-synced legacy ServerStorage location until the model is re-synced.
             connection.execute("UPDATE weapons SET weapon_type='sword' WHERE lower(weapon_type)='1hs'")
             connection.execute("UPDATE weapons SET weapon_type='bigsword' WHERE lower(weapon_type)='2hs'")
+            # M806: classify the existing asset once; retain all publication/source history.
+            if not connection.execute("SELECT 1 FROM project_settings WHERE key='m806_axe_migrated'").fetchone():
+                connection.execute("UPDATE weapons SET weapon_type='axe' WHERE slug='newbie_axe' AND weapon_type='sword'")
+                connection.execute("INSERT INTO project_settings(key,value) VALUES('m806_axe_migrated','1')")
             for weapon_type, defaults in ATTACK_MOVEMENT_DEFAULTS.items():
                 connection.execute(
                     """INSERT OR IGNORE INTO weapon_attack_movement(
@@ -331,7 +336,7 @@ class WeaponStore:
         parts = source_path.split("/")
         if len(parts) >= 4 and parts[0:3] == ["assets", "source", "weapons"]:
             folder = parts[3].lower()
-            if folder in {"1hs", "2hs", "dagger", "sword", "bigsword", "bow", "dualswords"}:
+            if folder in {"1hs", "2hs", "dagger", "sword", "bigsword", "bow", "dualswords", "axe"}:
                 return folder
         return str(row.get("weapon_type") or "").strip().lower()
 
@@ -400,7 +405,7 @@ class WeaponStore:
         weapon_type = str(payload.get("weaponType", old.get("weapon_type") if old else "") or "").strip().lower()
         rarity = str(payload.get("rarity", old.get("rarity") if old else "common") or "").strip().lower()
         if weapon_type not in WEAPON_TYPES:
-            raise ValueError("weapon type must be dagger, sword, bigsword, bow or dualswords")
+            raise ValueError("weapon type must be dagger, sword, bigsword, bow, dualswords or axe")
         if rarity not in RARITIES:
             raise ValueError("rarity must be common, uncommon, rare, mythical, legendary or immortal")
         return slug, name_en, name_ru, weapon_type, rarity

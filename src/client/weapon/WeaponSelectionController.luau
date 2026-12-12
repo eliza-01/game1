@@ -172,7 +172,7 @@ function Controller.Start()
             end
         end
         local categoryLabels = {
-            all = "Все", hands = "Руки", dagger = "Кинжалы", sword = "Мечи",
+            all = "Все", hands = "Руки", dagger = "Кинжалы", sword = "Мечи", axe = "Топоры",
             bigsword = "Двуручные", bow = "Луки", dualswords = "Парные мечи",
         }
         local function drawCategories()

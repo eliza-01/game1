@@ -87,6 +87,11 @@
             "id": "defence",
             "label": "Defence",
             "group": "structure"
+          },
+          {
+            "id": "gates",
+            "label": "Gates",
+            "group": "structure"
           }
         ]
       },
@@ -186,6 +191,11 @@
       {
         "id": "defence",
         "label": "Defence",
+        "group": "structure"
+      },
+      {
+        "id": "gates",
+        "label": "Gates",
         "group": "structure"
       },
       {
@@ -8428,504 +8438,6 @@
       "aliases": []
     },
     {
-      "slug": "gates_01",
-      "name_en": "Gates 01",
-      "category": "defence",
-      "model_path": "assets/source/location-assets/defence/gates_01/model/gates_01.fbx",
-      "model_sha256": "9b578c06ccdfae2d1cf2a6ff439d36a0355ccfb744c9e6c57ac1590e6b5252c0",
-      "model_asset_id": "114824772303718",
-      "model_published_sha256": "9b578c06ccdfae2d1cf2a6ff439d36a0355ccfb744c9e6c57ac1590e6b5252c0",
-      "model_moderation_state": "Approved",
-      "destructible": false,
-      "revision": 9,
-      "created_at": 1796579382.4105277,
-      "updated_at": 1796676500.1730366,
-      "published_at": 1796579404.5331016,
-      "surface_material": "wood",
-      "alpha_enabled": 0,
-      "appearance_mode": "material",
-      "visual_material": "Plastic",
-      "visual_color": "#FFFFFF",
-      "lod1": {
-        "kind": "lod1",
-        "revision": 0,
-        "status": "NOT_REGISTERED",
-        "sourcePath": "",
-        "sourceSha256": "",
-        "publishedSha256": "",
-        "modelAssetId": "",
-        "moderationState": "",
-        "reuse": null
-      },
-      "fbxAnalysis": {
-        "schemaVersion": 1,
-        "meshes": [
-          {
-            "name": "door_arc",
-            "armature": "",
-            "vertices": 24,
-            "bones": [],
-            "influencedBones": [],
-            "role": "visual",
-            "physics": {
-              "role": "visual",
-              "canCollide": null,
-              "canQuery": null,
-              "canTouch": false,
-              "doubleSided": false,
-              "collisionFidelity": null,
-              "physicsOnly": false
-            }
-          },
-          {
-            "name": "door_handle_l",
-            "armature": "",
-            "vertices": 80,
-            "bones": [],
-            "influencedBones": [],
-            "role": "visual",
-            "physics": {
-              "role": "visual",
-              "canCollide": null,
-              "canQuery": null,
-              "canTouch": false,
-              "doubleSided": false,
-              "collisionFidelity": null,
-              "physicsOnly": false
-            }
-          },
-          {
-            "name": "door_handle_r",
-            "armature": "",
-            "vertices": 64,
-            "bones": [],
-            "influencedBones": [],
-            "role": "visual",
-            "physics": {
-              "role": "visual",
-              "canCollide": null,
-              "canQuery": null,
-              "canTouch": false,
-              "doubleSided": false,
-              "collisionFidelity": null,
-              "physicsOnly": false
-            }
-          },
-          {
-            "name": "door_l",
-            "armature": "",
-            "vertices": 8,
-            "bones": [],
-            "influencedBones": [],
-            "role": "visual",
-            "physics": {
-              "role": "visual",
-              "canCollide": null,
-              "canQuery": null,
-              "canTouch": false,
-              "doubleSided": false,
-              "collisionFidelity": null,
-              "physicsOnly": false
-            }
-          },
-          {
-            "name": "door_r",
-            "armature": "",
-            "vertices": 8,
-            "bones": [],
-            "influencedBones": [],
-            "role": "visual",
-            "physics": {
-              "role": "visual",
-              "canCollide": null,
-              "canQuery": null,
-              "canTouch": false,
-              "doubleSided": false,
-              "collisionFidelity": null,
-              "physicsOnly": false
-            }
-          }
-        ],
-        "hasCollider": false,
-        "armatures": [],
-        "unassignedArmatures": []
-      },
-      "rigManifest": {
-        "boneHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "bones": [],
-        "carrierName": null,
-        "inventoryHash": "ee20aeb7ea8f1e377791cf8a89066d0edb2c7058f0b1355be8c1dff1e588c7d5",
-        "parts": [
-          {
-            "name": "door_arc",
-            "role": "visual",
-            "vertices": 24
-          },
-          {
-            "name": "door_handle_l",
-            "role": "visual",
-            "vertices": 80
-          },
-          {
-            "name": "door_handle_r",
-            "role": "visual",
-            "vertices": 64
-          },
-          {
-            "name": "door_l",
-            "role": "visual",
-            "vertices": 8
-          },
-          {
-            "name": "door_r",
-            "role": "visual",
-            "vertices": 8
-          }
-        ],
-        "rigKind": "static",
-        "schemaVersion": 2,
-        "sourceSha256": "",
-        "structuralHash": "a71c49be9406fd7eeff486d1c3ab5e7d92b2e1dafab5d42db7c0dae1ce715a02"
-      },
-      "needsFbxInspection": false,
-      "legacyStaticPublication": false,
-      "meshOptions": {
-        "door_arc": {
-          "appearanceMode": "material",
-          "collisionFidelity": "Box",
-          "doubleSided": false,
-          "glass": false,
-          "noCollide": true,
-          "visualColor": "#706969",
-          "visualMaterial": "Rock"
-        },
-        "door_handle_l": {
-          "appearanceMode": "material",
-          "collisionFidelity": "Box",
-          "doubleSided": false,
-          "glass": false,
-          "noCollide": true,
-          "visualColor": "#9A9090",
-          "visualMaterial": "Basalt"
-        },
-        "door_handle_r": {
-          "appearanceMode": "material",
-          "collisionFidelity": "Box",
-          "doubleSided": false,
-          "glass": false,
-          "noCollide": true,
-          "visualColor": "#9A9090",
-          "visualMaterial": "Basalt"
-        },
-        "door_l": {
-          "appearanceMode": "material",
-          "collisionFidelity": "Box",
-          "doubleSided": false,
-          "glass": false,
-          "noCollide": false,
-          "visualColor": "#615B5B",
-          "visualMaterial": "Granite"
-        },
-        "door_r": {
-          "appearanceMode": "material",
-          "collisionFidelity": "Box",
-          "doubleSided": false,
-          "glass": false,
-          "noCollide": false,
-          "visualColor": "#615B5B",
-          "visualMaterial": "Granite"
-        }
-      },
-      "collisionBlueprintNeedsCapture": false,
-      "collisionBlueprintRetainedRevision": 1,
-      "collisionBlueprintRevision": 1,
-      "collisionBlueprintPartCount": 3,
-      "collisionBlueprint": {
-        "anchor": {
-          "localCFrame": [
-            -1.111328125,
-            5.111614227294922,
-            0.0,
-            1.0,
-            0.0,
-            0.0,
-            0.0,
-            1.0,
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "meshId": "119376161694704",
-          "size": [
-            1.190162181854248,
-            1.3050107955932617,
-            2.500936508178711
-          ]
-        },
-        "parts": [
-          {
-            "canQuery": true,
-            "canTouch": true,
-            "collisionGroup": "Default",
-            "id": "part_0001",
-            "localCFrame": [
-              -6.639892578125,
-              6.641426086425781,
-              0.016998291015625,
-              0.999998927116394,
-              0.0,
-              0.0015587806701660156,
-              0.0,
-              1.0,
-              0.0,
-              -0.0015587806701660156,
-              0.0,
-              0.999998927116394
-            ],
-            "name": "Part",
-            "shape": "Block",
-            "size": [
-              0.7382136583328247,
-              13.321090698242188,
-              2.150665283203125
-            ]
-          },
-          {
-            "canQuery": true,
-            "canTouch": true,
-            "collisionGroup": "Default",
-            "id": "part_0002",
-            "localCFrame": [
-              0.03179931640625,
-              12.912395477294922,
-              0.006622314453125,
-              -1.8771322274346858e-09,
-              0.9999988079071045,
-              0.0015588104724884033,
-              -1.0,
-              -1.9082551094840028e-09,
-              1.9964444319953145e-08,
-              1.996739307230655e-08,
-              -0.0015588104724884033,
-              0.9999987483024597
-            ],
-            "name": "Part",
-            "shape": "Block",
-            "size": [
-              0.5881162285804749,
-              13.321090698242188,
-              2.150665283203125
-            ]
-          },
-          {
-            "canQuery": true,
-            "canTouch": true,
-            "collisionGroup": "Default",
-            "id": "part_0003",
-            "localCFrame": [
-              6.66015625,
-              6.641426086425781,
-              -0.00372314453125,
-              0.999998927116394,
-              0.0,
-              0.0015587806701660156,
-              0.0,
-              1.0,
-              0.0,
-              -0.0015587806701660156,
-              0.0,
-              0.999998927116394
-            ],
-            "name": "Part",
-            "shape": "Block",
-            "size": [
-              0.7382136583328247,
-              13.321090698242188,
-              2.150665283203125
-            ]
-          }
-        ],
-        "pivot": "Model:GetPivot()",
-        "schemaVersion": 2
-      },
-      "collisionBlueprintSha256": "b08f2fc6d2660e5811bccbbd0f28b89b11dc0c3a88eae55c8078389ae91c658e",
-      "surfaceMaterial": "wood",
-      "appearanceMode": "material",
-      "visualMaterial": "Plastic",
-      "visualColor": "#FFFFFF",
-      "alphaEnabled": false,
-      "materialDefinition": {
-        "id": "wood",
-        "label": "Wood",
-        "robloxMaterial": "Wood",
-        "soundFamily": "wood"
-      },
-      "texture_path": "",
-      "texture_filename": "",
-      "texture_sha256": "",
-      "texture_asset_id": null,
-      "texture_published_sha256": "",
-      "texture_moderation_state": "",
-      "texture_reference_slug": "",
-      "atlasVariants": [],
-      "textureUsesAlpha": null,
-      "meshAtlasesCurrent": true,
-      "atlasVariantId": 0,
-      "bindingRevision": 9,
-      "atlasLegacyWarning": false,
-      "status": "PUBLISHED",
-      "category_label": "Defence",
-      "publishedVisualMeshes": [
-        {
-          "meshId": "119376161694704",
-          "name": "door_handle_r"
-        },
-        {
-          "meshId": "123693047288890",
-          "name": "door_arc"
-        },
-        {
-          "meshId": "73591086450234",
-          "name": "door_l"
-        },
-        {
-          "meshId": "96788259251748",
-          "name": "door_r"
-        },
-        {
-          "meshId": "98344619785711",
-          "name": "door_handle_l"
-        }
-      ],
-      "aliases": []
-    },
-    {
-      "slug": "outpost_gates_01",
-      "name_en": "Outpost Gates 01",
-      "category": "defence",
-      "model_path": "assets/source/location-assets/defence/outpost_gates_01/model/outpost_gates_01.fbx",
-      "model_sha256": "c8ef78563134ea05758d2c06e70b9bc470f9c45e8c5b118ac54876c68c36947b",
-      "model_asset_id": "125816627908987",
-      "model_published_sha256": "c8ef78563134ea05758d2c06e70b9bc470f9c45e8c5b118ac54876c68c36947b",
-      "model_moderation_state": "Approved",
-      "destructible": false,
-      "revision": 1,
-      "created_at": 1796486548.108895,
-      "updated_at": 1796486563.1001973,
-      "published_at": 1796486563.1001973,
-      "surface_material": "metal",
-      "alpha_enabled": 0,
-      "appearance_mode": "material",
-      "visual_material": "Plastic",
-      "visual_color": "#FFFFFF",
-      "lod1": {
-        "kind": "lod1",
-        "revision": 0,
-        "status": "NOT_REGISTERED",
-        "sourcePath": "",
-        "sourceSha256": "",
-        "publishedSha256": "",
-        "modelAssetId": "",
-        "moderationState": "",
-        "reuse": null
-      },
-      "fbxAnalysis": {
-        "schemaVersion": 1,
-        "meshes": [
-          {
-            "name": "gates",
-            "armature": "",
-            "vertices": 114,
-            "bones": [],
-            "influencedBones": [],
-            "role": "visual",
-            "physics": {
-              "role": "visual",
-              "canCollide": null,
-              "canQuery": null,
-              "canTouch": false,
-              "doubleSided": false,
-              "collisionFidelity": null,
-              "physicsOnly": false
-            }
-          }
-        ],
-        "hasCollider": false,
-        "armatures": [],
-        "unassignedArmatures": []
-      },
-      "rigManifest": {
-        "boneHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "bones": [],
-        "carrierName": null,
-        "inventoryHash": "1e97690fd0ea24df53e231d3e0d7d8f6e90f9220b64e00b69b681900dd1e60ee",
-        "parts": [
-          {
-            "name": "gates",
-            "role": "visual",
-            "vertices": 114
-          }
-        ],
-        "rigKind": "static",
-        "schemaVersion": 2,
-        "sourceSha256": "",
-        "structuralHash": "eb5806636d2a888f120ce943d6b30bd6860d2e8b01ac3b064f950b2a56829860"
-      },
-      "needsFbxInspection": false,
-      "legacyStaticPublication": false,
-      "meshOptions": {
-        "gates": {
-          "appearanceMode": "material",
-          "collisionFidelity": "Box",
-          "doubleSided": false,
-          "glass": false,
-          "noCollide": true,
-          "visualColor": "#2E2E2E",
-          "visualMaterial": "Concrete"
-        }
-      },
-      "collisionBlueprintNeedsCapture": false,
-      "collisionBlueprintRetainedRevision": 0,
-      "collisionBlueprintRevision": 0,
-      "collisionBlueprintPartCount": 0,
-      "collisionBlueprint": null,
-      "collisionBlueprintSha256": "",
-      "surfaceMaterial": "metal",
-      "appearanceMode": "material",
-      "visualMaterial": "Plastic",
-      "visualColor": "#FFFFFF",
-      "alphaEnabled": false,
-      "materialDefinition": {
-        "id": "metal",
-        "label": "Metal",
-        "robloxMaterial": "Metal",
-        "soundFamily": "metal"
-      },
-      "texture_path": "",
-      "texture_filename": "",
-      "texture_sha256": "",
-      "texture_asset_id": null,
-      "texture_published_sha256": "",
-      "texture_moderation_state": "",
-      "texture_reference_slug": "",
-      "atlasVariants": [],
-      "textureUsesAlpha": null,
-      "meshAtlasesCurrent": true,
-      "atlasVariantId": 0,
-      "bindingRevision": 1,
-      "atlasLegacyWarning": false,
-      "status": "PUBLISHED",
-      "category_label": "Defence",
-      "publishedVisualMeshes": [
-        {
-          "meshId": "99578710799136",
-          "name": "gates"
-        }
-      ],
-      "aliases": []
-    },
-    {
       "slug": "stone_outpost_01",
       "name_en": "Stone Outpost 01",
       "category": "defence",
@@ -10512,6 +10024,657 @@
         {
           "meshId": "100119295242562",
           "name": "wooden_fence_03"
+        }
+      ],
+      "aliases": []
+    },
+    {
+      "slug": "gates_01",
+      "name_en": "Gates 01",
+      "category": "gates",
+      "model_path": "assets/source/location-assets/defence/gates_01/model/gates_01.fbx",
+      "model_sha256": "9b578c06ccdfae2d1cf2a6ff439d36a0355ccfb744c9e6c57ac1590e6b5252c0",
+      "model_asset_id": "114824772303718",
+      "model_published_sha256": "9b578c06ccdfae2d1cf2a6ff439d36a0355ccfb744c9e6c57ac1590e6b5252c0",
+      "model_moderation_state": "Approved",
+      "destructible": false,
+      "revision": 10,
+      "created_at": 1796579382.4105277,
+      "updated_at": 1797099042.5297678,
+      "published_at": 1796579404.5331016,
+      "surface_material": "wood",
+      "alpha_enabled": 0,
+      "appearance_mode": "material",
+      "visual_material": "Plastic",
+      "visual_color": "#FFFFFF",
+      "lod1": {
+        "kind": "lod1",
+        "revision": 0,
+        "status": "NOT_REGISTERED",
+        "sourcePath": "",
+        "sourceSha256": "",
+        "publishedSha256": "",
+        "modelAssetId": "",
+        "moderationState": "",
+        "reuse": null
+      },
+      "fbxAnalysis": {
+        "schemaVersion": 1,
+        "meshes": [
+          {
+            "name": "door_arc",
+            "armature": "",
+            "vertices": 24,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          },
+          {
+            "name": "door_handle_l",
+            "armature": "",
+            "vertices": 80,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          },
+          {
+            "name": "door_handle_r",
+            "armature": "",
+            "vertices": 64,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          },
+          {
+            "name": "door_l",
+            "armature": "",
+            "vertices": 8,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          },
+          {
+            "name": "door_r",
+            "armature": "",
+            "vertices": 8,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          }
+        ],
+        "hasCollider": false,
+        "armatures": [],
+        "unassignedArmatures": []
+      },
+      "rigManifest": {
+        "boneHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "bones": [],
+        "carrierName": null,
+        "inventoryHash": "ee20aeb7ea8f1e377791cf8a89066d0edb2c7058f0b1355be8c1dff1e588c7d5",
+        "parts": [
+          {
+            "name": "door_arc",
+            "role": "visual",
+            "vertices": 24
+          },
+          {
+            "name": "door_handle_l",
+            "role": "visual",
+            "vertices": 80
+          },
+          {
+            "name": "door_handle_r",
+            "role": "visual",
+            "vertices": 64
+          },
+          {
+            "name": "door_l",
+            "role": "visual",
+            "vertices": 8
+          },
+          {
+            "name": "door_r",
+            "role": "visual",
+            "vertices": 8
+          }
+        ],
+        "rigKind": "static",
+        "schemaVersion": 2,
+        "sourceSha256": "",
+        "structuralHash": "a71c49be9406fd7eeff486d1c3ab5e7d92b2e1dafab5d42db7c0dae1ce715a02"
+      },
+      "needsFbxInspection": false,
+      "legacyStaticPublication": false,
+      "meshOptions": {
+        "door_arc": {
+          "appearanceMode": "material",
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#706969",
+          "visualMaterial": "Rock"
+        },
+        "door_handle_l": {
+          "appearanceMode": "material",
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#9A9090",
+          "visualMaterial": "Basalt"
+        },
+        "door_handle_r": {
+          "appearanceMode": "material",
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#9A9090",
+          "visualMaterial": "Basalt"
+        },
+        "door_l": {
+          "appearanceMode": "material",
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": false,
+          "visualColor": "#615B5B",
+          "visualMaterial": "Granite"
+        },
+        "door_r": {
+          "appearanceMode": "material",
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": false,
+          "visualColor": "#615B5B",
+          "visualMaterial": "Granite"
+        }
+      },
+      "collisionBlueprintNeedsCapture": false,
+      "collisionBlueprintRetainedRevision": 1,
+      "collisionBlueprintRevision": 1,
+      "collisionBlueprintPartCount": 3,
+      "collisionBlueprint": {
+        "anchor": {
+          "localCFrame": [
+            -1.111328125,
+            5.111614227294922,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "meshId": "119376161694704",
+          "size": [
+            1.190162181854248,
+            1.3050107955932617,
+            2.500936508178711
+          ]
+        },
+        "parts": [
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0001",
+            "localCFrame": [
+              -6.639892578125,
+              6.641426086425781,
+              0.016998291015625,
+              0.999998927116394,
+              0.0,
+              0.0015587806701660156,
+              0.0,
+              1.0,
+              0.0,
+              -0.0015587806701660156,
+              0.0,
+              0.999998927116394
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              0.7382136583328247,
+              13.321090698242188,
+              2.150665283203125
+            ]
+          },
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0002",
+            "localCFrame": [
+              0.03179931640625,
+              12.912395477294922,
+              0.006622314453125,
+              -1.8771322274346858e-09,
+              0.9999988079071045,
+              0.0015588104724884033,
+              -1.0,
+              -1.9082551094840028e-09,
+              1.9964444319953145e-08,
+              1.996739307230655e-08,
+              -0.0015588104724884033,
+              0.9999987483024597
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              0.5881162285804749,
+              13.321090698242188,
+              2.150665283203125
+            ]
+          },
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0003",
+            "localCFrame": [
+              6.66015625,
+              6.641426086425781,
+              -0.00372314453125,
+              0.999998927116394,
+              0.0,
+              0.0015587806701660156,
+              0.0,
+              1.0,
+              0.0,
+              -0.0015587806701660156,
+              0.0,
+              0.999998927116394
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              0.7382136583328247,
+              13.321090698242188,
+              2.150665283203125
+            ]
+          }
+        ],
+        "pivot": "Model:GetPivot()",
+        "schemaVersion": 2
+      },
+      "collisionBlueprintSha256": "b08f2fc6d2660e5811bccbbd0f28b89b11dc0c3a88eae55c8078389ae91c658e",
+      "surfaceMaterial": "wood",
+      "appearanceMode": "material",
+      "visualMaterial": "Plastic",
+      "visualColor": "#FFFFFF",
+      "alphaEnabled": false,
+      "materialDefinition": {
+        "id": "wood",
+        "label": "Wood",
+        "robloxMaterial": "Wood",
+        "soundFamily": "wood"
+      },
+      "texture_path": "",
+      "texture_filename": "",
+      "texture_sha256": "",
+      "texture_asset_id": null,
+      "texture_published_sha256": "",
+      "texture_moderation_state": "",
+      "texture_reference_slug": "",
+      "atlasVariants": [],
+      "textureUsesAlpha": null,
+      "meshAtlasesCurrent": true,
+      "atlasVariantId": 0,
+      "bindingRevision": 10,
+      "atlasLegacyWarning": false,
+      "status": "PUBLISHED",
+      "category_label": "Gates",
+      "publishedVisualMeshes": [
+        {
+          "meshId": "119376161694704",
+          "name": "door_handle_r"
+        },
+        {
+          "meshId": "123693047288890",
+          "name": "door_arc"
+        },
+        {
+          "meshId": "73591086450234",
+          "name": "door_l"
+        },
+        {
+          "meshId": "96788259251748",
+          "name": "door_r"
+        },
+        {
+          "meshId": "98344619785711",
+          "name": "door_handle_l"
+        }
+      ],
+      "aliases": []
+    },
+    {
+      "slug": "gates_02",
+      "name_en": "Gates 02",
+      "category": "gates",
+      "model_path": "assets/source/location-assets/gates/gates_02/model/gates_02.fbx",
+      "model_sha256": "d1b37fcb15e31c11117058bcb91dbbf6e9cb113c8fb5e8d07aa41cd626d88a07",
+      "model_asset_id": "126162470594129",
+      "model_published_sha256": "d1b37fcb15e31c11117058bcb91dbbf6e9cb113c8fb5e8d07aa41cd626d88a07",
+      "model_moderation_state": "Approved",
+      "destructible": false,
+      "revision": 2,
+      "created_at": 1797097434.5109134,
+      "updated_at": 1797098094.8865237,
+      "published_at": 1797097447.1061637,
+      "surface_material": "default",
+      "alpha_enabled": 0,
+      "appearance_mode": "material",
+      "visual_material": "Plastic",
+      "visual_color": "#FFFFFF",
+      "lod1": {
+        "kind": "lod1",
+        "revision": 0,
+        "status": "NOT_REGISTERED",
+        "sourcePath": "",
+        "sourceSha256": "",
+        "publishedSha256": "",
+        "modelAssetId": "",
+        "moderationState": "",
+        "reuse": null
+      },
+      "fbxAnalysis": {
+        "schemaVersion": 1,
+        "meshes": [
+          {
+            "name": "leaves",
+            "armature": "",
+            "vertices": 230,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          },
+          {
+            "name": "wood",
+            "armature": "",
+            "vertices": 46,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          }
+        ],
+        "hasCollider": false,
+        "armatures": [],
+        "unassignedArmatures": []
+      },
+      "rigManifest": {
+        "boneHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "bones": [],
+        "carrierName": null,
+        "inventoryHash": "d43a44b601ffc66e53992dc3bc8b74d2b3cafc25c034d0dda044b12ce267fc5f",
+        "parts": [
+          {
+            "name": "leaves",
+            "role": "visual",
+            "vertices": 230
+          },
+          {
+            "name": "wood",
+            "role": "visual",
+            "vertices": 46
+          }
+        ],
+        "rigKind": "static",
+        "schemaVersion": 2,
+        "sourceSha256": "",
+        "structuralHash": "253cb21eab33184565f58342536d373144381b7ec3f6b90aa471dcc85eb110c5"
+      },
+      "needsFbxInspection": false,
+      "legacyStaticPublication": false,
+      "meshOptions": {
+        "leaves": {
+          "appearanceMode": "material_atlas",
+          "atlasVariantId": 71,
+          "collisionFidelity": "Box",
+          "doubleSided": true,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#FFFFFF",
+          "visualMaterial": "Plastic",
+          "texture_asset_id": "82028913618222"
+        },
+        "wood": {
+          "appearanceMode": "material",
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#8A3E00",
+          "visualMaterial": "Wood"
+        }
+      },
+      "collisionBlueprintNeedsCapture": false,
+      "collisionBlueprintRetainedRevision": 0,
+      "collisionBlueprintRevision": 0,
+      "collisionBlueprintPartCount": 0,
+      "collisionBlueprint": null,
+      "collisionBlueprintSha256": "",
+      "surfaceMaterial": "default",
+      "appearanceMode": "material",
+      "visualMaterial": "Plastic",
+      "visualColor": "#FFFFFF",
+      "alphaEnabled": false,
+      "materialDefinition": {
+        "id": "default",
+        "label": "Default · unchanged",
+        "robloxMaterial": "",
+        "soundFamily": "generic"
+      },
+      "texture_path": "",
+      "texture_filename": "",
+      "texture_sha256": "",
+      "texture_asset_id": null,
+      "texture_published_sha256": "",
+      "texture_moderation_state": "",
+      "texture_reference_slug": "",
+      "atlasVariants": [],
+      "textureUsesAlpha": null,
+      "meshAtlasesCurrent": true,
+      "atlasVariantId": 0,
+      "bindingRevision": 2,
+      "atlasLegacyWarning": false,
+      "status": "PUBLISHED",
+      "category_label": "Gates",
+      "publishedVisualMeshes": [],
+      "aliases": []
+    },
+    {
+      "slug": "outpost_gates_01",
+      "name_en": "Outpost Gates 01",
+      "category": "gates",
+      "model_path": "assets/source/location-assets/defence/outpost_gates_01/model/outpost_gates_01.fbx",
+      "model_sha256": "c8ef78563134ea05758d2c06e70b9bc470f9c45e8c5b118ac54876c68c36947b",
+      "model_asset_id": "125816627908987",
+      "model_published_sha256": "c8ef78563134ea05758d2c06e70b9bc470f9c45e8c5b118ac54876c68c36947b",
+      "model_moderation_state": "Approved",
+      "destructible": false,
+      "revision": 2,
+      "created_at": 1796486548.108895,
+      "updated_at": 1797099031.9367561,
+      "published_at": 1796486563.1001973,
+      "surface_material": "metal",
+      "alpha_enabled": 0,
+      "appearance_mode": "material",
+      "visual_material": "Plastic",
+      "visual_color": "#FFFFFF",
+      "lod1": {
+        "kind": "lod1",
+        "revision": 0,
+        "status": "NOT_REGISTERED",
+        "sourcePath": "",
+        "sourceSha256": "",
+        "publishedSha256": "",
+        "modelAssetId": "",
+        "moderationState": "",
+        "reuse": null
+      },
+      "fbxAnalysis": {
+        "schemaVersion": 1,
+        "meshes": [
+          {
+            "name": "gates",
+            "armature": "",
+            "vertices": 114,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          }
+        ],
+        "hasCollider": false,
+        "armatures": [],
+        "unassignedArmatures": []
+      },
+      "rigManifest": {
+        "boneHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "bones": [],
+        "carrierName": null,
+        "inventoryHash": "1e97690fd0ea24df53e231d3e0d7d8f6e90f9220b64e00b69b681900dd1e60ee",
+        "parts": [
+          {
+            "name": "gates",
+            "role": "visual",
+            "vertices": 114
+          }
+        ],
+        "rigKind": "static",
+        "schemaVersion": 2,
+        "sourceSha256": "",
+        "structuralHash": "eb5806636d2a888f120ce943d6b30bd6860d2e8b01ac3b064f950b2a56829860"
+      },
+      "needsFbxInspection": false,
+      "legacyStaticPublication": false,
+      "meshOptions": {
+        "gates": {
+          "appearanceMode": "material",
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#2E2E2E",
+          "visualMaterial": "Concrete"
+        }
+      },
+      "collisionBlueprintNeedsCapture": false,
+      "collisionBlueprintRetainedRevision": 0,
+      "collisionBlueprintRevision": 0,
+      "collisionBlueprintPartCount": 0,
+      "collisionBlueprint": null,
+      "collisionBlueprintSha256": "",
+      "surfaceMaterial": "metal",
+      "appearanceMode": "material",
+      "visualMaterial": "Plastic",
+      "visualColor": "#FFFFFF",
+      "alphaEnabled": false,
+      "materialDefinition": {
+        "id": "metal",
+        "label": "Metal",
+        "robloxMaterial": "Metal",
+        "soundFamily": "metal"
+      },
+      "texture_path": "",
+      "texture_filename": "",
+      "texture_sha256": "",
+      "texture_asset_id": null,
+      "texture_published_sha256": "",
+      "texture_moderation_state": "",
+      "texture_reference_slug": "",
+      "atlasVariants": [],
+      "textureUsesAlpha": null,
+      "meshAtlasesCurrent": true,
+      "atlasVariantId": 0,
+      "bindingRevision": 2,
+      "atlasLegacyWarning": false,
+      "status": "PUBLISHED",
+      "category_label": "Gates",
+      "publishedVisualMeshes": [
+        {
+          "meshId": "99578710799136",
+          "name": "gates"
         }
       ],
       "aliases": []
@@ -21650,8 +21813,8 @@
     }
   ],
   "summary": {
-    "registered": 48,
-    "published": 48,
+    "registered": 49,
+    "published": 49,
     "changed": 0
   }
 }

@@ -18,11 +18,11 @@ class LocationTaxonomySurfaceM249(TestCase):
     def test_groups_are_stable_singular_and_complete(self):
         self.assertEqual([group[0] for group in taxonomy.CATEGORY_GROUPS], ['flora','structure','prop'])
         self.assertEqual(taxonomy.CATEGORIES, (
-            'tree','bush','ivy','flower','leaf','rock','water','grass','light','fence','ladder','bridge','pillar','post','defence',
+            'tree','bush','ivy','flower','leaf','rock','water','grass','light','fence','ladder','bridge','pillar','post','defence','gates',
             'prop','decoration','building'))
         opts=taxonomy.options()
         self.assertEqual(len(opts['categories']), len(set(c['id'] for c in opts['categories'])))
-        self.assertEqual([len(group['categories']) for group in opts['categoryGroups']], [8,7,3])
+        self.assertEqual([len(group['categories']) for group in opts['categoryGroups']], [8,8,3])
         self.assertEqual([m['id'] for m in opts['surfaceMaterials']],list(taxonomy.MATERIAL_BY_ID))
         self.assertEqual(taxonomy.MATERIAL_BY_ID['foliage']['soundFamily'],'foliage')
         self.assertEqual(taxonomy.MATERIAL_BY_ID['wood']['robloxMaterial'],'Wood')
@@ -122,4 +122,4 @@ class LocationTaxonomySurfaceM249(TestCase):
         self.assertIn('grid-auto-flow:column',css)
         self.assertIn("select.dispatchEvent(new Event('change'",picker)
         self.assertIn('location-asset-surface-material',ui)
-        self.assertIn('location-category-picker.js?v=249',ui)
+        self.assertIn('location-category-picker.js?v=803l',ui)

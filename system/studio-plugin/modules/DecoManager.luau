@@ -8,11 +8,11 @@ local History = require(script.Parent.StudioPublishedMeshHistory)
 local DecoManager = {}
 DecoManager.__index = DecoManager
 
-local CATEGORY_ORDER = { "tree", "bush", "ivy", "flower", "leaf", "rock", "water", "grass", "light", "fence", "ladder", "bridge", "pillar", "post", "defence", "prop", "decoration", "building" }
+local CATEGORY_ORDER = { "tree", "bush", "ivy", "flower", "leaf", "rock", "water", "grass", "light", "fence", "ladder", "bridge", "pillar", "post", "defence", "gates", "prop", "decoration", "building" }
 local CATEGORY_LABELS = {
     tree="Tree", bush="Bush", ivy="Ivy", flower="Flower", leaf="Leaf", rock="Rock", water="Water", grass="Grass",
     light="Light", fence="Fence", ladder="Ladder", bridge="Bridge",
-    pillar="Pillar", post="Post", defence="Defence", prop="Prop", decoration="Decoration", building="Building",
+    pillar="Pillar", post="Post", defence="Defence", gates="Gates", prop="Prop", decoration="Decoration", building="Building",
 }
 
 local function newLabel(parent: Instance, text: string, size: UDim2, position: UDim2, textSize: number, bold: boolean?): TextLabel

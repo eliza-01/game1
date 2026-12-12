@@ -1,5 +1,9 @@
 # Eyesland Development Kanban — порядок работы
 
+**M803l · Location category picker (KBN-0014; browser PASS, owner NOT_RUN).** Registration and filter refresh native categories from the existing taxonomy; mounted picker updates its menu, preserves selection and fits the viewport with scrolling. Gates verified through Registration, Edit → Apply Changes and filter against real store/API handlers. No schema, plugin or Runtime changes. См. `docs/workflows/M803K_GATES_CATEGORY_RU.md`.
+
+**M803k · Gates category (KBN-0014; native NOT_RUN).** Location Assets → Structure → Gates (`gates`): общий taxonomy API, регистрация/Edit/фильтр, DecoManager и папка `Workspace.system.Game1DecoAssets.Gates` для новых размещений. Существующие категории, slug, ID, исходники, Place и механика ворот без изменений; перенос существующих ворот через Edit по выбору владельца. См. `docs/workflows/M803K_GATES_CATEGORY_RU.md`.
+
 **M803j · Water contact audio (KBN-0045; native NOT_RUN).** Both approved splash cues use existing typed warm queue and ordinary 2 s one-shot readiness rather than 180 ms hit expiry; own priority below steps. Existing Swimming observer / 4 Hz nearby geometry and pool budgets unchanged; no new remotes, timers or instances. See `docs/workflows/M803J_WATER_AUDIO_RU.md`.
 
 **M803i · Asset Permissions (KBN-0045; cloud/native NOT_RUN).** Sounds Library → Experience access: explicit Universe / auto grant after Approved; official batch Universe Use, local confirmed receipts per Universe+Audio ID, partial errors / dedup, exact generated Audio IDs checked at Preflight and Prepare. No live ACL GET, no Runtime or plugin changes. См. `docs/workflows/M803I_ASSET_PERMISSIONS_RU.md`.

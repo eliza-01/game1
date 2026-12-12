@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "slug": "gates_02",
+  "sourceSha256": "d1b37fcb15e31c11117058bcb91dbbf6e9cb113c8fb5e8d07aa41cd626d88a07",
+  "analysis": {
+    "schemaVersion": 1,
+    "meshes": [
+      {
+        "name": "leaves",
+        "armature": "",
+        "vertices": 230,
+        "bones": [],
+        "influencedBones": [],
+        "role": "visual",
+        "physics": {
+          "role": "visual",
+          "canCollide": null,
+          "canQuery": null,
+          "canTouch": false,
+          "doubleSided": false,
+          "collisionFidelity": null,
+          "physicsOnly": false
+        }
+      },
+      {
+        "name": "wood",
+        "armature": "",
+        "vertices": 46,
+        "bones": [],
+        "influencedBones": [],
+        "role": "visual",
+        "physics": {
+          "role": "visual",
+          "canCollide": null,
+          "canQuery": null,
+          "canTouch": false,
+          "doubleSided": false,
+          "collisionFidelity": null,
+          "physicsOnly": false
+        }
+      }
+    ],
+    "hasCollider": false,
+    "armatures": [],
+    "unassignedArmatures": []
+  }
+}

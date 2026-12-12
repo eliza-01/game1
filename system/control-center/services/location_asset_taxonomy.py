@@ -7,7 +7,7 @@ from __future__ import annotations
 
 CATEGORY_GROUPS = (
     ('flora', 'Flora', ('tree', 'bush', 'ivy', 'flower', 'leaf', 'rock', 'water', 'grass')),
-    ('structure', 'Structure', ('light', 'fence', 'ladder', 'bridge', 'pillar', 'post', 'defence')),
+    ('structure', 'Structure', ('light', 'fence', 'ladder', 'bridge', 'pillar', 'post', 'defence', 'gates')),
     ('prop', 'Prop', ('prop', 'decoration', 'building')),
 )
 CATEGORIES = tuple(item for _, _, names in CATEGORY_GROUPS for item in names)

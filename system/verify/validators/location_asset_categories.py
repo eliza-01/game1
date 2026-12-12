@@ -37,7 +37,7 @@ def check_location_asset_categories(root: Path, report_error: Callable[[str], No
         'id="new-location-asset-main"',
         'id="location-asset-library-category"',
         'Flora · tree · bush · ivy · flower · leaf · rock · water · grass',
-        'Structure · light · fence · ladder · bridge · pillar · post · defence',
+        'Structure · light · fence · ladder · bridge · pillar · post · defence · gates',
         'id="location-asset-editor-panel"',
         'Register new asset',
     ]:

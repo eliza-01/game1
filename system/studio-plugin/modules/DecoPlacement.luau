@@ -25,6 +25,7 @@ local CATEGORY_FOLDERS = {
     pillar = "Pillars",
     post = "Posts",
     defence = "Defence",
+    gates = "Gates",
     water = "Water",
     grass = "Grass",
 }

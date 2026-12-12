@@ -3,9 +3,23 @@
 window.game1LocationCategoryPicker = (() => {
   const escape = (value) => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
     .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  function syncPopup(select, popup, options) {
+    const html = options.categoryGroups.map(group =>
+      `<div class="la-category-column"><strong>${escape(group.label)}</strong>` +
+      group.categories.map(item => `<button type="button" data-category="${escape(item.id)}">${escape(item.label)}</button>`).join('')+
+      '</div>').join('');
+    const hasAll = [...select.options].some(option=>option.value==='all');
+    const signature = JSON.stringify([html,hasAll]);
+    if(popup.dataset.categorySignature===signature)return;
+    popup.innerHTML=html;
+    if(hasAll)popup.querySelector('.la-category-column')?.insertAdjacentHTML('afterbegin',
+      '<button type="button" data-category="all">All categories</button>');
+    popup.dataset.categorySignature=signature;
+  }
   function mount(select, options) {
     if (!select || !options?.categoryGroups?.length) return;
     if (select.parentElement?.classList.contains('la-category-control')) {
+      syncPopup(select, select.parentElement.querySelector('.la-category-popup'), options);
       refresh(select); return;
     }
     const wrap = document.createElement('span');
@@ -24,14 +38,7 @@ window.game1LocationCategoryPicker = (() => {
     popup.setAttribute('aria-label','Location Asset categories');
     popup.hidden = true;
     popup.setAttribute('popover','manual');
-    popup.innerHTML = options.categoryGroups.map(group =>
-      `<div class="la-category-column"><strong>${escape(group.label)}</strong>` +
-      group.categories.map(item => `<button type="button" data-category="${escape(item.id)}">${escape(item.label)}</button>`).join('')+
-      '</div>').join('');
-    if ([...select.options].some(option=>option.value==='all')) {
-      popup.querySelector('.la-category-column')?.insertAdjacentHTML('afterbegin',
-        '<button type="button" data-category="all">All categories</button>');
-    }
+    syncPopup(select, popup, options);
     wrap.appendChild(trigger); wrap.appendChild(popup);
     let removeOutside = null;
     const close=()=>{
@@ -45,9 +52,12 @@ window.game1LocationCategoryPicker = (() => {
       document.querySelectorAll('.la-category-popup:not([hidden])').forEach(other=>{if(other.matches(':popover-open'))other.hidePopover();other.hidden=true;other.parentElement?.querySelector('.la-category-trigger')?.setAttribute('aria-expanded','false');});
       popup.hidden=false;
       const rect=trigger.getBoundingClientRect();
-      popup.style.left=Math.max(12,Math.min(rect.left,window.innerWidth-420))+'px';
-      popup.style.top=Math.min(rect.bottom+6,window.innerHeight-90)+'px';
       if(typeof popup.showPopover==='function')popup.showPopover();
+      const width=popup.offsetWidth, height=popup.offsetHeight;
+      const below=rect.bottom+6, above=rect.top-height-6;
+      const preferred=below+height<=window.innerHeight-12?below:above;
+      popup.style.left=Math.max(12,Math.min(rect.left,window.innerWidth-width-12))+'px';
+      popup.style.top=Math.max(12,Math.min(preferred,window.innerHeight-height-12))+'px';
       trigger.setAttribute('aria-expanded','true');
       refresh(select);
       removeOutside=(event)=>{if(!wrap.contains(event.target))close();};

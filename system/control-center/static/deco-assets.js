@@ -212,12 +212,13 @@ function decoAssetRender() {
   $('location-asset-metric-published').textContent = String(summary.published || 0);
   $('location-asset-metric-changed').textContent = String(summary.changed || 0);
   const categories = $('location-asset-category');
-  if (!categories.options.length) {
-    for (const category of decoAssetState.data.options?.categories || []) {
-      const option = document.createElement('option');
-      option.value = category.id; option.textContent = category.label; categories.appendChild(option);
-    }
-    categories.value = categories[0]?.value || 'tree';
+  const availableCategories = decoAssetState.data.options?.categories || [];
+  // Refresh from the same API as Edit and the filter, preserving the draft selection.
+  if (JSON.stringify([...categories.options].map(c=>[c.value,c.textContent])) !==
+      JSON.stringify(availableCategories.map(c=>[c.id,c.label]))) {
+    const selected = categories.value;
+    categories.replaceChildren(...availableCategories.map(c=>new Option(c.label,c.id)));
+    categories.value = availableCategories.some(c=>c.id===selected) ? selected : (availableCategories[0]?.id || '');
   }
   window.game1LocationCategoryPicker?.mount(categories, decoAssetState.data?.options);
   const materials=$('location-asset-surface-material');

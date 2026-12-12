@@ -1,5 +1,5 @@
 """Transport-neutral POST and DELETE routing. Handlers return (status, JSON data)."""
-from . import write_files, write_actors, write_world, write_animations, delete_entities, real_estate, kanban, mechanics, balance, sounds
+from . import write_files, write_actors, write_world, write_animations, delete_entities, real_estate, kanban, mechanics, balance, sounds, items
 from services.shared_asset_retirement import SharedAssetRetirement
 
 
@@ -24,6 +24,9 @@ def _refresh_sound_bindings(path, response, deps):
 
 
 def dispatch_post(path, body, deps):
+    response = items.write(path, body, deps)
+    if response is not None:
+        return response
     response = sounds.write(path, body, deps)
     if response is not None:
         return response

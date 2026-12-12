@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "items": [
+    {
+      "id": 1,
+      "slug": "wood",
+      "name": "Wood",
+      "description": "A basic material used in crafting and construction.",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "wood",
+      "weightGrams": 100,
+      "referencePrice": 1,
+      "maxStack": 9999,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      }
+    }
+  ]
+}

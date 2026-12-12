@@ -323,6 +323,19 @@ class RuntimeBuildRouteTests(unittest.TestCase):
         folder = self.root / 'src/shared'
         folder.mkdir(parents=True)
         (folder / 'Fixture.luau').write_text('return {}\n', encoding='utf-8')
+        from services.item_catalog import ItemCatalog, MANIFEST, RUNTIME
+        (self.root / MANIFEST).write_text(json.dumps({'schemaVersion':1,'revision':1,'items':[]}),encoding='utf-8')
+        ItemCatalog(self.root).export()
+        # Production preflight also verifies the existing gameplay icon projection.
+        from services.gameplay_icon_runtime import render as render_icons
+        from services.interface_icon_catalog import GAMEPLAY_ATLAS
+        ui = self.root / 'assets/authoring/ui'
+        ui.mkdir(parents=True)
+        for name in ('hud_icon_glyphs.luau', GAMEPLAY_ATLAS+'.json'):
+            (ui / name).write_bytes((ROOT / 'assets/authoring/ui' / name).read_bytes())
+        icon_data = self.root / 'src/client/HudIconArt.luau'
+        icon_data.parent.mkdir(parents=True)
+        icon_data.write_text(render_icons(self.root,'123'),encoding='utf-8')
         tree = ET.parse(self.source)
         storage = tree.getroot().find('./Item[@class="ReplicatedStorage"]')
         shared = ET.SubElement(storage, 'Item', {'class': 'Folder', 'referent': 'RBX_SHARED'})
@@ -331,6 +344,12 @@ class RuntimeBuildRouteTests(unittest.TestCase):
         props = ET.SubElement(module, 'Properties')
         ET.SubElement(props, 'string', name='Name').text = 'Fixture'
         ET.SubElement(props, 'ProtectedString', name='Source').text = 'return {}\n'
+        item_folder = ET.SubElement(shared, 'Item', {'class':'Folder','referent':'RBX_ITEMS'})
+        ET.SubElement(ET.SubElement(item_folder,'Properties'),'string',name='Name').text = 'items'
+        item_module = ET.SubElement(item_folder,'Item',{'class':'ModuleScript','referent':'RBX_ITEMCATALOG'})
+        item_props = ET.SubElement(item_module,'Properties')
+        ET.SubElement(item_props,'string',name='Name').text = 'ItemCatalog'
+        ET.SubElement(item_props,'ProtectedString',name='Source').text = (self.root / RUNTIME).read_text(encoding='utf-8')
         tree.write(self.source, encoding='utf-8', xml_declaration=True)
         self.revisions=PlaceRevisionStore(self.root)
         report={'schemaVersion':1,'placeId':0,'placements':self.rows,'protected':[], 'warnings':[]}
@@ -358,7 +377,7 @@ class RuntimeBuildRouteTests(unittest.TestCase):
         status,plan=route('/api/lod-manager/preflight',lambda:{},{'lod_manager':self.manager})
         self.assertEqual(status,200,plan)
         self.assertEqual(plan['eligible'],2)
-        self.assertEqual(plan['scriptCount'],1)
+        self.assertEqual(plan['scriptCount'],2)
         status,result=route('/api/lod-manager/prepare',lambda:{'token':plan['token']},
                             {'lod_manager':self.manager})
         self.assertEqual(status,200,result)
@@ -368,6 +387,21 @@ class RuntimeBuildRouteTests(unittest.TestCase):
                             {'lod_manager':self.manager})
         self.assertEqual(status,400)
         self.assertIn('expired',detail['error'])
+
+    def test_stale_item_manifest_blocks_production_preflight(self):
+        from services.item_catalog import ItemCatalog, MANIFEST
+        from api.write_world import route
+        import time
+        self.manager._verified=(1,time.time(),0)
+        plan=self.manager.preflight({})
+        (self.root / MANIFEST).write_text(json.dumps(ItemCatalog(ROOT).load()),encoding='utf-8')
+        status,detail=route('/api/lod-manager/prepare',lambda:{'token':plan['token']},{'lod_manager':self.manager})
+        self.assertEqual(status,400,detail)
+        self.assertIn('ItemCatalog projection is stale',detail['error'])
+        status,detail=route('/api/lod-manager/preflight',lambda:{},{'lod_manager':self.manager})
+        self.assertEqual(status,400,detail)
+        self.assertIn('ItemCatalog projection is stale',detail['error'])
+        self.assertFalse(self.manager.builder.destination.exists())
 
     def test_missing_live_scan_and_invalid_token_payload_block_build(self):
         from api.write_world import route

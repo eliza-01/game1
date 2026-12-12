@@ -51,6 +51,16 @@ except (OSError, ValueError, TypeError, KeyError) as exc:
 finally:
     sys.path.pop(0)
 
+# Item definitions are authored once; the generated catalog must match.
+sys.path.insert(0, str(ROOT / 'system/control-center'))
+try:
+    from services.item_catalog import ItemCatalog
+    ItemCatalog(ROOT).verify()
+except (OSError, ValueError, TypeError) as exc:
+    err(f'Item catalog verification failed: {exc}')
+finally:
+    sys.path.pop(0)
+
 # Environment profiles are linked by ID, never by copied zone geometry or files.
 sys.path.insert(0, str(ROOT / 'system/control-center'))
 try:

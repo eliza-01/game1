@@ -651,6 +651,8 @@ class RuntimePlaceBuilder:
         from .runtime_script_freshness import verify_scripts
         scripts = verify_scripts(self.root, tree)
         if self.require_scripts:
+            from .item_catalog import ItemCatalog
+            ItemCatalog(self.root).verify()
             from .mnpc_template_runtime_validation import validate as validate_mnpc_templates
             validate_mnpc_templates(self.root, tree)
             from .gameplay_icon_runtime import runtime_image_id

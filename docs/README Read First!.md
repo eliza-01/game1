@@ -1,5 +1,7 @@
 # Навигация по документации game1
 
+**M805 · Items / canonical material templates (KBN-0048; native NOT_RUN).** Items → catalog / New / Edit; `items.json` sole template source, stable numeric ID + slug, typed materials, permissions, per-unit weight/reference price, max stack; Wood ID 1, existing Interface icon key. Generated immutable lookup and Runtime freshness gate; no inventory ownership, grants, remotes or scheduler. См. `docs/workflows/M805_ITEMS_CATALOG_RU.md`.
+
 **M803l · Location category picker (KBN-0014; browser PASS, owner NOT_RUN).** Registration and filter refresh native categories from the existing taxonomy; mounted picker updates its menu, preserves selection and fits the viewport with scrolling. Gates verified through Registration, Edit → Apply Changes and filter against real store/API handlers. No schema, plugin or Runtime changes. См. `docs/workflows/M803K_GATES_CATEGORY_RU.md`.
 
 **M803k · Gates category (KBN-0014; native NOT_RUN).** Location Assets → Structure → Gates (`gates`): общий taxonomy API, регистрация/Edit/фильтр, DecoManager и папка `Workspace.system.Game1DecoAssets.Gates` для новых размещений. Существующие категории, slug, ID, исходники, Place и механика ворот без изменений; перенос существующих ворот через Edit по выбору владельца. См. `docs/workflows/M803K_GATES_CATEGORY_RU.md`.

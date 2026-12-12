@@ -1,16 +1,87 @@
 {
   "schemaVersion": 1,
   "slug": "christmas_tree_03",
-  "sourceSha256": "1910f8da877f2a06786d20dca01de9572203260776639d2e820afdd9ad6c6828",
+  "sourceSha256": "5a6eaa0299f5549f11795ba08feacd2984f4d489f56e1164380cfbfc91050e10",
   "analysis": {
     "schemaVersion": 1,
     "meshes": [
       {
         "name": "christmas_tree_03",
-        "armature": "",
+        "armature": "christmas_tree_03_armature",
         "vertices": 1416,
-        "bones": [],
-        "influencedBones": [],
+        "bones": [
+          {
+            "name": "Bone",
+            "parent": "",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              2e-07,
+              0.0,
+              2e-07,
+              0.0,
+              -1.0,
+              -0.0,
+              0.0,
+              1.0,
+              0.0,
+              -0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "Bone.001",
+            "parent": "Bone",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              -1.0,
+              -0.0,
+              0.0,
+              0.9999999,
+              0.0,
+              1.1978096,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "Bone.002",
+            "parent": "Bone.001",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              -1.0,
+              -0.0,
+              0.0,
+              0.9999999,
+              0.0,
+              2.5312691,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        ],
+        "influencedBones": [
+          "Bone",
+          "Bone.001",
+          "Bone.002"
+        ],
         "role": "visual",
         "physics": {
           "role": "visual",
@@ -21,10 +92,100 @@
           "collisionFidelity": null,
           "physicsOnly": false
         }
+      },
+      {
+        "name": "rig_carrier",
+        "armature": "christmas_tree_03_armature",
+        "vertices": 9,
+        "bones": [
+          {
+            "name": "Bone",
+            "parent": "",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              2e-07,
+              0.0,
+              2e-07,
+              0.0,
+              -1.0,
+              -0.0,
+              0.0,
+              1.0,
+              0.0,
+              -0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "Bone.001",
+            "parent": "Bone",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              -1.0,
+              -0.0,
+              0.0,
+              0.9999999,
+              0.0,
+              1.1978096,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "Bone.002",
+            "parent": "Bone.001",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              -1.0,
+              -0.0,
+              0.0,
+              0.9999999,
+              0.0,
+              2.5312691,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        ],
+        "influencedBones": [
+          "Bone",
+          "Bone.001",
+          "Bone.002"
+        ],
+        "role": "carrier",
+        "physics": {
+          "role": "carrier",
+          "canCollide": false,
+          "canQuery": false,
+          "canTouch": false,
+          "doubleSided": false,
+          "collisionFidelity": "Box",
+          "physicsOnly": true
+        }
       }
     ],
     "hasCollider": false,
-    "armatures": [],
+    "armatures": [
+      "christmas_tree_03_armature"
+    ],
     "unassignedArmatures": []
   }
 }

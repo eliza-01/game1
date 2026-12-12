@@ -29,6 +29,7 @@
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=739">
 <link rel="stylesheet" href="sounds.css?v=803i">
+<link rel="stylesheet" href="items.css?v=805">
 </head>
 <body>
 <header>
@@ -43,6 +44,7 @@
 <button id="nav-animations" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🎞️</span><span class="asset-section-label"><b>animations</b><small>profiles · clips</small></span></button>
 <button id="nav-animation-speed" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⏱️</span><span class="asset-section-label"><b>animation speed</b><small>stat → playback scaling</small></span></button>
 <button id="nav-weapons" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⚔️</span><span class="asset-section-label"><b>weapons</b><small>models · textures</small></span></button>
+<button id="nav-items" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">📦</span><span class="asset-section-label"><b>Items</b><small>templates · materials</small></span></button>
 <button id="nav-npcs" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">👥</span><span class="asset-section-label"><b>NPCs</b><small>1hs rigs · animations · spawns</small></span></button>
 <button id="nav-monsters" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">👹</span><span class="asset-section-label"><b>monsters</b><small>rigs · stats · animations</small></span></button>
 <button id="nav-locations" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🗺️</span><span class="asset-section-label"><b>zones</b><small>volume registry · studio authoring</small></span></button>
@@ -1405,6 +1407,32 @@
 </div>
 </div>
 
+<div id="items-view" hidden>
+<div class="panel hero"><div><span class="eyebrow">gameplay · canonical templates</span><h2>Items</h2></div><div class="metrics"><div><b id="items-count">0</b><span>registered</span></div></div></div>
+<div class="panel items-panel">
+<div class="section-title"><div><span>01 · catalog</span><h3>Registered items</h3></div><div class="items-toolbar"><input id="items-search" type="search" placeholder="Name / slug / ID" aria-label="Search items"><button id="items-refresh" type="button">Refresh</button><button id="items-new" class="primary" type="button" disabled>+ New</button></div></div>
+<div class="table-wrap"><table><thead><tr><th>ID</th><th>Item</th><th>Type</th><th>Weight</th><th>Base price · gold</th><th>Max stack</th><th>Icon key</th><th></th></tr></thead><tbody id="items-rows"></tbody></table></div>
+<p id="items-status" class="muted" role="status" aria-live="polite"></p>
+</div>
+<div class="panel items-panel"><div class="section-title"><div><span>02 · template</span><h3 id="items-editor-title">Register item</h3></div><span class="tag">Material</span></div>
+<form id="items-form" hidden>
+<div class="items-fields">
+<label>Slug<input name="slug" required maxlength="64" pattern="[a-z][a-z0-9]*(?:_[a-z0-9]+)*" placeholder="wood"></label>
+<label>Name<input name="name" required maxlength="80"></label>
+<label>Subtype<select name="subtype" required></select></label>
+<label>Icon key<select name="iconKey"></select></label>
+<label>Weight · grams<input name="weightGrams" type="number" min="0" max="1000000000" step="1" required></label>
+<label>Base price · gold<input name="referencePrice" type="number" min="0" max="2147483647" step="1" required></label>
+<label>Max stack<input name="maxStack" type="number" min="1" max="1000000" step="1" required></label>
+<label class="items-description">Description<input name="description" maxlength="240"></label>
+</div>
+<fieldset class="items-permissions"><legend>Permissions · rules for future inventory operations</legend>
+<label><input name="tradeable" type="checkbox">Trade</label><label><input name="droppable" type="checkbox">Drop</label><label><input name="destroyable" type="checkbox">Destroy</label><label><input name="sellable" type="checkbox">Sell to NPC</label><label><input name="depositable" type="checkbox">Warehouse</label>
+</fieldset>
+<div class="actions"><button id="items-save" class="primary" type="submit" disabled>Save</button></div>
+<small class="hint">Icon key refers to Interface / Icons, not an uploaded image. ID and slug are immutable after registration. No player inventory mutation.</small>
+</form></div></div>
+
 <div id="kanban-view" hidden>
 <div class="panel hero"><div><span class="eyebrow">git-backed · verified work</span><h2>Development Kanban</h2><p>Единый план разработки, документация и проверяемые задачи. Roblox runtime не изменяется.</p></div></div>
 <div class="panel kb-toolbar"><div id="kb-metrics" class="kb-metrics"></div><div class="kb-controls"><input id="kb-search" type="search" placeholder="Найти механику или ID" aria-label="Поиск задач"><select id="kb-status" aria-label="Фильтр по статусу"><option value="">Все статусы</option></select><button id="kb-refresh" type="button">Обновить</button><button id="kb-create-toggle" class="primary" type="button">+ Новая механика</button><button id="kb-export" type="button">Экспорт для Codex</button></div><form id="kb-create-form" class="kb-create" hidden>
@@ -1425,7 +1453,8 @@
 <script src="asset-name-defaults.js?v=437"></script>
 <script src="sound-timelines.js?v=803b"></script>
 <script src="sounds.js?v=803i"></script>
-<script src="character-assets.js?v=795"></script>
+<script src="items.js?v=805"></script>
+<script src="character-assets.js?v=805"></script>
 <script src="interface-icons.js?v=739"></script>
 <script src="asset-section-order.js?v=1"></script>
 <script src="character-animation-ui.js?v=474"></script>

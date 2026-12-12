@@ -32,6 +32,7 @@ from character_core.armor import ArmorCatalog
 from character_core.publication_queue import CharacterPublicationQueue
 from animation_store import AnimationStore
 from weapon_store import WeaponStore
+from services.item_catalog import ItemCatalog
 from arrow_store import ArrowStore
 from monster_store import MonsterStore
 from monster_animation_store import MonsterAnimationStore
@@ -124,6 +125,11 @@ monster_spawns.visual_stores["npc"] = npc_spawns
 from services.actor_range_migration import apply as migrate_actor_range
 migrate_actor_range(monsters, npcs)
 animation_speed_scaling = AnimationSpeedScalingStore(ROOT)
+items = ItemCatalog(ROOT)
+try:
+    items.export()
+except (OSError, ValueError, TypeError) as error:
+    print(f'[game1][items] Catalog export failed; repair Items before Runtime Build: {error}', flush=True)
 options_store = OptionsStore(ROOT)
 timelines = TimelineStore(ROOT, store, animations, monsters, monster_animations)
 locations = LocationStore(ROOT, run_location_authoring_bridge)
@@ -244,6 +250,7 @@ except Exception as exc:
 
 # Application composition root for read-only HTTP adapters. Built once, not per request.
 READ_SOURCES = MappingProxyType({
+    "items": items,
     "sounds": sounds,
     "sound_timelines": sound_timelines,
     "characters": store, "animations": animations, "character_components": character_components, "armor": armor, "character_assemblies": character_assemblies, "character_publications": character_publications,
@@ -269,6 +276,7 @@ READ_SOURCES = MappingProxyType({
 # import host_agent or instantiate production stores, so unit tests can replace
 # these with in-memory fakes without touching SQLite, Roblox, or the filesystem.
 WRITE_SOURCES = MappingProxyType({
+    "items": items,
     "animation_speed_scaling": animation_speed_scaling,
     "kanban": kanban_store,
     "socket_volumes": socket_volumes,

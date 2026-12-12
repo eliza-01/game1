@@ -92,11 +92,12 @@ local function applyMeleeArc(player: Player, character: Model, root: BasePart,
     local facing = MeleeMovingFacing.Resolve(root.CFrame.LookVector, session.attackFacingDirection)
 
     if LandscapeSwayService then LandscapeSwayService.MeleeArc(root, reach, arcAngle, facing) end
-    -- Environment queries are meaningful only when Bounce is eligible.
-    -- In combat, never spend up to five rays looking for contact to suppress.
-    local bounceEligible = character:GetAttribute("InCombat") ~= true and HostilePursuitRegistry.Count(character) == 0
+    -- When Bounce is disabled, skip its pre-damage rays and pursuit lookup.
+    -- A missed arc can still resolve Gathering or independently configured contact audio.
+    local bounceEligible = WeaponBounceConfig.Enabled and character:GetAttribute("InCombat") ~= true
+        and HostilePursuitRegistry.Count(character) == 0
     local audioContact
-    local collectAudio = ContactAudio.HasWorld()
+    local collectAudio = ContactAudio.HasWorld(session.weaponType)
     if bounceEligible then
         local contact, surface = MeleeEnvironmentContact.Query(root, reach, arcAngle, facing, collectAudio)
         audioContact = surface
@@ -110,13 +111,13 @@ local function applyMeleeArc(player: Player, character: Model, root: BasePart,
         aimOrigin=session.lastAimOrigin,
         aimDirection=session.lastAimDirection, attackRange=reach,
         arcAngleDegrees=arcAngle, verticalPadding=padding,
-        facingDirection=facing, baseDamage=baseDamage,
+        facingDirection=facing, baseDamage=baseDamage, weaponType=session.weaponType,
     })
     if damaged > 0 then AttackSessionStore.MarkDamage(player, character, serial) end
     -- Preserve the complete combat pipeline. A swing that did not contact an
     -- actor may resolve one server-owned resource, only for a valid tool.
     if GatheringService and hitCount == 0 and not session.gatheringContact and session.weaponType == "axe"
-        and GatheringService.TryHit(player, character, root, reach, arcAngle, facing) then
+        and GatheringService.TryHit(player, character, root, reach, arcAngle, padding, facing) then
         session.gatheringContact = true
         return false
     end
@@ -126,7 +127,7 @@ local function applyMeleeArc(player: Player, character: Model, root: BasePart,
             local contact, surface = MeleeEnvironmentContact.Query(root, reach, arcAngle, facing, true)
             audioContact = contact or surface
         end
-        ContactAudio.World(audioContact)
+        ContactAudio.World(audioContact, session.weaponType)
     end
     return false
 end
@@ -218,7 +219,7 @@ triggerWeaponBounce = function(
     elapsed: number,
     contact: any
 ): boolean
-    if not AttackSessionStore.CanBounce(player, character, serial, clientAttackId) then
+    if not WeaponBounceConfig.Enabled or not AttackSessionStore.CanBounce(player, character, serial, clientAttackId) then
         return false
     end
 
@@ -237,7 +238,7 @@ triggerWeaponBounce = function(
     local active = AttackSessionStore.Get(player)
     if active then AttackPresentation.Bounce(character, active.presentation, WeaponBounceConfig.ReverseSpeedMultiplier, recoverySeconds) end
 
-    ContactAudio.World(contact)
+    ContactAudio.World(contact, active and active.weaponType or character:GetAttribute("EquippedWeaponType"))
     WeaponBounceService.Publish(player, {
         clientAttackId = clientAttackId,
         clipId = clipId,

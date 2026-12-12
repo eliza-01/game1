@@ -12,6 +12,7 @@ local Config = require(Shared:WaitForChild("world"):WaitForChild("LandscapeSwayC
 local Distances = require(script.Parent:WaitForChild("WorldEffectDistances"))
 local Graphics = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("GraphicsState"))
 local AnchorIndex = require(script.Parent:WaitForChild("WorldEffectAnchorIndex"))
+local TreeImpact = require(script.Parent:WaitForChild("TreeImpactVisual"))
 local index = AnchorIndex.new(function(model) return model:GetPivot().Position end)
 local registered = {}
 local boundFolder, folderConnections = nil, {}
@@ -80,11 +81,16 @@ local function add(model: Model)
     }
 end
 
+local function treeInRange(distance)
+    return Distances.InRange("sway", distance, false)
+end
+
 local function tickSway()
     local now = os.clock()
     if now - lastDraw < 1 / Config.PresentationHz then return end
     lastDraw = now
     local position = viewerPosition()
+    if TreeImpact.HasActive() then TreeImpact.Step(now, position, treeInRange) end
     for model, state in pairs(active) do
         if not model.Parent or not near(model, position) or model:GetAttribute("LandscapeSwayEnabled") ~= true or model:GetAttribute("LandscapeTetherEnabled") ~= true then
             if model.Parent then
@@ -129,11 +135,11 @@ local function tickSway()
             index:Invalidate(model)
         end
     end
-    if not next(active) and connection then connection:Disconnect(); connection = nil end
+    if not next(active) and not TreeImpact.HasActive() and connection then connection:Disconnect(); connection = nil end
 end
 
 local function ensureRunning()
-    if not connection and next(active) then
+    if not connection and (next(active) or TreeImpact.HasActive()) then
         connection = RunService.RenderStepped:Connect(PerformanceProbe.Wrap("World.SwayRender", tickSway))
     end
 end
@@ -222,7 +228,7 @@ local function forget(model)
         positionLine(model, state.anchor, state.rest.Position)
     end
     active[model] = nil
-    if not next(active) and connection then connection:Disconnect(); connection = nil end
+    if not next(active) and not TreeImpact.HasActive() and connection then connection:Disconnect(); connection = nil end
 end
 
 local function discover(model)
@@ -275,7 +281,7 @@ function Controller.Start()
                 active[model] = nil
             end
         end
-        if not next(active) and connection then connection:Disconnect(); connection = nil end
+        if not next(active) and not TreeImpact.HasActive() and connection then connection:Disconnect(); connection = nil end
         if Graphics.Vfx() == "High" then scanNearby() end
     end)
     local remote = ReplicatedStorage:WaitForChild("Game1Remotes"):WaitForChild("LandscapeSwayEvent")
@@ -283,6 +289,13 @@ function Controller.Start()
         if event == "impact" and typeof(one) == "Instance" and one:IsA("Model")
             and typeof(two) == "Vector3" then
             impact(one, two)
+        elseif event == "gathering-impact" and typeof(one) == "Instance" and one:IsA("Model")
+            and typeof(two) == "Vector3" then
+            local position = viewerPosition()
+            if position and one.Parent and treeInRange((one:GetPivot().Position-position).Magnitude) then
+                TreeImpact.Impact(one, two, os.clock())
+                ensureRunning()
+            end
         elseif event == "wind" and type(one) == "number" and type(two) == "number" then
             wind(math.clamp(one, 0, 1), math.clamp(two, 0, 30))
         end

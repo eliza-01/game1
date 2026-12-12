@@ -2,7 +2,6 @@
 -- rescan, per-frame work, client hit request or per-tree script.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 local Shared = RS:WaitForChild("Game1Shared")
 local Profile = require(Shared:WaitForChild("gathering"):WaitForChild("GatheringProfile"))
 local Balance = require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
@@ -10,8 +9,11 @@ local Catalog = require(Shared:WaitForChild("items"):WaitForChild("ItemCatalog")
 local World = Shared:WaitForChild("world")
 local Grid = require(World:WaitForChild("SpatialEnvelopeGrid"))
 local Geometry = require(World:WaitForChild("SocketVolumeGeometry"))
+local Arc = require(Shared:WaitForChild("combat"):WaitForChild("MeleeArcGeometry"))
+local MeleeTargetQuery = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("MeleeTargetQuery"))
 local Environment = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("EnvironmentAssetService"))
 local Inventory = require(script.Parent.Parent:WaitForChild("inventory"):WaitForChild("ItemInventoryService"))
+local Sway = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("LandscapeSwayService"))
 local NodeState = require(script.Parent:WaitForChild("GatheringState"))
 local ContactAudio = require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("CombatContactEvents"))
 local Service = {}
@@ -37,7 +39,8 @@ local function remove(model)
     index:Remove(node)
     restore(node)
     if node.timer then task.cancel(node.timer) end
-    model:SetAttribute("Game1GatheringProgress", nil)
+    model:SetAttribute("Game1GatheringHP", nil)
+    model:SetAttribute("Game1GatheringMaxHP", nil)
     model:SetAttribute("Game1GatheringDepleted", nil)
     byModel[model] = nil
 end
@@ -49,20 +52,13 @@ local function observe(model, definition)
     if not mesh or not mesh:IsA("MeshPart") then
         warn("[game1][gathering] missing tree mesh: " .. model:GetFullName()); return
     end
-    -- Derive narrow trunk volume from the *placed* mesh, independent of its
-    -- no-collision foliage. The first tree is a single combined mesh. This
-    -- conservative lower-centre approximation needs native visual acceptance.
-    local cf, size = model:GetBoundingBox()
-    local x, y, z = cf.RightVector, cf.UpVector, cf.LookVector
-    local worldX = math.abs(x.X)*size.X + math.abs(y.X)*size.Y + math.abs(z.X)*size.Z
-    local worldY = math.abs(x.Y)*size.X + math.abs(y.Y)*size.Y + math.abs(z.Y)*size.Z
-    local worldZ = math.abs(x.Z)*size.X + math.abs(y.Z)*size.Y + math.abs(z.Z)*size.Z
-    local width = math.clamp(math.min(worldX, worldZ) * 0.18, 0.35, 3)
-    local height = math.max(0.5, worldY * 0.45)
-    local node = {model=model, mesh=mesh, frame=CFrame.new(cf.Position + Vector3.new(0, -worldY/2 + height/2, 0)),
-        size=Vector3.new(width, height, width), state=NodeState.Create(Profile.HitsToDeplete, Profile.RewardQuantity)}
+    -- Full visual mesh OBB: no inferred trunk, physical Part or collider dependency.
+    -- This registration has one combined visual mesh; rig_carrier/colliders are excluded.
+    local node = {model=model, mesh=mesh, frame=mesh.CFrame, size=mesh.Size,
+        state=NodeState.Create(Profile.ResourceHP, Profile.RewardQuantity)}
     byModel[model] = node
-    model:SetAttribute("Game1GatheringProgress", 0)
+    model:SetAttribute("Game1GatheringHP", Profile.ResourceHP)
+    model:SetAttribute("Game1GatheringMaxHP", Profile.ResourceHP)
     model:SetAttribute("Game1GatheringDepleted", false)
     index:SetBounds(node, Geometry.BoundsXZ(node.frame,node.size))
 end
@@ -82,7 +78,7 @@ local function deplete(node)
         if byModel[node.model] ~= node then return end
         restore(node)
         node.state.Reset()
-        node.model:SetAttribute("Game1GatheringProgress", 0)
+        node.model:SetAttribute("Game1GatheringHP", Profile.ResourceHP)
         node.model:SetAttribute("Game1GatheringDepleted", false)
         index:SetBounds(node, Geometry.BoundsXZ(node.frame,node.size))
     end)
@@ -94,53 +90,54 @@ function Service.Start()
     Environment.Observe(observe)
     started = true
 end
-function Service.TryHit(player, character, root, reach, arcAngle, facing)
+function Service.TryHit(player, character, root, reach, arcAngle, padding, facing)
     if not started or index.count == 0 or player.Character ~= character
         or character:GetAttribute("EquippedWeaponType") ~= Profile.RequiredTool
         or character:GetAttribute("Game1GameplayTestOwner") ~= nil
         or player:GetAttribute("Game1GameplayTestActive") == true then return false end
     local weapon = Balance.Weapon(tostring(character:GetAttribute("EquippedWeaponBalanceId") or ""))
     if not weapon or weapon.type ~= Profile.RequiredTool then return false end
-    reach = math.min(reach, Profile.ReachStuds)
     local direction = Vector3.new(facing.X, 0, facing.Z)
     if direction.Magnitude < 0.01 then return false end
-    local half = math.rad(math.min(arcAngle, 180) * 0.5)
     local origin = root.Position
     local nearby = index:QueryRadius(origin.X, origin.Z, reach)
     if not next(nearby) then return false end
-    for _, fraction in ipairs({0, -0.5, 0.5, -1, 1}) do
-        local ray = CFrame.fromAxisAngle(Vector3.yAxis, half * fraction):VectorToWorldSpace(direction.Unit)
-        local node, distance = nil, reach
-        for candidate in pairs(nearby) do
-            if not candidate.hidden and candidate.model.Parent then
-                local entry = Geometry.RayEntry(candidate.frame, candidate.size, origin, ray)
-                if entry and entry <= reach and (not node or entry < distance
-                    or (entry == distance and candidate.model:GetFullName() < node.model:GetFullName())) then
-                    node, distance = candidate, entry
+    local minY, maxY = MeleeTargetQuery.Height(root, padding)
+    local node, position, bestDistance = nil, nil, math.huge
+    local obstruction = RaycastParams.new()
+    obstruction.FilterType = Enum.RaycastFilterType.Exclude
+    obstruction.FilterDescendantsInstances = {character}
+    obstruction.RespectCanCollide = true
+    obstruction.IgnoreWater = false
+    for candidate in pairs(nearby) do
+        if not candidate.hidden and candidate.model.Parent then
+            -- Identical sector, weapon reach and vertical envelope as actor melee.
+            local contact = Arc.Contact(candidate.frame, candidate.size, origin, facing, reach, arcAngle, minY, maxY)
+            if contact then
+                local dx, dz = contact.X-origin.X, contact.Z-origin.Z
+                local distance = dx*dx + dz*dz
+                if (not node or distance < bestDistance or (distance == bestDistance
+                    and candidate.model:GetFullName() < node.model:GetFullName()))
+                    and MeleeTargetQuery.IsUnobstructed(character, candidate.model, root, contact, obstruction) then
+                    node, position, bestDistance = candidate, contact, distance
                 end
             end
         end
-        if node then
-            local position = origin + ray * distance
-            -- Do not harvest through a wall/door. Exclude target itself so an
-            -- authored collidable trunk can still be harvested.
-            local obstruction = RaycastParams.new()
-            obstruction.FilterType = Enum.RaycastFilterType.Exclude
-            obstruction.FilterDescendantsInstances = {character, node.model}
-            obstruction.RespectCanCollide = true
-            obstruction.IgnoreWater = true
-            if distance < 1e-5 or not Workspace:Raycast(origin, position-origin, obstruction) then
-                local accepted, depleted, progress = node.state.Hit(player, weapon.gatheringPower,
-                    function(owner) return owner.Parent == Players end,
-                    function(awards) return Inventory.GrantBatch(Profile.RewardItemId, awards) end)
-                if not accepted then return false end
-                node.model:SetAttribute("Game1GatheringProgress", progress)
-                if depleted then deplete(node) end
-                ContactAudio.World({part=node.mesh, position=position, material=node.mesh.Material})
-                return true
-            end
-        end
     end
-    return false
+    if not node then return false end
+    local accepted, depleted, progress = node.state.Hit(player, weapon.gatheringPower,
+        function(owner) return owner.Parent == Players end,
+        function(awards) return Inventory.GrantBatch(Profile.RewardItemId, awards) end)
+    if not accepted then return false end
+    node.model:SetAttribute("Game1GatheringHP", Profile.ResourceHP - progress)
+    if depleted then
+        deplete(node)
+    elseif Profile.ImpactDegrees > 0 then
+        local impactDirection = Vector3.new(position.X-origin.X, 0, position.Z-origin.Z)
+        if impactDirection.Magnitude < 0.01 then impactDirection = direction end
+        Sway.GatheringImpact(node.model, position, impactDirection.Unit)
+    end
+    ContactAudio.World({part=node.mesh, position=position, material=node.mesh.Material}, Profile.RequiredTool)
+    return true
 end
 return table.freeze(Service)

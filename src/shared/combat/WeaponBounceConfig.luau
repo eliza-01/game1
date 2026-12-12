@@ -1,4 +1,7 @@
+local GameOptions = require(script.Parent.Parent:WaitForChild("GameOptions"))
+
 return table.freeze({
+    Enabled = GameOptions.WeaponBounceEnabled(),
     RemoteName = "WeaponBounce",
     ReverseSpeedMultiplier = 2,
     RecoverySeconds = 0.12,

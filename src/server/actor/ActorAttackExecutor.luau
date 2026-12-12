@@ -83,6 +83,7 @@ function Executor.Begin(agent, target, row, percent, timing, movement, policy, c
     Facing.Track(agent.model, agent.root, agent.humanoid, target, policy.target.RootOf, true)
     agent.attackSerial = agent.attackSerial + 1
     local serial = agent.attackSerial
+    local weaponType = agent.model:GetAttribute("NpcWeaponType") or "hands"
     local duration = math.max(.05, finite(timing.duration, .05))
     local now = os.clock()
     agent.attackEndsAt = now + duration
@@ -104,7 +105,7 @@ function Executor.Begin(agent, target, row, percent, timing, movement, policy, c
         if policy.target.AttackStillConnects(agent, target) then
             local damage, killed, accepted = DamageService.Apply(agent.model, target, finite(agent.model:GetAttribute("Damage"), 0) * finite(agent.model:GetAttribute("SkillDamageMultiplier"), 1))
             local root = policy.target.RootOf(target)
-            if accepted and root then ContactAudio.Actor(root.Position) end
+            if accepted and root then ContactAudio.Actor(root.Position, weaponType) end
             HitEffectService.Publish(agent.model, target, target:GetAttribute("LastCritical") == true, root and root.Position or nil)
             agent.model:SetAttribute(policy.lastDamageAttribute, damage)
             agent.model:SetAttribute(policy.prefix .. "AttackPhase", damage > 0 and "Hit" or "Miss")

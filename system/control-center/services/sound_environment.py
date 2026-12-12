@@ -70,7 +70,7 @@ class SoundEnvironment:
         with self.lock:
             data, zones, groups = self.load(), self.zones(), self.groups()
             _, warnings = self.resolve(data,zones,groups)
-            return dict(data, weaponSwitch=normalize_switch(data.get('weaponSwitch',{})), weaponSwitchTypes=list(SWITCH_TYPES), materials=materials.normalize(data.get('materials', {})), materialFamilies=list(materials.FAMILIES), materialCategories=materials.category_snapshot(data.get('materialCategories', {})), materialCategoryDefaults=materials.category_snapshot({}), combat=combat.normalize(data.get('combat', {})), mergeConflicts={'materials':materials.conflicts(data.get('materials',{})), 'combat':combat.conflicts(data.get('combat',{}))}, revision=hashlib.sha256(encoded(data).encode()).hexdigest(),
+            return dict(data, weaponSwitch=normalize_switch(data.get('weaponSwitch',{})), weaponSwitchTypes=list(SWITCH_TYPES), materials=materials.normalize(data.get('materials', {})), materialFamilies=list(materials.FAMILIES), materialCategories=materials.category_snapshot(data.get('materialCategories', {})), materialCategoryDefaults=materials.category_snapshot({}), combat=combat.normalize(data.get('combat', {})), impactProfiles={mode:list(combat.WEAPONS[mode]) for mode in combat.MODES}, impactMigration=combat.is_old(data.get('combat',{})), mergeConflicts={'materials':materials.conflicts(data.get('materials',{})), 'combat':combat.conflicts(data.get('combat',{}))}, revision=hashlib.sha256(encoded(data).encode()).hexdigest(),
                 locations=[{'id':k,'name':r['name'],'ready':bool(r.get('parts')) and not r.get('needsCapture')} for k,r in sorted(zones.items())],
                 groups=[{'id':k,'label':k.replace(':',' ').strip(), 'events':sorted({e for r in rows for e in r['events']}),
                          'approvedByEvent':{e:sum(approved(r) for r in rows if e in r['events']) for e in sorted({e for r in rows for e in r['events']})}} for k,rows in sorted(groups.items())], warnings=warnings)
@@ -132,6 +132,10 @@ class SoundEnvironment:
                 if bound: data['materials']=bound
                 else: data.pop('materials',None)
             elif mode=='combat':
+                if not isinstance(raw,dict) or set(raw)-set(combat.MODES):
+                    raise ValueError('Save Slash / Blunt / Pierce profiles; reload the Sounds page')
+                if combat.is_old(data.get('combat',{})) and payload.get('confirmImpactMigration') is not True:
+                    raise ValueError('Confirm impact profile migration after reviewing the selected groups')
                 if (combat.conflicts(data.get('combat',{})) or combat.conflicts(raw)) and payload.get('confirmMerge') is not True:
                     raise ValueError('Confirm combat material merge after reviewing different Terrain / Assets groups')
                 bound=combat.normalize(raw)
@@ -147,6 +151,8 @@ class SoundEnvironment:
     def resolve(self,data,zones,groups):
         result={'zones':{},'events':{},'cues':{},'sourceDigest':source_digest(data,zones)}; warnings=[]
         conflicts=[('Run', materials.conflicts(data.get('materials',{}))), *combat.conflicts(data.get('combat',{})).items()]
+        if combat.is_old(data.get('combat',{})):
+            warnings.append('Impact profile migration: Melee → Slash / Blunt; Pierce uses Bow bindings where present, Melee otherwise. Review and Save to confirm.')
         for label, rows in conflicts:
             for family, pair in rows.items():
                 warnings.append(f'{label} {family}: merge review required; provisional Terrain {pair["terrain"]}, Assets {pair["assets"]}. Both saved until confirmed.')

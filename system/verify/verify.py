@@ -101,6 +101,8 @@ try:
                     err('SoundEnvironmentData invalid contact cue')
         authored_hits={(mode,source,family):group for mode,source,family,group in sound_combat.entries(authored.get('combat',{}))}
         authored_hits.update({(mode,source,family):group for mode,source,family,group in sound_combat.entries(authored.get('combat',{}),legacy=True)})
+        if set(compiled_env.get('combat',{})) - set(sound_combat.MODES):
+            err('SoundEnvironmentData obsolete combat profiles; restart Control Center')
         for mode,source,family,ref in sound_combat.entries(compiled_env.get('combat',{}),legacy=True):
             references.append(ref)
             if ref != 'hit|' + authored_hits.get((mode,source,family),'') or cues.get(ref,{}).get('event') != 'hit':

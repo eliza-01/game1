@@ -116,3 +116,13 @@
 #sounds-view .sound-permission-auto{display:flex;align-items:center;gap:6px;font-size:12px}
 #sounds-view .sound-permission-auto input{width:auto}
 #sounds-view #sounds-permission-status{display:block;margin-top:8px;overflow-wrap:anywhere}
+
+/* M810: one compact, scrollable material × impact profile matrix. */
+#sounds-view .sound-impact-wrap{min-width:0;overflow-x:auto;border:1px solid var(--border,#36404d);border-radius:8px}
+#sounds-view .sound-impact-matrix{width:100%;min-width:620px;table-layout:fixed;border-collapse:collapse}
+#sounds-view .sound-impact-matrix th,#sounds-view .sound-impact-matrix td{padding:7px;vertical-align:middle;text-align:left;border-bottom:1px solid var(--border,#36404d)}
+#sounds-view .sound-impact-matrix th:first-child{width:78px}
+#sounds-view .sound-impact-matrix thead th{vertical-align:top}
+#sounds-view .sound-impact-matrix th small{display:block;font-weight:400;line-height:1.3;margin-top:3px;color:var(--muted,#a9b5c3);overflow-wrap:anywhere}
+#sounds-view .sound-impact-matrix select{font-size:12px;padding:5px 6px}
+#sounds-view .sound-impact-matrix tr:last-child td,#sounds-view .sound-impact-matrix tr:last-child th{border-bottom:0}

@@ -4,6 +4,7 @@ return table.freeze({
 	project = "game1",
 	combat = table.freeze({
 		stateDurationSeconds = 6,
+		weaponBounceEnabled = false,
 	}),
 	camera = table.freeze({
 		targetHeight = 5.5,

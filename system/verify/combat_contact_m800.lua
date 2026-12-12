@@ -24,47 +24,48 @@ local bridge=instance('BasePart',{},instance('Model',{Game1DecoAssetSlug='old'})
 local actor=instance('BasePart',{},nil,'Game1ActorBodies')
 local function cue(name,id,radius,volume)return {event='hit',group=name,variants={{key=name,assetId=id,volume=volume or 1,pitch=0,distance=radius,duration=.3}}}end
 local wood,stone,body,arrow,muted=cue('wood','1',80),cue('stone','2',120),cue('body','3',60),cue('arrow','4',100),cue('muted','5',90,0)
-local data={cues={wood=wood,stone=stone,body=body,arrow=arrow,muted=muted,other=cue('unbound','6',200)},combat={melee={surface={wood='wood',stone='stone'},actor='body'},bow={actor='arrow',surface={snow='muted'}}}}
+local data={cues={wood=wood,stone=stone,body=body,arrow=arrow,muted=muted,other=cue('unbound','6',200)},combat={slash={surface={wood='wood',stone='stone'},actor='body'},blunt={actor='stone',surface={wood='stone'}},pierce={actor='arrow',surface={wood='arrow',snow='muted'}}}}
 modules.data=data
 local Cues=dofile('src/shared/audio/CombatContactCues.luau');modules.cues=Cues
-assert(Cues.HasMelee() and Cues.HasWorld('melee') and not Cues.HasWorld('bow'))
-eq(Cues.World('melee',bridge,{Name='SmoothPlastic'}),'wood')
+assert(Cues.Profile("axe")=="slash" and Cues.Profile("sword")=="slash" and Cues.Profile("bow")=="pierce" and Cues.Profile("dagger")=="pierce" and Cues.Profile("")=="blunt")
+assert(Cues.HasContacts() and Cues.HasWorld('slash') and Cues.HasWorld('pierce') and Cues.HasWorld('blunt'))
+eq(Cues.World('slash',bridge,{Name='SmoothPlastic'}),'wood')
 local native=instance('BasePart',{},instance('Model'))
-eq(Cues.World('melee',native,{Name='Limestone'}),'stone')
-eq(Cues.World('melee',native,{Name='WoodPlanks'}),'wood')
-eq(Cues.World('melee',bridge,{Name='Limestone'}),'wood')
-eq(Cues.World('melee',instance('BasePart',{},instance('Model',{Game1DecoAssetSlug='plain'})),{Name='Wood'}),nil)
-eq(Cues.World('melee',instance('BasePart',{Game1HouseCollisionOwned=true}),{Name='Wood'}),nil)
-eq(Cues.World('melee',terrain,{Name='Rock'}),'stone')
-eq(Cues.World('melee',actor,{Name='Metal'}),nil)
-eq(Cues.World('melee',terrain,{Name='Grass'}),nil)
-eq(Cues.World('bow',terrain,{Name='Snow'}),nil)
-eq(Cues.Actor('bow'),'arrow');eq(Cues.Radius('arrow'),100);eq(Cues.Get('other'),nil);eq(Cues.Get('muted'),nil)
+eq(Cues.World('slash',native,{Name='Limestone'}),'stone')
+eq(Cues.World('slash',native,{Name='WoodPlanks'}),'wood')
+eq(Cues.World('slash',bridge,{Name='Limestone'}),'wood')
+eq(Cues.World('slash',instance('BasePart',{},instance('Model',{Game1DecoAssetSlug='plain'})),{Name='Wood'}),nil)
+eq(Cues.World('slash',instance('BasePart',{Game1HouseCollisionOwned=true}),{Name='Wood'}),nil)
+eq(Cues.World('slash',terrain,{Name='Rock'}),'stone')
+eq(Cues.World('slash',actor,{Name='Metal'}),nil)
+eq(Cues.World('slash',terrain,{Name='Grass'}),nil)
+eq(Cues.World('pierce',terrain,{Name='Snow'}),nil)
+eq(Cues.Actor('pierce'),'arrow');eq(Cues.Radius('arrow'),100);eq(Cues.Get('other'),nil);eq(Cues.Get('muted'),nil)
 -- Bow uses exactly the same classifier, but its own bank.
-modules.data={cues=data.cues,combat={bow={surface={wood='wood',stone='stone'}}}}
+modules.data={cues=data.cues,combat={pierce={surface={wood='wood',stone='stone'}}}}
 local bowWorld=dofile('src/shared/audio/CombatContactCues.luau')
-assert(bowWorld.HasWorld('bow'))
-eq(bowWorld.World('bow',native,{Name='Limestone'}),'stone')
-eq(bowWorld.World('bow',native,{Name='WoodPlanks'}),'wood')
-eq(bowWorld.World('bow',bridge,{Name='Limestone'}),'wood')
-eq(bowWorld.World('bow',instance('BasePart',{Game1LocationCollisionOwned=true}),{Name='Wood'}),nil)
+assert(bowWorld.HasWorld('pierce') and bowWorld.HasContacts() and not bowWorld.HasWorld('slash'))
+eq(bowWorld.World('pierce',native,{Name='Limestone'}),'stone')
+eq(bowWorld.World('pierce',native,{Name='WoodPlanks'}),'wood')
+eq(bowWorld.World('pierce',bridge,{Name='Limestone'}),'wood')
+eq(bowWorld.World('pierce',instance('BasePart',{Game1LocationCollisionOwned=true}),{Name='Wood'}),nil)
 -- M800g: both combat consumers read the same native remapping as run.
-modules.data={materialCategories={Limestone='ground',WoodPlanks='stone',Grass=''},cues=data.cues,combat={melee={surface={earth='body',wood='wood',stone='stone'}},bow={surface={ground='arrow',wood='wood',stone='stone'}}}}
+modules.data={materialCategories={Limestone='ground',WoodPlanks='stone',Grass=''},cues=data.cues,combat={slash={surface={earth='body',wood='wood',stone='stone'}},pierce={surface={ground='arrow',wood='wood',stone='stone'}}}}
 local remapped=dofile('src/shared/audio/CombatContactCues.luau')
-for _,mode in ipairs({'melee','bow'}) do
-    eq(remapped.World(mode,native,{Name='Limestone'}),mode=='melee' and 'body' or 'arrow')
-    eq(remapped.World(mode,terrain,{Name='Sandstone'}),mode=='melee' and 'body' or 'arrow')
+for _,mode in ipairs({'slash','pierce'}) do
+    eq(remapped.World(mode,native,{Name='Limestone'}),mode=='slash' and 'body' or 'arrow')
+    eq(remapped.World(mode,terrain,{Name='Sandstone'}),mode=='slash' and 'body' or 'arrow')
     eq(remapped.World(mode,native,{Name='WoodPlanks'}),'stone')
     eq(remapped.World(mode,bridge,{Name='WoodPlanks'}),'wood')
     eq(remapped.World(mode,terrain,{Name='Grass'}),nil)
 end
 -- M800i: both combat modes honor independent Terrain / Part mappings.
 modules.data.materialCategories={terrain={Limestone='sand',Grass=''},parts={Limestone='stone',Grass='wood'}}
-modules.data.combat.melee.surface.sand='body'
-modules.data.combat.bow.surface.sand='arrow'
+modules.data.combat.slash.surface.sand='body'
+modules.data.combat.pierce.surface.sand='arrow'
 local split=dofile('src/shared/audio/CombatContactCues.luau')
-for _,mode in ipairs({'melee','bow'}) do
-    eq(split.World(mode,terrain,{Name='Limestone'}),mode=='melee' and 'body' or 'arrow')
+for _,mode in ipairs({'slash','pierce'}) do
+    eq(split.World(mode,terrain,{Name='Limestone'}),mode=='slash' and 'body' or 'arrow')
     eq(split.World(mode,native,{Name='Limestone'}),'stone')
     eq(split.World(mode,terrain,{Name='Grass'}),nil)
     eq(split.World(mode,native,{Name='Grass'}),'wood')
@@ -72,10 +73,10 @@ for _,mode in ipairs({'melee','bow'}) do
 end
 modules.data.materialCategories={parts={Limestone='ground'}}
 local oneSource=dofile('src/shared/audio/CombatContactCues.luau')
-eq(oneSource.World('melee',terrain,{Name='Limestone'}),'stone')
-eq(oneSource.World('melee',native,{Name='Limestone'}),'body')
+eq(oneSource.World('slash',terrain,{Name='Limestone'}),'stone')
+eq(oneSource.World('slash',native,{Name='Limestone'}),'body')
 -- Disabled banks perform no material lookup and create no transport.
-modules.data={cues={}};local disabled=dofile('src/shared/audio/CombatContactCues.luau');assert(not disabled.HasMelee());eq(disabled.World('melee',bridge,{Name='Wood'}),nil);modules.data=data
+modules.data={cues={}};local disabled=dofile('src/shared/audio/CombatContactCues.luau');assert(not disabled.HasContacts());eq(disabled.World('slash',bridge,{Name='Wood'}),nil);modules.data=data
 local mt={__sub=function(a,b)return {Magnitude=math.abs(a.x-b.x)}end}
 local function point(x)return setmetatable({x=x},mt)end
 typeof=function(v)return getmetatable(v)==mt and 'Vector3' or type(v)end
@@ -103,10 +104,18 @@ modules.root={Get=function(model)return model end}
 script={Parent={Parent={actor=node({PlayerSpatialIndex='index',ActorTargetRoot='root'})}}}
 local Events=dofile('src/server/audio/CombatContactEvents.luau')
 Events.Start();Events.Start();eq(#created,1);eq(created[1],'UnreliableRemoteEvent')
-Events.Actor(point(0));eq(#remoteCalls,1);eq(remoteCalls[1][1],near);eq(remoteCalls[1][2],'body')
-Events.World({part=bridge,material={Name='SmoothPlastic'},position=point(0)});eq(#remoteCalls,2);eq(remoteCalls[2][2],'wood')
-Events.World({part=actor,material={Name='Metal'},position=point(0)});eq(queries,2)
+Events.Actor(point(0),"axe");eq(#remoteCalls,1);eq(remoteCalls[1][1],near);eq(remoteCalls[1][2],'body')
+Events.World({part=bridge,material={Name='SmoothPlastic'},position=point(0)},"sword");eq(#remoteCalls,2);eq(remoteCalls[2][2],'wood')
+Events.World({part=actor,material={Name='Metal'},position=point(0)},"sword");eq(queries,2)
 Events.Publish('other',point(0));eq(queries,2)
+for _,pair in ipairs({{'axe','wood'},{'sword','wood'},{'bigsword','wood'},{'dualswords','wood'},{'hands','stone'},{'','stone'},{'mace','stone'},{'dagger','arrow'},{'bow','arrow'}}) do
+    assert(Events.HasWorld(pair[1])); local before=#remoteCalls
+    Events.World({part=bridge,material={Name='SmoothPlastic'},position=point(0)},pair[1])
+    eq(#remoteCalls,before+1);eq(remoteCalls[#remoteCalls][2],pair[2])
+end
+Events.Actor(point(0),"hands");eq(remoteCalls[#remoteCalls][2],"stone")
+Events.Actor(point(0),"dagger");eq(remoteCalls[#remoteCalls][2],"arrow")
+assert(not Events.HasWorld('unknown'));local before=#remoteCalls;Events.Actor(point(0),'unknown');eq(#remoteCalls,before)
 local Pool=dofile('src/client/audio/SpatialSoundPool.luau');local parent={};local pool=Pool.new(parent,{Group=function(c)return c end})
 modules.engine={Priority={Combat=3},PlaySpatial=function(position,c,channel,priority)return pool:Play(position,c,point(0),channel,priority)end}
 script={Parent=node({SoundEngine='engine'})}

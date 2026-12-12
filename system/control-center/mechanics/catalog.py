@@ -16,7 +16,7 @@ DOMAINS = (
     {'id': 'monster', 'label': 'Monster', 'description': 'Общие серверные механики монстров: spawn, AI, навигация, бой и возврат', 'items': MONSTER_ITEMS},
     {'id': 'lod', 'label': 'LOD', 'description': 'Клиентский Runtime LOD и границы серверной физики', 'items': LOD_ITEMS},
     {'id': 'character', 'label': 'Character', 'description': 'Механики персонажа и общий контракт управления', 'items': CHARACTER_ITEMS},
-    {'id': 'gathering', 'label': 'Gathering', 'description': 'Tools, resources, rewards and respawn', 'items': GATHERING_ITEMS},
+    {'id': 'gathering', 'label': 'Farm', 'description': 'Resources, tools, rewards, respawn and hit reactions', 'items': GATHERING_ITEMS},
 )
 
 # Keys are the only legal way to read source text through this API. Future
@@ -27,6 +27,7 @@ SOURCES = {
     'gathering-service': ('src/server/gathering/GatheringService.luau', 'Server contacts / lifecycle'),
     'gathering-state': ('src/server/gathering/GatheringState.luau', 'Shared progress / rewards'),
     'gathering-inventory': ('src/server/inventory/ItemStackInventory.luau', 'Session stack inventory'),
+    'gathering-impact': ('src/client/world/TreeImpactVisual.luau', 'Tree · local three-bone reaction'),
     'gathering-doc': ('docs/workflows/M806_GATHERING_RU.md', 'Gathering authoring / acceptance'),
     'plot-volume-contract': ('src/shared/world/PlotVolumeContract.luau', 'Plot · canonical ownership and authored volume'),
     'plot-activation-groups': ('src/client/world/PlotActivationGroups.luau', 'Plot · shared group lifecycle'),

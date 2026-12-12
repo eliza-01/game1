@@ -7,8 +7,9 @@ from .settings import _atomic
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = 'config/mechanics/gathering.json'
 OUTPUT = 'src/shared/gathering/GatheringProfile.luau'
-LIMITS = {'HitsToDeplete': (1, 100), 'RewardQuantity': (1, 1000),
-          'RespawnSeconds': (1, 7200), 'ReachStuds': (1, 12)}
+LIMITS = {'ResourceHP': (1, 10000), 'RewardQuantity': (1, 1000),
+          'RespawnSeconds': (1, 7200), 'ImpactDegrees': (0, None),
+          'ImpactDurationMs': (100, 1500), 'ImpactSpreadDegrees': (0, None)}
 LOCK = RLock()
 
 
@@ -16,13 +17,19 @@ def validate(values):
     if not isinstance(values, dict) or set(values) != set(LIMITS):
         raise ValueError('Complete Gathering profile required')
     for key, (low, high) in LIMITS.items():
-        if type(values[key]) is not int or not low <= values[key] <= high:
+        value = values[key]
+        if type(value) is not int or value < low:
+            raise ValueError(f'{key}: expected integer >= {low}')
+        if high is not None and value > high:
             raise ValueError(f'{key}: expected integer {low}..{high}')
+        # Uncapped authoring angles still need exact JSON / Luau number representation.
+        if high is None and value > 2**53 - 1:
+            raise ValueError(f'{key}: outside exact JSON integer range')
     return {key: values[key] for key in LIMITS}
 
 
 def compiled(values):
-    return ('-- Generated from config/mechanics/gathering.json. Edit Mechanics / Gathering.\n'
+    return ('-- Generated from config/mechanics/gathering.json. Edit Mechanics / Farm / Trees.\n'
             'return table.freeze({\n'
             '    AssetSlug = "christmas_tree_03",\n'
             '    RequiredTool = "axe",\n'
@@ -38,6 +45,33 @@ def load(root=ROOT):
 def verify(root=ROOT):
     if (root / OUTPUT).read_text(encoding='utf-8') != compiled(load(root)):
         raise ValueError('Gathering profile projection is stale')
+
+
+def migrate_remove_reach(root=ROOT):
+    """One-time M809 installation: remove old field, preserve authored tuning.
+
+    Strict validation remains in load/save; old schema is not accepted at runtime.
+    Run with Control Center stopped, before verify/Sync.
+    """
+    with LOCK:
+        source, output = root / SOURCE, root / OUTPUT
+        old_json, old_luau = source.read_text(encoding='utf-8'), output.read_text(encoding='utf-8')
+        values = json.loads(old_json)
+        if not isinstance(values, dict):
+            raise ValueError('Complete Gathering profile required')
+        values.pop('ReachStuds', None)
+        values = validate(values)
+        projection = compiled(values)
+        if json.loads(old_json) == values and old_luau == projection:
+            return values
+        try:
+            _atomic(source, json.dumps(values, indent=2)+'\n')
+            _atomic(output, projection)
+        except BaseException:
+            _atomic(source, old_json)
+            _atomic(output, old_luau)
+            raise
+        return values
 
 
 def save(values, expected, root=ROOT):
@@ -58,15 +92,16 @@ def save(values, expected, root=ROOT):
 
 
 ITEMS = [{
-    'id': 'woodcutting', 'title': 'Woodcutting · Common Tree', 'kind': 'Gathering',
+    'id': 'woodcutting', 'title': 'christmas_tree_03', 'kind': 'Woodcutting', 'group': 'Trees',
     'scope': 'asset', 'assetId': 'christmas_tree_03',
     'summary': 'Axe → christmas_tree_03 → Wood #1. Server HitEnd, shared depletion and session item stacks.',
     'sockets': [],
     'sections': [{'title': 'Contract', 'lines': [
         'Axe uses 1hs animations and retains normal combat. A missed actor swing may gather one tree.',
-        'Authoritative trunk contact, shared progress, proportional rewards after depletion. Restore after a timer.',
+        'Full visual mesh box, standard weapon attack sector and range, shared Resource HP, incremental Wood on each productive hit (fixed total per tree). Restore after a timer.',
+        'Accepted non-final chops bend the three canonical carrier Bones locally; no server physics.',
         'Only christmas_tree_03; static proxy LOD disabled. Native Workspace streaming remains enabled.',
         'Session-only material inventory. Native acceptance required.',
     ]}],
-    'sources': ['gathering-profile', 'gathering-service', 'gathering-state', 'gathering-inventory', 'gathering-doc'],
+    'sources': ['gathering-profile', 'gathering-service', 'gathering-state', 'gathering-inventory', 'gathering-impact', 'gathering-doc'],
 }]

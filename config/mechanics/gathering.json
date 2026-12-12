@@ -1,6 +1,8 @@
 {
-  "HitsToDeplete": 5,
+  "ResourceHP": 5,
   "RewardQuantity": 5,
-  "RespawnSeconds": 60,
-  "ReachStuds": 4
+  "RespawnSeconds": 3,
+  "ImpactDegrees": 35,
+  "ImpactDurationMs": 450,
+  "ImpactSpreadDegrees": 35
 }

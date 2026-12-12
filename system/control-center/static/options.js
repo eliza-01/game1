@@ -40,6 +40,7 @@ function game1OptionsRender(){
   const combat=data.combat||{};
   const life=data.characterAnimations||{};
   $('option-combat-state-duration').value=String(combat.stateDurationSeconds??6);
+  $('option-weapon-bounce-enabled').checked=combat.weaponBounceEnabled===true;
   $('option-monster-return-time').value=String(data.monsterAi?.noDamageReturnSeconds??30);
   $('option-static-lod-interval').value=String(data.staticWorldLod?.intervalMs??500);
   $('option-static-lod-movement').value=String(data.staticWorldLod?.movementStuds??2);
@@ -163,7 +164,7 @@ $('option-static-lod-save').onclick=()=>{
 };
 $('option-mnpc-demand-save').onclick=()=>game1OptionsSave({mnpcDemand:{enabled:$('option-mnpc-demand-enabled').checked}},'MNPC LOD saved · Rojo Sync, restart Play / publish');
 $('refresh-options').onclick=game1OptionsLoad;
-$('save-combat-options').onclick=()=>game1OptionsSave({combat:{stateDurationSeconds:game1OptionNumber('option-combat-state-duration',6)},monsterAi:{noDamageReturnSeconds:game1OptionNumber('option-monster-return-time',30)}},'combat and monster return saved');
+$('save-combat-options').onclick=()=>game1OptionsSave({combat:{stateDurationSeconds:game1OptionNumber('option-combat-state-duration',6),weaponBounceEnabled:$('option-weapon-bounce-enabled').checked},monsterAi:{noDamageReturnSeconds:game1OptionNumber('option-monster-return-time',30)}},'combat options saved · Rojo Sync, restart Play / publish');
 function game1NpcOverheadRender(){
   const device=$('option-npc-device').value;
   const opts=game1OptionsState.data?.npcOverhead?.[device]||{};

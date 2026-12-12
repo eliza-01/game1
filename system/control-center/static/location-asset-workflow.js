@@ -114,7 +114,7 @@ window.game1LocationAssetWorkflow = (() => {
         `<option value="${e(c.id)}" ${c.id===identityData.category?'selected':''}>${e(c.label)}</option>`).join('')}</select></label>`+
       `<label>Object material · interaction sounds<select data-la-material>${(decoAssetState.data?.options?.surfaceMaterials||[]).map(m=>`<option value="${e(m.id)}" ${m.id===identityData.surfaceMaterial?'selected':''}>${e(m.label)}</option>`).join('')}</select><small class="muted">Sound family only; never changes the visible material.</small></label>`+
       `<label class="deco-policy-toggle"><input type="checkbox" data-la-destructible ${identityData.destructible?'checked':''}> Destructible</label></div>`+
-      (item.slug==='christmas_tree_03'?`<p class="muted">Gathering · Common Tree · Axe → Wood. Settings: Mechanics → Gathering.</p>`:'')+
+      (item.slug==='christmas_tree_03'?`<p class="muted">Gathering · Common Tree · Axe → Wood. Settings: Mechanics → Farm → Trees.</p>`:'')+
       `<div class="actions">${button('save-identity','Apply Changes',busy)}${button('delete','Retire asset',busy)}</div>`,
       `Revision ${Number(item.revision||0)}`);
     const inspection=state.inspection;

@@ -10551,7 +10551,16 @@
       "atlasLegacyWarning": false,
       "status": "PUBLISHED",
       "category_label": "Gates",
-      "publishedVisualMeshes": [],
+      "publishedVisualMeshes": [
+        {
+          "meshId": "109836867695233",
+          "name": "leaves"
+        },
+        {
+          "meshId": "98400406884982",
+          "name": "wood"
+        }
+      ],
       "aliases": []
     },
     {
@@ -16615,6 +16624,128 @@
       "aliases": []
     },
     {
+      "slug": "firewood_02",
+      "name_en": "Firewood 02",
+      "category": "prop",
+      "model_path": "assets/source/location-assets/prop/firewood_02/model/firewood_02.fbx",
+      "model_sha256": "187f9311193aeaa4c15c0bbc9999d2f4554d92fc62f62fd11cf78a712ecdb33f",
+      "model_asset_id": "137903988149554",
+      "model_published_sha256": "187f9311193aeaa4c15c0bbc9999d2f4554d92fc62f62fd11cf78a712ecdb33f",
+      "model_moderation_state": "Approved",
+      "destructible": false,
+      "revision": 1,
+      "created_at": 1797111026.5702486,
+      "updated_at": 1797111043.7544792,
+      "published_at": 1797111043.7544792,
+      "surface_material": "wood",
+      "alpha_enabled": 0,
+      "appearance_mode": "material",
+      "visual_material": "Plastic",
+      "visual_color": "#FFFFFF",
+      "lod1": {
+        "kind": "lod1",
+        "revision": 0,
+        "status": "NOT_REGISTERED",
+        "sourcePath": "",
+        "sourceSha256": "",
+        "publishedSha256": "",
+        "modelAssetId": "",
+        "moderationState": "",
+        "reuse": null
+      },
+      "fbxAnalysis": {
+        "schemaVersion": 1,
+        "meshes": [
+          {
+            "name": "firewood",
+            "armature": "",
+            "vertices": 8,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          }
+        ],
+        "hasCollider": false,
+        "armatures": [],
+        "unassignedArmatures": []
+      },
+      "rigManifest": {
+        "boneHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "bones": [],
+        "carrierName": null,
+        "inventoryHash": "03baedae51cbdf7045183ad008d97e6f812c5dda8d2d1c1dd810c2e35005828e",
+        "parts": [
+          {
+            "name": "firewood",
+            "role": "visual",
+            "vertices": 8
+          }
+        ],
+        "rigKind": "static",
+        "schemaVersion": 2,
+        "sourceSha256": "",
+        "structuralHash": "841c30329548ff9e74bebf291369ebf14a54f6037e449152f380bff93375c3c4"
+      },
+      "needsFbxInspection": false,
+      "legacyStaticPublication": false,
+      "meshOptions": {
+        "firewood": {
+          "appearanceMode": "material_atlas",
+          "atlasVariantId": 86,
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#FFFFFF",
+          "visualMaterial": "Plastic",
+          "texture_asset_id": "105914573093195"
+        }
+      },
+      "collisionBlueprintNeedsCapture": false,
+      "collisionBlueprintRetainedRevision": 0,
+      "collisionBlueprintRevision": 0,
+      "collisionBlueprintPartCount": 0,
+      "collisionBlueprint": null,
+      "collisionBlueprintSha256": "",
+      "surfaceMaterial": "wood",
+      "appearanceMode": "material",
+      "visualMaterial": "Plastic",
+      "visualColor": "#FFFFFF",
+      "alphaEnabled": false,
+      "materialDefinition": {
+        "id": "wood",
+        "label": "Wood",
+        "robloxMaterial": "Wood",
+        "soundFamily": "wood"
+      },
+      "texture_path": "",
+      "texture_filename": "",
+      "texture_sha256": "",
+      "texture_asset_id": null,
+      "texture_published_sha256": "",
+      "texture_moderation_state": "",
+      "texture_reference_slug": "",
+      "atlasVariants": [],
+      "textureUsesAlpha": null,
+      "meshAtlasesCurrent": true,
+      "atlasVariantId": 0,
+      "bindingRevision": 1,
+      "atlasLegacyWarning": false,
+      "status": "PUBLISHED",
+      "category_label": "Prop",
+      "publishedVisualMeshes": [],
+      "aliases": []
+    },
+    {
       "slug": "padlock_02",
       "name_en": "Padlock 02",
       "category": "prop",
@@ -21041,10 +21172,10 @@
       "model_asset_id": "118462169215968",
       "model_published_sha256": "5a6eaa0299f5549f11795ba08feacd2984f4d489f56e1164380cfbfc91050e10",
       "model_moderation_state": "Approved",
-      "destructible": false,
-      "revision": 3,
+      "destructible": true,
+      "revision": 4,
       "created_at": 1796661640.0866141,
-      "updated_at": 1797100616.5744896,
+      "updated_at": 1797106848.6167533,
       "published_at": 1797100616.5744896,
       "surface_material": "wood",
       "alpha_enabled": 0,
@@ -21354,11 +21485,65 @@
         }
       },
       "collisionBlueprintNeedsCapture": false,
-      "collisionBlueprintRetainedRevision": 0,
-      "collisionBlueprintRevision": 0,
-      "collisionBlueprintPartCount": 0,
-      "collisionBlueprint": null,
-      "collisionBlueprintSha256": "",
+      "collisionBlueprintRetainedRevision": 1,
+      "collisionBlueprintRevision": 1,
+      "collisionBlueprintPartCount": 1,
+      "collisionBlueprint": {
+        "anchor": {
+          "localCFrame": [
+            -0.005859375,
+            0.008392333984375,
+            -7.936714172363281,
+            1.0,
+            -2.4492934404725397e-16,
+            0.0,
+            0.0,
+            -2.821299744937278e-07,
+            1.0,
+            7.105427357601002e-15,
+            -1.0,
+            -2.821299744937278e-07
+          ],
+          "meshId": "116171097279703",
+          "size": [
+            9.073257446289062,
+            16.043027877807617,
+            9.450002670288086
+          ]
+        },
+        "parts": [
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "Part",
+            "localCFrame": [
+              0.0126953125,
+              -0.0377197265625,
+              -5.953479766845703,
+              -0.9394510388374329,
+              -2.4492934404725397e-16,
+              0.3426831364631653,
+              -0.3426831364631653,
+              -2.821299744937278e-07,
+              -0.9394510388374329,
+              9.668118394756675e-08,
+              -1.0,
+              2.6504730499254947e-07
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              1.828664779663086,
+              12.427059173583984,
+              2.0877301692962646
+            ]
+          }
+        ],
+        "pivot": "Model:GetPivot()",
+        "schemaVersion": 2
+      },
+      "collisionBlueprintSha256": "482d7504362123fa71b6254a5f85a0d75f53318899f918766447f53f527fe4be",
       "surfaceMaterial": "wood",
       "appearanceMode": "material",
       "visualMaterial": "Plastic",
@@ -21381,11 +21566,16 @@
       "textureUsesAlpha": null,
       "meshAtlasesCurrent": true,
       "atlasVariantId": 0,
-      "bindingRevision": 3,
+      "bindingRevision": 4,
       "atlasLegacyWarning": false,
       "status": "PUBLISHED",
       "category_label": "Tree",
-      "publishedVisualMeshes": [],
+      "publishedVisualMeshes": [
+        {
+          "meshId": "116171097279703",
+          "name": "christmas_tree_03"
+        }
+      ],
       "aliases": []
     },
     {
@@ -22042,8 +22232,8 @@
     }
   ],
   "summary": {
-    "registered": 49,
-    "published": 49,
+    "registered": 50,
+    "published": 50,
     "changed": 0
   }
 }

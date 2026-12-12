@@ -6,7 +6,7 @@ local Root=require(script.Parent.Parent.actor:WaitForChild("ActorTargetRoot"))
 local Events={}
 local remote
 function Events.Start()
-    if remote or not Cues.HasMelee() then return end
+    if remote or not Cues.HasContacts() then return end
     local folder=ReplicatedStorage:FindFirstChild("Game1Remotes")
     if not folder then folder=Instance.new("Folder");folder.Name="Game1Remotes";folder.Parent=ReplicatedStorage end
     local existing=folder:FindFirstChild("CombatContactAudio")
@@ -14,7 +14,7 @@ function Events.Start()
     remote=Instance.new("UnreliableRemoteEvent")
     remote.Name="CombatContactAudio";remote.Parent=folder
 end
-function Events.HasWorld() return Cues.HasWorld("melee") end
+function Events.HasWorld(weaponType) return Cues.HasWorld(Cues.Profile(weaponType)) end
 function Events.Publish(ref,position)
     if not remote or not ref or typeof(position)~="Vector3" then return end
     local radius=Cues.Radius(ref)
@@ -25,11 +25,11 @@ function Events.Publish(ref,position)
         if root and (root.Position-position).Magnitude<=margin then remote:FireClient(player,ref,position) end
     end
 end
-function Events.Actor(position)
-    Events.Publish(Cues.Actor("melee"),position)
+function Events.Actor(position,weaponType)
+    Events.Publish(Cues.Actor(Cues.Profile(weaponType)),position)
 end
-function Events.World(contact)
+function Events.World(contact,weaponType)
     if not contact or not remote then return end
-    Events.Publish(Cues.World("melee",contact.part,contact.material),contact.position)
+    Events.Publish(Cues.World(Cues.Profile(weaponType),contact.part,contact.material),contact.position)
 end
 return table.freeze(Events)

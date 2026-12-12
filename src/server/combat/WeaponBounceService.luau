@@ -20,6 +20,7 @@ local function characterPosition(player: Player): Vector3?
 end
 
 function WeaponBounceService.Start()
+    if not WeaponBounceConfig.Enabled then return end
     local remotes = ReplicatedStorage:FindFirstChild("Game1Remotes") or Instance.new("Folder")
     remotes.Name = "Game1Remotes"
     remotes.Parent = ReplicatedStorage

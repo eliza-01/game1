@@ -187,7 +187,7 @@ function Service.Capture(character: Model, cameraOrigin: Vector3,
         contactBoneLocal = boneLocal,
         -- For a World hit, the camera chooses an actual collision surface.
         worldHit = worldWithinRange and actor == nil,
-        worldAudio = worldWithinRange and not actor and ContactCues.World("bow",world.Instance,world.Material) or nil,
+        worldAudio = worldWithinRange and not actor and ContactCues.World("pierce",world.Instance,world.Material) or nil,
         launchLocal = if launch then root.CFrame:PointToObjectSpace(launch) else nil,
     }
 end
@@ -340,7 +340,7 @@ function Service.Release(player: Player, character: Model, snapshot: any, client
         damageDealt, _killed, accepted = DamageService.Apply(character, target,
             damage * (if headshot then AttackConfig.HeadshotDamageMultiplier else 1), headshot, false, true)
         if accepted then
-            payload.contactAudio = ContactCues.Actor("bow")
+            payload.contactAudio = ContactCues.Actor("pierce")
             target:SetAttribute("LastHitZone", if headshot then "head" else "body")
             target:SetAttribute("LastHeadshot", headshot)
             HitEffectService.Publish(character, target, target:GetAttribute("LastCritical") == true, snapshot.point)
@@ -357,7 +357,7 @@ function Service.Release(player: Player, character: Model, snapshot: any, client
     end
     -- Never publish sound for a miss, rejected actor or an out-of-range surface.
     if not allowed and blocker then
-        payload.contactAudio = ContactCues.World("bow",blocker.Instance,blocker.Material)
+        payload.contactAudio = ContactCues.World("pierce",blocker.Instance,blocker.Material)
     elseif allowed and withinRange and snapshot.worldHit and not target then
         payload.contactAudio = snapshot.worldAudio
     end

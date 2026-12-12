@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "bf883372a4e3e1a416a493487b6d335efcc55f64dd7040ce54c170c32a6abd72",
+  "specSha256": "2333add43252776c0daea7cc50ccd6cf31b6fd9bcfeec392a8f77e3cfcee87cc",
   "dependsOn": [],
-  "revision": 28,
-  "updatedAt": "2026-12-11T21:00:00+00:00",
+  "revision": 29,
+  "updatedAt": "2026-12-13T00:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -151,6 +151,11 @@
     {
       "id": "KBN-0045-T28",
       "title": "M803j: water splash readiness / preload",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T29",
+      "title": "M810: material × Slash / Blunt / Pierce, migration and contact routing",
       "done": true
     }
   ],
@@ -446,6 +451,18 @@
     {
       "id": "KBN-0045-A49",
       "title": "M803j: native water enter/exit PC / mobile",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A50",
+      "title": "M810: authoring API, Chromium, Lua profile routing and regression",
+      "status": "PASS",
+      "evidence": "Tests of Common registration, exact matching, migration/CAS, profile mapping, real contact lookup/transport, bow and gathering fixtures; offline only."
+    },
+    {
+      "id": "KBN-0045-A51",
+      "title": "M810: native Studio and published PC/mobile impact profiles",
       "status": "NOT_RUN",
       "evidence": ""
     }

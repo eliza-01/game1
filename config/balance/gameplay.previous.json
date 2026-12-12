@@ -1,7 +1,16 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 6,
+  "monsterRarityOffsets": {
+    "origin": 0,
+    "hard": 9,
+    "rare": 19,
+    "mystic": 29,
+    "immortal": 39,
+    "hero": 49
+  },
   "rules": {
     "baseDamage": 5,
+    "baseDefense": 0,
     "baseAttackSpeed": 180,
     "critChance": 1,
     "upgradePercent": 6.67,
@@ -676,6 +685,20 @@
         "quantity": 2,
         "fee": 1750
       }
+    },
+    {
+      "id": "weapon_035",
+      "level": 1,
+      "type": "axe",
+      "rarity": "common",
+      "damage": 10,
+      "price": 0,
+      "attackSpeedDelta": 26,
+      "radius": 9,
+      "arc": 108,
+      "upgradePrice": 30,
+      "critChance": 8,
+      "gatheringPower": 1
     }
   ],
   "armor": [
@@ -745,7 +768,7 @@
       "aggroRadiusStuds": 52,
       "nameRu": "Жаба",
       "nameEn": "Toad",
-      "deathChase": false
+      "deathChase": true
     },
     {
       "id": "monster_002",
@@ -763,7 +786,7 @@
       "aggroRadiusStuds": 52,
       "nameRu": "Жаба",
       "nameEn": "Toad",
-      "deathChase": false
+      "deathChase": true
     },
     {
       "id": "monster_003",
@@ -1993,15 +2016,13 @@
   "weaponBindings": {
     "newbie_bow": "weapon_004",
     "newbie_dagger": "weapon_002",
-    "newbie_axe": "weapon_001",
+    "newbie_axe": "weapon_035",
     "newbie_saber_01": "weapon_001",
     "newbie_sword_01": "weapon_001",
+    "newbie_slayer_01": "weapon_003",
     "dragon_divider": "weapon_009",
     "guards_sword_01": "weapon_001",
     "warsmiths_hummer_01": "weapon_001"
-  },
-  "monsterBindings": {
-    "gremlin": "monster_001"
   },
   "test": {
     "x": 236.646,
@@ -2192,5 +2213,9 @@
         }
       ]
     }
-  ]
+  ],
+  "monsterModels": {
+    "monster_011": "gremlin"
+  },
+  "monsterStub": "monster:gremlin"
 }

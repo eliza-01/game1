@@ -9,7 +9,7 @@ function Contact.Play(ref,position)
     return Engine.PlaySpatial(position,cue,"Combat",Engine.Priority.Combat)
 end
 function Contact.Start()
-    if started or not Cues.HasMelee() then return end
+    if started or not Cues.HasContacts() then return end
     started=true
     task.spawn(function()
         local folder=ReplicatedStorage:WaitForChild("Game1Remotes",20)

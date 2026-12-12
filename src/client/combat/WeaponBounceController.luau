@@ -64,6 +64,7 @@ local function onBounce(payload: any)
 end
 
 function WeaponBounceController.Start(animation: any, attack: any)
+    if not WeaponBounceConfig.Enabled then return end
     animationController = animation
     attackController = attack
     if started then

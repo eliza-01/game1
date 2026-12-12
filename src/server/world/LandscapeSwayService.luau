@@ -11,6 +11,10 @@ local remote: RemoteEvent? = nil
 local recent: {[Model]: number} = setmetatable({}, {__mode = "k"})
 local RADIUS = 160
 local ROOT = "Game1LandscapeDecor"
+local Index = require(script.Parent.Parent.actor:WaitForChild("PlayerSpatialIndex"))
+local Root = require(script.Parent.Parent.actor:WaitForChild("ActorTargetRoot"))
+local Profile = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("gathering"):WaitForChild("GatheringProfile"))
+local random = Random.new()
 
 local function targetFor(part: Instance?): Model?
     local current = part
@@ -23,6 +27,26 @@ local function targetFor(part: Instance?): Model?
         current = current.Parent
     end
     return nil
+end
+
+-- Indexed recipients for gathering; the existing pendulum path is unchanged.
+local function publishGathering(model, contact, direction)
+    if not remote then return end
+    for _, player in ipairs(Index.Query(contact, RADIUS)) do
+        local root = Root.Get(player.Character)
+        if root and (root.Position - contact).Magnitude <= RADIUS then
+            remote:FireClient(player, "gathering-impact", model, direction)
+        end
+    end
+end
+
+function Service.GatheringImpact(model, contact, direction)
+    if not remote or Profile.ImpactDegrees <= 0 or not model.Parent then return end
+    -- One server-selected variation shared by all observing clients.
+    local spread = math.rad(Profile.ImpactSpreadDegrees)
+    local offset = spread > 0 and random:NextNumber(-spread, spread) or 0
+    local varied = CFrame.fromAxisAngle(Vector3.yAxis, offset):VectorToWorldSpace(direction)
+    publishGathering(model, contact, varied)
 end
 
 function Service.Impact(part: Instance?, contact: Vector3, direction: Vector3)

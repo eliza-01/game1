@@ -89,8 +89,8 @@ local AttackConfig={DebugLogs=false,HeadshotDamageMultiplier=2,MaxAimDistance=42
 local Factory={ActiveDefinition=function()return 'arrow',nil,145 end}
 local Surface={ResolveEntity=function(model,origin,dir,distance)return {Instance=model.mesh,Position=origin+dir*distance,Distance=distance}end,
  Resolve=function()return nil end}
-local ContactCues={World=function(mode,p,m)assert(mode=='bow' and m.Name=='Rock');return p==terrain and 'terrain_stone' or p==wall and 'asset_stone' or nil end,
- Actor=function(mode)assert(mode=='bow');return 'arrow_body' end,Radius=function(ref)return ref and 100 or 0 end}
+local ContactCues={World=function(mode,p,m)assert(mode=='pierce' and m.Name=='Rock');return p==terrain and 'terrain_stone' or p==wall and 'asset_stone' or nil end,
+ Actor=function(mode)assert(mode=='pierce');return 'arrow_body' end,Radius=function(ref)return ref and 100 or 0 end}
 local TestIsolation={Allows=function(_,t)return not t.attrs.isolated end}
 local Isolation=TestIsolation
 local RunService={IsStudio=function()return false end}

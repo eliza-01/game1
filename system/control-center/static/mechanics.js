@@ -239,16 +239,18 @@
       if(!response.ok||!data.settings)throw new Error(data.error||`HTTP ${response.status}`);
       if(!host.isConnected)return;
       const form=element('form','mx-settings'),grid=element('div','mx-setting-grid');
-      const labels={HitsToDeplete:'Hits to deplete',RewardQuantity:'Wood per tree',RespawnSeconds:'Respawn · sec',ReachStuds:'Reach · studs'};
+      const labels={ResourceHP:'Resource HP',RewardQuantity:'Wood per tree',RespawnSeconds:'Respawn · sec',ImpactDegrees:'Max bend · °',ImpactDurationMs:'Recovery · ms',ImpactSpreadDegrees:'Direction variation · °'};
+      const reaction=element('div','mx-setting-grid');
       for(const [key,value] of Object.entries(data.settings)){
         const field=element('label','mx-setting'),input=element('input');
         input.type='number';input.name=key;input.required=true;input.step='1';
-        input.min=String(data.limits[key][0]);input.max=String(data.limits[key][1]);input.value=String(value);
-        field.append(element('span','mx-setting-name',labels[key]),input);grid.append(field);
+        const [min,max]=data.limits[key];
+        if(min!=null)input.min=String(min);if(max!=null)input.max=String(max);input.value=String(value);
+        field.append(element('span','mx-setting-name',labels[key]),input);(key.startsWith('Impact')?reaction:grid).append(field);
       }
       const actions=element('div','mx-settings-actions'),save=element('button','primary','Save');save.type='submit';
-      actions.append(save,element('p','mx-footnote','Tool power: Database → Weapons. Sync Studio and restart Play after Save.'));
-      form.append(grid,actions);host.append(form);
+      actions.append(save,element('p','mx-footnote','Wood is granted per hit from the total tree yield. Range and arc: equipped weapon. Gathering Power: Database → Weapons. Angles have no gameplay ceiling; 0° bend disables the reaction. Sync Studio and restart Play after Save.'));
+      form.append(element('p','mx-footnote','Resource'),grid,element('p','mx-footnote','Hit reaction · three bones'),reaction,actions);host.append(form);
       form.addEventListener('submit',async event=>{
         event.preventDefault();if(!form.reportValidity()||save.disabled)return;
         save.disabled=true;
@@ -375,7 +377,7 @@
     get('mechanics-domain-description').textContent = domain.description;
     const query = state.query.trim().toLocaleLowerCase('ru');
     const filtered = domain.items.filter(item =>
-      [item.title,item.summary,item.kind,...(item.sockets||[])].join(' ').toLocaleLowerCase('ru').includes(query));
+      [item.title,item.summary,item.kind,item.group||'',...(item.sockets||[])].join(' ').toLocaleLowerCase('ru').includes(query));
     get('mechanics-result-count').textContent = `${filtered.length} / ${domain.items.length}`;
     const host = get('mechanics-list');
     host.replaceChildren();
@@ -385,7 +387,14 @@
         : 'Карты этого раздела пока не опубликованы. Для NPC и Monster предусмотрены индивидуальные карточки и ссылки на скрипты каждого вида.'));
       return;
     }
-    for (const item of filtered) addCard(item, host);
+    let group = null;
+    for (const item of filtered) {
+      if (item.group && item.group !== group) {
+        group = item.group;
+        host.append(element('h4','mx-footnote',group));
+      }
+      addCard(item, host);
+    }
   }
   let loading = null;
   async function load() {

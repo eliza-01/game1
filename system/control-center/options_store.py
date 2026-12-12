@@ -451,6 +451,7 @@ DEFAULT_PAYLOAD = {
     "project": "game1",
     "combat": {
         "stateDurationSeconds": 6.0,
+        "weaponBounceEnabled": False,
     },
     "camera": DEFAULT_CAMERA.copy(),
     "healthUi": deepcopy(HEALTH_UI_DEFAULTS),
@@ -501,6 +502,8 @@ class OptionsStore:
         duration = float(combat.get("stateDurationSeconds") or 0)
         if not (0 <= duration <= 3600):
             raise ValueError("combat state duration must be 0..3600 seconds")
+        if type(combat.get("weaponBounceEnabled", False)) is not bool:
+            raise ValueError("combat.weaponBounceEnabled must be boolean")
         normalize_camera(payload.get("camera") or {})
         presets = payload.get("cameraPresets") or []
         if not isinstance(presets, list) or len(presets) > 32:
@@ -545,6 +548,7 @@ class OptionsStore:
             '\tproject = "game1",',
             "\tcombat = table.freeze({",
             f"\t\tstateDurationSeconds = {float(combat['stateDurationSeconds']):.12g},",
+            f"\t\tweaponBounceEnabled = {lua_literal(combat.get('weaponBounceEnabled', False))},",
             "\t}),",
             "\tcamera = table.freeze({",
             *(f"\t\t{key} = {value:.12g}," for key,value in camera.items()),
@@ -725,8 +729,11 @@ class OptionsStore:
     def update(self, request: dict) -> dict:
         payload = self._read()
         combat = request.get("combat")
-        if isinstance(combat, dict) and "stateDurationSeconds" in combat:
-            payload.setdefault("combat", {})["stateDurationSeconds"] = float(combat["stateDurationSeconds"])
+        if isinstance(combat, dict):
+            if "stateDurationSeconds" in combat:
+                payload.setdefault("combat", {})["stateDurationSeconds"] = float(combat["stateDurationSeconds"])
+            if "weaponBounceEnabled" in combat:
+                payload.setdefault("combat", {})["weaponBounceEnabled"] = combat["weaponBounceEnabled"]
         animations = request.get("characterAnimations")
         if isinstance(animations, dict):
             for key in ("deathPlaybackPercent", "revivePlaybackPercent"):

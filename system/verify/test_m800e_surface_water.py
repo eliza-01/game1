@@ -45,9 +45,9 @@ class SurfaceWaterTest(unittest.TestCase):
         selected={'surface':{'grass':':asset:step','wood':':asset:step'}}
         self.save('materials',selected,confirmMerge=True);self.assertEqual(self.env.load()['materials'],selected)
         self.assertEqual(self.env.load()['combat'],original['combat']);self.assertEqual(self.runtime()['materials'],{'surface':{'grass':'step|:asset:step','wood':'step|:asset:step'}})
-        self.save('combat',snap['combat'],confirmMerge=True);self.assertEqual(self.env.snapshot()['mergeConflicts'],{'materials':{},'combat':{}})
-        self.assertEqual(set(self.runtime()['combat']['melee']),{'surface','actor'})
-        self.assertEqual(self.runtime()['combat']['melee']['surface']['stone'],'hit|:stone:hit')
+        self.save('combat',snap['combat'],confirmMerge=True,confirmImpactMigration=True);self.assertEqual(self.env.snapshot()['mergeConflicts'],{'materials':{},'combat':{}})
+        self.assertEqual(set(self.runtime()['combat']['slash']),{'surface','actor'})
+        self.assertEqual(self.runtime()['combat']['slash']['surface']['stone'],'hit|:stone:hit')
     def test_water_common_approval_replacement_export(self):
         self.legacy();before=self.env.load();p={e:'' for e in EVENTS};p.update(waterenter=':splash:waterenter',waterexit=':splash:waterexit')
         result=self.save('events',p);rt=self.runtime();self.assertEqual(rt['events'],{'waterenter':'waterenter|:splash:waterenter'})

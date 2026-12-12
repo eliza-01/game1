@@ -3188,7 +3188,7 @@ return table.freeze({
         }),
         table.freeze({
             ["arc"] = 108,
-            ["attackSpeedDelta"] = 0,
+            ["attackSpeedDelta"] = 30,
             ["critChance"] = 8,
             ["damage"] = 10,
             ["gatheringPower"] = 1,

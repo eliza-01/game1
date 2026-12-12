@@ -24,6 +24,7 @@ export type DamageQuery = {
     verticalPadding: number,
     facingDirection: Vector3?,
     baseDamage: number?,
+    weaponType: string?,
 }
 
 function AttackDamageResolver.Apply(query: DamageQuery): (number, Model?, number)
@@ -73,7 +74,7 @@ function AttackDamageResolver.Apply(query: DamageQuery): (number, Model?, number
             elseif character:GetAttribute("LastAttackHitZone") == nil then
                 character:SetAttribute("LastAttackHitZone", "body")
             end
-            if accepted then ContactAudio.Actor(hitPosition) end
+            if accepted then ContactAudio.Actor(hitPosition, query.weaponType) end
             if finalDamage > 0 then
                 damagedTargets += 1
                 HitEffectService.Publish(character, model, model:GetAttribute("LastCritical") == true, hitPosition)

@@ -15,6 +15,11 @@ function GameOptions.CombatStateDurationSeconds(): number
 	return math.clamp(finite(combat.stateDurationSeconds, 6), 0, 3600)
 end
 
+-- Global authoring switch, applied on a fresh Play/server; old registries default OFF.
+function GameOptions.WeaponBounceEnabled(): boolean
+    return (Registry.combat or {}).weaponBounceEnabled == true
+end
+
 function GameOptions.CharacterLifePlaybackPercent(slot: any): number
 	local life = Registry.characterAnimations or {}
 	local normalized = string.lower(tostring(slot or ""))

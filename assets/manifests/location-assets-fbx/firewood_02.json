@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "slug": "firewood_02",
+  "sourceSha256": "187f9311193aeaa4c15c0bbc9999d2f4554d92fc62f62fd11cf78a712ecdb33f",
+  "analysis": {
+    "schemaVersion": 1,
+    "meshes": [
+      {
+        "name": "firewood",
+        "armature": "",
+        "vertices": 8,
+        "bones": [],
+        "influencedBones": [],
+        "role": "visual",
+        "physics": {
+          "role": "visual",
+          "canCollide": null,
+          "canQuery": null,
+          "canTouch": false,
+          "doubleSided": false,
+          "collisionFidelity": null,
+          "physicsOnly": false
+        }
+      }
+    ],
+    "hasCollider": false,
+    "armatures": [],
+    "unassignedArmatures": []
+  }
+}

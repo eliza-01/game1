@@ -211,7 +211,7 @@
     const gains=Object.fromEntries(Array.from(el('mixer-channels').querySelectorAll('[data-channel]'),n=>[n.dataset.channel,Number(n.value)/100]));
     mix=await api('/mixer',{gains,revision:mix.revision});showMixer();mixStatus('Saved · next Play / Runtime build','success');
   },mixStatus);};
-  let env=null,envZone='',envDrafts=new Map(),eventDrafts={},materialDrafts={},categoryDrafts={},combatDrafts={},combatMode="melee";
+  let env=null,envZone='',envDrafts=new Map(),eventDrafts={},materialDrafts={},categoryDrafts={},combatDrafts={};
   const envStatus=(message,kind='')=>{el('environment-status').textContent=message;el('environment-status').dataset.kind=kind;};
   const defaults={priority:0,fade:2,volume:1,intervalMin:15,intervalMax:45,music:'',day:'',night:'',random:''};
   const slotTypes={music:'music',day:'ambient',night:'ambient',random:'ambient'};
@@ -231,11 +231,11 @@
     return eventSections[page].map(([label,keys])=>`<section class="sound-wide sound-event-section"><h4>${escape(label)}</h4>${keys.map(k=>groupSelect(k,eventLabels[k],k,eventDrafts[k]??env.events[k]??'')).join('')}</section>`).join('')+weapon+
       `<p class="sound-hint sound-wide">${page==='gameplay-events'?'Common water contacts and successful player weapon changes. Swim strokes and equip animation sounds remain in Timelines.':'Rain / thunder / storm: no authoritative game event yet.'}</p>`;
   }
-  const groupSelect=(key,label,event,value,empty='None')=>{
+  const groupSelect=(key,label,event,value,empty='None',compact=false)=>{
     const groups=env.groups.filter(g=>g.events.includes(event));
     const options=groups.map(g=>`<option value="${escape(g.id)}" ${g.id===value?'selected':''}>${escape(g.label)} · ${g.approvedByEvent[event]||0} approved</option>`).join('');
     const missing=value&&!groups.some(g=>g.id===value)?`<option value="${escape(value)}" selected>Unavailable · ${escape(value)}</option>`:'';
-    return `<label class="sound-field">${escape(label)}<select data-env-field="${escape(key)}"><option value="">${escape(empty)}</option>${options}${missing}</select></label>`;
+    return `<label class="sound-field">${compact?'':escape(label)}<select aria-label="${escape(label)}" data-env-field="${escape(key)}"><option value="">${escape(empty)}</option>${options}${missing}</select></label>`;
   };
   const materialSources=['surface'];
   const materialValue=(source,family)=>materialDrafts[`${source}:${family}`]??env.materials?.[source]?.[family]??'';
@@ -256,7 +256,14 @@
     editor.querySelector('[data-category-empty]').hidden=visible!==0;
   }
 
-  const combatModes=['melee','bow'];
+  const combatModes=['slash','blunt','pierce'];
+  const impactLabel=mode=>mode.charAt(0).toUpperCase()+mode.slice(1);
+  const impactRows=()=>['body',...env.materialFamilies];
+  const impactSource=family=>family==='body'?'actor':'surface';
+  const impactFamily=family=>family==='body'?'':family;
+  const impactKey=(mode,family)=>`${mode}:${impactSource(family)}:${impactFamily(family)}`;
+  const impactValue=(mode,family)=>combatValue(mode,impactSource(family),impactFamily(family));
+  const impactSuggestion=(mode,family)=>{const id=`:${family}_${mode}:hit`;return env.groups.some(g=>g.id===id&&g.events.includes('hit'))?id:'';};
   const combatValue=(mode,source,family)=>combatDrafts[`${mode}:${source}:${family||''}`]??(source==='actor'?env.combat?.[mode]?.actor:env.combat?.[mode]?.[source]?.[family])??'';
   const dirtyEnvironment=()=>envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length||Object.keys(categoryDrafts).length||Object.keys(combatDrafts).length;
   const zoneDraft=()=>envDrafts.get(envZone)||{...defaults,...env?.zones[envZone]};
@@ -282,9 +289,8 @@
       el('environment-save').disabled=!current.ready;
       el('environment-clear').disabled=!env.zones[envZone];
     }else if(combat){
-      el('environment-fields').innerHTML='<label class="sound-field sound-wide">Contact type<select data-combat-mode><option value="melee">Melee / NPC / Monster</option><option value="bow">Arrow impact</option></select></label><p class="sound-hint sound-wide">Common hit groups · confirmed contacts only. Blank = silent. Registered assets use Surface Material; ordinary Roblox Parts use their native Material. Body is independent of technical collider material.</p>'+groupSelect(`${combatMode}:actor:`,'Actor · body','hit',combatValue(combatMode,'actor'),'None')+
-        materialSources.map(source=>`<div class="sound-material-bank"><b>All surfaces</b>${env.materialFamilies.map(family=>groupSelect(`${combatMode}:${source}:${family}`,family.charAt(0).toUpperCase()+family.slice(1),'hit',combatValue(combatMode,source,family),'None')).join('')}</div>`).join('');
-      el('environment-fields').querySelector('[data-combat-mode]').value=combatMode;
+      const pending=impactRows().reduce((n,f)=>n+combatModes.filter(m=>!impactValue(m,f)&&impactSuggestion(m,f)).length,0);
+      el('environment-fields').innerHTML=`<p class="sound-hint sound-wide">Impact profiles · confirmed contacts only. Blank = silent. Registered assets use Surface Material; native parts use their Material.</p><div class="sound-wide sound-impact-wrap"><table class="sound-impact-matrix"><thead><tr><th scope="col">Material</th>${combatModes.map(m=>`<th scope="col">${impactLabel(m)}<small>${escape((env.impactProfiles[m]||[]).join(' · '))}</small></th>`).join('')}</tr></thead><tbody>${impactRows().map(f=>`<tr><th scope="row">${impactLabel(f)}</th>${combatModes.map(m=>`<td>${groupSelect(impactKey(m,f),`${impactLabel(f)} · ${impactLabel(m)}`,'hit',impactValue(m,f),'None',true)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="sound-wide actions"><button type="button" data-impact-suggest ${pending?'':'disabled'}>Fill matching names · ${pending}</button></div><p class="sound-hint sound-wide">Common WAV: wood_slash_hit_01.wav. Fill matches only empty cells; Save applies the draft.</p>`;
       el('environment-save').disabled=false;
     }else if(materials){
       el('environment-fields').innerHTML='<p class="sound-hint sound-wide">Common run-step groups · existing Timeline markers own timing. Blank = keep the Timeline sound. Registered assets use Surface Material; ordinary Roblox Parts use their native Material.</p>'+
@@ -307,9 +313,9 @@
   }
   async function loadEnvironment(){env=await api('/environment');envDrafts.clear();eventDrafts={};materialDrafts={};categoryDrafts={};combatDrafts={};showEnvironment();}
   el('environment-zone').onchange=e=>{envZone=e.target.value;showEnvironment();};
-  el('environment-fields').onclick=e=>{if(e.target.matches('[data-category-reset]')){for(const [name,family] of Object.entries(env.materialCategoryDefaults[categorySource]))categoryDrafts[`${categorySource}:${name}`]=family;showEnvironment();}};
+  el('environment-fields').onclick=e=>{if(e.target.matches('[data-impact-suggest]')){for(const f of impactRows())for(const m of combatModes){const key=impactKey(m,f),suggestion=impactSuggestion(m,f);if(!impactValue(m,f)&&suggestion)combatDrafts[key]=suggestion;}showEnvironment();return;}if(e.target.matches('[data-category-reset]')){for(const [name,family] of Object.entries(env.materialCategoryDefaults[categorySource]))categoryDrafts[`${categorySource}:${name}`]=family;showEnvironment();}};
   el('environment-fields').onkeydown=e=>{if(e.target.matches('[data-category-search]')&&e.key==='Enter')e.preventDefault();};
-  el('environment-fields').oninput=e=>{if(e.target.matches('[data-category-search]')){categorySearch=e.target.value;filterCategories();return;}if(e.target.matches('[data-category-source]')){categorySource=e.target.value;showEnvironment();return;}if(e.target.matches('[data-native-category]')){categoryDrafts[`${categorySource}:${e.target.dataset.nativeCategory}`]=e.target.value;return;}if(e.target.matches('[data-combat-mode]')){combatMode=e.target.value;showEnvironment();return;}const key=e.target.dataset.envField;if(!key)return;if(page==='environment-zones'){const draft=zoneDraft();draft[key]=e.target.type==='number'?e.target.valueAsNumber:e.target.value;envDrafts.set(envZone,draft);}else if(page==='environment-materials')materialDrafts[key]=e.target.value;else if(page==='environment-combat')combatDrafts[key]=e.target.value;else eventDrafts[key]=e.target.value;};
+  el('environment-fields').oninput=e=>{if(e.target.matches('[data-category-search]')){categorySearch=e.target.value;filterCategories();return;}if(e.target.matches('[data-category-source]')){categorySource=e.target.value;showEnvironment();return;}if(e.target.matches('[data-native-category]')){categoryDrafts[`${categorySource}:${e.target.dataset.nativeCategory}`]=e.target.value;return;}const key=e.target.dataset.envField;if(!key)return;if(page==='environment-zones'){const draft=zoneDraft();draft[key]=e.target.type==='number'?e.target.valueAsNumber:e.target.value;envDrafts.set(envZone,draft);}else if(page==='environment-materials')materialDrafts[key]=e.target.value;else if(page==='environment-combat'){combatDrafts[key]=e.target.value;const btn=el('environment-fields').querySelector('[data-impact-suggest]');const n=impactRows().reduce((sum,f)=>sum+combatModes.filter(m=>!impactValue(m,f)&&impactSuggestion(m,f)).length,0);if(btn){btn.disabled=!n;btn.textContent=`Fill matching names · ${n}`;}}else eventDrafts[key]=e.target.value;};
   el('environment-refresh').onclick=()=>run(async()=>{if(dirtyEnvironment()&&!confirm('Discard unsaved environment edits?'))return;await loadEnvironment();},envStatus);
   async function saveEnvironment(clear=false){
     if(page==='environment-zones'){
@@ -317,9 +323,11 @@
     }else if(page==='environment-combat'){
       const conflicts=env.mergeConflicts?.combat||{};
       const confirmMerge=Object.keys(conflicts).length>0;
-      if(confirmMerge&&!confirm('Merge different Terrain / Assets sound groups for both contact types? Review the selected groups and warnings.'))return;
+      if(confirmMerge&&!confirm('Merge different Terrain / Assets sound groups? Review the selected groups and warnings.'))return;
+      const confirmImpactMigration=env.impactMigration===true;
+      if(confirmImpactMigration&&!confirm('Migrate Melee / Bow to Slash / Blunt / Pierce? Review the selected groups; Bow takes priority in Pierce.'))return;
       const profile=Object.fromEntries(combatModes.map(mode=>[mode,{actor:combatValue(mode,'actor'),...Object.fromEntries(materialSources.map(source=>[source,Object.fromEntries(env.materialFamilies.map(family=>[family,combatValue(mode,source,family)]))]))}]));
-      env=await api('/environment',{mode:'combat',profile,confirmMerge,revision:env.revision});combatDrafts={};
+      env=await api('/environment',{mode:'combat',profile,confirmMerge,confirmImpactMigration,revision:env.revision});combatDrafts={};
     }else if(page==='environment-materials'){
       const confirmMerge=Object.keys(env.mergeConflicts?.materials||{}).length>0;
       if(confirmMerge&&!confirm('Merge different Terrain / Assets sound groups? Review the selected groups and warnings.'))return;

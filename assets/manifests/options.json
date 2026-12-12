@@ -2,7 +2,8 @@
   "schemaVersion": 1,
   "project": "game1",
   "combat": {
-    "stateDurationSeconds": 6.0
+    "stateDurationSeconds": 6.0,
+    "weaponBounceEnabled": false
   },
   "characterAnimations": {
     "deathPlaybackPercent": 50.0,

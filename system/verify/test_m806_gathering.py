@@ -31,16 +31,18 @@ class GatheringTests(unittest.TestCase):
             with patch.object(gathering,'load',lambda root_arg=root:gathering.validate(json.loads((root_arg/gathering.SOURCE).read_text()))),patch.object(gathering,'save',lambda values,expected,_save=gathering.save:_save(values,expected,root)):
                 status,data=dispatch(urlparse('/api/mechanics/gathering-settings'),{},lambda:{})
                 self.assertEqual(status,200)
-                new={**original,'HitsToDeplete':7}
+                new={**original,'ResourceHP':7,'ImpactDegrees':180,'ImpactSpreadDegrees':360}
                 def save(v,expected=original):return dispatch_post('/api/mechanics/gathering-settings',lambda:{'settings':v,'expected':expected},{})
                 self.assertEqual(save(new)[0],200);gathering.verify(root)
                 self.assertEqual(save(new)[0],409)
-                self.assertEqual(save({**new,'ReachStuds':0},new)[0],400)
+                self.assertNotIn('ReachStuds',data['settings'])
+                self.assertNotIn('ReachStuds',data['limits'])
+                self.assertEqual(save({**new,'ReachStuds':7},new)[0],400)
                 self.assertEqual(save({**new,'RewardQuantity':True},new)[0],400)
                 (root/gathering.OUTPUT).write_text('stale')
                 with self.assertRaisesRegex(ValueError,'stale'):gathering.verify(root)
         card=[d for d in snapshot()['domains'] if d['id']=='gathering'][0]['items'][0]
-        self.assertEqual(card['id'],'woodcutting')
+        self.assertEqual(card['id'],'woodcutting');self.assertEqual(card['group'],'Trees')
         self.assertTrue(all((ROOT/x['path']).is_file() for x in card['sources']))
 
     def test_existing_asset_migration_preserves_publication(self):
@@ -121,10 +123,17 @@ class GatheringBrowser(unittest.TestCase):
                 page.add_script_tag(content="window.fetch=async (url,opts)=>{const [s,d]=await fixtureRequest(url,opts?.method||'GET',opts?.body||'{}');return {ok:s===200,status:s,json:async()=>d}}; document.getElementById('mechanics-view').hidden=false; document.getElementById('mechanics-view').style.display='block';")
                 page.add_script_tag(path=static/'mechanics.js');page.evaluate('game1MechanicsLoad()')
                 page.locator('#mx-tab-gathering').click(force=True);page.locator('[data-id=woodcutting] summary').click(force=True)
-                field=page.locator('input[name=HitsToDeplete]');field.fill('8',force=True)
+                field=page.locator('input[name=ResourceHP]');field.fill('8',force=True)
+                self.assertEqual(page.locator('input[name=ReachStuds]').count(),0)
+                for key,value in [('ImpactDegrees','180'),('ImpactSpreadDegrees','360')]:
+                    angle=page.locator(f'input[name={key}]')
+                    self.assertIsNone(angle.get_attribute('max'));angle.fill(value,force=True)
                 page.locator('[data-id=woodcutting] button[type=submit]').click(force=True)
                 page.wait_for_function("document.getElementById('mechanics-status').textContent.includes('Gathering saved')")
-                self.assertEqual(load(root)['HitsToDeplete'],8);gathering.verify(root)
+                self.assertEqual(load(root)['ResourceHP'],8);gathering.verify(root)
+                self.assertEqual(page.locator('#mx-tab-gathering').inner_text().split('\n')[0],'Farm')
+                self.assertEqual(load(root)['ImpactDegrees'],180)
+                self.assertEqual(load(root)['ImpactSpreadDegrees'],360)
                 self.assertFalse(errors,errors);browser.close()
 
 if __name__=='__main__':unittest.main()

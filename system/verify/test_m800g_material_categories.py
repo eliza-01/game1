@@ -40,11 +40,11 @@ class MaterialCategories(unittest.TestCase):
     def test_migration_export_and_reset(self):
         initial=self.read();self.assertEqual(initial['materialFamilies'][0],'ground');self.assertNotIn('earth',initial['materialFamilies'])
         self.assertEqual(initial['materials']['surface'],{'ground':':boots_earth:step'})
-        self.assertEqual(initial['combat']['bow']['surface'],{'ground':':stone:hit'})
+        self.assertEqual(initial['combat']['pierce']['surface'],{'ground':':stone:hit'})
         self.env.export();self.assertEqual(self.env.load(),self.legacy)
         self.assertEqual(self.runtime()['materials']['surface'],{'ground':'step|:boots_earth:step'})
-        self.assertEqual(self.runtime()['combat']['melee']['surface'],{'ground':'hit|:ground:hit'})
-        self.assertEqual(self.runtime()['combat']['bow']['surface'],{'ground':'hit|:stone:hit'})
+        self.assertEqual(self.runtime()['combat']['slash']['surface'],{'ground':'hit|:ground:hit'})
+        self.assertEqual(self.runtime()['combat']['pierce']['surface'],{'ground':'hit|:stone:hit'})
         full={**initial['materialCategories'], 'terrain':{**initial['materialCategories']['terrain'],'Limestone':'ground','Grass':'','Sandstone':'stone'}, 'parts':{**initial['materialCategories']['parts'],'Limestone':'sand'}}
         code,snap=self.write(materialCategories=full);self.assertEqual(code,200,snap)
         overrides={'terrain':{'Limestone':'ground','Grass':'','Sandstone':'stone'},'parts':{'Limestone':'sand'}}

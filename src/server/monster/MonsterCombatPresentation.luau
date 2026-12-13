@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local Catalog = require(Shared:WaitForChild("world"):WaitForChild("MnpcVisualCatalog"))
 local Identity = require(Shared:WaitForChild("world"):WaitForChild("MnpcVisualIdentity"))
 local AnimationSpeedScaling = require(Shared:WaitForChild("animation"):WaitForChild("AnimationSpeedScaling"))
+local CharacterMovementConfig = require(Shared:WaitForChild("character"):WaitForChild("CharacterMovementConfig"))
 
 local MonsterCombatPresentation = {}
 local ATTACK_PURSUIT_PLAYBACK_EPSILON = 0.02
@@ -80,16 +81,22 @@ end
 
 function MonsterCombatPresentation.Stop(agent: any)
     stopTrack(agent.runTrack)
+    stopTrack(agent.walkTrack)
     stopTrack(agent.combatIdleTrack)
     stopTrack(agent.attackTrack)
     agent.attackTrack = nil
 end
 
 -- Combat AI tracks are distinct from the spawner's idle/death owner.
-function MonsterCombatPresentation.PrepareBinding(animator: Animator, runRow: any?, idleRow: any?, nativeAttackRows: {any}?): any
+function MonsterCombatPresentation.PrepareBinding(animator: Animator, runRow: any?, idleRow: any?, nativeAttackRows: {any}?, walkRow: any?): any
     local binding = {animator = animator, nativeAttacks = {}}
     local ok, err = pcall(function()
         binding.runTrack = runRow and MonsterCombatPresentation.LoadTrack(animator, runRow, true) or nil
+        if walkRow and (not runRow or walkRow.animationId ~= runRow.animationId) then
+            binding.walkTrack = MonsterCombatPresentation.LoadTrack(animator, walkRow, true)
+        elseif walkRow and binding.runTrack then
+            binding.walkUsesRunTrack = true
+        end
         binding.combatIdleTrack = idleRow and MonsterCombatPresentation.LoadTrack(animator, idleRow, true) or nil
         for _, row in ipairs(nativeAttackRows or {}) do
             binding.nativeAttacks[row.clipId] = MonsterCombatPresentation.LoadTrack(animator, row, false)
@@ -104,7 +111,7 @@ end
 
 function MonsterCombatPresentation.DestroyBinding(binding: any)
     for _, track in pairs(binding.nativeAttacks or {}) do pcall(function() track:Destroy() end) end
-    for _, name in ipairs({"runTrack", "combatIdleTrack"}) do
+    for _, name in ipairs({"runTrack", "walkTrack", "combatIdleTrack"}) do
         local track = binding[name]
         if track then pcall(function() track:Destroy() end) end
     end
@@ -114,6 +121,8 @@ function MonsterCombatPresentation.ApplyBinding(agent: any, binding: any)
     agent.animator = binding.animator
     agent.nativeAttacks = binding.nativeAttacks
     agent.runTrack = binding.runTrack
+    agent.walkTrack = binding.walkTrack
+    agent.walkUsesRunTrack = binding.walkUsesRunTrack
     agent.combatIdleTrack = binding.combatIdleTrack
 end
 
@@ -122,12 +131,15 @@ function MonsterCombatPresentation.ReleaseBinding(agent: any)
     agent.nativeAttacks = nil
     agent.animator = nil
     agent.runTrack = nil
+    agent.walkTrack = nil
+    agent.walkUsesRunTrack = nil
     agent.combatIdleTrack = nil
 end
 
 function MonsterCombatPresentation.PlayCombatIdle(agent: any)
     if agent.attacking or not agent.active then return end
     stopTrack(agent.runTrack)
+    stopTrack(agent.walkTrack)
     stopTrack(agent.attackTrack)
     local track = agent.combatIdleTrack
     if track then
@@ -143,6 +155,7 @@ function MonsterCombatPresentation.PlayRun(agent: any, pursuitMultiplier: number
         -- compositor samples Run and writes only the lower-body bones.
         return
     end
+    stopTrack(agent.walkTrack)
     stopTrack(agent.combatIdleTrack)
     stopTrack(agent.attackTrack)
     local track = agent.runTrack
@@ -153,6 +166,40 @@ function MonsterCombatPresentation.PlayRun(agent: any, pursuitMultiplier: number
     agent.model:SetAttribute("MonsterAnimationState", "run")
 end
 
+
+function MonsterCombatPresentation.PlayWalk(agent: any, movementMultiplier: number?)
+    if agent.attacking or not agent.active then return end
+    stopTrack(agent.combatIdleTrack)
+    stopTrack(agent.attackTrack)
+    local track = agent.walkTrack or agent.runTrack
+    if track ~= agent.runTrack then stopTrack(agent.runTrack) end
+    if track then
+        -- Match the authored Walk cadence. If no Walk clip is published,
+        -- reuse Run at the canonical Walk/Run ratio instead of allocating a copy.
+        local hasWalk = agent.walkTrack ~= nil or agent.walkUsesRunTrack == true
+        local channel = hasWalk and "walk" or "run"
+        local ratio = hasWalk and 1 or CharacterMovementConfig.WalkSpeedMultiplier
+        local speed = AnimationSpeedScaling.ResolveScaleForAnimation(agent.model, channel, track.Animation and track.Animation.AnimationId)
+            * ratio * math.max(0.01, movementMultiplier or 1)
+        if track.IsPlaying then track:AdjustSpeed(speed) else track:Play(0.08, 1, speed) end
+    end
+    agent.model:SetAttribute("MonsterAnimationState", "walk")
+end
+
+
+-- The live AI tick and late rig binding share the same presentation decision.
+function MonsterCombatPresentation.PlayNavigation(agent: any, multiplier: number?)
+    local state = agent.recoveryNavigation
+    if agent.homeRecall then
+        MonsterCombatPresentation.Stop(agent)
+    elseif state and (state.mode == "Retry" or state.mode == "BlockedWait") then
+        MonsterCombatPresentation.PlayCombatIdle(agent)
+    elseif agent.returning then
+        MonsterCombatPresentation.PlayWalk(agent, multiplier)
+    else
+        MonsterCombatPresentation.PlayRun(agent, multiplier)
+    end
+end
 
 local function attackPursuitPlaybackSpeed(agent: any, movementMultiplier: number?): number
     return AnimationSpeedScaling.ResolveScaleForAnimation(agent.model, "run", agent.runTrack and agent.runTrack.Animation and agent.runTrack.Animation.AnimationId) * math.max(0.01, movementMultiplier or DEFAULT_PURSUIT_MULTIPLIER)
@@ -182,6 +229,7 @@ end
 
 function MonsterCombatPresentation.PlayAttack(agent: any, row: any, percent: number)
     stopTrack(agent.runTrack)
+    stopTrack(agent.walkTrack)
     stopTrack(agent.combatIdleTrack)
     stopTrack(agent.attackTrack)
     agent.attackTrack = (agent.nativeAttacks and agent.nativeAttacks[row.clipId]) or MonsterCombatPresentation.LoadTrack(agent.animator, row, false)

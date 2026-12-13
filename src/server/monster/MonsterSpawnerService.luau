@@ -291,12 +291,14 @@ local function spawnOne(state: any): Model?
         end
         if model:GetAttribute("MonsterCombatActive") == true then
             MonsterSoundEvents.Emit(model, "aggro")
-            wanderController:Stop(entry)
+            wanderController:Stop(entry, true)
+            model:SetAttribute("MonsterWanderRouteLength", 0)
             idlePresentation.stopIdleState(entry)
             idlePresentation.stopTrack(entry.combatIdleTrack)
             model:SetAttribute("MonsterIdleVariant", nil)
         else
             wanderController:Stop(entry)
+            model:SetAttribute("MonsterWanderRouteLength", 0)
             if model:GetAttribute("InCombat") == true then
                 idlePresentation.playCombatIdleState(model, entry)
             else
@@ -310,6 +312,7 @@ local function spawnOne(state: any): Model?
             return
         end
         wanderController:Stop(entry)
+        model:SetAttribute("MonsterWanderRouteLength", 0)
         if model:GetAttribute("InCombat") == true then
             idlePresentation.playCombatIdleState(model, entry)
         else

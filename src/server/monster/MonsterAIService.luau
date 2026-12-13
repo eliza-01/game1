@@ -39,15 +39,11 @@ local setState = CombatState.SetState
 -- Movement and its per-agent path/blocked state are owned by MonsterChaseNavigation.
 local stopNavigation = Navigation.StopNavigation
 local runSpeedStuds = Navigation.RunSpeedStuds
+local walkSpeedStuds = Navigation.WalkSpeedStuds
 local navigateTo = Navigation.NavigateTo
 
 local function presentNavigation(agent: any)
-    local state=agent.recoveryNavigation
-    if state and (state.mode=="Retry" or state.mode=="BlockedWait") then
-        Presentation.PlayCombatIdle(agent)
-    else
-        Presentation.PlayRun(agent, Navigation.PresentationMultiplier(agent))
-    end
+    Presentation.PlayNavigation(agent, Navigation.PresentationMultiplier(agent))
 end
 
 local AttackMovement = table.freeze({
@@ -97,7 +93,7 @@ local function beginReturn(agent: any, reason: string)
         Presentation.Stop(agent)
         HomeRecall.Begin(agent)
     else
-        Presentation.PlayRun(agent)
+        Presentation.PlayWalk(agent)
     end
 end
 
@@ -113,7 +109,7 @@ local function updateReturn(agent: any)
         return
     end
     setState(agent, "Return")
-    if navigateTo(agent, home, runSpeedStuds(agent)) == "StuckTimeout" then
+    if navigateTo(agent, home, walkSpeedStuds(agent)) == "StuckTimeout" then
         Trace.Event(agent,"RETURN","StuckTimeout")
         agent.model:SetAttribute("MonsterLastReturnReason", "StuckTimeout")
         agent.model:SetAttribute("MonsterLastReturnRecoveryMode", agent.model:GetAttribute("MonsterRecoveryMode") or "None")

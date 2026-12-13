@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0032.md",
-  "specSha256": "5051277161aef34195cf75cab77aaccc125c8d2190b0d083a06f6cdb21311d3f",
+  "specSha256": "4fe3a4ac994140bf6ac5684188b43ca11e0cd8216799aa47d22ac1b1d8cde8e0",
   "dependsOn": [],
-  "revision": 24,
-  "updatedAt": "2026-11-30T17:08:05+00:00",
+  "revision": 26,
+  "updatedAt": "2026-12-13T13:09:24+00:00",
   "tasks": [
     {
       "id": "KBN-0032-T01",
@@ -89,6 +89,12 @@
     {
       "id": "KBN-0032-A07",
       "title": "M594: BlockedWait внутри 40 studs; спуститься к монстру, подойти вплотную, проверить обычную атаку и LOS, урон/приближение будят один новый подход; неподвижная цель не вызывает повторный поиск (Studio и Runtime Draft)",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0032-A08",
+      "title": "M817: Chase Run → Return Walk из любой точки; переход границы Home Leash, повторный aggro, поздний rig binding, препятствия, Death Chase и смерть. Studio Legacy/Experimental и Published DEV с двумя клиентами.",
       "status": "NOT_RUN",
       "evidence": ""
     }

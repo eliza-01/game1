@@ -36,6 +36,7 @@ function Dispatch.Prepare()
 end
 Dispatch.Initialize=Legacy.Initialize
 Dispatch.RunSpeedStuds=Legacy.RunSpeedStuds
+Dispatch.WalkSpeedStuds=Legacy.WalkSpeedStuds
 function Dispatch.ClearPath(agent)
     if Trace.Enabled(agent) then
         local source,line=debug.info(2,"sl")

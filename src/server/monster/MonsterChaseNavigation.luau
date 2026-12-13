@@ -45,9 +45,17 @@ local function stopNavigation(agent: any)
     end
 end
 
-local function runSpeedStuds(agent: any): number
+local function locomotionSpeedStuds(agent: any, mode: string): number
     local runSpeed = math.max(0, finite(agent.model:GetAttribute("RunSpeed"), CharacterMovementConfig.DefaultRunSpeed) + finite(agent.model:GetAttribute("SkillRunSpeedBonus"), 0))
-    return CharacterMovementConfig.RobloxSpeed(nil, runSpeed, "Run")
+    return CharacterMovementConfig.RobloxSpeed(nil, runSpeed, mode)
+end
+
+local function runSpeedStuds(agent: any): number
+    return locomotionSpeedStuds(agent, "Run")
+end
+
+local function walkSpeedStuds(agent: any): number
+    return locomotionSpeedStuds(agent, "Walk")
 end
 
 local function issueDirectMove(agent: any, destination: Vector3, speed: number)
@@ -184,6 +192,7 @@ end
 MonsterChaseNavigation.ClearPath = clearPath
 MonsterChaseNavigation.StopNavigation = stopNavigation
 MonsterChaseNavigation.RunSpeedStuds = runSpeedStuds
+MonsterChaseNavigation.WalkSpeedStuds = walkSpeedStuds
 MonsterChaseNavigation.NavigateTo = navigateTo
 
 return table.freeze(MonsterChaseNavigation)

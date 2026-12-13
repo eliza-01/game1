@@ -77,7 +77,8 @@ local function registerModel(model: Model, random: Random, stepAgent: (any) -> (
                 return
             end
             local slug = string.lower(tostring(model:GetAttribute("MonsterSlug") or ""))
-            local runRow = Presentation.PublishedRows(model, "run")[1] or Presentation.PublishedRows(model, "walk")[1]
+            local walkRow = Presentation.PublishedRows(model, "walk")[1]
+            local runRow = Presentation.PublishedRows(model, "run")[1] or walkRow
             local combatIdleRow = Presentation.PublishedRows(model, "combat_idle")[1] or Presentation.PublishedRows(model, "idle")[1]
             local attackRows = Presentation.PublishedRows(model, "attack")
             if #attackRows == 0 then
@@ -126,7 +127,7 @@ local function registerModel(model: Model, random: Random, stepAgent: (any) -> (
                         return
                     end
                     local ok, tracks = pcall(Presentation.PrepareBinding, animator, runRow, combatIdleRow,
-                        if model:GetAttribute("Game1MnpcVisualKind") == "NPC" then attackRows else nil)
+                        if model:GetAttribute("Game1MnpcVisualKind") == "NPC" then attackRows else nil, walkRow)
                     if not ok then
                         agent.poseBinding:Abort(ticket)
                         warn("[game1][monster-ai] pose preparation failed: " .. tostring(tracks))
@@ -145,7 +146,7 @@ local function registerModel(model: Model, random: Random, stepAgent: (any) -> (
                     Presentation.ApplyBinding(agent, tracks)
                     Presentation.Initialize(agent, runRow, random, AttackExecutor.PursuitSpeedMultiplier)
                     if agent.state == "Chase" or agent.state == "Return" then
-                        Presentation.PlayRun(agent, Navigation.PresentationMultiplier(agent))
+                        Presentation.PlayNavigation(agent, Navigation.PresentationMultiplier(agent))
                     elseif agent.target then
                         Presentation.PlayCombatIdle(agent)
                     end

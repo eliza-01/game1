@@ -87,7 +87,7 @@ class MonsterAgentLifecycleM105(unittest.TestCase):
         self.assertIn('for _, agent in ipairs(toRelease) do releaseAgent(agent) end', self.lifecycle)
 
     def test_old_combat_and_navigation_are_unchanged(self):
-        for expected in ('AttackExecutor.ClearPursuit(agent)', 'Presentation.PlayRun(agent)',
+        for expected in ('AttackExecutor.ClearPursuit(agent)', 'Presentation.PlayWalk(agent)',
                          'CombatState.Decide(', 'TARGET_SCAN_INTERVAL = 0.30',
                          'THINK_INTERVAL = 0.10'):
             self.assertIn(expected, self.ai)

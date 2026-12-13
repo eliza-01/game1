@@ -78,7 +78,7 @@ function MonsterWanderController.new(spawnRandom: Random, spawnGeometry: any, pr
         end
     end
 
-    local function stopWanderMovement(entry: any)
+    local function stopWanderMovement(entry: any, preserveNavigation: boolean?)
         entry.wandering = false
         -- Stop a previous MoveToFinished observer promptly on combat/death/release.
         entry.wanderGeneration = (entry.wanderGeneration or 0) + 1
@@ -92,7 +92,7 @@ function MonsterWanderController.new(spawnRandom: Random, spawnGeometry: any, pr
         stopTrack(entry.runTrack)
         local humanoid = entry.humanoid
         local navigationRoot = entry.navigationRoot
-        if humanoid and navigationRoot and navigationRoot.Parent then
+        if not preserveNavigation and humanoid and navigationRoot and navigationRoot.Parent then
             humanoid.WalkSpeed = 0
             humanoid.AutoRotate = false
             humanoid:Move(Vector3.zero, false)
@@ -131,6 +131,7 @@ function MonsterWanderController.new(spawnRandom: Random, spawnGeometry: any, pr
 
                 stopIdleState(entry)
                 entry.wandering = true
+                entry.wanderGeneration = (entry.wanderGeneration or 0) + 1
                 entry.wanderDestination = destination
                 model:SetAttribute("MonsterIdleVariant", nil)
                 model:SetAttribute("MonsterWanderTargetX", destination.X)
@@ -139,7 +140,7 @@ function MonsterWanderController.new(spawnRandom: Random, spawnGeometry: any, pr
                 model:SetAttribute("MonsterWanderOutsideSpawn", outsideSpawn)
                 refreshWanderLocomotion(model, entry)
 
-                local moveGeneration = entry.wanderGeneration or 0
+                local moveGeneration = entry.wanderGeneration
                 local finished = false
                 local moveConnection = humanoid.MoveToFinished:Connect(function()
                     finished = true
@@ -156,7 +157,11 @@ function MonsterWanderController.new(spawnRandom: Random, spawnGeometry: any, pr
                     and os.clock() < (entry.wanderDeadline or math.huge)
                 do
                     task.wait(0.1)
-                    if entry.wanderGeneration ~= moveGeneration or state.instances[model] ~= entry then
+                    -- A combat edge may arrive while task.wait yields. Never
+                    -- reissue a stale MoveTo or take ownership back from AI.
+                    if entry.wanderGeneration ~= moveGeneration or state.instances[model] ~= entry
+                        or not model.Parent or entry.dying
+                        or model:GetAttribute("MonsterCombatActive") == true or model:GetAttribute("InCombat") == true then
                         break
                     end
                     if MonsterSpawnGeometry.HorizontalDistance(navigationRoot.Position, destination) <= WANDER_ARRIVAL_TOLERANCE then
@@ -175,15 +180,14 @@ function MonsterWanderController.new(spawnRandom: Random, spawnGeometry: any, pr
                     entry.wanderMoveConnection = nil
                 end
 
-                if state.instances[model] == entry and model.Parent and not entry.dying then
+                if entry.wanderGeneration == moveGeneration and state.instances[model] == entry
+                    and model.Parent and not entry.dying and model:GetAttribute("MonsterCombatActive") ~= true then
                     stopWanderMovement(entry)
                     model:SetAttribute("MonsterWanderRouteLength", 0)
-                    if model:GetAttribute("MonsterCombatActive") ~= true then
-                        if model:GetAttribute("InCombat") == true then
-                            playCombatIdleState(model, entry)
-                        else
-                            playBaseIdle(model, entry)
-                        end
+                    if model:GetAttribute("InCombat") == true then
+                        playCombatIdleState(model, entry)
+                    else
+                        playBaseIdle(model, entry)
                     end
                 end
             end
@@ -198,8 +202,10 @@ function MonsterWanderController.new(spawnRandom: Random, spawnGeometry: any, pr
     function controller:Refresh(model: Model, entry: any)
         refreshWanderLocomotion(model, entry)
     end
-    function controller:Stop(entry: any)
-        stopWanderMovement(entry)
+    function controller:Stop(entry: any, preserveNavigation: boolean?)
+        -- Combat owns Humanoid commands after its activation edge, including
+        -- when this attribute notification is delivered deferred.
+        stopWanderMovement(entry, preserveNavigation)
     end
     function controller:Pause(entry: any): boolean
         -- Do not interrupt an actual route; wait for its natural idle pause.

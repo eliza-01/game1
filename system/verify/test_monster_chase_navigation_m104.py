@@ -70,7 +70,9 @@ class MonsterChaseNavigationM104(unittest.TestCase):
 
     def test_speed_conversion_and_stop_semantics(self):
         self.assertIn('CharacterMovementConfig.DefaultRunSpeed', self.nav)
-        self.assertIn('CharacterMovementConfig.RobloxSpeed(nil, runSpeed, "Run")', self.nav)
+        self.assertIn('CharacterMovementConfig.RobloxSpeed(nil, runSpeed, mode)', self.nav)
+        self.assertIn('return locomotionSpeedStuds(agent, "Run")', self.nav)
+        self.assertIn('return locomotionSpeedStuds(agent, "Walk")', self.nav)
         self.assertIn('agent.humanoid:Move(Vector3.zero, false)', self.nav)
         self.assertIn('agent.humanoid:MoveTo(agent.root.Position)', self.nav)
         self.assertIn('agent.humanoid:MoveTo(TargetPolicy.DirectChaseGoal(agent, destination))', self.nav)

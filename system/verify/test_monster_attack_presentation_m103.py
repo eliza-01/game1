@@ -26,7 +26,7 @@ class MonsterM103Tests(unittest.TestCase):
         self.assertIn('require(script.Parent:WaitForChild("MonsterAttackExecutor"))', self.ai)
         self.assertIn('AttackExecutor.Begin(agent, target, AttackMovement, random)', self.ai)
         self.assertIn('Presentation.PlayCombatIdle(agent)', self.ai)
-        self.assertIn('Presentation.PlayRun(agent)', self.ai)
+        self.assertIn('Presentation.PlayWalk(agent)', self.ai)
         self.assertNotIn('DamageService.Apply(', self.ai)
         self.assertNotIn('task.delay(hitTime', self.ai)
         self.assertNotIn('animator:LoadAnimation(', self.ai)

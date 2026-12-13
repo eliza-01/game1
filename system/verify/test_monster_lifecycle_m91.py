@@ -56,7 +56,7 @@ class MonsterLifecycleM91Tests(unittest.TestCase):
         self.assertEqual(wander.count("task.spawn("), 1)
         self.assertIn("and entry.wanderGeneration == moveGeneration", wander)
         self.assertLess(wander.index("entry.wanderMoveConnection:Disconnect()"), wander.index("local function startWanderLoop"))
-        self.assertIn("function controller:Stop(entry: any)", wander)
+        self.assertIn("function controller:Stop(entry: any, preserveNavigation: boolean?)", wander)
         self.assertIn("function controller:Dispose(entry: any)", wander)
 
     def test_death_terminal_hold_then_sink_then_respawn_handoff(self):

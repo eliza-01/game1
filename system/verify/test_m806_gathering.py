@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 import json, shutil, sqlite3, subprocess, sys, unittest
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'system/control-center'))
-from mechanics import gathering
+from mechanics import gathering, wood_carry
 from mechanics.catalog import snapshot
 from api.read_dispatch import dispatch
 from api.write_dispatch import dispatch_post
@@ -109,9 +109,12 @@ class GatheringBrowser(unittest.TestCase):
             root=Path(tmp)
             for path in (gathering.SOURCE,gathering.OUTPUT):
                 (root/path).parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/path,root/path)
+            for path in (wood_carry.SOURCE,wood_carry.OUTPUT):
+                (root/path).parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ROOT/path,root/path)
+            carry_load,carry_save=wood_carry.load,wood_carry.save
             load,save=gathering.load,gathering.save
             def route(url,method,body):
-                with patch.object(gathering,'load',lambda root_arg=root:load(root_arg)),patch.object(gathering,'save',lambda values,expected:save(values,expected,root)):
+                with patch.object(gathering,'load',lambda root_arg=root:load(root_arg)),patch.object(gathering,'save',lambda values,expected:save(values,expected,root)),patch.object(wood_carry,'load',lambda root_arg=root:carry_load(root_arg)),patch.object(wood_carry,'save',lambda values,expected:carry_save(values,expected,root)):
                     if method=='GET':return list(dispatch(urlparse(url),{},lambda:{}))
                     return list(dispatch_post(url,lambda:json.loads(body),{}))
             with sync_playwright() as pw:
@@ -128,12 +131,19 @@ class GatheringBrowser(unittest.TestCase):
                 for key,value in [('ImpactDegrees','180'),('ImpactSpreadDegrees','360')]:
                     angle=page.locator(f'input[name={key}]')
                     self.assertIsNone(angle.get_attribute('max'));angle.fill(value,force=True)
-                page.locator('[data-id=woodcutting] button[type=submit]').click(force=True)
+                page.get_by_role('button',name='Save',exact=True).click(force=True)
                 page.wait_for_function("document.getElementById('mechanics-status').textContent.includes('Gathering saved')")
                 self.assertEqual(load(root)['ResourceHP'],8);gathering.verify(root)
                 self.assertEqual(page.locator('#mx-tab-gathering').inner_text().split('\n')[0],'Farm')
                 self.assertEqual(load(root)['ImpactDegrees'],180)
                 self.assertEqual(load(root)['ImpactSpreadDegrees'],360)
+                page.locator('input[name=BackOffset]').fill('1.25',force=True)
+                page.locator('input[name=HorizontalGap]').fill('0.12',force=True)
+                page.get_by_role('button',name='Save carry',exact=True).click(force=True)
+                page.wait_for_function("document.getElementById('mechanics-status').textContent.includes('Wood carry saved')")
+                self.assertEqual(carry_load(root)['BackOffset'],1.25)
+                self.assertEqual(carry_load(root)['HorizontalGap'],.12)
+                wood_carry.verify(root)
                 self.assertFalse(errors,errors);browser.close()
 
 if __name__=='__main__':unittest.main()

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "gains": {
     "Master": 1.0,
     "Music": 1.0,
@@ -7,6 +7,29 @@
     "Combat": 0.7040000000000001,
     "Characters": 1.0,
     "Objects": 1.0,
-    "Interface": 1.0
+    "Interface": 1.0,
+    "Event_step": 1.0,
+    "Event_jump": 1.0,
+    "Event_land": 1.0,
+    "Event_swim": 1.0,
+    "Event_waterenter": 1.0,
+    "Event_waterexit": 1.0,
+    "Event_attack": 0.12,
+    "Event_release": 1.0,
+    "Event_hit": 1.0,
+    "Event_damage": 1.0,
+    "Event_equip": 0.797,
+    "Event_weaponswitch": 1.0,
+    "Event_idle": 1.0,
+    "Event_combatidle": 1.0,
+    "Event_aggro": 1.0,
+    "Event_spawn": 1.0,
+    "Event_voice": 1.0,
+    "Event_death": 1.0,
+    "Event_fall": 1.0,
+    "Event_wind": 1.0,
+    "Event_dawn": 1.0,
+    "Event_nightfall": 1.0,
+    "Event_random": 1.0
   }
 }

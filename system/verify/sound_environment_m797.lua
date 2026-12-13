@@ -56,7 +56,7 @@ local character={FindFirstChild=function(_,name)if name=='RootCollider' then ret
 local shared={WaitForChild=function(self,name)if name=='audio' or name=='world' then return self else return name end end}
 local services={RunService=run,Workspace={},SoundService=service,Players={LocalPlayer=player},Lighting=lighting,ReplicatedStorage={WaitForChild=function()return shared end}}
 game={PlaceId=42,GetService=function(_,name)return assert(services[name],name)end};script={Parent=shared}
-local modules={SpatialSoundPool=dofile('src/client/audio/SpatialSoundPool.luau'),SoundMixer={Group=function(name)return name end},ZoneVolumeIndex=Index,EnvironmentAudioTrack=dofile('src/client/audio/EnvironmentAudioTrack.luau')}
+local modules={SpatialSoundPool=dofile('src/client/audio/SpatialSoundPool.luau'),SoundMixer={Group=function(name,event)return event and name..":"..event or name end},ZoneVolumeIndex=Index,EnvironmentAudioTrack=dofile('src/client/audio/EnvironmentAudioTrack.luau')}
 require=function(name)return assert(modules[name],name)end
 modules.SoundContentPreloader={WarmCues=function()end,Request=function()end}
 local engine=dofile('src/client/audio/SoundEngine.luau');modules.SoundEngine=engine
@@ -83,8 +83,8 @@ local priorConnects=connects;local controller=dofile('src/client/audio/Environme
 local function sound(id)for _,s in ipairs(made)do if s.Parent and s.SoundId=='rbxassetid://'..id then return s end end end
 player.Character=character;root.Position=vec(0,3,0);step(.25);step(.25);assert(sound(11) and sound(12));near(sound(11).Volume,.8)
 local musicPlays=sound(11).plays;root.Position=vec(0,0,0);step(.25);step(.25);assert(sound(11).plays==musicPlays);near(sound(11).Volume,.4)
-lighting.ClockTime=19;step(.25);assert(sound(13) and sound(17));step(.25);assert(not sound(12));near(sound(13).Volume,.4)
-lighting.ClockTime=6;step(.25);assert(sound(16));assert(controller.PlayEvent('wind',.5));near(sound(15).Volume,.4)
-root.Position=vec(40,0,0);for _=1,13 do step(.25)end;assert(sound(14),'random from active zone')
+lighting.ClockTime=19;step(.25);assert(sound(13) and sound(17) and sound(17).SoundGroup=="Ambience:nightfall");step(.25);assert(not sound(12));near(sound(13).Volume,.4)
+lighting.ClockTime=6;step(.25);assert(sound(16) and sound(16).SoundGroup=="Ambience:dawn");assert(controller.PlayEvent('wind',.5));near(sound(15).Volume,.4);assert(sound(15).SoundGroup=="Ambience:wind")
+root.Position=vec(40,0,0);for _=1,13 do step(.25)end;assert(sound(14) and sound(14).SoundGroup=="Ambience:random",'random from active zone')
 root.Position=vec(25,0,0);step(.25);step(.25);assert(not sound(11) and not sound(12));assert(connects==priorConnects+1,'one scheduler reused')
 print('M797 actual modules: volumes, priority/height/gaps, fade/reversal/retry, day/night, random and wind PASS')

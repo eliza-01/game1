@@ -146,3 +146,15 @@ for i=1,8 do assert(protected:Play(point(i),wood,point(0),'Combat',3)) end
 assert(not protected:Play(point(0),stone,point(0),'Combat',3))
 for i=1,16 do eq(protected.banks.oneShot[i].sound.SoundId,'rbxassetid://'..(100+i));assert(not protected.banks.oneShot[i].busy) end
 print('M800 real modules: approved contact lookup, no body material, radius-cull, fixed reusable points, cold expiry and shared 24-voice priority PASS')
+-- M811: only bound, audible contacts warm; wood/slash comes first.
+local warm=Cues.WarmCues();eq(warm[1],wood);eq(#warm,4)
+local hitPool=Pool.new(parent,{Group=function(c)return c end})
+loadReady=true
+hitPool:WarmContacts({wood,stone,body,arrow,muted})
+eq(#hitPool.banks.oneShot,4)
+for _,v in ipairs(hitPool.banks.oneShot) do assert(not v.warm and not v.busy and v.sound.Parent==parent) end
+-- Random chooses the cold first variant; the already loaded second must play.
+local mixed={event='hit',group='mixed',variants={{key='cold',assetId='999',volume=1,pitch=0,distance=80,duration=.3},wood.variants[1]}}
+assert(hitPool:Play(point(0),mixed,point(0),'Combat',3))
+eq(hitPool.banks.oneShot[1].sound.SoundId,'rbxassetid://1');eq(hitPool.banks.oneShot[1].sound.plays,1)
+print('M811: hit warm list, four stealable voices and ready variant selection PASS')

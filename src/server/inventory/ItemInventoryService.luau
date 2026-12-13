@@ -8,6 +8,7 @@ local StackInventory = require(script.Parent:WaitForChild("ItemStackInventory"))
 local slots = Config.InventorySlots - #Config.StarterTypes
 local inventory = StackInventory.Create(Catalog, slots)
 local Service = {}
+local Carry = require(script.Parent:WaitForChild("WoodCarryService"))
 local remote
 function Service.Start()
     if remote then return end
@@ -26,6 +27,7 @@ function Service.Start()
         remote.Parent = remotes
     end
     Players.PlayerRemoving:Connect(inventory.Remove)
+    Carry.Start()
 end
 function Service.Snapshot(player)
     local rows = inventory.Snapshot(player)
@@ -49,7 +51,13 @@ function Service.GrantBatch(id, awards)
         return false
     end
     for player, amount in pairs(awards) do
-        remote:FireClient(player, {itemId=id, amount=amount, materials=Service.Snapshot(player)})
+        local materials=Service.Snapshot(player)
+        remote:FireClient(player, {itemId=id, amount=amount, materials=materials})
+        local quantity=0
+        for _, row in ipairs(materials) do if row.slug=="wood" then quantity=quantity+row.quantity end end
+        -- Visual errors must never roll back an already committed inventory grant.
+        local ok,err=pcall(Carry.SetCount,player,quantity)
+        if not ok then warn("[game1][wood-carry] "..tostring(err)) end
     end
     return true
 end

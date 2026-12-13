@@ -58,4 +58,20 @@ for mode in pairs(banks) do
     end
 end
 function Cues.HasContacts() return hasContacts end
+function Cues.WarmCues()
+    local refs, seen = {}, {}
+    -- Prioritize wood/slash (the first gathering loop) ahead of the other configured contacts.
+    local slash = banks.slash
+    local wood = slash and worldRows.slash and worldRows.slash.wood
+    if wood and Cues.Get(wood) then refs[1]=wood;seen[wood]=true end
+    local rest={}
+    for ref, radius in pairs(radii) do
+        if radius>0 and not seen[ref] then rest[#rest+1]=ref end
+    end
+    table.sort(rest)
+    for _,ref in ipairs(rest) do refs[#refs+1]=ref end
+    local result={}
+    for _,ref in ipairs(refs) do result[#result+1]=Cues.Get(ref) end
+    return result
+end
 return table.freeze(Cues)

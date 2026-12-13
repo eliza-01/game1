@@ -3,7 +3,7 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 from mechanics.catalog import snapshot, permitted_source
-from mechanics import settings as fireplace_settings, gathering
+from mechanics import settings as fireplace_settings, gathering, wood_carry
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 MAX_SOURCE_BYTES = 256_000
@@ -12,6 +12,11 @@ MAX_SOURCE_BYTES = 256_000
 def route(parsed):
     if parsed.path == '/api/mechanics':
         return 200, snapshot()
+    if parsed.path == '/api/mechanics/wood-carry-settings':
+        try:
+            return 200, {'settings': wood_carry.load(), 'limits': wood_carry.LIMITS}
+        except (ValueError, OSError) as error:
+            return 500, {'error': str(error)}
     if parsed.path == '/api/mechanics/gathering-settings':
         try:
             return 200, {'settings': gathering.load(), 'limits': gathering.LIMITS}
@@ -46,6 +51,17 @@ def route(parsed):
 
 
 def write(path, body, _deps):
+    if path == '/api/mechanics/wood-carry-settings':
+        try:
+            payload = body()
+            if not isinstance(payload, dict):
+                raise ValueError('settings payload must be an object')
+            saved = wood_carry.save(payload.get('settings'), payload.get('expected'))
+            return 200, {'settings': saved, 'studioSyncRequired': True}
+        except ValueError as error:
+            return (409 if 'changed elsewhere' in str(error) else 400), {'error': str(error)}
+        except OSError as error:
+            return 500, {'error': str(error)}
     if path == '/api/mechanics/gathering-settings':
         try:
             payload = body()

@@ -56,8 +56,9 @@ sys.path.insert(0, str(ROOT / 'system/control-center'))
 try:
     from services.item_catalog import ItemCatalog
     ItemCatalog(ROOT).verify()
-    from mechanics import gathering
+    from mechanics import gathering, wood_carry
     gathering.verify(ROOT)
+    wood_carry.verify(ROOT)
 except (OSError, ValueError, TypeError) as exc:
     err(f'Item catalog verification failed: {exc}')
 finally:

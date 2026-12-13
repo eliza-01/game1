@@ -11,8 +11,8 @@
   "dependsOn": [
     "KBN-0048"
   ],
-  "revision": 5,
-  "updatedAt": "2026-12-12T20:45:00+00:00",
+  "revision": 7,
+  "updatedAt": "2026-12-12T21:57:41+00:00",
   "tasks": [
     {
       "id": "KBN-0049-T01",
@@ -59,5 +59,5 @@
       "evidence": "See M806 workflow."
     }
   ],
-  "specSha256": "a62ced90692cde394f965f780bc40f35dd94081f589bd3f8be81d3764fb848dc"
+  "specSha256": "01df25c12371714edbe7d23573a3b60a3d60ffb911f36ceef4ec37ba86411825"
 }

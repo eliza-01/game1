@@ -92,18 +92,24 @@ end
 local function tree(name,x,z)
  local mesh={CFrame=cf(x,5,z),Size=v(6,10,6),Parent=true,Transparency=0,CanCollide=false,CanTouch=false,CanQuery=true,Material='Wood',IsA=function(_,c)return c=='MeshPart' or c=='BasePart'end}
  local model=attrs({Parent=true,mesh=mesh});function model:FindFirstChild(k)return k=='christmas_tree_03' and mesh end
- function model:GetFullName()return name end;function model:GetBoundingBox()error('must not include technical parts')end;function model:GetDescendants()return {mesh}end
+ function model:GetPivot()return mesh.CFrame end;function model:PivotTo(p)mesh.CFrame=p end;function model:GetFullName()return name end;function model:GetBoundingBox()error('must not include technical parts')end;function model:GetDescendants()return {mesh}end
  return model
 end
 local target=tree('allowed',0,0);local other=tree('other',10,0);local disabled=tree('disabled',20,0);disabled:SetAttribute('Game1GatheringDisabled',true)
 local Players={};local workspace={blocked=false};function workspace:Raycast(_,_,params)assert(params.RespectCanCollide and #params.FilterDescendantsInstances==1);if self.blocked then return {Instance={IsDescendantOf=function()return false end}} end end
 local observation; local Environment={Observe=function(fn)observation=fn;fn(target,{slug='christmas_tree_03'});fn(other,{slug='other'});fn(disabled,{slug='christmas_tree_03'})end}
 local rewards=Stacks.Create(Catalog,4);local audio,impacts=0,0
+local falls={}
+local Fall={Begin=function(model,mesh,away,finished)
+ assert(model==target and mesh==target.mesh and math.abs(away.Z+1)<1e-8 and away.X==0)
+ local record={finished=finished};falls[#falls+1]=record
+ return function()record.cancelled=true end
+end}
 local testProfile=table.clone(dofile('src/shared/gathering/GatheringProfile.luau'))
 for k,value in pairs({ResourceHP=5,RewardQuantity=5,RespawnSeconds=60,ImpactDegrees=5}) do testProfile[k]=value end
 local Shared=folder{combat=folder{MeleeArcGeometry=Arc},gathering=folder{GatheringProfile=testProfile},balance=folder{Balance={Weapon=function(id)if id=='axe' then return {type='axe',gatheringPower=1}end end}},items=folder{ItemCatalog=Catalog},world=folder{SpatialEnvelopeGrid=dofile('src/shared/world/SpatialEnvelopeGrid.luau'),SocketVolumeGeometry=dofile('src/shared/world/SocketVolumeGeometry.luau')}}
 local RS=folder{Game1Shared=Shared};game={GetService=function(_,k)return ({Players=Players,ReplicatedStorage=RS,Workspace=workspace})[k] end}
-script={Parent=folder{GatheringState=State,Parent=folder{world=folder{EnvironmentAssetService=Environment,LandscapeSwayService={GatheringImpact=function(model)assert(model==target);impacts=impacts+1 end}},inventory=folder{ItemInventoryService={GrantBatch=function(id,awards)return rewards.GrantBatch(id,awards)end}},audio=folder{CombatContactEvents={World=function()audio=audio+1 end}}}}}
+script={Parent=folder{GatheringState=State,TreeFallPresentation=Fall,Parent=folder{world=folder{EnvironmentAssetService=Environment,LandscapeSwayService={GatheringImpact=function(model)assert(model==target);impacts=impacts+1 end}},inventory=folder{ItemInventoryService={GrantBatch=function(id,awards)return rewards.GrantBatch(id,awards)end}},audio=folder{CombatContactEvents={World=function()audio=audio+1 end}}}}}
 require=function(t)return t end;RaycastParams={new=function()return {}end};Enum={RaycastFilterType={Exclude='exclude'}}
 local serviceScript=script
 script={Parent=folder{EntityHitboxService={},Parent=folder{dev=folder{GameplayTestIsolation={}}}}}
@@ -121,11 +127,13 @@ root.Position=v(10,2,4);assert(not hit(4));root.Position=v(20,2,4);assert(not hi
 root.Position=v(0,2,10);workspace.blocked=true;assert(not hit());workspace.blocked=false
 dir=v(0,0,1);assert(not hit());dir=v(0,0,-1)
 for i=1,5 do assert(hit(7));assert(target:GetAttribute('Game1GatheringHP')==5-i);assert(rewards.Snapshot(player)[1].quantity==i)end
-assert(target.mesh.Transparency==1 and not target.mesh.CanQuery and target:GetAttribute('Game1GatheringDepleted'));assert(#timers==1 and audio==5 and impacts==4)
+assert(target.mesh.Transparency==0 and not target.mesh.CanQuery and target:GetAttribute('Game1GatheringDepleted'));assert(#timers==0 and #falls==1 and audio==5 and impacts==4)
+assert(not hit());target.mesh.CFrame=cf(0,-5,0);falls[1].finished();assert(target.mesh.Transparency==1 and #timers==1)
 assert(not hit() and rewards.Snapshot(player)[1].quantity==5)
-timers[1].fn();assert(target.mesh.Transparency==0 and target.mesh.CanQuery and not target.mesh.CanCollide);assert(hit());assert(target:GetAttribute('Game1GatheringHP')==4 and rewards.Snapshot(player)[2].quantity==1)
-observation(target,nil);assert(not hit())
-print('actual service: full mesh, weapon range/continuous arc/height/occlusion, reward, hide, respawn, unregister PASS')
+timers[1].fn();assert(target.mesh.Transparency==0 and target.mesh.CanQuery and not target.mesh.CanCollide and target.mesh.CFrame.Position.Y==5);assert(hit());assert(target:GetAttribute('Game1GatheringHP')==4 and rewards.Snapshot(player)[2].quantity==1)
+for i=1,4 do assert(hit()) end
+assert(#falls==2 and #timers==1);observation(target,nil);assert(falls[2].cancelled and target.mesh.CanQuery and target.mesh.Transparency==0 and not hit())
+print('actual service: full mesh, weapon range/continuous arc/height/occlusion, reward, fall, hide, respawn, unregister PASS')
 
 -- End-to-end receipt routing through the actual owner-only inventory event and
 -- client feedback handler; fake only Roblox networking and UI presentation.
@@ -142,7 +150,8 @@ function RS:FindFirstChild(name)return self[name]end
 Players.PlayerRemoving={Connect=function()end}
 Catalog.Get=function(id)if id==1 then return {slug='wood',kind='material',maxStack=5,name='Wood',iconKey='wood'}end end
 Shared.inventory=folder{DevInventoryConfig={InventorySlots=6,StarterTypes={1,2,3,4,5}}}
-script={Parent=folder{ItemStackInventory=Stacks}}
+local carryCounts={}
+script={Parent=folder{ItemStackInventory=Stacks,WoodCarryService={Start=function()end,SetCount=function(owner,count)assert(owner==player);carryCounts[#carryCounts+1]=count end}}}
 local Inventory=dofile('src/server/inventory/ItemInventoryService.luau');Inventory.Start()
 script={Parent=folder{Parent=folder{world=folder{FloatingResourceFeedback={Show=function(items)table.insert(receipts,items[1])end,Notice=function(msg)table.insert(notices,msg)end}}}}}
 local Feedback=dofile('src/client/inventory/ItemInventoryFeedback.luau');Feedback.Start()
@@ -151,8 +160,8 @@ local function grantReceipt(awards)return Inventory.GrantBatch(1,awards)end
 for i=1,5 do
  assert(receiptNode.Hit(player,1,active,grantReceipt))
  assert(#receipts==i and receipts[i].amount==1 and receipts[i].label=='Wood' and receipts[i].icon=='wood')
- assert(Inventory.Snapshot(player)[1].quantity==i)
+ assert(Inventory.Snapshot(player)[1].quantity==i and carryCounts[i]==i)
 end
 receiptNode.Reset();assert(not receiptNode.Hit(player,1,active,grantReceipt))
-assert(#receipts==5 and #notices==1 and notices[1]=='Inventory full')
+assert(#receipts==5 and #notices==1 and notices[1]=='Inventory full' and #carryCounts==5)
 print('actual owner-only inventory event -> client Wood receipt on every accepted reward PASS')

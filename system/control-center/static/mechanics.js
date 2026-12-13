@@ -231,6 +231,34 @@
       });
     }catch(error){if(host.isConnected)host.replaceChildren(element('p','mx-error',error.message));}
   }
+  async function renderWoodCarry(host) {
+    const section=element('div','mx-card-content');host.append(section);
+    section.append(element('p','mx-lead','Wood carry · firewood_02 · pelvis · 1 wide × 3 deep × 10 high'));
+    try {
+      const response=await fetch('/api/mechanics/wood-carry-settings'),data=await response.json();
+      if(!response.ok||!data.settings)throw new Error(data.error||`HTTP ${response.status}`);
+      if(!host.isConnected)return;
+      const form=element('form','mx-settings'),grid=element('div','mx-setting-grid');
+      const labels={BackOffset:'Back offset · studs',HorizontalGap:'Depth gap · studs',VerticalGap:'Vertical gap · studs',HeightOffset:'Height offset · studs',RotationX:'Rotation X · °',RotationY:'Rotation Y · °',RotationZ:'Rotation Z · °'};
+      for(const [key,value] of Object.entries(data.settings)){
+        const field=element('label','mx-setting'),input=element('input');
+        input.type='number';input.name=key;input.required=true;input.step='any';
+        const [min,max]=data.limits[key];input.min=String(min);input.max=String(max);input.value=String(value);
+        field.append(element('span','mx-setting-name',labels[key]),input);grid.append(field);
+      }
+      const save=element('button','primary','Save carry');save.type='submit';
+      form.append(grid,save,element('p','mx-footnote','1 Wood = 1 visible log, up to 30. Inventory is not capped. Restart Play after Save.'));section.append(form);
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();if(!form.reportValidity()||save.disabled)return;save.disabled=true;
+        try {
+          const settings=Object.fromEntries(Object.keys(data.settings).map(k=>[k,Number(form.elements.namedItem(k).value)]));
+          const result=await fetch('/api/mechanics/wood-carry-settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings,expected:data.settings})});
+          const body=await result.json();if(!result.ok)throw new Error(body.error||`HTTP ${result.status}`);
+          data.settings=body.settings;status('Wood carry saved · Studio Sync required.');
+        }catch(error){status(error.message,true)}finally{save.disabled=false}
+      });
+    }catch(error){section.append(element('p','mx-error',error.message));}
+  }
   async function renderGathering(host) {
     host.append(element('p','mx-lead','christmas_tree_03 · Axe · Wood #1'));
     try {
@@ -239,7 +267,7 @@
       if(!response.ok||!data.settings)throw new Error(data.error||`HTTP ${response.status}`);
       if(!host.isConnected)return;
       const form=element('form','mx-settings'),grid=element('div','mx-setting-grid');
-      const labels={ResourceHP:'Resource HP',RewardQuantity:'Wood per tree',RespawnSeconds:'Respawn · sec',ImpactDegrees:'Max bend · °',ImpactDurationMs:'Recovery · ms',ImpactSpreadDegrees:'Direction variation · °'};
+      const labels={ResourceHP:'Resource HP',RewardQuantity:'Wood per tree',RespawnSeconds:'Respawn after sink · sec',ImpactDegrees:'Max bend · °',ImpactDurationMs:'Recovery · ms',ImpactSpreadDegrees:'Direction variation · °'};
       const reaction=element('div','mx-setting-grid');
       for(const [key,value] of Object.entries(data.settings)){
         const field=element('label','mx-setting'),input=element('input');
@@ -262,6 +290,7 @@
           state.sources.delete('woodcutting:gathering-profile');
         }catch(error){status(error.message,true)}finally{save.disabled=false}
       });
+      void renderWoodCarry(host);
     } catch(error){host.append(element('p','mx-error',error.message));}
   }
   function renderBody(item, body) {

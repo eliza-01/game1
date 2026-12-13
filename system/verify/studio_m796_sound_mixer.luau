@@ -8,7 +8,7 @@ local defaults=require(game:GetService("ReplicatedStorage"):WaitForChild("Game1S
 local function equal(a,b) return math.abs(a-b)<0.0001 end
 for channel,value in pairs(defaults) do
     assert(equal(Mixer.GetGain(channel),value),"Mixer gain differs from authored default: "..channel)
-    if channel~="Master" then
+    if channel~="Master" and channel:sub(1,6)~="Event_" then
         local group=Mixer.Group(channel)
         assert(group:IsA("SoundGroup") and group.Parent==game:GetService("SoundService"))
         assert(equal(group.Volume,defaults.Master*value),"Wrong native group volume: "..channel)
@@ -19,9 +19,12 @@ local ok,err=pcall(function()
     Mixer.SetGain("Master",0.5);Mixer.SetGain("Combat",0.4)
     assert(equal(Mixer.Group("Combat").Volume,0.2))
     assert(equal(Mixer.Group("Characters").Volume,0.5*defaults.Characters))
+    Mixer.SetGain("Event_hit",0.25)
+    assert(equal(Mixer.Group("Combat","hit").Volume,0.05))
+    assert(equal(Mixer.Group("Combat").Volume,0.2))
     Mixer.SetGain("Master",0)
     assert(equal(Mixer.Group("Combat").Volume,0))
 end)
-Mixer.SetGain("Combat",defaults.Combat);Mixer.SetGain("Master",defaults.Master)
+Mixer.SetGain("Event_hit",defaults.Event_hit);Mixer.SetGain("Combat",defaults.Combat);Mixer.SetGain("Master",defaults.Master)
 assert(ok,err)
 print("[M796] PASS: native SoundGroups, authored gains, master/channel product and restore")

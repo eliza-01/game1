@@ -101,7 +101,7 @@ ITEMS = [{
         'Full visual mesh box, standard weapon attack sector and range, shared Resource HP, incremental Wood on each productive hit (fixed total per tree). Restore after a timer.',
         'Accepted non-final chops bend the three canonical carrier Bones locally; no server physics.',
         'Only christmas_tree_03; static proxy LOD disabled. Native Workspace streaming remains enabled.',
-        'Session-only material inventory. Native acceptance required.',
+        'Session-only material inventory. Wood carry mirrors the committed inventory: up to 30 firewood_02 logs, native pelvis mount. Native acceptance required.',
     ]}],
-    'sources': ['gathering-profile', 'gathering-service', 'gathering-state', 'gathering-inventory', 'gathering-impact', 'gathering-doc'],
+    'sources': ['gathering-profile', 'gathering-service', 'gathering-state', 'gathering-inventory', 'gathering-impact', 'wood-carry-profile', 'wood-carry-runtime', 'gathering-doc'],
 }]

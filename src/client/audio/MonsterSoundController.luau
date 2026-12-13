@@ -142,7 +142,7 @@ function Controller.Start()
                     if typeof(model)~="Instance" or not model:IsA("Model") then return end
                     local actor=Data[model:GetAttribute("MonsterSlug") or ""]
                     local cue=actor and not actor.subjectType and actor.events[event]
-                    if cue then Engine.PlaySpatial(rootOf(model),cue,"Combat",Engine.Priority.Combat) end
+                    if cue then Engine.PlaySpatial(rootOf(model),cue,"Combat",Engine.Priority.Combat,nil,nil,nil,event) end
                 end)
             else warn("[game1][sounds] gameplay cue remote unavailable") end
         end)

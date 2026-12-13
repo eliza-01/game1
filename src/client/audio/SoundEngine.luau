@@ -55,20 +55,24 @@ function Engine.Subscribe(callback, frameAccurate)
     return function() bank[callback]=nil end
 end
 function Engine.WarmCues(cues,priority) Preloader.WarmCues(cues,priority) end
+function Engine.WarmContacts(cues)
+    Pool:WarmContacts(cues)
+    Preloader.WarmCues(cues,Engine.Priority.Combat)
+end
 function Engine.WarmSteps(cues)
     Pool:WarmSteps(cues)
     Preloader.WarmCues(cues,Engine.Priority.OwnStep)
 end
-function Engine.PlaySpatial(source,cue,channel,priority,position,gain,immediateStep)
+function Engine.PlaySpatial(source,cue,channel,priority,position,gain,immediateStep,mixEvent)
     if not source or (gain~=nil and gain<=0) then return false end
-    local played,reason,id=Pool:Play(source,cue,position or listener(),channel,priority,nil,gain,immediateStep)
+    local played,reason,id=Pool:Play(source,cue,position or listener(),channel,priority,nil,gain,immediateStep,mixEvent)
     if id and (reason=="cold" or reason=="pending") then Preloader.Request(id,priority) end
     if played then wake() end
     return played,reason,id
 end
-function Engine.PlayLocal(cue,channel,priority,gain)
+function Engine.PlayLocal(cue,channel,priority,gain,mixEvent)
     if gain~=nil and gain<=0 then return false end
-    local played,reason,id=Pool:Play(nil,cue,nil,channel,priority,nil,gain)
+    local played,reason,id=Pool:Play(nil,cue,nil,channel,priority,nil,gain,nil,mixEvent)
     if id and reason=="pending" then Preloader.Request(id,priority) end
     if played then wake() end
     return played

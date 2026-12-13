@@ -15,6 +15,7 @@ local Environment = require(script.Parent.Parent:WaitForChild("world"):WaitForCh
 local Inventory = require(script.Parent.Parent:WaitForChild("inventory"):WaitForChild("ItemInventoryService"))
 local Sway = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("LandscapeSwayService"))
 local NodeState = require(script.Parent:WaitForChild("GatheringState"))
+local Fall = require(script.Parent:WaitForChild("TreeFallPresentation"))
 local ContactAudio = require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("CombatContactEvents"))
 local Service = {}
 local byModel = {}
@@ -23,6 +24,11 @@ local started = false
 
 local function restore(node)
     if not node.hidden then return end
+    if node.fallCancel then node.fallCancel(); node.fallCancel = nil end
+    if node.startPivot then
+        if node.model.Parent then node.model:PivotTo(node.startPivot) end
+        node.startPivot = nil
+    end
     for part, values in pairs(node.hidden) do
         if part.Parent then
             part.Transparency = values[1]
@@ -62,26 +68,36 @@ local function observe(model, definition)
     model:SetAttribute("Game1GatheringDepleted", false)
     index:SetBounds(node, Geometry.BoundsXZ(node.frame,node.size))
 end
-local function deplete(node)
+local function deplete(node, direction)
     index:Remove(node)
+    node.startPivot = node.model:GetPivot()
     node.hidden = {}
     for _, part in ipairs(node.model:GetDescendants()) do
         if part:IsA("BasePart") then
             node.hidden[part] = {part.Transparency, part.CanCollide, part.CanTouch, part.CanQuery}
-            part.Transparency, part.CanCollide, part.CanTouch, part.CanQuery = 1, false, false, false
+            -- Immediately disable physical/query contacts but keep the tree visible.
+            part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
         end
     end
     node.model:SetAttribute("Game1GatheringDepleted", true)
-    -- One cancellable deadline per actually depleted node, no idle scheduler.
-    node.timer = task.delay(Profile.RespawnSeconds, function()
-        node.timer = nil
+    local function finished()
+        node.fallCancel = nil
         if byModel[node.model] ~= node then return end
-        restore(node)
-        node.state.Reset()
-        node.model:SetAttribute("Game1GatheringHP", Profile.ResourceHP)
-        node.model:SetAttribute("Game1GatheringDepleted", false)
-        index:SetBounds(node, Geometry.BoundsXZ(node.frame,node.size))
-    end)
+        for part in pairs(node.hidden) do
+            if part.Parent then part.Transparency = 1 end
+        end
+        -- Respawn is the time spent absent, after the fall and sink.
+        node.timer = task.delay(Profile.RespawnSeconds, function()
+            node.timer = nil
+            if byModel[node.model] ~= node then return end
+            restore(node)
+            node.state.Reset()
+            node.model:SetAttribute("Game1GatheringHP", Profile.ResourceHP)
+            node.model:SetAttribute("Game1GatheringDepleted", false)
+            index:SetBounds(node, Geometry.BoundsXZ(node.frame,node.size))
+        end)
+    end
+    node.fallCancel = Fall.Begin(node.model, node.mesh, direction, finished)
 end
 function Service.Start()
     if started then return end
@@ -131,7 +147,10 @@ function Service.TryHit(player, character, root, reach, arcAngle, padding, facin
     if not accepted then return false end
     node.model:SetAttribute("Game1GatheringHP", Profile.ResourceHP - progress)
     if depleted then
-        deplete(node)
+        local away = node.frame.Position - origin
+        away = Vector3.new(away.X, 0, away.Z)
+        if away.Magnitude < 0.01 then away = direction end
+        deplete(node, away.Unit)
     elseif Profile.ImpactDegrees > 0 then
         local impactDirection = Vector3.new(position.X-origin.X, 0, position.Z-origin.Z)
         if impactDirection.Magnitude < 0.01 then impactDirection = direction end

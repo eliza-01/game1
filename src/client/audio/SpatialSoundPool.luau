@@ -143,7 +143,35 @@ function Pool:WarmSteps(cues)
         end
     end
 end
-function Pool:Play(source, cue, listener, channel, priority, key, initialGain, immediateStep)
+-- Keep up to four selected hit variants resident in ordinary, stealable idle
+-- voices. Never consume a protected footstep slot or reserve a second bank.
+function Pool:WarmContacts(cues)
+    local bank=self.banks.oneShot
+    local seen,count={},0
+    for _,cue in ipairs(cues) do
+        for _,variant in ipairs(cue.variants) do
+            local id="rbxassetid://"..variant.assetId
+            if variant.volume>0 and not seen[id] then
+                seen[id]=true
+                local found,free
+                for _,voice in ipairs(bank) do
+                    if voice.sound and voice.sound.SoundId==id then found=voice;break end
+                    if not free and not voice.busy and not voice.warm and (not voice.sound or not seen[voice.sound.SoundId]) then free=voice end
+                end
+                if not found then
+                    if #bank<CAPS.oneShot then free={};bank[#bank+1]=free end
+                    if free then
+                        local sound=ensureSound(free)
+                        sound.SoundId=id;free.warmParent=self.localParent;sound.Parent=self.localParent
+                    end
+                end
+                if found or free then count=count+1 end
+                if count>=4 then return end
+            end
+        end
+    end
+end
+function Pool:Play(source, cue, listener, channel, priority, key, initialGain, immediateStep, mixEvent)
     local point = typeof(source)=="Vector3" and source or nil
     if point and key~=nil then return false end -- fixed positions are one-shot only
     if point then source=nil end
@@ -170,9 +198,9 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
     local weaponSwitch=point~=nil and cue.event=="weaponswitch"
     local waterContact=point~=nil and (cue.event=="waterenter" or cue.event=="waterexit")
     local now=os.clock()
-    -- Local contacts prefer a ready variant of the SAME group; never queue
-    -- a late substitute. Normal variation still applies when both are ready.
-    if footstep and immediateStep then
+    -- Local steps and fixed impacts prefer a ready variant of the SAME group.
+    -- Normal variation still applies when both are ready.
+    if (footstep and immediateStep) or (point and cue.event=="hit") then
         local ready={}
         for _,v in ipairs(bank) do
             if not v.busy and v.sound and v.sound.IsLoaded then ready[v.sound.SoundId]=true end
@@ -257,7 +285,7 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
             return false,"cold",soundId
         end
     end
-    sound.SoundGroup=self.mixer.Group(channel)
+    sound.SoundGroup=self.mixer.Group(channel,mixEvent or cue.event)
     sound.Volume=variant.volume*(initialGain or 1)
     sound.RollOffMode=Enum.RollOffMode.Linear
     sound.RollOffMinDistance=0

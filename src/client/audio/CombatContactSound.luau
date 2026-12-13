@@ -11,6 +11,7 @@ end
 function Contact.Start()
     if started or not Cues.HasContacts() then return end
     started=true
+    Engine.WarmContacts(Cues.WarmCues())
     task.spawn(function()
         local folder=ReplicatedStorage:WaitForChild("Game1Remotes",20)
         local remote=folder and folder:WaitForChild("CombatContactAudio",20)

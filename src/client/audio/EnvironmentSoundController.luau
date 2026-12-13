@@ -14,7 +14,7 @@ local started=false
 local random=Random.new()
 function Controller.PlayEvent(name,gain)
     local cue=Data.cues[Data.events[name] or ""]
-    if cue then return Engine.PlayLocal(cue,"Ambience",Engine.Priority.Ambient,gain) end
+    if cue then return Engine.PlayLocal(cue,"Ambience",Engine.Priority.Ambient,gain,name) end
     return false
 end
 function Controller.Start()
@@ -55,7 +55,7 @@ function Controller.Start()
             if p and p.random then
                 nextRandom=nextRandom-delta
                 if nextRandom<=0 then
-                    Engine.PlayLocal(Data.cues[p.random],"Ambience",Engine.Priority.Ambient,p.volume)
+                    Engine.PlayLocal(Data.cues[p.random],"Ambience",Engine.Priority.Ambient,p.volume,"random")
                     nextRandom=random:NextNumber(p.intervalMin,p.intervalMax)
                 end
             end

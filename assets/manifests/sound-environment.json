@@ -1,4 +1,11 @@
 {
+  "combat": {
+    "slash": {
+      "surface": {
+        "wood": ":wood_slash:hit"
+      }
+    }
+  },
   "events": {
     "waterenter": ":splash:waterenter",
     "waterexit": ":splash:waterexit"

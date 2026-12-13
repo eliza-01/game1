@@ -28,6 +28,8 @@ SOURCES = {
     'gathering-state': ('src/server/gathering/GatheringState.luau', 'Shared progress / rewards'),
     'gathering-inventory': ('src/server/inventory/ItemStackInventory.luau', 'Session stack inventory'),
     'gathering-impact': ('src/client/world/TreeImpactVisual.luau', 'Tree · local three-bone reaction'),
+    'wood-carry-profile': ('src/shared/gathering/WoodCarryProfile.luau', 'Wood carry profile'),
+    'wood-carry-runtime': ('src/server/inventory/WoodCarryService.luau', 'Wood carry · native pelvis mount'),
     'gathering-doc': ('docs/workflows/M806_GATHERING_RU.md', 'Gathering authoring / acceptance'),
     'plot-volume-contract': ('src/shared/world/PlotVolumeContract.luau', 'Plot · canonical ownership and authored volume'),
     'plot-activation-groups': ('src/client/world/PlotActivationGroups.luau', 'Plot · shared group lifecycle'),

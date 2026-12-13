@@ -200,7 +200,10 @@
   let mix=null;
   const mixStatus=(message,kind='')=>{el('mixer-status').textContent=message;el('mixer-status').dataset.kind=kind;};
   function showMixer(){
-    el('mixer-channels').innerHTML=Object.entries(mix.gains).map(([name,value])=>`<label class="sound-mixer-row"><b>${escape(name)}</b><input type="range" min="0" max="100" step="0.1" data-channel="${escape(name)}" value="${value*100}"><output>${Math.round(value*1000)/10}%</output></label>`).join('');
+    el('mixer-channels').innerHTML=mix.sections.map(section=>`<fieldset class="sound-mixer-section"><legend>${escape(section.label)}</legend>${section.channels.map(({key,label})=>{
+      const value=Math.round(mix.gains[key]*1000)/10;
+      return `<label class="sound-mixer-row"><b>${escape(label)}</b><input type="range" min="0" max="100" step="0.1" data-channel="${escape(key)}" value="${value}"><output>${value}%</output></label>`;
+    }).join('')}</fieldset>`).join('');
     el('mixer-save').disabled=false;el('mixer-reset').disabled=false;
   }
   async function loadMixer(){mix=await api('/mixer');showMixer();mixStatus('Ready');}

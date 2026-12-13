@@ -8,9 +8,9 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "2333add43252776c0daea7cc50ccd6cf31b6fd9bcfeec392a8f77e3cfcee87cc",
+  "specSha256": "a1f699d093c5dade016806d0e916cac1628c31712625d1fe7e4baef8c4d005fe",
   "dependsOn": [],
-  "revision": 29,
+  "revision": 31,
   "updatedAt": "2026-12-13T00:00:00+00:00",
   "tasks": [
     {
@@ -156,6 +156,11 @@
     {
       "id": "KBN-0045-T29",
       "title": "M810: material × Slash / Blunt / Pierce, migration and contact routing",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T30",
+      "title": "M813: детальный микшер по игровым событиям",
       "done": true
     }
   ],
@@ -463,6 +468,18 @@
     {
       "id": "KBN-0045-A51",
       "title": "M810: native Studio and published PC/mobile impact profiles",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A52",
+      "title": "M813: legacy migration, event routing and mixer authoring",
+      "status": "PASS",
+      "evidence": "Legacy non-unity gains, validation/CAS, Chromium save/reload and actual Lua mixer/pool under doubles."
+    },
+    {
+      "id": "KBN-0045-A53",
+      "title": "M813: native Studio/DEV relative event volume",
       "status": "NOT_RUN",
       "evidence": ""
     }

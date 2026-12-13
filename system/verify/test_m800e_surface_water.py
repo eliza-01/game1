@@ -27,7 +27,7 @@ class SurfaceWaterTest(unittest.TestCase):
         return self.env.save(dict(mode=mode,profile=p,revision=self.env.snapshot()['revision'],**kwargs))
     def runtime(self):return json.loads((self.f.root/RUNTIME).read_text().split('[=[',1)[1].split(']=]',1)[0])
     def legacy(self):
-        data={'schemaVersion':1,'zones':{},'events':{},'materials':{'terrain':{'grass':':terrain:step'},'assets':{'grass':':asset:step','wood':':asset:step'}},'combat':{'melee':{'terrain':{'stone':':stone:hit'},'assets':{'stone':':wood:hit'},'actor':':wood:hit'},'bow':{'assets':{'wood':':wood:hit'}}}}
+        data={'schemaVersion':2,'zones':{},'events':{},'materials':{'terrain':{'grass':':terrain:step'},'assets':{'grass':':asset:step','wood':':asset:step'}},'combat':{'melee':{'terrain':{'stone':':stone:hit'},'assets':{'stone':':wood:hit'},'actor':':wood:hit'},'bow':{'assets':{'wood':':wood:hit'}}}}
         path=self.f.root/MANIFEST;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(encoded(data));return data
     def test_merge_non_destructive_and_reassign_protection(self):
         original=self.legacy();path=self.f.root/MANIFEST;raw=path.read_bytes()
@@ -83,7 +83,7 @@ class SurfaceWaterBrowser(unittest.TestCase):
     def tearDown(self):self.assertEqual(self.b.errors,[])
     def test_conflict_confirmation_and_water_bindings(self):
         p=self.page;env=SoundEnvironment(self.b.f.root,self.b.f.catalog,lambda:self.b.f.config)
-        legacy={'schemaVersion':1,'zones':{},'events':{},'materials':{'terrain':{'grass':':heavy:step'},'assets':{'grass':':alt:step'}}}
+        legacy={'schemaVersion':2,'zones':{},'events':{},'materials':{'terrain':{'grass':':heavy:step'},'assets':{'grass':':alt:step'}}}
         path=self.b.f.root/MANIFEST;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(encoded(legacy));raw=path.read_bytes()
         self.b.go('environment-materials');field=p.locator('[data-env-field="surface:grass"]');field.wait_for();self.assertEqual(field.input_value(),':heavy:step')
         self.assertEqual(p.locator('.sound-material-bank select').count(),7)

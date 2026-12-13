@@ -51,14 +51,14 @@ local slugs={dagger='newbie_dagger',sword='newbie_sword_01',bigsword='newbie_sla
 local models={}; for kind,slug in pairs(slugs) do models[slug]={slug=slug,weaponType=kind,modelAssetId='42'} end
 models.other={slug='other',weaponType='sword',modelAssetId='42'}
 local equips,unequips,restores=0,0,0
-local failSlug
+local failSlug,failRestore
 local weapons={
     TestModel=function(kind) return slugs[kind] end,
     GetAvailable=function(slug) return models[slug] end,
     ListAvailable=function() local rows={}; for _,row in pairs(models) do rows[#rows+1]=row end; return rows end,
     Equip=function(c,slug,_,__,silent)
         if silent then restores=restores+1 else equips=equips+1 end
-        if failSlug==slug then c:SetAttribute('EquippedWeaponSlug',''); return false,'fail' end
+        if failSlug==slug or (silent and failRestore) then c:SetAttribute('EquippedWeaponSlug',''); return false,'fail' end
         c:SetAttribute('EquippedWeaponSlug',slug); return true
     end,
     Unequip=function(c,silent) if silent then restores=restores+1 else unequips=unequips+1 end; c:SetAttribute('EquippedWeaponSlug','') end,
@@ -132,6 +132,9 @@ advance(); owner.Character:SetAttribute('AttackEndsAt',999); expect(not use.OnSe
 advance(); owner.Character:SetAttribute('LifeState','Dead'); expect(not use.OnServerInvoke(owner,2).ok); owner.Character:SetAttribute('LifeState','Alive')
 advance(); owner:SetAttribute('Game1GameplayTestActive',true); expect(not use.OnServerInvoke(owner,2).ok); owner:SetAttribute('Game1GameplayTestActive',nil)
 advance(); failSlug=slugs.sword; expect(not use.OnServerInvoke(owner,2).ok and restores==1 and owner.Character:GetAttribute('EquippedWeaponSlug')==slugs.dagger); failSlug=nil
+advance(); failSlug=slugs.sword;failRestore=true
+local bad=use.OnServerInvoke(owner,2);expect(not bad.ok and bad.error:find('rollback failed') and #warnings==1,'rollback failure is explicit')
+failSlug=nil;failRestore=nil;table.remove(warnings)
 advance(); expect(use.OnServerInvoke(owner,2).ok and owner:GetAttribute('SelectedWeaponSlug')==slugs.sword and owner:GetAttribute('Game1PlaytestWeaponChosen'))
 advance(); expect(selector.OnServerInvoke(owner,'other').ok,'legacy debug selector stays usable')
 expect(not use.OnServerInvoke(late,1).ok,'not granted before joining')

@@ -8,10 +8,10 @@
   "owner": "Owner + Codex",
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0045.md",
-  "specSha256": "a1f699d093c5dade016806d0e916cac1628c31712625d1fe7e4baef8c4d005fe",
+  "specSha256": "9d39f71bdd5c2728313e8b10120f62f32527050b18901a2f99abc2b0fc6896e8",
   "dependsOn": [],
-  "revision": 31,
-  "updatedAt": "2026-12-13T00:00:00+00:00",
+  "revision": 32,
+  "updatedAt": "2026-12-13T12:28:43.130941+00:00",
   "tasks": [
     {
       "id": "KBN-0045-T01",
@@ -161,6 +161,11 @@
     {
       "id": "KBN-0045-T30",
       "title": "M813: детальный микшер по игровым событиям",
+      "done": true
+    },
+    {
+      "id": "KBN-0045-T31",
+      "title": "M814: Equipment lifecycle, migration, typed audio and mixer",
       "done": true
     }
   ],
@@ -480,6 +485,18 @@
     {
       "id": "KBN-0045-A53",
       "title": "M813: native Studio/DEV relative event volume",
+      "status": "NOT_RUN",
+      "evidence": ""
+    },
+    {
+      "id": "KBN-0045-A54",
+      "title": "M814: equipment migration and offline integration",
+      "status": "PASS",
+      "evidence": "73/73 automated, real dump migration, Chromium, Lua doubles. Native not implied."
+    },
+    {
+      "id": "KBN-0045-A55",
+      "title": "M814: native Studio and Published DEV equipment audio and regression",
       "status": "NOT_RUN",
       "evidence": ""
     }

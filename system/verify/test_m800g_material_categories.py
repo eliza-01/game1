@@ -24,7 +24,7 @@ class MaterialCategories(unittest.TestCase):
         self.deps=dict(sounds=self.f.catalog,sound_timelines=self.f.timeline,publication_config=lambda:self.f.config)
         self.path=self.f.root/MANIFEST
         self.path.parent.mkdir(parents=True,exist_ok=True)
-        self.legacy={'schemaVersion':1,'zones':{},'events':{},'materials':{'surface':{'earth':':boots_earth:step'}},'combat':{'melee':{'surface':{'earth':':ground:hit'}},'bow':{'surface':{'earth':':stone:hit'}}}}
+        self.legacy={'schemaVersion':2,'zones':{},'events':{},'materials':{'surface':{'earth':':boots_earth:step'}},'combat':{'melee':{'surface':{'earth':':ground:hit'}},'bow':{'surface':{'earth':':stone:hit'}}}}
         self.path.write_text(encoded(self.legacy))
     def read(self):
         code,result=sounds.read(urlparse(PATH),self.deps);self.assertEqual(code,200,result);return result

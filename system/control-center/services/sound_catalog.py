@@ -19,7 +19,7 @@ import opencloud_assets as cloud
 from services.sound_wav import normalize_wav
 from services.asset_permissions import AssetPermissions
 
-EVENTS = ('step', 'attack', 'hit', 'damage', 'death', 'fall', 'land', 'idle', 'combatidle', 'aggro', 'spawn', 'music', 'ambient', 'wind', 'dawn', 'nightfall', 'jump', 'equip', 'voice', 'release', 'waterenter', 'waterexit', 'swim', 'weaponswitch')
+EVENTS = ('step', 'attack', 'hit', 'damage', 'death', 'fall', 'land', 'idle', 'combatidle', 'aggro', 'spawn', 'music', 'ambient', 'wind', 'dawn', 'nightfall', 'jump', 'equip', 'voice', 'release', 'waterenter', 'waterexit', 'swim', 'unequip')
 DEFAULTS = {event: (1.0, 100) for event in EVENTS}  # M751: neutral gain, linear range in studs
 MAX_BYTES = 20 * 1024 * 1024
 TOKEN = re.compile(r'[a-z0-9]+(?:_[a-z0-9]+)*\Z')
@@ -111,6 +111,12 @@ class SoundCatalog:
                 CREATE INDEX IF NOT EXISTS sound_variant_revisions_variant ON sound_variant_revisions(variant_id, revision);
             ''')
 
+        # Refuse to start a mixed pre-/post-migration catalog. The offline
+        # migration owns old names; runtime and authoring do not accept aliases.
+        with connect(self.db) as c:
+            for row in c.execute('SELECT filename,event,events FROM sound_variants'):
+                if row['event'] not in EVENTS or any(e not in EVENTS for e in json.loads(row['events'])):
+                    raise ValueError('Obsolete sound event in '+row['filename']+'; run M814 migration before starting Control Center')
         self.permissions = AssetPermissions(self)
 
     def monsters(self):

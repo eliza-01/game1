@@ -1,0 +1,36 @@
+{
+  "combat": {
+    "slash": {
+      "surface": {
+        "wood": ":wood_slash:hit"
+      }
+    }
+  },
+  "events": {
+    "waterenter": ":splash:waterenter",
+    "waterexit": ":splash:waterexit"
+  },
+  "materialCategories": {
+    "terrain": {
+      "Limestone": "ground"
+    }
+  },
+  "materials": {
+    "surface": {
+      "grass": ":boots_grass:step",
+      "ground": ":boots_ground:step",
+      "metal": ":boots_metal:step",
+      "snow": ":boots_snow:step",
+      "stone": ":boots_stone:step",
+      "wood": ":boots_wood:step"
+    }
+  },
+  "schemaVersion": 1,
+  "weaponSwitch": {
+    "axe": ":sword_01_wav:weaponswitch",
+    "bigsword": ":bigsword:weaponswitch",
+    "dagger": ":dagger:weaponswitch",
+    "sword": ":sword_01_wav:weaponswitch"
+  },
+  "zones": {}
+}

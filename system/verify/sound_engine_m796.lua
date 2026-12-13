@@ -109,3 +109,10 @@ step(6);assert(tick==nil)
 assert(mixer.Group('Combat','unknown')==mixer.Group('Combat'))
 assert(#made==32)
 print('M813 event mix: independent gains, cross-bus event, voice reuse, explicit events and original pool cap PASS')
+
+-- M814: independent Equipment gains, both in existing Characters bus.
+mixer.SetGain('Event_equip',.3);mixer.SetGain('Event_unequip',.7)
+local eq=mixer.Group('Characters','equip');local un=mixer.Group('Characters','unequip')
+equal(eq.Volume,.8*.25*.3);equal(un.Volume,.8*.25*.7)
+mixer.SetGain('Event_equip',0);equal(eq.Volume,0);equal(un.Volume,.8*.25*.7)
+print('M814 equip / unequip isolated gain PASS')

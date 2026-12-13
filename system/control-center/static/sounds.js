@@ -227,12 +227,12 @@
     'gameplay-events':[['Water contact',['waterenter','waterexit']]],
   };
   const pageEvents=()=>eventSections[page].flatMap(([,keys])=>keys);
-  const switchKey=kind=>'weapon:'+kind;
-  const switchLabels={hands:'Hands · unequip',dagger:'Dagger',sword:'Sword',bigsword:'Bigsword',bow:'Bow',dualswords:'Dualswords',axe:'Axe'};
+  const equipmentKey=(event,kind)=>`equipment:${event}:${kind}`;
+  const equipmentLabels={dagger:'Dagger',sword:'Sword',bigsword:'Bigsword',bow:'Bow',dualswords:'Dualswords',axe:'Axe'};
   function eventList(){
-    const weapon=page==='gameplay-events'?`<section class="sound-wide sound-event-section"><h4>Weapon switch</h4>${env.weaponSwitchTypes.map(k=>groupSelect(switchKey(k),switchLabels[k]||k,'weaponswitch',eventDrafts[switchKey(k)]??env.weaponSwitch[k]??'')).join('')}</section>`:'';
+    const weapon=page==='gameplay-events'?`<section class="sound-wide sound-event-section"><h4>Equipment</h4><div class="sound-equipment-grid"><span>Weapon</span><span>Equip</span><span>Unequip</span>${env.equipmentTypes.map(k=>`<span>${escape(equipmentLabels[k]||k)}</span>${env.equipmentEvents.map(e=>groupSelect(equipmentKey(e,k),`${equipmentLabels[k]||k} ${e}`,e,eventDrafts[equipmentKey(e,k)]??env.equipment?.[e]?.[k]??'', 'None',true)).join('')}`).join('')}</div></section>`:'';
     return eventSections[page].map(([label,keys])=>`<section class="sound-wide sound-event-section"><h4>${escape(label)}</h4>${keys.map(k=>groupSelect(k,eventLabels[k],k,eventDrafts[k]??env.events[k]??'')).join('')}</section>`).join('')+weapon+
-      `<p class="sound-hint sound-wide">${page==='gameplay-events'?'Common water contacts and successful player weapon changes. Swim strokes and equip animation sounds remain in Timelines.':'Rain / thunder / storm: no authoritative game event yet.'}</p>`;
+      `<p class="sound-hint sound-wide">${page==='gameplay-events'?'Water contacts and committed equipment transitions. Empty hands have no equipment cue. Swim strokes remain in Timelines.':'Rain / thunder / storm: no authoritative game event yet.'}</p>`;
   }
   const groupSelect=(key,label,event,value,empty='None',compact=false)=>{
     const groups=env.groups.filter(g=>g.events.includes(event));
@@ -342,10 +342,10 @@
       const keys=pageEvents();
       const profile=Object.fromEntries(Object.keys(eventLabels).map(k=>[k,(keys.includes(k)?eventDrafts[k]:undefined)??env.events[k]??'']));
       const payload={mode:'events',profile,revision:env.revision};
-      if(page==='gameplay-events')payload.weaponSwitch=Object.fromEntries(env.weaponSwitchTypes.map(k=>[k,eventDrafts[switchKey(k)]??env.weaponSwitch[k]??'']));
+      if(page==='gameplay-events')payload.equipment=Object.fromEntries(env.equipmentEvents.map(e=>[e,Object.fromEntries(env.equipmentTypes.map(k=>[k,eventDrafts[equipmentKey(e,k)]??env.equipment?.[e]?.[k]??'']))]));
       env=await api('/environment',payload);
       for(const key of keys)delete eventDrafts[key];
-      if(page==='gameplay-events')for(const kind of env.weaponSwitchTypes)delete eventDrafts[switchKey(kind)];
+      if(page==='gameplay-events')for(const event of env.equipmentEvents)for(const kind of env.equipmentTypes)delete eventDrafts[equipmentKey(event,kind)];
     }
     showEnvironment();envStatus('Saved · next Play / Runtime build','success');
   }

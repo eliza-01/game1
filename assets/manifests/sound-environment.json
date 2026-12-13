@@ -6,6 +6,14 @@
       }
     }
   },
+  "equipment": {
+    "equip": {
+      "axe": ":sword_01_wav:equip",
+      "bigsword": ":bigsword:equip",
+      "dagger": ":dagger:equip",
+      "sword": ":sword_01_wav:equip"
+    }
+  },
   "events": {
     "waterenter": ":splash:waterenter",
     "waterexit": ":splash:waterexit"
@@ -25,12 +33,6 @@
       "wood": ":boots_wood:step"
     }
   },
-  "schemaVersion": 1,
-  "weaponSwitch": {
-    "axe": ":sword_01_wav:weaponswitch",
-    "bigsword": ":bigsword:weaponswitch",
-    "dagger": ":dagger:weaponswitch",
-    "sword": ":sword_01_wav:weaponswitch"
-  },
+  "schemaVersion": 2,
   "zones": {}
 }

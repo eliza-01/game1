@@ -21,7 +21,7 @@ class ImpactProfiles(unittest.TestCase):
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def test_old_banks_read_only_until_confirmed(self):
-        old = {'schemaVersion': 1, 'zones': {}, 'events': {}, 'combat': {
+        old = {'schemaVersion': 2, 'zones': {}, 'events': {}, 'combat': {
             'melee': {'actor': ':wood:hit', 'surface': {'wood': ':wood:hit', 'stone': ':stone:hit'}},
             'bow': {'surface': {'wood': ':wood_pierce:hit'}}}}
         self.path.write_text(encoded(old)); raw = self.path.read_bytes()

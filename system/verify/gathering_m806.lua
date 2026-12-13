@@ -126,7 +126,31 @@ root.Position=v(0,2,10);assert(not hit(6));root.Position=v(0,30,10);assert(not h
 root.Position=v(10,2,4);assert(not hit(4));root.Position=v(20,2,4);assert(not hit())
 root.Position=v(0,2,10);workspace.blocked=true;assert(not hit());workspace.blocked=false
 dir=v(0,0,1);assert(not hit());dir=v(0,0,-1)
-for i=1,5 do assert(hit(7));assert(target:GetAttribute('Game1GatheringHP')==5-i);assert(rewards.Snapshot(player)[1].quantity==i)end
+-- Execute the real attack dispatch against the actual GatheringService and
+-- inventory state while mocking an accepted combat victim. Both branches use
+-- the same arc; duplicate checkpoints cannot debit the resource twice.
+local f=assert(io.open('src/server/combat/AttackService.luau'));local attackSource=f:read('*a');f:close()
+local body=assert(attackSource:match('local function applyMeleeArc%b(): boolean\r?\n(.-)\r?\nend\r?\n\r?\nlocal function scheduleMeleeArc'))
+char:SetAttribute('LifeState','Alive');char:SetAttribute('AttackRadius',7);char:SetAttribute('MeleeArcAngle',108)
+root.CFrame=cf(root.Position)
+local session={serial=1,character=char,clientAttackId=1,weaponType='axe'}
+local combatHits,marked=0,0
+local attackEnv=setmetatable({
+ Config={Range=7,MaxAimDistance=420,MeleeDefaultArcAngle=108,MeleeVerticalPadding=.5},
+ AttackSessionStore={Get=function()return session end,MarkDamage=function()marked=marked+1 end},
+ SwimmingContact={IsSwimming=function()return false end},
+ MeleeMovingFacing={Resolve=function()return dir end},WeaponBounceConfig={Enabled=false},
+ AttackDamageResolver={Apply=function(q)assert(q.attackRange==7 and q.arcAngleDegrees==108 and q.facingDirection==dir);combatHits=combatHits+1;return 1,nil,1 end},
+ GatheringService=S,ContactAudio={HasWorld=function()return true end,World=function()error('duplicate generic impact')end},
+ MeleeEnvironmentContact={Query=function()error('unnecessary generic impact ray')end},
+},{__index=_G})
+local apply=assert(load('return function(player, character, root, serial, clientAttackId, clipId, elapsed, baseDamage)\n'..body..'\nend','melee','t',attackEnv))()
+assert(not apply(player,char,root,1,1,'clip',.2,10))
+assert(combatHits==1 and marked==1 and session.gatheringContact and target:GetAttribute('Game1GatheringHP')==4 and rewards.Snapshot(player)[1].quantity==1 and audio==1)
+-- Model a subsequent valid checkpoint within the same attack session.
+assert(not apply(player,char,root,1,1,'clip',.3,10))
+assert(combatHits==2 and target:GetAttribute('Game1GatheringHP')==4 and rewards.Snapshot(player)[1].quantity==1 and audio==1)
+for i=2,5 do assert(hit(7));assert(target:GetAttribute('Game1GatheringHP')==5-i);assert(rewards.Snapshot(player)[1].quantity==i)end
 assert(target.mesh.Transparency==0 and not target.mesh.CanQuery and target:GetAttribute('Game1GatheringDepleted'));assert(#timers==0 and #falls==1 and audio==5 and impacts==4)
 assert(not hit());target.mesh.CFrame=cf(0,-5,0);falls[1].finished();assert(target.mesh.Transparency==1 and #timers==1)
 assert(not hit() and rewards.Snapshot(player)[1].quantity==5)

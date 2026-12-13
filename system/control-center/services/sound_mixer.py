@@ -11,8 +11,8 @@ EVENT_SECTIONS = (
     ('Movement', (('step', 'Footsteps'), ('jump', 'Jump'), ('land', 'Landing'),
                   ('swim', 'Swimming'), ('waterenter', 'Water enter'), ('waterexit', 'Water exit'))),
     ('Combat', (('attack', 'Weapon swings / attacks'), ('release', 'Projectile release'),
-                ('hit', 'Impacts / gathering'), ('damage', 'Damage'), ('equip', 'Equip animation'),
-                ('weaponswitch', 'Weapon switch'))),
+                ('hit', 'Impacts / gathering'), ('damage', 'Damage'), ('equip', 'Equip'),
+                ('unequip', 'Unequip'))),
     ('Actors', (('idle', 'Idle'), ('combatidle', 'Combat idle'), ('aggro', 'Aggro'),
                 ('spawn', 'Spawn'), ('voice', 'Voice'), ('death', 'Death'), ('fall', 'Fall'))),
     ('Environment', (('wind', 'Wind'), ('dawn', 'Dawn'), ('nightfall', 'Nightfall'),
@@ -36,7 +36,7 @@ def normalize(gains):
 
 
 def manifest(gains):
-    return json.dumps({'schemaVersion': 2, 'gains': normalize(gains)}, indent=2, allow_nan=False) + '\n'
+    return json.dumps({'schemaVersion': 3, 'gains': normalize(gains)}, indent=2, allow_nan=False) + '\n'
 
 
 def compiled(gains):
@@ -54,8 +54,8 @@ class SoundMixer:
         if not path.exists():
             return normalize(DEFAULTS)
         data = json.loads(path.read_text(encoding='utf-8'))
-        if not isinstance(data, dict) or set(data) != {'schemaVersion','gains'} or type(data['schemaVersion']) is not int or data['schemaVersion'] not in (1, 2):
-            raise ValueError('Invalid sound mixer manifest')
+        if not isinstance(data, dict) or set(data) != {'schemaVersion','gains'} or type(data['schemaVersion']) is not int or data['schemaVersion'] not in (1, 3):
+            raise ValueError('Invalid sound mixer manifest; run M814 migration if upgrading')
         gains = data['gains']
         if data['schemaVersion'] == 1:
             if not isinstance(gains, dict) or set(gains) != set(BASE):

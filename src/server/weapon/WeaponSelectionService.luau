@@ -89,13 +89,19 @@ local function selectWeapon(player: Player, request: any, ownedSlot: boolean?)
     end)
     if not success or not ok then
         -- Equip() can clear the old weapon on failure. Restore it if possible.
-        pcall(function()
+        local restored, restoreOk, restoreReason = pcall(function()
             if previous ~= "" then
-                WeaponEquipService.Equip(character, previous, nil, nil, true)
-            else
-                WeaponEquipService.Unequip(character, true)
+                return WeaponEquipService.Equip(character, previous, nil, nil, true)
             end
+            WeaponEquipService.Unequip(character, true)
+            return true, nil
         end)
+        if not restored or not restoreOk then
+            local detail = tostring(restoreOk)
+            if restored then detail = tostring(restoreReason) end
+            warn("[game1][weapon] equipment rollback failed: " .. detail)
+            return {ok=false,error="Equipment change and rollback failed; reselect weapon"}
+        end
         return { ok = false, error = if success then tostring(reason or "Оружие недоступно")
             else "Не удалось применить оружие" }
     end

@@ -8,10 +8,12 @@ local CollectionService = game:GetService("CollectionService")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local CombatShared = Shared:WaitForChild("combat")
 local MeleeArcGeometry = require(CombatShared:WaitForChild("MeleeArcGeometry"))
+local AttackConfig = require(CombatShared:WaitForChild("AttackConfig"))
 
 local StudioDebugDock = require(script.Parent:WaitForChild("StudioDebugDock"))
 local socketsEnabled = require(Shared:WaitForChild("GameOptions")).WorldSocketsEnabled()
 local MeleeArcPreview = require(script.Parent:WaitForChild("MeleeArcPreview"))
+local MeleeDebugAim = require(script.Parent:WaitForChild("MeleeDebugAim"))
 local DebugRangeCylinder = require(script.Parent:WaitForChild("DebugRangeCylinder"))
 
 local TestLoadoutController = {}
@@ -19,7 +21,7 @@ local started = false
 local player = Players.LocalPlayer
 
 local PANEL_WIDTH = 320
-local PANEL_EXPANDED_HEIGHT = 688
+local PANEL_EXPANDED_HEIGHT = 746
 local PANEL_COLLAPSED_SIZE = 44
 local CONTENT_WIDTH = PANEL_WIDTH - 32
 local DEBUG_PANEL_OPEN_ATTRIBUTE = "Game1DebugPanelOpen"
@@ -469,12 +471,21 @@ local function createGui()
     collapse.Font = Enum.Font.GothamSemibold
     collapse.TextSize = 11
 
+    local scroll = Instance.new("ScrollingFrame")
+    scroll.BackgroundTransparency = 1
+    scroll.BorderSizePixel = 0
+    scroll.Position = UDim2.fromOffset(16, 48)
+    scroll.Size = UDim2.new(1, -24, 1, -58)
+    scroll.CanvasSize = UDim2.fromOffset(0, PANEL_EXPANDED_HEIGHT - 58)
+    scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+    scroll.ScrollBarThickness = 4
+    scroll.ScrollBarImageColor3 = COLORS.muted
+    scroll.Parent = panel
     local body = Instance.new("Frame")
     body.BackgroundTransparency = 1
-    body.Position = UDim2.fromOffset(16, 48)
     body.Size = UDim2.fromOffset(CONTENT_WIDTH, PANEL_EXPANDED_HEIGHT - 58)
     body.Visible = false
-    body.Parent = panel
+    body.Parent = scroll
 
     local character = createDropdown(gui, body, 0, "Character")
     local category = createCategorySelector(body, 61)
@@ -503,14 +514,31 @@ local function createGui()
     radiusReset.TextSize = 9
     radiusReset.Font = Enum.Font.GothamSemibold
 
+    sectionCaption(body, "Test attack arc · degrees", 252)
+    local arcMinus = button(body, "−")
+    arcMinus.Position = UDim2.fromOffset(0, 270)
+    arcMinus.Size = UDim2.fromOffset(42, 32)
+    local arcBox = numericBox(body, tostring(AttackConfig.MeleeDefaultArcAngle))
+    arcBox.Position = UDim2.fromOffset(48, 270)
+    arcBox.Size = UDim2.new(1, -96, 0, 32)
+    arcBox.TextXAlignment = Enum.TextXAlignment.Center
+    local arcPlus = button(body, "+")
+    arcPlus.Position = UDim2.new(1, -42, 0, 270)
+    arcPlus.Size = UDim2.fromOffset(42, 32)
+    local arcReset = button(body, "RESET")
+    arcReset.Position = UDim2.new(1, -52, 0, 252)
+    arcReset.Size = UDim2.fromOffset(52, 16)
+    arcReset.TextSize = 9
+    arcReset.Font = Enum.Font.GothamSemibold
+
     local radiusToggle = button(body, "ATTACK RADIUS: OFF")
-    radiusToggle.Position = UDim2.fromOffset(0, 252)
+    radiusToggle.Position = UDim2.fromOffset(0, 310)
     radiusToggle.Size = UDim2.new(1, 0, 0, 28)
     radiusToggle.TextSize = 10
     radiusToggle.Font = Enum.Font.GothamSemibold
 
     local volumeToggle = button(body, "LEGACY VOLUME · DO NOT USE")
-    volumeToggle.Position = UDim2.fromOffset(0, 286)
+    volumeToggle.Position = UDim2.fromOffset(0, 344)
     volumeToggle.Size = UDim2.new(1, 0, 0, 28)
     volumeToggle.TextSize = 10
     volumeToggle.Font = Enum.Font.GothamSemibold
@@ -520,30 +548,30 @@ local function createGui()
     volumeToggle.BackgroundColor3 = COLORS.disabled
 
     local targetHitboxToggle = button(body, "TARGET HITBOXES: OFF")
-    targetHitboxToggle.Position = UDim2.fromOffset(0, 320)
+    targetHitboxToggle.Position = UDim2.fromOffset(0, 378)
     targetHitboxToggle.Size = UDim2.new(1, 0, 0, 28)
     targetHitboxToggle.TextSize = 10
     targetHitboxToggle.Font = Enum.Font.GothamSemibold
 
     -- Independent world-range ruler. Unlike attack radius it never changes gameplay.
-    sectionCaption(body, "World range · studs · height 200", 362)
+    sectionCaption(body, "World range · studs · height 200", 420)
     local rangeSteps = {-50, -10, -5, 5, 10, 50}
     local rangeControls = {}
     for index, step in ipairs(rangeSteps) do
         local rangeStep = button(body, (step > 0 and "+" or "") .. tostring(step))
-        rangeStep.Position = UDim2.fromOffset((index <= 3 and (index - 1) * 37 or 182 + (index - 4) * 37), 380)
+        rangeStep.Position = UDim2.fromOffset((index <= 3 and (index - 1) * 37 or 182 + (index - 4) * 37), 438)
         rangeStep.Size = UDim2.fromOffset(32, 32)
         rangeStep.TextSize = 10
         rangeStep:SetAttribute("DeltaStuds", step)
         rangeControls[index] = rangeStep
     end
     local rangeBox = numericBox(body, "50")
-    rangeBox.Position = UDim2.fromOffset(111, 380)
+    rangeBox.Position = UDim2.fromOffset(111, 438)
     rangeBox.Size = UDim2.fromOffset(66, 32)
     rangeBox.TextXAlignment = Enum.TextXAlignment.Center
     rangeBox.Text = "50"
     local rangeToggle = button(body, "WORLD RANGE: OFF")
-    rangeToggle.Position = UDim2.fromOffset(0, 418)
+    rangeToggle.Position = UDim2.fromOffset(0, 476)
     rangeToggle.Size = UDim2.new(1, 0, 0, 28)
     rangeToggle.TextSize = 10
     rangeToggle.Font = Enum.Font.GothamSemibold
@@ -551,18 +579,18 @@ local function createGui()
     local statusDot = Instance.new("Frame")
     statusDot.BackgroundColor3 = COLORS.muted
     statusDot.BorderSizePixel = 0
-    statusDot.Position = UDim2.fromOffset(2, 477)
+    statusDot.Position = UDim2.fromOffset(2, 535)
     statusDot.Size = UDim2.fromOffset(6, 6)
     statusDot.Parent = body
     corner(statusDot, 3)
 
     local status = textLabel(body, "Loading catalog…", 9, false)
     status.TextColor3 = COLORS.muted
-    status.Position = UDim2.fromOffset(14, 470)
+    status.Position = UDim2.fromOffset(14, 528)
     status.Size = UDim2.new(1, -14, 0, 20)
 
     local apply = button(body, "LOADING…")
-    apply.Position = UDim2.fromOffset(0, 496)
+    apply.Position = UDim2.fromOffset(0, 554)
     apply.Size = UDim2.new(1, 0, 0, 34)
     apply.BackgroundColor3 = COLORS.disabled
     apply.TextColor3 = COLORS.muted
@@ -572,11 +600,11 @@ local function createGui()
 
     if socketsEnabled then
         local HouseSocketDebugController = require(script.Parent:WaitForChild("HouseSocketDebugController"))
-        HouseSocketDebugController.AttachLauncher(body, 540)
+        HouseSocketDebugController.AttachLauncher(body, 598)
     end
     local runtimeStats = textLabel(body, "", 10, false)
     runtimeStats.Name = "ActualRuntimeStats"
-    runtimeStats.Position = UDim2.fromOffset(1, 582)
+    runtimeStats.Position = UDim2.fromOffset(1, 640)
     runtimeStats.Size = UDim2.new(1, -2, 0, 28)
     runtimeStats.TextWrapped = true
     runtimeStats.TextYAlignment = Enum.TextYAlignment.Top
@@ -607,8 +635,19 @@ local function createGui()
     end)
     setCollapsed(playerGui:GetAttribute(DEBUG_PANEL_OPEN_ATTRIBUTE) ~= DEBUG_PANEL_ID)
     StudioDebugDock.Bind(DEBUG_PANEL_ID, launcher, panel, PANEL_WIDTH)
+    local function fitHeight()
+        local available = gui.AbsoluteSize.Y - panel.Position.Y.Offset - 8
+        panel.Size = UDim2.fromOffset(PANEL_WIDTH, math.max(1, math.min(PANEL_EXPANDED_HEIGHT, available)))
+    end
+    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHeight)
+    panel:GetPropertyChangedSignal("Position"):Connect(fitHeight)
+    scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+        character.close()
+        weapon.close()
+    end)
+    fitHeight()
 
-    return gui, character, category, weapon, meta, runtimeStats, radiusBox, radiusMinus, radiusPlus, radiusReset, radiusToggle, volumeToggle, targetHitboxToggle, rangeBox, rangeControls, rangeToggle, apply, status, statusDot
+    return gui, character, category, weapon, meta, runtimeStats, radiusBox, radiusMinus, radiusPlus, radiusReset, arcBox, arcMinus, arcPlus, arcReset, radiusToggle, volumeToggle, targetHitboxToggle, rangeBox, rangeControls, rangeToggle, apply, status, statusDot
 end
 
 function TestLoadoutController.Start()
@@ -624,12 +663,13 @@ function TestLoadoutController.Start()
         local catalogRemote = remotes:WaitForChild("GetTestLoadoutCatalog", 10)
         local applyRemote = remotes:WaitForChild("ApplyTestLoadout", 10)
         local radiusRemote = remotes:WaitForChild("SetTestAttackRadius", 10)
-        if not catalogRemote or not applyRemote or not radiusRemote then
+        local arcRemote = remotes:WaitForChild("SetTestAttackArc", 10)
+        if not catalogRemote or not applyRemote or not radiusRemote or not arcRemote then
             warn("[game1][test-loadout] remotes are missing")
             return
         end
 
-        local gui, characterDropdown, categorySelector, weaponDropdown, meta, runtimeStats, radiusBox, radiusMinus, radiusPlus, radiusReset, radiusToggle, volumeToggle, targetHitboxToggle, rangeBox, rangeControls, rangeToggle, applyButton, status, statusDot = createGui()
+        local gui, characterDropdown, categorySelector, weaponDropdown, meta, runtimeStats, radiusBox, radiusMinus, radiusPlus, radiusReset, arcBox, arcMinus, arcPlus, arcReset, radiusToggle, volumeToggle, targetHitboxToggle, rangeBox, rangeControls, rangeToggle, applyButton, status, statusDot = createGui()
         local playerGui = player:WaitForChild("PlayerGui")
         local catalog = catalogRemote:InvokeServer()
         local weaponRows = catalog.weapons or {}
@@ -781,11 +821,11 @@ function TestLoadoutController.Start()
             local own = player.Character
             local root = own and own:FindFirstChild("RootCollider")
             local activeRoot = root and root:IsA("BasePart")
-            local reach = if activeRoot then tonumber(own:GetAttribute("AttackRadius")) or 7 else 7
-            local angle = if activeRoot then tonumber(own:GetAttribute("MeleeArcAngle")) or 108 else 108
-            local halfHeight = if activeRoot then math.max(1.5, root.Size.Y * 0.5) else 1.5
+            local facing, reach, angle, halfHeight
+            if activeRoot then
+                facing, reach, angle, halfHeight = MeleeDebugAim.Sample(own, root)
+            end
             local origin = if activeRoot then root.Position else Vector3.zero
-            local facing = if activeRoot then root.CFrame.LookVector else Vector3.zAxis
             local previewDistanceSq = 35 * 35
             for _, model in ipairs(targetModels) do
                 local targetRoot = model:FindFirstChild("RootCollider")
@@ -805,22 +845,23 @@ function TestLoadoutController.Start()
                             if anchorFrame and typeof(localCFrame) == "CFrame" and typeof(size) == "Vector3" then
                                 previewIndex += 1
                                 local frame = anchorFrame * localCFrame
-                                local inside = false
+                                local contact = nil
                                 -- Cheap conservative radius check prevents polygon
                                 -- intersection work for the nearby-but-outside boxes.
                                 local toBox = frame.Position - origin
                                 local broadReach = reach + size.Magnitude * 0.5
                                 if toBox:Dot(toBox) <= broadReach * broadReach then
-                                    inside = MeleeArcGeometry.Contact(frame, size, origin,
+                                    contact = MeleeArcGeometry.Contact(frame, size, origin,
                                         facing, reach, angle,
-                                        origin.Y - halfHeight - 1.5, origin.Y + halfHeight + 1.5) ~= nil
+                                        origin.Y - halfHeight, origin.Y + halfHeight)
                                 end
+                                local inside = contact ~= nil
                                 -- Debug colours: green = sector contact, red = outside,
                                 -- amber = in sector but physically blocked by a solid wall.
                                 local blocked = false
                                 if inside then
                                     local origin = root.Position + Vector3.new(0, math.min(1, root.Size.Y * 0.25), 0)
-                                    local displacement = frame.Position - origin
+                                    local displacement = contact - origin
                                     if displacement.Magnitude > 1e-4 then
                                         rayParams.FilterDescendantsInstances = {own}
                                         local obstruction = Workspace:Raycast(origin, displacement, rayParams)
@@ -854,43 +895,82 @@ function TestLoadoutController.Start()
             statusDot.BackgroundColor3 = color or COLORS.muted
         end
 
-        local function syncRadiusBox(value: any)
-            local numeric = math.max(1, tonumber(value) or 7)
-            radiusBox.Text = string.format("%.2f", numeric):gsub("0+$", ""):gsub("%.$", "")
-        end
-        local function applyRadiusValue(value: any)
-            local ok, result = pcall(function()
-                return radiusRemote:InvokeServer(value)
+        local function bindGeometryInput(box, minus, plus, reset, label, step, readCurrent, invoke, field)
+            local busy = false
+            local editCharacter, editSlug
+            local function sync(value: any)
+                box.Text = formatStuds(value ~= nil and value or readCurrent())
+            end
+            local function applyValue(value: any)
+                if busy then return end
+                busy = true
+                minus.Active = false
+                plus.Active = false
+                reset.Active = false
+                box.TextEditable = false
+                local character = player.Character
+                local slug = character and tostring(character:GetAttribute("EquippedWeaponSlug") or "")
+                local ok, result = pcall(invoke, value, character, slug)
+                busy = false
+                minus.Active = true
+                plus.Active = true
+                reset.Active = true
+                box.TextEditable = true
+                if not ok or type(result) ~= "table" or result.ok ~= true then
+                    sync(readCurrent())
+                    setStatus(label .. " error · " .. tostring(type(result) == "table" and result.error or result), COLORS.error)
+                    return
+                end
+                if character ~= player.Character or (character and slug ~= tostring(character:GetAttribute("EquippedWeaponSlug") or "")) then
+                    sync(readCurrent())
+                    return
+                end
+                sync(result[field])
+                setStatus(result.overridden and ("Runtime " .. label .. " override active") or (label .. " reset to weapon default"), COLORS.accent)
+            end
+            box.Focused:Connect(function()
+                editCharacter = player.Character
+                editSlug = editCharacter and tostring(editCharacter:GetAttribute("EquippedWeaponSlug") or "")
             end)
-            if not ok or type(result) ~= "table" or result.ok ~= true then
-                setStatus("Radius error · " .. tostring(type(result) == "table" and result.error or result), COLORS.error)
-                return
+            box.FocusLost:Connect(function()
+                local current = player.Character
+                if current ~= editCharacter or (current and editSlug ~= tostring(current:GetAttribute("EquippedWeaponSlug") or "")) then
+                    sync(readCurrent())
+                    return
+                end
+                local value = tonumber(box.Text)
+                if not value then
+                    sync(readCurrent())
+                    setStatus(label .. " must be a number", COLORS.error)
+                elseif value ~= readCurrent() then
+                    applyValue(value)
+                else
+                    sync(readCurrent())
+                end
+            end)
+            local function changeBy(delta)
+                applyValue((tonumber(box.Text) or readCurrent()) + delta)
             end
-            syncRadiusBox(result.attackRadiusStuds)
-            setStatus(result.overridden and "Runtime radius override active" or "Radius reset to weapon default", COLORS.accent)
+            minus.Activated:Connect(function() changeBy(-step) end)
+            plus.Activated:Connect(function() changeBy(step) end)
+            reset.Activated:Connect(function() applyValue("default") end)
+            return sync
         end
-        radiusBox.FocusLost:Connect(function()
-            local value = tonumber(radiusBox.Text)
-            if value then
-                applyRadiusValue(value)
-            else
-                local currentCharacter = player.Character
-                syncRadiusBox(currentCharacter and currentCharacter:GetAttribute("AttackRadius") or 7)
-            end
-        end)
-        local function changeRadiusBy(delta: number)
-            local character = player.Character
-            local current = tonumber(radiusBox.Text) or (character and tonumber(character:GetAttribute("AttackRadius"))) or 7
-            -- Server remains authoritative and clamps to the supported range.
-            applyRadiusValue(current + delta)
+        local function currentRadius()
+            local currentCharacter = player.Character
+            return (currentCharacter and tonumber(currentCharacter:GetAttribute("AttackRadius"))) or AttackConfig.Range
         end
-        radiusMinus.Activated:Connect(function() changeRadiusBy(-0.5) end)
-        radiusPlus.Activated:Connect(function() changeRadiusBy(0.5) end)
-        radiusReset.Activated:Connect(function()
-            applyRadiusValue("default")
-        end)
+        local function currentArc()
+            local currentCharacter = player.Character
+            return (currentCharacter and tonumber(currentCharacter:GetAttribute("MeleeArcAngle"))) or AttackConfig.MeleeDefaultArcAngle
+        end
+        local syncRadiusBox = bindGeometryInput(radiusBox, radiusMinus, radiusPlus, radiusReset, "Radius", 0.5,
+            currentRadius, function(value) return radiusRemote:InvokeServer(value) end, "attackRadiusStuds")
+        local syncArcBox = bindGeometryInput(arcBox, arcMinus, arcPlus, arcReset, "Arc", 5,
+            currentArc, function(value, character, slug) return arcRemote:InvokeServer(value, character, slug) end, "meleeArcAngleDegrees")
         local initialCharacter = player.Character
-        syncRadiusBox(initialCharacter and initialCharacter:GetAttribute("AttackRadius") or catalog.actualAttackRadiusStuds or 7)
+        syncRadiusBox(initialCharacter and initialCharacter:GetAttribute("AttackRadius") or catalog.actualAttackRadiusStuds or AttackConfig.Range)
+        syncArcBox(initialCharacter and initialCharacter:GetAttribute("MeleeArcAngle") or catalog.actualMeleeArcAngleDegrees or AttackConfig.MeleeDefaultArcAngle)
 
         local function renderApply()
             local changed = characterDropdown.getValue() ~= appliedArchetype or weaponDropdown.getValue() ~= appliedWeaponSlug
@@ -921,11 +1001,13 @@ function TestLoadoutController.Start()
         end
 
         local preferences = nil
-        local function syncActualCharacter()
+        local function syncActualCharacter(force: boolean?)
             local actual = player.Character
             if not actual then return end
             local radius = actual:GetAttribute("AttackRadius")
             if radius ~= nil and not radiusBox:IsFocused() then syncRadiusBox(radius) end
+            local arc = actual:GetAttribute("MeleeArcAngle")
+            if arc ~= nil and (force == true or not arcBox:IsFocused()) then syncArcBox(arc) end
             runtimeStats.Text = string.format("ACTUAL  HP %.0f/%.0f  ·  DMG %.0f  ·  DEF %.0f\nASPD %.0f  ·  RUN %.0f  ·  RANGE %s",
                 tonumber(actual:GetAttribute("HP")) or 0, tonumber(actual:GetAttribute("MaxHP")) or 0,
                 tonumber(actual:GetAttribute("Damage")) or 0, tonumber(actual:GetAttribute("Defense")) or 0,
@@ -955,12 +1037,17 @@ function TestLoadoutController.Start()
             for _, connection in ipairs(characterConnections) do connection:Disconnect() end
             table.clear(characterConnections)
             if character then
-                for _, attr in ipairs({"HP", "MaxHP", "Damage", "Defense", "AttackSpeed", "RunSpeed", "AttackRadius"}) do
+                for _, attr in ipairs({"HP", "MaxHP", "Damage", "Defense", "AttackSpeed", "RunSpeed", "AttackRadius", "MeleeArcAngle"}) do
                     table.insert(characterConnections, character:GetAttributeChangedSignal(attr):Connect(syncActualCharacter))
                 end
-                table.insert(characterConnections, character:GetAttributeChangedSignal("EquippedWeaponSlug"):Connect(syncActualLoadout))
+                table.insert(characterConnections, character:GetAttributeChangedSignal("EquippedWeaponSlug"):Connect(function()
+                    if arcBox:IsFocused() then arcBox:ReleaseFocus() end
+                    syncActualLoadout()
+                    syncActualCharacter(true)
+                end))
             end
-            syncActualCharacter()
+            if arcBox:IsFocused() then arcBox:ReleaseFocus() end
+            syncActualCharacter(true)
             syncActualLoadout()
         end
         local characterAddedConnection = player.CharacterAdded:Connect(watchActualCharacter)
@@ -1011,6 +1098,7 @@ function TestLoadoutController.Start()
             appliedArchetype = tostring(result.archetype or characterDropdown.getValue())
             appliedWeaponSlug = tostring(result.weaponSlug or weaponDropdown.getValue())
             syncRadiusBox(result.attackRadiusStuds)
+            syncArcBox(result.meleeArcAngleDegrees)
             persistSelection()
             setStatus("Loadout active", COLORS.accent)
             renderApply()

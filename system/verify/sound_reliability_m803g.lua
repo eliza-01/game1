@@ -64,7 +64,7 @@ for _,voice in ipairs(pool.banks.oneShot)do voice.sound.IsLoaded=true;assert(voi
 pool:Update(now+.2,point(0));for _,voice in ipairs(pool.banks.oneShot)do assert(voice.sound.plays==0)end
 assert(pool:Play(root,cue('step',1001),point(0),'Characters',4,nil,nil,true))
 -- A fresh weapon switch must reuse a non-reserved idle voice even at cap.
-assert(pool:Play(point(0),cue('weaponswitch',2000),point(0),'Characters',3.5))
+assert(pool:Play(point(0),cue('equip',2000),point(0),'Characters',3.5))
 assert(#pool.banks.oneShot==24)
 -- Death/fall cues explicitly wait for a ready voice; no late burst.
 local cold=Pool.new(parent,{Group=function(c)return c end});now=40

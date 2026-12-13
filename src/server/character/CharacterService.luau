@@ -277,7 +277,7 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
     else
         WeaponEquipService.EquipStartup(character)
     end
-    WeaponEquipService.InitializeSwitchAudio(character)
+    WeaponEquipService.InitializeEquipmentAudio(character)
 
     pcall(function()
         rig.navigationRoot:SetNetworkOwner(player)
@@ -418,8 +418,8 @@ function CharacterService.Start()
         if not replacement then return false end
         if not isTest then
             -- Preserve the selected weapon; the test path reapplies its full transient loadout.
-            if weapon == "" then WeaponEquipService.Unequip(replacement)
-            elseif replacement:GetAttribute("EquippedWeaponSlug") ~= weapon then WeaponEquipService.Equip(replacement, weapon) end
+            if weapon == "" then WeaponEquipService.Unequip(replacement, true)
+            elseif replacement:GetAttribute("EquippedWeaponSlug") ~= weapon then WeaponEquipService.Equip(replacement, weapon, nil, nil, true) end
         end
         print("[game1][void-recovery] restored " .. player.Name)
         return true

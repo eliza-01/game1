@@ -29,7 +29,17 @@ local function signal()
  end
  return s
 end
-local values,tweens={},{}
+local values,tweens,timers={},{},{}
+local now=0
+task={delay=function(seconds,fn)
+ local t={at=now+seconds,fn=fn};timers[#timers+1]=t;return t
+end,cancel=function(t)t.cancelled=true end}
+local function advanceTime(seconds)
+ now=now+seconds
+ for _,t in ipairs(timers)do
+  if not t.cancelled and not t.done and t.at<=now then t.done=true;t.fn() end
+ end
+end
 Instance={new=function(kind)
  assert(kind=='NumberValue');local o={Value=0,changed=signal()};values[#values+1]=o
  function o:GetPropertyChangedSignal(k)assert(k=='Value');return self.changed end
@@ -70,6 +80,11 @@ for _,direction in ipairs({v(1,0,0),v(-1,0,0),v(0,0,1),v(0,0,-1),v(1,0,1).Unit})
  tweens[n+1]:advance(1)
  near(mesh.Position.Y,0);near((mesh.Position-v(2,0,4)):Dot(direction),5)
  near(mesh.CFrame.UpVector:Dot(direction),1)
+ assert(done==0 and #tweens==n+1)
+ local fallen=model:GetPivot()
+ advanceTime(1);assert(done==0 and #tweens==n+1 and model:GetPivot()==fallen)
+ advanceTime(.99);assert(done==0 and #tweens==n+1 and model:GetPivot()==fallen)
+ advanceTime(.02)
  assert(done==0 and #tweens==n+2 and tweens[n+2].info.seconds==config.DeathIdleSinkSeconds)
  local sunk=tweens[n+2];sunk:advance(.5);assert(mesh.Position.Y<0 and done==0)
  sunk:advance(1)
@@ -83,6 +98,12 @@ local cancel=P.Begin(model,mesh,v(1,0,0),function()done=done+1 end)
 local t=tweens[#tweens];t:advance(.3);cancel();cancel()
 assert(t.cancelled and t.destroyed and values[#values].destroyed and done==0)
 model,mesh=modelAt();cancel=P.Begin(model,mesh,v(1,0,0),function()done=done+1 end)
-tweens[#tweens]:advance(1);t=tweens[#tweens];cancel()
+tweens[#tweens]:advance(1);local pending=timers[#timers];local count=#tweens;cancel();advanceTime(3)
+assert(pending.cancelled and #tweens==count and done==0 and values[#values].destroyed)
+model,mesh=modelAt();cancel=P.Begin(model,mesh,v(1,0,0),function()done=done+1 end)
+tweens[#tweens]:advance(1);advanceTime(2);t=tweens[#tweens];cancel()
 assert(t.cancelled and t.destroyed and done==0)
-print('M812 real fall presentation: five directions, base hinge, monster sink timing, full burial, cancel both stages PASS')
+model,mesh=modelAt();cancel=P.Begin(model,mesh,v(1,0,0),function()done=done+1 end)
+tweens[#tweens]:advance(1);model.Parent=nil;count=#tweens;advanceTime(2)
+assert(#tweens==count and done==0 and values[#values].destroyed)
+print('M815 real fall presentation: five directions, 2 s grounded hold, full burial, cancel all stages PASS')

@@ -11,7 +11,7 @@ local function signal()
     return s
 end
 local function node(t)function t:WaitForChild(k)return assert(self[k],k)end;return t end
-local attr='Game1WeaponAudioState'
+local attr='Game1EquipmentAudioState'
 local function model()
     local m={attrs={LifeState='Alive'},changed=signal(),Parent=true}
     local root={Position={x=1},IsA=function(_,k)return k=='BasePart'end}
@@ -24,30 +24,36 @@ end
 local function player(m)return {Character=m,CharacterAdded=signal(),CharacterRemoving=signal()}end
 local own=player(model());local other=player(model())
 local Players={LocalPlayer=own,PlayerAdded=signal(),PlayerRemoving=signal(),GetPlayers=function()return {own,other}end}
-local plays,priorities={},{};local Engine={Priority={Character=2,OwnSwitch=3.5},PlaySpatial=function(position,cue,channel,priority)assert(position.x==1 and channel=='Characters');plays[#plays+1]=cue;priorities[#priorities+1]=priority end}
-local warmed=0;Engine.WarmCues=function(cues,priority)assert(#cues==6 and priority==3.5);warmed=warmed+1 end
-local data={weaponSwitch={hands='h',sword='s',bow='b',dagger='d',bigsword='g',dualswords='u'},cues={h='hands',s='sword',b='bow',d='dagger',g='bigsword',u='dualswords'}}
-local Shared=node{audio=node{SoundEnvironmentData=data}}
+local plays,priorities={},{};local Engine={Priority={Character=2,OwnEquipment=3.5},PlaySpatial=function(position,cue,channel,priority)assert(position.x==1 and channel=='Characters');plays[#plays+1]=cue;priorities[#priorities+1]=priority end}
+local warmed=0;Engine.WarmCues=function(cues,priority)assert(#cues==4 and priority==3.5);warmed=warmed+1 end
+local data={equipment={equip={sword='s',bow='b'},unequip={sword='us',bow='ub'}},cues={s='equip sword',b='equip bow',us='unequip sword',ub='unequip bow'}}
+local Transition=dofile('src/shared/audio/EquipmentAudioTransition.luau')
+local Shared=node{audio=node{SoundEnvironmentData=data,EquipmentAudioTransition=Transition}}
 local services={Players=Players,ReplicatedStorage=node{Game1Shared=Shared}}
 game={GetService=function(_,k)return assert(services[k],k)end};script={Parent=node{SoundEngine=Engine}};require=function(x)return x end
-local State=dofile('src/server/weapon/WeaponSwitchAudioState.luau')
-local Switch=dofile('src/client/audio/WeaponSwitchSound.luau')
+local State=dofile('src/server/weapon/EquipmentAudioState.luau')
+local Equipment=dofile('src/client/audio/EquipmentSound.luau')
 State.Commit(other.Character,'bow','old') -- existing replicated baseline
-Switch.Start();Switch.Start();assert(#plays==0 and warmed==1)
+Equipment.Start();Equipment.Start();assert(#plays==0 and warmed==1)
 local m=own.Character
-State.Commit(m,'sword','s1');assert(#plays==0 and m.attrs[attr]=='s|sword|s1')
-State.Commit(m,'sword','s1');assert(#plays==0)
-State.Commit(m,'sword','s2');assert(#plays==1 and plays[1]=='sword')
-State.Commit(m,'hands','',true);State.Commit(m,'sword','s2',true);assert(#plays==1) -- failed transaction + restore
-State.Commit(m,'bow','bow1');State.Commit(m,'dagger','d1');State.Commit(m,'bigsword','g1');State.Commit(m,'dualswords','u1');State.Commit(m,'hands','');assert(table.concat(plays,',')=='sword,bow,dagger,bigsword,dualswords,hands')
-State.Commit(other.Character,'sword','s3');assert(#plays==7 and plays[7]=='sword');for i=1,6 do assert(priorities[i]==3.5) end;assert(priorities[7]==2)
+State.Commit(m,'hands','',true);assert(#plays==0)
+State.Commit(m,'sword','s1');assert(table.concat(plays,',')=='equip sword')
+State.Commit(m,'sword','s1');assert(#plays==1)
+State.Commit(m,'sword','s2');assert(table.concat(plays,',')=='equip sword,unequip sword,equip sword')
+State.Commit(m,'hands','',true);State.Commit(m,'sword','s2',true);assert(#plays==3) -- failure + restore
+State.Commit(m,'bow','bow1');State.Commit(m,'hands','');assert(table.concat(plays,',')=='equip sword,unequip sword,equip sword,unequip sword,equip bow,unequip bow')
+State.Commit(other.Character,'sword','s3');assert(#plays==8 and plays[7]=='unequip bow' and plays[8]=='equip sword');for i=1,6 do assert(priorities[i]==3.5) end;assert(priorities[7]==2 and priorities[8]==2)
 local stale=own.Character;own.CharacterRemoving:Fire(stale);own.Character=model();own.CharacterAdded:Fire(own.Character)
-State.Commit(stale,'bow','stale');State.Commit(own.Character,'bow','spawn');assert(#plays==7 and next(stale.changed.handlers)==nil)
-own.Character.attrs.LifeState='Dying';State.Commit(own.Character,'sword','dead');assert(#plays==7)
-Players.PlayerRemoving:Fire(other);State.Commit(other.Character,'bow','removed');assert(#plays==7 and next(other.Character.changed.handlers)==nil)
+State.Commit(stale,'bow','stale');State.Commit(own.Character,'bow','spawn');assert(#plays==8 and next(stale.changed.handlers)==nil)
+own.Character.attrs.LifeState='Dying';State.Commit(own.Character,'sword','dead');assert(#plays==8)
+Players.PlayerRemoving:Fire(other);State.Commit(other.Character,'bow','removed');assert(#plays==8 and next(other.Character.changed.handlers)==nil)
+-- Explicit old/new fields avoid false transition when intermediate attribute updates coalesce.
+local p=Transition.Commit(nil,'sword','s1',true);p=Transition.Commit(p,'bow','b1');p=Transition.Commit(p,'sword','s1')
+local observed={};Transition.Emit(Transition.Decode(p),function(e,k)observed[#observed+1]=e..' '..k end)
+assert(table.concat(observed,',')=='unequip bow,equip sword')
 -- Empty published bank means no listeners and no extra replicated attributes.
-data.weaponSwitch={};local disabledState=dofile('src/server/weapon/WeaponSwitchAudioState.luau');local disabledSwitch=dofile('src/client/audio/WeaponSwitchSound.luau');local no=model();disabledState.Commit(no,'bow','none');assert(no.attrs[attr]==nil);local function count(s)local n=0;for _ in pairs(s.handlers)do n=n+1 end;return n end;local n=count(Players.PlayerAdded);disabledSwitch.Start();assert(count(Players.PlayerAdded)==n)
-print('weapon switch actual server/client module PASS')
+data.equipment={};local disabledState=dofile('src/server/weapon/EquipmentAudioState.luau');local disabledEquipment=dofile('src/client/audio/EquipmentSound.luau');local no=model();disabledState.Commit(no,'bow','none');assert(no.attrs[attr]==nil);local function count(s)local n=0;for _ in pairs(s.handlers)do n=n+1 end;return n end;local n=count(Players.PlayerAdded);disabledEquipment.Start();assert(count(Players.PlayerAdded)==n)
+print('equipment actual server/client module PASS')
 
 -- M802b: execute the real shared pool with independently overlapping switches.
 local mt={__sub=function(a,b)return {Magnitude=math.abs(a.x-b.x)}end}
@@ -72,7 +78,7 @@ local parent={};local mixer={Group=function(c)return c end}
 local function cue(event,id)
     return {event=event,group=event..id,variants={{key=id,assetId=id,volume=1,pitch=0,distance=80,duration=1.5}}}
 end
-local sword,bow=cue('weaponswitch','101'),cue('weaponswitch','102')
+local sword,bow=cue('unequip','101'),cue('equip','102')
 local hit=cue('hit','103');local localStep=cue('step','104')
 local function play(pool,c,priority,x)return pool:Play(point(x or 0),c,point(0),'Characters',priority or 3.5)end
 local function tick(pool,t)now=t;pool:Update(now,point(0))end
@@ -105,7 +111,7 @@ pool:WarmSteps(warm);assert(#pool.banks.oneShot==16)
 for i=1,8 do now=6+i*.01;assert(play(pool,hit,3)) end
 assert(play(pool,sword));assert(#pool.banks.oneShot==24)
 for i=1,7 do now=7+i*.01;assert(play(pool,bow)) end
-local oldest=pool.banks.oneShot[17];assert(oldest.event=='weaponswitch' and oldest.sound.SoundId=='rbxassetid://101')
+local oldest=pool.banks.oneShot[17];assert(oldest.event=='unequip' and oldest.sound.SoundId=='rbxassetid://101')
 now=8;assert(play(pool,bow));assert(oldest.sound.SoundId=='rbxassetid://102')
 assert(#pool.banks.oneShot==24)
 for i,c in ipairs(warm)do assert(pool.banks.oneShot[i].sound.SoundId=='rbxassetid://'..c.variants[1].assetId and not pool.banks.oneShot[i].busy) end

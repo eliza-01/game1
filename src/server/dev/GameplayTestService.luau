@@ -292,7 +292,7 @@ local function exit(s: any)
         if active(s) then Loadout.Set(s.player, previous) end
         return result(false, "Cannot restore normal character")
     end
-    if s.normalWeapon == "" then Weapons.Unequip(replacement) else Weapons.Equip(replacement, s.normalWeapon) end
+    if s.normalWeapon == "" then Weapons.Unequip(replacement, true) else Weapons.Equip(replacement, s.normalWeapon, nil, nil, true) end
     clearSession(s)
     return result(true, "Normal character restored")
 end

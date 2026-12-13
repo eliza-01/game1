@@ -24,7 +24,7 @@ class EventMixerTests(unittest.TestCase):
             gains = dict(old['gains'], Event_step=.2, Event_hit=.8, Event_attack=.45, Event_death=0)
             saved = mixer.save({'gains': gains, 'revision': old['revision']})
             self.assertEqual(saved['gains'], gains)
-            self.assertEqual(json.loads(path.read_text())['schemaVersion'], 2)
+            self.assertEqual(json.loads(path.read_text())['schemaVersion'], 3)
             self.assertEqual(mixer.snapshot(), saved)
             self.assertEqual((root / RUNTIME).read_text(), compiled(gains))
             with self.assertRaises(ValueError): mixer.save({'gains': gains, 'revision': old['revision']})
@@ -39,8 +39,8 @@ class EventMixerTests(unittest.TestCase):
             mixer = SoundMixer(root, threading.RLock())
             base = dict.fromkeys(BASE, 1)
             for version, gains in ((1, dict(base, Event_step=1)), (1, dict(base, Master=True)),
-                                   (2, base), (2, dict(DEFAULTS, Event_hit=-1)),
-                                   (2, dict(DEFAULTS, Event_step=float('nan')))):
+                                   (2, base), (3, dict(DEFAULTS, Event_hit=-1)),
+                                   (3, dict(DEFAULTS, Event_step=float('nan')))):
                 path.write_text(json.dumps({'schemaVersion': version, 'gains': gains}))
                 with self.assertRaises(ValueError): mixer.export()
             self.assertFalse((root / RUNTIME).exists())

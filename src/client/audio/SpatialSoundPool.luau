@@ -23,7 +23,7 @@ local function release(voice)
     local sound=voice.sound
     if sound and sound.Parent then sound:Stop(); sound.Parent=voice.warmParent
     elseif voice.busy then voice.sound=nil;voice.warm=nil;voice.warmParent=nil end -- destroyed with source
-    voice.busy=false;voice.key=nil;voice.source=nil;voice.baseVolume=nil;voice.pendingStep=nil;voice.pendingImpact=nil;voice.pendingSwitch=nil;voice.pendingLoad=nil;voice.event=nil
+    voice.busy=false;voice.key=nil;voice.source=nil;voice.baseVolume=nil;voice.pendingStep=nil;voice.pendingImpact=nil;voice.pendingEquipment=nil;voice.pendingLoad=nil;voice.event=nil
 end
 function Pool.new(localParent, mixer)
     return setmetatable({localParent=localParent,mixer=mixer,banks={oneShot={},loop={},music={}},
@@ -50,13 +50,13 @@ function Pool:Update(now, listener)
                 local position=source and source.Parent and positionOf(source)
                 if not sound.Parent then release(voice)
                 elseif source and (not position or not listener or (position-listener).Magnitude>=sound.RollOffMaxDistance) then release(voice)
-                elseif voice.pendingStep or voice.pendingImpact or voice.pendingSwitch or voice.pendingLoad then
+                elseif voice.pendingStep or voice.pendingImpact or voice.pendingEquipment or voice.pendingLoad then
                     -- Steps/impacts have short freshness windows; equipment cues
                     -- can finish loading independently of subsequent switches.
-                    if now > (voice.pendingStep or voice.pendingImpact or voice.pendingSwitch or voice.pendingLoad) then
+                    if now > (voice.pendingStep or voice.pendingImpact or voice.pendingEquipment or voice.pendingLoad) then
                         self:ReportMiss("load expired",sound.SoundId,voice.event,voice.pendingStep and 3 or 1)
                         release(voice)
-                    elseif sound.IsLoaded then voice.pendingStep=nil;voice.pendingImpact=nil;voice.pendingSwitch=nil;voice.pendingLoad=nil;sound:Play() end
+                    elseif sound.IsLoaded then voice.pendingStep=nil;voice.pendingImpact=nil;voice.pendingEquipment=nil;voice.pendingLoad=nil;sound:Play() end
                 elseif sound.IsLoaded then
                     if not sound.IsPlaying or (not sound.Looped and now>voice.deadline) then release(voice) end
                 elseif now-voice.started>voice.loadTimeout then
@@ -195,7 +195,7 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
     local bankName=key~=nil and (channel=="Music" and "music" or "loop") or "oneShot"
     local bank=self.banks[bankName]
     local footstep=bankName=="oneShot" and cue.event=="step" and source~=nil
-    local weaponSwitch=point~=nil and cue.event=="weaponswitch"
+    local equipmentCue=point~=nil and (cue.event=="equip" or cue.event=="unequip")
     local waterContact=point~=nil and (cue.event=="waterenter" or cue.event=="waterexit")
     local now=os.clock()
     -- Local steps and fixed impacts prefer a ready variant of the SAME group.
@@ -219,7 +219,7 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
         end
     end
     local soundId="rbxassetid://"..variant.assetId
-    local voice,weakest,matching,empty,warmIdle,oldestSwitch,reusable
+    local voice,weakest,matching,empty,warmIdle,oldestEquipment,reusable
     for _, v in ipairs(bank) do
         if not v.busy then
             voice=voice or v
@@ -243,9 +243,9 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
                 matching=matching or v
                 if v.sound.IsLoaded then matching=v;break end
             end
-        elseif not weaponSwitch or not v.warm then
+        elseif not equipmentCue or not v.warm then
             if not weakest or v.priority<weakest.priority or (v.priority==weakest.priority and v.started<weakest.started) then weakest=v end
-            if weaponSwitch and v.event=="weaponswitch" and v.priority<=priority and (not oldestSwitch or v.started<oldestSwitch.started) then oldestSwitch=v end
+            if equipmentCue and (v.event=="equip" or v.event=="unequip") and v.priority<=priority and (not oldestEquipment or v.started<oldestEquipment.started) then oldestEquipment=v end
         end
     end
     if point then
@@ -257,12 +257,12 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
         elseif #bank<CAPS[bankName] then voice=nil end
     end
     if not voice and #bank<CAPS[bankName] then voice={};bank[#bank+1]=voice end
-    -- Each switch owns its own voice; only at saturation may a new switch
-    -- replace an older switch of equal/lower priority. Warm steps are protected.
+    -- Each equipment cue owns its own voice; only at saturation may a new cue
+    -- replace an older equipment cue of equal/lower priority. Warm steps are protected.
     if not voice and weakest and priority>weakest.priority then voice=weakest;release(voice) end
-    if not voice and weaponSwitch and oldestSwitch then voice=oldestSwitch;release(voice) end
+    if not voice and equipmentCue and oldestEquipment then voice=oldestEquipment;release(voice) end
     if not voice then
-        if immediateStep or weaponSwitch or waterContact or cue.event=="death" or cue.event=="fall" then self:ReportMiss("pool rejected",soundId,cue.event,3) end
+        if immediateStep or equipmentCue or waterContact or cue.event=="death" or cue.event=="fall" then self:ReportMiss("pool rejected",soundId,cue.event,3) end
         return false,"pool",soundId
     end
     if point then
@@ -304,8 +304,8 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
         if immediateStep then self:ReportMiss("cold local step",soundId,cue.event,3);release(voice);return false,"cold",soundId end
         voice.pendingStep=now+STEP_LOAD_WINDOW
         return true,"pending",soundId
-    elseif weaponSwitch and not sound.IsLoaded then
-        voice.pendingSwitch=now+LOAD_TIMEOUT
+    elseif equipmentCue and not sound.IsLoaded then
+        voice.pendingEquipment=now+LOAD_TIMEOUT
         return true,"pending",soundId
     elseif waterContact and not sound.IsLoaded then
         -- Splash is a discrete movement event, not a millisecond-fresh hit.

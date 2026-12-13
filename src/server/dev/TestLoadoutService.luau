@@ -76,6 +76,7 @@ local function availableWeapons()
             weaponType = "hands",
             rarity = "",
             attackRadiusStuds = AttackConfig.Range,
+            meleeArcAngleDegrees = AttackConfig.MeleeDefaultArcAngle,
             synthetic = true,
         },
     }
@@ -91,6 +92,7 @@ local function availableWeapons()
             weaponType = tostring(row.weaponType or ""),
             rarity = tostring(row.rarity or ""),
             attackRadiusStuds = tonumber(row.attackRadiusStuds) or AttackConfig.Range,
+            meleeArcAngleDegrees = tonumber(row.meleeArcAngleDegrees) or AttackConfig.MeleeDefaultArcAngle,
             synthetic = false,
         })
     end
@@ -145,36 +147,65 @@ local function buildCatalog(player: Player)
         selectedWeaponSlug = selectedWeaponSlug,
         actualAttackRadiusStuds = character and tonumber(character:GetAttribute("AttackRadius")) or nil,
         radiusOverridden = tonumber(player:GetAttribute("Game1TestAttackRadiusOverride")) ~= nil,
+        actualMeleeArcAngleDegrees = character and tonumber(character:GetAttribute("MeleeArcAngle")) or nil,
     }
 end
 
-local function weaponRadiusForCharacter(character: Model): number
+-- Both debug controls write the same authoritative attributes as equipment.
+-- Radius keeps its existing session override; arc is scoped to the current
+-- equipment state and is reset naturally by Equip / Unequip / Respawn.
+local RADIUS = {
+    attribute = "AttackRadius", field = "attackRadiusStuds", default = AttackConfig.Range,
+    maximum = AttackConfig.MaxAimDistance, label = "attack radius",
+    persistentAttribute = "Game1TestAttackRadiusOverride",
+}
+local ARC = {
+    attribute = "MeleeArcAngle", field = "meleeArcAngleDegrees", default = AttackConfig.MeleeDefaultArcAngle,
+    maximum = 360, label = "attack arc",
+}
+
+local function weaponGeometryDefault(character: Model, spec: any): number
     local slug = string.lower(tostring(character:GetAttribute("EquippedWeaponSlug") or ""))
-    local row = if slug ~= "" then WeaponEquipService.GetAvailable(slug) else nil
-    return math.clamp(tonumber(row and row.attackRadiusStuds) or AttackConfig.Range, 1, AttackConfig.MaxAimDistance)
+    local row = WeaponEquipService.GetAvailable(slug)
+    return math.clamp(tonumber(row and row[spec.field]) or spec.default, 1, spec.maximum)
+end
+
+local function setTestGeometry(player: Player, value: any, spec: any, expectedCharacter: any?, expectedSlug: any?)
+    if not PublishedDebugAccess.ServerAllowed(player) then return {ok=false, error="Developer debug access denied"} end
+    local character = player.Character
+    if not character then return {ok=false, error="character is not spawned"} end
+    if player:GetAttribute("Game1GameplayTestActive") == true then return {ok=false,error="Use Gameplay Test"} end
+    if spec == ARC and (character ~= expectedCharacter or tostring(character:GetAttribute("EquippedWeaponSlug") or "") ~= expectedSlug) then
+        return {ok=false, error="equipment changed; retry with current weapon"}
+    end
+    local reset = value == nil or value == false or value == "default"
+    local numeric
+    if reset then
+        numeric = weaponGeometryDefault(character, spec)
+    else
+        numeric = tonumber(value)
+        if numeric == nil or numeric ~= numeric or math.abs(numeric) == math.huge then
+            return {ok=false, error=spec.label .. " must be a finite number"}
+        end
+        numeric = math.clamp(numeric, 1, spec.maximum)
+    end
+    if spec.persistentAttribute then
+        if reset then
+            player:SetAttribute(spec.persistentAttribute, nil)
+        else
+            player:SetAttribute(spec.persistentAttribute, numeric)
+        end
+    end
+    character:SetAttribute(spec.attribute, numeric)
+    return {ok=true, [spec.field]=numeric, overridden=not reset}
 end
 
 local function setTestAttackRadius(player: Player, value: any)
-    if not PublishedDebugAccess.ServerAllowed(player) then return {ok=false, error="Developer debug access denied"} end
-    local character = player.Character
-    if not character then
-        return { ok = false, error = "character is not spawned" }
-    end
-    if player:GetAttribute("Game1GameplayTestActive") == true then return {ok=false,error="Use Gameplay Test"} end
-    if value == nil or value == false or tostring(value) == "default" then
-        player:SetAttribute("Game1TestAttackRadiusOverride", nil)
-        local radius = weaponRadiusForCharacter(character)
-        character:SetAttribute("AttackRadius", radius)
-        return { ok = true, attackRadiusStuds = radius, overridden = false }
-    end
-    local radius = tonumber(value)
-    if radius == nil then
-        return { ok = false, error = "attack radius must be a number" }
-    end
-    radius = math.clamp(radius, 1, AttackConfig.MaxAimDistance)
-    player:SetAttribute("Game1TestAttackRadiusOverride", radius)
-    character:SetAttribute("AttackRadius", radius)
-    return { ok = true, attackRadiusStuds = radius, overridden = true }
+    return setTestGeometry(player, value, RADIUS)
+end
+
+local function setTestAttackArc(player: Player, value: any, expectedCharacter: any?, expectedSlug: any?)
+    return setTestGeometry(player, value, ARC, expectedCharacter, expectedSlug)
 end
 
 local function applyLoadout(player: Player, archetypeValue: any, weaponSlugValue: any)
@@ -219,6 +250,7 @@ local function applyLoadout(player: Player, archetypeValue: any, weaponSlugValue
         weaponType = tostring(character:GetAttribute("EquippedWeaponType") or "hands"),
         animationSet = tostring(character:GetAttribute("AnimationWeaponSet") or "hands"),
         attackRadiusStuds = tonumber(character:GetAttribute("AttackRadius")) or AttackConfig.Range,
+        meleeArcAngleDegrees = tonumber(character:GetAttribute("MeleeArcAngle")) or AttackConfig.MeleeDefaultArcAngle,
     }
 end
 
@@ -266,9 +298,11 @@ function TestLoadoutService.Start()
     local catalog = ensureRemoteFunction(remotes, "GetTestLoadoutCatalog")
     local apply = ensureRemoteFunction(remotes, "ApplyTestLoadout")
     local radius = ensureRemoteFunction(remotes, "SetTestAttackRadius")
+    local arc = ensureRemoteFunction(remotes, "SetTestAttackArc")
     catalog.OnServerInvoke = buildCatalog
     apply.OnServerInvoke = applyLoadout
     radius.OnServerInvoke = setTestAttackRadius
+    arc.OnServerInvoke = setTestAttackArc
 
     Players.PlayerAdded:Connect(bindPlayer)
     for _, player in ipairs(Players:GetPlayers()) do

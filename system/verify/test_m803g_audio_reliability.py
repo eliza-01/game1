@@ -26,5 +26,5 @@ class AudioReliability(unittest.TestCase):
         self.assertIn('probe:Destroy()',preloader)
         self.assertNotIn('probe.Parent',preloader)
         self.assertIn('Preloader.WarmCues(cues,Engine.Priority.OwnStep)',engine)
-        self.assertIn('Engine.WarmCues(cues,Engine.Priority.OwnSwitch)',(base/'WeaponSwitchSound.luau').read_text())
+        self.assertIn('Engine.WarmCues(cues,Engine.Priority.OwnEquipment)',(base/'EquipmentSound.luau').read_text())
         self.assertIn('Engine.WarmCues(deathCues,Engine.Priority.Combat)',(base/'MonsterSoundController.luau').read_text())

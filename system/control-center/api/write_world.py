@@ -72,14 +72,17 @@ def route(path, body, deps):
         try:
             manager = deps['lod_manager']
             action = manager.preflight if path.endswith('/preflight') else manager.prepare
-            audio_ids=set(); access=None
-            if deps.get('sound_timelines'): deps['sound_timelines'].export(audio_ids=audio_ids)
+            audio_ids=set(); access=None; sound_warnings=[]
+            if deps.get('sound_timelines'): sound_warnings.extend(deps['sound_timelines'].export(audio_ids=audio_ids))
             if deps.get('sounds') and deps.get('publication_config'):
                 from api.sounds import environment
-                environment(deps).export(audio_ids=audio_ids)
+                from services.sound_mixer import SoundMixer
+                store=deps['sounds']; SoundMixer(store.root,store.lock).export()
+                sound_warnings.extend(environment(deps).export(audio_ids=audio_ids))
                 access=deps['sounds'].permissions.require_runtime(audio_ids)
             result=action(body())
             if access is not None: result['audioPermissions']=access
+            if sound_warnings: result['soundWarnings']=sound_warnings
             return 200, result
         except (ValueError, OSError, RuntimeError, KeyError) as error:
             return 400, {'error': str(error)}

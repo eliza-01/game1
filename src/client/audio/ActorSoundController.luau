@@ -123,7 +123,7 @@ local function sample(r, state, track, asset, dt, position, mode, playKey, weapo
     local row = clipRow(r.actor, asset or Sampler.Asset(track))
     local selectCue
     if r.player and row and row.hasWeaponOverrides and not weapon then
-        -- Fallback for ordinary replicated non-attack tracks (e.g. equip).
+        -- Fallback for ordinary replicated non-attack tracks.
         -- Attack owners return their captured type. Do not recapture on a handoff.
         if state.row == row and state.track == track and not r.starts[track] and state.playKey == playKey then
             weapon = state.weapon

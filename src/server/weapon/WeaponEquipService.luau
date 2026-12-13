@@ -32,7 +32,7 @@ local CharacterStatsService = require(script.Parent.Parent:WaitForChild("charact
 
 local TestPolicy = require(Shared:WaitForChild("dev"):WaitForChild("GameplayTestAnimationPolicy"))
 local WeaponEquipService = {}
-local SwitchAudio = require(script.Parent:WaitForChild("WeaponSwitchAudioState"))
+local EquipmentAudio = require(script.Parent:WaitForChild("EquipmentAudioState"))
 local EQUIPPED_NAME = "EquippedWeapon"
 local LEFT_EQUIPPED_NAME = "EquippedWeaponLeft"
 local AnimationRegistry = require(Shared:WaitForChild("character"):WaitForChild("CharacterAnimationRegistry"))
@@ -191,7 +191,7 @@ function WeaponEquipService.Unequip(character: Model, silentAudio: boolean?)
     character:SetAttribute("AttackMovementLocomotionMode", "Run")
     character:SetAttribute("AttackMovementRunSpeedMultiplier", 1)
     CharacterStatsService.ApplyModifiers(character, {})
-    SwitchAudio.Commit(character, "hands", "", silentAudio)
+    EquipmentAudio.Commit(character, "hands", "", silentAudio)
 end
 
 function WeaponEquipService.Equip(character: Model, slugValue: any, testId: string?, upgrade: number?, silentAudio: boolean?): (boolean, string?)
@@ -277,7 +277,7 @@ function WeaponEquipService.Equip(character: Model, slugValue: any, testId: stri
     character:SetAttribute("AttackMovementLocomotionMode", attackMovement.locomotionMode)
     character:SetAttribute("AttackMovementRunSpeedMultiplier", attackMovement.runSpeedMultiplier)
     CharacterStatsService.ApplyModifiers(character, row.statModifiers or {})
-    SwitchAudio.Commit(character, row.weaponType, slug, silentAudio)
+    EquipmentAudio.Commit(character, row.weaponType, slug, silentAudio)
     return true, nil
 end
 
@@ -406,8 +406,8 @@ function WeaponEquipService.CloneTestDisplay(weaponType: string): Model?
     return model
 end
 
-function WeaponEquipService.InitializeSwitchAudio(character: Model)
-    SwitchAudio.Commit(character, character:GetAttribute("EquippedWeaponType") or "hands", character:GetAttribute("EquippedWeaponSlug") or "", true)
+function WeaponEquipService.InitializeEquipmentAudio(character: Model)
+    EquipmentAudio.Commit(character, character:GetAttribute("EquippedWeaponType") or "hands", character:GetAttribute("EquippedWeaponSlug") or "", true)
 end
 
 function WeaponEquipService.EquipStartup(character: Model)
@@ -419,16 +419,16 @@ function WeaponEquipService.EquipStartup(character: Model)
         else tostring(WeaponRegistry.activeWeaponSlug or "")
     character:SetAttribute("WeaponLoadoutSource", if selected then "playtest-selector" else "startup")
     if slug == "" then
-        WeaponEquipService.Unequip(character)
+        WeaponEquipService.Unequip(character, true)
         return
     end
     local row = gameplayRow(slug)
     if not row or (not selected and row.requiredLevel > (tonumber(character:GetAttribute("Level")) or 1)) then
-        WeaponEquipService.Unequip(character)
+        WeaponEquipService.Unequip(character, true)
         warn("[game1][weapon] startup requires a compatible, level-eligible Database binding: " .. slug)
         return
     end
-    local ok, reason = WeaponEquipService.Equip(character, slug)
+    local ok, reason = WeaponEquipService.Equip(character, slug, nil, nil, true)
     if not ok then
         warn("[game1][weapon] " .. tostring(reason))
     else

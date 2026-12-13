@@ -23,7 +23,7 @@ class CombatDebugM361(unittest.TestCase):
         self.assertIn('CanQuery = false', preview)
         self.assertNotIn('Workspace:Raycast', preview)
         self.assertNotIn('MeleeArcGeometry.Contact', preview)
-        self.assertIn('RunService.RenderStepped:Connect', preview)  # aim-ray presentation
+        self.assertIn('RunService:BindToRenderStep', preview)  # ordered after custom camera
         self.assertNotIn('createAttackRadiusRing', overlay)
         self.assertIn('MeleeArcPreview.new()', overlay)
         self.assertIn('ringPreview:SetVisible(ringVisible)', overlay)

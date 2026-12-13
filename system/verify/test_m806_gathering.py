@@ -88,7 +88,7 @@ class GatheringTests(unittest.TestCase):
         self.assertEqual(location_streaming_config.runtime_mode({'modes':{'christmas_tree_03':'lod2'}},'christmas_tree_03'),'off')
         env=SoundEnvironment(ROOT,None,None);resolved=json.loads((ROOT/RUNTIME).read_text().split('[=[',1)[1].split(']=]',1)[0])
         self.assertEqual(resolved['sourceDigest'],source_digest(env.load(),env.zones()))
-        self.assertIn('axe',env.load()['weaponSwitch'])
+        self.assertIn('axe',env.load()['equipment']['equip'])
         attack=(ROOT/'src/server/combat/AttackService.luau').read_text()
         self.assertLess(attack.index('AttackDamageResolver.Apply'),attack.index('GatheringService.TryHit'))
         self.assertIn('not session.gatheringContact',attack)

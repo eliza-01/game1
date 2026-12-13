@@ -93,7 +93,7 @@ local function applyMeleeArc(player: Player, character: Model, root: BasePart,
 
     if LandscapeSwayService then LandscapeSwayService.MeleeArc(root, reach, arcAngle, facing) end
     -- When Bounce is disabled, skip its pre-damage rays and pursuit lookup.
-    -- A missed arc can still resolve Gathering or independently configured contact audio.
+    -- Gathering is independent of actor contacts; ordinary world audio is a miss fallback.
     local bounceEligible = WeaponBounceConfig.Enabled and character:GetAttribute("InCombat") ~= true
         and HostilePursuitRegistry.Count(character) == 0
     local audioContact
@@ -114,9 +114,9 @@ local function applyMeleeArc(player: Player, character: Model, root: BasePart,
         facingDirection=facing, baseDamage=baseDamage, weaponType=session.weaponType,
     })
     if damaged > 0 then AttackSessionStore.MarkDamage(player, character, serial) end
-    -- Preserve the complete combat pipeline. A swing that did not contact an
-    -- actor may resolve one server-owned resource, only for a valid tool.
-    if GatheringService and hitCount == 0 and not session.gatheringContact and session.weaponType == "axe"
+    -- Actor damage and gathering share the same authoritative arc but neither
+    -- excludes the other. Only one resource receipt per attack session.
+    if GatheringService and not session.gatheringContact and session.weaponType == "axe"
         and GatheringService.TryHit(player, character, root, reach, arcAngle, padding, facing) then
         session.gatheringContact = true
         return false

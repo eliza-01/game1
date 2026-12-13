@@ -1,0 +1,212 @@
+{
+  "clips": {
+    "character__human_female|human_female__base__swim_move__01": {
+      "animationAssetId": "113043347593772",
+      "animationRevision": "1",
+      "animationSourceHash": "be8458aca3f6fb6d7bef884e78415689f0ce3c10ba26eba789ddef2ef49d7ca0",
+      "duration": 0.6333333253860474,
+      "markers": [
+        {
+          "event": "swim",
+          "gain": 1.0,
+          "group": ":move:swim",
+          "id": "mmxgllnxqcx46cd",
+          "normalizedTime": 0.23722627737226276,
+          "variant": ""
+        }
+      ]
+    },
+    "character__human_female|human_female__weapon__1hs__attack__01": {
+      "animationAssetId": "129682558481362",
+      "animationRevision": "1",
+      "animationSourceHash": "eb9325a2f6e1a629b014ef32f3a17e3792eecfd03383002abd428b9ad298bb71",
+      "duration": 1.5,
+      "markers": [
+        {
+          "event": "attack",
+          "gain": 1.0,
+          "group": ":sword:attack",
+          "id": "mmxgqxzru6gyi1p",
+          "normalizedTime": 0.35340632603406325,
+          "variant": "",
+          "weaponOverrides": {
+            "dagger": {
+              "gain": 1.0,
+              "group": ":dagger:attack",
+              "variant": ""
+            },
+            "sword": {
+              "gain": 1.0,
+              "group": ":sword:attack",
+              "variant": ""
+            }
+          }
+        }
+      ]
+    },
+    "character__human_female|human_female__weapon__1hs__attack__02": {
+      "animationAssetId": "79185256878313",
+      "animationRevision": "1",
+      "animationSourceHash": "b62dc50f719a1702785a5982f486162d515ec3ae63a85927c38c3527d0287064",
+      "duration": 1.5,
+      "markers": [
+        {
+          "event": "attack",
+          "gain": 1.0,
+          "group": ":sword:attack",
+          "id": "mmxgskx38efn1sb",
+          "normalizedTime": 0.36313868613138683,
+          "variant": "",
+          "weaponOverrides": {
+            "dagger": {
+              "gain": 1.0,
+              "group": ":dagger:attack",
+              "variant": ""
+            },
+            "sword": {
+              "gain": 1.0,
+              "group": ":sword:attack",
+              "variant": ""
+            }
+          }
+        }
+      ]
+    },
+    "character__human_female|human_female__weapon__1hs__attack__03": {
+      "animationAssetId": "88975288879136",
+      "animationRevision": "1",
+      "animationSourceHash": "f320fb435c77569226ab04bc18b4e993933cfd1da89f546b2390177bc5142352",
+      "duration": 1.4666666984558105,
+      "markers": [
+        {
+          "event": "attack",
+          "gain": 1.0,
+          "group": ":sword:attack",
+          "id": "mmxgsnoc9h29rwp",
+          "normalizedTime": 0.3838199513381995,
+          "variant": "",
+          "weaponOverrides": {
+            "dagger": {
+              "gain": 1.0,
+              "group": ":dagger:attack",
+              "variant": ""
+            },
+            "sword": {
+              "gain": 1.0,
+              "group": ":sword:attack",
+              "variant": ""
+            }
+          }
+        }
+      ]
+    },
+    "character__human_female|human_female__weapon__1hs__run__01": {
+      "animationAssetId": "89877200678956",
+      "animationRevision": "3",
+      "animationSourceHash": "b162c571a6fe7f8bac79a1192a1fea4dc65462feeddc6180aa7d8824f0c34cbb",
+      "duration": 1.6666666269302368,
+      "markers": [
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": ":boots_grass:step",
+          "id": "mmxgdmw1lprndli",
+          "normalizedTime": 0.20786516853932585,
+          "variant": ""
+        },
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": ":boots_grass:step",
+          "id": "mmxgdnkarw83olu",
+          "normalizedTime": 0.6629213483146067,
+          "variant": ""
+        }
+      ]
+    },
+    "wooden_guardian|monster__wooden_guardian__death__00": {
+      "animationAssetId": "86253576244531",
+      "animationRevision": "1",
+      "animationSourceHash": "b2887f6acb7c9a1ec4f3fe85627bbcea45662169e0eaaecff79d44562debb2a7",
+      "duration": 2.4666666984558105,
+      "markers": [
+        {
+          "event": "death",
+          "gain": 1.0,
+          "group": "wooden_guardian::death",
+          "id": "mmx8jpk89tuu8bq",
+          "normalizedTime": 0.0,
+          "variant": ""
+        },
+        {
+          "event": "fall",
+          "gain": 1.0,
+          "group": "wooden_guardian::fall",
+          "id": "mmx8j9df2ilde1m",
+          "normalizedTime": 0.898876404494382,
+          "variant": ""
+        }
+      ]
+    },
+    "wooden_guardian|monster__wooden_guardian__run__00": {
+      "animationAssetId": "137210735289145",
+      "animationRevision": "1",
+      "animationSourceHash": "aa41e981857bb7f13c6d3da0088eb5d4fd7664e49bdd3af15e9dc087be254ad3",
+      "duration": 2.6666667461395264,
+      "markers": [
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": "wooden_guardian::step",
+          "id": "mmx8jkn7s75o3zs",
+          "normalizedTime": 0.300561797752809,
+          "variant": ""
+        },
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": "wooden_guardian::step",
+          "id": "mmx8jls84oe4fdq",
+          "normalizedTime": 0.8061797752808989,
+          "variant": ""
+        }
+      ]
+    },
+    "wooden_guardian|monster__wooden_guardian__walk__00": {
+      "animationAssetId": "136426646566602",
+      "animationRevision": "1",
+      "animationSourceHash": "d8b279e02f2e6dc600733360f6f3ea55fdeca54e3a5735738a5328c34eee3c0f",
+      "duration": 2.6666667461395264,
+      "markers": [
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": "wooden_guardian::step",
+          "id": "mmxdvrynsbtz4ai",
+          "normalizedTime": 0.3061797752808989,
+          "variant": ""
+        },
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": "wooden_guardian::step",
+          "id": "mmxdvsz67i8496y",
+          "normalizedTime": 0.8061797752808989,
+          "variant": ""
+        }
+      ]
+    }
+  },
+  "events": {
+    "wooden_guardian": {
+      "damage": {
+        "event": "damage",
+        "gain": 1.0,
+        "group": "wooden_guardian::damage",
+        "variant": ""
+      }
+    }
+  },
+  "project": "game1",
+  "schemaVersion": 1
+}

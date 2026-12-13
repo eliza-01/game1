@@ -118,7 +118,7 @@ class HitEndActionM360(unittest.TestCase):
         self.assertIn('MeleeArcPreview.new()', overlay)
         self.assertIn('MeleeArcDebugAnchor', preview)
         self.assertNotIn('Workspace:Raycast', preview)
-        self.assertIn('RenderStepped:Connect', preview)  # camera guide only
+        self.assertIn('BindToRenderStep', preview)  # camera guide only
         self.assertIn('hitboxConnection:Disconnect()', overlay)
         self.assertIn('ringPreview:Destroy()', overlay)
         self.assertIn('CollectionService:AddTag(entity, "Game1CombatHitbox")', hitboxes)

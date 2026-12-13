@@ -11,11 +11,11 @@ from services import sound_run_bindings
 from weapon_store import WEAPON_TYPES
 
 OVERRIDE_WEAPONS = ("hands", *WEAPON_TYPES)
-OVERRIDE_EVENTS = ("attack", "release", "equip")
+OVERRIDE_EVENTS = ("attack", "release")
 
 
 TIMED = ('step', 'attack', 'death', 'fall', 'idle', 'combatidle')
-ACTOR_TIMED = TIMED + ('jump', 'land', 'equip', 'voice', 'release', 'swim')
+ACTOR_TIMED = TIMED + ('jump', 'land', 'voice', 'release', 'swim')
 GAMEPLAY = ('hit', 'damage', 'land', 'aggro', 'spawn')
 MAX_MARKERS = 32
 
@@ -63,6 +63,12 @@ class SoundTimelines:
         data = json.loads(self.path.read_text(encoding='utf-8'))
         if data.get('schemaVersion') != 1 or data.get('project') != 'game1' or not all(isinstance(data.get(k), dict) for k in ('clips','events')):
             raise ValueError('Invalid sound timeline manifest')
+        for key, clip in data['clips'].items():
+            if any(m.get('event') in ('equip','unequip','weaponswitch') for m in clip['markers']):
+                raise ValueError(key+': equipment events belong to Gameplay Equipment, not Timelines')
+        for key, events in data['events'].items():
+            if set(events) & {'equip','unequip','weaponswitch'}:
+                raise ValueError(key+': equipment events belong to Gameplay Equipment')
         return data
 
     def context(self):
@@ -136,7 +142,7 @@ class SoundTimelines:
             if not isinstance(overrides, dict): raise ValueError('Invalid weapon overrides')
             if overrides:
                 if row['subjectType'] != 'characters' or marker['event'] not in OVERRIDE_EVENTS:
-                    raise ValueError('Weapon overrides are only available for character attack/release/equip')
+                    raise ValueError('Weapon overrides are only available for character attack/release')
                 resolved = {}
                 for weapon, override in overrides.items():
                     if weapon not in OVERRIDE_WEAPONS or not isinstance(override, dict):

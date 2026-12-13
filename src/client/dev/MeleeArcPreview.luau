@@ -1,14 +1,17 @@
--- Studio-only melee sector preview. Beam endpoints are local attachments under
--- RootCollider, so the entire sector follows the character without per-frame
--- rebuilding or moving 69 anchored Parts. This does NOT perform hit queries.
+-- Developer melee sector preview. Beam endpoints are local attachments under
+-- one invisible client-only pivot at RootCollider, oriented to the reticle.
+-- No per-frame rebuild or hit queries; only the pivot and aim guide move.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+
+local DebugAim = require(script.Parent:WaitForChild("MeleeDebugAim"))
 
 local MeleeArcPreview = {}
 MeleeArcPreview.__index = MeleeArcPreview
 
 local SEGMENTS = 64
+local RENDER_KEY = "game1MeleeArcPreview"
 local ACCENT = Color3.fromRGB(72, 214, 180)
 
 local function attachment(root: BasePart, position: Vector3): Attachment
@@ -40,6 +43,16 @@ end
 function MeleeArcPreview.new(): any
     local folder = Instance.new("Folder")
     folder.Name = "Game1AttackRadiusPreview"
+    local pivot = Instance.new("Part")
+    pivot.Name = "MeleeArcDebugPivot"
+    pivot.Size = Vector3.new(0.05, 0.05, 0.05)
+    pivot.Anchored = true
+    pivot.CanCollide = false
+    pivot.CanQuery = false
+    pivot.CanTouch = false
+    pivot.CastShadow = false
+    pivot.Transparency = 1
+    pivot.Parent = folder
     local ray = Instance.new("Part")
     ray.Name = "HeadshotAimRay"
     ray.Anchored = true
@@ -55,13 +68,13 @@ function MeleeArcPreview.new(): any
     return setmetatable({
         _folder = folder,
         _aimRay = ray,
+        _pivot = pivot,
         _root = nil,
         _anchors = {},
         _beams = {},
         _radius = nil,
         _arc = nil,
         _height = nil,
-        _connection = nil,
         _visible = false,
     }, MeleeArcPreview)
 end
@@ -88,9 +101,10 @@ function MeleeArcPreview:_addBeam(name: string, startAnchor: Attachment, endAnch
     table.insert(self._beams, beam(self._folder, name, startAnchor, endAnchor, width, opacity))
 end
 
-function MeleeArcPreview:_build(root: BasePart, radius: number, arc: number)
+function MeleeArcPreview:_build(root: BasePart, radius: number, arc: number, halfHeight: number)
     self:_clearGeometry()
     self._root, self._radius, self._arc, self._height = root, radius, arc, root.Size.Y
+    local pivot = self._pivot
     -- Only a debug outline, not the server's contact plane. The contour sits
     -- at the RootCollider's foot and follows jumping/turning without a raycast.
     local footY = -root.Size.Y * 0.5
@@ -100,23 +114,23 @@ function MeleeArcPreview:_build(root: BasePart, radius: number, arc: number)
     for i = 0, SEGMENTS do
         local angle = -halfAngle + i / SEGMENTS * math.rad(arc)
         local direction = CFrame.fromAxisAngle(Vector3.yAxis, angle):VectorToWorldSpace(Vector3.new(0, 0, -1))
-        ring[i + 1] = self:_addAnchor(root, Vector3.new(direction.X * radius, footY, direction.Z * radius))
+        ring[i + 1] = self:_addAnchor(pivot, Vector3.new(direction.X * radius, footY, direction.Z * radius))
     end
     for i = 1, SEGMENTS do
         self:_addBeam(("Segment%02d"):format(i), ring[i], ring[i + 1], width, 0.18)
     end
-    local center = self:_addAnchor(root, Vector3.new(0, footY, 0))
+    local center = self:_addAnchor(pivot, Vector3.new(0, footY, 0))
     for index, endpoint in ipairs({ring[1], ring[SEGMENTS + 1]}) do
         self:_addBeam(("Boundary%02d"):format(index), center, endpoint, 0.065, 0.24)
         local arcAngle = if index == 1 then -halfAngle else halfAngle
         local direction = CFrame.fromAxisAngle(Vector3.yAxis, arcAngle):VectorToWorldSpace(Vector3.new(0, 0, -1))
-        local lower = self:_addAnchor(root, Vector3.new(direction.X * radius, -math.max(3, root.Size.Y) * 0.5 - 1.5, direction.Z * radius))
-        local upper = self:_addAnchor(root, Vector3.new(direction.X * radius, math.max(3, root.Size.Y) * 0.5 + 1.5, direction.Z * radius))
+        local lower = self:_addAnchor(pivot, Vector3.new(direction.X * radius, -halfHeight, direction.Z * radius))
+        local upper = self:_addAnchor(pivot, Vector3.new(direction.X * radius, halfHeight, direction.Z * radius))
         self:_addBeam(("Boundary%02d"):format(index + 2), lower, upper, 0.08, 0.35)
     end
 end
 
-function MeleeArcPreview:_renderAimRay()
+function MeleeArcPreview:_render()
     local character = Players.LocalPlayer.Character
     local root = character and character:FindFirstChild("RootCollider")
     local ray = self._aimRay
@@ -126,17 +140,15 @@ function MeleeArcPreview:_renderAimRay()
         ray.Transparency = 1
         return
     end
-    local radius = math.max(1, tonumber(character:GetAttribute("AttackRadius")) or 7)
-    local arc = math.clamp(tonumber(character:GetAttribute("MeleeArcAngle")) or 108, 1, 360)
+    local facing, radius, arc, halfHeight, origin, direction = DebugAim.Sample(character, root)
+    self._pivot.CFrame = CFrame.lookAt(root.Position, root.Position + facing)
     if self._root ~= root or self._radius ~= radius or self._arc ~= arc or self._height ~= root.Size.Y then
-        self:_build(root, radius, arc)
+        self:_build(root, radius, arc, halfHeight)
     end
-    local camera = Workspace.CurrentCamera
-    if not camera then
+    if not origin or not direction then
         ray.Transparency = 1
         return
     end
-    local origin, direction = camera.CFrame.Position, camera.CFrame.LookVector
     local depth = (root.Position - origin):Dot(direction)
     -- The original neon Part could cross the camera plane and look like
     -- a periodic impact spark even without any damage/effect event.
@@ -156,14 +168,13 @@ function MeleeArcPreview:SetVisible(visible: boolean)
     self._visible = visible
     self._folder.Parent = if visible then Workspace else nil
     if visible then
-        self._connection = RunService.RenderStepped:Connect(function()
-            self:_renderAimRay()
+        -- Custom camera runs at Camera + 1. Sample the finished camera pose.
+        RunService:BindToRenderStep(RENDER_KEY, Enum.RenderPriority.Camera.Value + 2, function()
+            self:_render()
         end)
     else
-        if self._connection then
-            self._connection:Disconnect()
-            self._connection = nil
-        end
+        RunService:UnbindFromRenderStep(RENDER_KEY)
+        self._aimRay.Transparency = 1
         self:_clearGeometry()
     end
 end

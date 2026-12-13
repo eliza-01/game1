@@ -27,8 +27,24 @@ def check_studio_debug(root: Path, report_error: Callable[[str], None], *,
     for required in ["Game1AttackRadiusPreview", "RootCollider", "MeleeArcDebugAnchor", "Beam", "CanQuery = false", "SetVisible", "Destroy"]:
         if required not in preview:
             report_error(f"Studio Melee Arc preview module missing {required}")
+    aim_path = root / "src/client/dev/MeleeDebugAim.luau"
+    aim = aim_path.read_text(encoding="utf-8") if aim_path.is_file() else ""
+    for required in ["CameraController.GetAimRay()", "AttackAimGeometry.Normalize", "Facing.Resolve", "Config.MeleeVerticalPadding"]:
+        if required not in aim:
+            report_error(f"M815 debug aim sample missing {required}")
+    for required in ["DebugAim.Sample(character, root)", "RunService:UnbindFromRenderStep(RENDER_KEY)", "MeleeArcDebugPivot"]:
+        if required not in preview:
+            report_error(f"M815 reticle preview missing {required}")
+    if "MeleeDebugAim.Sample(own, root)" not in test_loadout_client:
+        report_error("M815 target hitbox preview must use the same reticle sample as the arc")
     if "attackRadiusStuds" not in test_loadout_server:
         report_error("Studio Test Loadout catalog must expose the registered weapon attack radius")
+    for required in ['SetTestAttackArc', 'arc.OnServerInvoke = setTestAttackArc', 'actualMeleeArcAngleDegrees', 'meleeArcAngleDegrees']:
+        if required not in test_loadout_server:
+            report_error(f"M816 Test Loadout server arc control missing {required}")
+    for required in ['SetTestAttackArc', 'Test attack arc · degrees', 'syncArcBox(result.meleeArcAngleDegrees)', '"AttackRadius", "MeleeArcAngle"']:
+        if required not in test_loadout_client:
+            report_error(f"M816 Test Loadout client arc control missing {required}")
     server_init_text = (root / "src/server/init.server.luau").read_text(encoding="utf-8") + (root / "src/server/bootstrap/ServiceCatalog.luau").read_text(encoding="utf-8")
     if "TestLoadoutService.Start()" not in server_init_text:
         report_error("Studio Test Loadout service is not started by the server runtime")

@@ -52,7 +52,8 @@ class TestBowRadius(unittest.TestCase):
         self.assertIn('character:GetAttribute("EquippedWeaponSlug")', service)
         self.assertIn('ActualRuntimeStats', ui)
         self.assertIn('"AttackSpeed", "RunSpeed", "AttackRadius"', ui)
-        self.assertIn('character:GetAttribute("AttackRadius")', ui)
+        self.assertIn('currentCharacter:GetAttribute("AttackRadius")', ui)
+        self.assertIn('currentRadius, function(value) return radiusRemote:InvokeServer(value) end', ui)
 
 
 class TestHealth(unittest.TestCase):

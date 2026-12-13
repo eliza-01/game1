@@ -417,6 +417,7 @@
         ` · Workspace Target ${plan.workspace.targetRadius} studs · SHA256 исходника: ${plan.sourceSha256}` +
         (plan.scriptSha256 ? ` · Rojo scripts: ${plan.scriptCount} verified · ${plan.scriptSha256.slice(0,16)}…` : '') +
         (plan.audioPermissions ? ` · Audio grants: ${plan.audioPermissions.confirmed} verified receipts · Universe ${plan.audioPermissions.universe||"—"}` : '') +
+        (plan.soundWarnings?.length ? `\nAudio warnings:\n${plan.soundWarnings.join('\n')}` : '') +
         (exclusions.length ? `\nНЕ ВКЛЮЧЕНЫ В RUNTIME STREAMING (${omitted} домов, ${unselectedLocations.reduce((n,x)=>n+x.count,0)} Location):\n${exclusions.join('\n')}` : '');
       $('lod-build-preview').hidden = false;
       $('lod-build-execute').hidden = false;
@@ -449,6 +450,7 @@
         <div class="lm-runtime-path-row"><span>Runtime: ${escape(result.runtimePath)}</span><button type="button" data-runtime-reveal="${escape(result.buildId)}" ${result.buildId?'':'disabled'}>Открыть папку</button></div>
         <div>Placement manifest: ${escape(result.manifestPath)}</div>
         <div>Build report: ${escape(result.reportPath)}</div>
+        ${result.soundWarnings?.length?`<div>Audio warnings: ${escape(result.soundWarnings.join('; '))}</div>`:''}
         <div class="lm-note" id="lod-build-reveal-status" role="status"></div>`;
       $('lod-build-preview').hidden = false;
     } catch(error) { $('lod-build-status').textContent = `Runtime build остановлен: ${error.message}`; }

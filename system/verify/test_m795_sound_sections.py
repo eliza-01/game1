@@ -27,7 +27,7 @@ class SoundSectionContract(unittest.TestCase):
         self.assertIn("locations:'Zones'", (STATIC/'character-assets.js').read_text(encoding='utf8'))
         self.assertIn("'/api/locations/register'", (STATIC/'locations.js').read_text(encoding='utf8'))
         for name in ('sounds.js', 'sound-timelines.js', 'sounds.css', 'locations.js'):
-            self.assertIn(name+'?v='+({'sounds.js':'813','sound-timelines.js':'803b','sounds.css':'813','locations.js':'797'}[name]), html)
+            self.assertIn(name+'?v='+({'sounds.js':'814','sound-timelines.js':'814','sounds.css':'814','locations.js':'797'}[name]), html)
 
 
 @unittest.skipUnless(sync_playwright and shutil.which('chromium'), 'Optional browser regression requires Playwright and Chromium')

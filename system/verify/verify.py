@@ -67,8 +67,8 @@ finally:
 # Environment profiles are linked by ID, never by copied zone geometry or files.
 sys.path.insert(0, str(ROOT / 'system/control-center'))
 try:
-    from services.sound_environment import SoundEnvironment, source_digest, RUNTIME as ENV_RUNTIME, SLOTS, EVENTS, normalize_switch
-    from services import sound_materials, sound_combat
+    from services.sound_environment import SoundEnvironment, source_digest, RUNTIME as ENV_RUNTIME, SLOTS, EVENTS
+    from services import sound_materials, sound_combat, sound_equipment
     import re, json
     env=SoundEnvironment(ROOT, None, None)
     authored, zones=env.load(),env.zones()
@@ -86,11 +86,12 @@ try:
         for event,ref in compiled_env['events'].items():
             if event not in EVENTS or ref != event+'|'+authored['events'].get(event,'') or (event in ('waterenter','waterexit') and cues.get(ref,{}).get('event') != event):
                 err('SoundEnvironmentData invalid environment event cue')
-        authored_switch=normalize_switch(authored.get('weaponSwitch',{}))
-        for kind,ref in compiled_env.get('weaponSwitch',{}).items():
+        authored_equipment=sound_equipment.normalize(authored.get('equipment',{}))
+        if 'weaponSwitch' in compiled_env: err('SoundEnvironmentData obsolete weapon switch bank')
+        for event,kind,ref in sound_equipment.entries(compiled_env.get('equipment',{})):
             references.append(ref)
-            if kind not in authored_switch or ref != 'weaponswitch|'+authored_switch[kind] or cues.get(ref,{}).get('event') != 'weaponswitch':
-                err('SoundEnvironmentData invalid weapon switch cue')
+            if ref != event+'|'+authored_equipment.get(event,{}).get(kind,'') or cues.get(ref,{}).get('event') != event:
+                err('SoundEnvironmentData invalid equipment cue')
         contact=compiled_env.get('materials',{})
         authored_contact=sound_materials.normalize(authored.get('materials',{}))
         if set(contact) & set(sound_materials.LEGACY):

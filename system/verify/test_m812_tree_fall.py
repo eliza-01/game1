@@ -12,6 +12,8 @@ class TreeFallTests(unittest.TestCase):
         for forbidden in ('Heartbeat','RenderStepped','RemoteEvent','Instance.new("Part")'):
             self.assertNotIn(forbidden,s)
         self.assertIn('Config.DeathIdleSinkSeconds',s)
+        self.assertIn('GROUND_HOLD_SECONDS = 2',s)
+        self.assertIn('task.cancel(holdTask)',s)
         self.assertIn('model:PivotTo',s)
         self.assertIn('progress:Destroy()',s)
         ui=(ROOT/'system/control-center/static/mechanics.js').read_text()

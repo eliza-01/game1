@@ -6,7 +6,7 @@ local Mixer=require(script.Parent:WaitForChild("SoundMixer"))
 local Pool=require(script.Parent:WaitForChild("SpatialSoundPool")).new(SoundService,Mixer)
 local Engine={}
 local Preloader=require(script.Parent:WaitForChild("SoundContentPreloader"))
-Engine.Priority=table.freeze({Ambient=1, Character=2, Combat=3, Interface=3, OwnSwitch=3.5, OwnWater=3.5, OwnStep=4})
+Engine.Priority=table.freeze({Ambient=1, Character=2, Combat=3, Interface=3, OwnEquipment=3.5, OwnWater=3.5, OwnStep=4})
 local subscribers={}
 local frameSubscribers={}
 local connection=nil

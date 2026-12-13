@@ -27,9 +27,10 @@ class StudioDebugDockTests(unittest.TestCase):
     def test_radius_is_centered_with_half_stud_server_authoritative_steps(self):
         content = (CLIENT / "TestLoadoutController.luau").read_text(encoding="utf-8")
         for token in ('radiusBox.TextXAlignment = Enum.TextXAlignment.Center',
-                      'radiusMinus.Activated:Connect', 'radiusPlus.Activated:Connect',
-                      'changeRadiusBy(-0.5)', 'changeRadiusBy(0.5)',
-                      'radiusRemote:InvokeServer(value)', 'applyRadiusValue("default")'):
+                      'bindGeometryInput(radiusBox, radiusMinus, radiusPlus, radiusReset, "Radius", 0.5,',
+                      'minus.Activated:Connect', 'plus.Activated:Connect',
+                      'changeBy(-step)', 'changeBy(step)',
+                      'radiusRemote:InvokeServer(value)', 'applyValue("default")'):
             self.assertIn(token, content)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js required for DOM behavior test")

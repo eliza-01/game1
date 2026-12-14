@@ -33,7 +33,7 @@ class PlacedStudioSyncM152(unittest.TestCase):
         self.assertIn('workspaceModelsFound = placedFound', part)
         self.assertIn('workspaceModelsFound = visualFound', full)
         self.assertIn('placedSyncVersion = 2', part)
-        self.assertIn('placedSyncVersion = 3', full)
+        self.assertIn('placedSyncVersion = 4', full)
         self.assertIn('source.Name == "DoorAssembly"', visual)
         self.assertIn('managedChildren(root, true)', visual)
         self.assertIn('RigSwap.Prepare(root, oldRigs, newRigs', visual)
@@ -71,15 +71,15 @@ const context={
 vm.createContext(context);
 vm.runInContext(src.slice(start,end)+';globalThis.invoke=realEstateSync',context);
 (async()=>{
-  payload={placedSyncVersion:3,workspaceModelsFound:2,workspaceModelsUpdated:2,rigWarnings:[]};
+  payload={placedSyncVersion:4,workspaceModelsFound:2,workspaceModelsUpdated:2,rigWarnings:[]};
   assert(await context.invoke('house_level4_01'));
   assert.equal(notices.at(-1).error,false);
   assert.match(notices.at(-1).message,/placed houses 2\/2/);
-  payload={placedSyncVersion:3,workspaceModelsFound:0,workspaceModelsUpdated:0,rigWarnings:[]};
+  payload={placedSyncVersion:4,workspaceModelsFound:0,workspaceModelsUpdated:0,rigWarnings:[]};
   assert(await context.invoke('house_level4_01'));
   assert.equal(notices.at(-1).error,true);
   assert.match(notices.at(-1).message,/NO matching placed houses/);
-  payload={placedSyncVersion:3,workspaceModelsFound:2,workspaceModelsUpdated:1,rigWarnings:[]};
+  payload={placedSyncVersion:4,workspaceModelsFound:2,workspaceModelsUpdated:1,rigWarnings:[]};
   assert(await context.invoke('house_level4_01'));
   assert.equal(notices.at(-1).error,true);
   payload=null; // a malformed response is rejected; the server rejects stale versions

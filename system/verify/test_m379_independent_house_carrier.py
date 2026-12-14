@@ -23,7 +23,6 @@ def authored():
         {'name': 'chimney_01_socket', 'parent': '', 'matrixLocal': [1] * 16},
         {'name': 'house_floor_01_spawn_socket', 'parent': '', 'matrixLocal': [1] * 16},
         {'name': 'door_01_hinge_socket', 'parent': '', 'matrixLocal': [1] * 16},
-        {'name': 'door_01_handle_inside_socket', 'parent': 'door_01_hinge_socket', 'matrixLocal': [1] * 16},
     ]
     def visual(name, armature='', influences=()):
         return {'name': name, 'armature': armature,
@@ -124,9 +123,9 @@ class IndependentCarrierContract(unittest.TestCase):
             def loader(asset_id, dest, **kwargs):
                 loaded.append((asset_id, kwargs['metadata']))
                 return {'realEstateStats': {'bonesValidated': True,
-                    'rigsValidated': 4, 'texturesApplied': 0, 'placedSyncVersion': 3}}
+                    'rigsValidated': 4, 'texturesApplied': 0, 'placedSyncVersion': 4}}
             RealEstateStudioSync(store, loader).sync('house_level5_01')
-            with self.assertRaisesRegex(ValueError, 'expected v3, got 2'):
+            with self.assertRaisesRegex(ValueError, 'expected v4, got 2'):
                 RealEstateStudioSync(store, lambda *a, **kw: {'realEstateStats': {
                     'bonesValidated': True, 'rigsValidated': 4,
                     'texturesApplied': 0, 'placedSyncVersion': 2}}).sync('house_level5_01')

@@ -5,8 +5,6 @@ local Validation = {}
 
 local DOOR_HINGE = "door_01_hinge_socket"
 local DOOR_CHILD_SOCKETS = {
-    door_01_handle_inside_socket = true,
-    door_01_handle_outside_socket = true,
     door_01_padlock_01_inside_socket = true,
     door_01_padlock_01_outside_socket = true,
 }

@@ -31,11 +31,11 @@ ITEMS = [
                  'HS показывает Activation/USE/AIM и Active/Sleeping. Sockets → Settings содержит общий OFF/ON. Геометрия регистрируется в Studio Edit Mode; незарегистрированные взаимодействия отключены.',
              ]},
          ], ['socket-contract', 'socket-service', 'socket-discovery', 'socket-prompt', 'socket-volume-geometry', 'socket-volume-bindings', 'socket-volume-authoring', 'socket-volume-store', 'socket-authoring-doc', 'socket-spatial-registry', 'spatial-envelope-grid', 'socket-lod-architecture-spec']),
-    card('door', 'Дверь · ручки и шарнир', 'Взаимодействие',
+    card('door', 'Дверь · шарнир и Volume', 'Взаимодействие',
          'Единственная регистрация Door: E открыть/закрыть/снять замок, F навесить; общие Activation/USE/AIM проёма.',
-         ['door_01_hinge_socket', 'door_01_handle_inside_socket', 'door_01_handle_outside_socket'], [
+         ['door_01_hinge_socket'], [
              {'title': 'Последовательность', 'lines': [
-                 'Обе ручки принадлежат DoorAssembly, привязанной к авторскому hinge; для реального поворота DoorAssembly должен иметь Game1DoorPivotMode = rigid_model.',
+                 'Полотно и геометрия ручек принадлежат DoorAssembly, привязанной к авторскому hinge; сокеты ручек не используются; для реального поворота DoorAssembly должен иметь Game1DoorPivotMode = rigid_model.',
                  'Сервер запрещает повторный запуск во время движения, сохраняет закрытый pivot и поворачивает дверь на 90° за 0.42 с через TweenService и Model:PivotTo.',
                  'При ОТКРЫВАНИИ все BasePart внутри DoorAssembly временно становятся CanCollide=false, чтобы полотно не толкало персонажа. После завершения анимации или cleanup возвращаются индивидуальные исходные значения CanCollide; визуальные части, изначально неколлизионные, остаются такими.',
                  'При ЗАКРЫВАНИИ CanCollide не выключается: полотно остаётся коллизионным и во время движения. Коллизии прочих частей дома не затрагиваются.',
@@ -124,9 +124,9 @@ ITEMS = [
              'campfire-service', 'campfire-socket-contract', 'socket-debug-server', 'socket-debug-client', 'fireplace-config', 'block-fire-profile', 'fireplace-status', 'informative-window-dock', 'socket-spatial-registry']),
     card('houseplant', 'Растения · точки декора', 'Опора',
          '15 опциональных маркеров в авторской модели, без интерактивности.',
-         ['houseplant_01 … houseplant_09', 'houseplant_010 … houseplant_015'], [
+         ['houseplant_01_socket … houseplant_15_socket'], [
              {'title': 'Контракт именования', 'lines': [
-                 'Первые девять именуются houseplant_01 … houseplant_09, остальные houseplant_010 … houseplant_015, без суффикса _socket.',
+                 'Все 15 опциональных маркеров: houseplant_01_socket … houseplant_15_socket. Существующие маркеры переименовываются в Studio без изменения координат.',
                  'В HouseSocketContract эти точки не создают prompts или игровой эффект. Само их наличие не означает автоматически размещённое растение.',
              ]},
          ], ['socket-contract', 'socket-authoring-doc']),
@@ -194,7 +194,7 @@ OPEN_ISSUES_M447 = {
 # Current OBB authoring/runtime; native acceptance tracked separately.
 SOCKET_VOLUME_PLAN = {
     'socket-registry': ['M661: единый AM Sockets → Settings / Real Estate / Location Assets; RS Edit → стандартные Parts Move/Rotate/Scale → Register через Bridge. Activation OBB, SpatialEnvelopeGrid query ячейки, сон групп без игроков.', 'M664: RS список областей и сокетов → Install/Edit одного сокета → Register; AM компактный список статусов и раскрываемая диагностика.', 'M661: USE/AIM OBB на костях; математическое наведение, без сфер, occlusion и mesh raycast. Server recheck Activation/USE/AIM и механических прав.'],
-    'door': ['M663: Activation = existing Plot по явному участку размещения, не локальная геометрия дома. M662: одна интеракция на проём, USE по обе стороны, тонкий AIM на основании петли. Закрытый pivot хранится относительно корня дома; полотно не определяет aim.', 'M664: единственная каноническая hinge-кость определяется через уникальный inside handle и его родителя внутри rigid DoorAssembly; копии hinge на независимых движущихся мешах не являются отдельными интеракциями.'],
+    'door': ['M663: Activation = existing Plot по явному участку размещения, не локальная геометрия дома. M662: одна интеракция на проём, USE по обе стороны, тонкий AIM на основании петли. Закрытый pivot хранится относительно корня дома; полотно не определяет aim.', 'M817e: единственное действие и опора USE/AIM — hinge. Копии hinge на отдельных мешах разрешаются по владельцу публикации (door, иначе первый движущийся меш по имени), без сокетов ручек.'],
     'padlock': ['M666: замок — состояние единственной Door, отдельный Install Padlock удалён. Activation/USE/AIM принадлежат Door. HouseDoorActions формирует E/F для сервера и HUD; mount bones сохранены.'],
     'elevator': ['M662: USE/AIM отдельно на этаж, House Activation; старое определение этажа по высоте удалено. Destination spawn и E/F сохраняются.'],
     'floor-spawn': ['Не интерактивный сокет; сохраняется как опора назначения, без USE/AIM.'],

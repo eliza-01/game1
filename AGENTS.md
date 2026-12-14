@@ -1,5 +1,7 @@
 # Engineering rules — all game1 code
 
+**M817e · House socket naming (native NOT_RUN).** Door interaction is keyed and anchored by `door_01_hinge_socket`; handle markers are no longer gameplay sockets. Existing hinge-relative USE/AIM geometry migrates without a transform. Plant markers become `houseplant_01_socket` … `houseplant_15_socket`; Edit-mode migration and full Studio Sync normalize the technical carrier while preserving raw publication IDs and metadata. No Plot Bind changes, new remotes or frame loops. See `docs/workflows/M817E_HOUSE_SOCKET_NAMES_RU.md`.
+
 **M817d · Level 1 calibrated pivot migration (native NOT_RUN).** Fresh 21:01 dump: L1 changed v2 → v3 publication; all 40 Bind still old mesh anchors. One-shot migration only after owner validates one correctly placed reference and binds once; backup, transactional 39-row conversion, all 157 other binds unchanged, canonical exporter, repeat safe. No active schema, FBX, plugin or Runtime changes. See `docs/workflows/M817D_LEVEL1_PIVOT_REBASE_RU.md`.
 
 **M817c · House placement selector (authoring).** Explicit selector lists registered and bound-only house types, counts saved pivots, preserves manual entry and persisted selection. Failed placement reads are visibly unavailable, never presented as zero bindings. No DB/schema/Studio/Runtime changes. Seven available dumps (Dec 10–13, latest 14:37) contain the same 197 pivots: L1/L5 40, L2/L3/L4 39; live post-FBX state still requires read-only verification. See `docs/workflows/M817C_HOUSE_PLACEMENT_PICKER_RU.md`.

@@ -16,7 +16,7 @@ def read(path): return (ROOT/path).read_text(encoding='utf-8')
 def volume(): return {'frame':[0,0,0,1,0,0,0,1,0,0,0,1],'size':[5,6,.3]}
 def record():
     return {'groups':{'House':{'anchor':'$root','volume':volume()}},'sockets':{
-        'door_01_handle_inside_socket':{'anchor':'door_01_hinge_socket','group':PLOT_GROUP,'use':volume(),'aim':volume()},
+        'door_01_hinge_socket':{'anchor':'door_01_hinge_socket','group':PLOT_GROUP,'use':volume(),'aim':volume()},
         'fireplace_01_socket':{'anchor':'fireplace_01_socket','group':'House','use':volume(),'aim':volume()}}}
 
 class Assets:
@@ -28,7 +28,7 @@ class PlotActivationM663(unittest.TestCase):
         r=record();self.assertEqual(validate('real_estate',r),r)
         r['groups'][PLOT_GROUP]={'anchor':'$root','volume':volume()}
         with self.assertRaises(ValueError):validate('real_estate',r)
-        r=record();r['sockets']['door_01_handle_inside_socket']['group']='missing'
+        r=record();r['sockets']['door_01_hinge_socket']['group']='missing'
         with self.assertRaises(ValueError):validate('real_estate',r)
         r=record();del r['sockets']['fireplace_01_socket'];r['groups']={}
         self.assertEqual(validate('real_estate',r),r)
@@ -41,9 +41,9 @@ class PlotActivationM663(unittest.TestCase):
             p.write_text(json.dumps({'schemaVersion':1,'revision':0,'records':{k:{} for k in TYPES}}))
             store=SocketVolumeStore(root,{k:Assets() for k in TYPES})
             self.assertEqual(store.overview()['plotGroup'],PLOT_GROUP)
-            r=record();old=r['sockets']['door_01_handle_inside_socket'];old['group']='House'
+            r=record();old=r['sockets']['door_01_hinge_socket'];old['group']='House'
             saved=store.save({'domain':'real_estate','slug':'house_level5_01','revision':0,'record':r})
-            self.assertEqual(saved['records']['real_estate']['house_level5_01']['sockets']['door_01_handle_inside_socket']['group'],'House')
+            self.assertEqual(saved['records']['real_estate']['house_level5_01']['sockets']['door_01_hinge_socket']['group'],'House')
             old['group']=PLOT_GROUP
             saved=store.save({'domain':'real_estate','slug':'house_level5_01','revision':1,'record':r})
             self.assertEqual(saved['records']['real_estate']['house_level5_01'],record())

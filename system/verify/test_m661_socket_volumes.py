@@ -11,7 +11,7 @@ class Assets:
     def get(self,slug):return {'slug':slug} if slug=='example' else None
 
 def volume():return {'frame':[1,2,3,0,0,1,0,1,0,-1,0,0],'size':[4,5,.2]}
-def record():return {'groups':{'Plot':{'anchor':'hinge','volume':volume()}},'sockets':{'door_01_handle_inside_socket':{'anchor':'hinge','group':'Plot','use':volume(),'aim':volume()}}}
+def record():return {'groups':{'Plot':{'anchor':'hinge','volume':volume()}},'sockets':{'door_01_hinge_socket':{'anchor':'door_01_hinge_socket','group':'Plot','use':volume(),'aim':volume()}}}
 class SocketVolumesM661(unittest.TestCase):
     def test_roundtrip_and_revision(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -39,7 +39,7 @@ class SocketVolumesM661(unittest.TestCase):
     def test_no_orphans_or_unregistered_actions(self):
         r=record();r['groups']={}
         with self.assertRaises(ValueError):validate('real_estate',r)
-        r=record();r['sockets']['chimney']=r['sockets'].pop('door_01_handle_inside_socket')
+        r=record();r['sockets']['chimney']=r['sockets'].pop('door_01_hinge_socket')
         with self.assertRaises(ValueError):validate('real_estate',r)
     def test_actual_geometry(self):
         lua=shutil.which('texlua') or shutil.which('lua')

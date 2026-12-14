@@ -13,8 +13,7 @@ export type SocketDefinition = {
 }
 
 local definitions: {SocketDefinition} = {
-    {name = "door_01_handle_outside_socket", role = "door", action = "Открыть дверь", interact = false},
-    {name = "door_01_handle_inside_socket", role = "door", action = "Открыть дверь", interact = true},
+    {name = "door_01_hinge_socket", role = "door", action = "Открыть дверь", interact = true, optional = true},
     {name = "door_01_padlock_01_outside_socket", role = "padlock_mount", action = "Опора замка", interact = false, optional = true},
     {name = "door_01_padlock_01_inside_socket", role = "padlock_mount", action = "Опора замка", interact = false, optional = true},
     {name = "chest_01_socket", role = "chest", action = "Открыть сундук", interact = true, placeholder = "chest"},
@@ -28,10 +27,7 @@ local definitions: {SocketDefinition} = {
     {name = "house_floor_02_spawn_socket", role = "spawn", action = "Этаж 2", interact = false},
 }
 for i=1,15 do
-    -- Match house_level5_01_remesh.blend: 01..09, then 010..015.
-    local houseplantName = if i < 10
-        then string.format("houseplant_%02d", i)
-        else string.format("houseplant_%03d", i)
+    local houseplantName = string.format("houseplant_%02d_socket", i)
     table.insert(definitions, {name=houseplantName,role="houseplant",
         action="Растение",interact=false,optional=true})
 end

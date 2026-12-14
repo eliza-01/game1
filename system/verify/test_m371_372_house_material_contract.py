@@ -19,9 +19,8 @@ from real_estate.studio_sync import RealEstateStudioSync
 
 def authored():
     bones = [
-        {'name': 'houseplant_01', 'parent': '', 'matrixLocal': [0] * 16},
+        {'name': 'houseplant_01_socket', 'parent': '', 'matrixLocal': [0] * 16},
         {'name': 'door_01_hinge_socket', 'parent': '', 'matrixLocal': [0] * 16},
-        {'name': 'door_01_handle_inside_socket', 'parent': 'door_01_hinge_socket', 'matrixLocal': [0] * 16},
         {'name': 'door_01_padlock_01_inside_socket', 'parent': 'door_01_hinge_socket', 'matrixLocal': [0] * 16},
         {'name': 'door_01_padlock_01_outside_socket', 'parent': 'door_01_hinge_socket', 'matrixLocal': [0] * 16},
     ]
@@ -50,7 +49,7 @@ class HouseMaterialContract(unittest.TestCase):
         self.assertEqual(source, original)
         by_name = {entry['name']: entry for entry in projected['meshes']}
         self.assertEqual(by_name['plants']['publicationBones'], [])
-        self.assertEqual([x['name'] for x in projected['carrierBones']], ['houseplant_01'])
+        self.assertEqual([x['name'] for x in projected['carrierBones']], ['houseplant_01_socket'])
         self.assertEqual(by_name['roof']['publicationBones'], [])
         self.assertIn('door_01_hinge_socket', [x['name'] for x in by_name['door']['publicationBones']])
         self.assertIn('door_01_hinge_socket', [x['name'] for x in by_name['door_handles']['publicationBones']])
@@ -70,7 +69,7 @@ class HouseMaterialContract(unittest.TestCase):
         self.assertFalse(carrier['generatedCarrierRig'])
         self.assertEqual(carrier['armature'], '')
         self.assertEqual(carrier['publicationBones'], [])
-        self.assertEqual([b['name'] for b in projected['carrierBones']], ['houseplant_01'])
+        self.assertEqual([b['name'] for b in projected['carrierBones']], ['houseplant_01_socket'])
         self.assertEqual(original, source)
 
     def test_no_atlas_uses_native_material(self):
@@ -137,14 +136,14 @@ class HouseMaterialContract(unittest.TestCase):
         def loader(asset_id, args, **options):
             calls.append((asset_id, options['metadata']))
             return {'realEstateStats': {'bonesValidated': True, 'rigsValidated': 5,
-                'texturesApplied': 1, 'placedSyncVersion': 3}}
+                'texturesApplied': 1, 'placedSyncVersion': 4}}
         sync = RealEstateStudioSync(SimpleNamespace(root=Path('/'), get=lambda _: row), loader)
         sync.sync(row['slug'])
         loaded_id, meta = calls[0]
         self.assertEqual(meta['primaryPart'], 'rig_carrier')
         self.assertEqual(loaded_id, '100')
         self.assertEqual(meta['rigAssetIds']['rig_carrier'], '100')
-        self.assertEqual(meta['expectedCarrierBones'], ['houseplant_01'])
+        self.assertEqual(meta['expectedCarrierBones'], ['houseplant_01_socket'])
         self.assertEqual(meta['doorParts'], {'door': True, 'door_handles': True})
         self.assertEqual([entry['slot'] for entry in meta['textures']], ['plants'])
         self.assertEqual(meta['meshOptions']['roof']['appearanceMode'], 'material')

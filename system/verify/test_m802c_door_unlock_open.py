@@ -35,7 +35,7 @@ local DoorActions=assert(loadfile(arg[1]))()
 local Padlock=(function()
 '''+lock+'''
 end)()
-local name="door_01_handle_inside_socket"
+local name="door_01_hinge_socket"
 local cooldown,registered={},{}
 local t=0
 local os={clock=function() return t end}

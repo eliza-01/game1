@@ -129,6 +129,7 @@ foreach($Marker in @(
     'StudioDebugPreferenceBridge',
     'StudioModelLoadCommands',
     'StudioRealEstateModel',
+    'StudioHousePlantSockets',
     'Game1RealEstateManagedRig',
     'independent-authored-rig-carrier',
     'expectedCarrierBones',

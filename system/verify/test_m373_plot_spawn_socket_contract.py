@@ -87,8 +87,8 @@ class M373PlotPivots(unittest.TestCase):
         self.assertIn('house_floor_%02d_spawn_socket', policy)
         self.assertIn('house_floor_01_spawn_socket', contract)
         self.assertIn('door_01_padlock_01_inside_socket', contract)
-        self.assertIn('houseplant_%03d', contract)  # authored names houseplant_010..015
-        self.assertIn('houseplant_%02d', contract)  # authored names houseplant_01..09
+        self.assertIn('houseplant_%02d_socket', contract)
+        self.assertNotIn('houseplant_%03d', contract)
         self.assertNotIn('"land_spawn_01_socket"', contract)
         self.assertNotIn('house_floor_01_spawn_01_socket', contract)
         self.assertIn('Contract.HasPadlock(entry.sockets)',text('src/server/world/HouseSocketService.luau'))

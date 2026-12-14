@@ -22,7 +22,7 @@ class WorkspaceHouseDiscoveryM148(unittest.TestCase):
         contract = source(CONTRACT)
         definitions = set(re.findall(r'\{name = "([^"]+)", role = ', contract))
         authored = {
-            "door_01_handle_inside_socket", "door_01_handle_outside_socket",
+            "door_01_hinge_socket",
             "door_01_padlock_01_inside_socket", "door_01_padlock_01_outside_socket",
             "chest_01_socket", "chimney_01_socket", "elevator_01_socket",
             "house_floor_01_spawn_socket", "house_floor_02_spawn_socket",
@@ -46,9 +46,8 @@ class WorkspaceHouseDiscoveryM148(unittest.TestCase):
 
     def test_registration_is_single_pass_and_failed_house_is_isolated(self):
         service = source(SERVICE)
-        self.assertIn('local socketByName: {[string]: Attachment} = {}', service)
-        self.assertIn('local duplicateNames: {[string]: boolean} = {}', service)
-        self.assertIn('for _, descendant in house:GetDescendants() do', service)
+        self.assertIn('local socketByName = Volumes.Anchors(house)', service)
+        self.assertIn('local duplicate = found == false', service)
         self.assertIn('local ok, err = pcall(register, house)', service)
         self.assertIn('registration failed ', service)
         self.assertIn('prompt.Parent = socket', service)

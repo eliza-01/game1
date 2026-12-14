@@ -12,14 +12,16 @@ class HouseSocketInteractions(unittest.TestCase):
 
     def test_blender_socket_names_have_explicit_handlers(self):
         shared = self.text('shared/world/HouseSocketContract.luau')
-        for name in ('door_01_handle_inside_socket','door_01_handle_outside_socket',
+        for name in ('door_01_hinge_socket',
                      'door_01_padlock_01_inside_socket','door_01_padlock_01_outside_socket',
                      'chimney_01_socket','elevator_01_socket','chest_01_socket',
                      'house_floor_01_spawn_socket','house_floor_02_spawn_socket'):
             self.assertIn(name,shared)
         self.assertIn('door_01_hinge_socket', (ROOT/'system/studio-plugin/modules/StudioRealEstateModel.luau').read_text(encoding='utf8'))
-        for name in ('door_01_handle_outside_socket','door_01_padlock_01_outside_socket','chimney_01_socket'):
+        for name in ('door_01_padlock_01_outside_socket','chimney_01_socket'):
             self.assertIn('interact = false',next(line for line in shared.splitlines() if f'name = "{name}"' in line))
+        self.assertNotIn('door_01_handle_inside_socket', shared)
+        self.assertNotIn('door_01_handle_outside_socket', shared)
         self.assertNotIn('DebugRadius',shared)
 
     def test_volume_access_is_authoritatively_validated(self):

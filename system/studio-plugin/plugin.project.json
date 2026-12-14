@@ -208,6 +208,9 @@
       "StudioRealEstateModel": {
         "$path": "modules/StudioRealEstateModel.luau"
       },
+      "StudioHousePlantSockets": {
+        "$path": "modules/StudioHousePlantSockets.luau"
+      },
       "StudioRealEstateRigValidation": {
         "$path": "modules/StudioRealEstateRigValidation.luau"
       },

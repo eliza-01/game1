@@ -1786,7 +1786,18 @@
           }
         ]
       },
-      "rigWarnings": [],
+      "rigWarnings": [
+        {
+          "part": "door",
+          "code": "retired_handle_socket",
+          "message": "door_01_handle_inside_socket is no longer an interaction socket; remove from the next source rig."
+        },
+        {
+          "part": "door",
+          "code": "retired_handle_socket",
+          "message": "door_01_handle_outside_socket is no longer an interaction socket; remove from the next source rig."
+        }
+      ],
       "meshParts": [
         "house",
         "door",
@@ -3980,7 +3991,18 @@
           }
         ]
       },
-      "rigWarnings": [],
+      "rigWarnings": [
+        {
+          "part": "door",
+          "code": "retired_handle_socket",
+          "message": "door_01_handle_inside_socket is no longer an interaction socket; remove from the next source rig."
+        },
+        {
+          "part": "door",
+          "code": "retired_handle_socket",
+          "message": "door_01_handle_outside_socket is no longer an interaction socket; remove from the next source rig."
+        }
+      ],
       "meshParts": [
         "house",
         "door",
@@ -6553,6 +6575,16 @@
         ]
       },
       "rigWarnings": [
+        {
+          "part": "door",
+          "code": "retired_handle_socket",
+          "message": "door_01_handle_inside_socket is no longer an interaction socket; remove from the next source rig."
+        },
+        {
+          "part": "door",
+          "code": "retired_handle_socket",
+          "message": "door_01_handle_outside_socket is no longer an interaction socket; remove from the next source rig."
+        },
         {
           "part": "house",
           "code": "invalid_visual_weights",
@@ -18311,7 +18343,93 @@
           }
         ]
       },
-      "rigWarnings": [],
+      "rigWarnings": [
+        {
+          "part": "door",
+          "code": "retired_handle_socket",
+          "message": "door_01_handle_inside_socket is no longer an interaction socket; remove from the next source rig."
+        },
+        {
+          "part": "door",
+          "code": "retired_handle_socket",
+          "message": "door_01_handle_outside_socket is no longer an interaction socket; remove from the next source rig."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_01 → houseplant_01_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_010 → houseplant_10_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_011 → houseplant_11_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_012 → houseplant_12_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_013 → houseplant_13_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_014 → houseplant_14_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_015 → houseplant_15_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_02 → houseplant_02_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_03 → houseplant_03_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_04 → houseplant_04_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_05 → houseplant_05_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_06 → houseplant_06_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_07 → houseplant_07_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_08 → houseplant_08_socket; rename the source bone before the next FBX revision."
+        },
+        {
+          "part": "rig_carrier",
+          "code": "legacy_plant_socket",
+          "message": "houseplant_09 → houseplant_09_socket; rename the source bone before the next FBX revision."
+        }
+      ],
       "meshParts": [
         "chimney",
         "door",

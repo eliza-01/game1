@@ -3,6 +3,7 @@ local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
 local Frames = require(script.Parent:WaitForChild("SocketVolumeFrames"))
 local Plot = require(script.Parent:WaitForChild("PlotVolumeContract"))
 local Geometry = require(script.Parent:WaitForChild("SocketVolumeGeometry"))
+local PlantSockets = require(script.Parent.StudioHousePlantSockets)
 local COLORS={activation=Color3.fromRGB(50,200,125),use=Color3.fromRGB(65,150,245),aim=Color3.fromRGB(245,190,60)}
 local function keys(map)
     local list={}
@@ -107,7 +108,6 @@ return function(services)
         return groups
     end
     local function preferredAnchor(key)
-        if key=="door_01_handle_inside_socket" then return "door_01_hinge_socket" end
         if key=="windmill_door_handle_socket" then return "windmill_door_socket" end
         return key
     end
@@ -118,6 +118,15 @@ return function(services)
     end
     local function setAnchor(name)
         assertModel()
+        if domain=="real_estate" then
+            assert(name~="door_01_handle_inside_socket" and name~="door_01_handle_outside_socket",
+                "Door handle anchors are retired; use hinge")
+            assert(not PlantSockets.NewName(name),"Migrate plant socket names before using this anchor")
+        end
+        local active=draft or pending
+        if domain=="real_estate" and active and active.kind=="socket" and active.key=="door_01_hinge_socket" then
+            assert(name==active.key,"Door USE/AIM must use its hinge")
+        end
         local chosen=Frames.Anchors(model)[name]
         assert(chosen,"Missing or ambiguous anchor: "..name)
         if draft then
@@ -264,7 +273,7 @@ return function(services)
     end
     local function startSocket(key)
         local groups=socketGroups()
-        local preferred=if key=="door_01_handle_inside_socket" or key=="windmill_door_handle_socket" then Plot.Group else "House"
+        local preferred=if key=="door_01_hinge_socket" or key=="windmill_door_handle_socket" then Plot.Group else "House"
         local chosen=if table.find(groups,preferred) then preferred else nil
         local preferredBone=preferredAnchor(key)
         local anchors=Frames.Anchors(model)
@@ -315,8 +324,8 @@ return function(services)
                 groupChoices(panel,pending.group,function(id) pending.group=id end)
                 local validAnchor=Frames.Anchors(model)[pending.anchor]
                 label(panel,"Anchor · "..pending.anchor,if validAnchor then palette.muted else palette.error)
-                action("Use selected Bone / Attachment",chooseAnchor,panel)
-                if not validAnchor then label(panel,"Required anchor missing or ambiguous. Select the correct existing bone in Explorer.",palette.error) end
+                if pending.key~="door_01_hinge_socket" then action("Use selected Bone / Attachment",chooseAnchor,panel) end
+                if not validAnchor then label(panel,if pending.key=="door_01_hinge_socket" then "Canonical door hinge missing or ambiguous. Check DoorAssembly and Sync." else "Required anchor missing or ambiguous. Select the correct existing bone in Explorer.",palette.error) end
                 action("Create USE / AIM",function()
                     assert(pending.group and table.find(socketGroups(),pending.group),"Select available Activation Volume first")
                     edit("socket",pending.key,pending.group,pending.anchor)
@@ -336,7 +345,7 @@ return function(services)
                 end
             end
             label(panel,"Anchor · "..draft.anchor)
-            action("Use selected Bone / Attachment",chooseAnchor,panel)
+            if not (draft.kind=="socket" and domain=="real_estate" and draft.key=="door_01_hinge_socket") then action("Use selected Bone / Attachment",chooseAnchor,panel) end
             if draft.kind=="activation" then action("Use asset root",function() setAnchor(Frames.RootAnchor) end,panel) end
             if draft.kind=="socket" then
                 label(panel,"Activation")
@@ -350,6 +359,20 @@ return function(services)
                 end,panel)
             end
             return
+        end
+        if domain=="real_estate" then
+            action("Migrate plant socket names · all copies",function()
+                assertModel()
+                local changes=PlantSockets.Plan(PlantSockets.AssetOwners(slug,game:GetService("ServerStorage")))
+                if #changes==0 then show("Plant sockets already canonical");render();return end
+                local history=game:GetService("ChangeHistoryService")
+                local recording=history:TryBeginRecording("Migrate house plant socket names")
+                assert(recording,"Cannot begin Studio recording; retry after current edit")
+                local ok,count=pcall(PlantSockets.Apply,changes)
+                history:FinishRecording(recording,if ok then Enum.FinishRecordingOperation.Commit else Enum.FinishRecordingOperation.Cancel)
+                assert(ok,count)
+                show(tostring(count).." plant socket names migrated. Save Place.");render()
+            end,identity)
         end
         local activation=section("Activation volumes")
         if plotVolume then

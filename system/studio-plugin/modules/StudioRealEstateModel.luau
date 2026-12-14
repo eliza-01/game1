@@ -11,6 +11,7 @@ local PlacedTargets = require(script.Parent.StudioRealEstatePlacedTargets)
 local HouseFrame = require(script.Parent.StudioRealEstateHouseFrame)
 local PartPlacement = require(script.Parent.StudioRealEstatePartPlacement)
 local SkinConnection = require(script.Parent.StudioSkinnedMeshConnection)
+local PlantSockets = require(script.Parent.StudioHousePlantSockets)
 local StudioRealEstateModel = {}
 
 -- Every authored bone must survive publication before a template is replaced.
@@ -284,6 +285,16 @@ function StudioRealEstateModel.Place(imported: Model, destination: Instance, slu
         end
     end
     wrapper.PrimaryPart = rootCarrier
+    -- Validate raw published names first, then normalize the invisible
+    -- technical socket names on the staged template before any live swap.
+    local normalized, count = pcall(PlantSockets.Normalize, wrapper)
+    if not normalized then
+        wrapper:Destroy()
+        error("Real Estate plant socket migration: " .. tostring(count))
+    end
+    if count > 0 then
+        table.insert(rigWarnings, tostring(count) .. " plant sockets normalized; update the Blender source for the next FBX revision")
+    end
     if not PartPlacement.SamePivot(wrapper:GetPivot(), authoredOrigin) then
         wrapper:Destroy()
         error("Real Estate original pivot changed during shared assembly")
@@ -378,7 +389,7 @@ function StudioRealEstateModel.Place(imported: Model, destination: Instance, slu
     end
     return wrapper, {bonesValidated = true, rigsValidated = #parts + 1,
         alignment = "independent-authored-rig-carrier",
-        texturesApplied = textureCount, placedSyncVersion = 3, workspaceModelsUpdated = visualUpdated,
+        texturesApplied = textureCount, placedSyncVersion = 4, workspaceModelsUpdated = visualUpdated,
         workspaceModelsFound = visualFound,
         workspaceTextureModelsUpdated = textureUpdated,
         workspaceCollisionRigsUpdated = collisionUpdated,

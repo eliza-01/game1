@@ -118,7 +118,7 @@ class MaterialAtlasContract(unittest.TestCase):
         def load_model(asset_id, args, **kwargs):
             captured.append(kwargs['metadata'])
             return {'realEstateStats':{'bonesValidated':True,'rigsValidated':2,
-                'texturesApplied':1,'placedSyncVersion':3}}
+                'texturesApplied':1,'placedSyncVersion':4}}
         RealEstateStudioSync(SimpleNamespace(root=Path('/'), get=lambda _: row,
                                              collision_blueprint=lambda _: None), load_model).sync(row['slug'])
         manifest=captured[0]

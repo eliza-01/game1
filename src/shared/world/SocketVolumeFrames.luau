@@ -3,7 +3,7 @@ local Geometry = require(script.Parent:WaitForChild("SocketVolumeGeometry"))
 local Bindings = {}
 Bindings.RootAnchor = "$root"
 function Bindings.Stable(key)
-    return key=="door_01_handle_inside_socket" or key=="windmill_door_handle_socket"
+    return key=="door_01_hinge_socket" or key=="windmill_door_handle_socket"
 end
 function Bindings.Identity(model)
     local slug = model:GetAttribute("Game1RealEstateSlug")
@@ -18,12 +18,41 @@ function Bindings.Owner(instance)
         node = node.Parent
     end
 end
--- The publication contract retains the hinge on each independently skinned
--- door/handle mesh, but only one published mesh owns interaction markers.
--- Resolve the hinge through the unique inside handle's parent, never by
--- descendant traversal order. Duplicate non-hinge anchors remain invalid.
+-- Match the existing publication owner policy: the door mesh owns its hinge,
+-- otherwise the first case-insensitively sorted moving mesh. No handle marker
+-- or descendant traversal order participates. Reject unrelated/ambiguous rigs.
 local HOUSE_HINGE="door_01_hinge_socket"
-local HOUSE_HANDLE="door_01_handle_inside_socket"
+local function doorHinge(owner, copies)
+    local door=owner:FindFirstChild("DoorAssembly")
+    if not door or not door:IsA("Model") or door:GetAttribute("Game1DoorPivotMode")~="rigid_model" then return false end
+    local candidates={}
+    local seen={}
+    local carrierSeen=false
+    for _, copy in ipairs(copies) do
+        local part=copy.Parent
+        -- Runtime LOD preserves the authored Bone under a technical Part.
+        if not copy:IsA("Bone") or not part or not part:IsA("BasePart") then return false end
+        if copy:IsDescendantOf(door) then
+            local name=part.Name
+            local lower=name:lower()
+            if seen[lower] then return false end
+            seen[lower]=true
+            table.insert(candidates,{bone=copy,name=name,lower=lower})
+        elseif not carrierSeen and part:GetAttribute("Game1HouseRigCarrier")==true and part.Name=="rig_carrier" then
+            carrierSeen=true
+        else
+            return false
+        end
+        -- An independent technical carrier may keep a hinge when a house
+        -- has no static sockets. It is not a moving door or action anchor.
+    end
+    table.sort(candidates,function(a,b)
+        if a.name=="door" then return b.name~="door" end
+        if b.name=="door" then return false end
+        return a.lower<b.lower
+    end)
+    return candidates[1] and candidates[1].bone or false
+end
 function Bindings.Anchors(owner)
     local anchors = {[Bindings.RootAnchor]=owner}
     local hingeCopies={}
@@ -34,19 +63,7 @@ function Bindings.Anchors(owner)
         end
     end
     if Bindings.Identity(owner)=="real_estate" and #hingeCopies>0 then
-        anchors[HOUSE_HINGE]=false
-        local door=owner:FindFirstChild("DoorAssembly")
-        local handle=anchors[HOUSE_HANDLE]
-        local hinge=handle and handle.Parent
-        if door and door:IsA("Model") and door:GetAttribute("Game1DoorPivotMode")=="rigid_model"
-            and handle and handle:IsA("Bone") and hinge and hinge:IsA("Bone") and hinge.Name==HOUSE_HINGE
-            and hinge:IsDescendantOf(door) then
-            local valid=true
-            for _, copy in ipairs(hingeCopies) do
-                if not copy:IsA("Bone") or not copy:IsDescendantOf(door) or copy.Parent:IsA("Bone") then valid=false;break end
-            end
-            if valid then anchors[HOUSE_HINGE]=hinge end
-        end
+        anchors[HOUSE_HINGE]=doorHinge(owner,hingeCopies)
     end
     return anchors
 end

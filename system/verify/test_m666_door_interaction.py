@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'system/control-center'))
 from socket_volume_store import TYPES, SocketVolumeStore, validate, read_document
 
-DOOR = 'door_01_handle_inside_socket'
+DOOR = 'door_01_hinge_socket'
 LOCK = 'door_01_padlock_01_inside_socket'
 
 def read(p): return (ROOT/p).read_text(encoding='utf-8')
@@ -35,7 +35,7 @@ local DoorActions=assert(loadfile(arg[1]))()
 local Contract={}
 local Volumes={Definition=function(h) return h.authored end}
 '''+mounts+'\n'+helper+'\nlocal Padlock=(function()\n'+lock+'\nend)()\n'+'''
-local key="door_01_handle_inside_socket"
+local key="door_01_hinge_socket"
 local mount="door_01_padlock_01_inside_socket"
 local house={attrs={},authored={sockets={}}}
 function house:GetAttribute(n) return self.attrs[n] end

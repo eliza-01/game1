@@ -60,8 +60,8 @@ class MechanicsM436(unittest.TestCase):
         self.assertIn('HouseSocketInteract', service)
         self.assertIn('cooldown[player]', service)
         self.assertIn('HouseSocketContract.Definitions', cards['socket-registry']['sockets'])
-        self.assertIn('houseplant_%02d', contract)
-        self.assertIn('houseplant_%03d', contract)
+        self.assertIn('houseplant_%02d_socket', contract)
+        self.assertNotIn('houseplant_%03d', contract)
         self.assertIn('DestinationSocket', elevator)
         self.assertIn('CameraSync.Align', (ROOT/'src/server/world/HouseElevatorService.luau').read_text('utf-8'))
 

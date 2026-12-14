@@ -125,7 +125,7 @@ class HouseSockets(unittest.TestCase):
             def loader(*a, **kw):
                 captured.update(kw['metadata'])
                 return {'realEstateStats':{'bonesValidated':True, 'rigsValidated':2,
-                                           'texturesApplied':0,'placedSyncVersion':3}}
+                                           'texturesApplied':0,'placedSyncVersion':4}}
             with patch.object(store,'get', return_value=row):
                 RealEstateStudioSync(store, loader).sync(slug)
             self.assertEqual(captured['expectedCarrierBones'], NAMES)

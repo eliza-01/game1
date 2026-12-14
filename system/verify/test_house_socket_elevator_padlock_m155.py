@@ -22,7 +22,7 @@ class HouseSocketM155(unittest.TestCase):
         self.assertIn("elevator_02_socket", authoring)
         self.assertIn("elevator_03_socket", authoring)
         registry = source("src/server/world/HouseSocketService.luau")
-        self.assertIn("if not definition.optional then", registry)
+        self.assertIn("not definition.optional or (authored and authored.sockets[definition.name])", registry)
         self.assertIn("Padlock.Ensure(house", registry)
         self.assertLess(registry.index("Padlock.Ensure(house"), registry.index("local function createPrompt("))
 

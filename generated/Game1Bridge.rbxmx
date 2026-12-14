@@ -4291,7 +4291,7 @@ local Geometry = require(script.Parent:WaitForChild("SocketVolumeGeometry"))
 local Bindings = {}
 Bindings.RootAnchor = "$root"
 function Bindings.Stable(key)
-    return key=="door_01_handle_inside_socket" or key=="windmill_door_handle_socket"
+    return key=="door_01_hinge_socket" or key=="windmill_door_handle_socket"
 end
 function Bindings.Identity(model)
     local slug = model:GetAttribute("Game1RealEstateSlug")
@@ -4306,12 +4306,41 @@ function Bindings.Owner(instance)
         node = node.Parent
     end
 end
--- The publication contract retains the hinge on each independently skinned
--- door/handle mesh, but only one published mesh owns interaction markers.
--- Resolve the hinge through the unique inside handle's parent, never by
--- descendant traversal order. Duplicate non-hinge anchors remain invalid.
+-- Match the existing publication owner policy: the door mesh owns its hinge,
+-- otherwise the first case-insensitively sorted moving mesh. No handle marker
+-- or descendant traversal order participates. Reject unrelated/ambiguous rigs.
 local HOUSE_HINGE="door_01_hinge_socket"
-local HOUSE_HANDLE="door_01_handle_inside_socket"
+local function doorHinge(owner, copies)
+    local door=owner:FindFirstChild("DoorAssembly")
+    if not door or not door:IsA("Model") or door:GetAttribute("Game1DoorPivotMode")~="rigid_model" then return false end
+    local candidates={}
+    local seen={}
+    local carrierSeen=false
+    for _, copy in ipairs(copies) do
+        local part=copy.Parent
+        -- Runtime LOD preserves the authored Bone under a technical Part.
+        if not copy:IsA("Bone") or not part or not part:IsA("BasePart") then return false end
+        if copy:IsDescendantOf(door) then
+            local name=part.Name
+            local lower=name:lower()
+            if seen[lower] then return false end
+            seen[lower]=true
+            table.insert(candidates,{bone=copy,name=name,lower=lower})
+        elseif not carrierSeen and part:GetAttribute("Game1HouseRigCarrier")==true and part.Name=="rig_carrier" then
+            carrierSeen=true
+        else
+            return false
+        end
+        -- An independent technical carrier may keep a hinge when a house
+        -- has no static sockets. It is not a moving door or action anchor.
+    end
+    table.sort(candidates,function(a,b)
+        if a.name=="door" then return b.name~="door" end
+        if b.name=="door" then return false end
+        return a.lower<b.lower
+    end)
+    return candidates[1] and candidates[1].bone or false
+end
 function Bindings.Anchors(owner)
     local anchors = {[Bindings.RootAnchor]=owner}
     local hingeCopies={}
@@ -4322,19 +4351,7 @@ function Bindings.Anchors(owner)
         end
     end
     if Bindings.Identity(owner)=="real_estate" and #hingeCopies>0 then
-        anchors[HOUSE_HINGE]=false
-        local door=owner:FindFirstChild("DoorAssembly")
-        local handle=anchors[HOUSE_HANDLE]
-        local hinge=handle and handle.Parent
-        if door and door:IsA("Model") and door:GetAttribute("Game1DoorPivotMode")=="rigid_model"
-            and handle and handle:IsA("Bone") and hinge and hinge:IsA("Bone") and hinge.Name==HOUSE_HINGE
-            and hinge:IsDescendantOf(door) then
-            local valid=true
-            for _, copy in ipairs(hingeCopies) do
-                if not copy:IsA("Bone") or not copy:IsDescendantOf(door) or copy.Parent:IsA("Bone") then valid=false;break end
-            end
-            if valid then anchors[HOUSE_HINGE]=hinge end
-        end
+        anchors[HOUSE_HINGE]=doorHinge(owner,hingeCopies)
     end
     return anchors
 end
@@ -7820,6 +7837,98 @@ end
       </Item>
       <Item class="ModuleScript" referent="43">
         <Properties>
+          <string name="Name">StudioHousePlantSockets</string>
+          <string name="Source"><![CDATA[-- Edit-mode migration of non-deforming houseplant markers. Raw cloud asset
+-- manifests retain their original names; gameplay consumes canonical names only.
+local Targets = require(script.Parent.StudioRealEstatePlacedTargets)
+local Migration = {}
+
+function Migration.NewName(name)
+    local digits = name:match("^houseplant_(%d+)$")
+    local index = tonumber(digits)
+    if index and index >= 1 and index <= 15 then
+        return string.format("houseplant_%02d_socket", index)
+    end
+    return nil
+end
+
+function Migration.HasLegacy(owner)
+    for _, node in ipairs(owner:GetDescendants()) do
+        if node:IsA("Bone") and Migration.NewName(node.Name) then return true end
+    end
+    return false
+end
+
+function Migration.Plan(owners)
+    local changes = {}
+    for _, owner in ipairs(owners) do
+        local names = {}
+        for _, node in ipairs(owner:GetDescendants()) do
+            if node:IsA("Attachment") then
+                local target = Migration.NewName(node.Name)
+                local canonical = target or node.Name
+                if canonical:match("^houseplant_%d%d_socket$") then
+                    assert(not names[canonical], owner:GetFullName() .. ": duplicate plant socket " .. canonical)
+                    names[canonical] = true
+                end
+                if target then
+                    -- Rename only the invisible technical carrier's marker.
+                    -- Do not risk changing skinning on a visible legacy mesh.
+                    local parent = node.Parent
+                    while parent and parent:IsA("Bone") do parent = parent.Parent end
+                    assert(node:IsA("Bone") and parent and parent:IsA("MeshPart")
+                        and parent.Name == "rig_carrier" and parent:GetAttribute("Game1HouseRigCarrier") == true,
+                        owner:GetFullName() .. ": old plant marker outside technical rig_carrier; rename in Blender and Sync")
+                    table.insert(changes, {node=node, before=node.Name, after=target})
+                end
+            end
+        end
+    end
+    return changes
+end
+
+function Migration.Apply(changes)
+    for _, row in ipairs(changes) do
+        assert(row.node.Parent and row.node.Name == row.before, "Plant socket migration plan changed; retry")
+    end
+    local applied = {}
+    local ok, problem = pcall(function()
+        for _, row in ipairs(changes) do
+            row.node.Name = row.after
+            table.insert(applied, row)
+        end
+    end)
+    if not ok then
+        for _, row in ipairs(applied) do row.node.Name = row.before end
+        error(problem)
+    end
+    return #changes
+end
+
+function Migration.Normalize(owner)
+    return Migration.Apply(Migration.Plan({owner}))
+end
+
+function Migration.AssetOwners(slug, serverStorage)
+    local owners = Targets.List(slug)
+    local estate = serverStorage:FindFirstChild("real_estate")
+    local folder = estate and estate:FindFirstChild(slug)
+    local models = folder and folder:FindFirstChild("model")
+    local template = models and models:FindFirstChild(slug)
+    if template then
+        assert(template:IsA("Model") and template:GetAttribute("Game1RealEstateSlug") == slug,
+            "ServerStorage house template identity mismatch; Sync entire house first")
+        table.insert(owners, template)
+    end
+    return owners
+end
+
+return table.freeze(Migration)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="44">
+        <Properties>
           <string name="Name">StudioLocationCollisionAuthoring</string>
           <string name="Source"><![CDATA[-- M343B1: multi-selection Collision Capture. No authoring folders or pivot edits.
 -- One published Location Model + arbitrary selected primitive Parts (any ancestry).
@@ -8220,7 +8329,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="44">
+      <Item class="ModuleScript" referent="45">
         <Properties>
           <string name="Name">StudioLocationCollisionParts</string>
           <string name="Source"><![CDATA[-- M343C: collision geometry from the saved Location Asset Blueprint.
@@ -8452,7 +8561,7 @@ return table.freeze(Collision)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="45">
+      <Item class="ModuleScript" referent="46">
         <Properties>
           <string name="Name">StudioLocationCollisionTransform</string>
           <string name="Source"><![CDATA[-- M350: reconstruct Collision Blueprint from the published visual MeshPart frame.
@@ -8651,7 +8760,7 @@ return table.freeze(Transform)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="46">
+      <Item class="ModuleScript" referent="47">
         <Properties>
           <string name="Name">StudioLocationInstanceCollisionPreview</string>
           <string name="Source"><![CDATA[-- Instance Manager: disposable collision inspection overlay, never a placed asset.
@@ -8803,7 +8912,7 @@ return table.freeze(Preview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="47">
+      <Item class="ModuleScript" referent="48">
         <Properties>
           <string name="Name">StudioLocationInstanceLegacyGeometry</string>
           <string name="Source"><![CDATA[-- M351: provenance-based placement frame and manual MeshPart.Size transfer.
@@ -8960,7 +9069,7 @@ return table.freeze(Legacy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="48">
+      <Item class="ModuleScript" referent="49">
         <Properties>
           <string name="Name">StudioLocationInstanceReplace</string>
           <string name="Source"><![CDATA[-- Studio-only, explicit Location Asset whole-Model replacement.
@@ -9732,7 +9841,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="49">
+      <Item class="ModuleScript" referent="50">
         <Properties>
           <string name="Name">StudioLocationMeshNames</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -9765,7 +9874,7 @@ return Naming
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="50">
+      <Item class="ModuleScript" referent="51">
         <Properties>
           <string name="Name">StudioLocationPainterIntegrity</string>
           <string name="Source"><![CDATA[-- Shared, read-only integrity contract for LandscapePainter-owned Location Assets.
@@ -9950,7 +10059,7 @@ return table.freeze(Integrity)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="51">
+      <Item class="ModuleScript" referent="52">
         <Properties>
           <string name="Name">StudioLocationPlacedGeometry</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -10199,7 +10308,7 @@ return table.freeze(Geometry)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="52">
+      <Item class="ModuleScript" referent="53">
         <Properties>
           <string name="Name">StudioLocationPlacementHistory</string>
           <string name="Source"><![CDATA[-- Per-placement, bounded authoring audit for Location repair and sync.
@@ -10240,7 +10349,7 @@ return table.freeze(History)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="53">
+      <Item class="ModuleScript" referent="54">
         <Properties>
           <string name="Name">StudioLocationPlacementOwner</string>
           <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
@@ -10303,7 +10412,7 @@ return table.freeze(Owner)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="54">
+      <Item class="ModuleScript" referent="55">
         <Properties>
           <string name="Name">StudioLocationPublishedGeometry</string>
           <string name="Source"><![CDATA[-- Published-model provenance and shape policy for Location Assets.
@@ -10407,7 +10516,7 @@ return table.freeze(Published)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="55">
+      <Item class="ModuleScript" referent="56">
         <Properties>
           <string name="Name">StudioLocationPublishedRigNormalize</string>
           <string name="Source"><![CDATA[-- Location-only normalization of Roblox importer scaffolding on a FRESH,
@@ -10517,7 +10626,7 @@ return table.freeze(Normalize)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="56">
+      <Item class="ModuleScript" referent="57">
         <Properties>
           <string name="Name">StudioLocationRigCarrier</string>
           <string name="Source"><![CDATA[-- Canonical Location-only rig carrier policy. Imported FBX mesh; never synthetic.
@@ -10755,7 +10864,7 @@ return table.freeze(Carrier)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="57">
+      <Item class="ModuleScript" referent="58">
         <Properties>
           <string name="Name">StudioLocationVisualAppearance</string>
           <string name="Source"><![CDATA[-- Visual-only Location Asset appearance. Surface sound classification is separate.
@@ -10902,7 +11011,7 @@ return table.freeze(Visual)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="58">
+      <Item class="ModuleScript" referent="59">
         <Properties>
           <string name="Name">StudioLodPreviewBridge</string>
           <string name="Source"><![CDATA[-- Read-only local Host Agent -> replicated Studio Play configuration.
@@ -10972,7 +11081,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="59">
+      <Item class="ModuleScript" referent="60">
         <Properties>
           <string name="Name">StudioManagedRigSwap</string>
           <string name="Source"><![CDATA[-- Shared Studio mechanism for replacing AUTHORING-MANAGED child rigs while
@@ -11168,7 +11277,7 @@ return table.freeze(RigSwap)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="60">
+      <Item class="ModuleScript" referent="61">
         <Properties>
           <string name="Name">StudioMarkerVisibility</string>
           <string name="Source"><![CDATA[-- Studio-only presentation toggle. No movement of markers, no metadata edits.
@@ -11345,7 +11454,7 @@ return table.freeze(Visibility)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="61">
+      <Item class="ModuleScript" referent="62">
         <Properties>
           <string name="Name">StudioMeshPhysicsCore</string>
           <string name="Source"><![CDATA[-- Shared visual MeshPart physics writer; special COL meshes are retired.
@@ -11557,7 +11666,7 @@ return table.freeze(Core)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="62">
+      <Item class="ModuleScript" referent="63">
         <Properties>
           <string name="Name">StudioMnpcAlignmentCommand</string>
           <string name="Source"><![CDATA[-- Existing Edit bridge, separate result type and identity from assembly capture.
@@ -11589,7 +11698,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="63">
+      <Item class="ModuleScript" referent="64">
         <Properties>
           <string name="Name">StudioMnpcAssemblyCapture</string>
           <string name="Source"><![CDATA[-- Authoring-only capture of a disposable clone of the synchronized FULL asset.
@@ -11783,7 +11892,7 @@ return table.freeze(Capture)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="64">
+      <Item class="ModuleScript" referent="65">
         <Properties>
           <string name="Name">StudioMnpcCaptureCommand</string>
           <string name="Source"><![CDATA[-- Edit-mode one-shot command. No polling loop; uses the existing Bridge.
@@ -11817,7 +11926,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="65">
+      <Item class="ModuleScript" referent="66">
         <Properties>
           <string name="Name">StudioMnpcGeometryCapture</string>
           <string name="Source"><![CDATA[-- Edit-only read of actual published mesh topology/skin weights. No runtime dependency.
@@ -11929,7 +12038,7 @@ return table.freeze(Geometry)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="66">
+      <Item class="ModuleScript" referent="67">
         <Properties>
           <string name="Name">StudioMnpcIdlePose</string>
           <string name="Source"><![CDATA[-- Offline, one complete authored keyframe. No Animator, guessing rest pose,
@@ -12028,7 +12137,7 @@ return table.freeze(IdlePose)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="67">
+      <Item class="ModuleScript" referent="68">
         <Properties>
           <string name="Name">StudioMnpcImportAlignment</string>
           <string name="Source"><![CDATA[-- Detached published Model inspection. Never parent to Workspace or retain a clone.
@@ -12085,7 +12194,7 @@ return table.freeze(Alignment)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="68">
+      <Item class="ModuleScript" referent="69">
         <Properties>
           <string name="Name">StudioModelLoadCommands</string>
           <string name="Source"><![CDATA[-- Studio model-sync command: validates and imports Character, Monster/NPC and Weapon models.
@@ -12793,7 +12902,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="69">
+      <Item class="ModuleScript" referent="70">
         <Properties>
           <string name="Name">StudioMonsterEvolutionRegistration</string>
           <string name="Source"><![CDATA[-- M761: authoring-only recipe registration. No texture publication or runtime mutations.
@@ -12946,7 +13055,7 @@ return Registration
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="70">
+      <Item class="ModuleScript" referent="71">
         <Properties>
           <string name="Name">StudioMonsterSpawnAuthoring</string>
           <string name="Source"><![CDATA[-- Studio owns the draft and map gesture. The host owns saved records and projection.
@@ -13418,7 +13527,7 @@ return table.freeze(Authoring)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="71">
+      <Item class="ModuleScript" referent="72">
         <Properties>
           <string name="Name">StudioMonsterTintLab</string>
           <string name="Source"><![CDATA[-- Monster Tint Lab v4 | Studio plugin, no runtime scripts injected.
@@ -14308,7 +14417,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="72">
+      <Item class="ModuleScript" referent="73">
         <Properties>
           <string name="Name">StudioNativeLayerValidation</string>
           <string name="Source"><![CDATA[-- One explicit Edit-mode action. Plugin-only clip retrieval must never run in gameplay.
@@ -14709,7 +14818,7 @@ return table.freeze(Validation)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="73">
+      <Item class="ModuleScript" referent="74">
         <Properties>
           <string name="Name">StudioOptionsDraftBridge</string>
           <string name="Source"><![CDATA[--!strict
@@ -14781,7 +14890,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="74">
+      <Item class="ModuleScript" referent="75">
         <Properties>
           <string name="Name">StudioPlaceRegistryCommands</string>
           <string name="Source"><![CDATA[-- M240: separate Studio Bridge controller, NOT an extension of DecoManager.
@@ -14925,7 +15034,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="75">
+      <Item class="ModuleScript" referent="76">
         <Properties>
           <string name="Name">StudioPlaceRegistryExternalOwners</string>
           <string name="Source"><![CDATA[-- Explicit ownership for published-mesh matches that do NOT belong to DecoManager.
@@ -14972,7 +15081,7 @@ return table.freeze(ExternalOwners)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="76">
+      <Item class="ModuleScript" referent="77">
         <Properties>
           <string name="Name">StudioPlaceRegistryInventory</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -15782,7 +15891,7 @@ return Inventory
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="77">
+      <Item class="ModuleScript" referent="78">
         <Properties>
           <string name="Name">StudioPlaceRegistryRepair</string>
           <string name="Source"><![CDATA[-- Metadata-only Repair for canonical Location FBX placements.
@@ -15947,7 +16056,7 @@ return Repair
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="78">
+      <Item class="ModuleScript" referent="79">
         <Properties>
           <string name="Name">StudioPlaceRegistrySync</string>
           <string name="Source"><![CDATA[local Carrier = require(script.Parent.StudioLocationRigCarrier)
@@ -16376,7 +16485,7 @@ return Sync
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="79">
+      <Item class="ModuleScript" referent="80">
         <Properties>
           <string name="Name">StudioPlaceRegistryTransform</string>
           <string name="Source"><![CDATA[-- Explicit per-placement transform adoption. The edited MeshPart is the source
@@ -16493,7 +16602,7 @@ return table.freeze(Adopt)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="80">
+      <Item class="ModuleScript" referent="81">
         <Properties>
           <string name="Name">StudioPlacedRigBoneEffects</string>
           <string name="Source"><![CDATA[-- Placement-owned visual decorations attached to authored Bones / Parts. Accept either
@@ -16689,7 +16798,7 @@ return table.freeze(BoneEffects)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="81">
+      <Item class="ModuleScript" referent="82">
         <Properties>
           <string name="Name">StudioPlacementAppearanceOverride</string>
           <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
@@ -16847,7 +16956,7 @@ return table.freeze(Extra)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="82">
+      <Item class="ModuleScript" referent="83">
         <Properties>
           <string name="Name">StudioPlotsCatalog</string>
           <string name="Source"><![CDATA[-- Read-only discovery contract for authored Workspace.Plots/01..50.
@@ -16907,7 +17016,7 @@ return table.freeze(Catalog)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="83">
+      <Item class="ModuleScript" referent="84">
         <Properties>
           <string name="Name">StudioPlotsPartPolicy</string>
           <string name="Source"><![CDATA[-- Reversible, Studio-only properties for Plots visibility and playtest preview.
@@ -16992,7 +17101,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="84">
+      <Item class="ModuleScript" referent="85">
         <Properties>
           <string name="Name">StudioPlotsSelectionFilter</string>
           <string name="Source"><![CDATA[-- Studio viewport hit-test filter for hidden Plots authoring geometry.
@@ -17082,7 +17191,7 @@ return table.freeze(Filter)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="85">
+      <Item class="ModuleScript" referent="86">
         <Properties>
           <string name="Name">StudioPlotsVisibility</string>
           <string name="Source"><![CDATA[-- Studio-only Plots preview: hidden -> volumes -> volumes + numbers -> hidden.
@@ -17376,7 +17485,7 @@ return table.freeze(PlotsVisibility)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="86">
+      <Item class="ModuleScript" referent="87">
         <Properties>
           <string name="Name">StudioPrimitiveGeometry</string>
           <string name="Source"><![CDATA[local Primitive = {}
@@ -17410,7 +17519,7 @@ return table.freeze(Primitive)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="87">
+      <Item class="ModuleScript" referent="88">
         <Properties>
           <string name="Name">StudioPublishedMeshHistory</string>
           <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
@@ -17988,7 +18097,7 @@ return table.freeze(Inventory)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="88">
+      <Item class="ModuleScript" referent="89">
         <Properties>
           <string name="Name">StudioRealEstateAppearance</string>
           <string name="Source"><![CDATA[-- Per-MeshPart visual authoring. No atlas and no SurfaceAppearance by default.
@@ -18011,7 +18120,7 @@ return table.freeze(Appearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="89">
+      <Item class="ModuleScript" referent="90">
         <Properties>
           <string name="Name">StudioRealEstateCollisionPolicy</string>
           <string name="Source"><![CDATA[-- M342: Real Estate visual-mesh authoring. Collision Blueprint Parts are separate.
@@ -18045,7 +18154,7 @@ return table.freeze(Policy)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="90">
+      <Item class="ModuleScript" referent="91">
         <Properties>
           <string name="Name">StudioRealEstateHouseFrame</string>
           <string name="Source"><![CDATA[-- Authored house pivot is always the original Model pivot, never a visual
@@ -18070,7 +18179,7 @@ return table.freeze(HouseFrame)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="91">
+      <Item class="ModuleScript" referent="92">
         <Properties>
           <string name="Name">StudioRealEstateModel</string>
           <string name="Source"><![CDATA[-- Studio assembly for any number of independent Real Estate MeshPart rigs.
@@ -18086,6 +18195,7 @@ local PlacedTargets = require(script.Parent.StudioRealEstatePlacedTargets)
 local HouseFrame = require(script.Parent.StudioRealEstateHouseFrame)
 local PartPlacement = require(script.Parent.StudioRealEstatePartPlacement)
 local SkinConnection = require(script.Parent.StudioSkinnedMeshConnection)
+local PlantSockets = require(script.Parent.StudioHousePlantSockets)
 local StudioRealEstateModel = {}
 
 -- Every authored bone must survive publication before a template is replaced.
@@ -18359,6 +18469,16 @@ function StudioRealEstateModel.Place(imported: Model, destination: Instance, slu
         end
     end
     wrapper.PrimaryPart = rootCarrier
+    -- Validate raw published names first, then normalize the invisible
+    -- technical socket names on the staged template before any live swap.
+    local normalized, count = pcall(PlantSockets.Normalize, wrapper)
+    if not normalized then
+        wrapper:Destroy()
+        error("Real Estate plant socket migration: " .. tostring(count))
+    end
+    if count > 0 then
+        table.insert(rigWarnings, tostring(count) .. " plant sockets normalized; update the Blender source for the next FBX revision")
+    end
     if not PartPlacement.SamePivot(wrapper:GetPivot(), authoredOrigin) then
         wrapper:Destroy()
         error("Real Estate original pivot changed during shared assembly")
@@ -18453,7 +18573,7 @@ function StudioRealEstateModel.Place(imported: Model, destination: Instance, slu
     end
     return wrapper, {bonesValidated = true, rigsValidated = #parts + 1,
         alignment = "independent-authored-rig-carrier",
-        texturesApplied = textureCount, placedSyncVersion = 3, workspaceModelsUpdated = visualUpdated,
+        texturesApplied = textureCount, placedSyncVersion = 4, workspaceModelsUpdated = visualUpdated,
         workspaceModelsFound = visualFound,
         workspaceTextureModelsUpdated = textureUpdated,
         workspaceCollisionRigsUpdated = collisionUpdated,
@@ -18470,7 +18590,7 @@ return table.freeze(StudioRealEstateModel)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="92">
+      <Item class="ModuleScript" referent="93">
         <Properties>
           <string name="Name">StudioRealEstatePartPlacement</string>
           <string name="Source"><![CDATA[-- Restore source-FBX mesh centres after independent Model Asset import.
@@ -18669,7 +18789,7 @@ return table.freeze(Placement)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="93">
+      <Item class="ModuleScript" referent="94">
         <Properties>
           <string name="Name">StudioRealEstatePartSync</string>
           <string name="Source"><![CDATA[-- Atomic, single-rig refresh of a managed Real Estate template.
@@ -18926,7 +19046,7 @@ return table.freeze(PartSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="94">
+      <Item class="ModuleScript" referent="95">
         <Properties>
           <string name="Name">StudioRealEstatePlacedPhysicsGuard</string>
           <string name="Source"><![CDATA[-- M342: remove retired COL geometry from pasted/placed managed Real Estates.
@@ -18988,7 +19108,7 @@ return table.freeze(Guard)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="95">
+      <Item class="ModuleScript" referent="96">
         <Properties>
           <string name="Name">StudioRealEstatePlacedTargets</string>
           <string name="Source"><![CDATA[-- One authoritative definition of a placed Real Estate instance.
@@ -19033,7 +19153,7 @@ return table.freeze(Targets)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="96">
+      <Item class="ModuleScript" referent="97">
         <Properties>
           <string name="Name">StudioRealEstatePlacedVisualSync</string>
           <string name="Source"><![CDATA[-- Full Real Estate sync for a NEW publication of the same stable house type.
@@ -19179,7 +19299,7 @@ return table.freeze(VisualSync)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="97">
+      <Item class="ModuleScript" referent="98">
         <Properties>
           <string name="Name">StudioRealEstateRigValidation</string>
           <string name="Source"><![CDATA[-- Validate an already-published Real Estate Model Asset as actually loaded by Roblox.
@@ -19189,8 +19309,6 @@ local Validation = {}
 
 local DOOR_HINGE = "door_01_hinge_socket"
 local DOOR_CHILD_SOCKETS = {
-    door_01_handle_inside_socket = true,
-    door_01_handle_outside_socket = true,
     door_01_padlock_01_inside_socket = true,
     door_01_padlock_01_outside_socket = true,
 }
@@ -19338,7 +19456,7 @@ return table.freeze(Validation)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="98">
+      <Item class="ModuleScript" referent="99">
         <Properties>
           <string name="Name">StudioRescueRoutes</string>
           <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
@@ -19631,7 +19749,7 @@ return Routes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="99">
+      <Item class="ModuleScript" referent="100">
         <Properties>
           <string name="Name">StudioRetiredColMeshCleanup</string>
           <string name="Source"><![CDATA[-- M342: remove retired dedicated COL meshes from managed templates and placements.
@@ -19769,7 +19887,7 @@ return table.freeze(Cleanup)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="100">
+      <Item class="ModuleScript" referent="101">
         <Properties>
           <string name="Name">StudioSkinnedMeshConnection</string>
           <string name="Source"><![CDATA[--!strict
@@ -19839,7 +19957,7 @@ return table.freeze(Connection)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="101">
+      <Item class="ModuleScript" referent="102">
         <Properties>
           <string name="Name">StudioSocketVolumeAuthoring</string>
           <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
@@ -19847,6 +19965,7 @@ return table.freeze(Connection)
 local Frames = require(script.Parent:WaitForChild("SocketVolumeFrames"))
 local Plot = require(script.Parent:WaitForChild("PlotVolumeContract"))
 local Geometry = require(script.Parent:WaitForChild("SocketVolumeGeometry"))
+local PlantSockets = require(script.Parent.StudioHousePlantSockets)
 local COLORS={activation=Color3.fromRGB(50,200,125),use=Color3.fromRGB(65,150,245),aim=Color3.fromRGB(245,190,60)}
 local function keys(map)
     local list={}
@@ -19951,7 +20070,6 @@ return function(services)
         return groups
     end
     local function preferredAnchor(key)
-        if key=="door_01_handle_inside_socket" then return "door_01_hinge_socket" end
         if key=="windmill_door_handle_socket" then return "windmill_door_socket" end
         return key
     end
@@ -19962,6 +20080,15 @@ return function(services)
     end
     local function setAnchor(name)
         assertModel()
+        if domain=="real_estate" then
+            assert(name~="door_01_handle_inside_socket" and name~="door_01_handle_outside_socket",
+                "Door handle anchors are retired; use hinge")
+            assert(not PlantSockets.NewName(name),"Migrate plant socket names before using this anchor")
+        end
+        local active=draft or pending
+        if domain=="real_estate" and active and active.kind=="socket" and active.key=="door_01_hinge_socket" then
+            assert(name==active.key,"Door USE/AIM must use its hinge")
+        end
         local chosen=Frames.Anchors(model)[name]
         assert(chosen,"Missing or ambiguous anchor: "..name)
         if draft then
@@ -20108,7 +20235,7 @@ return function(services)
     end
     local function startSocket(key)
         local groups=socketGroups()
-        local preferred=if key=="door_01_handle_inside_socket" or key=="windmill_door_handle_socket" then Plot.Group else "House"
+        local preferred=if key=="door_01_hinge_socket" or key=="windmill_door_handle_socket" then Plot.Group else "House"
         local chosen=if table.find(groups,preferred) then preferred else nil
         local preferredBone=preferredAnchor(key)
         local anchors=Frames.Anchors(model)
@@ -20159,8 +20286,8 @@ return function(services)
                 groupChoices(panel,pending.group,function(id) pending.group=id end)
                 local validAnchor=Frames.Anchors(model)[pending.anchor]
                 label(panel,"Anchor · "..pending.anchor,if validAnchor then palette.muted else palette.error)
-                action("Use selected Bone / Attachment",chooseAnchor,panel)
-                if not validAnchor then label(panel,"Required anchor missing or ambiguous. Select the correct existing bone in Explorer.",palette.error) end
+                if pending.key~="door_01_hinge_socket" then action("Use selected Bone / Attachment",chooseAnchor,panel) end
+                if not validAnchor then label(panel,if pending.key=="door_01_hinge_socket" then "Canonical door hinge missing or ambiguous. Check DoorAssembly and Sync." else "Required anchor missing or ambiguous. Select the correct existing bone in Explorer.",palette.error) end
                 action("Create USE / AIM",function()
                     assert(pending.group and table.find(socketGroups(),pending.group),"Select available Activation Volume first")
                     edit("socket",pending.key,pending.group,pending.anchor)
@@ -20180,7 +20307,7 @@ return function(services)
                 end
             end
             label(panel,"Anchor · "..draft.anchor)
-            action("Use selected Bone / Attachment",chooseAnchor,panel)
+            if not (draft.kind=="socket" and domain=="real_estate" and draft.key=="door_01_hinge_socket") then action("Use selected Bone / Attachment",chooseAnchor,panel) end
             if draft.kind=="activation" then action("Use asset root",function() setAnchor(Frames.RootAnchor) end,panel) end
             if draft.kind=="socket" then
                 label(panel,"Activation")
@@ -20194,6 +20321,20 @@ return function(services)
                 end,panel)
             end
             return
+        end
+        if domain=="real_estate" then
+            action("Migrate plant socket names · all copies",function()
+                assertModel()
+                local changes=PlantSockets.Plan(PlantSockets.AssetOwners(slug,game:GetService("ServerStorage")))
+                if #changes==0 then show("Plant sockets already canonical");render();return end
+                local history=game:GetService("ChangeHistoryService")
+                local recording=history:TryBeginRecording("Migrate house plant socket names")
+                assert(recording,"Cannot begin Studio recording; retry after current edit")
+                local ok,count=pcall(PlantSockets.Apply,changes)
+                history:FinishRecording(recording,if ok then Enum.FinishRecordingOperation.Commit else Enum.FinishRecordingOperation.Cancel)
+                assert(ok,count)
+                show(tostring(count).." plant socket names migrated. Save Place.");render()
+            end,identity)
         end
         local activation=section("Activation volumes")
         if plotVolume then
@@ -20257,7 +20398,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="102">
+      <Item class="ModuleScript" referent="103">
         <Properties>
           <string name="Name">StudioSoundTimelinePlayback</string>
           <string name="Source"><![CDATA[-- Edit-only transport for the existing timeline pose sampler. Never writes to Place.
@@ -20365,7 +20506,7 @@ return table.freeze(Playback)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="103">
+      <Item class="ModuleScript" referent="104">
         <Properties>
           <string name="Name">StudioSpawnDeletion</string>
           <string name="Source"><![CDATA[-- Stage only owned markers of the exact zone. No asset / gameplay objects are touched.
@@ -20413,7 +20554,7 @@ return Deletion
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="104">
+      <Item class="ModuleScript" referent="105">
         <Properties>
           <string name="Name">StudioSpawnSelection</string>
           <string name="Source"><![CDATA[-- Read-only lookup for Database Show. Never creates, restores or edits markers.
@@ -20460,7 +20601,7 @@ return SpawnSelection
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="105">
+      <Item class="ModuleScript" referent="106">
         <Properties>
           <string name="Name">StudioTextureAppearance</string>
           <string name="Source"><![CDATA[-- Shared Studio-side material binding for all authored MeshParts.
@@ -20723,7 +20864,7 @@ return table.freeze(StudioTextureAppearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="106">
+      <Item class="ModuleScript" referent="107">
         <Properties>
           <string name="Name">StudioTimelineEditorCommands</string>
           <string name="Source"><![CDATA[-- Timeline authoring session: validates requests, binds UI events and reports results.
@@ -21091,7 +21232,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="107">
+      <Item class="ModuleScript" referent="108">
         <Properties>
           <string name="Name">StudioTimelinePoseSampler</string>
           <string name="Source"><![CDATA[-- Offline pose extraction and interpolation for a preview rig. No UI or HTTP dependencies.
@@ -21270,7 +21411,7 @@ return table.freeze(StudioTimelinePoseSampler)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="108">
+      <Item class="ModuleScript" referent="109">
         <Properties>
           <string name="Name">StudioTimelinePreview</string>
           <string name="Source"><![CDATA[-- Owns the isolated ViewportFrame rig, camera interaction and animation-asset retrieval.
@@ -21574,7 +21715,7 @@ return table.freeze(StudioTimelinePreview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="109">
+      <Item class="ModuleScript" referent="110">
         <Properties>
           <string name="Name">StudioTimelineTransport</string>
           <string name="Source"><![CDATA[-- HTTP boundary for the Timeline editor. No UI, animation or Studio model access.
@@ -21632,7 +21773,7 @@ return table.freeze(StudioTimelineTransport)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="110">
+      <Item class="ModuleScript" referent="111">
         <Properties>
           <string name="Name">StudioTimelineWidget</string>
           <string name="Source"><![CDATA[-- Timeline editor view. Builds the dock widget and exposes only its controls.
@@ -21833,7 +21974,7 @@ return table.freeze(StudioTimelineWidget)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="111">
+      <Item class="ModuleScript" referent="112">
         <Properties>
           <string name="Name">StudioTintAtlasProcessor</string>
           <string name="Source"><![CDATA[-- Exact Tint Lab v4 pixel transform; cancellation is supplied by the caller.
@@ -21875,7 +22016,7 @@ return pixelTransform
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="112">
+      <Item class="ModuleScript" referent="113">
         <Properties>
           <string name="Name">StudioWaterTuner</string>
           <string name="Source"><![CDATA[-- M742 · Water Tuner. Authoring owns persisted profiles; preview owns only
@@ -22390,7 +22531,7 @@ return Tuner
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="113">
+      <Item class="ModuleScript" referent="114">
         <Properties>
           <string name="Name">WaterProfile</string>
           <string name="Source"><![CDATA[-- M740: shared authoring/runtime contract. No temporary image references are saved.
@@ -22635,7 +22776,7 @@ return Profile
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="114">
+      <Item class="ModuleScript" referent="115">
         <Properties>
           <string name="Name">WaterSurfaceRenderer</string>
           <string name="Source"><![CDATA[-- Shared Edit/Play renderer. One pool of ripple states per water group; each
@@ -22865,7 +23006,7 @@ return Renderer
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="115">
+      <Item class="ModuleScript" referent="116">
         <Properties>
           <string name="Name">WaterTextures</string>
           <string name="Source"><![CDATA[-- Procedural assets, shared by matching profiles and released with the last consumer.
@@ -23026,7 +23167,7 @@ return Textures
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="116">
+      <Item class="ModuleScript" referent="117">
         <Properties>
           <string name="Name">WorkspaceSystemFolders</string>
           <string name="Source"><![CDATA[-- One Workspace path contract shared by Runtime and the local Studio plugins.

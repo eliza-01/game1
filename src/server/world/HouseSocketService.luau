@@ -52,8 +52,8 @@ end
 -- the lock state/visual; they never acquire their own USE/AIM or remote action.
 local function hasDoorLock(house: Model, entry: Entry): boolean
     local authored = Volumes.Definition(house)
-    return authored ~= nil and authored.sockets["door_01_handle_inside_socket"] ~= nil
-        and entry.sockets["door_01_handle_inside_socket"] ~= nil
+    return authored ~= nil and authored.sockets["door_01_hinge_socket"] ~= nil
+        and entry.sockets["door_01_hinge_socket"] ~= nil
         and Contract.HasPadlock(entry.sockets)
 end
 
@@ -61,7 +61,7 @@ local function doorActions(entry: Entry, house: Model)
     local door = house:FindFirstChild("DoorAssembly")
     local authored = Volumes.Definition(house)
     if not door or not door:IsA("Model") or door:GetAttribute("Game1DoorPivotMode") ~= "rigid_model"
-        or not authored or not authored.sockets["door_01_handle_inside_socket"] then return nil, nil end
+        or not authored or not authored.sockets["door_01_hinge_socket"] then return nil, nil end
     local hasLock = hasDoorLock(house, entry)
     return DoorActions.Resolve(door:GetAttribute("Game1DoorOpen") == true, Door.IsMoving(house),
         hasLock, Padlock.IsAttached(house, hasLock))
@@ -79,7 +79,7 @@ end
 -- The same state policy drives both descriptors on the ONE registered door.
 local function updateDoorPrompts(entry: Entry, house: Model)
     local primary, alternate = doorActions(entry, house)
-    local socket = entry.sockets["door_01_handle_inside_socket"]
+    local socket = entry.sockets["door_01_hinge_socket"]
     if socket then
         applyDoorAction(socket:FindFirstChild("Game1HouseInteraction"), primary)
         applyDoorAction(socket:FindFirstChild("Game1HouseInteractionAlternate"), alternate)
@@ -180,25 +180,16 @@ local function register(house: Model)
     registered[house] = entry
     local missing = {}
     local foundCount = 0
-    -- One descendant pass per house, not one traversal for every socket.
-    local socketByName: {[string]: Attachment} = {}
-    local duplicateNames: {[string]: boolean} = {}
-    for _, descendant in house:GetDescendants() do
-        if descendant:IsA("Attachment") and Contract.Get(descendant.Name) then
-            if socketByName[descendant.Name] then
-                duplicateNames[descendant.Name] = true
-            else
-                socketByName[descendant.Name] = descendant
-            end
-        end
-    end
+    -- Share the same duplicate/hinge resolution with client and authoring.
+    local socketByName = Volumes.Anchors(house)
+    local authored = Volumes.Definition(house)
     -- Resolve every socket before creating interaction prompts: an elevator
     -- must see its destination floors even if the source sorts first.
     for _, definition in Contract.Definitions do
         local found = socketByName[definition.name]
-        local duplicate = duplicateNames[definition.name] == true
+        local duplicate = found == false
         if duplicate or not found then
-            if not definition.optional then
+            if duplicate or not definition.optional or (authored and authored.sockets[definition.name]) then
                 table.insert(missing, definition.name .. (if duplicate then " (duplicate)" else " (missing)"))
             end
             continue
@@ -225,7 +216,6 @@ local function register(house: Model)
         table.insert(entry.generated, prompt)
     end
 
-    local authored = Volumes.Definition(house)
     for _, definition in Contract.Definitions do
         local socket = entry.sockets[definition.name]
         if not socket then continue end
@@ -459,26 +449,23 @@ function Service.Start()
     local function needsRepair(house: Model, entry: Entry): boolean
         -- Real bones may become children of a previously registered shell.
         -- Compare the actual authoring sockets with the cached runtime map.
-        for _, descendant in house:GetDescendants() do
-            if descendant:IsA("Attachment") and Contract.Get(descendant.Name) then
-                if entry.sockets[descendant.Name] ~= descendant then return true end
-                local definition = Contract.Get(descendant.Name)
-                local authored = Volumes.Definition(house)
-                if definition and definition.interact and authored and authored.sockets[descendant.Name] then
-                    local options = if definition.role == "elevator" then Elevator.Options(entry.sockets, descendant.Name) else {}
-                    local hasE = definition.role ~= "elevator"
-                    local hasF = (definition.role == "door" and hasDoorLock(house, entry)) or definition.role == "fireplace"
-                    for _, option in options do
-                        if option.key == "E" then hasE = true end
-                        if option.key == "F" then hasF = true end
-                    end
-                    if hasE and not descendant:FindFirstChild("Game1HouseInteraction") then return true end
-                    if hasF and not descendant:FindFirstChild("Game1HouseInteractionAlternate") then return true end
+        local anchors = Volumes.Anchors(house)
+        local authored = Volumes.Definition(house)
+        for _, definition in Contract.Definitions do
+            local name = definition.name
+            local socket = anchors[name] or nil
+            if entry.sockets[name] ~= socket then return true end
+            if socket and definition.interact and authored and authored.sockets[name] then
+                local options = if definition.role == "elevator" then Elevator.Options(entry.sockets, name) else {}
+                local hasE = definition.role ~= "elevator"
+                local hasF = (definition.role == "door" and hasDoorLock(house, entry)) or definition.role == "fireplace"
+                for _, option in options do
+                    if option.key == "E" then hasE = true end
+                    if option.key == "F" then hasF = true end
                 end
+                if hasE and not socket:FindFirstChild("Game1HouseInteraction") then return true end
+                if hasF and not socket:FindFirstChild("Game1HouseInteractionAlternate") then return true end
             end
-        end
-        for _, socket in entry.sockets do
-            if not socket:IsDescendantOf(house) then return true end
         end
         return false
     end

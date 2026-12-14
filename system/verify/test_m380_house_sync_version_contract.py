@@ -14,7 +14,7 @@ class HouseSyncVersionContract(unittest.TestCase):
         studio = (ROOT / 'system/studio-plugin/modules/StudioRealEstateModel.luau').read_text(encoding='utf-8')
         versions = re.findall(r'placedSyncVersion\s*=\s*(\d+)', studio)
         self.assertEqual(versions, [str(REQUIRED_PLACED_SYNC_VERSION)])
-        self.assertEqual(REQUIRED_PLACED_SYNC_VERSION, 3)
+        self.assertEqual(REQUIRED_PLACED_SYNC_VERSION, 4)
 
     def test_ui_does_not_reject_successful_sync_using_a_second_version_gate(self):
         ui = (ROOT / 'system/control-center/static/real-estate.js').read_text(encoding='utf-8')

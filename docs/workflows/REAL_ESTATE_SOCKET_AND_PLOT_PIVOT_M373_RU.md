@@ -21,14 +21,14 @@
 | Точка этажа | `house_floor_<NN>_spawn_socket` | Например `house_floor_01_spawn_socket`; без старого `_spawn_01_socket`. Обязательна для доступного лифтом этажа. |
 | Кнопка лифта | `elevator_<NN>_socket` | Например `elevator_01_socket`, не является местом назначения |
 | Ось двери | `door_<NN>_hinge_socket` | Дверь и ручки могут быть отдельными MeshPart, со 100% весами на соответствующий hinge |
-| Ручка | `door_<NN>_handle_inside_socket`, `door_<NN>_handle_outside_socket` | Дочерние кости door hinge; без собственных skin weights |
+| Ручка | Не является сокетом (M817e) | Геометрия ручек следует hinge; взаимодействие только через Door USE/AIM на hinge. |
 | Замок | `door_<NN>_padlock_<NN>_inside_socket`, `door_<NN>_padlock_<NN>_outside_socket` | Дочерние кости hinge. Имя без стороны — устаревшее и не используется |
 | Сундук | `chest_<NN>_socket` | Пример `chest_01_socket` |
 | Дымоход | `chimney_<NN>_socket` | Пример `chimney_01_socket` |
 | Камин | `fireplace_<NN>_socket` | Пример `fireplace_01_socket` |
-| Растения | `houseplant_01`…`houseplant_09`, `houseplant_010`…`houseplant_015` | Формат в исходном `.blend`; **без** `_socket`. |
+| Растения | `houseplant_01_socket`…`houseplant_15_socket` | M817e: двухзначный индекс, обязательный суффикс `_socket`. |
 
-Остальные MeshPart произвольны по имени. Статические меши без весов, движущиеся дверь и ручки на hinge. Новые сокеты должны быть реально переименованы в Blender до FBX публикации; изменение Lua не меняет костей внутри FBX.
+Остальные MeshPart произвольны по имени. Статические меши без весов, движущиеся дверь и ручки на hinge. Для новых FBX используется каноническое имя. Для уже опубликованных моделей M817e мигрирует имена технического носителя в Studio Edit (без изменения исторического FBX/Asset ID); см. [M817e](M817E_HOUSE_SOCKET_NAMES_RU.md).
 
 ## Общие материалы
 

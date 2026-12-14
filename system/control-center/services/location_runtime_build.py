@@ -690,6 +690,8 @@ class RuntimePlaceBuilder:
         selected = _verify(tree, rows, targets)
         streamed, resident_extra = _split_extra(selected)
         from .house_runtime_compilation import inspect as inspect_houses, payload as house_payload
+        from .house_socket_validation import assert_canonical_plants
+        assert_canonical_plants(_model_paths(tree.getroot()))
         house_rows = inspect_houses(tree, house_inputs or {})
         prepared_houses = house_payload(house_rows, house_inputs) if house_rows else None
         # Explicitly report placed houses that remain FULL Workspace instances.

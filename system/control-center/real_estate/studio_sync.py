@@ -7,7 +7,7 @@ from services.texture_alpha import texture_binding
 
 # Only the server validates Studio protocol compatibility. The browser renders
 # a successful response and must not maintain its own competing version gate.
-REQUIRED_PLACED_SYNC_VERSION = 3
+REQUIRED_PLACED_SYNC_VERSION = 4
 
 
 class RealEstateStudioSync:

@@ -4,6 +4,7 @@ import math
 import re
 import threading
 from pathlib import Path
+from real_estate.rig_features import legacy_plant_name, RETIRED_DOOR_HANDLES, DOOR_HINGE
 
 PLOT_GROUP = "$plot"
 
@@ -11,7 +12,7 @@ PLOT_GROUP = "$plot"
 # never become actions. A single Door binding owns lock/open/close states.
 TYPES = {
     'real_estate': {
-        'door_01_handle_inside_socket': 'Door',
+        DOOR_HINGE: 'Door',
         'chest_01_socket': 'Chest',
         'elevator_01_socket': 'Elevator 1',
         'elevator_02_socket': 'Elevator 2',
@@ -42,6 +43,12 @@ def coverage(domain, asset, record):
     meshes = analysis.get('meshes') or []
     bones = {b['name'] for m in meshes for b in m.get('bones', [])
              if isinstance(b, dict) and isinstance(b.get('name'), str)}
+    if domain == 'real_estate':
+        bones.update(b['name'] for b in analysis.get('houseArmatureBones', [])
+                     if isinstance(b, dict) and isinstance(b.get('name'), str))
+        # Authoring inventory is derived from the historical source report.
+        # The Studio migration changes the live carrier, not the cloud asset.
+        bones.update(target for name in tuple(bones) if (target := legacy_plant_name(name)))
     allowed = asset_types(domain, slug)
     # Source FBX can repeat one armature across meshes; only Studio can prove
     # a unique actual imported attachment. Report names, not duplicate counts.
@@ -108,6 +115,14 @@ def anchor(value, *, allow_root=False):
     return value
 
 
+def validate_house_anchor(domain, value):
+    if domain == 'real_estate' and value in RETIRED_DOOR_HANDLES:
+        raise ValueError('Retired door handle anchor; author the volume on door_01_hinge_socket')
+    if domain == 'real_estate' and re.fullmatch(r'houseplant_\d+', value):
+        raise ValueError('Retired plant anchor; use houseplant_NN_socket')
+    return value
+
+
 def validate(domain, value):
     if not isinstance(value, dict) or set(value) != {'groups', 'sockets'}:
         raise ValueError('Expected groups and sockets')
@@ -122,13 +137,16 @@ def validate(domain, value):
         identifier(key)
         if not isinstance(row, dict) or set(row) != {'anchor', 'volume'}:
             raise ValueError('Activation requires anchor and volume')
-        result['groups'][key] = {'anchor': anchor(row['anchor'], allow_root=True), 'volume': box(row['volume'])}
+        result['groups'][key] = {'anchor': validate_house_anchor(domain, anchor(row['anchor'], allow_root=True)), 'volume': box(row['volume'])}
     for key, row in sockets.items():
         if key not in TYPES[domain] or not isinstance(row, dict) or set(row) != {'anchor', 'group', 'use', 'aim'}:
             raise ValueError('Unknown action or invalid socket record')
         if not isinstance(row['group'],str) or (row['group'] != PLOT_GROUP and row['group'] not in result['groups']):
             raise ValueError('Socket requires a registered local Activation Volume or the existing Plot Volume')
-        result['sockets'][key] = {'anchor': anchor(row['anchor']), 'group': row['group'],
+        binding_anchor = validate_house_anchor(domain, anchor(row['anchor']))
+        if domain == 'real_estate' and key == DOOR_HINGE and binding_anchor != key:
+            raise ValueError('Door USE/AIM must be anchored on door_01_hinge_socket')
+        result['sockets'][key] = {'anchor': binding_anchor, 'group': row['group'],
                                   'use': box(row['use']), 'aim': box(row['aim'])}
     return result
 

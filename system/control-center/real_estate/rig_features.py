@@ -5,6 +5,8 @@ Existing legacy rigs remain loadable, even when they have no hinge marker.
 """
 from __future__ import annotations
 
+import re
+
 HOUSE_SOCKETS = frozenset({
     'chimney_01_socket', 'elevator_01_socket',
     'elevator_02_socket', 'elevator_03_socket',
@@ -13,16 +15,23 @@ HOUSE_SOCKETS = frozenset({
     'chest_01_socket',
 })
 DOOR_HINGE = 'door_01_hinge_socket'
+RETIRED_DOOR_HANDLES = frozenset({'door_01_handle_inside_socket', 'door_01_handle_outside_socket'})
 DOOR_CHILD_SOCKETS = frozenset({
-    'door_01_handle_inside_socket', 'door_01_handle_outside_socket',
     'door_01_padlock_01_inside_socket', 'door_01_padlock_01_outside_socket',
 })
+
+
+def legacy_plant_name(name: str) -> str | None:
+    match = re.fullmatch(r'houseplant_(\d+)', name)
+    if match and 1 <= int(match.group(1)) <= 15:
+        return f'houseplant_{int(match.group(1)):02d}_socket'
+    return None
 
 
 def bone_role(part: str, name: str) -> str:
     if name == DOOR_HINGE:
         return 'hinge'
-    if name.endswith('_socket') or name.startswith('houseplant_'):
+    if name.endswith('_socket') or legacy_plant_name(name):
         return 'socket'
     return 'bone'
 
@@ -41,6 +50,19 @@ def visual_weight_error(mesh: dict) -> str | None:
 def feature_warnings(analysis: dict) -> list[dict]:
     """Report provable inconsistencies, not absence of optional features."""
     result = []
+    # Report old source names once; immutable publication metadata is not
+    # rewritten to claim that Roblox already contains the new bone names.
+    authored = analysis.get('houseArmatureBones') or [
+        b for m in analysis.get('meshes', []) for b in m.get('bones', [])]
+    names = {b.get('name') for b in authored if isinstance(b, dict) and isinstance(b.get('name'), str)}
+    for name in sorted(names):
+        target = legacy_plant_name(name)
+        if target:
+            result.append({'part': 'rig_carrier', 'code': 'legacy_plant_socket',
+                           'message': f'{name} → {target}; rename the source bone before the next FBX revision.'})
+        elif name in RETIRED_DOOR_HANDLES:
+            result.append({'part': 'door', 'code': 'retired_handle_socket',
+                           'message': f'{name} is no longer an interaction socket; remove from the next source rig.'})
     for mesh in analysis.get('meshes', []):
         bones = {b.get('name'): b for b in mesh.get('bones', []) if isinstance(b, dict)}
         influences = set(mesh.get('influencedBones') or [])

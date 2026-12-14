@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "KBN-0050",
+  "title": "Real Estate · Fireplace attachments and Sockets UI",
+  "domain": "Gameplay",
+  "status": "VALIDATING",
+  "priority": "P1",
+  "owner": "Owner + Codex",
+  "favorite": false,
+  "specPath": "docs/kanban/specs/KBN-0050.md",
+  "dependsOn": [],
+  "revision": 1,
+  "updatedAt": "2026-12-14T17:10:23+00:00",
+  "tasks": [
+    {
+      "id": "KBN-0050-T01",
+      "title": "Per-house attachment scale and compact authoring (M817f)",
+      "done": true
+    },
+    {
+      "id": "KBN-0050-T02",
+      "title": "Native L5, L2 after actual socket authoring, campfire regression",
+      "done": false
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "KBN-0050-A01",
+      "title": "Offline API, projection, scaled clone and Chromium",
+      "status": "PASS",
+      "evidence": "M817f focused 4/4 PASS; Lua scale block with doubles, real API and Chromium. Not native Roblox."
+    },
+    {
+      "id": "KBN-0050-A02",
+      "title": "Studio Play / published runtime",
+      "status": "NOT_RUN",
+      "evidence": "See M817f workflow; L2 missing fireplace socket in saved inventory."
+    }
+  ],
+  "specSha256": "d1415a39a4b4118d328f8b039ac700de39df2f9f84262d7e25544c1d8a8dde73"
+}

@@ -3,6 +3,7 @@
 -- tuning lives in one generated module owned by Mechanics -> Fireplace.
 local Tuning = require(script.Parent:WaitForChild("FireplaceMechanicsTuning"))
 local Config = {
+    HouseAttachmentScales = Tuning.HouseAttachmentScales,
     FuelDurationSeconds = Tuning.FuelDurationSeconds,
     CampfireDurationSeconds = Tuning.CampfireDurationSeconds,
     EmbersDurationSeconds = Tuning.EmbersDurationSeconds,

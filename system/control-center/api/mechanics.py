@@ -25,7 +25,8 @@ def route(parsed):
     if parsed.path == '/api/mechanics/fireplace-settings':
         try:
             return 200, {'settings': fireplace_settings.load(),
-                         'limits': fireplace_settings.FIELD_LIMITS}
+                         'limits': fireplace_settings.FIELD_LIMITS,
+                         'attachmentScaleLimits': fireplace_settings.SCALE_LIMITS}
         except (ValueError, OSError) as error:
             return 500, {'error': f'Fireplace settings cannot be read: {error}'}
     if parsed.path != '/api/mechanics/source':

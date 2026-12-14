@@ -29,7 +29,7 @@ class M664(unittest.TestCase):
         for marker in ('socket-card','socket-record-details','Authoring coverage · diagnostics','Needs setup','Registered'):
             self.assertIn(marker,s)
         html=read('system/control-center/static/index.html')
-        self.assertIn('socket-volumes.js?v=664',html)
-        self.assertIn('asset-manager.css?v=664',html)
+        self.assertRegex(html,r'socket-volumes\.js\?v=[0-9]+[a-z]*')
+        self.assertRegex(html,r'asset-manager\.css\?v=[0-9]+[a-z]*')
         self.assertIn('local Frames = require(script.Parent:WaitForChild("SocketVolumeFrames"))',read('src/shared/world/SocketVolumeBindings.luau'))
 if __name__=='__main__':unittest.main()

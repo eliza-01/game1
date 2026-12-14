@@ -15,6 +15,8 @@ local Service = {}
 type State = {
     house: Model,
     kind: string,
+    fuelScale: number,
+    potScale: number,
     socket: Attachment,
     potMountSocket: Attachment,
     chimney: ParticleEmitter?,
@@ -284,7 +286,7 @@ end
 local function replaceFuel(state: State, slug: string?): boolean
     local replacement: Model? = nil
     if slug and slug ~= "" then
-        replacement = Mount.Spawn(slug, state.runtimeFolder, state.socket)
+        replacement = Mount.Spawn(slug, state.runtimeFolder, state.socket, nil, state.fuelScale)
         if not replacement then return false end
     end
     if state.fuelInstance then state.fuelInstance:Destroy() end
@@ -353,7 +355,7 @@ end
 
 local function placePot(state: State): boolean
     local ownerHeading = if state.kind == "campfire" then state.house:GetPivot().LookVector else nil
-    local instance, potSocket = Mount.Spawn("cooking_pot_01", state.runtimeFolder, state.potMountSocket, ownerHeading)
+    local instance, potSocket = Mount.Spawn("cooking_pot_01", state.runtimeFolder, state.potMountSocket, ownerHeading, state.potScale)
     if not instance or not potSocket then return false end
     state.potInstance = instance
     state.potSocket = potSocket
@@ -393,12 +395,16 @@ end
 
 local function register(house: Model, socket: Attachment, potSocket: Attachment, kind: string, generated: {Instance}?)
     if states[house] then return end
+    local slug = house:GetAttribute("Game1RealEstateSlug")
+    local scales = if kind == "house" and type(slug) == "string" then Config.HouseAttachmentScales[slug] else nil
     local folder = Instance.new("Folder")
     folder.Name = "Game1FireplaceRuntime"
     folder.Parent = house
     local state: State = {
         house = house,
         kind = kind,
+        fuelScale = if scales then scales.FuelScale else 1,
+        potScale = if scales then scales.PotScale else 1,
         socket = socket,
         potMountSocket = potSocket,
         chimney = nil,

@@ -1,0 +1,90 @@
+{
+  "boneHash": "37641d8b2ba11c1a6b85777a01f5893b10ab5786650abb22ec568b5503086033",
+  "bones": [
+    {
+      "matrix": [
+        1.0,
+        0.0,
+        2e-07,
+        0.0,
+        2e-07,
+        0.0,
+        -1.0,
+        1.1481082,
+        0.0,
+        1.0,
+        0.0,
+        1.7141355,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "name": "chest_01_hinge_socket",
+      "parent": ""
+    },
+    {
+      "matrix": [
+        1.0,
+        0.0,
+        2e-07,
+        0.0,
+        -1e-07,
+        0.9488445,
+        0.3157439,
+        -1.2885032,
+        -2e-07,
+        -0.3157439,
+        0.9488444,
+        1.423636,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "name": "chest_01_padlock_socket",
+      "parent": ""
+    }
+  ],
+  "carrierName": "rig_carrier",
+  "inventoryHash": "ff9669817e77241df8ab39e5582c638980f51614728bc725b89fcbb8d7604e73",
+  "parts": [
+    {
+      "name": "metal",
+      "role": "visual",
+      "vertices": 65
+    },
+    {
+      "name": "rig_carrier",
+      "role": "rig_carrier",
+      "vertices": 6
+    },
+    {
+      "name": "stone",
+      "role": "visual",
+      "vertices": 504
+    },
+    {
+      "name": "wood",
+      "role": "visual",
+      "vertices": 584
+    }
+  ],
+  "rigKind": "skinned",
+  "schemaVersion": 2,
+  "skinPreparation": {
+    "minimumInfluence": 0.05,
+    "minimumVerticesPerBone": 1,
+    "patchedBoneCount": 0,
+    "patchedBones": [],
+    "prunedVertices": 0,
+    "survivingBoneCount": 2,
+    "unweightedVertexPolicy": "nearest-authored-bone-head-v1",
+    "unweightedVerticesAfter": 0,
+    "unweightedVerticesBefore": 416,
+    "verticesOverFourAfter": 0,
+    "verticesOverFourBefore": 0
+  },
+  "sourceSha256": "d5f584a9f000604d6f08aa726ec3f005ccb5172c0231398e150ba1b7b46b342b",
+  "structuralHash": "d6a38436fd25203f26e2ad81e28b2cf6d93e8057cd13e894ae84a12405cb3f7b"
+}

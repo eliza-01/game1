@@ -1,5 +1,17 @@
 # game1 — действующая карта архитектуры
 
+## Актуальная база · M817f · 14.12.2026
+
+Дамп `game1_diag_2026-12-14_20-10-23.zip` подтверждает M817e в исходниках и манифесте сокетов (revision 19). M817f — индивидуальный масштаб камина и компактный World Interaction → Sockets; код и offline-проверки, Studio/Published Runtime NOT_RUN. [Контракт и приёмка M817f](../workflows/M817F_FIREPLACE_SCALES_SOCKETS_RU.md) · [KBN-0050](../kanban/specs/KBN-0050.md).
+
+- Real Estate: опубликованы `house_level1_01` … `house_level5_01`; 197 сохранённых Placement Bind (40/39/39/39/40). У всех 40 L1 anchor local frame = identity (миграция M817d). Публикация модели не доказывает готовность механик.
+- Сокет двери = `door_01_hinge_socket`; растения = `houseplant_NN_socket`. Сырой FBX inventory остаётся историей публикации, а не доказательством Studio Sync. На L2–L4 сохранён `chimney_01_socket`, но отсутствует `fireplace_01_socket`; в текущем реестре House USE/AIM камин зарегистрирован только для L5. Не создавать фиктивные маркеры.
+- `config/mechanics/fireplace.json` → immutable Luau tuning: `HouseAttachmentScales` по полному slug дома; L2 fuel/pot = 0.5, остальные по умолчанию 1. Fuel включает дрова и угли. Костёр, размеры дома, Plot Bind, коллизии и таймеры неизменны.
+- Следующий согласованный этап — M818 Land & Housing Foundation; M819 Player Arrival, M820 Procedural Settlement, M821 Inventory Persistence & Construction, M822 Respawn, M823 Real Estate Purchase — планы, не реализованные контракты. M804 NPC Dialog остаётся отложенным.
+- Workflow: последняя подтверждённая база + патчи; единый PowerShell check/apply/reverse-check/tests/verify; перезапуск только изменённых сервисов, Rojo оставлять включённым при рабочей синхронизации, plugin install только при изменениях плагина. Native PASS только после реальной приёмки.
+
+Ниже — исторические записи этапов; их baseline и статус не заменяют текущую сверку.
+
 **M817e · House socket naming (native NOT_RUN).** Door interaction is keyed and anchored by `door_01_hinge_socket`; handle markers are no longer gameplay sockets. Existing hinge-relative USE/AIM geometry migrates without a transform. Plant markers become `houseplant_01_socket` … `houseplant_15_socket`; Edit-mode migration and full Studio Sync normalize the technical carrier while preserving raw publication IDs and metadata. No Plot Bind changes, new remotes or frame loops. See `docs/workflows/M817E_HOUSE_SOCKET_NAMES_RU.md`.
 
 **M817d · Level 1 calibrated pivot migration (native NOT_RUN).** Fresh 21:01 dump: L1 changed v2 → v3 publication; all 40 Bind still old mesh anchors. One-shot migration only after owner validates one correctly placed reference and binds once; backup, transactional 39-row conversion, all 157 other binds unchanged, canonical exporter, repeat safe. No active schema, FBX, plugin or Runtime changes. See `docs/workflows/M817D_LEVEL1_PIVOT_REBASE_RU.md`.
@@ -152,9 +164,9 @@
 
 **M732 · Monster Spawns — live placement / species-owned aggro (offline verified; Studio/DEV NOT_RUN).** Placement has independent gesture ownership: live draft edits, cancel via Esc or button, commit position on viewport click and save only on Apply. Turquoise spawn ring and amber Home Leash ring (absent in Death Chase), editor-only adornments. Zone aggro radius removed from Studio, Database, manifest and generated registry; startup migration backs up existing manifest, preserves all other values; runtime reads current monster balance/model behavior and acquires targets from monster root. Aggressive and pursuit zone settings unchanged. KBN-0041 and deferred optimization statuses unchanged.
 
-## Действующий приоритет · 02.12.2026 · после M730
+## Историческое решение · 02.12.2026 · закрытие performance-этапа M730
 
-**Решение владельца: этап активной оптимизации закрыт.** Кодовая база M730; M730a — только документация и Kanban. Единственная оставшаяся обязательная работа перед развитием мира — минимальная функциональная приёмка свежего опубликованного DEV Runtime на физическом телефоне ([KBN-0041](../kanban/specs/KBN-0041.md)). После неё — разработка мира и контента по [KBN-0031](../kanban/specs/KBN-0031.md). Не начинать новый performance-спринт, расширенную матрицу, A/B или нагрузочные замеры; исправлять только конкретные блокирующие дефекты. Закрытие этапа не означает DONE всех карточек или доказанный прирост FPS.
+**Решение владельца: этап активной оптимизации закрыт.** На момент решения база M730; M730a — только документация и Kanban. Тогда оставалась обязательная работа перед развитием мира — минимальная функциональная приёмка свежего опубликованного DEV Runtime на физическом телефоне ([KBN-0041](../kanban/specs/KBN-0041.md)). После неё — разработка мира и контента по [KBN-0031](../kanban/specs/KBN-0031.md). Не начинать новый performance-спринт, расширенную матрицу, A/B или нагрузочные замеры; исправлять только конкретные блокирующие дефекты. Закрытие этапа не означает DONE всех карточек или доказанный прирост FPS.
 
 KBN-0035–0039, KBN-0003 и KBN-0010: ON_HOLD; исходные задачи, зависимости и фактические результаты сохранены. **Native Animation LOD / согласование процедурной позы с Animator.EvaluationThrottled — [KBN-0040](../kanban/specs/KBN-0040.md), ON_HOLD бессрочно**, без реализации и срока. Полная выгрузка чужих скелетов, собственная репликация, реальные LOD1-меши/анимации, тени и универсализация механик моделей также не входят в текущую работу. Возврат к оптимизации только отдельным решением владельца или подтверждённым блокирующим дефектом. [Итог M730a и минимальная приёмка](../workflows/M730A_OPTIMIZATION_CLOSEOUT_RU.md).
 

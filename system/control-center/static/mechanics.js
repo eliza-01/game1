@@ -116,7 +116,7 @@
     const save = element('button','primary','Сохранить настройки');
     save.type = 'submit';
     actions.append(save);
-    actions.append(element('p','mx-footnote','После сохранения обнови Studio Sync и перезапусти Play. Fire Tuner на существующих кострах сохраняет свои настройки. Дистанции USE/AIM сокетов настраиваются в Options → Sockets.'));
+    actions.append(element('p','mx-footnote','После сохранения обнови Studio Sync и перезапусти Play. Fire Tuner на существующих кострах сохраняет свои настройки. Fireplace attachment scales и USE/AIM: World Interaction → Sockets → Real Estate.'));
     form.append(actions);
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -446,6 +446,7 @@
   }
   get('mechanics-refresh').addEventListener('click', () => {
     state.catalog = null;
+    state.fireplaceSettings = null;
     state.sources.clear();
     state.open = null;
     get('mechanics-list').replaceChildren();
@@ -455,5 +456,13 @@
     state.query = event.target.value;
     render();
   });
-  window.game1MechanicsLoad = load;
+  window.game1MechanicsLoad = () => {
+    // Sockets and Mechanics share one CAS document. Refresh timer settings
+    // when returning from another view so a stale draft cannot hide a scale edit.
+    if(state.catalog && !state.fireplaceBusy){
+      state.fireplaceSettings=null;
+      if(state.open==='fireplace'&&state.mode.get('fireplace')==='settings')render();
+    }
+    return load();
+  };
 })();

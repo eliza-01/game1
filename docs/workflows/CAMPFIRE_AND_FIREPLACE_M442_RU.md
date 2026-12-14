@@ -1,9 +1,11 @@
 # M442 · House Fireplace / Location Campfire — общий контракт
 
+**M817f · текущий контракт:** [масштаб Fireplace attachments и Sockets](M817F_FIREPLACE_SCALES_SOCKETS_RU.md). House fuel/embers и pot масштабируются на отсоединённом клоне до совмещения grip → HEAD; коэффициенты по slug дома, L2 = 0.5, default = 1. Location campfire неизменен. Секции ранних ревизий ниже описывают историческую реализацию; действующие USE/AIM — авторские OBB, дверь — единый hinge key M817e. Native NOT_RUN.
+
 **M663 · Plot Activation Ownership (offline; native NOT_RUN).** Plot Volume принадлежит конкретному участку, не типу дома: `group="$plot"` ссылается на существующий `Workspace.Plots/NN/plot_NN_volume`. Для дома принадлежность определяется каноническим `Plots/NN/Houses/<model>`, для Location Asset — явным предком Plot. Существующий Part задаёт мировые CFrame/Size без масштаба дома. Один Plot group на участок, локальные House/Custom группы остаются на корне/кости ассета. USE/AIM, визуал и механики M662 не меняются. AM/RS различают existing Plot и Local; нет nearest/fallback или копирования Plot geometry. Если ранее был создан локальный Plot, явно переназначить сокеты и удалить ненужную группу, автоматических догадок нет. Native Edit/Play/DEV и авторская настройка открыты. См. `docs/workflows/M661_M662_SOCKET_VOLUMES_SPEC_RU.md` §9.
 
 
-**Сверка 29.11.2026:** этот документ описывает реализованный контракт до M660. Целевая переработка сокетов M661/M662 согласована, но не реализована: `docs/workflows/M661_M662_SOCKET_VOLUMES_SPEC_RU.md`. Старые радиусы/наведение действуют до миграции, механические состояния и технические опоры сохраняются.
+**Сверка 14.12.2026:** этот документ сохраняет исторические контракты до M660. M661/M662 реализовали авторские USE/AIM OBB; старые радиусы и ProgressVisibleRadius больше не являются настройками Fireplace. См. [действующий контракт](M661_M662_SOCKET_VOLUMES_SPEC_RU.md). Механические состояния и технические опоры сохраняются.
 
 **Текущий источник истины:** `src/server/world/HouseFireplaceService.luau` (состояние и таймеры), `src/server/world/LocationCampfireService.luau` (размещённые костры), `src/server/world/HouseSocketService.luau` (дома), `src/shared/world/FireplaceMechanicsConfig.luau` (эффекты, события и настройки), `src/client/world/HouseFireplaceController.luau` (данные HUD), `src/client/world/InformativeWindowDock.luau` (общая оболочка информативных окон).
 

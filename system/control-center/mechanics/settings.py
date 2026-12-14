@@ -12,6 +12,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import RLock
 
+from real_estate.contracts import HOUSE_NAME, SLUG
+
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / 'config/mechanics/fireplace.json'
 OUTPUT = ROOT / 'src/shared/world/FireplaceMechanicsTuning.luau'
@@ -22,11 +24,15 @@ FIELD_LIMITS = {
     'CookingSecondsOnFire': (1, 3600),
     'CookingSecondsOnEmbers': (1, 3600),
 }
+# Per-house factors multiply the canonical published model scale; absent = 1.
+SCALE_KEY = 'HouseAttachmentScales'
+SCALE_LIMITS = (0.05, 10)
+SCALE_FIELDS = ('FuelScale', 'PotScale')
 LOCK = RLock()
 
 
-def validate(data: dict) -> dict[str, int]:
-    if not isinstance(data, dict) or set(data) != set(FIELD_LIMITS):
+def validate(data: dict) -> dict:
+    if not isinstance(data, dict) or set(data) != set(FIELD_LIMITS) | {SCALE_KEY}:
         raise ValueError('complete Fireplace settings object required')
     result = {}
     for field, (minimum, maximum) in FIELD_LIMITS.items():
@@ -36,18 +42,40 @@ def validate(data: dict) -> dict[str, int]:
         if not math.isfinite(value) or int(value) != value or not minimum <= value <= maximum:
             raise ValueError(f'{field} must be an integer between {minimum} and {maximum}')
         result[field] = int(value)
+    scales = data[SCALE_KEY]
+    if not isinstance(scales, dict):
+        raise ValueError(f'{SCALE_KEY} must be an object')
+    result[SCALE_KEY] = {}
+    for slug, factors in scales.items():
+        if not isinstance(slug, str) or not SLUG.fullmatch(slug) or not HOUSE_NAME.fullmatch(slug) or slug.endswith('_remesh'):
+            raise ValueError('Invalid house attachment scale slug')
+        if not isinstance(factors, dict) or set(factors) != set(SCALE_FIELDS):
+            raise ValueError(f'{slug}: FuelScale and PotScale are required')
+        normalized = {}
+        for field in SCALE_FIELDS:
+            value = factors[field]
+            if type(value) not in (int, float) or not SCALE_LIMITS[0] <= value <= SCALE_LIMITS[1]:
+                raise ValueError(f'{slug}.{field} must be a finite number between {SCALE_LIMITS[0]} and {SCALE_LIMITS[1]}')
+            normalized[field] = float(value)
+        if any(value != 1 for value in normalized.values()):
+            result[SCALE_KEY][slug] = normalized
+    result[SCALE_KEY] = dict(sorted(result[SCALE_KEY].items()))
     return result
 
 
-def render_luau(settings: dict[str, int]) -> str:
-    return ('-- Generated from config/mechanics/fireplace.json. Change in Mechanics UI.\n'
+def render_luau(settings: dict) -> str:
+    settings = validate(settings)
+    return ('-- Generated from config/mechanics/fireplace.json. Change in Mechanics / Sockets UI.\n'
             '-- Keep this a pure, immutable value contract for server/client consumers.\n'
             'return table.freeze({\n'
-            + ''.join(f'    {key} = {value},\n' for key, value in settings.items())
-            + '})\n')
+            + ''.join(f'    {key} = {settings[key]},\n' for key in FIELD_LIMITS)
+            + '    HouseAttachmentScales = table.freeze({\n'
+            + ''.join(f'        ["{slug}"] = table.freeze({{FuelScale = {row["FuelScale"]}, PotScale = {row["PotScale"]}}}),\n'
+                      for slug, row in settings[SCALE_KEY].items())
+            + '    }),\n})\n')
 
 
-def load() -> dict[str, int]:
+def load() -> dict:
     with LOCK:
         data = json.loads(SOURCE.read_text(encoding='utf-8'))
         return validate(data)
@@ -72,7 +100,15 @@ def _atomic(path: Path, content: str) -> None:
         temp.unlink(missing_ok=True)
 
 
-def save(values: dict, expected: dict) -> dict[str, int]:
+def verify(root=ROOT) -> None:
+    with LOCK:
+        source = root / 'config/mechanics/fireplace.json'
+        output = root / 'src/shared/world/FireplaceMechanicsTuning.luau'
+        if output.read_text(encoding='utf-8') != render_luau(json.loads(source.read_text(encoding='utf-8'))):
+            raise ValueError('Fireplace mechanics tuning projection is stale')
+
+
+def save(values: dict, expected: dict) -> dict:
     with LOCK:
         previous = load()
         if previous != validate(expected):

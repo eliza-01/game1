@@ -59,8 +59,10 @@ try:
     from mechanics import gathering, wood_carry
     gathering.verify(ROOT)
     wood_carry.verify(ROOT)
+    from mechanics import settings as fireplace_settings
+    fireplace_settings.verify(ROOT)
 except (OSError, ValueError, TypeError) as exc:
-    err(f'Item catalog verification failed: {exc}')
+    err(f'Item catalog / mechanics verification failed: {exc}')
 finally:
     sys.path.pop(0)
 

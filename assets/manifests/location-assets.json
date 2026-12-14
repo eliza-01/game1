@@ -16374,6 +16374,449 @@
       "aliases": []
     },
     {
+      "slug": "chest_01",
+      "name_en": "Chest 01",
+      "category": "prop",
+      "model_path": "assets/source/location-assets/prop/chest_01/model/chest_01.fbx",
+      "model_sha256": "d5f584a9f000604d6f08aa726ec3f005ccb5172c0231398e150ba1b7b46b342b",
+      "model_asset_id": "135810158664955",
+      "model_published_sha256": "d5f584a9f000604d6f08aa726ec3f005ccb5172c0231398e150ba1b7b46b342b",
+      "model_moderation_state": "Approved",
+      "destructible": false,
+      "revision": 2,
+      "created_at": 1797278955.5645206,
+      "updated_at": 1797278988.7339864,
+      "published_at": 1797278988.7339864,
+      "surface_material": "wood",
+      "alpha_enabled": 0,
+      "appearance_mode": "material",
+      "visual_material": "Plastic",
+      "visual_color": "#FFFFFF",
+      "lod1": {
+        "kind": "lod1",
+        "revision": 0,
+        "status": "NOT_REGISTERED",
+        "sourcePath": "",
+        "sourceSha256": "",
+        "publishedSha256": "",
+        "modelAssetId": "",
+        "moderationState": "",
+        "reuse": null
+      },
+      "fbxAnalysis": {
+        "schemaVersion": 1,
+        "meshes": [
+          {
+            "name": "metal",
+            "armature": "chest_01_armature",
+            "vertices": 65,
+            "bones": [
+              {
+                "name": "chest_01_hinge_socket",
+                "parent": "",
+                "matrixLocal": [
+                  1.0,
+                  0.0,
+                  2e-07,
+                  0.0,
+                  2e-07,
+                  0.0,
+                  -1.0,
+                  1.1481082,
+                  0.0,
+                  1.0,
+                  0.0,
+                  1.7141355,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "name": "chest_01_padlock_socket",
+                "parent": "",
+                "matrixLocal": [
+                  1.0,
+                  0.0,
+                  2e-07,
+                  0.0,
+                  -1e-07,
+                  0.9488445,
+                  0.3157439,
+                  -1.2885032,
+                  -2e-07,
+                  -0.3157439,
+                  0.9488444,
+                  1.423636,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "influencedBones": [
+              "chest_01_hinge_socket",
+              "chest_01_padlock_socket"
+            ],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          },
+          {
+            "name": "rig_carrier",
+            "armature": "chest_01_armature",
+            "vertices": 6,
+            "bones": [
+              {
+                "name": "chest_01_hinge_socket",
+                "parent": "",
+                "matrixLocal": [
+                  1.0,
+                  0.0,
+                  2e-07,
+                  0.0,
+                  2e-07,
+                  0.0,
+                  -1.0,
+                  1.1481082,
+                  0.0,
+                  1.0,
+                  0.0,
+                  1.7141355,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "name": "chest_01_padlock_socket",
+                "parent": "",
+                "matrixLocal": [
+                  1.0,
+                  0.0,
+                  2e-07,
+                  0.0,
+                  -1e-07,
+                  0.9488445,
+                  0.3157439,
+                  -1.2885032,
+                  -2e-07,
+                  -0.3157439,
+                  0.9488444,
+                  1.423636,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "influencedBones": [
+              "chest_01_hinge_socket",
+              "chest_01_padlock_socket"
+            ],
+            "role": "carrier",
+            "physics": {
+              "role": "carrier",
+              "canCollide": false,
+              "canQuery": false,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": "Box",
+              "physicsOnly": true
+            }
+          },
+          {
+            "name": "stone",
+            "armature": "chest_01_armature",
+            "vertices": 504,
+            "bones": [
+              {
+                "name": "chest_01_hinge_socket",
+                "parent": "",
+                "matrixLocal": [
+                  1.0,
+                  0.0,
+                  2e-07,
+                  0.0,
+                  2e-07,
+                  0.0,
+                  -1.0,
+                  1.1481082,
+                  0.0,
+                  1.0,
+                  0.0,
+                  1.7141355,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "name": "chest_01_padlock_socket",
+                "parent": "",
+                "matrixLocal": [
+                  1.0,
+                  0.0,
+                  2e-07,
+                  0.0,
+                  -1e-07,
+                  0.9488445,
+                  0.3157439,
+                  -1.2885032,
+                  -2e-07,
+                  -0.3157439,
+                  0.9488444,
+                  1.423636,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "influencedBones": [
+              "chest_01_hinge_socket",
+              "chest_01_padlock_socket"
+            ],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          },
+          {
+            "name": "wood",
+            "armature": "chest_01_armature",
+            "vertices": 584,
+            "bones": [
+              {
+                "name": "chest_01_hinge_socket",
+                "parent": "",
+                "matrixLocal": [
+                  1.0,
+                  0.0,
+                  2e-07,
+                  0.0,
+                  2e-07,
+                  0.0,
+                  -1.0,
+                  1.1481082,
+                  0.0,
+                  1.0,
+                  0.0,
+                  1.7141355,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "name": "chest_01_padlock_socket",
+                "parent": "",
+                "matrixLocal": [
+                  1.0,
+                  0.0,
+                  2e-07,
+                  0.0,
+                  -1e-07,
+                  0.9488445,
+                  0.3157439,
+                  -1.2885032,
+                  -2e-07,
+                  -0.3157439,
+                  0.9488444,
+                  1.423636,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "influencedBones": [
+              "chest_01_hinge_socket",
+              "chest_01_padlock_socket"
+            ],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          }
+        ],
+        "hasCollider": false,
+        "armatures": [
+          "chest_01_armature"
+        ],
+        "unassignedArmatures": []
+      },
+      "rigManifest": {
+        "boneHash": "37641d8b2ba11c1a6b85777a01f5893b10ab5786650abb22ec568b5503086033",
+        "bones": [
+          {
+            "matrix": [
+              1.0,
+              0.0,
+              2e-07,
+              0.0,
+              2e-07,
+              0.0,
+              -1.0,
+              1.1481082,
+              0.0,
+              1.0,
+              0.0,
+              1.7141355,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "name": "chest_01_hinge_socket",
+            "parent": ""
+          },
+          {
+            "matrix": [
+              1.0,
+              0.0,
+              2e-07,
+              0.0,
+              -1e-07,
+              0.9488445,
+              0.3157439,
+              -1.2885032,
+              -2e-07,
+              -0.3157439,
+              0.9488444,
+              1.423636,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "name": "chest_01_padlock_socket",
+            "parent": ""
+          }
+        ],
+        "carrierName": "rig_carrier",
+        "inventoryHash": "ff9669817e77241df8ab39e5582c638980f51614728bc725b89fcbb8d7604e73",
+        "parts": [
+          {
+            "name": "metal",
+            "role": "visual",
+            "vertices": 65
+          },
+          {
+            "name": "rig_carrier",
+            "role": "rig_carrier",
+            "vertices": 6
+          },
+          {
+            "name": "stone",
+            "role": "visual",
+            "vertices": 504
+          },
+          {
+            "name": "wood",
+            "role": "visual",
+            "vertices": 584
+          }
+        ],
+        "rigKind": "skinned",
+        "schemaVersion": 2,
+        "sourceSha256": "",
+        "structuralHash": "d6a38436fd25203f26e2ad81e28b2cf6d93e8057cd13e894ae84a12405cb3f7b"
+      },
+      "needsFbxInspection": false,
+      "legacyStaticPublication": false,
+      "meshOptions": {
+        "metal": {
+          "appearanceMode": "material",
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#666666",
+          "visualMaterial": "Concrete"
+        },
+        "stone": {
+          "appearanceMode": "material",
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#8E8E8E",
+          "visualMaterial": "Slate"
+        },
+        "wood": {
+          "appearanceMode": "material",
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#6F5137",
+          "visualMaterial": "Wood"
+        }
+      },
+      "collisionBlueprintNeedsCapture": false,
+      "collisionBlueprintRetainedRevision": 0,
+      "collisionBlueprintRevision": 0,
+      "collisionBlueprintPartCount": 0,
+      "collisionBlueprint": null,
+      "collisionBlueprintSha256": "",
+      "surfaceMaterial": "wood",
+      "appearanceMode": "material",
+      "visualMaterial": "Plastic",
+      "visualColor": "#FFFFFF",
+      "alphaEnabled": false,
+      "materialDefinition": {
+        "id": "wood",
+        "label": "Wood",
+        "robloxMaterial": "Wood",
+        "soundFamily": "wood"
+      },
+      "texture_path": "",
+      "texture_filename": "",
+      "texture_sha256": "",
+      "texture_asset_id": null,
+      "texture_published_sha256": "",
+      "texture_moderation_state": "",
+      "texture_reference_slug": "",
+      "atlasVariants": [],
+      "textureUsesAlpha": null,
+      "meshAtlasesCurrent": true,
+      "atlasVariantId": 0,
+      "bindingRevision": 2,
+      "atlasLegacyWarning": false,
+      "status": "PUBLISHED",
+      "category_label": "Prop",
+      "publishedVisualMeshes": [],
+      "aliases": []
+    },
+    {
       "slug": "embers_01",
       "name_en": "Embers 01",
       "category": "prop",
@@ -22232,8 +22675,8 @@
     }
   ],
   "summary": {
-    "registered": 50,
-    "published": 50,
+    "registered": 51,
+    "published": 51,
     "changed": 0
   }
 }

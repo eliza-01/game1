@@ -1,5 +1,17 @@
 # game1 — действующее техническое задание
 
+## Актуальная база · M817f · 14.12.2026
+
+Дамп `game1_diag_2026-12-14_20-10-23.zip` подтверждает M817e в исходниках и манифесте сокетов (revision 19). M817f — индивидуальный масштаб камина и компактный World Interaction → Sockets; код и offline-проверки, Studio/Published Runtime NOT_RUN. [Контракт и приёмка M817f](../workflows/M817F_FIREPLACE_SCALES_SOCKETS_RU.md) · [KBN-0050](../kanban/specs/KBN-0050.md).
+
+- Real Estate: опубликованы `house_level1_01` … `house_level5_01`; 197 сохранённых Placement Bind (40/39/39/39/40). У всех 40 L1 anchor local frame = identity (миграция M817d). Публикация модели не доказывает готовность механик.
+- Сокет двери = `door_01_hinge_socket`; растения = `houseplant_NN_socket`. Сырой FBX inventory остаётся историей публикации, а не доказательством Studio Sync. На L2–L4 сохранён `chimney_01_socket`, но отсутствует `fireplace_01_socket`; в текущем реестре House USE/AIM камин зарегистрирован только для L5. Не создавать фиктивные маркеры.
+- `config/mechanics/fireplace.json` → immutable Luau tuning: `HouseAttachmentScales` по полному slug дома; L2 fuel/pot = 0.5, остальные по умолчанию 1. Fuel включает дрова и угли. Костёр, размеры дома, Plot Bind, коллизии и таймеры неизменны.
+- Следующий согласованный этап — M818 Land & Housing Foundation; M819 Player Arrival, M820 Procedural Settlement, M821 Inventory Persistence & Construction, M822 Respawn, M823 Real Estate Purchase — планы, не реализованные контракты. M804 NPC Dialog остаётся отложенным.
+- Workflow: последняя подтверждённая база + патчи; единый PowerShell check/apply/reverse-check/tests/verify; перезапуск только изменённых сервисов, Rojo оставлять включённым при рабочей синхронизации, plugin install только при изменениях плагина. Native PASS только после реальной приёмки.
+
+Ниже — исторические записи этапов; их baseline и статус не заменяют текущую сверку.
+
 **M810 · Combat impact profiles (KBN-0045; native NOT_RUN).** Sounds → Gameplay → Combat contacts: матрица Material × Slash/Blunt/Pierce, существующие Common hit groups, Fill matching names (только пустые ячейки). Серверный actual weapon type, не animation set; melee, bow, Gathering и NPC используют единый resolver; пусто = silence. Старые Melee/Bow читаются и экспортируются в новые профили, подтверждённый Save заменяет старый manifest; исходные WAV/ID и права не меняются. Без новых raycast, remotes, voices, scheduler. См. `docs/workflows/M810_IMPACT_PROFILES_RU.md`.
 
 **M788 · Grass independent reactions (KBN-0044, VALIDATING; native NOT_RUN).** Mechanics → Assets → Grass 02: общий выключатель, независимые Wind sway, Player reaction · bend и Player reaction · leaf burst (новый default ON). Изгиб и ветер — прежний M787, листья — общий FloraLeafBurstController/FloraLeafPool и отдельный kind в существующем FloraContactIndex. Локальный игрок, движение ног, midpoint для быстрых пересечений, без выбросов при стоянии; старые деревья/кусты и их переключатель независимы от травы. Общие asset, pool, cooldown и количество листьев из Options → Flora; при одновременном контакте приоритет прежнему эффекту деревьев/кустов. Нет нового цикла, remotes, публикации или изменения рига. Миграция только недостающего поля leafBurstEnabled через OptionsStore. См. `docs/workflows/M787_GRASS_MECHANICS_RU.md`.
@@ -27,9 +39,9 @@
 
 **M760 · Monster Evolution foundation (KBN-0042, IN_PROGRESS; native NOT_RUN).** Authoring-only draft registry/API with base reference, revision and atlas source validation; no derived publications or spawn/export of drafts. Existing overhead star accepts explicit `MonsterRarity` with pool reset. Tint Lab v4 processor source and DEV gate still required. No balance or automatic evolution. See `docs/spec/MONSTER_EVOLUTION_RU.md`.
 
-## Действующий приоритет · 02.12.2026 · после M730
+## Историческое решение · 02.12.2026 · закрытие performance-этапа M730
 
-**Решение владельца: этап активной оптимизации закрыт.** Кодовая база M730; M730a — только документация и Kanban. Единственная оставшаяся обязательная работа перед развитием мира — минимальная функциональная приёмка свежего опубликованного DEV Runtime на физическом телефоне ([KBN-0041](../kanban/specs/KBN-0041.md)). После неё — разработка мира и контента по [KBN-0031](../kanban/specs/KBN-0031.md). Не начинать новый performance-спринт, расширенную матрицу, A/B или нагрузочные замеры; исправлять только конкретные блокирующие дефекты. Закрытие этапа не означает DONE всех карточек или доказанный прирост FPS.
+**Решение владельца: этап активной оптимизации закрыт.** На момент решения база M730; M730a — только документация и Kanban. Тогда оставалась обязательная работа перед развитием мира — минимальная функциональная приёмка свежего опубликованного DEV Runtime на физическом телефоне ([KBN-0041](../kanban/specs/KBN-0041.md)). После неё — разработка мира и контента по [KBN-0031](../kanban/specs/KBN-0031.md). Не начинать новый performance-спринт, расширенную матрицу, A/B или нагрузочные замеры; исправлять только конкретные блокирующие дефекты. Закрытие этапа не означает DONE всех карточек или доказанный прирост FPS.
 
 KBN-0035–0039, KBN-0003 и KBN-0010: ON_HOLD; исходные задачи, зависимости и фактические результаты сохранены. **Native Animation LOD / согласование процедурной позы с Animator.EvaluationThrottled — [KBN-0040](../kanban/specs/KBN-0040.md), ON_HOLD бессрочно**, без реализации и срока. Полная выгрузка чужих скелетов, собственная репликация, реальные LOD1-меши/анимации, тени и универсализация механик моделей также не входят в текущую работу. Возврат к оптимизации только отдельным решением владельца или подтверждённым блокирующим дефектом. [Итог M730a и минимальная приёмка](../workflows/M730A_OPTIMIZATION_CLOSEOUT_RU.md).
 

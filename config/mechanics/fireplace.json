@@ -3,5 +3,11 @@
   "EmbersDurationSeconds": 120,
   "CampfireDurationSeconds": 120,
   "CookingSecondsOnFire": 30,
-  "CookingSecondsOnEmbers": 60
+  "CookingSecondsOnEmbers": 60,
+  "HouseAttachmentScales": {
+    "house_level2_01": {
+      "FuelScale": 0.5,
+      "PotScale": 0.5
+    }
+  }
 }

@@ -18,12 +18,10 @@ class FireplaceTuningM442(unittest.TestCase):
     def test_defaults_match_generated_luau_and_shared_contract(self):
         values = settings.load()
         self.assertEqual(settings.OUTPUT.read_text(encoding='utf-8'), settings.render_luau(values))
-        self.assertEqual(values['FuelDurationSeconds'], 120)
-        self.assertEqual(values['EmbersDurationSeconds'], 120)
-        self.assertEqual(values['CookingSecondsOnFire'], 30)
-        self.assertEqual(values['CookingSecondsOnEmbers'], 60)
-        self.assertEqual(values['ProgressVisibleRadius'], 50)
-        self.assertEqual(values['CampfireDurationSeconds'], 120)
+        # Values are owner-authored; validate the current contract, not historical defaults.
+        self.assertEqual(set(values), set(settings.FIELD_LIMITS) | {settings.SCALE_KEY})
+        self.assertEqual(settings.validate(values), values)
+        self.assertNotIn('ProgressVisibleRadius', values)
         lua = (ROOT / 'src/shared/world/FireplaceMechanicsConfig.luau').read_text(encoding='utf-8')
         for field in settings.FIELD_LIMITS:
             self.assertIn(f'{field} = Tuning.{field}', lua)
@@ -68,7 +66,7 @@ class FireplaceTuningM442(unittest.TestCase):
     def test_fireplace_edit_mode_remains_wired(self):
         ui = (ROOT / 'system/control-center/static/mechanics.js').read_text(encoding='utf-8')
         css = (ROOT / 'system/control-center/static/mechanics.css').read_text(encoding='utf-8')
-        self.assertIn("item.id === 'fireplace' || ASSET_SETTINGS[item.id]", ui)
+        self.assertIn("mode === 'settings' && item.id === 'fireplace'", ui)
         self.assertIn("'/api/mechanics/fireplace-settings'", ui)
         self.assertIn('form.addEventListener(\'submit\'', ui)
         self.assertIn('state.fireplaceSettings', ui)

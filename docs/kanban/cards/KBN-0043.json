@@ -10,8 +10,8 @@
   "specPath": "docs/kanban/specs/KBN-0043.md",
   "specSha256": "7459a29f7867dbec7e9aa6643339cb0d0f0987685d5d05f7719f5d4d6dd7dfb7",
   "dependsOn": [],
-  "revision": 2,
-  "updatedAt": "2026-12-07T14:50:00+00:00",
+  "revision": 3,
+  "updatedAt": "2026-12-14T17:10:23+00:00",
   "tasks": [
     {
       "id": "KBN-0043-T01",

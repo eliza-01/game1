@@ -472,30 +472,48 @@ main > .content{padding-top:14px}
 .asset-sections .database-subnav-item{display:flex;align-items:center;gap:7px;padding:6px 9px}
 .asset-sections .database-subnav-item .game1-section-icon{width:22px;height:22px;border-radius:6px;font-size:14px}
 
-/* Sockets · compact registry, geometry is authored in Studio. */
-#socket-assets-panel{display:grid;gap:14px}
-#socket-assets-panel[hidden]{display:none}
-#socket-asset-records{display:grid;gap:12px}
-#socket-assets-panel label{font-size:14px}
-#socket-asset-status{font-size:14px}
-.socket-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel2)}
-.socket-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.socket-card-head h3{font-size:17px;margin:0;line-height:1.4}
+/* Sockets · one compact workspace; geometry remains in Studio. */
+.socket-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px}
+.socket-page-title h2{margin:0;font-size:20px;line-height:1.2}
+.socket-nav{display:flex;flex-wrap:wrap;gap:6px;flex:1;align-items:center}
+#socket-assets-panel{display:grid;gap:10px;padding:12px 16px;min-width:0}
+#socket-assets-panel[hidden],#socket-settings-panel[hidden]{display:none}
+.socket-asset-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.socket-asset-toolbar label{flex:1;min-width:min(220px,100%);max-width:440px}
+.socket-asset-toolbar select{width:100%;margin-top:4px}
+#socket-asset-records{display:grid;gap:8px;min-width:0}
+#socket-assets-panel label,#socket-asset-status{font-size:13px}
+#socket-asset-status{padding-bottom:8px}
+.socket-card{border:1px solid var(--line);border-radius:8px;padding:0 12px;background:var(--panel2);min-width:0}
+.socket-card-head{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;list-style:none}
+.socket-card-head::-webkit-details-marker{display:none}
+.socket-card-head::before{content:'›';font-size:16px;color:var(--muted)}
+.socket-card[open]>.socket-card-head::before{transform:rotate(90deg)}
+.socket-card-head strong{font-size:14px;flex:1}
 .socket-card-head .muted{font-size:12px}
+.socket-card-content{padding-bottom:8px;min-width:0}
 .socket-record{border-top:1px solid var(--line)}
-.socket-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:58px;padding:8px 0}
-.socket-row-identity{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
-.socket-row strong{font-size:15px;font-weight:600}
-.socket-row small{font-size:13px}
-.socket-state{font-size:12px;white-space:nowrap;border:1px solid var(--line);padding:4px 8px;border-radius:6px;color:var(--muted)}
-.socket-state.registered{color:var(--mint);border-color:color-mix(in srgb,var(--mint),transparent 65%)}
-.socket-state.pending{color:var(--orange);border-color:color-mix(in srgb,var(--orange),transparent 65%)}
-.socket-record-details{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 10px}
-.socket-record-details p{font-size:13px;overflow-wrap:anywhere;margin:0}
+.socket-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:37px;padding:5px 0}
+.socket-row-identity{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}
+.socket-row strong{font-size:13px;font-weight:600}
+.socket-row small{font-size:12px}
+details.socket-record>summary{cursor:pointer;list-style:none}
+details.socket-record>summary::-webkit-details-marker{display:none}
+details.socket-record>summary .socket-row-identity::before{content:'›';color:var(--muted)}
+.socket-state{font-size:11px;white-space:nowrap;color:var(--muted)}
+.socket-state.registered{color:var(--mint)}
+.socket-state.pending{color:var(--orange)}
+.socket-record-details{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:0 0 8px}
+.socket-record-details p{font-size:12px;overflow-wrap:anywhere;margin:0}
 .socket-record-details button{flex-shrink:0}
-.socket-note,.socket-diagnostics{font-size:13px;color:var(--muted);margin:8px 0 0}
-.socket-diagnostics{padding:8px 4px}
+.socket-note,.socket-diagnostics{font-size:12px;color:var(--muted);margin:4px 0}
+.socket-diagnostics{padding:4px}
 .socket-diagnostics summary{cursor:pointer}
+.socket-scale-warning{color:var(--orange)}
+.socket-scale-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:8px;align-items:end;margin:4px 0 6px}
+.socket-scale-form label{display:grid;gap:4px;min-width:0}
+.socket-scale-form input{width:100%;min-width:0;box-sizing:border-box}
+@media(max-width:520px){.socket-scale-form{grid-template-columns:repeat(2,minmax(0,1fr))}.socket-scale-form button{grid-column:1/-1}.socket-nav{flex-basis:100%}.socket-row-identity{display:grid;gap:1px}}
 
 /* M774: one full-width atlas control, no overlapping hint or overflowing options. */
 #monsters-view .monster-atlas-choice{grid-template-columns:minmax(0,1fr);align-items:start;gap:6px;min-width:0}

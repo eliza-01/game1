@@ -6,7 +6,7 @@
 <link rel="icon" href="data:,">
 <title>Characters</title>
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
-<link rel="stylesheet" href="asset-manager.css?v=776">
+<link rel="stylesheet" href="asset-manager.css?v=817f">
 <link rel="stylesheet" href="monster-tint-profiles.css?v=790">
 <link rel="stylesheet" href="m337-options.css?v=658">
 <link rel="stylesheet" href="database-history.css?v=779">
@@ -542,9 +542,10 @@
 <div id="buff-icon-preview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px"></div>
 </section></div>
 <div id="sockets-view" hidden>
-<div class="panel hero"><div><span class="eyebrow">world interaction</span><h2>Sockets</h2><p>Настройка геометрии в Roblox Studio · Game1 Bridge · Sockets (Edit Mode).</p></div></div>
-<div class="actions"><button id="socket-nav-settings" type="button">Settings</button><button id="socket-nav-real_estate" type="button">Real Estate</button><button id="socket-nav-location_assets" type="button">Location Assets</button><button id="socket-refresh" type="button">Refresh</button></div>
-<div id="socket-settings-panel" class="panel character-card"><div id="option-sockets-global-warning" class="game1-option-warning" role="status" hidden><strong>⚠ World sockets OFF · сохранено</strong><p>Все мировые взаимодействия выключены в следующем запуске / опубликованном DEV. Верни ON в Sockets перед релизом.</p></div><span id="option-sockets-runtime-state" class="game1-option-state" role="status">Загрузка…</span>  <section class="game1-option-risk" aria-labelledby="option-sockets-runtime-title">
+<div class="panel socket-toolbar"><div class="socket-page-title"><span class="eyebrow">world interaction</span><h2>Sockets</h2></div>
+<div class="socket-nav" role="group" aria-label="Socket sections"><button id="socket-nav-real_estate" type="button">Real Estate</button><button id="socket-nav-location_assets" type="button">Location Assets</button><button id="socket-nav-settings" type="button">Settings</button></div><button id="socket-refresh" type="button">Refresh</button></div>
+<div id="option-sockets-global-warning" class="game1-option-warning" role="status" hidden><strong>⚠ World sockets OFF · сохранено</strong><p>Все мировые взаимодействия выключены в следующем запуске / опубликованном DEV. Верни ON в Sockets перед релизом.</p></div>
+<div id="socket-settings-panel" class="panel character-card"><span id="option-sockets-runtime-state" class="game1-option-state" role="status">Загрузка…</span>  <section class="game1-option-risk" aria-labelledby="option-sockets-runtime-title">
     <div class="game1-risk-heading"><span class="game1-risk-label">!DEBUG · DEV A/B</span><h4 id="option-sockets-runtime-title">Switch OFF / ON All Sockets</h4></div>
     <p>Глобальное отключение системы мировых сокетов на сервере и клиенте.</p>
     <fieldset class="game1-option-segments"><legend>World sockets runtime</legend>
@@ -556,9 +557,9 @@
     <small class="hint">Save → Rojo Sync → новый Play / новая публикация DEV. Текущий сервер не переключается. Для compiled Runtime нужен новый Build.</small>
   </section></div>
 <div id="socket-assets-panel" class="panel character-card" hidden>
-<label>Registered asset<select id="socket-asset-select"></select></label>
-<div id="socket-asset-status" class="muted" role="status"></div>
+<div class="socket-asset-toolbar"><label>Asset<select id="socket-asset-select"></select></label><div id="socket-asset-status" class="muted" role="status"></div></div>
 <div id="socket-asset-records"></div>
+<div class="socket-note">Activation / USE / AIM: Game1 Bridge → Sockets (Studio Edit Mode).</div>
 </div>
 </div>
 <div id="options-view" hidden>
@@ -1506,7 +1507,7 @@
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=435"></script>
 <script src="options.js?v=808"></script>
-<script src="socket-volumes.js?v=664"></script>
+<script src="socket-volumes.js?v=817f"></script>
 <script src="character-creation-options.js?v=505"></script>
 <script src="languages-options.js?v=455"></script>
 <script src="weapon-atlas-picker.js?v=309"></script>
@@ -1525,6 +1526,6 @@
 <script src="real-estate-placement.js?v=3"></script>
 <script src="kanban-design-map.js?v=539"></script>
 <script src="kanban.js?v=539"></script>
-<script src="mechanics.js?v=812"></script>
+<script src="mechanics.js?v=817f"></script>
 </body>
 </html>

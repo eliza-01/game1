@@ -115,11 +115,24 @@ local function prototype(slug: string): Model?
     return model
 end
 
-function Mount.Spawn(slug: string, parent: Instance, socket: Attachment, ownerHeading: Vector3?): (Model?, Attachment?)
+function Mount.Spawn(slug: string, parent: Instance, socket: Attachment, ownerHeading: Vector3?, scale: number?): (Model?, Attachment?)
     local source = prototype(slug)
     if not source then return nil, nil end
     local model = source:Clone()
     model.Name = slug
+    -- Scale the detached clone, not the shared prototype. Native Model scaling
+    -- keeps the carrier, internal Bones/Attachments and mesh offsets together.
+    -- Resolve the grip only afterwards, so the authored HEAD remains fixed.
+    if scale and scale ~= 1 then
+        local ok, reason = pcall(function()
+            model:ScaleTo(model:GetScale() * scale)
+        end)
+        if not ok then
+            warn("[game1][fireplace] attachment scale failed for " .. slug .. ": " .. tostring(reason))
+            model:Destroy()
+            return nil, nil
+        end
+    end
     local fromBone = socket:IsA("Bone")
     local socketFrame = if fromBone then (socket :: Bone).TransformedWorldCFrame else socket.WorldCFrame
     -- Like HouseElevatorService and debug spawn: the Bone's -Y axis (TAIL

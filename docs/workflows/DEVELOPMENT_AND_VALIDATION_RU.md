@@ -1,5 +1,17 @@
 # game1 — практический workflow разработки и проверки
 
+## Актуальная база · M817f · 14.12.2026
+
+Дамп `game1_diag_2026-12-14_20-10-23.zip` подтверждает M817e в исходниках и манифесте сокетов (revision 19). M817f — индивидуальный масштаб камина и компактный World Interaction → Sockets; код и offline-проверки, Studio/Published Runtime NOT_RUN. [Контракт и приёмка M817f](M817F_FIREPLACE_SCALES_SOCKETS_RU.md) · [KBN-0050](../kanban/specs/KBN-0050.md).
+
+- Real Estate: опубликованы `house_level1_01` … `house_level5_01`; 197 сохранённых Placement Bind (40/39/39/39/40). У всех 40 L1 anchor local frame = identity (миграция M817d). Публикация модели не доказывает готовность механик.
+- Сокет двери = `door_01_hinge_socket`; растения = `houseplant_NN_socket`. Сырой FBX inventory остаётся историей публикации, а не доказательством Studio Sync. На L2–L4 сохранён `chimney_01_socket`, но отсутствует `fireplace_01_socket`; в текущем реестре House USE/AIM камин зарегистрирован только для L5. Не создавать фиктивные маркеры.
+- `config/mechanics/fireplace.json` → immutable Luau tuning: `HouseAttachmentScales` по полному slug дома; L2 fuel/pot = 0.5, остальные по умолчанию 1. Fuel включает дрова и угли. Костёр, размеры дома, Plot Bind, коллизии и таймеры неизменны.
+- Следующий согласованный этап — M818 Land & Housing Foundation; M819 Player Arrival, M820 Procedural Settlement, M821 Inventory Persistence & Construction, M822 Respawn, M823 Real Estate Purchase — планы, не реализованные контракты. M804 NPC Dialog остаётся отложенным.
+- Workflow: последняя подтверждённая база + патчи; единый PowerShell check/apply/reverse-check/tests/verify; перезапуск только изменённых сервисов, Rojo оставлять включённым при рабочей синхронизации, plugin install только при изменениях плагина. Native PASS только после реальной приёмки.
+
+Ниже — исторические записи этапов; их baseline и статус не заменяют текущую сверку.
+
 **Исходная процедура:** 30.10.2026 · **Сверка документационных проверок:** 22.11.2026, M439. Команды выполнять из корня `game1`; это документация, не скрипт автоматического запуска.
 
 ## Локальный контур
@@ -34,7 +46,7 @@ python system/studio-plugin/validate_luau.py
 - **Character / combat:** move/sprint/backpedal/attack, multiple hitbox victims, headshot/corpse, death/respawn, экипировка, animation transition/speed.
 - **NPC / monster:** idle/chase/attack/return/death/respawn, отсутствие freeze на последнем кадре, cleanup subscriptions.
 - **Real Estate:** исходный размер house/door/col_mesh, published skinned bones, door optional, ServerStorage template, placed clone and scoped/full Sync, отсутствие `Parent property locked` после Undo.
-- **House sockets:** ключ OWN/LOST, E/F у обеих ручек, дверь при движении, оба floor spawn, AIM/USE у лифта и сундука, препятствия raycast, camera inside AIM, оба типа персонажей.
+- **House sockets:** ключ OWN/LOST, E/F по обе стороны двери через единый hinge key, дверь при движении, оба floor spawn, OBB AIM/USE у лифта и сундука, camera inside AIM, оба типа персонажей.
 - **Atlases:** новая публикация варианта, reuse одного Image Asset ID у нескольких consumers, legacy owner/reuse, sync revision acknowledgement, отсутствие ложного UPDATE_AVAILABLE; не менять pivot/geometries у placed models.
 
 ## Безопасность данных и откат
@@ -49,5 +61,5 @@ python system/studio-plugin/validate_luau.py
 
 - Канонические файлы Kanban — `docs/kanban/cards/*.json`, `specs/*.md` и append-only `history/*.jsonl`. После любого изменения документа обязательна проверка SHA256/ревизии (включая Windows CRLF) через `KanbanStore.list_cards()` и `KanbanStore.export()`.
 - `python -m unittest discover -s system/verify -p test_development_kanban_m339.py -q` и `... -p test_m439_kanban_docs_integrity.py -q` должны пройти; M439 добавляет вызов исходного `KanbanStore` в обычный `verify.py`, чтобы несогласованная карточка не ломала Kanban незаметно.
-- Для пользовательского сценария Game1: доставка **одним блоком PowerShell** с `git apply --check` → `git apply` → обратной проверкой → профильными тестами → Luau → `verify.py` → Studio plugin install → **в конце** `& .\control-center-stop.ps1` и `& .\control-center.ps1`. Запрос Studio Play в handoff оставлять открытым, когда Studio недоступен.
+- Для пользовательского сценария Game1: доставка **одним блоком PowerShell** с `git apply --check` → `git apply` → обратной проверкой → профильными тестами → Luau → `verify.py` → Studio plugin install (только при изменении плагина) → **в конце** `& .\control-center-stop.ps1` и `& .\control-center.ps1` (только при изменении Control Center). Запрос Studio Play в handoff оставлять открытым, когда Studio недоступен.
 - Данные `docs/workflows/*_MNNN_*` отражают этапы и не должны автоматически менять последующие политики. Смотреть [матрицу M439](../kanban/STATUS_2026-11-22_M439.md) и действующий код.

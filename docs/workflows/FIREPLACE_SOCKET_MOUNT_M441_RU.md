@@ -1,5 +1,7 @@
 # M441 · Камин: положение и направление на socket
 
+**M817f · текущий контракт:** [масштаб Fireplace attachments и Sockets](M817F_FIREPLACE_SCALES_SOCKETS_RU.md). House fuel/embers и pot масштабируются на отсоединённом клоне до совмещения grip → HEAD; коэффициенты по slug дома, L2 = 0.5, default = 1. Location campfire неизменен. Секции ранних ревизий ниже описывают историческую реализацию; действующие USE/AIM — авторские OBB, дверь — единый hinge key M817e. Native NOT_RUN.
+
 ## Канонический контракт
 
 - Действующий `SocketFacing.Forward`: для `Bone` вперёд = `-TransformedWorldCFrame.UpVector` (Blender **Tail → Head**). Для `Attachment` вперёд = `WorldCFrame.LookVector`.

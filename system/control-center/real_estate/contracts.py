@@ -5,7 +5,7 @@ import re
 
 from .rig_features import feature_warnings
 from services.retired_col_mesh import retired
-from .rig_publication_policy import publish_bones_for_mesh, carrier_bones
+from .rig_publication_policy import publish_bones_for_mesh, carrier_bones, authored_house_bones
 
 HOUSE_NAME = re.compile(r"^(?P<kind>[a-z][a-z0-9_]*)_level(?P<level>[1-9][0-9]*)_(?P<variant>[0-9]+)(?:_remesh)?$")
 SLUG = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -76,16 +76,18 @@ def warnings_for_analysis(value: dict) -> list[dict]:
     def warn(part, code, message):
         warnings.append({'part': part, 'code': code, 'message': message})
 
-    if not any(str(mesh.get('armature') or '').casefold() == 'house_armature'
-               for mesh in meshes.values()):
-        warn('', 'missing_house_armature',
-             'Link house_armature to at least one authored mesh to publish sockets.')
+    try:
+        authored_house_bones(value)
+    except ValueError as error:
+        warn('', 'missing_house_armature', str(error))
     # New standard: sockets describe attachment/interaction sites; a missing
     # socket is not itself proof that an optional feature is authored. In a
     # hinge-enabled door, however, hierarchy and rigid skinning must agree.
     warnings.extend(feature_warnings(value))
 
     for name in value.get('unassignedArmatures', []):
+        if str(name).casefold() == 'house_armature' and value.get('houseArmatureBones'):
+            continue
         warn('', 'unassigned_armature',
              f"Armature {name} is not linked to a mesh and will not be published.")
 
@@ -95,7 +97,7 @@ def warnings_for_analysis(value: dict) -> list[dict]:
     return warnings
 
 
-def validate_analysis(value: dict) -> dict:
+def validate_analysis(value: dict, *, require_house_armature: bool = True) -> dict:
     meshes = value.get("meshes") if isinstance(value, dict) else None
     if not isinstance(meshes, list) or not meshes or not all(isinstance(item, dict) for item in meshes):
         raise ValueError("FBX must contain at least one visible Mesh (names are unrestricted).")
@@ -107,8 +109,8 @@ def validate_analysis(value: dict) -> dict:
         raise ValueError('rig_carrier is reserved for the technical published house root')
     if len(set(name.casefold() for name in names)) != len(names):
         raise ValueError("FBX mesh names must be unique, including letter case.")
-    if not any(str(item.get('armature') or '').casefold() == 'house_armature' for item in meshes):
-        raise ValueError('Link house_armature to an authored mesh. A mesh named house is not required.')
+    if require_house_armature:
+        authored_house_bones(value)
     armatures = []
     for item in meshes:
         name = item["name"]

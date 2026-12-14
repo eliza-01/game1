@@ -66,6 +66,7 @@ def migrate(root: Path = ROOT) -> dict:
                    if (root / INSPECTIONS / f'{slug}.json').is_file()]
     # Re-export even on a repeated run, in case the previous export was interrupted.
     from location_asset_store import LocationAssetStore
+    from services.location_publication_audit_keys import freeze_before_identity_change
     if not (present or old_aliases or lod_removed or removed_layout or inspections):
         LocationAssetStore(root).export()
         return {'ok': True, 'alreadyMigrated': True, 'retained': KEEP}
@@ -95,6 +96,7 @@ def migrate(root: Path = ROOT) -> dict:
     # Delete aliases last so an interrupted run can still recognize old names.
     with store.connect() as db:
         for slug in RETIRE:
+            freeze_before_identity_change(db, slug)
             db.execute('DELETE FROM location_asset_slug_aliases WHERE old_slug=? OR current_slug=?', (slug, slug))
     store.export()
     snapshot = store.snapshot()

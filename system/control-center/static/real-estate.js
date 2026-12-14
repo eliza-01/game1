@@ -149,16 +149,20 @@ function realEstateRigMode(part){
   if(realEstateSharedStatic(part))return 'Статичный MeshPart · общий исходный скелет, без копии костей';
   if(part.name==='door')return names.has('door_01_hinge_socket')
     ? 'Шарнир двери · отдельный Model Asset' : 'Дверь без hinge pivot';
-  if(part.name==='house')return `${[...names].filter(n=>n.endsWith('_socket')).length} авторских сокетов · сохраняются в Model Asset дома`;
+  if(part.name==='rig_carrier')return 'Технический Model Asset · сокеты дома';
+  if(part.name==='house' && !names.size)return 'Статичный MeshPart · сокеты в отдельном rig_carrier';
   return names.size?'Собственные / взвешенные кости · отдельный Model Asset':'Статичный MeshPart · без костей';
 }
 function realEstateRenderRigs(analysis, warnings=[]){
   const meshes=analysis?.meshes||[];
+  const carrier=Array.isArray(analysis?.carrierBones)
+    ? [{name:'rig_carrier',armature:'house_armature',bones:analysis.houseArmatureBones||[],publicationBones:analysis.carrierBones}] : [];
+  const published=[...carrier,...meshes];
   const summary=$('real-estate-rig');
-  summary.textContent=meshes.length
-    ? meshes.map(part=>`${realEstateMeshLabel(part.name)}: ${realEstatePublishedBones(part).length} костей при публикации`).join(' · ')+' · подробнее'
+  summary.textContent=published.length
+    ? published.map(part=>`${realEstateMeshLabel(part.name)}: ${realEstatePublishedBones(part).length} костей при публикации`).join(' · ')+' · подробнее'
     : 'choose an FBX to view mesh / bone details';
-  $('real-estate-bone-list').innerHTML=meshes.map(part=>{
+  $('real-estate-bone-list').innerHTML=published.map(part=>{
     const bones=realEstatePublishedBones(part);
     const mode=realEstateRigMode(part);
     const source=part.bones||[];
@@ -172,7 +176,7 @@ function realEstateRenderRigs(analysis, warnings=[]){
   const warningBox=$('real-estate-rig-warnings');
   warningBox.hidden=!warnings.length;
   warningBox.innerHTML=warnings.length
-    ? `<strong>FBX warnings (${warnings.length})</strong><ul>${warnings.map(w=>`<li>${esc(w.message)}</li>`).join('')}</ul><small>Only mesh house and its linked house_armature are mandatory. A hinge door must keep its socket hierarchy; older doors remain supported.</small>`
+    ? `<strong>FBX warnings (${warnings.length})</strong><ul>${warnings.map(w=>`<li>${esc(w.message)}</li>`).join('')}</ul><small>A full house needs one house_armature and at least one visual mesh. Static meshes need no bone weights; sockets belong to rig_carrier.</small>`
     : '';
 }
 function realEstateOptions(){

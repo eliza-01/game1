@@ -28,7 +28,9 @@ def make_db(path: Path, original: bool):
     entry = {'name': PART, 'armature': 'house_armature' if original else '',
              'bones': [], 'vertices': 118 if original else 119,
              'authoredPlacement': {'version': 3, 'centerInPivot': [-4, 19, 4], 'size': [30, 32, 25]}}
-    other = {'name': 'roof', 'armature': 'house_armature', 'bones': []}
+    other = {'name': 'roof', 'armature': '', 'bones': []}
+    house_bones = [{'name': 'land_spawn_01_socket', 'parent': '',
+                    'matrixLocal': [float(i % 5 == 0) for i in range(16)]}]
     rigs = {PART: {'assetId': OLD_ID if original else NEW_ID,
                    'publishedSha256': publication_fingerprint(ORIGINAL_SHA if original else REPLACEMENT_SHA,
                                                                carrier=False)},
@@ -40,7 +42,8 @@ def make_db(path: Path, original: bool):
         db.execute('create table real_estate_publications (house_slug text, part text, asset_id text)')
         db.execute('insert into real_estate values (?,?,?,?,?,?,?,0)',
                    (SLUG, 'assets/whole_house.fbx', ORIGINAL_SHA,
-                    json.dumps({'schemaVersion': 1, 'meshes': [entry, other]}),
+                    json.dumps({'schemaVersion': 1, 'meshes': [entry, other],
+                                'houseArmatureBones': house_bones}),
                     json.dumps(rigs), json.dumps(sources), 12 if original else 31))
         db.execute('insert into real_estate_publications values(?,?,?)', (SLUG, 'model:' + PART, OLD_ID))
         db.execute('insert into real_estate_publications values(?,?,?)', (SLUG, 'model:' + PART, NEW_ID))
@@ -83,7 +86,9 @@ class HouseSharedPivotRestoreM416(unittest.TestCase):
             entries = json.loads(row[0])['meshes']
             rigs = json.loads(row[1])
             self.assertEqual(entries[0]['armature'], 'house_armature')
-            self.assertEqual(entries[1]['name'], 'roof')
+            self.assertEqual(entries[1], {'name': 'roof', 'armature': '', 'bones': []})
+            self.assertEqual([b['name'] for b in json.loads(row[0])['houseArmatureBones']],
+                             ['land_spawn_01_socket'])
             self.assertEqual(rigs[PART]['assetId'], OLD_ID)
             self.assertEqual(rigs['roof']['assetId'], '888')
             self.assertNotIn(PART, json.loads(row[2]))

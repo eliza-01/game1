@@ -67,19 +67,23 @@ def analyze(source, only_part=None, extract=False):
             meshes.append(describe_mesh(bpy, carrier, find_rig(bpy, carrier, 'rig_carrier')))
         if only_part == 'rig_carrier' and len(carriers) != 1:
             raise RuntimeError('Independent socket Model Asset has no rig_carrier')
+    report = {'schemaVersion': 1, 'meshes': meshes}
+    if len(armatures) == 1:
+        report['houseArmatureBones'] = [{'name': bone.name,
+                                        'parent': bone.parent.name if bone.parent else '',
+                                        'matrixLocal': [float(v) for row in bone.matrix_local for v in row]}
+                                       for bone in armatures[0].data.bones]
     if only_part is None:
         from real_estate.rig_publication_policy import publication_analysis
-        meshes = publication_analysis({'meshes': meshes,
-            'houseArmatureBones': [{'name': bone.name,
-                                   'parent': bone.parent.name if bone.parent else '',
-                                   'matrixLocal': [float(v) for row in bone.matrix_local for v in row]}
-                                  for bone in armatures[0].data.bones]})['meshes']
+        report = publication_analysis(report)
     # Additional authored armatures are not mandatory Real Estate meshes.
     # Report unlinked ones rather than failing inspection or silently hiding them.
     registered = {entry['armature'] for entry in meshes if entry['armature']}
+    if report.get('houseArmatureBones'):
+        registered.add(armatures[0].name)
     orphaned = [obj.name for obj in bpy.context.scene.objects
                 if obj.type == 'ARMATURE' and len(obj.data.bones) and obj.name not in registered]
-    return {'schemaVersion': 1, 'meshes': meshes, 'unassignedArmatures': orphaned}
+    return {**report, 'unassignedArmatures': orphaned}
 
 
 args = sys.argv[sys.argv.index('--') + 1:]

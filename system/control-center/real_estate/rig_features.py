@@ -27,12 +27,27 @@ def bone_role(part: str, name: str) -> str:
     return 'bone'
 
 
+def visual_weight_error(mesh: dict) -> str | None:
+    """Shared authoring/publication diagnosis; static sockets never deform meshes."""
+    influences = set(mesh.get('influencedBones') or [])
+    if influences and influences != {DOOR_HINGE}:
+        return (f"{mesh['name']}: static mesh has bone weights; only {DOOR_HINGE} "
+                "is allowed on moving door/handles. Weighted bones: "
+                + ', '.join(sorted(influences))
+                + '. Remove weights to non-hinge bones in Blender; keep the armature and sockets.')
+    return None
+
+
 def feature_warnings(analysis: dict) -> list[dict]:
     """Report provable inconsistencies, not absence of optional features."""
     result = []
     for mesh in analysis.get('meshes', []):
         bones = {b.get('name'): b for b in mesh.get('bones', []) if isinstance(b, dict)}
         influences = set(mesh.get('influencedBones') or [])
+        weight_error = visual_weight_error(mesh)
+        if weight_error:
+            result.append({'part': mesh['name'], 'code': 'invalid_visual_weights',
+                           'message': weight_error})
         if DOOR_HINGE not in influences:
             # A visual part named door with the authored hinge but no weights
             # is an identifiable rigid door authoring mistake. Unweighted

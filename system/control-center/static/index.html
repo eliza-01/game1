@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="location-category-picker.css?v=803l">
 <link rel="stylesheet" href="location-alpha.css?v=250">
 <link rel="stylesheet" href="deco-assets.css?v=453">
-<link rel="stylesheet" href="real-estate.css?v=423&physics=205">
+<link rel="stylesheet" href="real-estate.css?v=423&physics=205&placement=817c">
 <link rel="stylesheet" href="kanban.css?v=539">
 <link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
@@ -388,9 +388,11 @@
 <div class="real-estate-library"><div class="section-title"><div><span>registered library</span><h3>houses <small id="real-estate-library-count">0</small></h3></div><button id="real-estate-library-refresh" type="button">refresh</button></div><div class="table-wrap"><table><thead><tr><th>house</th><th>source textures</th><th>assets</th><th>actions</th></tr></thead><tbody id="real-estate-library-rows"></tbody></table></div><small class="hint">Replace FBX or either texture independently. Each replacement is saved immediately. Publish the changed Model/Image as a NEW Roblox Asset ID; other published IDs remain unchanged. Sync Studio after every present mesh and its texture is current.</small></div>
 <div class="panel character-card real-estate-placement" id="real-estate-placement">
 <span class="eyebrow">04 · placement</span><h3>house placement · 50 plots</h3>
-<p class="hint">Enter the house level and variant, and choose a Plot. In Studio Edit mode select a matching Model in Workspace, position/rotate/scale it, then click <strong>Bind selected Model</strong>. The Plot pivot survives deleting and re-registering the house; it belongs to the plot + level + variant, not the published model.</p>
+<p class="hint">Choose a saved or registered house type (or enter a custom level/variant), and choose a Plot. In Studio Edit mode select a matching Model in Workspace, position/rotate/scale it, then click <strong>Bind selected Model</strong>. The Plot pivot survives deleting and re-registering the house; it belongs to the plot + level + variant, not the published model.</p>
 <div class="real-estate-placement-controls">
-  <label>Level / variant<input id="re-placement-house" list="re-placement-house-options" placeholder="house_level5_01" autocomplete="off"><datalist id="re-placement-house-options"></datalist></label>
+  <div class="re-placement-type-picker"><label>Level / variant<select id="re-placement-house-options"><option value="">All house types</option></select></label>
+    <label id="re-placement-custom-label" hidden>Custom type<input id="re-placement-house" placeholder="house_level1_01" autocomplete="off" spellcheck="false"></label>
+    <small id="re-placement-summary" class="hint" aria-live="polite">Loading saved bindings…</small></div>
   <div class="re-plot-picker"><span>Plot</span><div class="re-plot-picker-row"><button id="re-placement-prev" type="button" aria-label="Previous plot">◀</button><select id="re-placement-plot" aria-label="Plot"></select><button id="re-placement-next" type="button" aria-label="Next plot">▶</button></div></div>
   <button id="re-placement-bind" class="primary" type="button" disabled>Bind selected Model</button>
   <button id="re-placement-refresh" type="button">Refresh</button>
@@ -1518,9 +1520,9 @@
 <script src="npc-assets.js?v=803"></script>
 <script src="npc-identities.js?v=803"></script>
 <script src="npc-spawns.js?v=803"></script>
-<script src="real-estate.js?v=435&visual=400&runtime=387&rig=186&atlas=202&physics=232&reuse=411"></script>
+<script src="real-estate.js?v=435&visual=400&runtime=387&rig=817b&atlas=202&physics=232&reuse=411"></script>
 <script src="real-estate-mesh-workflow.js?v=423"></script>
-<script src="real-estate-placement.js?v=2"></script>
+<script src="real-estate-placement.js?v=3"></script>
 <script src="kanban-design-map.js?v=539"></script>
 <script src="kanban.js?v=539"></script>
 <script src="mechanics.js?v=812"></script>

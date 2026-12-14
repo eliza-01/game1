@@ -12,6 +12,7 @@ import time
 
 from sqlite_connection import connect as connect_sqlite
 from services.location_asset_taxonomy import surface_material
+from services.location_publication_audit_keys import freeze_before_identity_change, record_rename
 from services.mesh_visual_appearance import validated
 
 _SLUG = re.compile(r'[a-z0-9][a-z0-9_]{0,63}\Z')
@@ -74,6 +75,7 @@ def rename(store, old_slug: str, payload: dict) -> dict:
                    (new_slug,name,category,1 if payload['destructible'] else 0,material,
                     mode,visual,color,now,old_slug))
         if old_slug != new_slug:
+            freeze_before_identity_change(db, old_slug)
             for table in ('location_asset_publications', 'location_asset_mesh_id_inventory', 'location_asset_rig_manifests', 'location_asset_collision_blueprints', 'location_asset_lod_resources'):
                 db.execute(f'UPDATE {table} SET asset_slug=? WHERE asset_slug=?', (new_slug, old_slug))
             for table in _CONSUMER_TABLES:
@@ -85,6 +87,7 @@ def rename(store, old_slug: str, payload: dict) -> dict:
                        (new_slug,old_slug))
             db.execute('INSERT INTO location_asset_slug_aliases(old_slug,current_slug,renamed_at) '
                        'VALUES(?,?,?)', (old_slug,new_slug,now))
+            record_rename(db, old_slug, new_slug)
     store.export()
     result = store.get(new_slug)
     if result is None:

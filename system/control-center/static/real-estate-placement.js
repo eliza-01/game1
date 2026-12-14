@@ -1,20 +1,39 @@
 /* Real Estate placement authoring UI — does not own house/asset rendering. */
-const realEstatePlacementState = {data:null, busy:false, house:'', plot:1};
+const realEstatePlacementState = {data:null, busy:false, house:'', plot:1, custom:false, restored:false};
 const RE_PLACEMENT_KEY = 'game1.realEstate.placement';
 function game1RealEstatePlacementRender(){
   const state=realEstatePlacementState;
-  const houses=[...new Set([...realEstateRows().map(row=>row.slug),...(state.data?.items||[]).map(row=>row.houseSlug)])].sort();
+  const all=state.data?.items||[];
+  const registered=new Set(realEstateRows().map(row=>row.slug));
+  const counts=new Map();
+  for(const item of all)counts.set(item.houseSlug,(counts.get(item.houseSlug)||0)+1);
+  const houses=[...new Set([...registered,...counts.keys()])].sort();
   const house=$('re-placement-house');
   if(!house)return;
-  if(!state.house){
+  if(!state.restored){
+    state.restored=true;
     try{const saved=JSON.parse(localStorage.getItem(RE_PLACEMENT_KEY)||'{}');
-      state.house=saved.house||'';state.plot=Number(saved.plot)||1;}catch{}
+      state.house=typeof saved.house==='string'?saved.house:'';
+      state.plot=Math.max(1,Math.min(50,Number(saved.plot)||1));
+      state.custom=saved.custom===true;}catch{}
   }
-  // Plot pivots can be authored before a model is registered and remain
-  // selectable after its deletion. This is a type identity, not an asset ref.
+  // Saved pivots belong to the type, not its current model registration.
+  // An explicit selector never filters out other types based on current text.
   const choices=$('re-placement-house-options');
-  if(choices)choices.innerHTML=houses.map(slug=>`<option value="${esc(slug)}"></option>`).join('');
+  const custom=state.custom||Boolean(state.house&&!houses.includes(state.house));
+  choices.innerHTML='<option value="">All house types</option>'+houses.map(slug=>{
+    const count=state.data?` · ${counts.get(slug)||0} binds`:'';
+    const retired=registered.has(slug)?'':' · unregistered';
+    return `<option value="${esc(slug)}">${esc(slug+count+retired)}</option>`;
+  }).join('')+'<option value="__custom__">Enter custom type…</option>';
+  choices.value=custom?'__custom__':state.house;
+  choices.disabled=state.busy;
+  $('re-placement-custom-label').hidden=!custom;
   if(document.activeElement!==house)house.value=state.house;
+  const count=state.house?(counts.get(state.house)||0):all.length;
+  $('re-placement-summary').textContent=state.data
+    ?(state.house?`${count} / ${state.data.plotCount} plot bindings`:`${count} saved bindings · ${counts.size} house types`)
+    :'Saved bindings not loaded';
   const validType=/^house_level[1-9][0-9]*_[0-9]{2,}$/.test(state.house);
   const plot=$('re-placement-plot');
   plot.innerHTML=Array.from({length:50},(_,i)=>`<option value="${i+1}" ${i+1===state.plot?'selected':''}>Plot ${String(i+1).padStart(2,'0')}</option>`).join('');
@@ -23,7 +42,6 @@ function game1RealEstatePlacementRender(){
   $('re-placement-prev').disabled=state.busy;
   $('re-placement-next').disabled=state.busy;
   $('re-placement-refresh').disabled=state.busy;
-  const all=state.data?.items||[];
   const allAnchored=all.length>0&&all.every(item=>item.anchored!==false);
   const header=$('re-placement-toggle-all');
   header.textContent=allAnchored?'≋':'⚓';
@@ -46,16 +64,20 @@ function game1RealEstatePlacementRender(){
     const symbol=anchored?'⚓':'≋';
     const label=anchored?'Free this house':'Anchor this house';
     return `<tr><td><button type="button" class="re-anchor-toggle ${anchored?'is-anchored':'is-free'}" data-placement-anchor="${anchored?'free':'anchor'}" data-house="${esc(item.houseSlug)}" data-plot="${item.plotIndex}" title="${label}" aria-label="${label}" ${state.busy?'disabled':''}>${symbol}</button></td><td><div class="re-placement-row-actions"><button type="button" data-placement-action="place" data-house="${esc(item.houseSlug)}" data-plot="${item.plotIndex}" title="${canPlace?'Place using saved Plot pivot':'Invalid plot-local CFrame'}" ${state.busy||!canPlace?'disabled':''}>Place</button><button type="button" data-placement-action="clear" data-house="${esc(item.houseSlug)}" data-plot="${item.plotIndex}" ${state.busy?'disabled':''}>Clear</button></div></td><td>${String(item.plotIndex).padStart(2,'0')}</td><td><strong>${esc(item.houseSlug)}</strong></td><td>${esc(position)}<details><summary>Rotation · CFrame</summary><small>${esc(rotation)}</small></details></td><td>${Number(item.scale).toFixed(3)}</td><td>${item.revision}</td></tr>`;
-  }).join('')||'<tr><td colspan="7" class="muted">No bindings for this house yet.</td></tr>';
+  }).join('')||`<tr><td colspan="7" class="muted">${state.data?'No bindings for this house yet.':'Saved bindings not loaded.'}</td></tr>`;
 }
 function realEstatePlacementRemember(){
-  try{localStorage.setItem(RE_PLACEMENT_KEY,JSON.stringify({house:realEstatePlacementState.house,plot:realEstatePlacementState.plot}));}catch{}
+  try{localStorage.setItem(RE_PLACEMENT_KEY,JSON.stringify({house:realEstatePlacementState.house,plot:realEstatePlacementState.plot,custom:realEstatePlacementState.custom}));}catch{}
 }
 async function game1RealEstatePlacementLoad(){
   try{
-    realEstatePlacementState.data=await request('/api/real-estate/placements');
+    const data=await request('/api/real-estate/placements');
+    if(!Array.isArray(data?.items)||!Number.isInteger(data.plotCount))throw Error('Invalid placement snapshot');
+    realEstatePlacementState.data=data;
     game1RealEstatePlacementRender();
-  }catch(error){$('re-placement-status').textContent='Placement loading failed: '+error.message;}
+    const status=$('re-placement-status');
+    if(status.textContent.startsWith('Placement loading failed:'))status.textContent='Saved bindings loaded.';
+  }catch(error){realEstatePlacementState.data=null;game1RealEstatePlacementRender();$('re-placement-status').textContent='Placement loading failed: '+error.message;}
 }
 async function realEstatePlacementBind(){
   const s=realEstatePlacementState;
@@ -75,7 +97,17 @@ async function realEstatePlacementBind(){
     toast(error.message,true);
   }finally{s.busy=false;game1RealEstatePlacementRender();}
 }
-$('re-placement-house').onchange=e=>{realEstatePlacementState.house=e.target.value;realEstatePlacementRemember();game1RealEstatePlacementRender();};
+$('re-placement-house-options').onchange=e=>{
+  const s=realEstatePlacementState;
+  s.custom=e.target.value==='__custom__';
+  s.house=s.custom?'':e.target.value;
+  realEstatePlacementRemember();game1RealEstatePlacementRender();
+  if(s.custom)$('re-placement-house').focus();
+};
+$('re-placement-house').oninput=e=>{
+  realEstatePlacementState.house=e.target.value.trim();
+  realEstatePlacementRemember();game1RealEstatePlacementRender();
+};
 $('re-placement-plot').onchange=e=>{realEstatePlacementState.plot=Number(e.target.value);realEstatePlacementRemember();game1RealEstatePlacementRender();};
 $('re-placement-bind').onclick=realEstatePlacementBind;
 $('re-placement-refresh').onclick=game1RealEstatePlacementLoad;

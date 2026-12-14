@@ -119,7 +119,10 @@ class MySqlAssetReplacementAudit:
         if existing:
             if (existing['asset_domain'] != event['assetDomain']
                     or existing['asset_key'] != event['assetKey']):
-                raise ValueError('audit operation identity belongs to a different asset')
+                raise ValueError('audit operation identity belongs to a different asset: '
+                                 f"{event['sourceSystem']}/{event['sourceRecord']} "
+                                 f"stored={existing['asset_domain']}:{existing['asset_key']} "
+                                 f"incoming={event['assetDomain']}:{event['assetKey']}")
             return False
         cursor.execute("""
             INSERT INTO asset_replacement_operations

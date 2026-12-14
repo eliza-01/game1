@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from sqlite_connection import connect as connect_sqlite
 from services.texture_alpha import texture_uses_alpha
 from services import location_asset_rename
+from services.location_publication_audit_keys import freeze_before_identity_change
 from services.location_fbx_inspection import inspect as inspect_location_fbx
 from services.mesh_authoring_policy import normalize_location_options, new_location_mesh_options
 from services.retired_col_mesh import strip_options
@@ -816,6 +817,7 @@ class LocationAssetStore:
             json.dump({'asset': raw, 'publications': history, 'rigManifests': manifests, 'collisionBlueprints': collision_history, 'lodResources': lod_resources, 'sourceFilesPreserved': True},
                       file, ensure_ascii=False, indent=2)
         with self.connect() as connection:
+            freeze_before_identity_change(connection, normalized)
             connection.execute("DELETE FROM location_asset_publications WHERE asset_slug=?", (normalized,))
             connection.execute("DELETE FROM location_asset_mesh_id_inventory WHERE asset_slug=?", (normalized,))
             connection.execute("DELETE FROM location_asset_rig_manifests WHERE asset_slug=?", (normalized,))

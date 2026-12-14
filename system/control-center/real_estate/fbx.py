@@ -53,8 +53,8 @@ def prepare_publication(root: Path, source: Path, target: Path, expected: dict, 
         report = _run(root, 'prepare_real_estate_publication_fbx.py',
                       (source, target, config, report_path, only_part) if only_part else
                       (source, target, config, report_path), report_path=report_path)
-    parts = (only_part,) if only_part else present_parts(expected)
-    if report.get('schemaVersion') != 3 or set(report.get('rigAssets', {})) != set(parts if only_part else ('rig_carrier', *parts)):
+    parts = (only_part,) if only_part else ('rig_carrier', *present_parts(expected))
+    if report.get('schemaVersion') != 3 or set(report.get('rigAssets', {})) != set(parts):
         raise ValueError('Real Estate preparation did not produce the expected independent rigs')
     for part in parts:
         stage = target / f'{part}.fbx'

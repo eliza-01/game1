@@ -11,6 +11,7 @@ import threading
 import re
 
 from services.asset_audit_historical_identity import slug_at_publication
+from services.location_publication_audit_keys import load_pins, resolve_pin
 
 
 @dataclass(frozen=True)
@@ -130,6 +131,7 @@ class SqliteAssetAuditImporter:
                     int(item['publication_id']): dict(item)
                     for item in connection.execute('SELECT * FROM animation_publication_audit_keys')
                 }
+            location_pins = load_pins(connection, spec.table) if spec.database == "game1.db" else {}
             # M242 intentionally moves old publications to the current authoring
             # slug. Reconstruct their *original* audit key using the recorded
             # rename timestamps; MySQL operations remain immutable.
@@ -156,7 +158,9 @@ class SqliteAssetAuditImporter:
             if (spec.domain == 'location_asset' or
                     (spec.domain == 'texture_atlas_legacy'
                      and row.get('consumer_type') == 'location_asset')):
-                key = slug_at_publication(current_key, row[spec.published_column], aliases)
+                pin = location_pins.get(int(row['id']))
+                key = (resolve_pin(spec.table, row, pin) if pin is not None else
+                       slug_at_publication(current_key, row[spec.published_column], aliases))
             slot = ':'.join(str(row.get(column) or '') for column in spec.slot_columns)
             asset_type = self._asset_type(spec, row)
             # Revision chaining follows the current authoring identity while

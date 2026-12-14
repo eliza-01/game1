@@ -16,7 +16,7 @@ from test_real_estate_m107 import skeleton
 
 
 class RealEstateBlenderReportTests(unittest.TestCase):
-    def test_two_rig_export_and_followup_inspection_with_trailing_part_names(self):
+    def test_independent_rig_export_and_followup_inspection_with_trailing_part_names(self):
         with tempfile.TemporaryDirectory(prefix='m110-real-estate-') as temp:
             base = Path(temp)
             source = base / 'source.fbx'
@@ -34,13 +34,13 @@ class RealEstateBlenderReportTests(unittest.TestCase):
                     self.assertEqual(len(cli), 4)
                     self.assertEqual(Path(cli[0]), source)
                     self.assertEqual(Path(cli[1]), dest)
-                    for part in ('house', 'door'):
+                    for part in ('rig_carrier', 'house', 'door'):
                         (dest / f'{part}.fbx').write_bytes(b'fixture')
                     report_file = Path(cli[3])
-                    report_file.write_text(json.dumps({'schemaVersion': 2, 'rigAssets':{'house':'house.fbx','door':'door.fbx'}}), encoding='utf-8')
+                    report_file.write_text(json.dumps({'schemaVersion': 3, 'rigAssets':{'rig_carrier':'rig_carrier.fbx','house':'house.fbx','door':'door.fbx'}}), encoding='utf-8')
                 elif name == 'analyze_real_estate_fbx.py':
                     self.assertEqual(len(cli), 3)
-                    self.assertIn(cli[-1], ('house', 'door'))
+                    self.assertIn(cli[-1], ('rig_carrier', 'house', 'door'))
                     self.assertEqual(Path(cli[0]).stem, cli[-1])
                     report_file = Path(cli[1])
                     report_file.write_text(json.dumps({'part': cli[-1]}), encoding='utf-8')
@@ -55,11 +55,12 @@ class RealEstateBlenderReportTests(unittest.TestCase):
                 result = fbx.prepare_publication(base, source, dest, skeleton(),
                                                  {'house': str(base/'a.png'), 'door': str(base/'b.png')})
 
-            self.assertEqual(result['schemaVersion'], 2)
-            self.assertEqual(validated, [('house', 'house'), ('door', 'door')])
+            self.assertEqual(result['schemaVersion'], 3)
+            self.assertEqual(validated, [('rig_carrier', 'rig_carrier'), ('house', 'house'), ('door', 'door')])
             self.assertEqual([name for name, _ in observed], [
                 'prepare_real_estate_publication_fbx.py',
-                'analyze_real_estate_fbx.py', 'analyze_real_estate_fbx.py'])
+                'analyze_real_estate_fbx.py', 'analyze_real_estate_fbx.py',
+                'analyze_real_estate_fbx.py'])
 
     def test_missing_json_report_yields_readable_error(self):
         with tempfile.TemporaryDirectory(prefix='m110-real-estate-') as temp:

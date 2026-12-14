@@ -24,14 +24,9 @@ def inspect_revision(root: Path, source: Path, part: str) -> dict:
     mesh = analysis['meshes'][0]
     if mesh.get('name') != part:
         raise ValueError(f'Expected mesh {part}; found {mesh.get("name")}')
-    # Use the standard validator for the house, and the same field-level
-    # invariants for other meshes (a standalone FBX need not include house).
-    if part == 'house':
-        validate_analysis(analysis)
-    elif (int(mesh.get('vertices') or 0) < 3 or not isinstance(mesh.get('bones'), list)
-          or any(not isinstance(b, dict) or not isinstance(b.get('name'), str)
-                 for b in mesh['bones'])):
-        raise ValueError(f'{part}: invalid mesh/bone analysis')
+    # Every visual part can be revised independently; the registered house
+    # owns its socket rig, not the mesh named house.
+    validate_analysis(analysis, require_house_armature=False)
     return mesh
 
 

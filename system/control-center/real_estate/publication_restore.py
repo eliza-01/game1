@@ -14,7 +14,7 @@ import sqlite3
 import time
 import uuid
 
-from .rig_publication_policy import publication_fingerprint
+from .rig_publication_policy import publication_fingerprint, authored_house_bones
 
 
 def _safe_db(root: Path, relative_path: str) -> Path:
@@ -102,6 +102,9 @@ def restore_visual_part(root: Path, *, slug: str, part: str,
         with closing(sqlite3.connect(backup)) as copy:
             current.backup(copy)
         updated_skeleton = json.loads(current_row['skeleton_json'])
+        # Preserve the canonical rig before replacing the mesh that may have
+        # held its only legacy copy. Other visual entries stay untouched.
+        updated_skeleton['houseArmatureBones'] = authored_house_bones(updated_skeleton)
         updated_skeleton['meshes'] = [restored_mesh if mesh['name'] == part else mesh
                                       for mesh in updated_skeleton['meshes']]
         rig_current[part] = selected

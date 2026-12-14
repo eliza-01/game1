@@ -209,6 +209,9 @@
 .real-estate-placement { margin-top:20px; }
 .real-estate-placement-controls { display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:12px 0; }
 .real-estate-placement-controls label { display:grid;gap:5px;min-width:190px;flex:1; }
+.re-placement-type-picker { display:grid;gap:5px;min-width:190px;flex:1; }
+.re-placement-type-picker label[hidden] { display:none; }
+#real-estate-view .re-placement-type-picker select { width:100%;field-sizing:fixed; }
 .real-estate-placement-controls button { white-space:nowrap; }
 .real-estate-placement .table-wrap { margin-top:12px; }
 

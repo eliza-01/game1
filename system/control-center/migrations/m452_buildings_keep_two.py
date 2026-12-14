@@ -58,6 +58,7 @@ def migrate(root: Path = ROOT) -> dict:
             shutil.copy2(path, saved)
 
     from location_asset_store import LocationAssetStore
+    from services.location_publication_audit_keys import freeze_before_identity_change
     store = LocationAssetStore(root)
     removed = []
     for slug in RETIRE:
@@ -67,6 +68,7 @@ def migrate(root: Path = ROOT) -> dict:
     # Old aliases must not resolve deleted registrations back into Runtime.
     with store.connect() as connection:
         for slug in RETIRE:
+            freeze_before_identity_change(connection, slug)
             connection.execute('DELETE FROM location_asset_slug_aliases WHERE old_slug=? OR current_slug=?',
                                (slug, slug))
     store.export()

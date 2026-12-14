@@ -64,6 +64,7 @@ def migrate(root: Path = ROOT) -> dict:
             shutil.copy2(source, dest)
 
     from location_asset_store import LocationAssetStore
+    from services.location_publication_audit_keys import freeze_before_identity_change
     store = LocationAssetStore(root)
     removed = []
     for slug in retire:
@@ -71,6 +72,7 @@ def migrate(root: Path = ROOT) -> dict:
         removed.append({'slug': slug, 'archive': record.get('archived')})
     with store.connect() as connection:
         for slug in retire:
+            freeze_before_identity_change(connection, slug)
             connection.execute('DELETE FROM location_asset_slug_aliases WHERE old_slug=? OR current_slug=?',
                                (slug, slug))
     store.export()

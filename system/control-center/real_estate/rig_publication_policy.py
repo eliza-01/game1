@@ -16,7 +16,7 @@ def publication_fingerprint(source_sha: str, *, carrier: bool) -> str:
     return hashlib.sha256(f'{PUBLICATION_SCHEMA}:{role}:{source_sha}'.encode('utf-8')).hexdigest()
 
 
-from .rig_features import DOOR_HINGE
+from .rig_features import DOOR_HINGE, visual_weight_error
 from services.retired_col_mesh import strip_mesh_rows
 
 
@@ -50,14 +50,30 @@ def primary_part(analysis: dict) -> str:
     return min((str(m['name']) for m in meshes), key=lambda name: (name.casefold(), name))
 
 
+def authored_house_bones(analysis: dict) -> list[dict]:
+    """The authored house rig is independent of visual skinning.
+
+    Older stored reports carry it on a linked mesh; normalize those reports
+    once when projecting them, before replacing any individual visual mesh.
+    """
+    if 'houseArmatureBones' in analysis:
+        bones = analysis['houseArmatureBones']
+    else:
+        bones = next((m['bones'] for m in strip_mesh_rows(analysis).get('meshes', [])
+                      if str(m.get('armature') or '').casefold() == 'house_armature'
+                      and m.get('bones')), [])
+    if not isinstance(bones, list) or not bones:
+        raise ValueError('Real Estate requires house_armature Bones')
+    names = [b.get('name') if isinstance(b, dict) else None for b in bones]
+    if any(not isinstance(n, str) or not n for n in names) or len(set(names)) != len(names):
+        raise ValueError('house_armature bone names must be non-empty and unique')
+    _with_ancestors(set(names), {b['name']: b for b in bones})
+    return bones
+
+
 def carrier_bones(analysis: dict) -> list[dict]:
     """Sockets belong exclusively to an independent technical Model Asset."""
-    meshes = strip_mesh_rows(analysis).get('meshes', [])
-    linked = [m for m in meshes if
-              str(m.get('armature') or '').casefold() == 'house_armature' and m.get('bones')]
-    bones = linked[0]['bones'] if linked else analysis.get('houseArmatureBones', [])
-    if not bones:
-        raise ValueError('Real Estate requires house_armature Bones')
+    bones = authored_house_bones(analysis)
     return publish_bones_for_mesh({
         'name': 'rig_carrier', 'armature': 'house_armature',
         'bones': bones, 'influencedBones': [],
@@ -78,12 +94,7 @@ def publication_analysis(analysis: dict) -> dict:
     current = strip_mesh_rows(analysis)
     primary = primary_part(current)
     door = door_socket_owner(current)
-    source_rigs = [m for m in current['meshes'] if
-                   str(m.get('armature') or '').casefold() == 'house_armature']
-    canonical_bones = (source_rigs[0]['bones'] if source_rigs
-                       else current.get('houseArmatureBones', []))
-    if not canonical_bones:
-        raise ValueError('Real Estate requires an authored house_armature skeleton')
+    canonical_bones = authored_house_bones(current)
     entries = []
     for mesh in current['meshes']:
         # No visual Model Asset may contain the technical socket carrier.
@@ -92,7 +103,8 @@ def publication_analysis(analysis: dict) -> dict:
                   'generatedCarrierRig': False}
         scoped['publicationBones'] = publish_bones_for_mesh(scoped)
         entries.append(scoped)
-    return {**analysis, 'primaryPart': 'rig_carrier', 'doorSocketOwner': door,
+    return {**current, 'primaryPart': 'rig_carrier', 'doorSocketOwner': door,
+            'houseArmatureBones': canonical_bones,
             'carrierBones': carrier_bones(current), 'meshes': entries}
 
 
@@ -100,10 +112,9 @@ def publication_analysis(analysis: dict) -> dict:
 def validate_visual_weights(analysis: dict) -> None:
     """Only run on a new publication, not on historical catalog reads."""
     for mesh in analysis.get('meshes', []):
-        influences = set(mesh.get('influencedBones') or [])
-        if influences and influences != {DOOR_HINGE}:
-            raise ValueError(mesh['name'] + ': static mesh has bone weights; only '
-                             + DOOR_HINGE + ' is allowed on moving door/handles')
+        error = visual_weight_error(mesh)
+        if error:
+            raise ValueError(error)
 
 
 def publish_bones_for_mesh(entry: dict) -> list[dict]:

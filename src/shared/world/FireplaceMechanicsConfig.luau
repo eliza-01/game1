@@ -4,6 +4,7 @@
 local Tuning = require(script.Parent:WaitForChild("FireplaceMechanicsTuning"))
 local Config = {
     HouseAttachmentScales = Tuning.HouseAttachmentScales,
+    HousePotFlameScale = 0.5, -- visual only; does not change heat or timers
     FuelDurationSeconds = Tuning.FuelDurationSeconds,
     CampfireDurationSeconds = Tuning.CampfireDurationSeconds,
     EmbersDurationSeconds = Tuning.EmbersDurationSeconds,

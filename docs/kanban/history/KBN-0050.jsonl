@@ -1,1 +1,2 @@
 {"revision": 1, "time": "2026-12-14T17:10:23+00:00", "action": "create", "detail": "M817f: offline implementation; native pending", "beforeSha256": "", "afterSha256": "f661450504bbade1bd0aa3ad1b0e38afc6e6a849179de79dc03022682465a4c1"}
+{"revision": 2, "time": "2026-12-15T18:12:00+00:00", "action": "update", "detail": "M817q: house pot flame regression; native pending", "beforeSha256": "f661450504bbade1bd0aa3ad1b0e38afc6e6a849179de79dc03022682465a4c1", "afterSha256": "552d455c3ecba72055de9d2dc701bb6b46f22a1c7a57a5f0421b965b720235f2"}

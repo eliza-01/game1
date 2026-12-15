@@ -62,12 +62,15 @@ function Profile.normalize(data)
     end
     return result
 end
-function Profile.apply(emitter, settings, persistSettings)
+function Profile.apply(emitter, settings, persistSettings, visualScale)
     local s = Profile.normalize(settings)
+    -- Optional gameplay scale is applied after normalization: even a minimum
+    -- authored width/height can shrink. Saved settings and world offset stay intact.
+    local scale = visualScale or 1
     emitter.Rate = s.Rate
     emitter.Lifetime = NumberRange.new(s.LifetimeMin,s.LifetimeMax)
-    emitter.Speed = NumberRange.new(s.SpeedMin*s.Height,s.SpeedMax*s.Height)
-    emitter.Acceleration = Vector3.new(0,s.Acceleration*s.Height,0)
+    emitter.Speed = NumberRange.new(s.SpeedMin*s.Height*scale,s.SpeedMax*s.Height*scale)
+    emitter.Acceleration = Vector3.new(0,s.Acceleration*s.Height*scale,0)
     emitter.SpreadAngle = Vector2.new(s.SpreadX,s.SpreadZ)
     emitter.Drag = s.Drag
     emitter.TimeScale = s.TimeScale
@@ -80,7 +83,7 @@ function Profile.apply(emitter, settings, persistSettings)
     local sizes, colors, alpha = {}, {}, {}
     for _, stage in ipairs(Profile.stages) do
         local key,t = stage[1],stage[2]
-        local size = s.Width*s["Size"..key]
+        local size = s.Width*s["Size"..key]*scale
         table.insert(sizes, NumberSequenceKeypoint.new(t,size,size*s.SizeVariation))
         table.insert(colors, ColorSequenceKeypoint.new(t,s["Color"..key]))
         table.insert(alpha, NumberSequenceKeypoint.new(t,s["Alpha"..key]))

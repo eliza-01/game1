@@ -166,7 +166,7 @@ class UiPresentationIntegrationM443(unittest.TestCase):
         start=engine.index('local function removePot')
         end=engine.index('local function finishCooking')
         transitions=engine[start:end]
-        self.assertEqual(transitions.count('ensureFireVisual(state, state.fuelStage == "fire")'), 2)
+        self.assertEqual(transitions.count('ensureFireVisual(state, state.fuelStage == "fire" or state.fuelStage == "firewood")'), 2)
         self.assertNotIn('fuelRevision +=',transitions)
         self.assertNotIn('fuelEndsAt =',transitions)
 

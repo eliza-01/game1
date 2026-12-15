@@ -593,9 +593,9 @@
       "model_asset_id": "119003195385184",
       "model_published_hash": "62183b253431965da6fb865a426a56182e6514a43af8ec641900e4403178a4e5",
       "model_moderation": "Approved",
-      "revision": 8,
+      "revision": 9,
       "created_at": 1793726925.4643605,
-      "updated_at": 1797356595.741675,
+      "updated_at": 1797358700.5899062,
       "skeleton": {
         "schemaVersion": 1,
         "meshes": [
@@ -4738,7 +4738,7 @@
           "visualColor": "#857E70",
           "alphaEnabled": false,
           "glass": false,
-          "noCollide": true,
+          "noCollide": false,
           "collisionFidelity": "Box",
           "doubleSided": false,
           "destructible": false

@@ -110,10 +110,12 @@ local function ensureFireVisual(state: State, enabled: boolean)
         end
         fire = state.fire
     end
-    -- One live emitter: open campfire vs fireplace / under the pot.
+    -- One live emitter: open campfire, fireplace, or reduced house fire under a pot.
     -- Gameplay owns Enabled, and switching profiles does not restart fuel.
     local referenceMode = state.kind == "campfire" and state.potInstance == nil
     local mode = if referenceMode then "campfire" else "fireplace"
+    local underHousePot = state.kind == "house" and state.potInstance ~= nil
+    local visualMode = if underHousePot then "fireplace_with_pot" else mode
     local lightPreset = if referenceMode then Config.CampfireLight else Config.Light
     local light = state.light
     local function applyLight(target: Light)
@@ -146,15 +148,16 @@ local function ensureFireVisual(state: State, enabled: boolean)
         fire.Enabled = false
         state.fire = fire
     end
-    if state.visualMode ~= mode then
+    if state.visualMode ~= visualMode then
         local firePreset = BlockProfile.load(Workspace,HttpService,mode)
         local texture = BlockProfile.texture(Workspace:GetAttribute(BlockProfile.textureKey)) or BlockProfile.defaultTexture
         BlockProfile.configure(fire,texture)
-        local offset = BlockProfile.apply(fire,firePreset,false)
+        local scale = if underHousePot then Config.HousePotFlameScale else 1
+        local offset = BlockProfile.apply(fire,firePreset,false,scale)
         anchor:SetAttribute("Game1FireWorldUp",true)
         anchor:SetAttribute("Game1FireOffset",offset)
         anchor.CFrame = getFrame(state.socket).Rotation:Inverse() * CFrame.new(offset)
-        state.visualMode = mode
+        state.visualMode = visualMode
     end
     fire:SetAttribute("Game1GameplayFireEnabled",enabled)
     if fire.Parent ~= anchor then fire.Parent = anchor end
@@ -349,7 +352,7 @@ local function removePot(state: State)
     state.cookEndsAt = 0
     state.cookDuration = 0
     state.cookOwner = nil
-    if state.kind == "campfire" then ensureFireVisual(state, state.fuelStage == "fire") end
+    ensureFireVisual(state, state.fuelStage == "fire" or state.fuelStage == "firewood")
     syncAttributes(state)
 end
 
@@ -362,7 +365,7 @@ local function placePot(state: State): boolean
     state.potState = "idle"
     state.cookEndsAt = 0
     state.cookDuration = 0
-    if state.kind == "campfire" then ensureFireVisual(state, state.fuelStage == "fire") end
+    ensureFireVisual(state, state.fuelStage == "fire" or state.fuelStage == "firewood")
     syncAttributes(state)
     return true
 end

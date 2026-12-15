@@ -9,8 +9,8 @@
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0050.md",
   "dependsOn": [],
-  "revision": 1,
-  "updatedAt": "2026-12-14T17:10:23+00:00",
+  "revision": 2,
+  "updatedAt": "2026-12-15T18:12:00+00:00",
   "tasks": [
     {
       "id": "KBN-0050-T01",
@@ -21,6 +21,11 @@
       "id": "KBN-0050-T02",
       "title": "Native L5, L2 after actual socket authoring, campfire regression",
       "done": false
+    },
+    {
+      "id": "KBN-0050-T03",
+      "title": "M817q: house pot flame visual scale and restore",
+      "done": true
     }
   ],
   "acceptance": [
@@ -34,8 +39,14 @@
       "id": "KBN-0050-A02",
       "title": "Studio Play / published runtime",
       "status": "NOT_RUN",
-      "evidence": "See M817f workflow; L2 missing fireplace socket in saved inventory."
+      "evidence": "M817q: Studio Play L2/L5 and campfire regression pending, including pot scale and restore; Published Runtime NOT_RUN."
+    },
+    {
+      "id": "KBN-0050-A03",
+      "title": "M817q: shared profile scale and pot transition regression",
+      "status": "PASS",
+      "evidence": "3/3 offline: Lua profile with datatype doubles and source contract tests; no native visual verification."
     }
   ],
-  "specSha256": "d1415a39a4b4118d328f8b039ac700de39df2f9f84262d7e25544c1d8a8dde73"
+  "specSha256": "a23d4201617b514259b4e5196bec7057e9a44613266b87a65759c11f546ab290"
 }

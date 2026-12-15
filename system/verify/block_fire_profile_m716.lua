@@ -45,3 +45,29 @@ workspace.attributes[P.key('campfire')]='invalid'
 assert(P.load(workspace,http,'campfire').Rate==20)
 assert(P.texture('79775950728556')==P.defaultTexture and not P.texture('rbxtemp://test'))
 print('M716 actual shared profile: defaults, switching, normalized roundtrip, independent presets, native property mapping PASS')
+
+-- M817q: runtime scale is independent of saved profile, including minimum width/height.
+for _, settings in ipairs({house, changed, P.normalize({Width=0.05,Height=0.05,Acceleration=-0.5,OffsetY=-0.4})}) do
+    local normal = {attrs={}}
+    function normal:SetAttribute(k,v) self.attrs[k]=v end
+    local baseOffset = P.apply(normal,settings,false)
+    local oldSize = normal.Size
+    local oldSpeed, oldAcceleration = normal.Speed, normal.Acceleration
+    local oldRate, oldLifetime, oldTimeScale = normal.Rate,normal.Lifetime,normal.TimeScale
+    local smallOffset = P.apply(normal,settings,false,0.5)
+    assert(smallOffset.X==baseOffset.X and smallOffset.Y==baseOffset.Y and smallOffset.Z==baseOffset.Z)
+    assert(normal.Speed.Min==oldSpeed.Min*0.5 and normal.Speed.Max==oldSpeed.Max*0.5)
+    assert(normal.Acceleration.Y==oldAcceleration.Y*0.5)
+    for i,k in ipairs(oldSize) do
+        assert(normal.Size[i].Value==k.Value*0.5 and normal.Size[i].Envelope==k.Envelope*0.5)
+    end
+    assert(normal.Rate==oldRate and normal.Lifetime.Min==oldLifetime.Min and normal.Lifetime.Max==oldLifetime.Max and normal.TimeScale==oldTimeScale)
+    assert(normal.attrs.BlockFire_Width==nil)
+    -- Restore from original profile repeatedly (not cumulatively scaling).
+    P.apply(normal,settings,false,0.5)
+    assert(normal.Speed.Max==oldSpeed.Max*0.5)
+    P.apply(normal,settings,false,1)
+    assert(normal.Speed.Max==oldSpeed.Max and normal.Acceleration.Y==oldAcceleration.Y)
+    for i,k in ipairs(oldSize) do assert(normal.Size[i].Value==k.Value and normal.Size[i].Envelope==k.Envelope) end
+end
+print('M817q exact half-scale, no offset/timing changes, repeat and restore PASS')

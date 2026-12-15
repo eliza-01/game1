@@ -16,7 +16,7 @@ class GameplayBlockFireM716(unittest.TestCase):
         ui=read('system/studio-plugin/fire-tuner/fire_bone.lua')
         server=read('src/server/world/HouseFireplaceService.luau')
         self.assertIn('Profile.apply(emitter,settings,true)',editor)
-        self.assertIn('BlockProfile.apply(fire,firePreset,false)',server)
+        self.assertIn('BlockProfile.apply(fire,firePreset,false,scale)',server)
         self.assertIn('BlockFireProfile.luau',install)
         self.assertEqual(editor.count('__GAME1_BLOCK_PROFILE__'),1)
         self.assertIn('Block.saveGameplay(mode,Block.read(currentBlock))',ui)
@@ -30,12 +30,12 @@ class GameplayBlockFireM716(unittest.TestCase):
         self.assertNotIn('Instance.new("Fire")',server)
         self.assertIn('fire: ParticleEmitter?',server)
         self.assertIn('state.fire = child',visual)
-        self.assertIn('state.visualMode ~= mode',visual)
+        self.assertIn('state.visualMode ~= visualMode',visual)
         self.assertLess(visual.index('if not enabled and not fire then'),visual.index('Instance.new("ParticleEmitter")'))
         self.assertIn('fire:SetAttribute("Game1GameplayFireEnabled",enabled)',visual)
         self.assertIn('fire.Enabled = enabled',visual)
         pot=server.split('local function removePot',1)[1].split('local function finishCooking',1)[0]
-        self.assertEqual(pot.count('ensureFireVisual(state, state.fuelStage == "fire")'),2)
+        self.assertEqual(pot.count('ensureFireVisual(state, state.fuelStage == "fire" or state.fuelStage == "firewood")'),2)
         self.assertNotIn('fuelEndsAt =',pot)
         self.assertNotIn('fuelRevision +=',pot)
         embers=server.split('local function transitionToEmbers',1)[1].split('local function startFire',1)[0]

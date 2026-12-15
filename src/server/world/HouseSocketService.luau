@@ -23,16 +23,18 @@ local CameraSync = require(script.Parent.Parent:WaitForChild("character"):WaitFo
 local Effects = require(script.Parent:WaitForChild("HouseSocketEffects"))
 local Discovery = require(script.Parent:WaitForChild("HouseSocketDiscovery"))
 local Fireplace = require(script.Parent:WaitForChild("HouseFireplaceService"))
+local Chest = require(script.Parent:WaitForChild("HouseChestService"))
 
 local Service = {}
 type Entry = {sockets: {[string]: Attachment}, connections: {RBXScriptConnection}, generated: {Instance}}
 local registered: {[Model]: Entry} = {}
 local started = false
-type InteractionCooldown = {at: number, unlockedHouse: Model?}
+type InteractionCooldown = {at: number, unlockedHouse: Model?, unlockedSocket: string?}
 local cooldown: {[Player]: InteractionCooldown} = {}
 local INTERACTION_COOLDOWN = 0.45
 local feedback: RemoteEvent? = nil
-local refreshQueued: {[Model]: boolean} = {}
+type RefreshRequest = {force: boolean}
+local refreshQueued: {[Model]: RefreshRequest} = {}
 local watchedRoots: {[Model]: {RBXScriptConnection}} = {}
 -- A Studio debug request may arrive after a house was inserted by an authoring
 -- plugin. Only that explicit request is allowed to rescan the whole Workspace.
@@ -93,13 +95,21 @@ local function updateDoorPrompts(entry: Entry, house: Model)
     end
 end
 
+local function updateChestPrompts(entry: Entry, house: Model)
+    local socket = entry.sockets["chest_01_socket"]
+    if not socket then return end
+    local primary, alternate = Chest.Actions(house)
+    applyDoorAction(socket:FindFirstChild("Game1HouseInteraction"), primary)
+    applyDoorAction(socket:FindFirstChild("Game1HouseInteractionAlternate"), alternate)
+end
+
 local function handleInteraction(house: Model, name: string, player: Player, key: string, origin: any, direction: any)
     local entry = registered[house]
     local socket = entry and entry.sockets[name]
     local definition = Contract.Get(name)
     if not entry or not socket or not socket:IsDescendantOf(house) or not definition or not definition.interact then return end
     if key ~= "E" and key ~= "F" then return end
-    if definition.role ~= "elevator" and definition.role ~= "door" and definition.role ~= "fireplace" and key ~= "E" then return end
+    if definition.role ~= "elevator" and definition.role ~= "door" and definition.role ~= "fireplace" and definition.role ~= "chest" and key ~= "E" then return end
     -- Resolve the current server-owned action, not the client label or a
     -- separate lock socket. Reuse the exact policy that produces the HUD.
     local doorAction: any = nil
@@ -113,6 +123,10 @@ local function handleInteraction(house: Model, name: string, player: Player, key
         local primary, alternate = doorActions(entry, house)
         doorAction = if key == "E" then primary else alternate
         if not doorAction then return end
+    elseif definition.role == "chest" then
+        local primary, alternate = Chest.Actions(house)
+        doorAction = if key == "E" then primary else alternate
+        if not doorAction then return end
     end
     local pos = rootPosition(player)
     local prompt = socket:FindFirstChild(if key=="E" then "Game1HouseInteraction" else "Game1HouseInteractionAlternate")
@@ -121,13 +135,14 @@ local function handleInteraction(house: Model, name: string, player: Player, key
     local now = os.clock()
     local previous = cooldown[player]
     -- E unlock -> E open is one legitimate two-action sequence. Only a
-    -- successful unlock by this player on this exact house grants the bypass.
+    -- successful unlock by this player on this exact house AND socket grants the bypass.
     -- Every other request keeps the existing throttle; validation above and
     -- the moving-door policy still apply to both actions.
     local followsUnlock = previous and previous.unlockedHouse == house
-        and doorAction and doorAction.icon == "DoorOpen"
+        and previous.unlockedSocket == name
+        and doorAction and (doorAction.icon == "DoorOpen" or doorAction.opening == true)
     if previous and now - previous.at < INTERACTION_COOLDOWN and not followsUnlock then return end
-    local current: InteractionCooldown = {at = now, unlockedHouse = nil}
+    local current: InteractionCooldown = {at = now, unlockedHouse = nil, unlockedSocket = nil}
     cooldown[player] = current
     if definition.role == "door" then
         if doorAction.kind == "lock" then
@@ -136,6 +151,7 @@ local function handleInteraction(house: Model, name: string, player: Player, key
             local ok, reason = Padlock.Toggle(house, player, hasDoorLock(house, entry), open, Door.IsMoving(house))
             if ok and doorAction.icon == "LockOpen" then
                 current.unlockedHouse = house
+                current.unlockedSocket = name
             end
             if not ok and feedback then feedback:FireClient(player, reason) end
         elseif doorAction.kind == "door" then
@@ -152,7 +168,13 @@ local function handleInteraction(house: Model, name: string, player: Player, key
         local _ok, message = Elevator.Move(player, entry.sockets, name, key)
         if feedback then feedback:FireClient(player, message) end
     elseif definition.role == "chest" then
-        if feedback then feedback:FireClient(player, "Сундук пока недоступен") end
+        local ok, reason = Chest.Interact(house, player, doorAction)
+        if ok and doorAction.icon == "LockOpen" then
+            current.unlockedHouse = house
+            current.unlockedSocket = name
+        end
+        if not ok and reason ~= "" and feedback then feedback:FireClient(player, reason) end
+        updateChestPrompts(entry, house)
     elseif definition.role == "fireplace" then
         Fireplace.Interact(house, player, key)
     end
@@ -166,10 +188,12 @@ local function clear(house: Model)
         if record.unlockedHouse == house then record.unlockedHouse = nil end
     end
     refreshQueued[house] = nil
+    -- Disconnect house-owned listeners before destroying generated children.
+    for _, connection in entry.connections do connection:Disconnect() end
+    Chest.Unregister(house)
     Door.Cleanup(house)
     Fireplace.Unregister(house)
     PadlockVisuals.Clear(house)
-    for _, connection in entry.connections do connection:Disconnect() end
     for _, generated in entry.generated do generated:Destroy() end
 end
 
@@ -228,16 +252,18 @@ local function register(house: Model)
                 createPrompt(socket, definition, "E", definition.action)
                 if definition.role == "door" and hasDoorLock(house, entry) then
                     createPrompt(socket, definition, "F", "Навесить замок · ключ")
+                elseif definition.role == "chest" then
+                    createPrompt(socket, definition, "F", "Навесить замок · ключ")
                 elseif definition.role == "fireplace" then
                     createPrompt(socket, definition, "F", "Убрать котел")
                 end
             end
         end
-        if definition.placeholder then
-            local part = Effects.CreatePlaceholder(house, socket, definition.placeholder)
-            if part then
-                table.insert(entry.generated, part)
-            end
+        if definition.role == "chest" then
+            updateChestPrompts(entry, house) -- disabled until a real validated asset is ready
+            Chest.Register(house, socket, function()
+                if registered[house] == entry then updateChestPrompts(entry, house) end
+            end)
         elseif definition.role == "chimney" then
             chimneySmoke = Effects.StartSmoke(socket)
             chimneySmoke.Enabled = false
@@ -264,9 +290,6 @@ local function register(house: Model)
             end))
         end
     end
-    table.insert(entry.connections, house.AncestryChanged:Connect(function()
-        if not house:IsDescendantOf(Workspace) then clear(house) end
-    end))
     table.insert(entry.connections, house:GetAttributeChangedSignal("Game1PadlockAttached"):Connect(function()
         updateDoorPrompts(entry, house)
     end))
@@ -414,38 +437,6 @@ function Service.Start()
         end
     end
 
-    local function scheduleRefresh(house: Model)
-        if refreshQueued[house] then return end
-        refreshQueued[house] = true
-        task.defer(function()
-            if not refreshQueued[house] then return end
-            refreshQueued[house] = nil
-            if registered[house] then clear(house) end
-            if house:IsDescendantOf(Workspace) then safeRegister(house) end
-        end)
-    end
-
-    local function watchRoot(house: Model)
-        if watchedRoots[house] then return end
-        local connections: {RBXScriptConnection} = {}
-        watchedRoots[house] = connections
-        -- Asset sync may assign the slug after parenting all of the geometry.
-        table.insert(connections, house:GetAttributeChangedSignal("Game1RealEstateSlug"):Connect(function()
-            scheduleRefresh(house)
-        end))
-        table.insert(connections, house:GetAttributeChangedSignal("Game1RealEstateTemplate"):Connect(function()
-            scheduleRefresh(house)
-        end))
-        table.insert(connections, house.AncestryChanged:Connect(function()
-            if not house:IsDescendantOf(Workspace) then
-                for _, connection in connections do connection:Disconnect() end
-                watchedRoots[house] = nil
-                refreshQueued[house] = nil
-                clear(house)
-            end
-        end))
-    end
-
     local function needsRepair(house: Model, entry: Entry): boolean
         -- Real bones may become children of a previously registered shell.
         -- Compare the actual authoring sockets with the cached runtime map.
@@ -458,7 +449,7 @@ function Service.Start()
             if socket and definition.interact and authored and authored.sockets[name] then
                 local options = if definition.role == "elevator" then Elevator.Options(entry.sockets, name) else {}
                 local hasE = definition.role ~= "elevator"
-                local hasF = (definition.role == "door" and hasDoorLock(house, entry)) or definition.role == "fireplace"
+                local hasF = (definition.role == "door" and hasDoorLock(house, entry)) or definition.role == "fireplace" or definition.role == "chest"
                 for _, option in options do
                     if option.key == "E" then hasE = true end
                     if option.key == "F" then hasF = true end
@@ -470,12 +461,55 @@ function Service.Start()
         return false
     end
 
+    -- A topology notification is not a request to destroy runtime state. Only
+    -- real authoring changes require a rebind; identity changes force one.
+    local function scheduleRefresh(house: Model, force: boolean?)
+        local pending = refreshQueued[house]
+        if pending then
+            if force then pending.force = true end
+            return
+        end
+        local request: RefreshRequest = {force = force == true}
+        refreshQueued[house] = request
+        task.defer(function()
+            if refreshQueued[house] ~= request then return end
+            refreshQueued[house] = nil
+            if not house:IsDescendantOf(Workspace) then return end
+            local entry = registered[house]
+            if entry and not request.force and Discovery.IsHouse(house) and not needsRepair(house, entry) then return end
+            if entry then clear(house) end
+            safeRegister(house)
+        end)
+    end
+
+    local function watchRoot(house: Model)
+        if watchedRoots[house] then return end
+        local connections: {RBXScriptConnection} = {}
+        watchedRoots[house] = connections
+        -- Asset sync may assign the slug after parenting all of the geometry.
+        table.insert(connections, house:GetAttributeChangedSignal("Game1RealEstateSlug"):Connect(function()
+            scheduleRefresh(house, true)
+        end))
+        table.insert(connections, house:GetAttributeChangedSignal("Game1RealEstateTemplate"):Connect(function()
+            scheduleRefresh(house, true)
+        end))
+        table.insert(connections, house.AncestryChanged:Connect(function()
+            if not house:IsDescendantOf(Workspace) then
+                for _, connection in connections do connection:Disconnect() end
+                watchedRoots[house] = nil
+                refreshQueued[house] = nil
+                -- Never destroy descendants inside a hierarchy notification.
+                task.defer(function()
+                    if not house:IsDescendantOf(Workspace) then clear(house) end
+                end)
+            end
+        end))
+    end
+
     local function seeModel(model: Model)
         if not Discovery.IsPotentialHouseRoot(model) then return end
         watchRoot(model)
-        if not registered[model] then
-            safeRegister(model)
-        end
+        if not registered[model] then scheduleRefresh(model) end
     end
 
     local function snapshot(): {[string]: number}
@@ -527,9 +561,11 @@ function Service.Start()
     Workspace.DescendantAdded:Connect(function(descendant)
         if descendant:IsA("Model") then
             seeModel(descendant)
-            -- HouseRig and DoorAssembly can be inserted before the root slug.
+            -- Only authored structural children can establish a house root.
+            -- Runtime mounts (chest, lock, fuel, pot) are NOT house edits.
             local parent = descendant.Parent
-            if parent and parent:IsA("Model") and Discovery.IsPotentialHouseRoot(parent) then
+            if (descendant.Name == "HouseRig" or descendant.Name == "DoorAssembly")
+                and parent and parent:IsA("Model") and Discovery.IsPotentialHouseRoot(parent) then
                 watchRoot(parent)
                 scheduleRefresh(parent)
             end

@@ -169,6 +169,7 @@ GRASS_LIMITS = {
 ASSET_MECHANICS_DEFAULTS = {
     'gates_01': {'openSeconds': 1.0, 'closeSeconds': 1.0, 'reverse': False, 'openDistance': 12.0, 'closeDistance': 16.0},
     'grass_02': GRASS_DEFAULTS,
+    'chest_01': {'openDegrees': 55.0, 'openSeconds': 0.4, 'closeSeconds': 0.4, 'reverse': False},
 }
 
 
@@ -183,6 +184,17 @@ def normalize_asset_mechanics(change, base=None):
         if not isinstance(row, dict) or set(row) - set(result[slug]):
             raise ValueError(f'assetMechanics.{slug}: unknown field')
         for field, value in row.items():
+            if slug == 'chest_01':
+                if field == 'reverse':
+                    if type(value) is not bool:
+                        raise ValueError('chest_01.reverse must be boolean')
+                else:
+                    low, high = (1, 180) if field == 'openDegrees' else (0.1, 10)
+                    if type(value) not in (int, float) or not math.isfinite(value) or not low <= value <= high:
+                        raise ValueError(f'chest_01.{field} must be {low}..{high}')
+                    value = float(value)
+                result[slug][field] = value
+                continue
             if slug == 'grass_02':
                 if field in ('enabled', 'windEnabled', 'contactEnabled', 'leafBurstEnabled'):
                     if type(value) is not bool:

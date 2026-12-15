@@ -179,6 +179,12 @@ return table.freeze({
 			farDistance = 80,
 			maxBones = 288,
 		}),
+		chest_01 = table.freeze({
+			openDegrees = 55,
+			openSeconds = 0.4,
+			closeSeconds = 0.4,
+			reverse = false,
+		}),
 	}),
 	flora = table.freeze({
 		enabled = true,

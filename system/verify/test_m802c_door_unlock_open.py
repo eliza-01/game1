@@ -27,7 +27,7 @@ class M802c(unittest.TestCase):
         block = block.replace('if RunService:IsStudio() then "Дверь недоступна: " .. reason else "Дверь недоступна"', '(RunService:IsStudio() and "Дверь недоступна: " .. reason or "Дверь недоступна")')
         lock = (WORLD / 'HousePadlockService.luau').read_text(encoding='utf-8')
         lock = lock.replace('local RunService = game:GetService("RunService")', 'local RunService = {IsStudio=function() return true end}')
-        lock = re.sub(r': (?:Model|Player|boolean|\(boolean, string\))', '', lock).replace('typeof(', 'type(')
+        lock = re.sub(r': (?:Model|Player|boolean|string\?|\(boolean, string\))', '', lock).replace('typeof(', 'type(')
         constant = re.search(r'local INTERACTION_COOLDOWN = [\d.]+', source).group()
         program = '''
 table.freeze=function(t) return t end

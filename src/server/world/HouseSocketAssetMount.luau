@@ -16,7 +16,7 @@ local Visuals = require(script.Parent:WaitForChild("EnvironmentAssetVisuals"))
 
 local Mount = {}
 local prototypes: {[string]: Model} = {}
-local allowed = table.freeze({firewood_01 = true, embers_01 = true, cooking_pot_01 = true, padlock_02 = true})
+local allowed = table.freeze({firewood_01 = true, embers_01 = true, cooking_pot_01 = true, padlock_02 = true, chest_01 = true})
 local loading: {[string]: boolean} = {}
 
 local function canonicalModel(loaded: Model): Model
@@ -115,9 +115,11 @@ local function prototype(slug: string): Model?
     return model
 end
 
-function Mount.Spawn(slug: string, parent: Instance, socket: Attachment, ownerHeading: Vector3?, scale: number?): (Model?, Attachment?)
+-- With a nil parent, return a detached clone so the caller can validate its
+-- rig and initialize state before publishing it. Same upright mount either way.
+function Mount.Spawn(slug: string, parent: Instance?, socket: Attachment, ownerHeading: Vector3?, scale: number?): (Model?, Attachment?)
     local source = prototype(slug)
-    if not source then return nil, nil end
+    if not source or not socket.Parent then return nil, nil end
     local model = source:Clone()
     model.Name = slug
     -- Scale the detached clone, not the shared prototype. Native Model scaling

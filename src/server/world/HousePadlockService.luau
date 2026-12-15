@@ -7,15 +7,16 @@ local Padlock = {}
 Padlock.TestKeyAttribute = "Game1HouseTestKeyOwned"
 local ATTRIBUTE = "Game1PadlockAttached"
 
-function Padlock.Ensure(house: Model, hasSocket: boolean, doorOpen: boolean)
+function Padlock.Ensure(house: Model, hasSocket: boolean, doorOpen: boolean, attribute: string?)
+    attribute = attribute or ATTRIBUTE
     if not hasSocket then return end
-    if typeof(house:GetAttribute(ATTRIBUTE)) ~= "boolean" then
-        house:SetAttribute(ATTRIBUTE, not doorOpen)
+    if typeof(house:GetAttribute(attribute)) ~= "boolean" then
+        house:SetAttribute(attribute, not doorOpen)
     end
 end
 
-function Padlock.IsAttached(house: Model, hasSocket: boolean): boolean
-    return hasSocket and house:GetAttribute(ATTRIBUTE) == true
+function Padlock.IsAttached(house: Model, hasSocket: boolean, attribute: string?): boolean
+    return hasSocket and house:GetAttribute(attribute or ATTRIBUTE) == true
 end
 
 function Padlock.HasKey(player: Player): boolean
@@ -30,21 +31,22 @@ function Padlock.SetTestKey(player: Player, owned: boolean): boolean
     return true
 end
 
-function Padlock.CanAttach(house: Model, hasSocket: boolean, doorOpen: boolean, doorMoving: boolean): boolean
-    return hasSocket and not Padlock.IsAttached(house, hasSocket) and not doorOpen and not doorMoving
+function Padlock.CanAttach(house: Model, hasSocket: boolean, doorOpen: boolean, doorMoving: boolean, attribute: string?): boolean
+    return hasSocket and not Padlock.IsAttached(house, hasSocket, attribute) and not doorOpen and not doorMoving
 end
 
-function Padlock.Toggle(house: Model, player: Player, hasSocket: boolean, doorOpen: boolean, doorMoving: boolean): (boolean, string)
+function Padlock.Toggle(house: Model, player: Player, hasSocket: boolean, doorOpen: boolean, doorMoving: boolean, attribute: string?): (boolean, string)
+    attribute = attribute or ATTRIBUTE
     if not hasSocket then return false, "В доме нет навесного замка" end
     if not Padlock.HasKey(player) then return false, "Нужен ключ" end
-    if Padlock.IsAttached(house, true) then
-        house:SetAttribute(ATTRIBUTE, false)
+    if Padlock.IsAttached(house, true, attribute) then
+        house:SetAttribute(attribute, false)
         return true, "Замок снят · дверь разблокирована"
     end
-    if not Padlock.CanAttach(house, hasSocket, doorOpen, doorMoving) then
+    if not Padlock.CanAttach(house, hasSocket, doorOpen, doorMoving, attribute) then
         return false, "Нельзя навесить замок на открытую или движущуюся дверь"
     end
-    house:SetAttribute(ATTRIBUTE, true)
+    house:SetAttribute(attribute, true)
     return true, "Замок навешен · дверь заперта"
 end
 

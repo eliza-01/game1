@@ -1,47 +1,6 @@
 --!strict
--- Runtime-only visuals. No Model or Image publishing, and no persistent
--- authored assets. Stubs are intentionally primitive Parts until real assets exist.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SocketFacing = require(ReplicatedStorage:WaitForChild("Game1Shared")
-    :WaitForChild("world"):WaitForChild("SocketFacing"))
+-- Runtime-only chimney smoke. Chest assets use HouseChestService.
 local Effects = {}
-
-local function parentPart(socket: Attachment): BasePart?
-    local instance: Instance? = socket
-    while instance do
-        if instance:IsA("BasePart") then return instance end
-        instance = instance.Parent
-    end
-    return nil
-end
-
-function Effects.CreatePlaceholder(house: Model, socket: Attachment, kind: string): BasePart?
-    local owner = parentPart(socket)
-    if not owner then return nil end
-    local part = Instance.new("Part")
-    assert(kind == "chest", "unknown house placeholder: " .. kind)
-    part.Name = "Game1ChestPlaceholder"
-    part.Size = Vector3.new(2.2, 1.4, 1.3)
-    part.Material = Enum.Material.SmoothPlastic
-    part.Color = Color3.fromRGB(93, 99, 105)
-    part.Transparency = 0.4
-    part.Anchored = false
-    part.Massless = true
-    part.CanCollide = false
-    part.CanTouch = false
-    part.CanQuery = false
-    part.CastShadow = false
-    local isBone = socket:IsA("Bone")
-    local authoredFrame = if isBone then (socket :: Bone).TransformedWorldCFrame else socket.WorldCFrame
-    part.CFrame = SocketFacing.FullFrame(authoredFrame, isBone)
-    part:SetAttribute("Game1SocketPlaceholder", kind)
-    part.Parent = house
-    local weld = Instance.new("WeldConstraint")
-    weld.Part0 = owner
-    weld.Part1 = part
-    weld.Parent = part
-    return part
-end
 
 function Effects.StartSmoke(socket: Attachment): ParticleEmitter
     local emitter = Instance.new("ParticleEmitter")

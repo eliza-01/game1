@@ -1,9 +1,12 @@
 # Engineering rules — all game1 code
 
-## Актуальная база · M817f · 14.12.2026
+## Актуальная база · M817i · 14.12.2026
 
 Дамп `game1_diag_2026-12-14_20-10-23.zip` подтверждает M817e в исходниках и манифесте сокетов (revision 19). M817f — индивидуальный масштаб камина и компактный World Interaction → Sockets; код и offline-проверки, Studio/Published Runtime NOT_RUN. [Контракт и приёмка M817f](docs/workflows/M817F_FIREPLACE_SCALES_SOCKETS_RU.md) · [KBN-0050](docs/kanban/specs/KBN-0050.md).
 
+- M817i: `chest_01` использует существующий `HouseSocketAssetMount.Spawn` (как дрова и котёл), `HouseSpawnOrientation.Upright` с clearance=0. Удалён отдельный `CloneAtSocket`; визуал padlock_02 по прежнему `CloneOnPivot`. Native NOT_RUN.
+- M817h: устранение повторной регистрации дома при добавлении `chest_01` и других вложенных runtime-моделей; отложенная регистрация/очистка, проверка фактических привязок перед rebind. M817g не прошёл Studio Play (лог Maximum event re-entrancy depth exceeded); приёмка M817h открыта.
+- M817g: `chest_01` монтируется на `chest_01_socket`, открытие крышки 55°, существующий padlock_02, отдельное состояние от двери, настройки Mechanics → House → Chests. В сохранённой базе нет публикации chest_01 и зарегистрированных chest USE/AIM; M817g Studio FAIL, Published Runtime NOT_RUN. Хранилище и реальное владение ключом ещё не реализованы. [Контракт и приёмка M817g](docs/workflows/M817G_HOUSE_CHEST_RU.md) · [KBN-0051](docs/kanban/specs/KBN-0051.md).
 - Real Estate: опубликованы `house_level1_01` … `house_level5_01`; 197 сохранённых Placement Bind (40/39/39/39/40). У всех 40 L1 anchor local frame = identity (миграция M817d). Публикация модели не доказывает готовность механик.
 - Сокет двери = `door_01_hinge_socket`; растения = `houseplant_NN_socket`. Сырой FBX inventory остаётся историей публикации, а не доказательством Studio Sync. На L2–L4 сохранён `chimney_01_socket`, но отсутствует `fireplace_01_socket`; в текущем реестре House USE/AIM камин зарегистрирован только для L5. Не создавать фиктивные маркеры.
 - `config/mechanics/fireplace.json` → immutable Luau tuning: `HouseAttachmentScales` по полному slug дома; L2 fuel/pot = 0.5, остальные по умолчанию 1. Fuel включает дрова и угли. Костёр, размеры дома, Plot Bind, коллизии и таймеры неизменны.

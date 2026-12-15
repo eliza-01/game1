@@ -83,7 +83,7 @@ local function availableActions(socket: Attachment, selected: ProximityPrompt): 
     if #actions == 2 then
         local first = actions[1]:GetAttribute("Game1InteractionIcon")
         local second = actions[2]:GetAttribute("Game1InteractionIcon")
-        if (first == "DoorOpen" or first == "DoorClosed") and (second == "LockOpen" or second == "LockClosed") then
+        if first ~= "LockOpen" and first ~= "LockClosed" and (second == "LockOpen" or second == "LockClosed") then
             actions[1], actions[2] = actions[2], actions[1]
         end
     end

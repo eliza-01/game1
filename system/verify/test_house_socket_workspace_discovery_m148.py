@@ -59,7 +59,7 @@ class WorkspaceHouseDiscoveryM148(unittest.TestCase):
         self.assertIn('GetAttributeChangedSignal("Game1RealEstateTemplate")', service)
         self.assertIn('Workspace.DescendantAdded:Connect', service)
         self.assertIn('Workspace.DescendantRemoving:Connect', service)
-        self.assertIn('if refreshQueued[house] then return end', service)
+        self.assertIn('if refreshQueued[house] ~= request then return end', service)
         self.assertIn('for _, connection in connections do connection:Disconnect() end', service)
         self.assertNotIn('RunService.Heartbeat', service)
         client = source('src/client/dev/HouseSocketDebugController.luau')

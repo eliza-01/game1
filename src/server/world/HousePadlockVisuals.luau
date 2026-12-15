@@ -1,5 +1,5 @@
 --!strict
--- One visual set per house. The authoritative lock state remains HousePadlockService.
+-- One visual set per lockable assembly. Authoritative lock state remains HousePadlockService.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Contract = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("world"):WaitForChild("HouseSocketContract"))
 local Mount = require(script.Parent:WaitForChild("HouseSocketAssetMount"))
@@ -18,11 +18,16 @@ function Visuals.Clear(house: Model)
     end
 end
 
-function Visuals.SetAttached(house: Model, sockets: {[string]: Attachment}, attached: boolean)
+function Visuals.SetAttached(house: Model, sockets: {[string]: Attachment}, attached: boolean, mountNames: {string}?)
     local previous = states[house]
     if previous and previous.attached == attached then return end
     Visuals.Clear(house)
-    if not Contract.HasPadlock(sockets) then return end
+    local names = mountNames or Contract.PadlockSockets
+    local hasMount = false
+    for _, name in names do
+        if sockets[name] then hasMount = true; break end
+    end
+    if not hasMount then return end
     local state: State = {attached = attached, folder = nil}
     states[house] = state
     house:SetAttribute("Game1PadlockVisualStatus", if attached then "loading" else "detached")
@@ -33,7 +38,7 @@ function Visuals.SetAttached(house: Model, sockets: {[string]: Attachment}, atta
             local folder = Instance.new("Folder")
             folder.Name = "Game1PadlockVisuals"
             local expected, mounted = 0, 0
-            for _, name in Contract.PadlockSockets do
+            for _, name in names do
                 local socket = sockets[name]
                 if not socket then continue end
                 expected += 1

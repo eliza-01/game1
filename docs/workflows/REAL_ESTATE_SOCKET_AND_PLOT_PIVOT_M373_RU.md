@@ -25,7 +25,7 @@
 | Ось двери | `door_<NN>_hinge_socket` | Дверь и ручки могут быть отдельными MeshPart, со 100% весами на соответствующий hinge |
 | Ручка | Не является сокетом (M817e) | Геометрия ручек следует hinge; взаимодействие только через Door USE/AIM на hinge. |
 | Замок | `door_<NN>_padlock_<NN>_inside_socket`, `door_<NN>_padlock_<NN>_outside_socket` | Дочерние кости hinge. Имя без стороны — устаревшее и не используется |
-| Сундук | `chest_<NN>_socket` | Пример `chest_01_socket` |
+| Сундук | `chest_<NN>_socket` | `chest_01_socket` — неподвижный mount и USE/AIM дома. Внутренние `chest_01_hinge_socket` и `chest_01_padlock_socket` принадлежат Location Asset `chest_01` (M817g). |
 | Дымоход | `chimney_<NN>_socket` | Пример `chimney_01_socket` |
 | Камин | `fireplace_<NN>_socket` | Пример `fireplace_01_socket` |
 | Растения | `houseplant_01_socket`…`houseplant_15_socket` | M817e: двухзначный индекс, обязательный суффикс `_socket`. |

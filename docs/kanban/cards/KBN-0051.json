@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "id": "KBN-0051",
+  "title": "Real Estate · Chest lid and padlock",
+  "domain": "Gameplay",
+  "status": "VALIDATING",
+  "priority": "P1",
+  "owner": "Owner + Codex",
+  "favorite": false,
+  "specPath": "docs/kanban/specs/KBN-0051.md",
+  "dependsOn": [],
+  "revision": 3,
+  "updatedAt": "2026-12-14T20:58:00+00:00",
+  "tasks": [
+    {
+      "id": "KBN-0051-T01",
+      "title": "Chest mount, bone pose, shared lock policy, settings and tests (M817g)",
+      "done": true
+    },
+    {
+      "id": "KBN-0051-T02",
+      "title": "Publish chest_01, register USE/AIM, native multiplayer and streaming acceptance",
+      "done": false
+    },
+    {
+      "id": "KBN-0051-T03",
+      "title": "M817h: stop self-triggered house rebind and defer cleanup",
+      "done": true
+    },
+    {
+      "id": "KBN-0051-T04",
+      "title": "M817i: reuse existing upright mount for chest; remove separate mount",
+      "done": true
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "KBN-0051-A01",
+      "title": "Offline policy, lifecycle, settings and regressions",
+      "status": "PASS",
+      "evidence": "80 offline tests including M817g (4/4), Lua engine doubles, Chromium settings, door and fireplace regressions; native NOT_RUN."
+    },
+    {
+      "id": "KBN-0051-A02",
+      "title": "Studio Play / Published Runtime",
+      "status": "NOT_RUN",
+      "evidence": "M817g Studio FAIL: event re-entrancy log. M817h/i native retest pending: upright chest placement, hinge, lock, door, fireplace, removal."
+    }
+  ],
+  "specSha256": "257e8d63b5158b0f1e44e3fd38e9801761479ff0286b98f97a3470d022789c0c"
+}

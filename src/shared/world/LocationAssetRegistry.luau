@@ -857,9 +857,9 @@ return table.freeze({
 			textureAssetId = "",
 			textureUsesAlpha = nil,
 			atlasVariantId = 0,
-			bindingRevision = 2,
+			bindingRevision = 4,
 			destructible = false,
-			meshOptions = table.freeze({["metal"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#666666",["visualMaterial"]="Concrete"}),["stone"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#8E8E8E",["visualMaterial"]="Slate"}),["wood"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#6F5137",["visualMaterial"]="Wood"})}),
+			meshOptions = table.freeze({["metal"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#919191",["visualMaterial"]="Concrete"}),["stone"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#8E8E8E",["visualMaterial"]="Slate"}),["wood"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#996E4C",["visualMaterial"]="Wood"})}),
 		}),
 		["embers_01"] = table.freeze({
 			slug = "embers_01",

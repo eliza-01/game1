@@ -3831,11 +3831,254 @@
         }
       },
       "collisionBlueprintNeedsCapture": false,
-      "collisionBlueprintRetainedRevision": 0,
-      "collisionBlueprintRevision": 0,
-      "collisionBlueprintPartCount": 0,
-      "collisionBlueprint": null,
-      "collisionBlueprintSha256": "",
+      "collisionBlueprintRetainedRevision": 1,
+      "collisionBlueprintRevision": 1,
+      "collisionBlueprintPartCount": 8,
+      "collisionBlueprint": {
+        "anchor": {
+          "localCFrame": [
+            0.5333251953125,
+            4.947113037109375,
+            -8.641464233398438,
+            1.0,
+            -2.4492937051703357e-16,
+            0.0,
+            0.0,
+            -2.821299744937278e-07,
+            1.0,
+            0.0,
+            -1.0,
+            -2.821299744937278e-07
+          ],
+          "meshId": "102541638658561",
+          "size": [
+            15.659317970275879,
+            4.960072994232178,
+            11.177742958068848
+          ]
+        },
+        "parts": [
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0001",
+            "localCFrame": [
+              6.75091552734375,
+              5.01239013671875,
+              -3.7975234985351562,
+              -0.04244929552078247,
+              -2.4492937051703357e-16,
+              0.9990986585617065,
+              -0.9990986585617065,
+              -2.821299744937278e-07,
+              -0.04244929552078247,
+              2.8187565703774453e-07,
+              -1.0,
+              1.1976226232945919e-08
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              8.54835033416748,
+              7.707956790924072,
+              1.1801836490631104
+            ]
+          },
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0002",
+            "localCFrame": [
+              0.614990234375,
+              8.21673583984375,
+              -4.168479919433594,
+              -0.9999993443489075,
+              -2.4492937051703357e-16,
+              0.001102060079574585,
+              -0.001102060079574585,
+              -2.821299744937278e-07,
+              -0.9999993443489075,
+              3.1091929031390464e-10,
+              -1.0,
+              2.821298039634712e-07
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              11.35185718536377,
+              8.449875831604004,
+              1.1801836490631104
+            ]
+          },
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0003",
+            "localCFrame": [
+              2.61248779296875,
+              3.990753173828125,
+              -1.0446205139160156,
+              -0.8901904821395874,
+              -0.17195263504981995,
+              -0.42189255356788635,
+              0.41423529386520386,
+              0.08001495897769928,
+              -0.9066458940505981,
+              0.18965785205364227,
+              -0.9818503260612488,
+              2.923774786722788e-07
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              4.519317626953125,
+              1.9799097776412964,
+              1.7119191884994507
+            ]
+          },
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0004",
+            "localCFrame": [
+              0.39129638671875,
+              7.302825927734375,
+              -8.916332244873047,
+              -0.01441413164138794,
+              -0.9997377395629883,
+              -0.017800018191337585,
+              -0.8198156356811523,
+              0.0016246140003204346,
+              0.5726253986358643,
+              -0.5724462866783142,
+              0.022846639156341553,
+              -0.8196239471435547
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              7.791601657867432,
+              15.354055404663086,
+              1.1092804670333862
+            ]
+          },
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0005",
+            "localCFrame": [
+              0.36993408203125,
+              2.225982666015625,
+              -9.48858642578125,
+              0.009731560945510864,
+              -0.9997376799583435,
+              -0.020734116435050964,
+              -0.8728399276733398,
+              0.0016246438026428223,
+              -0.4880039095878601,
+              0.48790961503982544,
+              0.02284659445285797,
+              -0.8725950717926025
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              6.425315856933594,
+              15.354055404663086,
+              1.1801836490631104
+            ]
+          },
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0006",
+            "localCFrame": [
+              -2.79827880859375,
+              5.5103759765625,
+              -2.889850616455078,
+              -0.9999993443489075,
+              -2.4492937051703357e-16,
+              0.001102060079574585,
+              -0.001102060079574585,
+              -2.821299744937278e-07,
+              -0.9999993443489075,
+              3.1091929031390464e-10,
+              -1.0,
+              2.821298039634712e-07
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              4.519317626953125,
+              5.892614841461182,
+              4.427701950073242
+            ]
+          },
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0007",
+            "localCFrame": [
+              -2.81549072265625,
+              5.198699951171875,
+              -12.235275268554688,
+              -0.01539275050163269,
+              -2.4492937051703357e-16,
+              0.9998815655708313,
+              -0.9998815655708313,
+              -2.821299744937278e-07,
+              -0.01539275050163269,
+              2.8209657898514706e-07,
+              -1.0,
+              4.342751935837441e-09
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              2.1718451976776123,
+              3.287045478820801,
+              2.908904552459717
+            ]
+          },
+          {
+            "canQuery": true,
+            "canTouch": true,
+            "collisionGroup": "Default",
+            "id": "part_0008",
+            "localCFrame": [
+              -5.54638671875,
+              5.51019287109375,
+              -4.263885498046875,
+              -0.01539275050163269,
+              -2.4492937051703357e-16,
+              0.9998815655708313,
+              -0.9998815655708313,
+              -2.821299744937278e-07,
+              -0.01539275050163269,
+              2.8209657898514706e-07,
+              -1.0,
+              4.342751935837441e-09
+            ],
+            "name": "Part",
+            "shape": "Block",
+            "size": [
+              7.921594619750977,
+              8.640687942504883,
+              1.1801836490631104
+            ]
+          }
+        ],
+        "pivot": "Model:GetPivot()",
+        "schemaVersion": 2
+      },
+      "collisionBlueprintSha256": "8042a93e0a7df8024d2ac1b4ea69f157324664ba73e5ad333c35f83bfce7a29f",
       "surfaceMaterial": "brick",
       "appearanceMode": "material",
       "visualMaterial": "Plastic",
@@ -16383,9 +16626,9 @@
       "model_published_sha256": "d5f584a9f000604d6f08aa726ec3f005ccb5172c0231398e150ba1b7b46b342b",
       "model_moderation_state": "Approved",
       "destructible": false,
-      "revision": 2,
+      "revision": 4,
       "created_at": 1797278955.5645206,
-      "updated_at": 1797278988.7339864,
+      "updated_at": 1797282749.8438,
       "published_at": 1797278988.7339864,
       "surface_material": "wood",
       "alpha_enabled": 0,
@@ -16759,7 +17002,7 @@
           "doubleSided": false,
           "glass": false,
           "noCollide": true,
-          "visualColor": "#666666",
+          "visualColor": "#919191",
           "visualMaterial": "Concrete"
         },
         "stone": {
@@ -16777,7 +17020,7 @@
           "doubleSided": false,
           "glass": false,
           "noCollide": true,
-          "visualColor": "#6F5137",
+          "visualColor": "#996E4C",
           "visualMaterial": "Wood"
         }
       },
@@ -16809,11 +17052,24 @@
       "textureUsesAlpha": null,
       "meshAtlasesCurrent": true,
       "atlasVariantId": 0,
-      "bindingRevision": 2,
+      "bindingRevision": 4,
       "atlasLegacyWarning": false,
       "status": "PUBLISHED",
       "category_label": "Prop",
-      "publishedVisualMeshes": [],
+      "publishedVisualMeshes": [
+        {
+          "meshId": "75590066743447",
+          "name": "stone"
+        },
+        {
+          "meshId": "84550922422974",
+          "name": "wood"
+        },
+        {
+          "meshId": "97720092271017",
+          "name": "metal"
+        }
+      ],
       "aliases": []
     },
     {

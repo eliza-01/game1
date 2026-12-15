@@ -29,7 +29,7 @@ class M666(unittest.TestCase):
         mounts = mounts.replace('(sockets: {[string]: any}): boolean', '(sockets)').replace('in Contract.PadlockSockets do', 'in ipairs(Contract.PadlockSockets) do')
         lock = read('src/server/world/HousePadlockService.luau')
         lock = lock.replace('local RunService = game:GetService("RunService")', 'local RunService = {IsStudio=function() return true end}')
-        lock = re.sub(r': (?:Model|Player|boolean|\(boolean, string\))', '', lock).replace('typeof(', 'type(')
+        lock = re.sub(r': (?:Model|Player|boolean|string\?|\(boolean, string\))', '', lock).replace('typeof(', 'type(')
         script = '''table.freeze=function(t) return t end
 local DoorActions=assert(loadfile(arg[1]))()
 local Contract={}

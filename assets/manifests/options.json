@@ -251,6 +251,12 @@
       "nearDistance": 35,
       "farDistance": 80,
       "maxBones": 288
+    },
+    "chest_01": {
+      "openDegrees": 55.0,
+      "openSeconds": 0.4,
+      "closeSeconds": 0.4,
+      "reverse": false
     }
   },
   "rotations": {

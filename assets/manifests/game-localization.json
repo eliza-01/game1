@@ -212,6 +212,21 @@
           "ko-kr": "상자 열기"
         }
       },
+      "action.close_chest": {
+        "source": "Закрыть сундук",
+        "translations": {
+          "ru-ru": "Закрыть сундук",
+          "en-us": "Close chest",
+          "de-de": "Truhe schließen",
+          "zh-cn": "关闭宝箱",
+          "it-it": "Chiudi forziere",
+          "es-es": "Cerrar cofre",
+          "fr-fr": "Fermer le coffre",
+          "pt-br": "Fechar baú",
+          "ja-jp": "宝箱を閉じる",
+          "ko-kr": "상자 닫기"
+        }
+      },
       "action.up_second": {
         "source": "Подняться на 2 этаж",
         "translations": {
@@ -782,21 +797,6 @@
           "pt-br": "Porta indisponível",
           "ja-jp": "ドアを操作できません",
           "ko-kr": "문을 사용할 수 없음"
-        }
-      },
-      "hud.chest_unavailable": {
-        "source": "Сундук пока недоступен",
-        "translations": {
-          "ru-ru": "Сундук пока недоступен",
-          "en-us": "Chest not available yet",
-          "de-de": "Truhe noch nicht verfügbar",
-          "zh-cn": "宝箱暂不可用",
-          "it-it": "Forziere non ancora disponibile",
-          "es-es": "Cofre aún no disponible",
-          "fr-fr": "Coffre pas encore disponible",
-          "pt-br": "Baú ainda indisponível",
-          "ja-jp": "宝箱はまだ使えません",
-          "ko-kr": "상자를 아직 사용할 수 없음"
         }
       },
       "hud.meal_ready": {

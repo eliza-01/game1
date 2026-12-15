@@ -61,6 +61,7 @@ class M455Localization(unittest.TestCase):
         critical = [
             'src/shared/world/HouseSocketContract.luau',
             'src/server/world/HousePadlockService.luau',
+            'src/server/world/HouseDoorActions.luau',
             'src/server/world/HouseSocketService.luau',
             'src/server/world/HouseElevatorService.luau',
             'src/server/world/HouseFireplaceService.luau',
@@ -72,7 +73,7 @@ class M455Localization(unittest.TestCase):
             'Открыть дверь', 'Закрыть дверь', 'Открыть сундук', 'Разжечь огонь',
             'Убрать котел', 'Поставить котел', 'Добавить ингредиенты', 'Блюдо готовится',
             'Навесить замок · ключ', 'Нужен ключ', 'Замок снят · дверь разблокирована',
-            'Сундук пока недоступен', 'Огонь разожжён', 'Ингредиенты добавлены',
+            'Закрыть сундук', 'Огонь разожжён', 'Ингредиенты добавлены',
         ):
             self.assertIn(literal, self.source_map)
             self.assertTrue(any(literal in (ROOT / file).read_text(encoding='utf-8') for file in critical), literal)

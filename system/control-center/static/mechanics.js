@@ -5,6 +5,7 @@
   if (!root) return;
   const get = id => document.getElementById(id);
   const state = {catalog: null, domain: 'house', query: '', open: null, mode: new Map(), sources: new Map(), errors: new Map(), fireplaceSettings: null, fireplaceLimits: null, fireplaceBusy: false};
+  state.mode.set('chest','settings');
   state.mode.set('woodcutting','settings');
   state.mode.set('windmill-02','settings');
   state.mode.set('gates-01','settings');
@@ -141,6 +142,12 @@
     host.append(form);
   }
   const ASSET_SETTINGS = {
+    'chest': {group:'assetMechanics', slug:'chest_01', fields:[
+      ['openDegrees','Open angle · °','number',1,180],
+      ['openSeconds','Open · sec','number',0.1,10],
+      ['closeSeconds','Close · sec','number',0.1,10],
+      ['reverse','Reverse direction','checkbox'],
+    ]},
     'character-swimming': {group:'playerSwimming', fields:[
       ['enabled','Swimming enabled','checkbox'],
       ['speedMultiplier','Speed · run multiplier','number',0.1,1],

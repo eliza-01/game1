@@ -8,7 +8,6 @@ export type SocketDefinition = {
     role: string,
     action: string,
     interact: boolean,
-    placeholder: string?,
     optional: boolean?,
 }
 
@@ -16,7 +15,7 @@ local definitions: {SocketDefinition} = {
     {name = "door_01_hinge_socket", role = "door", action = "Открыть дверь", interact = true, optional = true},
     {name = "door_01_padlock_01_outside_socket", role = "padlock_mount", action = "Опора замка", interact = false, optional = true},
     {name = "door_01_padlock_01_inside_socket", role = "padlock_mount", action = "Опора замка", interact = false, optional = true},
-    {name = "chest_01_socket", role = "chest", action = "Открыть сундук", interact = true, placeholder = "chest"},
+    {name = "chest_01_socket", role = "chest", action = "Открыть сундук", interact = true},
     {name = "elevator_01_socket", role = "elevator", action = "Подняться на 2 этаж", interact = true},
     {name = "elevator_02_socket", role = "elevator", action = "Спуститься на 1 этаж", interact = true, optional = true},
     {name = "elevator_03_socket", role = "elevator", action = "Спуститься на 2 этаж", interact = true, optional = true},

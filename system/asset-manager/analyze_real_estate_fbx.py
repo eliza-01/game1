@@ -52,10 +52,8 @@ def analyze(source, only_part=None, extract=False):
         mesh = find_mesh(bpy, name)
         rig = find_rig(bpy, mesh, name)
         record = describe_mesh(bpy, mesh, rig)
-        if record['influencedBones']:
-            from real_estate.rig_features import shutter_hinges, inspect_shutter_skin
-            if shutter_hinges(record):
-                record['shutterSkin'] = inspect_shutter_skin(mesh, set(record['influencedBones']))
+        from real_estate.rig_features import inspect_visual_skin
+        inspect_visual_skin(mesh, record)
         if name in placements:
             record['authoredPlacement'] = placements[name]
         meshes.append(record)

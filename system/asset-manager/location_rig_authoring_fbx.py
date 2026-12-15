@@ -11,6 +11,8 @@ from pathlib import Path
 import bpy
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_rig_carrier import create_rig_carrier
+from bone_weight_survival import has_rigid_hinge
+import model_publication
 from model_publication import (
     assert_skin_complete, clean_scene, export_model, linked_meshes, prepare_rig,
 )
@@ -61,17 +63,23 @@ def main(source, output, report_path):
     if len(carrier) > 1:
         raise ValueError('duplicate rig_carrier')
     rig = ensure_armature(objects)
+    hinged = has_rigid_hinge(b.name for b in rig.data.bones)
+    skin_report = None
+    if hinged:
+        skin_report = model_publication.prepare_hinged_location_skin(
+            rig, linked_meshes(rig), has_carrier=bool(carrier))
     if not carrier:
         create_rig_carrier(rig)
     objects = sorted((o for o in bpy.context.scene.objects if o.type in {'MESH', 'ARMATURE'}), key=lambda o: o.name)
     # The new carrier belongs to this authoring FBX. It is not a staging-only
     # Roblox MeshPart, and is never synthesized while placing a model.
     manifest = describe(objects, rig)
-    # The original FBX may contain partial visual skin (e.g. unweighted vertices).
-    # Canonical authoring, unlike publication staging, may normalize that skin.
-    # Reuse Character's tested planner on this NEW FBX revision only; the
-    # registered source is never modified and no Studio repair is performed.
-    skin_report = prepare_rig(rig, linked_meshes(rig))
+    # Rigid hinged props keep stationary vertices stationary. The existing
+    # deformation coverage policy for non-hinge rigs (e.g. trees) is unchanged.
+    if hinged:
+        assert_skin_complete(rig, linked_meshes(rig))
+    else:
+        skin_report = prepare_rig(rig, linked_meshes(rig))
     export_model(output, objects, no_textures=True)
     # Validate a real FBX round-trip before returning the authored file.
     clean_scene()

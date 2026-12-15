@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from .rig_features import feature_warnings, shutter_hinges, visual_weight_error
+from .rig_features import DOOR_HINGE, feature_warnings, shutter_hinges, visual_weight_error
 from services.retired_col_mesh import retired
 from .rig_publication_policy import publish_bones_for_mesh, carrier_bones, authored_house_bones
 
@@ -187,6 +187,9 @@ def assert_rig_survived(expected: dict, actual: dict, part: str) -> None:
     if len(visuals) != 1 or carriers:
         raise ValueError('visual publication must not contain rig_carrier')
     new = visuals[0]
+    if DOOR_HINGE in old.get('influencedBones', []):
+        if (new.get('doorSkin') or {}).get('unweightedVertices', 0):
+            raise ValueError(f'{part}: staged door contains stationary/unweighted vertices')
     if shutter_hinges(old):
         error = visual_weight_error(new)
         if error or not new.get('shutterSkin'):

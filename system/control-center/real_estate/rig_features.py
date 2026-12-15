@@ -44,15 +44,24 @@ def assert_shutter_revision(previous: dict, replacement: dict) -> None:
         raise ValueError('Shutter hinge ownership changed; replace the complete house FBX (including rig_carrier).')
 
 
-def inspect_shutter_skin(mesh, influences: set[str]) -> dict:
-    """Blender vertex groups: never let the generic survival planner skin a frame."""
+def inspect_rigid_skin(mesh, influences: set[str]) -> dict:
+    """Blender vertex groups: distinguish fixed geometry from hinge geometry."""
     groups = {g.index: g.name for g in mesh.vertex_groups if g.name in influences}
     unweighted = blended = 0
     for vertex in mesh.data.vertices:
-        count = sum(1 for g in vertex.groups if g.group in groups and g.weight > 0)
+        count = sum(1 for g in vertex.groups if g.group in groups and g.weight > 1e-8)
         unweighted += count == 0
         blended += count > 1
     return {'unweightedVertices': unweighted, 'blendedVertices': blended}
+
+
+def inspect_visual_skin(mesh, record: dict) -> None:
+    """Record rigid coverage before any publication weight preparation."""
+    influences = set(record.get('influencedBones') or [])
+    if DOOR_HINGE in influences:
+        record['doorSkin'] = inspect_rigid_skin(mesh, {DOOR_HINGE})
+    if shutter_hinges(record):
+        record['shutterSkin'] = inspect_rigid_skin(mesh, influences)
 
 
 def bone_role(part: str, name: str) -> str:
@@ -71,6 +80,12 @@ def visual_weight_error(mesh: dict) -> str | None:
         return (f"{mesh['name']}: invalid visual bone weights; only {DOOR_HINGE} "
                 "or canonical window_NN_shutter_01/02_socket hinges are allowed, "
                 "not both on the same mesh. Weighted bones: " + ', '.join(sorted(influences)))
+    if DOOR_HINGE in influences:
+        uncovered = (mesh.get('doorSkin') or {}).get('unweightedVertices', 0)
+        if uncovered:
+            return (f"{mesh['name']}: {uncovered} vertices have no door hinge weight. "
+                    "DoorAssembly moves the whole MeshPart; separate stationary geometry "
+                    "(frame/hinge hardware) into an unweighted mesh in Blender.")
     if not shutters:
         return None
     if mesh.get('name') == 'door':

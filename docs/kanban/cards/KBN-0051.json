@@ -9,8 +9,8 @@
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0051.md",
   "dependsOn": [],
-  "revision": 3,
-  "updatedAt": "2026-12-14T20:58:00+00:00",
+  "revision": 4,
+  "updatedAt": "2026-12-15T20:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0051-T01",
@@ -31,6 +31,16 @@
       "id": "KBN-0051-T04",
       "title": "M817i: reuse existing upright mount for chest; remove separate mount",
       "done": true
+    },
+    {
+      "id": "KBN-0051-T05",
+      "title": "M817r: preserve zero-weight hinge geometry in FBX authoring and guard mixed house doors",
+      "done": true
+    },
+    {
+      "id": "KBN-0051-T06",
+      "title": "Republish corrected chest and house meshes; validate stationary geometry in Studio",
+      "done": false
     }
   ],
   "acceptance": [
@@ -44,8 +54,8 @@
       "id": "KBN-0051-A02",
       "title": "Studio Play / Published Runtime",
       "status": "NOT_RUN",
-      "evidence": "M817g Studio FAIL: event re-entrancy log. M817h/i native retest pending: upright chest placement, hinge, lock, door, fireplace, removal."
+      "evidence": "M817g Studio FAIL: event re-entrancy log. M817h/i native retest pending: upright chest placement, hinge, lock, door, fireplace, removal. M817r: owner reports rear chest wall and fixed door hinge move; republish original/corrected FBX, native retest pending."
     }
   ],
-  "specSha256": "257e8d63b5158b0f1e44e3fd38e9801761479ff0286b98f97a3470d022789c0c"
+  "specSha256": "6499298418784073045477d9647472248531f7dc3492044ca24a972fd16ca6ef"
 }

@@ -44,10 +44,8 @@ def main(source, output, texture_config, selected_part=None):
             'bones':[{'name':b.name,'parent':b.parent.name if b.parent else ''}
                      for b in source_rig.data.bones] if source_rig else [],
             'influencedBones':sorted(used)}
-        if used:
-            from real_estate.rig_features import shutter_hinges, inspect_shutter_skin
-            if shutter_hinges(record):
-                record['shutterSkin'] = inspect_shutter_skin(obj, used)
+        from real_estate.rig_features import inspect_visual_skin
+        inspect_visual_skin(obj, record)
         source_manifests.append(record)
     for original in source_manifests:
         if original['armature'] and original['armature'].casefold() != 'house_armature':

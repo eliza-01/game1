@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "slug": "chest_01",
-  "sourceSha256": "d5f584a9f000604d6f08aa726ec3f005ccb5172c0231398e150ba1b7b46b342b",
+  "sourceSha256": "26f8a6797ba3f307dbb73f6fb39582fa4ee881ed9d74c88a81856f9619ff6acc",
   "analysis": {
     "schemaVersion": 1,
     "meshes": [
@@ -53,11 +53,33 @@
               0.0,
               1.0
             ]
+          },
+          {
+            "name": "rig_static",
+            "parent": "",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              1.1481082,
+              0.0,
+              0.0,
+              1.0,
+              1.7141355,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
           }
         ],
         "influencedBones": [
           "chest_01_hinge_socket",
-          "chest_01_padlock_socket"
+          "rig_static"
         ],
         "role": "visual",
         "physics": {
@@ -73,7 +95,7 @@
       {
         "name": "rig_carrier",
         "armature": "chest_01_armature",
-        "vertices": 6,
+        "vertices": 9,
         "bones": [
           {
             "name": "chest_01_hinge_socket",
@@ -118,11 +140,34 @@
               0.0,
               1.0
             ]
+          },
+          {
+            "name": "rig_static",
+            "parent": "",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              1.1481082,
+              0.0,
+              0.0,
+              1.0,
+              1.7141355,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
           }
         ],
         "influencedBones": [
           "chest_01_hinge_socket",
-          "chest_01_padlock_socket"
+          "chest_01_padlock_socket",
+          "rig_static"
         ],
         "role": "carrier",
         "physics": {
@@ -183,11 +228,33 @@
               0.0,
               1.0
             ]
+          },
+          {
+            "name": "rig_static",
+            "parent": "",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              1.1481082,
+              0.0,
+              0.0,
+              1.0,
+              1.7141355,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
           }
         ],
         "influencedBones": [
           "chest_01_hinge_socket",
-          "chest_01_padlock_socket"
+          "rig_static"
         ],
         "role": "visual",
         "physics": {
@@ -248,11 +315,33 @@
               0.0,
               1.0
             ]
+          },
+          {
+            "name": "rig_static",
+            "parent": "",
+            "matrixLocal": [
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              1.1481082,
+              0.0,
+              0.0,
+              1.0,
+              1.7141355,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
           }
         ],
         "influencedBones": [
           "chest_01_hinge_socket",
-          "chest_01_padlock_socket"
+          "rig_static"
         ],
         "role": "visual",
         "physics": {

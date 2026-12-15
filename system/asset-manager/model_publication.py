@@ -9,7 +9,7 @@ from math import isfinite
 from pathlib import Path
 from bone_weight_survival import (
     MAX_INFLUENCES, SURVIVAL_WEIGHT, plan_publication_weights,
-    normalize_positive_weights,
+    normalize_positive_weights, STATIC_ROOT, stationary_vertex_indices, has_rigid_hinge,
 )
 
 POSITIVE_EPSILON = 1e-8
@@ -128,6 +128,114 @@ def normalize_existing_component_skin(armature, mesh):
     return {'used_bones': sorted(used_bones), 'normalized_vertices': len(changes)}
 
 
+def _fixed_root(armature):
+    """One independent rest bone, created only in the new authoring revision."""
+    existing = armature.data.bones.get(STATIC_ROOT)
+    if existing is not None:
+        if existing.parent or any(b.parent == existing for b in armature.data.bones):
+            raise ValueError(f'{STATIC_ROOT} must be an independent root without children')
+        return
+    before = rest_snapshot(armature)
+    # Reuse an existing carrier triangle position: the fixed root must not
+    # enlarge the technical mesh bounds or shift the imported model pivot.
+    head = before[min(before)]['head']
+    bpy.ops.object.select_all(action='DESELECT')
+    armature.select_set(True)
+    bpy.context.view_layer.objects.active = armature
+    bpy.ops.object.mode_set(mode='EDIT')
+    try:
+        bone = armature.data.edit_bones.new(STATIC_ROOT)
+        bone.head = head
+        bone.tail = (head[0], head[1] + 0.01, head[2])
+        bone.use_deform = True
+    finally:
+        bpy.ops.object.mode_set(mode='OBJECT')
+    after = rest_snapshot(armature)
+    if after.pop(STATIC_ROOT, None) is None or after.keys() != before.keys():
+        raise ValueError('stationary root creation changed the authored rig')
+    for name, old in before.items():
+        new = after[name]
+        if old['parent'] != new['parent'] or any(
+                abs(a - b) > 1e-6 for field in ('head', 'tail', 'matrix')
+                for a, b in zip(old[field], new[field])):
+            raise ValueError(f'stationary root creation changed authored bone {name}')
+
+
+def _detach_static_visual(mesh, armature):
+    """A wholly stationary mesh does not need a skeleton at all."""
+    world = mesh.matrix_world.copy()
+    for mod in list(mesh.modifiers):
+        if mod.type == 'ARMATURE' and mod.object == armature:
+            mesh.modifiers.remove(mod)
+    if mesh.parent == armature:
+        mesh.parent = None
+    mesh.matrix_world = world
+
+
+def assert_stationary_skin(armature, meshes):
+    """The technical fixed bone cannot move or blend with moving bones."""
+    fixed = armature.data.bones.get(STATIC_ROOT)
+    if fixed is None:
+        return
+    if fixed.parent or any(b.parent == fixed for b in armature.data.bones):
+        raise ValueError(f'{STATIC_ROOT} must be an independent root without children')
+    names = {b.name for b in armature.data.bones}
+    for mesh in meshes:
+        groups = {g.index: g.name for g in mesh.vertex_groups if g.name in names}
+        for vertex in mesh.data.vertices:
+            weights = {groups[g.group]: float(g.weight) for g in vertex.groups
+                       if g.group in groups and g.weight != 0}
+            if STATIC_ROOT in weights and (len(weights) != 1 or abs(weights[STATIC_ROOT] - 1) > 1e-4):
+                raise ValueError(f'{mesh.name}: vertex {vertex.index} blends fixed and moving bones')
+
+
+def prepare_hinged_location_skin(armature, meshes, *, has_carrier=False):
+    """Preserve authored motion; never run nearest-bone or anchor injection.
+
+    Call before building rig_carrier so it covers the optional fixed root too.
+    A whole unweighted visual remains static. A mixed visual keeps its original
+    mesh/UV and uses one stationary root for its zero-weight vertices.
+    """
+    names = {b.name for b in armature.data.bones}
+    static_meshes, mixed = [], []
+    for mesh in meshes:
+        if mesh.name.casefold() == 'rig_carrier':
+            continue
+        if mesh.parent == armature and mesh.parent_type == 'BONE':
+            raise ValueError(f'{mesh.name}: rigid hinged visual must use explicit skin weights, not bone parenting')
+        if STATIC_ROOT not in names and mesh.vertex_groups.get(STATIC_ROOT) is not None:
+            raise ValueError(f'{mesh.name}: {STATIC_ROOT} vertex group name is reserved for the fixed root')
+        zero = stationary_vertex_indices(mesh, names)
+        if zero and len(zero) == len(mesh.data.vertices):
+            static_meshes.append(mesh)
+        elif zero:
+            mixed.append((mesh, zero))
+    if mixed and STATIC_ROOT not in names and has_carrier:
+        raise ValueError('mixed hinge skin needs a new authored rig_carrier; use the original FBX without rig_carrier')
+    if mixed:
+        _fixed_root(armature)
+    for mesh in static_meshes:
+        _detach_static_visual(mesh, armature)
+    for mesh, indices in mixed:
+        group = mesh.vertex_groups.get(STATIC_ROOT)
+        if group is None:
+            group = mesh.vertex_groups.new(name=STATIC_ROOT)
+        group.add(indices, 1.0, 'REPLACE')
+    normalized = 0
+    for mesh in meshes:
+        if mesh.name.casefold() == 'rig_carrier' or mesh in static_meshes:
+            continue
+        normalized += normalize_existing_component_skin(armature, mesh)['normalized_vertices']
+    for bone in armature.data.bones:
+        bone.use_deform = True
+    assert_stationary_skin(armature, [m for m in meshes if m not in static_meshes])
+    return {'unweightedVertexPolicy': 'rigid-stationary-root-v1',
+            'stationaryVertices': sum(len(indices) for _, indices in mixed),
+            'staticMeshes': sorted(m.name for m in static_meshes),
+            'normalizedVertices': normalized, 'patchedBoneCount': 0,
+            'staticRoot': STATIC_ROOT if mixed or STATIC_ROOT in names else None}
+
+
 def count_over_limit(armature, meshes):
     bone_names = {bone.name for bone in armature.data.bones}
     total = 0
@@ -229,6 +337,8 @@ def assert_skin_complete(armature, meshes):
     missing = sorted(names - influenced)
     if missing:
         raise ValueError('publication lost bone influences: ' + ', '.join(missing))
+    if STATIC_ROOT in names and has_rigid_hinge(names):
+        assert_stationary_skin(armature, meshes)
 
 
 def export_model(output, objects, *, embed_textures=False, no_textures=False):

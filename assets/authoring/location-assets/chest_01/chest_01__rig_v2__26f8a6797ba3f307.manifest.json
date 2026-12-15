@@ -1,0 +1,107 @@
+{
+  "boneHash": "d95d6a8deb1b8812513a2e97b45f6e47228b1238e3e4737b2023954e3ecfe48a",
+  "bones": [
+    {
+      "matrix": [
+        1.0,
+        0.0,
+        2e-07,
+        0.0,
+        2e-07,
+        0.0,
+        -1.0,
+        1.1481082,
+        0.0,
+        1.0,
+        0.0,
+        1.7141355,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "name": "chest_01_hinge_socket",
+      "parent": ""
+    },
+    {
+      "matrix": [
+        1.0,
+        0.0,
+        2e-07,
+        0.0,
+        -1e-07,
+        0.9488445,
+        0.3157439,
+        -1.2885032,
+        -2e-07,
+        -0.3157439,
+        0.9488444,
+        1.423636,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "name": "chest_01_padlock_socket",
+      "parent": ""
+    },
+    {
+      "matrix": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.1481082,
+        0.0,
+        0.0,
+        1.0,
+        1.7141355,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "name": "rig_static",
+      "parent": ""
+    }
+  ],
+  "carrierName": "rig_carrier",
+  "inventoryHash": "6c979af5badd0ac35874500c87a90d6a725b4b74e340dbbf4b31d93f7516f3ed",
+  "parts": [
+    {
+      "name": "metal",
+      "role": "visual",
+      "vertices": 65
+    },
+    {
+      "name": "rig_carrier",
+      "role": "rig_carrier",
+      "vertices": 9
+    },
+    {
+      "name": "stone",
+      "role": "visual",
+      "vertices": 504
+    },
+    {
+      "name": "wood",
+      "role": "visual",
+      "vertices": 584
+    }
+  ],
+  "rigKind": "skinned",
+  "schemaVersion": 2,
+  "skinPreparation": {
+    "normalizedVertices": 0,
+    "patchedBoneCount": 0,
+    "staticMeshes": [],
+    "staticRoot": "rig_static",
+    "stationaryVertices": 416,
+    "unweightedVertexPolicy": "rigid-stationary-root-v1"
+  },
+  "sourceSha256": "26f8a6797ba3f307dbb73f6fb39582fa4ee881ed9d74c88a81856f9619ff6acc",
+  "structuralHash": "5c1adc15b2ac88f77903a4b9be314f39c8b577a48e3132f8d9ae6e1c48adff7c"
+}

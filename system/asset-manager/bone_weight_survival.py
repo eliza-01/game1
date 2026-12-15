@@ -13,6 +13,27 @@ MAX_INFLUENCES = 4
 SURVIVAL_WEIGHT = 0.05
 ANCHOR_WEIGHT = 0.055  # survives FBX float rounding and normalization
 
+# Fixed root for mixed stationary/moving vertices in rigid Location FBX.
+# Not a gameplay socket, and never an input to nearest-bone coverage.
+STATIC_ROOT = 'rig_static'
+
+
+def has_rigid_hinge(bone_names):
+    return any(name.endswith('_hinge_socket') for name in bone_names)
+
+
+def stationary_vertex_indices(mesh, bone_names):
+    """No positive authored bone influence means stationary, not nearest joint."""
+    groups = {g.index for g in mesh.vertex_groups if g.name in bone_names}
+    result = []
+    for vertex in mesh.data.vertices:
+        weights = [float(g.weight) for g in vertex.groups if g.group in groups]
+        if any(not isfinite(w) or w < 0 for w in weights):
+            raise ValueError(f'{mesh.name}: vertex {vertex.index} has invalid bone weights')
+        if not any(w > 0 for w in weights):
+            result.append(vertex.index)
+    return result
+
 
 def normalize_positive_weights(weights: dict[str, float]) -> dict[str, float]:
     if not weights:

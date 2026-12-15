@@ -10,7 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'system/control-center'))
 from real_estate.rig_features import (is_shutter_hinge, visual_weight_error,
-    inspect_shutter_skin, assert_shutter_revision, bone_role)
+    inspect_rigid_skin, assert_shutter_revision, bone_role)
 from real_estate.rig_publication_policy import publication_analysis, validate_visual_weights
 from real_estate.contracts import warnings_for_analysis, assert_rig_survived
 from real_estate.store import RealEstateStore
@@ -84,10 +84,10 @@ class ShutterPublication(unittest.TestCase):
         mesh = NS(vertex_groups=[NS(index=i, name=n) for i,n in enumerate(SHUTTERS)],
                   data=NS(vertices=[NS(groups=[NS(group=0, weight=1)]),
                       NS(groups=[]), NS(groups=[NS(group=1, weight=.5), NS(group=2, weight=.5)])]))
-        self.assertEqual(inspect_shutter_skin(mesh, set(SHUTTERS)),
+        self.assertEqual(inspect_rigid_skin(mesh, set(SHUTTERS)),
                          {'unweightedVertices': 1, 'blendedVertices': 1})
         mesh.data.vertices = [NS(groups=[NS(group=i, weight=1)]) for i in range(4)]
-        self.assertEqual(inspect_shutter_skin(mesh, set(SHUTTERS)), SKIN)
+        self.assertEqual(inspect_rigid_skin(mesh, set(SHUTTERS)), SKIN)
 
     def test_duplicate_owners_and_scoped_partition_changes_rejected(self):
         source = report()

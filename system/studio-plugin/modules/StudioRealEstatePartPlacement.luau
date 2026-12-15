@@ -73,7 +73,13 @@ function Placement.AlignOrigin(rig: Model, mesh: MeshPart, housePivot: CFrame,
     -- bounding-box centre/size on a deliberately revised static FBX.
     triple(authored.centerInPivot, part .. " centre in house pivot")
     local declaredSize = triple(authored.size, part .. " size")
-    if declaredSize.X <= 0 or declaredSize.Y <= 0 or declaredSize.Z <= 0 then
+    -- Authored v3 geometry bounds may describe a flat surface. The actual
+    -- imported MeshPart must still have strictly positive engine dimensions.
+    local nonzeroAxes = 0
+    for _, axis in {"X", "Y", "Z"} do
+        if declaredSize[axis] > 0 then nonzeroAxes += 1 end
+    end
+    if declaredSize.X < 0 or declaredSize.Y < 0 or declaredSize.Z < 0 or nonzeroAxes < 2 then
         error("Real Estate " .. part .. ": invalid authored size")
     end
     if mesh.Parent == nil or not mesh:IsDescendantOf(rig) then

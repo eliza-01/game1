@@ -16,7 +16,7 @@ def publication_fingerprint(source_sha: str, *, carrier: bool) -> str:
     return hashlib.sha256(f'{PUBLICATION_SCHEMA}:{role}:{source_sha}'.encode('utf-8')).hexdigest()
 
 
-from .rig_features import DOOR_HINGE, visual_weight_error
+from .rig_features import DOOR_HINGE, visual_weight_error, shutter_hinges, shutter_ownership_errors
 from services.retired_col_mesh import strip_mesh_rows
 
 
@@ -78,6 +78,8 @@ def carrier_bones(analysis: dict) -> list[dict]:
         'name': 'rig_carrier', 'armature': 'house_armature',
         'bones': bones, 'influencedBones': [],
         'socketCarrier': True, 'doorSocketOwner': False,
+        'shutterHinges': sorted({name for mesh in strip_mesh_rows(analysis).get('meshes', [])
+                                 for name in shutter_hinges(mesh)}),
     })
 
 
@@ -109,12 +111,17 @@ def publication_analysis(analysis: dict) -> dict:
 
 
 
-def validate_visual_weights(analysis: dict) -> None:
+def validate_visual_weights(analysis: dict, *, require_carrier: bool = True) -> None:
     """Only run on a new publication, not on historical catalog reads."""
+    for issue in shutter_ownership_errors(analysis):
+        raise ValueError(issue['message'])
     for mesh in analysis.get('meshes', []):
         error = visual_weight_error(mesh)
         if error:
             raise ValueError(error)
+    if require_carrier and any(shutter_hinges(mesh) for mesh in analysis.get('meshes', [])) and analysis.get('houseArmatureBones'):
+        if not carrier_bones(analysis):
+            raise ValueError('house_armature requires at least one static socket for rig_carrier')
 
 
 def publish_bones_for_mesh(entry: dict) -> list[dict]:
@@ -140,10 +147,13 @@ def publish_bones_for_mesh(entry: dict) -> list[dict]:
     if carrier:
         if influences & door:
             raise ValueError('house geometry/static socket carrier cannot have weights to a moving door')
-        kept = _with_ancestors(set(by_name) - door, by_name)
+        # Shutter geometry owns its hinge, never duplicate a weighted hinge
+        # in the connected static carrier assembly. Unweighted markers stay.
+        shutters = set(entry.get('shutterHinges') or [])
+        kept = _with_ancestors(set(by_name) - door - shutters, by_name)
         if kept & door:
             raise ValueError('static socket bone must not be under door hinge')
-        if not kept and by_name:
+        if not kept and by_name and not shutters:
             kept = _with_ancestors({DOOR_HINGE}, by_name)
     elif influences:
         kept = _with_ancestors(influences, by_name)

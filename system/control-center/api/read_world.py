@@ -65,6 +65,16 @@ def route(parsed, sources, info):
         search = str((parse_qs(parsed.query).get('search') or [''])[0])
         return 200, {'families': sources['location_assets'].atlases.catalog_with_consumers(search)}
 
+    if path.startswith('/api/texture-atlases/variants/') and path.endswith('/revisions'):
+        from services.atlas_revision_review import AtlasRevisionReview
+        try:
+            raw = path.rsplit('/', 2)[1]
+            if not raw.isdigit():
+                raise ValueError('invalid atlas variant ID')
+            return 200, AtlasRevisionReview(sources['location_assets'].atlases).overview(int(raw))
+        except (ValueError, OSError, RuntimeError, KeyError) as error:
+            return 400, {'error':str(error)}
+
     if path.startswith('/api/texture-atlases/variants/') and path.endswith('/retirement'):
         try:
             raw = path[len('/api/texture-atlases/variants/'):-len('/retirement')].strip('/')

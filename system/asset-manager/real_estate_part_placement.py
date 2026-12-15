@@ -7,7 +7,7 @@ No asset or Blender source geometry is modified here.
 """
 from __future__ import annotations
 
-from math import isfinite
+from math import hypot, isfinite
 
 
 def _roblox(vector):
@@ -18,7 +18,7 @@ def _roblox(vector):
     return (-float(x), float(z), float(y))
 
 
-def _bounds(points):
+def _bounds(points, *, allow_planar=False):
     coordinates = [tuple(float(v) for v in point) for point in points]
     if len(coordinates) < 2 or any(len(point) != 3 or not all(isfinite(v) for v in point)
                                    for point in coordinates):
@@ -27,8 +27,13 @@ def _bounds(points):
     upper = tuple(max(point[axis] for point in coordinates) for axis in range(3))
     center = tuple((lower[i] + upper[i]) * 0.5 for i in range(3))
     size = tuple(upper[i] - lower[i] for i in range(3))
-    if any(s <= 1e-5 for s in size):
-        raise ValueError('Real Estate mesh has an unusable geometry bounding box')
+    # Legacy centre/size recovery requires three nonzero dimensions. The
+    # shared-pivot contract records surface bounds only: planes are valid.
+    required_axes = 2 if allow_planar else 3
+    if (not all(isfinite(v) for v in (*center, *size))
+            or sum(s > 1e-5 for s in size) < required_axes):
+        raise ValueError(f'Real Estate mesh has an unusable geometry bounding box '
+                         f'(size XYZ: {size[0]:.9g}, {size[1]:.9g}, {size[2]:.9g})')
     return center, size
 
 
@@ -48,6 +53,29 @@ def placement(house_corners, mesh_corners):
     }
 
 
+def _has_surface(polygons, points):
+    """Reject collapsed faces, including diagonal lines with a 3D AABB."""
+    for face in polygons:
+        indices = tuple(face.vertices)
+        if len(indices) < 3:
+            continue
+        origin = points[indices[0]]
+        edge = None
+        for index in indices[1:]:
+            v = tuple(points[index][i] - origin[i] for i in range(3))
+            length = hypot(*v)
+            if length == 0:
+                continue
+            if edge is None:
+                edge = tuple(c / length for c in v)
+                continue
+            x, y, z = (c / length for c in v)
+            a, b, c = edge
+            if hypot(b*z-c*y, c*x-a*z, a*y-b*x) > 1e-12:
+                return True
+    return False
+
+
 def inspect_origin_placements(armature, meshes):
     """Record geometry relative to Blender's authored house_armature pivot.
 
@@ -61,8 +89,14 @@ def inspect_origin_placements(armature, meshes):
         if not used:
             raise ValueError(f'{mesh.name}: no surface faces for authored placement')
         transform = inverse @ mesh.matrix_world
-        points = [transform @ mesh.data.vertices[index].co for index in sorted(used)]
-        center, size = _bounds(points)
+        points = {index: tuple(transform @ mesh.data.vertices[index].co)
+                  for index in sorted(used)}
+        try:
+            center, size = _bounds(points.values(), allow_planar=True)
+        except ValueError as error:
+            raise ValueError(f'{mesh.name}: {error}') from error
+        if not _has_surface(mesh.data.polygons, points):
+            raise ValueError(f'{mesh.name}: Real Estate mesh has no non-degenerate surface faces')
         output[mesh.name] = {
             'version': 3,
             'centerInPivot': [round(v, 6) for v in _roblox(center)],

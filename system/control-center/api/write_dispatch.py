@@ -8,7 +8,7 @@ def _requires_asset_audit(path):
             or path == '/api/texture-atlases/publish-reviewed'
             or path == '/api/asset-retirement/execute'
             or path == '/api/characters/workflow'
-            or path.endswith(('/publish', '/publish-missing', '/republish',
+            or path.endswith(('/publish', '/publish-missing', '/republish', '/revision-commit',
                                '/replace-model', '/model')))
 
 
@@ -63,7 +63,7 @@ def dispatch_post(path, body, deps):
                 try:
                     audit.sync_all()
                 except Exception as error:
-                    if path == '/api/texture-atlases/publish-reviewed' or path.endswith('/publish-pending-atlas'):
+                    if path == '/api/texture-atlases/publish-reviewed' or path.endswith(('/publish-pending-atlas', '/revision-commit')):
                         result = dict(response[1])
                         result.setdefault('exportWarnings', []).append(
                             f'Asset History import failed after publication: {error}')

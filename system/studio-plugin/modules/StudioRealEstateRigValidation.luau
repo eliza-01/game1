@@ -100,6 +100,18 @@ function Validation.Verify(root: Model, part: string, expected: any,
         error(part .. ": publication contains unexpected Bones; republish current authored rig")
     end
     local warnings = {}
+    if part ~= "rig_carrier" then
+        for name, bone in imported do
+            if name:match("^window_%d%d_shutter_0[12]_socket$") and name:sub(8,9) ~= "00" then
+                if bone.Parent and bone.Parent:IsA("Bone") then
+                    error(part .. ": shutter hinge must be a root Bone: " .. name)
+                end
+                for _, child in bone:GetChildren() do
+                    if child:IsA("Bone") then error(part .. ": shutter hinge has a child Bone: " .. name) end
+                end
+            end
+        end
+    end
     -- Hinge is structural: without the imported Bone, PivotTo would use a
     -- fabricated origin. Never replace a working template in that situation.
     if authored[DOOR_HINGE] then

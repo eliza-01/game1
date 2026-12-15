@@ -61,7 +61,7 @@ function realEstateMeshWorkflowRender(){
   const atlas=window.game1ConsumerAtlasEditor.render(realEstateMeshWorkflow.atlas,{
     currentId:texture.atlasVariantId||0,
     linked:texture.atlasOptions||texture.atlasVariants||[],
-    catalog:realEstateState.data?.atlasCatalog||[],busy});
+    catalog:realEstateState.data?.atlasCatalog||[],busy,quickFavorites:true});
   const lod=row.partLod1?.[part]||{status:'NOT_REGISTERED',revision:0};
   const lodName=`${row.slug}_${part}_lod1.fbx`;
   const lodStatus=lod.status||'NOT_REGISTERED';

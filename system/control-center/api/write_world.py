@@ -13,6 +13,29 @@ from services.atlas_source_review import AtlasSourceReview
 from services.mesh_authoring_policy import is_collision_mesh
 
 
+def export_shared_atlas(deps):
+    location_assets = deps["location_assets"]
+    exports = [('Location Assets', location_assets.export),
+               ('Real Estate', deps['real_estate'].export)]
+    for name, store in (('Weapons', deps.get('weapons')), ('Arrows', deps.get('arrows')),
+                        ('NPCs', deps.get('npcs')), ('Monsters', deps.get('monsters'))):
+        if store is not None:
+            exports.append((name, store.export))
+    if 'character_components' in deps:
+        exports.append(('Characters', deps['character_components'].export))
+    if 'character_assemblies' in deps:
+        exports.append(('Character assemblies', deps['character_assemblies'].characters.export))
+    from services.gameplay_icon_runtime import export as export_gameplay_icons
+    exports.append(('Gameplay icons', lambda: export_gameplay_icons(location_assets.atlases)))
+    warnings = []
+    for label, export in exports:
+        try:
+            export()
+        except Exception as error:
+            warnings.append(f'{label} manifest export failed: {error}')
+    return warnings
+
+
 def route(path, body, deps):
     if path.startswith('/api/lod-manager/mnpc/'):
         try:
@@ -201,24 +224,7 @@ def route(path, body, deps):
             # Open Cloud publication is already committed. Export failures must
             # NOT tell the operator to retry the upload (risking duplicate IDs).
             # Report partial exports explicitly for manual recovery instead.
-            exports = [('Location Assets', location_assets.export),
-                       ('Real Estate', deps['real_estate'].export)]
-            for name, store in (('Weapons', deps.get('weapons')), ('Arrows', deps.get('arrows')),
-                                ('NPCs', deps.get('npcs')), ('Monsters', deps.get('monsters'))):
-                if store is not None:
-                    exports.append((name, store.export))
-            if 'character_components' in deps:
-                exports.append(('Characters', deps['character_components'].export))
-            if 'character_assemblies' in deps:
-                exports.append(('Character assemblies', deps['character_assemblies'].characters.export))
-            from services.gameplay_icon_runtime import export as export_gameplay_icons
-            exports.append(('Gameplay icons', lambda: export_gameplay_icons(location_assets.atlases)))
-            warnings = []
-            for label, export in exports:
-                try:
-                    export()
-                except Exception as error:
-                    warnings.append(f'{label} manifest export failed: {error}')
+            warnings = export_shared_atlas(deps)
             return out(200, {**result, 'exportWarnings': warnings})
         except (ValueError,OSError,RuntimeError,KeyError) as error:
             return out(400,{'error':str(error)})
@@ -453,6 +459,25 @@ def route(path, body, deps):
         except Exception as error:
             return out(400, {"error": str(error)})
 
+    if path.startswith('/api/texture-atlases/variants/') and path.endswith(('/revision-preview', '/revision-commit')):
+        from services.atlas_revision_review import AtlasRevisionReview
+        try:
+            _, raw, action = path.rsplit('/', 2)
+            if not raw.isdigit():
+                raise ValueError('invalid atlas variant ID')
+            service = AtlasRevisionReview(location_assets.atlases)
+            payload = body()
+            if not isinstance(payload, dict):
+                raise ValueError('atlas review payload required')
+            if action == 'revision-preview':
+                return out(200, service.review(int(raw), payload))
+            result = service.commit(int(raw), payload, lambda: publication_credentials('game1 atlas republish'))
+            warnings = export_shared_atlas(deps)
+            return out(200, {'variant':result, 'exportWarnings':warnings,
+                             'requiresExplicitStudioSync':True})
+        except (ValueError, OSError, RuntimeError, KeyError, TypeError) as error:
+            return out(400, {'error':str(error)})
+
     if path.startswith('/api/texture-atlases/variants/') and path.endswith('/republish'):
         try:
             variant_id = int(path[len('/api/texture-atlases/variants/'):-len('/republish')].strip('/'))
@@ -479,24 +504,13 @@ def route(path, body, deps):
                                  'syncedConsumers': 0, 'pendingConsumers': 0})
             credentials = publication_credentials('game1 atlas republish')
             result = location_assets.atlases.ensure_published(variant_id, credentials, 'game1 atlas republish')
-            if 'character_components' in deps:
-                deps['character_components'].export()
-            if 'character_assemblies' in deps:
-                deps['character_assemblies'].characters.export()
-            # Both domains consume the same publication; export both registries
-            # before asking Studio to refresh templates and placed instances.
-            location_assets.export()
-            deps['real_estate'].export()
-            if deps.get('npcs') is not None:
-                deps['npcs'].export()  # Reused published Image IDs changed; Studio Sync is still explicit.
-            if deps.get('monsters') is not None:
-                deps['monsters'].export()
+            warnings = export_shared_atlas(deps)
             # M216: publishing a SHARED atlas must not silently edit ANY Place.
             # All consumers become pending and must be explicitly synced by slug
             # (Real Estate keeps its own separately targeted Sync operation).
             consumers = location_assets.atlases.consumers(variant_id)
             return out(200, {'variant': result, 'syncedConsumers': 0,
-                             'pendingConsumers': len(consumers), 'studioErrors': [],
+                             'pendingConsumers': len(consumers), 'studioErrors': [], 'exportWarnings':warnings,
                              'requiresExplicitStudioSync': True})
 
         except Exception as error:

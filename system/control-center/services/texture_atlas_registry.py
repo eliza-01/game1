@@ -916,22 +916,36 @@ class AtlasRegistry:
                 raise ValueError('replacement must receive a different Roblox Image Asset ID')
             with self.connect() as db:
                 now = time.time()
-                if replacement:
-                    db.execute('''UPDATE texture_atlas_variants SET source_path=?,source_sha256=?,uses_alpha=?,
-                        published_id=?,published_sha256=?,moderation_state=?,published_at=? WHERE id=?''',
-                        (new_path,new_sha,int(replacement['uses_alpha']),str(adopted),new_sha,moderation,now,variant_id))
-                    # Updating a shared variant invalidates every consumer's
-                    # acknowledgement, in Location Assets AND Real Estate.
-                    db.execute('''UPDATE texture_atlas_bindings SET revision=revision+1,changed_at=?
-                        WHERE variant_id=?''', (now,variant_id))
-                    db.execute('DELETE FROM texture_atlas_replacements WHERE variant_id=?', (variant_id,))
-                else:
-                    db.execute('''UPDATE texture_atlas_variants SET published_id=?,published_sha256=?,
-                        moderation_state=?,published_at=? WHERE id=?''',
-                        (str(adopted),new_sha,moderation,now,variant_id))
-                db.execute('''INSERT INTO texture_atlas_publications
-                    (variant_id,image_asset_id,sha256,operation_path,moderation_state,published_at)
-                    VALUES(?,?,?,?,?,?)''',
-                    (variant_id,str(adopted),new_sha,operation_path,moderation,now))
+                self._activate_publication(db, variant, new_path, new_sha,
+                    int(replacement['uses_alpha']) if replacement else int(variant['uses_alpha']),
+                    str(adopted), operation_path, moderation, now, replacing=bool(replacement))
                 db.execute('DELETE FROM texture_atlas_pending_uploads WHERE variant_id=?', (variant_id,))
             return self.get_variant(variant_id)
+
+    @staticmethod
+    def _activate_publication(db, variant, source_path, sha, alpha, asset_id,
+                              operation, moderation, now, *, replacing):
+        """One atomic pointer/revision transition for publish and historical restore."""
+        variant_id = variant['id']
+        if replacing:
+            # Imported IDs can predate the publication journal. Preserve the
+            # verified current identity before moving the pointer.
+            if variant['published_id'] and not db.execute(
+                'SELECT 1 FROM texture_atlas_publications WHERE variant_id=? AND image_asset_id=? AND sha256=?',
+                (variant_id, variant['published_id'], variant['published_sha256'])).fetchone():
+                db.execute('''INSERT INTO texture_atlas_publications
+                    (variant_id,image_asset_id,sha256,operation_path,moderation_state,published_at)
+                    VALUES(?,?,?,?,?,?)''', (variant_id, variant['published_id'], variant['published_sha256'],
+                    'indexed:previous-active', variant['moderation_state'], variant['published_at'] or variant['created_at']))
+            db.execute('''UPDATE texture_atlas_variants SET source_path=?,source_sha256=?,uses_alpha=?,
+                published_id=?,published_sha256=?,moderation_state=?,published_at=? WHERE id=?''',
+                (source_path,sha,alpha,asset_id,sha,moderation,now,variant_id))
+            db.execute('UPDATE texture_atlas_bindings SET revision=revision+1,changed_at=? WHERE variant_id=?',
+                       (now,variant_id))
+            db.execute('DELETE FROM texture_atlas_replacements WHERE variant_id=?', (variant_id,))
+        else:
+            db.execute('''UPDATE texture_atlas_variants SET published_id=?,published_sha256=?,
+                moderation_state=?,published_at=? WHERE id=?''', (asset_id,sha,moderation,now,variant_id))
+        db.execute('''INSERT INTO texture_atlas_publications
+            (variant_id,image_asset_id,sha256,operation_path,moderation_state,published_at)
+            VALUES(?,?,?,?,?,?)''', (variant_id,asset_id,sha,operation,moderation,now))

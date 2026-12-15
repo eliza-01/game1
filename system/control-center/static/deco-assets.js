@@ -70,6 +70,7 @@ function decoAssetToggleAppearance() {
   document.querySelectorAll('#location-asset-visual-material option').forEach(option=>{
     if(option.dataset.requiresTexture==='true')option.disabled=material;
   });
+  window.game1MaterialPicker?.mount($('location-asset-visual-material'));
   document.querySelectorAll('#location-asset-editor-panel .location-atlas-only')
     .forEach(node => { node.hidden = material; });
   // The atlas selection remains in memory but is NEVER submitted in material mode.

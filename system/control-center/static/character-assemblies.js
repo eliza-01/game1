@@ -164,7 +164,10 @@
     return control;
   }
   function fillMaterials(saved={}){
-    for(const slot of materialSlots)byId('material-'+slot).value=saved?.[slot]||defaultMaterial;
+    for(const slot of materialSlots){
+      const control=byId('material-'+slot);control.value=saved?.[slot]||defaultMaterial;
+      window.game1MaterialPicker?.mount(control);
+    }
   }
   let materialSaveRevision=0;
   async function autoSaveMaterial(){

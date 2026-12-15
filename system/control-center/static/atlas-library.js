@@ -1,6 +1,6 @@
 /* Central Atlas Registry view. Retirement and dependency checking live on server. */
 (() => {
-  const state = {families: [], active: null, busy: false, favoriteBusy: false};
+  const state = {families: [], active: null, busy: false, favoriteBusy: false, revision: null, revisionBusy: false};
   const favorites = window.game1AtlasFavorites;
   const node = id => document.getElementById(id);
   const variantLabel = v => `${v.atlas_key} · ${v.resolution} · ${v.published_id ? 'Image '+v.published_id : 'not published'}`;
@@ -16,10 +16,11 @@
         <small class="atlas-library-models">${names(v).length ? `Used by: ${names(v).map(esc).join(' · ')}` : 'No registered models use this variant'}</small></span>
       <span class="atlas-library-id">${v.published_id ? 'Image '+esc(v.published_id) : 'Local only'}</span>
       <span>${v.current ? 'Published' : (v.replacementPending ? 'Changed source' : 'Pending')}</span>
-    </button><button type="button" class="atlas-library-star ${favorites.favorite(v)?'is-favorite':''}" data-atlas-favorite="${Number(v.id)}" aria-pressed="${favorites.favorite(v)}" aria-label="${favorites.favorite(v)?'Remove favorite':'Add favorite'} · ${esc(v.filename)}" title="${favorites.favorite(v)?'Remove from favorites':'Add to favorites'}" ${state.favoriteBusy?'disabled':''}>${favorites.favorite(v)?'★':'☆'}</button></div>`).join('') || '<p class="muted">No atlases match the search.</p>';
+    </button><button type="button" data-atlas-revisions="${Number(v.id)}" ${v.published_id?'':'disabled'}>Versions</button><button type="button" class="atlas-library-star ${favorites.favorite(v)?'is-favorite':''}" data-atlas-favorite="${Number(v.id)}" aria-pressed="${favorites.favorite(v)}" aria-label="${favorites.favorite(v)?'Remove favorite':'Add favorite'} · ${esc(v.filename)}" title="${favorites.favorite(v)?'Remove from favorites':'Add to favorites'}" ${state.favoriteBusy?'disabled':''}>${favorites.favorite(v)?'★':'☆'}</button></div>`).join('') || '<p class="muted">No atlases match the search.</p>';
     node('atlas-library-list').querySelectorAll('[data-atlas-open]').forEach(button => {
       button.onclick = () => openAtlas(Number(button.dataset.atlasOpen));
     });
+    node('atlas-library-list').querySelectorAll('[data-atlas-revisions]').forEach(button => {button.onclick=()=>openRevisions(Number(button.dataset.atlasRevisions));});
     node('atlas-library-list').querySelectorAll('[data-atlas-favorite]').forEach(button => {
       button.onclick = () => toggleFavorite(Number(button.dataset.atlasFavorite));
     });
@@ -125,6 +126,80 @@
     } catch (error) { node('atlas-library-dialog-status').textContent = error.message; toast(error.message, true); }
     finally { state.busy = false; updateControls(); }
   }
+  const rev = key => node('atlas-revision-'+key);
+  const revPost = (id, action, data) => request(`/api/texture-atlases/variants/${id}/${action}`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data),
+  });
+  function revControls(){
+    const r=state.revision;
+    rev('apply').disabled=state.revisionBusy||!r?.valid||!rev('confirm').checked;
+    rev('apply').textContent=r?.publicationId?'Restore Image ID':'Publish & replace';
+    rev('choose').disabled=state.revisionBusy||!r||Boolean(r.baseBlocked);
+    rev('close').disabled=state.revisionBusy;
+    rev('history').querySelectorAll('button').forEach(b=>b.disabled=state.revisionBusy||b.dataset.available!=='true'||Boolean(r?.baseBlocked));
+  }
+  function showPreview(img, source){img.hidden=!source;if(source)img.src=source;else img.removeAttribute('src');}
+  function renderRevision(r, baseBlocked){
+    state.revision={...r,baseBlocked};
+    const v=r.variant;
+    rev('title').textContent=v.filename;
+    rev('summary').textContent=`${v.resolution} · Current Image ID ${v.published_id||'—'}`;
+    rev('old-label').textContent=`Current · ${v.resolution}`;
+    rev('new-label').textContent=r.newResolution?`Candidate · ${r.newResolution}`:'Candidate';
+    showPreview(rev('old'),r.oldPreview);showPreview(rev('new'),r.newPreview);
+    rev('warning').textContent=(r.blockers||[]).join(' ') || `${r.consumers.length} active references will change. Same dimensions do not guarantee identical UV layout.`;
+    rev('consumer-title').textContent=`Affected references · ${r.consumers.length} active / ${r.attachedConsumers.length} optional`;
+    rev('consumers').innerHTML=[...r.consumers,...r.attachedConsumers.map(c=>({...c,optional:true}))].map(c=>
+      `<li><strong>${esc(c.consumer_type)}</strong> · ${esc(c.consumer_id)} ${c.optional?'<small>optional variant</small>':''}</li>`).join('')||'<li>No registered consumers.</li>';
+    rev('history').innerHTML=r.history.map(h=>`<div class="atlas-revision-row"><span><strong>Image ${esc(h.image_asset_id)}</strong><small>${h.published_at?esc(new Date(h.published_at*1000).toLocaleString()):'Imported'} · ${esc(h.operation_path.startsWith('restore:')?'Restore':h.operation_path.startsWith('indexed:')?'Indexed':'Publication')}</small></span><span>${h.active?'Current':h.available?'Archived':'Source unavailable / rejected'}</span><button type="button" data-publication="${Number(h.id)}" data-available="${!h.active&&h.available&&h.id>0}">Compare / restore</button></div>`).join('')||'<p class="hint">No publication history.</p>';
+    rev('history').querySelectorAll('[data-publication]').forEach(b=>b.onclick=()=>previewRevision({publicationId:Number(b.dataset.publication)}));
+    rev('confirm').checked=false;revControls();
+  }
+  async function openRevisions(id){
+    if(state.revisionBusy)return;
+    state.revisionBusy=true;
+    try{
+      const r=await request(`/api/texture-atlases/variants/${id}/revisions`);
+      renderRevision(r,r.blockers.length>0);rev('status').textContent='';rev('dialog').showModal();
+    }catch(error){toast(error.message,true);}
+    finally{state.revisionBusy=false;revControls();}
+  }
+  async function previewRevision(data){
+    const r=state.revision;if(!r||state.revisionBusy||r.baseBlocked)return;
+    state.revisionBusy=true;state.revision.valid=false;rev('confirm').checked=false;revControls();
+    try{renderRevision(await revPost(r.variant.id,'revision-preview',data),false);rev('status').textContent='';}
+    catch(error){rev('status').textContent=error.message;showPreview(rev('new'),'');}
+    finally{state.revisionBusy=false;revControls();}
+  }
+  rev('choose').onclick=async()=>{
+    if(state.revisionBusy)return;
+    const r=state.revision;state.revisionBusy=true;revControls();
+    let chosen;
+    try{chosen=await window.game1AtlasWorkflow.chooseImage('/api/files/choose-location-asset-texture');}
+    catch(error){rev('status').textContent=error.message;}
+    finally{state.revisionBusy=false;revControls();}
+    if(chosen?.path&&state.revision===r)await previewRevision({sourcePath:chosen.path});
+  };
+  rev('confirm').onchange=revControls;
+  rev('close').onclick=()=>rev('dialog').close();
+  rev('dialog').addEventListener('cancel',e=>{if(state.revisionBusy)e.preventDefault();});
+  rev('dialog').addEventListener('close',()=>{state.revision=null;});
+  rev('apply').onclick=async()=>{
+    if(rev('apply').disabled)return;
+    const r=state.revision;state.revisionBusy=true;revControls();
+    rev('status').textContent=r.publicationId?'Restoring historical Image ID…':'Publishing new Image ID…';
+    try{
+      const result=await revPost(r.variant.id,'revision-commit',{sourcePath:r.sourcePath,publicationId:r.publicationId,token:r.token,approveReplacement:true});
+      state.revision.valid=false;
+      const message=`Image ${result.variant.published_id} active. Explicit Studio Sync required. ${(result.exportWarnings||[]).join('; ')}`;
+      rev('status').textContent=message;
+      toast(message,Boolean(result.exportWarnings?.length));
+      await load();
+      const fresh=await request(`/api/texture-atlases/variants/${r.variant.id}/revisions`);
+      renderRevision(fresh,fresh.blockers.length>0);
+    }catch(error){state.revision.valid=false;rev('status').textContent=error.message;}
+    finally{state.revisionBusy=false;revControls();}
+  };
   node('atlas-library-refresh').onclick = load;
   node('atlas-library-search').oninput = draw;
   node('atlas-library-close').onclick = () => node('atlas-library-dialog').close();

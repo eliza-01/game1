@@ -15,6 +15,7 @@ import time
 import uuid
 
 from .rig_publication_policy import publication_fingerprint, authored_house_bones
+from .rig_features import assert_shutter_revision
 
 
 def _safe_db(root: Path, relative_path: str) -> Path:
@@ -70,6 +71,7 @@ def restore_visual_part(root: Path, *, slug: str, part: str,
             raise ValueError('original house source FBX no longer matches the verified publication')
         current_mesh = _part_mesh(current_row, part)
         restored_mesh = _part_mesh(reference, part)
+        assert_shutter_revision(current_mesh, restored_mesh)
         rig_current = json.loads(current_row['model_rigs_json'])
         rig_reference = json.loads(reference['model_rigs_json'])
         source_current = json.loads(current_row['mesh_sources_json'] or '{}')

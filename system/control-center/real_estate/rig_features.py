@@ -15,6 +15,7 @@ HOUSE_SOCKETS = frozenset({
     'chest_01_socket',
 })
 DOOR_HINGE = 'door_01_hinge_socket'
+SHUTTER_HINGE = re.compile(r'window_(?:0[1-9]|[1-9][0-9])_shutter_0[12]_socket')
 RETIRED_DOOR_HANDLES = frozenset({'door_01_handle_inside_socket', 'door_01_handle_outside_socket'})
 DOOR_CHILD_SOCKETS = frozenset({
     'door_01_padlock_01_inside_socket', 'door_01_padlock_01_outside_socket',
@@ -28,8 +29,34 @@ def legacy_plant_name(name: str) -> str | None:
     return None
 
 
+def is_shutter_hinge(name: str) -> bool:
+    return isinstance(name, str) and SHUTTER_HINGE.fullmatch(name) is not None
+
+
+def shutter_hinges(mesh: dict) -> set[str]:
+    return {name for name in mesh.get('influencedBones') or [] if is_shutter_hinge(name)}
+
+
+def assert_shutter_revision(previous: dict, replacement: dict) -> None:
+    # The full source owns the technical carrier's bone partition. A scoped
+    # visual revision cannot silently change which hinges that source owns.
+    if shutter_hinges(previous) != shutter_hinges(replacement):
+        raise ValueError('Shutter hinge ownership changed; replace the complete house FBX (including rig_carrier).')
+
+
+def inspect_shutter_skin(mesh, influences: set[str]) -> dict:
+    """Blender vertex groups: never let the generic survival planner skin a frame."""
+    groups = {g.index: g.name for g in mesh.vertex_groups if g.name in influences}
+    unweighted = blended = 0
+    for vertex in mesh.data.vertices:
+        count = sum(1 for g in vertex.groups if g.group in groups and g.weight > 0)
+        unweighted += count == 0
+        blended += count > 1
+    return {'unweightedVertices': unweighted, 'blendedVertices': blended}
+
+
 def bone_role(part: str, name: str) -> str:
-    if name == DOOR_HINGE:
+    if name == DOOR_HINGE or is_shutter_hinge(name):
         return 'hinge'
     if name.endswith('_socket') or legacy_plant_name(name):
         return 'socket'
@@ -39,17 +66,47 @@ def bone_role(part: str, name: str) -> str:
 def visual_weight_error(mesh: dict) -> str | None:
     """Shared authoring/publication diagnosis; static sockets never deform meshes."""
     influences = set(mesh.get('influencedBones') or [])
-    if influences and influences != {DOOR_HINGE}:
-        return (f"{mesh['name']}: static mesh has bone weights; only {DOOR_HINGE} "
-                "is allowed on moving door/handles. Weighted bones: "
-                + ', '.join(sorted(influences))
-                + '. Remove weights to non-hinge bones in Blender; keep the armature and sockets.')
+    shutters = shutter_hinges(mesh)
+    if influences and influences != {DOOR_HINGE} and influences != shutters:
+        return (f"{mesh['name']}: invalid visual bone weights; only {DOOR_HINGE} "
+                "or canonical window_NN_shutter_01/02_socket hinges are allowed, "
+                "not both on the same mesh. Weighted bones: " + ', '.join(sorted(influences)))
+    if not shutters:
+        return None
+    if mesh.get('name') == 'door':
+        return 'door: shutter skin must be on a separate visual mesh, outside DoorAssembly'
+    bones = {b['name']: b for b in mesh.get('bones', [])}
+    for name in sorted(shutters):
+        if name not in bones or bones[name].get('parent') or any(
+                b.get('parent') == name for b in bones.values()):
+            return f"{mesh['name']}: shutter hinge {name} must be an independent root bone without children"
+    skin = mesh.get('shutterSkin') or {}
+    if skin.get('unweightedVertices', 0) or skin.get('blendedVertices', 0):
+        return (f"{mesh['name']}: shutter mesh has {skin.get('unweightedVertices', 0)} unweighted "
+                f"and {skin.get('blendedVertices', 0)} multi-bone vertices. Each vertex must belong "
+                "to one shutter hinge; separate the stationary frame into an unweighted mesh.")
     return None
+
+
+def shutter_ownership_errors(analysis: dict) -> list[dict]:
+    owners = {}
+    errors = []
+    canonical = {b['name'] for b in analysis.get('houseArmatureBones') or []}
+    for mesh in analysis.get('meshes', []):
+        for name in sorted(shutter_hinges(mesh)):
+            if name in owners:
+                errors.append({'part': mesh['name'], 'code': 'duplicate_shutter_owner',
+                    'message': f'{name}: already weighted by {owners[name]}; keep each shutter in one visual MeshPart'})
+            owners[name] = mesh['name']
+            if canonical and name not in canonical:
+                errors.append({'part': mesh['name'], 'code': 'shutter_outside_house_rig',
+                    'message': f'{name}: absent from the complete house_armature; replace full house FBX'})
+    return errors
 
 
 def feature_warnings(analysis: dict) -> list[dict]:
     """Report provable inconsistencies, not absence of optional features."""
-    result = []
+    result = shutter_ownership_errors(analysis)
     # Report old source names once; immutable publication metadata is not
     # rewritten to claim that Roblox already contains the new bone names.
     authored = analysis.get('houseArmatureBones') or [

@@ -1,8 +1,23 @@
 # game1 — практический workflow разработки и проверки
 
-## Актуальная база · M817f · 14.12.2026
+## Актуальная база · M817p · 15.12.2026
 
 Дамп `game1_diag_2026-12-14_20-10-23.zip` подтверждает M817e в исходниках и манифесте сокетов (revision 19). M817f — индивидуальный масштаб камина и компактный World Interaction → Sockets; код и offline-проверки, Studio/Published Runtime NOT_RUN. [Контракт и приёмка M817f](M817F_FIREPLACE_SCALES_SOCKETS_RU.md) · [KBN-0050](../kanban/specs/KBN-0050.md).
+
+- M817p: калибровка M817d/M817o допускает несколько Bind эталонного Plot после Prepare, использует последний проверенный capture относительно неизменной резервной копии. Отсутствие свежего Bind и все прежние проверки геометрии, публикации и остальных строк остаются блокирующими. Не повторять Prepare; продолжить существующий план через Apply. Native NOT_RUN.
+
+- M817o: расширена существующая одноразовая миграция M817d для L2–L4 на общий authored pivot v3. В дампе 117 старых Bind (39/39/39); у L3 23 без mesh-anchor, отдельный эталон. Сохраняются текущие identity Bind и L1/L5; без изменений Place/Runtime. Перед миграцией требуется текущая v3 публикация и проверенный Studio Sync, затем эталонный Bind по каждой группе. Offline-проверки; Native NOT_RUN.
+
+- M817n: единый Roblox visual material picker в Control Center (Real Estate, Location Assets default / MeshPart, Monsters, Character Assemblies). ★ справа от каждого материала; Favorites сверху, обе группы A–Z. Общая локальная UI-настройка браузера `game1.material.favorites`, не часть манифеста ассета; нативный select сохраняет значение и ограничения, звездочка не вызывает change/save. Object material (sound family), Roblox Studio и игровой character creation неизменны. Chromium offline renderer PASS; owner browser acceptance NOT_RUN.
+
+- M817m: Real Estate → Manage Mesh → Texture · atlas: быстрый выбор опубликованных ★ Favorites из общего Atlas Registry, включая другие серии; существующий consumer-choice select, только выбранный MeshPart, без upload и автоматического Studio Sync. В FBX Reuse сохранён выбор опубликованных Favorites, текущая незавершённая привязка остаётся видимой. Browser/Studio acceptance NOT_RUN.
+
+- M817l: Real Estate authoring/publication — `window_NN_shutter_01_socket` / `window_NN_shutter_02_socket` (NN 01–99) допускают жёсткий skinning створок. Независимые root Bone без дочерних костей, один MeshPart-владелец каждого шарнира; несколько створок в одном MeshPart допустимы. Неподвижная рама отдельно. Взвешенные шарниры не дублируются в rig_carrier и не входят в DoorAssembly. Для добавления/удаления шарниров — полная замена FBX. Существующие дома без ставен не требуют републикации. Только authoring и Studio Sync; открывание, USE/AIM, углы, LOD движущихся створок — следующий этап. Native NOT_RUN.
+
+- M817k: Real Estate FBX v3 — плоские поверхности допустимы без искусственной толщины; имя меша и размер в диагностике AABB, вырожденные грани отклоняются. Studio AlignOrigin принимает плоские авторские bounds, но требует положительных размеров импортированного MeshPart. Pivot, геометрия, v1/v2 и Placement Bind не изменяются. Offline tests; native FBX/Studio NOT_RUN.
+
+- M817j: Atlas → Versions: read-only preview current/candidate, actual dimensions, consumer impact and explicit approval, existing shared publish, historical Image ID restore without upload, domain exports. Raw ID / pinned MNPC LOD / Interface guards; explicit Studio Sync, Native NOT_RUN. [Контракт](M817J_ATLAS_REVISIONS_RU.md) · [KBN-0052](../kanban/specs/KBN-0052.md).
+- M817g–i: сундук 55°, общий padlock; исправление re-entrancy; существующий upright mount. Native повторная приёмка не подтверждена.
 
 - Real Estate: опубликованы `house_level1_01` … `house_level5_01`; 197 сохранённых Placement Bind (40/39/39/39/40). У всех 40 L1 anchor local frame = identity (миграция M817d). Публикация модели не доказывает готовность механик.
 - Сокет двери = `door_01_hinge_socket`; растения = `houseplant_NN_socket`. Сырой FBX inventory остаётся историей публикации, а не доказательством Studio Sync. На L2–L4 сохранён `chimney_01_socket`, но отсутствует `fireplace_01_socket`; в текущем реестре House USE/AIM камин зарегистрирован только для L5. Не создавать фиктивные маркеры.

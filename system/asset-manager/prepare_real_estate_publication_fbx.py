@@ -40,10 +40,15 @@ def main(source, output, texture_config, selected_part=None):
         index_names = {g.index:g.name for g in obj.vertex_groups if g.name in bone_names}
         used = {index_names[g.group] for v in obj.data.vertices for g in v.groups
                 if g.weight > 0 and g.group in index_names}
-        source_manifests.append({'name':name,'armature':source_rig.name if source_rig else '',
+        record = {'name':name,'armature':source_rig.name if source_rig else '',
             'bones':[{'name':b.name,'parent':b.parent.name if b.parent else ''}
                      for b in source_rig.data.bones] if source_rig else [],
-            'influencedBones':sorted(used)})
+            'influencedBones':sorted(used)}
+        if used:
+            from real_estate.rig_features import shutter_hinges, inspect_shutter_skin
+            if shutter_hinges(record):
+                record['shutterSkin'] = inspect_shutter_skin(obj, used)
+        source_manifests.append(record)
     for original in source_manifests:
         if original['armature'] and original['armature'].casefold() != 'house_armature':
             raise RuntimeError(original['name'] + ': new house publication requires only house_armature; '
@@ -65,7 +70,7 @@ def main(source, output, texture_config, selected_part=None):
         policy = publication_analysis({'meshes': source_manifests,
             'houseArmatureBones': [{'name': b.name, 'parent': b.parent.name if b.parent else ''}
                                    for b in house_rig.data.bones]})
-        validate_visual_weights(policy)
+        validate_visual_weights(policy, require_carrier=selected_part in (None, 'rig_carrier'))
         by_name = {entry['name']: entry for entry in policy['meshes']}
     else:
         by_name = {selected_part: {**next(row for row in source_manifests

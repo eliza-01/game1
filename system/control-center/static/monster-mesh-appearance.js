@@ -60,6 +60,7 @@ window.game1MonsterMeshAppearance = (() => {
     }).join('');
     for(const el of host.querySelectorAll('[data-monster-mesh]')){
       const name=el.dataset.monsterMesh;
+      window.game1MaterialPicker?.mount(el.querySelector('[data-field="visualMaterial"]'));
       for(const field of el.querySelectorAll('[data-field]')){
         const update=()=>{
           const key=field.dataset.field;

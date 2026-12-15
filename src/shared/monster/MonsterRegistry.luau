@@ -64,8 +64,8 @@ return table.freeze({
 					sha256 = "e3b9d072661cae89870a01cdc3ae6fa3a99ba5ddd3df25c2a24e530105e39c07",
 				}),
 				["shared_atlas_71"] = table.freeze({
-					assetId = "82028913618222",
-					sha256 = "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+					assetId = "121261299156061",
+					sha256 = "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
 				}),
 			}),
 		}),

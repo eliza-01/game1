@@ -343,13 +343,13 @@
         {
           "id": "mandragora:shared_atlas_71",
           "slot": "shared_atlas_71",
-          "source_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/leaves_n_flowers_256x256_atlas.png",
-          "prepared_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/leaves_n_flowers_256x256_atlas.png",
+          "source_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/revisions/8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d/leaves_n_flowers_256x256_atlas.png",
+          "prepared_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/revisions/8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d/leaves_n_flowers_256x256_atlas.png",
           "filename": "leaves_n_flowers_256x256_atlas.png",
-          "sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
-          "asset_id": "82028913618222",
-          "published_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
-          "revision": 1,
+          "sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
+          "asset_id": "121261299156061",
+          "published_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
+          "revision": 2,
           "synced_revision": 1,
           "sharedAtlasVariantId": 71
         }

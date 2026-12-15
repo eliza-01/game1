@@ -18,6 +18,7 @@ from opencloud_assets import create_model_asset, wait_for_operation
 from sqlite_connection import connect
 from .contracts import identity, parse_name, prices, present_parts, validate_analysis, warnings_for_analysis
 from .rig_publication_policy import publication_analysis, primary_part, publication_fingerprint, validate_visual_weights
+from .rig_features import assert_shutter_revision
 from .textures import available_textures, resolve_texture
 from .fbx import inspect, prepare_publication
 from .mesh_revisions import inspect_revision, save_immutable
@@ -186,6 +187,7 @@ class RealEstateStore:
                     'category': '', 'categoryLabel': '',
                     'path': variant['source_path'], 'sha256': variant['source_sha256'],
                     'assetId': str(variant['published_id'] or ''),
+                    'id': variant['id'], 'favorite': variant['favorite'], 'current': variant['current'],
                     **display_identity(variant['filename'], family['atlasKey'])})
         return choices
 
@@ -543,6 +545,7 @@ class RealEstateStore:
             raise ValueError('select a registered Real Estate mesh')
         source = Path(str(source_path or '')).expanduser().resolve()
         mesh = inspect_revision(self.root, source, part)
+        assert_shutter_revision(next(m for m in row['skeleton']['meshes'] if m['name'] == part), mesh)
         return {'slug': slug, 'part': part, 'sourcePath': str(source),
                 'mesh': mesh, 'sourceSha256': _sha(source),
                 'currentSha256': row['rigSourceHashes'][part]}
@@ -559,9 +562,10 @@ class RealEstateStore:
             raise ValueError('cannot replace a mesh during an unresolved publication')
         source = Path(str(source_path or '')).expanduser().resolve()
         new_mesh = inspect_revision(self.root, source, part)
+        old_mesh = next(mesh for mesh in row['skeleton']['meshes'] if mesh['name'] == part)
+        assert_shutter_revision(old_mesh, new_mesh)
         snapshot = save_immutable(self.root, slug, part, source)
         new_skeleton = dict(row['skeleton'])
-        old_mesh = next(mesh for mesh in row['skeleton']['meshes'] if mesh['name'] == part)
         if not new_mesh.get('armature') and not new_mesh.get('bones'):
             # A separately authored static FBX cannot supply the house pivot.
             # Retain the last verified part position, never infer a new one

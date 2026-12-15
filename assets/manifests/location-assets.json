@@ -2014,13 +2014,13 @@
           "height": 256,
           "filename": "leaves_n_flowers_256x256_atlas.png",
           "original_filename": "leaves_n_flowers_256x256_atlas.png",
-          "source_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/leaves_n_flowers_256x256_atlas.png",
-          "source_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+          "source_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/revisions/8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d/leaves_n_flowers_256x256_atlas.png",
+          "source_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
           "uses_alpha": true,
-          "published_id": "82028913618222",
-          "published_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+          "published_id": "121261299156061",
+          "published_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
           "moderation_state": "Reviewing",
-          "published_at": 1794527000.2748997,
+          "published_at": 1797343965.4661515,
           "created_at": 1794526996.656138,
           "retired_at": null,
           "atlas_key": "leaves_n_flowers",
@@ -10750,7 +10750,7 @@
           "noCollide": true,
           "visualColor": "#FFFFFF",
           "visualMaterial": "Plastic",
-          "texture_asset_id": "82028913618222"
+          "texture_asset_id": "121261299156061"
         },
         "wood": {
           "appearanceMode": "material",
@@ -12070,18 +12070,18 @@
         "robloxMaterial": "Grass",
         "soundFamily": "foliage"
       },
-      "texture_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/leaves_n_flowers_256x256_atlas.png",
+      "texture_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/revisions/8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d/leaves_n_flowers_256x256_atlas.png",
       "texture_filename": "leaves_n_flowers_256x256_atlas.png",
-      "texture_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
-      "texture_asset_id": "82028913618222",
-      "texture_published_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+      "texture_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
+      "texture_asset_id": "121261299156061",
+      "texture_published_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
       "texture_moderation_state": "Reviewing",
       "texture_reference_slug": "",
       "atlasVariantId": 71,
       "atlasFamily": "leaves_n_flowers",
       "atlasResolution": "256x256",
-      "bindingRevision": 2,
-      "studioSyncStatus": "synced",
+      "bindingRevision": 3,
+      "studioSyncStatus": "unverified",
       "atlasVariants": [
         {
           "id": 43,
@@ -12116,13 +12116,13 @@
           "height": 256,
           "filename": "leaves_n_flowers_256x256_atlas.png",
           "original_filename": "leaves_n_flowers_256x256_atlas.png",
-          "source_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/leaves_n_flowers_256x256_atlas.png",
-          "source_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+          "source_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/revisions/8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d/leaves_n_flowers_256x256_atlas.png",
+          "source_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
           "uses_alpha": true,
-          "published_id": "82028913618222",
-          "published_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+          "published_id": "121261299156061",
+          "published_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
           "moderation_state": "Reviewing",
-          "published_at": 1794527000.2748997,
+          "published_at": 1797343965.4661515,
           "created_at": 1794526996.656138,
           "retired_at": null,
           "atlas_key": "leaves_n_flowers",
@@ -12248,18 +12248,18 @@
         "robloxMaterial": "Grass",
         "soundFamily": "foliage"
       },
-      "texture_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/leaves_n_flowers_256x256_atlas.png",
+      "texture_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/revisions/8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d/leaves_n_flowers_256x256_atlas.png",
       "texture_filename": "leaves_n_flowers_256x256_atlas.png",
-      "texture_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
-      "texture_asset_id": "82028913618222",
-      "texture_published_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+      "texture_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
+      "texture_asset_id": "121261299156061",
+      "texture_published_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
       "texture_moderation_state": "Reviewing",
       "texture_reference_slug": "",
       "atlasVariantId": 71,
       "atlasFamily": "leaves_n_flowers",
       "atlasResolution": "256x256",
-      "bindingRevision": 3,
-      "studioSyncStatus": "synced",
+      "bindingRevision": 4,
+      "studioSyncStatus": "unverified",
       "atlasVariants": [
         {
           "id": 43,
@@ -12294,13 +12294,13 @@
           "height": 256,
           "filename": "leaves_n_flowers_256x256_atlas.png",
           "original_filename": "leaves_n_flowers_256x256_atlas.png",
-          "source_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/leaves_n_flowers_256x256_atlas.png",
-          "source_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+          "source_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/revisions/8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d/leaves_n_flowers_256x256_atlas.png",
+          "source_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
           "uses_alpha": true,
-          "published_id": "82028913618222",
-          "published_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+          "published_id": "121261299156061",
+          "published_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
           "moderation_state": "Reviewing",
-          "published_at": 1794527000.2748997,
+          "published_at": 1797343965.4661515,
           "created_at": 1794526996.656138,
           "retired_at": null,
           "atlas_key": "leaves_n_flowers",
@@ -12426,18 +12426,18 @@
         "robloxMaterial": "",
         "soundFamily": "generic"
       },
-      "texture_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/leaves_n_flowers_256x256_atlas.png",
+      "texture_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/revisions/8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d/leaves_n_flowers_256x256_atlas.png",
       "texture_filename": "leaves_n_flowers_256x256_atlas.png",
-      "texture_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
-      "texture_asset_id": "82028913618222",
-      "texture_published_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+      "texture_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
+      "texture_asset_id": "121261299156061",
+      "texture_published_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
       "texture_moderation_state": "Reviewing",
       "texture_reference_slug": "",
       "atlasVariantId": 71,
       "atlasFamily": "leaves_n_flowers",
       "atlasResolution": "256x256",
-      "bindingRevision": 2,
-      "studioSyncStatus": "synced",
+      "bindingRevision": 3,
+      "studioSyncStatus": "unverified",
       "atlasVariants": [
         {
           "id": 43,
@@ -12472,13 +12472,13 @@
           "height": 256,
           "filename": "leaves_n_flowers_256x256_atlas.png",
           "original_filename": "leaves_n_flowers_256x256_atlas.png",
-          "source_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/leaves_n_flowers_256x256_atlas.png",
-          "source_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+          "source_path": "assets/source/texture-atlases/leaves_n_flowers/256x256/revisions/8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d/leaves_n_flowers_256x256_atlas.png",
+          "source_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
           "uses_alpha": true,
-          "published_id": "82028913618222",
-          "published_sha256": "36f836bb558cd32692a65f322a4b9718fef4d2d0eac26ffa1fe120fe5f7c39d1",
+          "published_id": "121261299156061",
+          "published_sha256": "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
           "moderation_state": "Reviewing",
-          "published_at": 1794527000.2748997,
+          "published_at": 1797343965.4661515,
           "created_at": 1794526996.656138,
           "retired_at": null,
           "atlas_key": "leaves_n_flowers",
@@ -13192,7 +13192,7 @@
           "noCollide": true,
           "visualColor": "#FFFFFF",
           "visualMaterial": "Plastic",
-          "texture_asset_id": "82028913618222"
+          "texture_asset_id": "121261299156061"
         }
       },
       "collisionBlueprintNeedsCapture": false,
@@ -17441,7 +17441,12 @@
       "atlasLegacyWarning": false,
       "status": "PUBLISHED",
       "category_label": "Prop",
-      "publishedVisualMeshes": [],
+      "publishedVisualMeshes": [
+        {
+          "meshId": "71783884653489",
+          "name": "firewood"
+        }
+      ],
       "aliases": []
     },
     {
@@ -21586,7 +21591,7 @@
           "noCollide": true,
           "visualColor": "#FFFFFF",
           "visualMaterial": "Plastic",
-          "texture_asset_id": "82028913618222"
+          "texture_asset_id": "121261299156061"
         },
         "trunk": {
           "appearanceMode": "material",
@@ -22541,7 +22546,7 @@
           "noCollide": true,
           "visualColor": "#FFFFFF",
           "visualMaterial": "Plastic",
-          "texture_asset_id": "82028913618222"
+          "texture_asset_id": "121261299156061"
         },
         "trunk": {
           "appearanceMode": "material_atlas",
@@ -22817,7 +22822,7 @@
           "noCollide": true,
           "visualColor": "#FFFFFF",
           "visualMaterial": "Plastic",
-          "texture_asset_id": "82028913618222"
+          "texture_asset_id": "121261299156061"
         },
         "thuja_02": {
           "appearanceMode": "material_atlas",

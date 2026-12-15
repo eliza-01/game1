@@ -18668,7 +18668,13 @@ function Placement.AlignOrigin(rig: Model, mesh: MeshPart, housePivot: CFrame,
     -- bounding-box centre/size on a deliberately revised static FBX.
     triple(authored.centerInPivot, part .. " centre in house pivot")
     local declaredSize = triple(authored.size, part .. " size")
-    if declaredSize.X <= 0 or declaredSize.Y <= 0 or declaredSize.Z <= 0 then
+    -- Authored v3 geometry bounds may describe a flat surface. The actual
+    -- imported MeshPart must still have strictly positive engine dimensions.
+    local nonzeroAxes = 0
+    for _, axis in {"X", "Y", "Z"} do
+        if declaredSize[axis] > 0 then nonzeroAxes += 1 end
+    end
+    if declaredSize.X < 0 or declaredSize.Y < 0 or declaredSize.Z < 0 or nonzeroAxes < 2 then
         error("Real Estate " .. part .. ": invalid authored size")
     end
     if mesh.Parent == nil or not mesh:IsDescendantOf(rig) then
@@ -19404,6 +19410,18 @@ function Validation.Verify(root: Model, part: string, expected: any,
         error(part .. ": publication contains unexpected Bones; republish current authored rig")
     end
     local warnings = {}
+    if part ~= "rig_carrier" then
+        for name, bone in imported do
+            if name:match("^window_%d%d_shutter_0[12]_socket$") and name:sub(8,9) ~= "00" then
+                if bone.Parent and bone.Parent:IsA("Bone") then
+                    error(part .. ": shutter hinge must be a root Bone: " .. name)
+                end
+                for _, child in bone:GetChildren() do
+                    if child:IsA("Bone") then error(part .. ": shutter hinge has a child Bone: " .. name) end
+                end
+            end
+        end
+    end
     -- Hinge is structural: without the imported Bone, PivotTo would use a
     -- fabricated origin. Never replace a working template in that situation.
     if authored[DOOR_HINGE] then

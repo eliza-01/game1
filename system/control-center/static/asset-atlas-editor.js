@@ -43,7 +43,7 @@ window.game1ConsumerAtlasEditor = (() => {
       })),
     ];
   }
-  function render(state,{currentId=0,linked=[],familyVariants=[],catalog=[],busy=false,openPublish=false,offerPublication=false,allowUpload=true}={}){
+  function render(state,{currentId=0,linked=[],familyVariants=[],catalog=[],busy=false,openPublish=false,offerPublication=false,allowUpload=true,quickFavorites=false}={}){
     const active=Number(currentId||0);
     const selected=variants(catalog).find(v=>Number(v.id)===active)||
       linked.find(v=>Number(v.id)===active)||(!active?linked.find(v=>v.legacy):null)||null;
@@ -55,9 +55,11 @@ window.game1ConsumerAtlasEditor = (() => {
     if(selected&&!selected.legacy)attached.set(active,selected);
     const dots=[...attached.values()].sort((a,b)=>
       Number(b.width||0)*Number(b.height||0)-Number(a.width||0)*Number(a.height||0));
-    const choices=available(catalog).filter(v=>
+    const published=available(catalog);
+    const choices=published.filter(v=>
       (!state.search||`${v.filename} ${v.atlasKey} ${v.resolution} ${v.published_id}`.toLowerCase().includes(state.search.toLowerCase()))
       && !attached.has(Number(v.id)));
+    const favoriteChoices=quickFavorites?published.filter(v=>favorites().favorite(v)):[];
     const disabled=busy||state.busy;
     const unpublished=selected&&!selected.retired&&!selected.published_id;
     const offer=dots.find(v=>Number(v.id)===Number(state.publicationOfferId)&&
@@ -67,6 +69,10 @@ window.game1ConsumerAtlasEditor = (() => {
     return `<section class="real-estate-mesh-step shared-atlas-editor" aria-label="Atlas variants">
         <div class="real-estate-mesh-step-head"><strong>Atlas resolutions</strong><span class="real-estate-step-status ${selected?.current?'ready':'pending'}">${selected?.legacy?'Legacy · index required':selected?.current?'Published':unpublished?'Publish required':selected?'Review required':'Choose atlas'}</span></div>
         <div class="shared-atlas-current">${current}</div>
+        ${quickFavorites?`<label>★ Favorites <select data-ca-favorite aria-label="Favorite atlas" ${disabled||!favoriteChoices.length?'disabled':''}>
+          <option value="">${favoriteChoices.length?'Choose published favorite…':'No published favorites'}</option>
+          ${favoriteChoices.map(v=>`<option value="${Number(v.id)}" ${Number(v.id)===active?'selected':''}>${html(v.filename)} · Image ${html(v.published_id)}</option>`).join('')}
+        </select></label>`:''}
         <div class="deco-atlas-dots" role="group" aria-label="Attached atlas variants">${dots.map((v,i)=>{
           const on=Number(v.id)===active||(!active&&v.legacy&&v===selected);
           const tip=`${v.filename} · ${v.resolution} · Image ID ${v.published_id||'unpublished'}`;
@@ -133,6 +139,16 @@ window.game1ConsumerAtlasEditor = (() => {
       catch(error){opts.onMessage(error?.message||String(error),true);return null;}
       finally{state.busy=false;opts.onRender();}
     }
+    const selectPublished=id=>run('Switching atlas',async()=>{
+      await requestChoice('select',id);opts.onMessage('Active atlas changed. Sync Studio explicitly when ready.');
+    });
+    const favorite=find('[data-ca-favorite]');if(favorite)favorite.onchange=()=>{
+      const id=Number(favorite.value);
+      if(!id||id===Number(opts.getCurrentId?.()||0))return;
+      if(!available(opts.catalog).some(v=>Number(v.id)===id&&favorites().favorite(v)))return;
+      state.publicationOfferId=0;
+      return selectPublished(id);
+    };
     const toggle=find('[data-ca-toggle]');if(toggle)toggle.onclick=()=>{state.picker=!state.picker;opts.onRender();};
     const input=find('[data-ca-search]');if(input)input.oninput=()=>{
       state.search=input.value;const offset=input.selectionStart;opts.onRender();
@@ -155,9 +171,7 @@ window.game1ConsumerAtlasEditor = (() => {
       }
       if(b.hasAttribute('data-ca-open-publish'))return opts.onOpenPublish?.();
       state.publicationOfferId=0;
-      return run('Switching atlas',async()=>{
-        await requestChoice('select',Number(b.dataset.caChoice));opts.onMessage('Active atlas changed. Sync Studio explicitly when ready.');
-      });
+      return selectPublished(Number(b.dataset.caChoice));
     };
     const offered=find('[data-ca-publish-offer]');if(offered)offered.onclick=async()=>{
       const id=Number(state.publicationOfferId);

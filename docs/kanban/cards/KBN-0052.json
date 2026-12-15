@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "KBN-0052",
+  "title": "Atlas · Shared revisions and restore",
+  "domain": "Tooling",
+  "status": "VALIDATING",
+  "priority": "P1",
+  "owner": "Owner + Codex",
+  "favorite": false,
+  "specPath": "docs/kanban/specs/KBN-0052.md",
+  "dependsOn": [],
+  "revision": 1,
+  "updatedAt": "2026-12-15T13:54:00+00:00",
+  "tasks": [
+    {
+      "id": "KBN-0052-T01",
+      "title": "Compare / impact / publish / historical restore through central registry",
+      "done": true
+    },
+    {
+      "id": "KBN-0052-T02",
+      "title": "Real Open Cloud and explicit Studio Sync, then Published Runtime",
+      "done": false
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "KBN-0052-A01",
+      "title": "Offline revision policy, API and Chromium",
+      "status": "PASS",
+      "evidence": "10 focused tests, mocked Chromium flow, verify.py and Luau guard"
+    },
+    {
+      "id": "KBN-0052-A02",
+      "title": "Live Open Cloud and all affected placed instances",
+      "status": "NOT_RUN",
+      "evidence": "Native acceptance requires source images and Studio"
+    }
+  ],
+  "specSha256": "8b5c7644391be219af76c510abc14d7e00819824f7f5224189f179855ffdafc5"
+}

@@ -164,6 +164,7 @@ window.game1MeshAuthoring = (() => {
             field==='alphaEnabled'?control.checked:
             field==='atlasVariantId'?Number(control.value):control.value);
         });
+        window.game1MaterialPicker?.mount(meshRow.querySelector('[data-mesh-visual="visualMaterial"]'));
         const choose=meshRow.querySelector('[data-mesh-new-atlas]');
         if(choose)choose.onclick=async()=>{
           try{

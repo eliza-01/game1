@@ -139,8 +139,9 @@ function realEstatePublishedBones(part){
   return legacyStatic?[]:bones;
 }
 // Render roles from authored bone names, never guess rig ownership from a name.
+function realEstateShutterHinge(name){return /^window_(?:0[1-9]|[1-9][0-9])_shutter_0[12]_socket$/.test(name);}
 function realEstateBoneRole(part, name){
-  if(part==='door' && name==='door_01_hinge_socket')return 'hinge';
+  if(name==='door_01_hinge_socket' || realEstateShutterHinge(name))return 'hinge';
   if(name.endsWith('_socket'))return 'socket';
   return 'bone';
 }
@@ -150,6 +151,7 @@ function realEstateRigMode(part){
   if(part.name==='door')return names.has('door_01_hinge_socket')
     ? 'Шарнир двери · отдельный Model Asset' : 'Дверь без hinge pivot';
   if(part.name==='rig_carrier')return 'Технический Model Asset · сокеты дома';
+  if([...names].some(realEstateShutterHinge))return 'Шарниры ставен · отдельный Model Asset';
   if(part.name==='house' && !names.size)return 'Статичный MeshPart · сокеты в отдельном rig_carrier';
   return names.size?'Собственные / взвешенные кости · отдельный Model Asset':'Статичный MeshPart · без костей';
 }
@@ -192,14 +194,14 @@ function realEstateReuseLabel(entry){
 function realEstatePublishedAtlasChoices(){
   const choices=new Map();
   for(const entry of realEstateState.data?.textureReferences||[]){
-    if((entry.group==='atlas'||String(entry.reference||'').startsWith('atlas:'))&&entry.assetId){
+    if((entry.group==='atlas'||String(entry.reference||'').startsWith('atlas:'))&&entry.assetId&&entry.current!==false){
       choices.set(entry.reference,entry);
     }
   }
   for(const family of realEstateState.data?.atlasCatalog||[]){
     for(const variant of family.variants||[]){
-      if(!variant.current||!variant.published_id)continue;
       const reference=`atlas:${variant.id}`;
+      if(!variant.current||!variant.published_id||variant.retired){choices.delete(reference);continue;}
       choices.set(reference,{
         reference,group:'atlas',label:family.atlasKey,slug:'',
         filename:variant.filename,path:variant.source_path,
@@ -221,7 +223,7 @@ function realEstateReuseOptions(part){
       && !all.some(entry=>entry.reference===active)){
     all.push({reference:active,group:'atlas',label:current.atlasKey||'',
       filename:current.filename||current.path||'',path:current.path||'',
-      assetId:current.assetId||'',existingUnpublished:true});
+      assetId:current.assetId||'',id:current.atlasVariantId,existingUnpublished:true});
   }
   if(part!=='house'){
     const owner=realEstateSelected()?.textures?.house||{};
@@ -345,6 +347,7 @@ function realEstateRenderTextures(row){
       if(event.target.value==='material')realEstateState.appearance[part].alphaEnabled=false;
       realEstateRenderTextures();
     };
+    window.game1MaterialPicker?.mount($(`real-estate-material-${part}`));
     $(`real-estate-material-${part}`).onchange=event=>{
       realEstateState.appearance[part].visualMaterial=event.target.value;
     };
@@ -779,3 +782,12 @@ $('real-estate-library-refresh').onclick=realEstateLoad;
 for(const id of ['real-estate-type','real-estate-level','real-estate-variant'])$(id).addEventListener('input',realEstateIdentity);
 
 if (!$('real-estate-view').hidden) realEstateLoad();
+
+// Atlas Library owns favorite state; only refresh rendered selectors, not drafts.
+window.addEventListener?.('game1-atlas-favorite-changed',()=>{
+  for(const part of realEstateParts()){
+    if($(`real-estate-reference-${part}`))realEstateUpdateReuseOptions(part);
+  }
+  if(typeof realEstateMeshWorkflowRender==='function' && document.getElementById('real-estate-mesh-dialog')?.open)
+    realEstateMeshWorkflowRender();
+});

@@ -78,7 +78,7 @@ class HousePivotMigration(unittest.TestCase):
         self.assertEqual(after,self.read())
 
     def test_requires_fresh_reference(self):
-        with self.assertRaisesRegex(ValueError,'exactly once'):
+        with self.assertRaisesRegex(ValueError,'needs a fresh Bind'):
             migration.apply(self.root)
         self.assertEqual(self.before,self.read())
 

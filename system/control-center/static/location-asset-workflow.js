@@ -330,6 +330,7 @@ window.game1LocationAssetWorkflow = (() => {
     const newList=d.querySelector('.la-sync-list');if(newList)newList.scrollTop=scrollList;
     const history=d.querySelector('.la-sync-controls details');if(history)history.open=historyOpen;
     if(state.tab==='model'){
+      window.game1MaterialPicker?.mount(d.querySelector('[data-la-model-visual-material]'));
       const readModelAppearance=()=>{
         state.modelAppearanceDraft={
           appearanceMode:d.querySelector('[data-la-model-appearance-mode]').value,

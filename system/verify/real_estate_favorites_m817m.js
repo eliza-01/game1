@@ -1,0 +1,33 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=path.resolve(__dirname,'../control-center/static');
+const window={dispatchEvent(){}};
+const calls=[];let refresh=0,render=0;
+const elements=new Map();const $=id=>{if(!elements.has(id))elements.set(id,{hidden:true,value:'',addEventListener(){}});return elements.get(id);};
+const ctx=vm.createContext({window,$,esc:v=>String(v??''),CustomEvent:class {},console,
+  request:async(url,opts)=>{calls.push({url,body:JSON.parse(opts.body)});return {};}});
+for(const file of ['atlas-identity.js','asset-atlas-editor.js','real-estate.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
+const variant=(id,extra={})=>({id,filename:`atlas_${id}_16x16_atlas.png`,width:16,height:16,resolution:'16x16',published_id:String(100+id),current:true,...extra});
+const a=variant(1),b=variant(2,{favorite:true}),c=variant(3,{favorite:true,current:false}),d=variant(4,{favorite:true,retired:true}),e=variant(5,{favorite:true,published_id:''});
+const catalog=[{atlasKey:'first',variants:[a]},{atlasKey:'other',variants:[b,c,d,e]}];
+const editor=window.game1ConsumerAtlasEditor,state=editor.newState();
+const html=editor.render(state,{catalog,currentId:1,quickFavorites:true});
+const quick=html.match(/<select data-ca-favorite[\s\S]*?<\/select>/)[0];
+assert.match(quick,/value="2"/);for(const id of [1,3,4,5])assert.doesNotMatch(quick,new RegExp(`value="${id}"`));
+assert.doesNotMatch(editor.render(state,{catalog}),/data-ca-favorite/);
+assert.match(editor.render(state,{catalog,currentId:2,quickFavorites:true}),/value="2" selected/);
+assert.match(editor.render(state,{catalog,quickFavorites:true,busy:true}),/data-ca-favorite[^>]*disabled/);
+const select={value:'2'};
+const container={querySelector:s=>s==='[data-ca-favorite]'?select:null,querySelectorAll:()=>[]};
+const opts={catalog,consumerType:'real_estate',slug:'house_level2_01',part:'windows',revision:7,getCurrentId:()=>1,onMessage(){},onRender(){render++},async onRefresh(){refresh++}};
+editor.wire(container,state,opts);
+(async()=>{
+ await select.onchange();assert.equal(calls.length,1);assert.deepEqual(calls[0],{url:'/api/texture-atlases/consumer-choice',body:{consumerType:'real_estate',slug:'house_level2_01',part:'windows',action:'select',variantId:2,expectedRevision:7}});assert.equal(refresh,1);assert.equal(render,2);
+ for(const val of ['','1','3','4','5']){select.value=val;await select.onchange();}assert.equal(calls.length,1);
+ window.game1AtlasFavorites.update(2,false);assert.doesNotMatch(editor.render(state,{catalog,quickFavorites:true}),/value="2"/);
+ ctx.catalog=catalog;vm.runInContext(`realEstateState.data={items:[],atlasCatalog:catalog,textureReferences:[{reference:'atlas:3',group:'atlas',assetId:'103',favorite:true}]};`,ctx);
+ assert.equal(vm.runInContext('realEstatePublishedAtlasChoices().some(v=>v.reference==="atlas:3")',ctx),false);
+ window.game1AtlasFavorites.update(2,true);
+ const reuse=vm.runInContext('realEstateReuseOptions("windows")',ctx);
+ assert.ok(reuse.indexOf('atlas:2')<reuse.indexOf('atlas:1'));assert.match(reuse,/★ Favorites/);
+ console.log('M817m favorite choice and exact scoped API request: OK');
+})().catch(err=>{console.error(err);process.exitCode=1;});

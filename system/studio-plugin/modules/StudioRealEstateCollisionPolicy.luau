@@ -13,15 +13,15 @@ function Policy.Apply(mesh: MeshPart, name: string, raw: any)
     local noCollide = if typeof(settings.noCollide) == "boolean" then settings.noCollide else true
     local fidelity = if typeof(settings.collisionFidelity) == "string"
         and FIDELITY[settings.collisionFidelity] then settings.collisionFidelity else "Box"
-    Core.Apply(mesh, not noCollide, fidelity,
+    Core.Apply(mesh, not noCollide and mesh:GetAttribute("Game1HouseHingeVisual") ~= true, fidelity,
         if typeof(settings.doubleSided) == "boolean" then settings.doubleSided else false)
     mesh:SetAttribute("Game1RealEstateNoCollide", noCollide)
     mesh:SetAttribute("Game1RealEstateCollisionFidelity", fidelity)
     mesh:SetAttribute("Game1RealEstateDoubleSided", mesh.DoubleSided)
     mesh:SetAttribute("Game1RealEstatePhysicsOnly", nil)
     mesh:SetAttribute("Game1RealEstateDestructible", nil)
-    -- Every house visual is a fixed editor-owned part. DoorAssembly opens via
-    -- explicit Model:PivotTo rather than unanchored simulation.
+    -- Hinged skins and static visuals remain anchored. The separate
+    -- authored hinge collision boxes move with the shared hinge service.
     mesh.Anchored = true
 end
 

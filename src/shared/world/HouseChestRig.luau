@@ -2,6 +2,7 @@
 -- Internal bones of the published chest, not House interaction sockets.
 -- Roblox FBX import can copy a skeleton into each weighted MeshPart. Animate
 -- every coincident hinge; never pick a single arbitrary mesh's Bone.
+local Hinge = require(script.Parent:WaitForChild("HouseHingeRig"))
 local Rig = {}
 Rig.HingeName = "chest_01_hinge_socket"
 Rig.LockName = "chest_01_padlock_socket"
@@ -63,23 +64,8 @@ function Rig.Bind(model: Model): (Binding?, string?)
     return {joints = joints, lock = lock}, nil
 end
 
-function Rig.Apply(binding: Binding, angle: number)
-    for _, joint in binding.joints do
-        if joint.bone.Parent then
-            joint.bone.Transform = CFrame.fromAxisAngle(joint.axis, angle)
-        end
-    end
-end
-
--- A single signed server timestamp encodes both direction and start time.
--- Zero means closed. No ordering race between replicated open/time attributes.
-function Rig.Fraction(transition: number, now: number, openSeconds: number, closeSeconds: number): (number, boolean)
-    if transition == 0 then return 0, false end
-    local opening = transition > 0
-    local duration = if opening then openSeconds else closeSeconds
-    local t = math.clamp((now - math.abs(transition)) / duration, 0, 1)
-    local smooth = t * t * (3 - 2 * t)
-    return (if opening then smooth else 1 - smooth), t < 1
-end
-
+-- Chest-specific mount validation stays here; pose math and interpolation
+-- are shared with all authored house hinges.
+Rig.Apply = Hinge.Apply
+Rig.Fraction = Hinge.Fraction
 return table.freeze(Rig)

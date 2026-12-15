@@ -17167,7 +17167,20 @@
       "atlasLegacyWarning": false,
       "status": "PUBLISHED",
       "category_label": "Prop",
-      "publishedVisualMeshes": [],
+      "publishedVisualMeshes": [
+        {
+          "meshId": "120744118848629",
+          "name": "wood"
+        },
+        {
+          "meshId": "79909816239875",
+          "name": "metal"
+        },
+        {
+          "meshId": "93634662517149",
+          "name": "stone"
+        }
+      ],
       "aliases": []
     },
     {

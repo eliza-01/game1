@@ -11,12 +11,12 @@ import hashlib
 PUBLICATION_SCHEMA = 'house-independent-carrier-v4'
 
 
-def publication_fingerprint(source_sha: str, *, carrier: bool) -> str:
-    role = 'independent-carrier' if carrier else 'visual'
+def publication_fingerprint(source_sha: str, *, carrier: bool, hinge_skin: bool = False) -> str:
+    role = 'independent-carrier' if carrier else ('visual-hinge-skin-v2' if hinge_skin else 'visual')
     return hashlib.sha256(f'{PUBLICATION_SCHEMA}:{role}:{source_sha}'.encode('utf-8')).hexdigest()
 
 
-from .rig_features import DOOR_HINGE, visual_weight_error, shutter_hinges, shutter_ownership_errors
+from .rig_features import DOOR_HINGE, visual_weight_error, shutter_hinges, shutter_ownership_errors, needs_static_root, STATIC_ROOT
 from services.retired_col_mesh import strip_mesh_rows
 
 
@@ -161,4 +161,7 @@ def publish_bones_for_mesh(entry: dict) -> list[dict]:
             kept |= _with_ancestors(door, by_name)
     else:
         kept = set()
-    return [bone for bone in bones if bone['name'] in kept]
+    result = [bone for bone in bones if bone['name'] in kept]
+    if not carrier and needs_static_root(entry):
+        result.append({'name': STATIC_ROOT, 'parent': '', 'generated': True})
+    return result

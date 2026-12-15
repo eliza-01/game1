@@ -15,6 +15,7 @@ HOUSE_SOCKETS = frozenset({
     'chest_01_socket',
 })
 DOOR_HINGE = 'door_01_hinge_socket'
+STATIC_ROOT = 'rig_static'
 SHUTTER_HINGE = re.compile(r'window_(?:0[1-9]|[1-9][0-9])_shutter_0[12]_socket')
 RETIRED_DOOR_HANDLES = frozenset({'door_01_handle_inside_socket', 'door_01_handle_outside_socket'})
 DOOR_CHILD_SOCKETS = frozenset({
@@ -73,19 +74,13 @@ def bone_role(part: str, name: str) -> str:
 
 
 def visual_weight_error(mesh: dict) -> str | None:
-    """Shared authoring/publication diagnosis; static sockets never deform meshes."""
+    """Authoring: fixed vertices are allowed, blended independent hinges are not."""
     influences = set(mesh.get('influencedBones') or [])
     shutters = shutter_hinges(mesh)
     if influences and influences != {DOOR_HINGE} and influences != shutters:
         return (f"{mesh['name']}: invalid visual bone weights; only {DOOR_HINGE} "
                 "or canonical window_NN_shutter_01/02_socket hinges are allowed, "
                 "not both on the same mesh. Weighted bones: " + ', '.join(sorted(influences)))
-    if DOOR_HINGE in influences:
-        uncovered = (mesh.get('doorSkin') or {}).get('unweightedVertices', 0)
-        if uncovered:
-            return (f"{mesh['name']}: {uncovered} vertices have no door hinge weight. "
-                    "DoorAssembly moves the whole MeshPart; separate stationary geometry "
-                    "(frame/hinge hardware) into an unweighted mesh in Blender.")
     if not shutters:
         return None
     if mesh.get('name') == 'door':
@@ -96,12 +91,59 @@ def visual_weight_error(mesh: dict) -> str | None:
                 b.get('parent') == name for b in bones.values()):
             return f"{mesh['name']}: shutter hinge {name} must be an independent root bone without children"
     skin = mesh.get('shutterSkin') or {}
-    if skin.get('unweightedVertices', 0) or skin.get('blendedVertices', 0):
-        return (f"{mesh['name']}: shutter mesh has {skin.get('unweightedVertices', 0)} unweighted "
-                f"and {skin.get('blendedVertices', 0)} multi-bone vertices. Each vertex must belong "
-                "to one shutter hinge; separate the stationary frame into an unweighted mesh.")
+    if skin.get('blendedVertices', 0):
+        return (f"{mesh['name']}: {skin['blendedVertices']} vertices blend independent shutter hinges; "
+                "each moving vertex must belong to one hinge.")
     return None
 
+
+def moving_hinges(mesh: dict) -> set[str]:
+    return {name for name in mesh.get('influencedBones') or []
+            if name == DOOR_HINGE or is_shutter_hinge(name)}
+
+
+def needs_static_root(mesh: dict) -> bool:
+    # Historical manifests do not prove the revised publication was staged.
+    return mesh.get('hingeSkinVersion') == 2 and bool(moving_hinges(mesh)) and bool(
+        (mesh.get('doorSkin') or mesh.get('shutterSkin') or {}).get('unweightedVertices', 0))
+
+
+def staged_skin_error(mesh: dict, expected: dict) -> str | None:
+    """Every vertex belongs to exactly one rigid motion class, including fixed."""
+    if not moving_hinges(expected):
+        return None
+    skin = mesh.get('rigidPublicationSkin')
+    if not skin or skin.get('unweightedVertices') or skin.get('blendedVertices'):
+        return 'staged hinge skin has missing or cross-hinge weights'
+    fixed = (expected.get('doorSkin') or expected.get('shutterSkin') or {}).get('unweightedVertices', 0)
+    if expected.get('hingeSkinVersion') == 2 and bool(fixed) != bool(skin.get('stationaryVertices')):
+        return 'staged hinge skin lost stationary geometry'
+    return None
+
+
+def inspect_publication_skin(mesh, record: dict) -> None:
+    # Child padlock markers move with their door hinge. Assigning coverage to
+    # one of those children must never affect a fixed or a shutter vertex.
+    bones = {b['name']: b for b in record.get('bones', [])}
+    classes = {}
+    for name in bones:
+        cursor = name
+        seen = set()
+        while cursor in bones and cursor not in seen:
+            seen.add(cursor)
+            if cursor == STATIC_ROOT or cursor == DOOR_HINGE or is_shutter_hinge(cursor):
+                classes[name] = cursor
+                break
+            cursor = bones[cursor].get('parent') or ''
+    groups = {g.index: classes[g.name] for g in mesh.vertex_groups if g.name in classes}
+    unweighted = blended = stationary = 0
+    for vertex in mesh.data.vertices:
+        active = {groups[g.group] for g in vertex.groups if g.group in groups and g.weight > 1e-8}
+        unweighted += not active
+        blended += len(active) > 1
+        stationary += active == {STATIC_ROOT}
+    record['rigidPublicationSkin'] = {'unweightedVertices': unweighted,
+        'blendedVertices': blended, 'stationaryVertices': stationary}
 
 def shutter_ownership_errors(analysis: dict) -> list[dict]:
     owners = {}

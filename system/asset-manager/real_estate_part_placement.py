@@ -133,3 +133,23 @@ def inspect_placements(house, meshes):
             continue
         output[mesh.name] = placement(house_corners, corners(mesh))
     return output
+
+
+def inspect_hinge_bounds(armature, mesh, hinges):
+    """Per-hinge surface AABBs in the same authored pivot frame as v3.
+    Do not include loose vertices or stationary hardware in a moving collider."""
+    transform = armature.matrix_world.inverted_safe() @ mesh.matrix_world
+    groups = {g.index: g.name for g in mesh.vertex_groups if g.name in hinges}
+    used = {index for face in mesh.data.polygons for index in face.vertices}
+    points = {name: [] for name in hinges}
+    for index in used:
+        vertex = mesh.data.vertices[index]
+        active = {groups[g.group] for g in vertex.groups if g.group in groups and g.weight > 1e-8}
+        for name in active:
+            points[name].append(tuple(transform @ vertex.co))
+    result = {}
+    for name, coordinates in points.items():
+        center, size = _bounds(coordinates, allow_planar=True)
+        result[name] = {'centerInPivot': [round(v, 6) for v in _roblox(center)],
+                        'size': [round(size[0], 6), round(size[2], 6), round(size[1], 6)]}
+    return result

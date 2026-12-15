@@ -122,25 +122,19 @@ class RigidHingeSkin(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'independent root'):
             self.pub.assert_skin_complete(self.rig,[body])
 
-    def test_house_door_rejects_mixed_skin_but_accepts_separate_fixed_hinge(self):
+    def test_house_door_mixed_skin_preserves_fixed_root(self):
         door = mesh('door',self.rig,[{DOOR_HINGE:1},{DOOR_HINGE:0},{}])
         bones = [{'name':DOOR_HINGE,'parent':''},{'name':'chest_01_socket','parent':''}]
-        record = {'name':'door','bones':bones,'armature':'house_armature', 'influencedBones':[DOOR_HINGE]}
+        record = {'name':'door','bones':bones,'armature':'house_armature', 'influencedBones':[DOOR_HINGE], 'hingeSkinVersion':2}
         inspect_visual_skin(door,record)
         self.assertEqual(record['doorSkin']['unweightedVertices'],2)
-        self.assertIn('DoorAssembly',visual_weight_error(record))
+        self.assertIsNone(visual_weight_error(record))
         analysis = {'houseArmatureBones':bones,'meshes':[record]}
-        with self.assertRaisesRegex(ValueError,'separate stationary geometry'):
-            validate_visual_weights(publication_analysis(analysis))
-        record['doorSkin']['unweightedVertices'] = 0
-        fixed = {'name':'door_hardware_static','bones':bones,'armature':'house_armature','influencedBones':[]}
-        analysis['meshes'].append(fixed)
         result = publication_analysis(analysis)
         validate_visual_weights(result)
-        self.assertEqual(result['meshes'][1]['publicationBones'],[])
-        self.assertEqual([b['name'] for b in result['meshes'][0]['publicationBones']],[DOOR_HINGE])
-        bad = {'meshes':[dict(record,doorSkin={'unweightedVertices':1})]}
-        with self.assertRaisesRegex(ValueError,'staged door'):
+        self.assertEqual({b['name'] for b in result['meshes'][0]['publicationBones']},{DOOR_HINGE,STATIC_ROOT})
+        bad = {'meshes':[dict(record,rigidPublicationSkin={'stationaryVertices':0})]}
+        with self.assertRaisesRegex(ValueError,'lost stationary'):
             assert_rig_survived(result,bad,'door')
 
     def test_scope_and_entrypoints(self):

@@ -95,7 +95,7 @@ if socketsEnabled then
     local HouseSocketPromptController = require(script:WaitForChild("world"):WaitForChild("HouseSocketPromptController"))
     HouseSocketPromptController.Start()
     local chestOk, chestError = pcall(function()
-        require(script:WaitForChild("world"):WaitForChild("HouseChestVisualController")).Start()
+        require(script:WaitForChild("world"):WaitForChild("HouseHingeVisualController")).Start()
     end)
     if not chestOk then warn("[game1][chest] client startup failed: " .. tostring(chestError)) end
     -- Presentation is optional. A HUD error must not cancel startup of

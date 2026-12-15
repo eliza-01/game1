@@ -62,7 +62,37 @@
       if(detail){const body=element('div',undefined,'socket-record-details');body.append(element('p',detail,'muted'));if(remove)body.append(remove);line.append(body);}
       parent.append(line);
     }
-    if(domain==='real_estate')renderScales(slug,asset,record,card('Fireplace attachments','Scale · per house'));
+    if(domain==='real_estate'){
+      renderScales(slug,asset,record,card('Fireplace attachments','Scale · per house'));
+      const shutters=Object.entries(record.sockets).filter(([name])=>/^window_\d{2}_shutter_0[12]_socket$/.test(name)).sort(([a],[b])=>a.localeCompare(b));
+      if(shutters.length){
+        const panel=card('Shutter opening',`${shutters.length} leaves · individual angles`);
+        panel.append(element('p','Outward defaults: shutter 01 = −135°, shutter 02 = +135°. A signed angle can reverse direction. Changes apply on the next Play.','socket-note'));
+        for(const [key,r] of shutters){
+          const section=element('div',undefined,'socket-shutter-row');
+          section.append(element('strong',key,'socket-shutter-label'));
+          const form=element('form',undefined,'socket-scale-form');
+          const motion=r.motion||{openDegrees:key.endsWith('_01_socket')?-135:135,seconds:.42};
+          const fields={};
+          for(const [id,title,min,max] of [['openDegrees','Open angle (°)',-180,180],['seconds','Duration (sec)',.1,5]]){
+            const label=element('label',title),input=element('input');
+            input.name=id;input.type='number';input.min=String(min);input.max=String(max);input.step='any';input.required=true;
+            input.value=String(motion[id]);fields[id]=input;label.append(input);form.append(label);
+          }
+          const save=element('button','Save','primary');save.type='submit';save.disabled=busy;form.append(save);section.append(form);panel.append(section);
+          form.onsubmit=async event=>{
+            event.preventDefault();if(busy||!form.reportValidity())return;
+            const candidate=JSON.parse(JSON.stringify(record));
+            candidate.sockets[key].motion=Object.fromEntries(Object.entries(fields).map(([id,input])=>[id,input.valueAsNumber]));
+            setBusy(true);
+            try{
+              const response=await request('/api/socket-volumes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain,slug,revision:data.revision,record:candidate})});
+              data.revision=response.revision;data.records=response.records;toast('Shutter motion saved · sync Rojo / new Play');
+            }catch(error){toast(error.message,true)}finally{setBusy(false);renderRecord()}
+          };
+        }
+      }
+    }
     const activation=card('Activation volumes',`${Object.keys(record.groups).length} local`,false);
     const plotCount=Object.values(record.sockets).filter(s=>s.group===data.plotGroup).length;
     if(domain==='real_estate'||plotCount)row(activation,'Plot','World volume of placed instance · '+plotCount+' sockets','Reference','existing');
@@ -75,6 +105,7 @@
       const r=record.sockets[key];
       if(r){
         row(sockets,label,r.group===data.plotGroup?'Plot · existing':'Local · '+r.group,'Registered','registered',`Anchor: ${r.anchor} · USE ${dimensions(r.use)} · AIM ${dimensions(r.aim)} studs`,removeButton('sockets',key,label));
+
       }else if(asset?.expected.includes(key)||!asset?.sourceKnown){
         row(sockets,label,'Install in Studio',asset?.sourceKnown?'Needs setup':'Check Studio','pending');
       }else unavailable.push(label);

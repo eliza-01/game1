@@ -5,6 +5,7 @@ The shared LocationWorldStreamer owns all runtime state changes.
 """
 from __future__ import annotations
 from real_estate.contracts import HOUSE_NAME
+from real_estate.rig_features import moving_hinges
 from services.house_part_distances import validate as validate_part
 
 DEFAULT={'mode':'off'}
@@ -25,7 +26,9 @@ def readiness(house:dict, settings:dict, part_lods:dict) -> dict:
         warnings.append('Publish all house meshes and atlases before Runtime build')
     mode=settings['mode']
     active=0
+    native = {m['name'] for m in (house.get('skeleton') or {}).get('meshes', []) if moving_hinges(m)}
     for part in house.get('meshParts',[]):
+        if part in native: continue
         slot=(house.get('partStreaming') or {}).get(part)
         if not slot:
             warnings.append(f'{part}: missing LOD Manager distances')

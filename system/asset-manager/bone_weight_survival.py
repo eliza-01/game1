@@ -8,6 +8,7 @@ Roblox's four-influences-per-vertex cap, including nondeforming helper bones.
 from __future__ import annotations
 
 from math import isfinite
+import re
 
 MAX_INFLUENCES = 4
 SURVIVAL_WEIGHT = 0.05
@@ -19,7 +20,7 @@ STATIC_ROOT = 'rig_static'
 
 
 def has_rigid_hinge(bone_names):
-    return any(name.endswith('_hinge_socket') for name in bone_names)
+    return any(name.endswith('_hinge_socket') or re.fullmatch(r'window_(?:0[1-9]|[1-9][0-9])_shutter_0[12]_socket', name) for name in bone_names)
 
 
 def stationary_vertex_indices(mesh, bone_names):

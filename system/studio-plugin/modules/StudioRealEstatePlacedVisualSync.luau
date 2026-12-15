@@ -47,8 +47,7 @@ local function preferredPrimary(rigs: {Model}): BasePart?
     return choices[1]
 end
 
-local function stageRig(source: Model, template: Model, placed: Model,
-    previousDoor: Model?): Model
+local function stageRig(source: Model, template: Model, placed: Model): Model
     local candidate = source:Clone()
     local templateScale = template:GetScale()
     local ratio = placed:GetScale() / templateScale
@@ -63,15 +62,6 @@ local function stageRig(source: Model, template: Model, placed: Model,
     end
     local localFrame = template:GetPivot():ToObjectSpace(source:GetPivot())
     local target = placed:GetPivot() * CFrame.new(localFrame.Position * ratio) * localFrame.Rotation
-    if source.Name == "DoorAssembly" and previousDoor then
-        -- Only preserve the open angle if the authored hinge is unchanged.
-        -- An entirely different door should use the new authored closed pivot.
-        local oldClosed = previousDoor:GetAttribute("Game1DoorClosedLocalPivot")
-        local newClosed = source:GetAttribute("Game1DoorClosedLocalPivot")
-        if typeof(oldClosed) == "string" and oldClosed == newClosed then
-            target = previousDoor:GetPivot()
-        end
-    end
     candidate:PivotTo(target)
     candidate:SetAttribute(MANAGED_RIG_ATTRIBUTE, true)
     return candidate
@@ -97,12 +87,10 @@ function VisualSync.Update(template: Model, slug: string, placedTargets: {Model}
             table.insert(warnings, root:GetFullName() .. ": no verified managed visual rigs; use Plot Place to rebuild an authored preview")
             continue
         end
-        local oldDoor = root:FindFirstChild("DoorAssembly")
-        if oldDoor and not oldDoor:IsA("Model") then oldDoor = nil end
         local newRigs = {}
         local prepared, planOrError = pcall(function()
             for _, source in sources do
-                table.insert(newRigs, stageRig(source, template, root, oldDoor :: Model?))
+                table.insert(newRigs, stageRig(source, template, root))
             end
             -- The old primary MeshPart may not exist in a new publication.
             -- The shared swap can select a new published part while retaining

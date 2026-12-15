@@ -8,7 +8,7 @@ from contextlib import nullcontext
 # Bootstrap sibling helpers before importing the shared rig_carrier builder.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_rig_carrier import create_rig_carrier
-from model_publication import prepare_rig, export_model
+from model_publication import prepare_rig, export_model, prepare_house_hinge_skin
 from real_estate_rig_discovery import find_mesh, find_rig
 from real_estate_import_rigs import restore_authored_rigs
 from real_estate_staging_rig import isolated_rig
@@ -44,8 +44,10 @@ def main(source, output, texture_config, selected_part=None):
             'bones':[{'name':b.name,'parent':b.parent.name if b.parent else ''}
                      for b in source_rig.data.bones] if source_rig else [],
             'influencedBones':sorted(used)}
-        from real_estate.rig_features import inspect_visual_skin
+        from real_estate.rig_features import inspect_visual_skin, moving_hinges
         inspect_visual_skin(obj, record)
+        if moving_hinges(record):
+            record['hingeSkinVersion'] = 2
         source_manifests.append(record)
     for original in source_manifests:
         if original['armature'] and original['armature'].casefold() != 'house_armature':
@@ -116,8 +118,10 @@ def main(source, output, texture_config, selected_part=None):
             _material(mesh, part, texture_config)
             if retained:
                 rig = find_rig(bpy, source_mesh, part) or house_rig
-                with isolated_rig(bpy, mesh, rig, retained) as staged_rig:
-                    reports[part] = prepare_rig(staged_rig, [mesh])
+                with isolated_rig(bpy, mesh, rig, [b for b in retained if not b.get('generated')]) as staged_rig:
+                    hinges = moving_hinges(specification)
+                    reports[part] = (prepare_house_hinge_skin(staged_rig, mesh, hinges)
+                                     if hinges else prepare_rig(staged_rig, [mesh]))
                     export_model(output / f'{part}.fbx', [mesh, staged_rig],
                                  embed_textures=True)
             else:

@@ -205,6 +205,12 @@
       "StudioRealEstatePartSync": {
         "$path": "modules/StudioRealEstatePartSync.luau"
       },
+      "HouseHingeCollider": {
+        "$path": "../../src/shared/world/HouseHingeCollider.luau"
+      },
+      "StudioRealEstateHingeCollision": {
+        "$path": "modules/StudioRealEstateHingeCollision.luau"
+      },
       "StudioRealEstateModel": {
         "$path": "modules/StudioRealEstateModel.luau"
       },

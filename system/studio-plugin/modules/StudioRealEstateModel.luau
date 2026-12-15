@@ -4,6 +4,7 @@ local HttpService = game:GetService("HttpService")
 local StudioRealEstateAppearance = require(script.Parent.StudioRealEstateAppearance)
 local StudioRealEstateRigValidation = require(script.Parent.StudioRealEstateRigValidation)
 local StudioRealEstateCollisionPolicy = require(script.Parent.StudioRealEstateCollisionPolicy)
+local HingeCollision = require(script.Parent.StudioRealEstateHingeCollision)
 local CollisionParts = require(script.Parent.StudioLocationCollisionParts)
 local RetiredCleanup = require(script.Parent.StudioRetiredColMeshCleanup)
 local StudioRealEstatePlacedVisualSync = require(script.Parent.StudioRealEstatePlacedVisualSync)
@@ -111,6 +112,9 @@ function StudioRealEstateModel.Place(imported: Model, destination: Instance, slu
     local standaloneStaticParts = typeof(metadata.standaloneStaticParts) == "table" and metadata.standaloneStaticParts or {}
     local meshOptions = typeof(metadata.meshOptions) == 'table' and metadata.meshOptions or {}
     local movingParts = typeof(metadata.doorParts) == "table" and metadata.doorParts or {}
+    local hingeParts = assert(metadata.hingeParts, "Install current Control Center: missing hinge publication metadata")
+    local hingeBounds = metadata.hingeBounds or {}
+    local hingeMixed = metadata.hingeMixed or {}
     local imageAssets = {}
     local imageAlpha = {}
     for _, entry in metadata.textures or {} do
@@ -231,8 +235,8 @@ function StudioRealEstateModel.Place(imported: Model, destination: Instance, slu
         local rigName = part:sub(1, 1):upper() .. part:sub(2) .. "Rig"
         entry.rig.Name = rigName
         entry.rig:SetAttribute("Game1RealEstateManagedRig", true)
-        -- DoorAssembly is the only moving unit. Do not edit Bone.Transform:
-        -- the hinge Bone identifies the world-space pivot for Model:PivotTo().
+        -- DoorAssembly groups the authored door rigs and physical boxes only.
+        -- The common client hinge controller deforms the weighted vertices.
         local moving = movingParts[part] == true or (part == "door" and meshes[part]:FindFirstChild(DOOR_HINGE,true) ~= nil)
         if moving then
             local hinge = meshes[part]:FindFirstChild(DOOR_HINGE,true)
@@ -247,11 +251,7 @@ function StudioRealEstateModel.Place(imported: Model, destination: Instance, slu
                 assembly.WorldPivot = hinge.TransformedWorldCFrame
                 assembly.Parent = wrapper
                 assembly:SetAttribute("Game1DoorHingeSocket",DOOR_HINGE)
-                assembly:SetAttribute("Game1DoorPivotMode","rigid_model")
-                local housePivot = authoredOrigin
-                local localPivot = housePivot:ToObjectSpace(assembly:GetPivot())
-                assembly:SetAttribute("Game1DoorClosedLocalPivot",
-                    HttpService:JSONEncode({localPivot:GetComponents()}))
+                assembly:SetAttribute("Game1DoorPivotMode","bone_skin")
             end
             entry.rig.Parent = assembly
         else
@@ -274,6 +274,13 @@ function StudioRealEstateModel.Place(imported: Model, destination: Instance, slu
         setGlassAppearance(meshes[part], typeof(settings) == 'table' and settings.glass == true)
         if settings.appearanceMode ~= "material" then textureCount += 1 end
         StudioRealEstateCollisionPolicy.Apply(meshes[part], part, settings)
+        local colliderParent = if moving then assembly else static
+        local collisionOk, collisionError = pcall(HingeCollision.Apply, meshes[part], hingeParts[part],
+            hingeBounds[part], hingeMixed[part], authoredPlacements[part], authoredOrigin, colliderParent, settings)
+        if not collisionOk then
+            wrapper:Destroy()
+            error("Real Estate "..part..": "..tostring(collisionError))
+        end
     end
     -- Canonical technical carrier is the only root. Static meshes are
     -- physically linked as in Characters/Location Assets; no visual part
@@ -389,7 +396,7 @@ function StudioRealEstateModel.Place(imported: Model, destination: Instance, slu
     end
     return wrapper, {bonesValidated = true, rigsValidated = #parts + 1,
         alignment = "independent-authored-rig-carrier",
-        texturesApplied = textureCount, placedSyncVersion = 4, workspaceModelsUpdated = visualUpdated,
+        texturesApplied = textureCount, placedSyncVersion = 5, workspaceModelsUpdated = visualUpdated,
         workspaceModelsFound = visualFound,
         workspaceTextureModelsUpdated = textureUpdated,
         workspaceCollisionRigsUpdated = collisionUpdated,

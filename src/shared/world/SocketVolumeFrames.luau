@@ -2,8 +2,11 @@
 local Geometry = require(script.Parent:WaitForChild("SocketVolumeGeometry"))
 local Bindings = {}
 Bindings.RootAnchor = "$root"
+local function shutter(key)
+    return key:match("^window_%d%d_shutter_0[12]_socket$") ~= nil and key:sub(8,9) ~= "00"
+end
 function Bindings.Stable(key)
-    return key=="door_01_hinge_socket" or key=="windmill_door_handle_socket"
+    return key=="door_01_hinge_socket" or shutter(key) or key=="windmill_door_handle_socket"
 end
 function Bindings.Identity(model)
     local slug = model:GetAttribute("Game1RealEstateSlug")
@@ -24,7 +27,7 @@ end
 local HOUSE_HINGE="door_01_hinge_socket"
 local function doorHinge(owner, copies)
     local door=owner:FindFirstChild("DoorAssembly")
-    if not door or not door:IsA("Model") or door:GetAttribute("Game1DoorPivotMode")~="rigid_model" then return false end
+    if not door or not door:IsA("Model") or (door:GetAttribute("Game1DoorPivotMode")~="rigid_model" and door:GetAttribute("Game1DoorPivotMode")~="bone_skin") then return false end
     local candidates={}
     local seen={}
     local carrierSeen=false
@@ -70,22 +73,10 @@ end
 function Bindings.AnchorFrame(anchor, stable)
     if not anchor or not anchor.Parent then return nil end
     if anchor:IsA("Model") then return anchor:GetPivot() end
-    if stable then
-        local node=anchor.Parent
-        while node do
-            if node:IsA("Model") and node.Name=="DoorAssembly" and node:GetAttribute("Game1DoorPivotMode")=="rigid_model" then
-                local current=node:GetPivot()
-                local reference=node:GetAttribute("Game1DoorClosedLocalPivot")
-                local owner=Bindings.Owner(node)
-                local actual=if anchor:IsA("Bone") then anchor.TransformedWorldCFrame else anchor.WorldCFrame
-                if typeof(reference)=="CFrame" and owner then return owner:GetPivot()*reference*current:ToObjectSpace(actual) end
-                -- Before the first animation the actual frame is closed. An
-                -- open/moving leaf without its closed reference is invalid.
-                if node:GetAttribute("Game1DoorOpen")==true or node:GetAttribute("Game1DoorMoving")==true then return nil end
-                return actual
-            end
-            node=node.Parent
-        end
+    -- House hinges never move their owning MeshPart. Rest-frame OBBs stay
+    -- on the aperture, independent of the client-local Bone.Transform.
+    if stable and anchor:IsA("Bone") and (anchor.Name==HOUSE_HINGE or shutter(anchor.Name)) then
+        return anchor.WorldCFrame
     end
     if stable then
         local node=anchor

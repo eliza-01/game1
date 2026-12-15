@@ -1,13 +1,14 @@
 """Sync published Real Estate templates using the existing Game1Bridge model-load command."""
 from pathlib import Path
 from .contracts import present_parts
+from .rig_features import moving_hinges
 from .rig_publication_policy import publish_bones_for_mesh
 from .rig_publication_policy import primary_part, carrier_bones
 from services.texture_alpha import texture_binding
 
 # Only the server validates Studio protocol compatibility. The browser renders
 # a successful response and must not maintain its own competing version gate.
-REQUIRED_PLACED_SYNC_VERSION = 4
+REQUIRED_PLACED_SYNC_VERSION = 5
 
 
 class RealEstateStudioSync:
@@ -50,6 +51,12 @@ class RealEstateStudioSync:
                 mesh['name']: True for mesh in row['skeleton']['meshes']
                 if 'door_01_hinge_socket' in (mesh.get('influencedBones') or [])
             },
+            'hingeParts': {mesh['name']: sorted(moving_hinges(mesh)) for mesh in row['skeleton']['meshes']
+                           if moving_hinges(mesh)},
+            'hingeMixed': {mesh['name']: bool((mesh.get('doorSkin') or mesh.get('shutterSkin') or {}).get('unweightedVertices'))
+                           for mesh in row['skeleton']['meshes'] if moving_hinges(mesh)},
+            'hingeBounds': {mesh['name']: mesh['hingeBounds'] for mesh in row['skeleton']['meshes']
+                            if mesh.get('hingeBounds')},
             'syncPart': '',
             'houseSlug': row['slug'],
             'rigAssetIds': {part: str(rigs[part]['assetId']) for part in ('rig_carrier', *parts)},

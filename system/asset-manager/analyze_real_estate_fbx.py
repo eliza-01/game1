@@ -52,8 +52,15 @@ def analyze(source, only_part=None, extract=False):
         mesh = find_mesh(bpy, name)
         rig = find_rig(bpy, mesh, name)
         record = describe_mesh(bpy, mesh, rig)
-        from real_estate.rig_features import inspect_visual_skin
+        from real_estate.rig_features import inspect_visual_skin, inspect_publication_skin, moving_hinges
         inspect_visual_skin(mesh, record)
+        if moving_hinges(record):
+            if only_part is None or extract:
+                record['hingeSkinVersion'] = 2
+                from real_estate_part_placement import inspect_hinge_bounds
+                record['hingeBounds'] = inspect_hinge_bounds(rig, mesh, moving_hinges(record))
+            else:
+                inspect_publication_skin(mesh, record)
         if name in placements:
             record['authoredPlacement'] = placements[name]
         meshes.append(record)

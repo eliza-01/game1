@@ -58,7 +58,7 @@ class HouseChestM817g(unittest.TestCase):
         server=read('src/server/world/HouseSocketService.luau')
         chest=read('src/server/world/HouseChestService.luau')
         mount=read('src/server/world/HouseSocketAssetMount.luau')
-        client=read('src/client/world/HouseChestVisualController.luau')
+        client=read('src/client/world/HouseHingeVisualController.luau')
         rig=read('src/shared/world/HouseChestRig.luau')
         self.assertIn('chest_01_socket',TYPES['real_estate'])
         for internal in ('chest_01_hinge_socket','chest_01_padlock_socket'):
@@ -84,9 +84,9 @@ class HouseChestM817g(unittest.TestCase):
         self.assertNotIn('RemoteEvent',chest+client)
         self.assertNotIn('Heartbeat',chest+client)
         self.assertIn('frameConnection:Disconnect()',client)
-        self.assertIn('GetInstanceRemovedSignal(Rig.Tag)',client)
+        self.assertIn('GetInstanceRemovedSignal(tag)',client)
         self.assertIn('ModelStreamingMode.Atomic',chest)
-        self.assertIn('HouseChestVisualController',read('src/client/init.client.luau'))
+        self.assertIn('HouseHingeVisualController',read('src/client/init.client.luau'))
         self.assertIn('Chest.Actions(house)',server)
         self.assertIn('if definition.interact and authored and authored.sockets[definition.name]', read('src/server/world/HouseSocketService.luau'))
         card=next(i for i in snapshot()['domains'][0]['items'] if i['id']=='chest')
@@ -100,6 +100,9 @@ class HouseChestM817g(unittest.TestCase):
         if not lua: self.skipTest('Lua unavailable; native Roblox remains NOT_RUN')
         rig=read('src/shared/world/HouseChestRig.luau')
         # Narrow, explicit Luau syntax adaptations; retain actual functions/control flow.
+        shared=read('src/shared/world/HouseHingeRig.luau').split('function Rig.Apply',1)[1]
+        shared='local Hinge=(function() local Rig={}\nfunction Rig.Apply'+shared+'\nend)()'
+        rig=rig.replace('local Hinge = require(script.Parent:WaitForChild("HouseHingeRig"))',shared)
         rig=re.sub(r'^export type .*\n','',rig,flags=re.M)
         rig=rig.replace('local node: Instance?','local node').replace('local joints: {Joint}','local joints').replace('local lock: Attachment?','local lock').replace('local hingeFrame: CFrame?','local hingeFrame').replace(': {[BasePart]: boolean}','')
         rig=re.sub(r': (?:Instance|CFrame|Model|Binding|number|BasePart\?|boolean|\(Binding\?, string\?\)|\(number, boolean\))','',rig)

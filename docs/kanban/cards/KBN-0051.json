@@ -9,8 +9,8 @@
   "favorite": false,
   "specPath": "docs/kanban/specs/KBN-0051.md",
   "dependsOn": [],
-  "revision": 4,
-  "updatedAt": "2026-12-15T20:00:00+00:00",
+  "revision": 5,
+  "updatedAt": "2026-12-15T21:00:00+00:00",
   "tasks": [
     {
       "id": "KBN-0051-T01",
@@ -41,6 +41,16 @@
       "id": "KBN-0051-T06",
       "title": "Republish corrected chest and house meshes; validate stationary geometry in Studio",
       "done": false
+    },
+    {
+      "id": "KBN-0051-T07",
+      "title": "M817s: common visual hinges, separate collision, shutter Sockets and native mesh retention",
+      "done": true
+    },
+    {
+      "id": "KBN-0051-T08",
+      "title": "Native door/shutter FBX + Studio + multiplayer Runtime acceptance",
+      "done": false
     }
   ],
   "acceptance": [
@@ -54,8 +64,8 @@
       "id": "KBN-0051-A02",
       "title": "Studio Play / Published Runtime",
       "status": "NOT_RUN",
-      "evidence": "M817g Studio FAIL: event re-entrancy log. M817h/i native retest pending: upright chest placement, hinge, lock, door, fireplace, removal. M817r: owner reports rear chest wall and fixed door hinge move; republish original/corrected FBX, native retest pending."
+      "evidence": "M817g Studio FAIL: event re-entrancy log. M817h/i native retest pending: upright chest placement, hinge, lock, door, fireplace, removal. M817r: owner reports rear chest wall and fixed door hinge move; republish original/corrected FBX, native retest pending. M817r owner confirmed chest lid opens correctly. M817s door/shutter and common controller native retest NOT_RUN."
     }
   ],
-  "specSha256": "6499298418784073045477d9647472248531f7dc3492044ca24a972fd16ca6ef"
+  "specSha256": "ad99e5e9222e6720e421426c9a2f706b4bd14532c6316e15d8e496c1d6c35828"
 }

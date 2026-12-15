@@ -15,7 +15,7 @@ import time
 import uuid
 
 from .rig_publication_policy import publication_fingerprint, authored_house_bones
-from .rig_features import assert_shutter_revision
+from .rig_features import assert_shutter_revision, moving_hinges
 
 
 def _safe_db(root: Path, relative_path: str) -> Path:
@@ -81,7 +81,7 @@ def restore_visual_part(root: Path, *, slug: str, part: str,
         if selected.get('assetId') != str(restore_id):
             raise ValueError('restore ID does not match the selected historical snapshot')
         reference_source = source_reference.get(part, {}).get('sha256') or reference['model_sha256']
-        if selected.get('publishedSha256') != publication_fingerprint(reference_source, carrier=False):
+        if selected.get('publishedSha256') != publication_fingerprint(reference_source, carrier=False, hinge_skin=restored_mesh.get('hingeSkinVersion') == 2 and bool(moving_hinges(restored_mesh))):
             raise ValueError('historical Model ID and source fingerprint disagree')
         if previous.get('assetId') == str(restore_id) and current_mesh == restored_mesh and (
                 source_current.get(part) == source_reference.get(part)):

@@ -4,7 +4,7 @@ import math
 import re
 import threading
 from pathlib import Path
-from real_estate.rig_features import legacy_plant_name, RETIRED_DOOR_HANDLES, DOOR_HINGE
+from real_estate.rig_features import legacy_plant_name, RETIRED_DOOR_HANDLES, DOOR_HINGE, is_shutter_hinge
 
 PLOT_GROUP = "$plot"
 
@@ -25,6 +25,10 @@ TYPES = {
     },
 }
 
+
+SHUTTER_TYPES = {f'window_{window:02d}_shutter_{side:02d}_socket': f'Window {window:02d} · Shutter {side:02d}'
+                 for window in range(1, 100) for side in (1, 2)}
+TYPES['real_estate'].update(SHUTTER_TYPES)
 
 # Existing server consumers intentionally support these Location assets only.
 LOCATION_TYPES = {'campfire_01': {'fire_socket'}, 'windmill_02': {'windmill_door_handle_socket'}}
@@ -50,6 +54,8 @@ def coverage(domain, asset, record):
         # The Studio migration changes the live carrier, not the cloud asset.
         bones.update(target for name in tuple(bones) if (target := legacy_plant_name(name)))
     allowed = asset_types(domain, slug)
+    if domain == 'real_estate':
+        allowed = (allowed - SHUTTER_TYPES.keys()) | (allowed & (bones | set(record.get('sockets', {}))))
     # Source FBX can repeat one armature across meshes; only Studio can prove
     # a unique actual imported attachment. Report names, not duplicate counts.
     expected = sorted(allowed & bones)
@@ -130,8 +136,8 @@ def validate(domain, value):
     # Studio JSONEncode represents an empty Lua table as an array.
     if groups == []: groups = {}
     if sockets == []: sockets = {}
-    if not isinstance(groups, dict) or not isinstance(sockets, dict) or len(groups)>64 or len(sockets)>64:
-        raise ValueError('Invalid collection (maximum 64 entries)')
+    if not isinstance(groups, dict) or not isinstance(sockets, dict) or len(groups)>64 or len(sockets)>(256 if domain == 'real_estate' else 64):
+        raise ValueError('Invalid collection (maximum 64 groups / 256 house sockets)')
     result = {'groups': {}, 'sockets': {}}
     for key, row in groups.items():
         identifier(key)
@@ -139,15 +145,23 @@ def validate(domain, value):
             raise ValueError('Activation requires anchor and volume')
         result['groups'][key] = {'anchor': validate_house_anchor(domain, anchor(row['anchor'], allow_root=True)), 'volume': box(row['volume'])}
     for key, row in sockets.items():
-        if key not in TYPES[domain] or not isinstance(row, dict) or set(row) != {'anchor', 'group', 'use', 'aim'}:
+        if key not in TYPES[domain] or not isinstance(row, dict) or set(row) - {'anchor', 'group', 'use', 'aim', 'motion'} or not {'anchor', 'group', 'use', 'aim'}.issubset(row):
             raise ValueError('Unknown action or invalid socket record')
         if not isinstance(row['group'],str) or (row['group'] != PLOT_GROUP and row['group'] not in result['groups']):
             raise ValueError('Socket requires a registered local Activation Volume or the existing Plot Volume')
         binding_anchor = validate_house_anchor(domain, anchor(row['anchor']))
-        if domain == 'real_estate' and key == DOOR_HINGE and binding_anchor != key:
-            raise ValueError('Door USE/AIM must be anchored on door_01_hinge_socket')
+        if domain == 'real_estate' and (key == DOOR_HINGE or is_shutter_hinge(key)) and binding_anchor != key:
+            raise ValueError(f'Hinge USE/AIM must be anchored on {key}')
         result['sockets'][key] = {'anchor': binding_anchor, 'group': row['group'],
                                   'use': box(row['use']), 'aim': box(row['aim'])}
+        if 'motion' in row:
+            motion = row['motion']
+            if domain != 'real_estate' or not is_shutter_hinge(key) or not isinstance(motion, dict) or set(motion) != {'openDegrees', 'seconds'}:
+                raise ValueError('Motion settings are supported only on canonical shutter sockets')
+            degrees, seconds = numbers([motion['openDegrees'], motion['seconds']], 2)
+            if not 1 <= abs(degrees) <= 180 or not .1 <= seconds <= 5:
+                raise ValueError('Shutter angle must be ±1–180 degrees; duration 0.1–5 seconds')
+            result['sockets'][key]['motion'] = {'openDegrees': degrees, 'seconds': seconds}
     return result
 
 

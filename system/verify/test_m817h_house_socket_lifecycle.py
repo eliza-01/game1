@@ -25,7 +25,7 @@ class HouseSocketLifecycleM817h(unittest.TestCase):
         code = code.replace('local connections: {RBXScriptConnection}', 'local connections')
         code = re.sub(r': (?:Model|Entry|boolean\?|boolean|RefreshRequest)(?=[,) =\n])', '', code)
         code = code.replace('for _, record in cooldown do', 'for _, record in pairs(cooldown) do')
-        for expr in ('entry.connections', 'entry.generated', 'connections', 'Contract.Definitions', 'options'):
+        for expr in ('entry.connections', 'entry.generated', 'connections', 'Contract.Definitions', 'Contract.ForAnchors(anchors,authored)', 'options'):
             code = code.replace('in '+expr+' do', 'in ipairs('+expr+') do')
         code = code.replace('if definition.role == "elevator" then Elevator.Options(entry.sockets, name) else {}', '(definition.role == "elevator" and Elevator.Options(entry.sockets, name) or {})')
         program = r'''
@@ -68,6 +68,7 @@ local function socket()
 end
 house.anchor=socket()
 local Contract={Definitions={{name='chest_01_socket',role='chest',interact=true}}}
+function Contract.ForAnchors()return Contract.Definitions end
 function Contract.Get(n)if n=='chest_01_socket'then return Contract.Definitions[1]end end
 local Discovery={}
 function Discovery.IsPotentialHouseRoot(m)return m==house end

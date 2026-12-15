@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from .rig_features import DOOR_HINGE, feature_warnings, shutter_hinges, visual_weight_error
+from .rig_features import DOOR_HINGE, feature_warnings, shutter_hinges, visual_weight_error, moving_hinges, staged_skin_error, STATIC_ROOT
 from services.retired_col_mesh import retired
 from .rig_publication_policy import publish_bones_for_mesh, carrier_bones, authored_house_bones
 
@@ -187,12 +187,13 @@ def assert_rig_survived(expected: dict, actual: dict, part: str) -> None:
     if len(visuals) != 1 or carriers:
         raise ValueError('visual publication must not contain rig_carrier')
     new = visuals[0]
-    if DOOR_HINGE in old.get('influencedBones', []):
-        if (new.get('doorSkin') or {}).get('unweightedVertices', 0):
-            raise ValueError(f'{part}: staged door contains stationary/unweighted vertices')
-    if shutter_hinges(old):
+    if old.get('hingeSkinVersion') == 2 and moving_hinges(old):
+        error = staged_skin_error(new, old)
+        if error:
+            raise ValueError(f'{part}: {error}')
+    elif shutter_hinges(old):
         error = visual_weight_error(new)
-        if error or not new.get('shutterSkin'):
+        if error or not new.get('shutterSkin') or new['shutterSkin'].get('unweightedVertices'):
             raise ValueError(error or f'{part}: missing staged shutter skin validation')
     if visuals[0]['name'] != part:
         raise ValueError(f'staged {part} FBX contains the wrong visual mesh')
@@ -206,10 +207,10 @@ def assert_rig_survived(expected: dict, actual: dict, part: str) -> None:
         after = b[name]
         if before['parent'] != after['parent']:
             raise ValueError(f'staged {part} changed parent for {name}')
-        if len(before['matrixLocal']) != len(after['matrixLocal']) or any(
+        if not before.get('generated') and (len(before['matrixLocal']) != len(after['matrixLocal']) or any(
             abs(float(x)-float(y)) > .0001
             for x,y in zip(before['matrixLocal'],after['matrixLocal'])
-        ):
+        )):
             raise ValueError(f'staged {part} changed rest pose for {name}')
         if name not in new.get('influencedBones', []):
             raise ValueError(f'staged {part} lost weighted bone {name}')

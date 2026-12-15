@@ -252,8 +252,8 @@ def count_over_limit(armature, meshes):
     return total
 
 
-def prepare_publication_weights(armature, meshes):
-    bones = list(armature.data.bones)
+def prepare_publication_weights(armature, meshes, *, bone_subset=None, only_weighted=False):
+    bones = [b for b in armature.data.bones if bone_subset is None or b.name in bone_subset]
     names = {bone.name for bone in bones}
     heads = {
         bone.name: tuple(armature.matrix_world @ bone.head_local)
@@ -267,6 +267,8 @@ def prepare_publication_weights(armature, meshes):
         }
         for vertex in mesh.data.vertices:
             weights = active_bone_weights(mesh, vertex, group_names)
+            if only_weighted and not weights:
+                continue
             vertices.append({
                 'mesh': mesh.name,
                 'index': vertex.index,
@@ -300,6 +302,36 @@ def prepare_publication_weights(armature, meshes):
                 group.add([index], weight, 'REPLACE')
     if count_over_limit(armature, meshes) != 0:
         raise RuntimeError('publication skin still exceeds four influences per vertex')
+    return report
+
+
+def prepare_house_hinge_skin(armature, mesh, hinges):
+    """Use the chest's fixed root, then guarantee helper coverage only within
+    its own moving hinge class. Never mix independent shutter/fixed vertices."""
+    before = rest_snapshot(armature)
+    report = prepare_hinged_location_skin(armature, [mesh])
+    # The door's padlock child markers share exactly the door transform.
+    # The common coverage planner can safely normalize/inject within that
+    # class only. Every other authored hinge remains its own rigid class.
+    for hinge in sorted(hinges):
+        chain = {hinge}
+        while True:
+            expanded = chain | {b.name for b in armature.data.bones
+                                if b.parent and b.parent.name in chain}
+            if expanded == chain:
+                break
+            chain = expanded
+        if len(chain) > 1:
+            prepare_publication_weights(armature, [mesh], bone_subset=chain, only_weighted=True)
+    assert_skin_complete(armature, [mesh])
+    after = rest_snapshot(armature)
+    after.pop(STATIC_ROOT, None)
+    if after.keys() != before.keys():
+        raise ValueError('house hinge publication changed authored bone set')
+    for name, old in before.items():
+        new = after[name]
+        if old['parent'] != new['parent'] or any(abs(a-b)>1e-8 for field in ('head','tail','matrix') for a,b in zip(old[field],new[field])):
+            raise ValueError(f'house hinge publication changed rest bone {name}')
     return report
 
 

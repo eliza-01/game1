@@ -18,7 +18,7 @@ from opencloud_assets import create_model_asset, wait_for_operation
 from sqlite_connection import connect
 from .contracts import identity, parse_name, prices, present_parts, validate_analysis, warnings_for_analysis
 from .rig_publication_policy import publication_analysis, primary_part, publication_fingerprint, validate_visual_weights
-from .rig_features import assert_shutter_revision
+from .rig_features import assert_shutter_revision, moving_hinges
 from .textures import available_textures, resolve_texture
 from .fbx import inspect, prepare_publication
 from .mesh_revisions import inspect_revision, save_immutable
@@ -291,8 +291,9 @@ class RealEstateStore:
             row['meshSources'] = strip_options(json.loads(row.pop('mesh_sources_json') or '{}'))
             row['rigSourceHashes'] = {part: row['meshSources'].get(part, {}).get('sha256') or row['model_sha256'] for part in active}
             row['rigPublicationHashes'] = {
-                part: publication_fingerprint(row['rigSourceHashes'][part], carrier=False)
-                for part in active
+                mesh['name']: publication_fingerprint(row['rigSourceHashes'][mesh['name']], carrier=False,
+                    hinge_skin=mesh.get('hingeSkinVersion') == 2 and bool(moving_hinges(mesh)))
+                for mesh in row['skeleton']['meshes'] if mesh['name'] in active
             }
             row['rigPublicationHashes']['rig_carrier'] = publication_fingerprint(
                 row['model_sha256'], carrier=True)

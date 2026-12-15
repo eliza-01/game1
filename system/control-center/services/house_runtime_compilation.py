@@ -18,6 +18,7 @@ from xml.etree import ElementTree as ET
 from .location_runtime_build import _name, _mesh_id, _cframe, _vector3
 from .house_runtime_profile import validate as validate_profile, readiness
 from .house_part_distances import validate as validate_part
+from real_estate.rig_features import moving_hinges
 
 # Only a qualified, separately published house type can enter the runtime.
 MAX_HOUSES = 500
@@ -111,6 +112,10 @@ def _descendants(node):
             yield from _descendants(child)
 
 
+def _native_hinges(house):
+    return {m['name']: moving_hinges(m) for m in (house.get('skeleton') or {}).get('meshes', []) if moving_hinges(m)}
+
+
 def _find_parts(root, house):
     """Only a v4 root with one canonical carrier is safe for proxy substitution."""
     static = _get_item(root, 'StaticAssembly', 'Model')
@@ -118,6 +123,7 @@ def _find_parts(root, house):
     carrier_bones = { _name(c) for c in _descendants(carrier)
         if c.get('class') in ('Attachment','Bone') }
     parts = {}
+    native = _native_hinges(house)
     for item,path in _walk(root, ()):
         if item.get('class') != 'MeshPart' or item is carrier:
             continue
@@ -130,8 +136,12 @@ def _find_parts(root, house):
             if child.get('class') not in _ALLOWED_CHILDREN:
                 raise ValueError(f"{house['slug']}/{name}: unsupported nested {child.get('class')}")
             if (path[0] == 'StaticAssembly' and child.get('class') in ('Attachment','Bone')
-                    and _name(child).endswith('_socket') and _name(child) not in carrier_bones):
+                    and _name(child).endswith('_socket') and _name(child) not in carrier_bones
+                    and _name(child) not in native.get(name, set())):
                 raise ValueError(f"{house['slug']}/{name}: socket is not in canonical carrier")
+        actual = {_name(c) for c in _descendants(item) if c.get('class') == 'Bone'}
+        if not native.get(name, set()) <= actual:
+            raise ValueError(f"{house['slug']}/{name}: missing native hinge bones; synchronize published house")
         parts[name]=(item,path)
     if set(parts) != set(house['meshParts']):
         raise ValueError(f"{house['slug']}: mismatch between source and published MeshParts: "
@@ -227,7 +237,10 @@ def inspect(tree, selected):
             if not math.isfinite(scale) or not 0.001 <= scale <= 1000:
                 raise ValueError(f'{slug}: invalid authored Model ScaleFactor')
             visuals=[]
+            native = _native_hinges(house)
             for name,(mesh,local_path) in sorted(parts.items()):
+                if name in native:
+                    continue  # native skinned MeshPart; never substitute a static proxy
                 opts=_part_option(house,name)
                 if opts.get('noCollide') is not True and opts.get('collisionFidelity') != 'Box':
                     raise ValueError(f'{slug}/{name}: collidable mesh requires Box fidelity for proxy')
@@ -264,7 +277,7 @@ def inspect(tree, selected):
             result.append({'slug':slug,'plotIndex':plot_index,
                 'path':list(path[1:]),'pivot':frame,
                 'scale':scale,'parts':visuals, 'model':model,
-                'matches':parts})
+                'matches':{name: value for name, value in parts.items() if name not in native}})
     if len(result)>MAX_HOUSES:
         raise ValueError('Too many instantiated Real Estate houses for Runtime')
     if sum(len(r['parts']) for r in result)>MAX_VISUAL_PARTS:
@@ -303,6 +316,9 @@ def payload(rows, selected):
     limit. Store local authored transforms once, and only per-Plot pivot/scale.
     Any per-Plot visual deviation fails Preflight instead of being normalized.
     """
+    rows = [row for row in rows if row['parts']]
+    if not rows:
+        return None  # all-native houses need no custom visual manifest
     types = {}
     active_slugs={row['slug'] for row in rows}
     for slug, entry in sorted(selected.items()):
@@ -353,7 +369,7 @@ def fingerprint(selected):
             'modelSha':h.get('model_sha256'), 'meshParts':h['meshParts'],
             'meshOptions':h.get('meshOptions'), 'partStreaming':h.get('partStreaming'),
             'textures':{k:v.get('assetId') for k,v in h.get('textures',{}).items()},
-            'rigAssets':h.get('rigAssets'), 'partLod1':h.get('partLod1'),
+            'rigAssets':h.get('rigAssets'), 'nativeHinges':{k: sorted(v) for k,v in _native_hinges(h).items()}, 'partLod1':h.get('partLod1'),
             'placements':[{k:r.get(k) for k in ('plotIndex','worldCFrame','houseAnchorLocalCFrame','scale','revision')}
                 for r in item['placements']],
         })

@@ -46,8 +46,40 @@ function Contract.HasPadlock(sockets: {[string]: any}): boolean
     end
     return false
 end
+function Contract.IsShutter(name: string): boolean
+    return name:match("^window_%d%d_shutter_0[12]_socket$") ~= nil and name:sub(8,9) ~= "00"
+end
 function Contract.Get(name: string): SocketDefinition?
-    return byName[name]
+    local definition = byName[name]
+    if definition then return definition end
+    if Contract.IsShutter(name) then
+        definition = table.freeze({name=name,role="shutter",action="Открыть ставню",interact=true,optional=true})
+        byName[name] = definition
+        return definition
+    end
+    return nil
+end
+-- Discover only actual/registered shutter names; do not loop over 198 possible
+-- markers in each of hundreds of houses. Static definitions remain unchanged.
+function Contract.ForAnchors(anchors: {[string]: any}, authored: any): {SocketDefinition}
+    local result = table.clone(definitions)
+    local names = {}
+    for name in anchors do
+        if Contract.IsShutter(name) then names[name] = true end
+    end
+    if authored then
+        for name in authored.sockets do
+            if Contract.IsShutter(name) then names[name] = true end
+        end
+    end
+    local ordered = {}
+    for name in names do table.insert(ordered,name) end
+    table.sort(ordered)
+    for _, name in ordered do
+        local definition = Contract.Get(name)
+        if definition then table.insert(result,definition) end
+    end
+    return result
 end
 
 return table.freeze(Contract)

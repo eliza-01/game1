@@ -15,6 +15,7 @@ local Contract = require(Shared:WaitForChild("world"):WaitForChild("HouseSocketC
 local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 local SpawnOrientation = require(Shared:WaitForChild("world"):WaitForChild("HouseSpawnOrientation"))
 local Door = require(script.Parent:WaitForChild("HouseDoorService"))
+local Hinges = require(script.Parent:WaitForChild("HouseHingeService"))
 local DoorActions = require(script.Parent:WaitForChild("HouseDoorActions"))
 local Padlock = require(script.Parent:WaitForChild("HousePadlockService"))
 local PadlockVisuals = require(script.Parent:WaitForChild("HousePadlockVisuals"))
@@ -62,7 +63,7 @@ end
 local function doorActions(entry: Entry, house: Model)
     local door = house:FindFirstChild("DoorAssembly")
     local authored = Volumes.Definition(house)
-    if not door or not door:IsA("Model") or door:GetAttribute("Game1DoorPivotMode") ~= "rigid_model"
+    if not door or not door:IsA("Model") or not Door.Ready(house)
         or not authored or not authored.sockets["door_01_hinge_socket"] then return nil, nil end
     local hasLock = hasDoorLock(house, entry)
     return DoorActions.Resolve(door:GetAttribute("Game1DoorOpen") == true, Door.IsMoving(house),
@@ -103,6 +104,17 @@ local function updateChestPrompts(entry: Entry, house: Model)
     applyDoorAction(socket:FindFirstChild("Game1HouseInteractionAlternate"), alternate)
 end
 
+local function updateShutterPrompt(entry: Entry, house: Model, name: string)
+    local socket = entry.sockets[name]
+    if not socket then return end
+    local action = nil
+    if Hinges.Ready(house,name) and not Hinges.IsMoving(house,name) then
+        local open = Hinges.IsOpen(house,name)
+        action = {text=if open then "Закрыть ставню" else "Открыть ставню"}
+    end
+    applyDoorAction(socket:FindFirstChild("Game1HouseInteraction"),action)
+end
+
 local function handleInteraction(house: Model, name: string, player: Player, key: string, origin: any, direction: any)
     local entry = registered[house]
     local socket = entry and entry.sockets[name]
@@ -141,9 +153,12 @@ local function handleInteraction(house: Model, name: string, player: Player, key
     local followsUnlock = previous and previous.unlockedHouse == house
         and previous.unlockedSocket == name
         and doorAction and (doorAction.icon == "DoorOpen" or doorAction.opening == true)
-    if previous and now - previous.at < INTERACTION_COOLDOWN and not followsUnlock then return end
+    -- Each shutter already rejects reentry while its own hinge is moving.
+    -- Do not throttle unrelated leaves with the global E/F action cooldown:
+    -- the second shutter must open while the first is still animating.
+    if definition.role ~= "shutter" and previous and now - previous.at < INTERACTION_COOLDOWN and not followsUnlock then return end
     local current: InteractionCooldown = {at = now, unlockedHouse = nil, unlockedSocket = nil}
-    cooldown[player] = current
+    if definition.role ~= "shutter" then cooldown[player] = current end
     if definition.role == "door" then
         if doorAction.kind == "lock" then
             local door = house:FindFirstChild("DoorAssembly")
@@ -177,6 +192,11 @@ local function handleInteraction(house: Model, name: string, player: Player, key
         updateChestPrompts(entry, house)
     elseif definition.role == "fireplace" then
         Fireplace.Interact(house, player, key)
+    elseif definition.role == "shutter" then
+        local ok, reason = Hinges.Toggle(house,name,function()
+            if registered[house] == entry then updateShutterPrompt(entry,house,name) end
+        end)
+        if not ok and feedback then feedback:FireClient(player,reason) end
     end
 end
 
@@ -207,9 +227,10 @@ local function register(house: Model)
     -- Share the same duplicate/hinge resolution with client and authoring.
     local socketByName = Volumes.Anchors(house)
     local authored = Volumes.Definition(house)
+    local definitions = Contract.ForAnchors(socketByName, authored)
     -- Resolve every socket before creating interaction prompts: an elevator
     -- must see its destination floors even if the source sorts first.
-    for _, definition in Contract.Definitions do
+    for _, definition in definitions do
         local found = socketByName[definition.name]
         local duplicate = found == false
         if duplicate or not found then
@@ -221,6 +242,7 @@ local function register(house: Model)
         entry.sockets[definition.name] = found :: Attachment
         foundCount += 1
     end
+    Hinges.Register(house,entry.sockets)
     local doorAssembly = house:FindFirstChild("DoorAssembly")
     Padlock.Ensure(house, hasDoorLock(house, entry), doorAssembly ~= nil and doorAssembly:GetAttribute("Game1DoorOpen") == true)
 
@@ -240,7 +262,7 @@ local function register(house: Model)
         table.insert(entry.generated, prompt)
     end
 
-    for _, definition in Contract.Definitions do
+    for _, definition in definitions do
         local socket = entry.sockets[definition.name]
         if not socket then continue end
         if definition.interact and authored and authored.sockets[definition.name] then
@@ -259,7 +281,9 @@ local function register(house: Model)
                 end
             end
         end
-        if definition.role == "chest" then
+        if definition.role == "shutter" then
+            updateShutterPrompt(entry,house,definition.name)
+        elseif definition.role == "chest" then
             updateChestPrompts(entry, house) -- disabled until a real validated asset is ready
             Chest.Register(house, socket, function()
                 if registered[house] == entry then updateChestPrompts(entry, house) end
@@ -335,7 +359,11 @@ end
 
 function Service.GetDebugStatus(player: Player): {any}
     local rows = {}
-    for _, definition in Contract.Definitions do
+    local anchors = {}
+    for _, entry in registered do
+        for name in entry.sockets do anchors[name] = true end
+    end
+    for _, definition in Contract.ForAnchors(anchors,nil) do
         local house, socket = Service.FindNearest(player, definition.name)
         table.insert(rows, {name = definition.name, role = definition.role,
             registered = house ~= nil and Volumes.Resolve(house,definition.name) ~= nil, found = socket ~= nil,
@@ -442,7 +470,7 @@ function Service.Start()
         -- Compare the actual authoring sockets with the cached runtime map.
         local anchors = Volumes.Anchors(house)
         local authored = Volumes.Definition(house)
-        for _, definition in Contract.Definitions do
+        for _, definition in Contract.ForAnchors(anchors,authored) do
             local name = definition.name
             local socket = anchors[name] or nil
             if entry.sockets[name] ~= socket then return true end

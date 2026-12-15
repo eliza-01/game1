@@ -5,6 +5,10 @@ local Plot = require(script.Parent:WaitForChild("PlotVolumeContract"))
 local Geometry = require(script.Parent:WaitForChild("SocketVolumeGeometry"))
 local PlantSockets = require(script.Parent.StudioHousePlantSockets)
 local COLORS={activation=Color3.fromRGB(50,200,125),use=Color3.fromRGB(65,150,245),aim=Color3.fromRGB(245,190,60)}
+local function fixedHouseHinge(key)
+    return key == "door_01_hinge_socket" or (key:match("^window_%d%d_shutter_0[12]_socket$") ~= nil and key:sub(8,9) ~= "00")
+end
+
 local function keys(map)
     local list={}
     for key in pairs(map or {}) do list[#list+1]=key end
@@ -124,7 +128,7 @@ return function(services)
             assert(not PlantSockets.NewName(name),"Migrate plant socket names before using this anchor")
         end
         local active=draft or pending
-        if domain=="real_estate" and active and active.kind=="socket" and active.key=="door_01_hinge_socket" then
+        if domain=="real_estate" and active and active.kind=="socket" and fixedHouseHinge(active.key) then
             assert(name==active.key,"Door USE/AIM must use its hinge")
         end
         local chosen=Frames.Anchors(model)[name]
@@ -229,7 +233,11 @@ return function(services)
         end
         local candidate=copyRecord()
         if draft.kind=="activation" then candidate.groups[draft.key]={anchor=draft.anchor,volume=read("activation")}
-        else candidate.sockets[draft.key]={anchor=draft.anchor,group=draft.group,use=read("use"),aim=read("aim")} end
+        else
+            local previous = record.sockets[draft.key]
+            candidate.sockets[draft.key]={anchor=draft.anchor,group=draft.group,use=read("use"),aim=read("aim"),
+                motion=previous and previous.motion}
+        end
         save(candidate);cleanup();Selection:Set({model});show("Registered · sync Rojo before Play / rebuild DEV");render()
     end
     local function remove(kind,key)
@@ -324,7 +332,7 @@ return function(services)
                 groupChoices(panel,pending.group,function(id) pending.group=id end)
                 local validAnchor=Frames.Anchors(model)[pending.anchor]
                 label(panel,"Anchor · "..pending.anchor,if validAnchor then palette.muted else palette.error)
-                if pending.key~="door_01_hinge_socket" then action("Use selected Bone / Attachment",chooseAnchor,panel) end
+                if not fixedHouseHinge(pending.key) then action("Use selected Bone / Attachment",chooseAnchor,panel) end
                 if not validAnchor then label(panel,if pending.key=="door_01_hinge_socket" then "Canonical door hinge missing or ambiguous. Check DoorAssembly and Sync." else "Required anchor missing or ambiguous. Select the correct existing bone in Explorer.",palette.error) end
                 action("Create USE / AIM",function()
                     assert(pending.group and table.find(socketGroups(),pending.group),"Select available Activation Volume first")
@@ -345,7 +353,7 @@ return function(services)
                 end
             end
             label(panel,"Anchor · "..draft.anchor)
-            if not (draft.kind=="socket" and domain=="real_estate" and draft.key=="door_01_hinge_socket") then action("Use selected Bone / Attachment",chooseAnchor,panel) end
+            if not (draft.kind=="socket" and domain=="real_estate" and fixedHouseHinge(draft.key)) then action("Use selected Bone / Attachment",chooseAnchor,panel) end
             if draft.kind=="activation" then action("Use asset root",function() setAnchor(Frames.RootAnchor) end,panel) end
             if draft.kind=="socket" then
                 label(panel,"Activation")

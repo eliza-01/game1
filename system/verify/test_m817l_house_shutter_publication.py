@@ -69,11 +69,11 @@ class ShutterPublication(unittest.TestCase):
             self.assertIn(wrong, visual_weight_error(source['meshes'][-1]))
             with self.assertRaises(ValueError):
                 validate_visual_weights(source)
-        for changes in ({'unweightedVertices': 3}, {'blendedVertices': 2}):
+        for changes in ({'blendedVertices': 2},):
             source = report()
             source['meshes'][-1]['shutterSkin'].update(changes)
             self.assertTrue(warnings_for_analysis(source))
-            with self.assertRaisesRegex(ValueError, 'separate the stationary frame'):
+            with self.assertRaisesRegex(ValueError, 'blend independent shutter hinges'):
                 validate_visual_weights(source)
         source = report()
         source['meshes'][-1]['bones'][-1]['parent'] = SHUTTERS[0]
@@ -117,7 +117,7 @@ class ShutterPublication(unittest.TestCase):
             assert_rig_survived(policy, staged(policy, part), part)
         invalid = staged(policy, 'windows')
         invalid['meshes'][0]['shutterSkin']['blendedVertices'] = 1
-        with self.assertRaisesRegex(ValueError, 'multi-bone'):
+        with self.assertRaisesRegex(ValueError, 'blend independent shutter hinges'):
             assert_rig_survived(policy, invalid, 'windows')
         invalid = staged(policy, 'windows')
         invalid['meshes'][0]['bones'].pop()
@@ -159,7 +159,7 @@ class ShutterPublication(unittest.TestCase):
             def load(*a, **k):
                 captured.update(k['metadata'])
                 return {'realEstateStats':{'bonesValidated':True,'rigsValidated':4,
-                                            'texturesApplied':0,'placedSyncVersion':4}}
+                                            'texturesApplied':0,'placedSyncVersion':5}}
             RealEstateStudioSync(store, load).sync(row['slug'])
             self.assertEqual(captured['doorParts'], {'door': True})
             self.assertEqual(captured['expectedCarrierBones'], STATIC)

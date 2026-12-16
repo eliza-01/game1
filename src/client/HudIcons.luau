@@ -56,8 +56,25 @@ local function scheduleCheck(delaySeconds)
             elseif state.deadline then
                 if now >= state.deadline then
                     state.deadline = nil
-                    state.fallback()
-                    diagnostic(state.id)
+                    local fetched, status = pcall(function()
+                        return ContentProvider:GetAssetFetchStatus(state.id)
+                    end)
+                    if fetched and status == Enum.AssetFetchStatus.Success then
+                        -- Fetch success can precede ImageLabel.IsLoaded for a
+                        -- newly-created atlas slice. Do not hide the image or
+                        -- replace it with an empty/late fallback in that gap.
+                        image.ImageTransparency = 0
+                        local label = image.Parent and image.Parent:FindFirstChild("AtlasUnavailable")
+                        if label then label.Visible = false end
+                    else
+                        state.fallback()
+                        diagnostic(state.id)
+                    end
+                    -- ContentProvider may finish after the first timeout, or
+                    -- Roblox may miss IsLoaded notification. Keep polling so
+                    -- the temporary text fallback is replaced by the atlas
+                    -- sprite as soon as the image becomes available.
+                    state.deadline = now + 1
                 else
                     fast = true
                 end

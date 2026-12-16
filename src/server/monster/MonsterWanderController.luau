@@ -11,6 +11,9 @@ local WANDER_PAUSE_MIN_SECONDS = 3
 local WANDER_PAUSE_MAX_SECONDS = 10
 local WANDER_MOVE_REFRESH_SECONDS = 1
 local WANDER_ARRIVAL_TOLERANCE = 1.25
+local WANDER_STUCK_SAMPLE_SECONDS = 1.5
+local WANDER_STUCK_PROGRESS_RATIO = 0.5
+local WANDER_ESCAPE_STUDS = 16
 
 local function finite(value: any, fallback: number): number
     local number = tonumber(value)
@@ -133,6 +136,9 @@ function MonsterWanderController.new(spawnRandom: Random, spawnGeometry: any, pr
                 entry.wandering = true
                 entry.wanderGeneration = (entry.wanderGeneration or 0) + 1
                 entry.wanderDestination = destination
+                entry.wanderRecovery = nil
+                entry.wanderSamplePosition = navigationRoot.Position
+                entry.wanderSampleAt = os.clock()
                 model:SetAttribute("MonsterIdleVariant", nil)
                 model:SetAttribute("MonsterWanderTargetX", destination.X)
                 model:SetAttribute("MonsterWanderTargetZ", destination.Z)
@@ -167,6 +173,32 @@ function MonsterWanderController.new(spawnRandom: Random, spawnGeometry: any, pr
                     if MonsterSpawnGeometry.HorizontalDistance(navigationRoot.Position, destination) <= WANDER_ARRIVAL_TOLERANCE then
                         finished = true
                         break
+                    end
+                    local now = os.clock()
+                    if now - (entry.wanderSampleAt or now) >= WANDER_STUCK_SAMPLE_SECONDS then
+                        local moved = MonsterSpawnGeometry.HorizontalDistance(entry.wanderSamplePosition, navigationRoot.Position)
+                        entry.wanderSamplePosition = navigationRoot.Position
+                        entry.wanderSampleAt = now
+                        local expected = math.max(0, humanoid.WalkSpeed) * WANDER_STUCK_SAMPLE_SECONDS
+                        if expected > 0 and moved < expected * WANDER_STUCK_PROGRESS_RATIO then
+                            local center = model:GetAttribute("MonsterSpawnCenter") or navigationRoot.Position
+                            if entry.wanderRecovery == nil then
+                                entry.wanderRecovery = "Center"
+                                destination = center
+                            else
+                                local delta = center - navigationRoot.Position
+                                local flat = Vector3.new(delta.X, 0, delta.Z)
+                                if flat.Magnitude < 0.1 then flat = Vector3.zAxis end
+                                local sign = if spawnRandom:NextInteger(0, 1) == 0 then -1 else 1
+                                local direction = CFrame.fromAxisAngle(Vector3.yAxis, sign * math.pi / 2):VectorToWorldSpace(flat.Unit)
+                                entry.wanderRecovery = "Escape"
+                                destination = navigationRoot.Position + direction * WANDER_ESCAPE_STUDS
+                            end
+                            entry.wanderDestination = destination
+                            model:SetAttribute("MonsterWanderTargetX", destination.X)
+                            model:SetAttribute("MonsterWanderTargetZ", destination.Z)
+                            humanoid:MoveTo(destination)
+                        end
                     end
                     if os.clock() >= nextRefresh then
                         nextRefresh = os.clock() + WANDER_MOVE_REFRESH_SECONDS

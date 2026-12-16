@@ -12,6 +12,7 @@ function Discovery.IsHouse(instance: Instance): boolean
     if not instance:IsA("Model") or not instance:IsDescendantOf(Workspace) then
         return false
     end
+    if instance:GetAttribute("Game1SettlementDecoration") == true then return false end
     local isStudio = RunService:IsStudio()
     local isTemplate = instance:GetAttribute("Game1RealEstateTemplate") == true
     -- Production never registers template models. An authored copy in Studio

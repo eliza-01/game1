@@ -28,6 +28,7 @@ local EyeEdit = require(script.Parent:WaitForChild("CharacterCreationEyeEdit"))
 local FullScreenLayer = require(script.Parent.Parent:WaitForChild("FullScreenLayer"))
 local Panel = require(script.Parent:WaitForChild("CharacterCreationPanel"))
 local RosterView = require(script.Parent:WaitForChild("CharacterRosterView"))
+local PlotSelectionView = require(script.Parent:WaitForChild("PlotSelectionView"))
 local Controller = {}
 local started = false
 
@@ -143,6 +144,7 @@ function Controller.Start()
         local item = remotes and remotes:WaitForChild(name, 15)
         return if item and item:IsA("RemoteFunction") then item else nil
     end
+    local plotSelection = PlotSelectionView.Create(gui, remoteFor, cover)
     local activeTab: string? = nil
     local submitting = false
     local male = controls.male :: TextButton
@@ -692,6 +694,7 @@ function Controller.Start()
         Panel.SetSubmitting(controls, submitting, Language.Translate("creation.entering_world"))
         cover(true)
         if currentPreview then currentPreview:Destroy(); currentPreview = nil end
+        plotSelection.SetVisible(false)
         if active then
             playerGui:SetAttribute("Game1CharacterSceneInputBlocked", true)
             gui.Enabled = true
@@ -747,6 +750,9 @@ function Controller.Start()
             elseif stage == "selection" then
                 refresh()
                 readSelection()
+            elseif stage == "plot_selection" then
+                controls.panel.Visible = false
+                plotSelection.SetVisible(true)
             else
                 refresh()
             end

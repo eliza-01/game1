@@ -1,8 +1,11 @@
 --!strict
--- Explicit player lifecycle: creation -> selection -> gameplay. Never spawn on join.
+-- Explicit player lifecycle: creation -> character selection -> plot selection -> gameplay.
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local Roster = require(script.Parent:WaitForChild("CharacterRosterGateway"))
 local SavedColors = require(script.Parent:WaitForChild("CharacterCreationSavedColorStore"))
+local Arrival = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("ArrivalPlots"))
+local Keys = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("HouseKeys"))
 local Gateway = {}
 Gateway.__index = Gateway
 
@@ -31,6 +34,7 @@ function Gateway:Request(player: Player, operation: () -> any): any
     return result
 end
 function Gateway:Bind(remotes: Folder)
+    Arrival.Start()
     if self.enabled then SavedColors.Bind(remotes); Roster.Bind(self, remotes) end
     local create = remotes:FindFirstChild("CharacterCreationSelect") or Instance.new("RemoteFunction")
     assert(create:IsA("RemoteFunction"), "CharacterCreationSelect must be RemoteFunction")
@@ -102,8 +106,56 @@ function Gateway:Bind(remotes: Folder)
             local checked, problem = self.validate(record.archetype, record.appearance, true)
             if not checked then return {ok = false, error = problem or "saved_appearance_invalid"} end
             self.profiles.SetValidatedAppearance(player, checked)
-            local model = self.spawn(player, record.archetype, checked, self.profiles.SpawnFrame(player))
-            if not model then return {ok = false, error = "spawn_failed"} end
+            self:Stage(player, "plot_selection")
+            self.nextRequest[player] = nil
+            return {ok = true}
+        end)
+    end
+    local plot = remotes:FindFirstChild("CharacterArrivalPlot") or Instance.new("RemoteFunction")
+    assert(plot:IsA("RemoteFunction"), "CharacterArrivalPlot must be RemoteFunction")
+    plot.Name = "CharacterArrivalPlot"
+    plot.Parent = remotes
+    plot.OnServerInvoke = function(player: Player, action: any, index: any)
+        return self:Request(player, function()
+            if not self.enabled or not self.pending[player] or player.Parent ~= Players
+                or player:GetAttribute("CharacterCreationStatus") ~= "plot_selection" then
+                return {ok = false, error = "plot_selection_not_pending"}
+            end
+            if action == "back" then
+                Arrival.ClearView(player)
+                self:Stage(player, "selection")
+                return {ok = true}
+            end
+            local profile = self.profiles.Get(player)
+            local house = profile and profile.houseSlug
+            local slug = if RunService:IsStudio() then "house_level2_01"
+                elseif type(house) == "string" and house ~= "" then house else nil
+            if action == "list" then return {ok = true, plots = Arrival.List(slug)} end
+            if type(index) ~= "number" or index < 1 or index > 50 or index % 1 ~= 0 then
+                return {ok = false, error = "invalid_plot"}
+            end
+            if action == "view" then
+                if os.clock() < (self.nextRequest[player] or 0) then return {ok = false, error = "rate_limited"} end
+                self.nextRequest[player] = os.clock() + 0.15
+                local volume = Arrival.View(player, index, slug)
+                if not volume then return {ok = false, error = "plot_taken", plots = Arrival.List(slug)} end
+                return {ok = true, frame = volume.CFrame, size = volume.Size, hasHouse = slug ~= nil}
+            end
+            if action ~= "claim" then return {ok = false, error = "invalid_action"} end
+            if not self.profiles.Ready(player) then return {ok = false, error = "profile_reload_required"} end
+            local record = self.profiles.Get(player)
+            if not record or not self.available(record.archetype) then return {ok = false, error = "character_unavailable"} end
+            local checked, problem = self.validate(record.archetype, record.appearance, true)
+            if not checked then return {ok = false, error = problem or "saved_appearance_invalid"} end
+            local spawnFrame = self.profiles.SpawnFrame(player)
+            if not Arrival.Reserve(player, index, slug) then return {ok = false, error = "plot_taken", plots = Arrival.List(slug)} end
+            local ok, model = pcall(self.spawn, player, record.archetype, checked, spawnFrame)
+            if not ok or not model or player.Parent ~= Players then
+                Arrival.Release(player)
+                if not ok then warn("[game1][arrival] spawn failed: " .. tostring(model)) end
+                return {ok = false, error = "spawn_failed"}
+            end
+            Arrival.Confirm(player, slug)
             self.pending[player] = nil
             player:SetAttribute("CharacterCreationPending", false)
             player:SetAttribute("CharacterCreationStatus", "world")
@@ -134,6 +186,7 @@ function Gateway:Bind(remotes: Folder)
             end
             self:Stage(player, "selection")
             self.dismiss(player)
+            Arrival.Release(player)
             self.nextRequest[player] = nil
             return {ok = true}
         end)
@@ -168,6 +221,8 @@ function Gateway:Join(player: Player)
     end)
 end
 function Gateway:Leave(player: Player)
+    Arrival.Release(player)
+    Keys.Forget(player)
     SavedColors.Forget(player)
     self.pending[player] = nil
     self.nextRequest[player] = nil

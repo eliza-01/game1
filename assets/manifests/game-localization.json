@@ -2189,6 +2189,126 @@
           "ko-kr": "다시 시도"
         }
       },
+      "creation.plot_title": {
+        "source": "Выбрать участок",
+        "translations": {
+          "ru-ru": "Выбрать участок",
+          "en-us": "Choose a plot",
+          "de-de": "Grundstück wählen",
+          "zh-cn": "选择地块",
+          "it-it": "Scegli un terreno",
+          "es-es": "Elige una parcela",
+          "fr-fr": "Choisir un terrain",
+          "pt-br": "Escolha um terreno",
+          "ja-jp": "区画を選ぶ",
+          "ko-kr": "부지 선택"
+        }
+      },
+      "creation.plot_number": {
+        "source": "Участок {number}",
+        "translations": {
+          "ru-ru": "Участок {number}",
+          "en-us": "Plot {number}",
+          "de-de": "Grundstück {number}",
+          "zh-cn": "地块 {number}",
+          "it-it": "Terreno {number}",
+          "es-es": "Parcela {number}",
+          "fr-fr": "Terrain {number}",
+          "pt-br": "Terreno {number}",
+          "ja-jp": "区画 {number}",
+          "ko-kr": "부지 {number}"
+        }
+      },
+      "creation.plot_loading": {
+        "source": "Загрузка участка…",
+        "translations": {
+          "ru-ru": "Загрузка участка…",
+          "en-us": "Loading the plot…",
+          "de-de": "Grundstück wird geladen…",
+          "zh-cn": "正在加载地块…",
+          "it-it": "Caricamento del terreno…",
+          "es-es": "Cargando parcela…",
+          "fr-fr": "Chargement du terrain…",
+          "pt-br": "Carregando terreno…",
+          "ja-jp": "区画を読み込み中…",
+          "ko-kr": "부지 불러오는 중…"
+        }
+      },
+      "creation.plot_empty": {
+        "source": "Свободных участков пока нет.",
+        "translations": {
+          "ru-ru": "Свободных участков пока нет.",
+          "en-us": "No plots are available right now.",
+          "de-de": "Derzeit sind keine Grundstücke frei.",
+          "zh-cn": "目前没有空闲地块。",
+          "it-it": "Al momento non ci sono terreni disponibili.",
+          "es-es": "En este momento no hay parcelas libres.",
+          "fr-fr": "Aucun terrain disponible pour le moment.",
+          "pt-br": "Nenhum terreno disponível no momento.",
+          "ja-jp": "現在、空いている区画はありません。",
+          "ko-kr": "현재 빈 부지가 없습니다."
+        }
+      },
+      "creation.plot_claim": {
+        "source": "Занять участок",
+        "translations": {
+          "ru-ru": "Занять участок",
+          "en-us": "Claim plot",
+          "de-de": "Grundstück beanspruchen",
+          "zh-cn": "认领地块",
+          "it-it": "Rivendica il terreno",
+          "es-es": "Reclamar parcela",
+          "fr-fr": "Réserver ce terrain",
+          "pt-br": "Ocupar terreno",
+          "ja-jp": "区画を確保する",
+          "ko-kr": "부지 확보"
+        }
+      },
+      "creation.plot_back": {
+        "source": "К выбору персонажа",
+        "translations": {
+          "ru-ru": "К выбору персонажа",
+          "en-us": "Back to characters",
+          "de-de": "Zur Charakterauswahl",
+          "zh-cn": "返回角色选择",
+          "it-it": "Torna ai personaggi",
+          "es-es": "Volver a los personajes",
+          "fr-fr": "Retour aux personnages",
+          "pt-br": "Voltar aos personagens",
+          "ja-jp": "キャラクター選択に戻る",
+          "ko-kr": "캐릭터 선택으로 돌아가기"
+        }
+      },
+      "creation.plot_taken": {
+        "source": "Этот участок уже недоступен. Выбери другой.",
+        "translations": {
+          "ru-ru": "Этот участок уже недоступен. Выбери другой.",
+          "en-us": "That plot is no longer available. Choose another.",
+          "de-de": "Dieses Grundstück ist nicht mehr frei. Wähle ein anderes.",
+          "zh-cn": "该地块已不可用，请选择其他地块。",
+          "it-it": "Quel terreno non è più disponibile. Scegline un altro.",
+          "es-es": "Esa parcela ya no está disponible. Elige otra.",
+          "fr-fr": "Ce terrain est indisponible. Choisissez-en un autre.",
+          "pt-br": "Esse terreno não está mais disponível. Escolha outro.",
+          "ja-jp": "その区画は利用できません。別の区画を選んでください。",
+          "ko-kr": "해당 부지는 더 이상 선택할 수 없습니다. 다른 부지를 선택하세요."
+        }
+      },
+      "creation.plot_failed": {
+        "source": "Не удалось продолжить. Попробуй ещё раз.",
+        "translations": {
+          "ru-ru": "Не удалось продолжить. Попробуй ещё раз.",
+          "en-us": "Could not continue. Try again.",
+          "de-de": "Fortfahren fehlgeschlagen. Versuche es erneut.",
+          "zh-cn": "无法继续，请重试。",
+          "it-it": "Impossibile continuare. Riprova.",
+          "es-es": "No se pudo continuar. Inténtalo de nuevo.",
+          "fr-fr": "Impossible de continuer. Réessayez.",
+          "pt-br": "Não foi possível continuar. Tente novamente.",
+          "ja-jp": "続行できませんでした。もう一度お試しください。",
+          "ko-kr": "계속할 수 없습니다. 다시 시도하세요."
+        }
+      },
       "creation.entering_world": {
         "source": "Вход в игровой мир…",
         "translations": {

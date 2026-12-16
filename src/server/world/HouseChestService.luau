@@ -10,6 +10,7 @@ local Options = require(Shared:WaitForChild("GameOptionsRegistry"))
 local Registry = require(Shared:WaitForChild("world"):WaitForChild("LocationAssetRegistry"))
 local Mount = require(script.Parent:WaitForChild("HouseSocketAssetMount"))
 local Padlock = require(script.Parent:WaitForChild("HousePadlockService"))
+local Keys = require(script.Parent:WaitForChild("HouseKeys"))
 local Visuals = require(script.Parent:WaitForChild("HousePadlockVisuals"))
 local Policy = require(script.Parent:WaitForChild("HouseDoorActions"))
 local Settings = Options.assetMechanics.chest_01
@@ -108,9 +109,10 @@ function Service.Interact(house: Model, player: Player, action: any): (boolean, 
     if not entry or not entry.model or not action then return false, "" end
     local primary, alternate = Service.Actions(house)
     if action ~= primary and action ~= alternate then return false, "" end
+    if not Keys.Has(player, house, "chest") then return false, "Нужен ключ от сундука" end
     local open = house:GetAttribute(OPEN) == true
     if action.kind == "lock" then
-        local ok, reason = Padlock.Toggle(house, player, true, open, entry.moving, LOCK)
+        local ok, reason = Padlock.Toggle(house, player, "chest", true, open, entry.moving, LOCK)
         if ok then updateLock(house, entry) end
         return ok, reason
     end

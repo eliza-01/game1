@@ -1,0 +1,55 @@
+-- Paste this entire file into the Roblox Studio Command Bar in Edit mode.
+-- Frame each plot, then run _G.PlotCameraNext(). Use Up Arrow and Enter to repeat.
+-- _G.PlotCameraBack() reopens the previous plot.
+-- _G.PlotCameraOutput() reprints the capture at any time.
+do
+    assert(not game:GetService("RunService"):IsRunning(), "Run in Studio Edit mode")
+    assert(not _G.PlotCameraNext, "Capture already installed. Use _G.PlotCameraNext() to continue.")
+    local http = game:GetService("HttpService")
+    local root = assert(workspace:FindFirstChild("Plots"), "Workspace.Plots is missing")
+    local volumes, rows = {}, {}
+    for index = 1, 50 do
+        local name = string.format("%02d", index)
+        local folder = assert(root:FindFirstChild(name), "Missing plot folder " .. name)
+        local padded = folder:FindFirstChild("plot_" .. name .. "_volume")
+        local short = if index < 10 then folder:FindFirstChild("plot_" .. index .. "_volume") else nil
+        local volume = padded or short
+        assert(not (padded and short) and volume and volume:IsA("BasePart"), "Invalid plot volume " .. name)
+        volumes[index] = volume
+    end
+    local index = 1
+    local function go()
+        local camera = assert(workspace.CurrentCamera, "Studio camera unavailable")
+        local volume = volumes[index]
+        local target = volume.Position - Vector3.yAxis * (volume.Size.Y * 0.5)
+        local extent = math.max(volume.Size.X, volume.Size.Z)
+        local row = rows[index]
+        camera.CFrame = if row then CFrame.new(table.unpack(row.cframe))
+            else CFrame.lookAt(target + Vector3.new(extent * 0.65, extent * 1.15, extent * 0.65), target)
+        camera.Focus = CFrame.new(if row then camera.CFrame.Position + camera.CFrame.LookVector * extent else target)
+        camera.FieldOfView = if row then row.fov else 52
+        print(string.format("Plot %02d / %02d. Frame the shot, then run _G.PlotCameraNext().", index, #volumes))
+    end
+    local function output()
+        local count = 0
+        for _ in pairs(rows) do count += 1 end
+        print(string.format("PLOT_CAMERAS_V1_BEGIN %d/%d", count, #volumes))
+        for plot = 1, #volumes do
+            if rows[plot] then print(http:JSONEncode(rows[plot])) end
+        end
+        print("PLOT_CAMERAS_V1_END")
+    end
+    _G.PlotCameraNext = function()
+        if index > #volumes then output(); return end
+        local camera = assert(workspace.CurrentCamera, "Studio camera unavailable")
+        rows[index] = {plotIndex = index, cframe = {camera.CFrame:GetComponents()}, fov = camera.FieldOfView}
+        index += 1
+        if index <= #volumes then go() else output() end
+    end
+    _G.PlotCameraBack = function()
+        index = math.max(1, index - 1)
+        go()
+    end
+    _G.PlotCameraOutput = output
+    go()
+end

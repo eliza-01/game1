@@ -20,6 +20,15 @@ SCHEMA_VERSION = 1  # additive plot pivot metadata; existing Studio transport re
 PLOT_COUNT = 50
 CAPTURE_SCHEMA_VERSION = 2
 
+def settlement_source(snapshot: dict) -> str:
+    rows = {}
+    for row in snapshot['items']:
+        rows.setdefault(str(row['plotIndex']), {})[row['houseSlug']] = {
+            'frame': row['localCFrame'], 'scale': row['scale']}
+    payload = json.dumps(rows, sort_keys=True, separators=(',', ':'), allow_nan=False)
+    return ('-- Generated from Real Estate Placement Bind.\n'
+            'return game:GetService("HttpService"):JSONDecode([=[' + payload + ']=])\n')
+
 
 def _cframe(raw, field: str) -> list[float]:
     if not isinstance(raw, list) or len(raw) != 12:
@@ -243,10 +252,22 @@ class RealEstatePlacementStore:
         return changed
 
     def export(self) -> None:
-        """Atomic, deterministic authoring manifest for a future purchase service."""
-        target = self.root / 'assets' / 'manifests' / 'real-estate-placements.json'
+        """Export authored binds and the plot eligibility used at player arrival."""
+        snapshot = self.snapshot()
+        self._write_export(self.root / 'assets/manifests/real-estate-placements.json',
+                           json.dumps(snapshot, indent=2, ensure_ascii=False, sort_keys=True) + '\n')
+        indices = sorted(row['plotIndex'] for row in snapshot['items'] if row['houseSlug'] == 'house_level1_01')
+        entries = ''.join(f'    [{index}] = true,\n' for index in indices)
+        self._write_export(self.root / 'src/server/world/StarterPlotRegistry.luau',
+                           '-- Generated from Real Estate house_level1_01 Placement Bind.\n'
+                           'return table.freeze({\n' + entries + '})\n')
+        self._write_export(self.root / 'src/server/world/SettlementBindings.luau', settlement_source(snapshot))
+
+    @staticmethod
+    def _write_export(target: Path, payload: str) -> None:
+        if target.exists() and target.read_text(encoding='utf-8') == payload:
+            return
         target.parent.mkdir(parents=True, exist_ok=True)
-        payload = json.dumps(self.snapshot(), indent=2, ensure_ascii=False, sort_keys=True) + '\n'
         path = None
         try:
             with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=target.parent,

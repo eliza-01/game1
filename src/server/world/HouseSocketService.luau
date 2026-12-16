@@ -18,6 +18,7 @@ local Door = require(script.Parent:WaitForChild("HouseDoorService"))
 local Hinges = require(script.Parent:WaitForChild("HouseHingeService"))
 local DoorActions = require(script.Parent:WaitForChild("HouseDoorActions"))
 local Padlock = require(script.Parent:WaitForChild("HousePadlockService"))
+local Keys = require(script.Parent:WaitForChild("HouseKeys"))
 local PadlockVisuals = require(script.Parent:WaitForChild("HousePadlockVisuals"))
 local Elevator = require(script.Parent:WaitForChild("HouseElevatorService"))
 local CameraSync = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CharacterCameraSync"))
@@ -160,17 +161,21 @@ local function handleInteraction(house: Model, name: string, player: Player, key
     local current: InteractionCooldown = {at = now, unlockedHouse = nil, unlockedSocket = nil}
     if definition.role ~= "shutter" then cooldown[player] = current end
     if definition.role == "door" then
+        if not Keys.Has(player, house, "door") then
+            if feedback then feedback:FireClient(player, "Нужен ключ от дома") end
+            return
+        end
         if doorAction.kind == "lock" then
             local door = house:FindFirstChild("DoorAssembly")
             local open = door ~= nil and door:GetAttribute("Game1DoorOpen") == true
-            local ok, reason = Padlock.Toggle(house, player, hasDoorLock(house, entry), open, Door.IsMoving(house))
+            local ok, reason = Padlock.Toggle(house, player, "door", hasDoorLock(house, entry), open, Door.IsMoving(house))
             if ok and doorAction.icon == "LockOpen" then
                 current.unlockedHouse = house
                 current.unlockedSocket = name
             end
             if not ok and feedback then feedback:FireClient(player, reason) end
         elseif doorAction.kind == "door" then
-            local ok, reason = Door.Toggle(house)
+            local ok, reason = Door.Toggle(house, player)
             if not ok then
                 warn("[game1][house-socket] " .. reason)
                 if feedback then
@@ -373,15 +378,15 @@ function Service.GetDebugStatus(player: Player): {any}
 end
 
 function Service.GetDebugKey(player: Player): boolean
-    return Padlock.HasKey(player)
+    return Keys.Has(player)
 end
 
 function Service.SetDebugKey(player: Player, owned: any): any
     if not PublishedDebugAccess.ServerAllowed(player) or typeof(owned) ~= "boolean" then
         return {ok = false, error = "Studio only; key state must be boolean"}
     end
-    Padlock.SetTestKey(player, owned)
-    return {ok = true, owned = Padlock.HasKey(player)}
+    if not Keys.SetTestEnabled(player, owned) then return {ok = false, error = "Studio only"} end
+    return {ok = true, owned = Keys.Has(player)}
 end
 
 function Service.TeleportDebug(player: Player, name: any): any

@@ -641,8 +641,8 @@
 </details>
 <details class="game1-option-section" data-option-section="camera" ><summary><span class="game1-section-icon" aria-hidden="true">🎥</span><span><strong>Camera</strong><small>Угол, скорость, пресеты</small></span></summary>
 <div class="panel character-card game1-camera-options">
-  <div class="section-title"><div><span>camera · saved runtime defaults</span><h3>Camera</h3></div><span class="muted">Studio Debug → draft → Save</span></div>
-  <small class="hint">Studio preview → Save to publish.</small>
+  <details class="game1-creation-view game1-creation-subsection" open>
+  <summary><strong>Gameplay</strong></summary>
   <div class="game1-camera-options-grid">
     <label>Target height · studs<input id="option-camera-targetHeight" type="number" min="0" max="12" step="0.25"></label>
     <label>Camera distance · studs<input id="option-camera-distance" type="number" min="4" max="18" step="0.25"></label>
@@ -655,11 +655,23 @@
   </div>
   <div class="actions"><button id="option-camera-draft-import" type="button">Import Studio Debug</button><button id="option-camera-save" type="button" class="primary">Save Camera Options</button></div>
   <div class="muted" id="option-camera-draft-status" role="status">No Studio Play camera draft yet.</div>
+  </details>
+  <details class="game1-creation-view game1-creation-subsection">
+  <summary><strong>Presets</strong></summary>
   <div class="game1-camera-presets">
     <label>Saved presets<select id="option-camera-presets"><option value="">Choose saved preset…</option></select></label>
     <label>New / overwrite preset<input id="option-camera-preset-name" maxlength="40" placeholder="e.g. Cinematic close"></label>
     <div class="actions"><button id="option-camera-preset-save" type="button">Save preset</button><button id="option-camera-preset-apply" type="button">Apply preset</button><button id="option-camera-preset-delete" type="button">Delete</button></div>
   </div>
+  </details>
+  <details class="game1-creation-view game1-creation-subsection" id="option-camera-plots">
+  <summary><strong>Plots</strong></summary>
+  <p class="muted" id="option-camera-plots-status" role="status"></p>
+  <table>
+    <thead><tr><th>Plot</th><th>Camera position · studs (X, Y, Z)</th><th>FOV</th></tr></thead>
+    <tbody id="option-camera-plots-rows"></tbody>
+  </table>
+  </details>
 </div>
 </details>
 <details class="game1-option-section" data-option-section="character-creation" id="option-character-creation-section"><summary><span class="game1-section-icon" aria-hidden="true">🎭</span><span><strong>Character Creation</strong><small>Сцена · внешность · анимации</small></span></summary>
@@ -1477,6 +1489,7 @@
 <script src="items.js?v=805"></script>
 <script src="character-assets.js?v=805"></script>
 <script src="interface-icons.js?v=739"></script>
+<script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>
 <script src="character-animation-ui.js?v=474"></script>
 <script src="animation-publish-queue-core.js?v=474"></script>

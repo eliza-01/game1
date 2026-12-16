@@ -22,7 +22,10 @@
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "Game1Shared": {
-        "$path": "src/shared"
+        "$path": "src/shared",
+        "PlotCameraData": {
+          "$path": "system/control-center/static/plot-cameras.model.json"
+        }
       }
     },
     "ServerScriptService": {

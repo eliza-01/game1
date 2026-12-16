@@ -321,6 +321,23 @@ function CameraController.ShowCharacterSelectionView(archetype: string?, duratio
     return true
 end
 
+function CameraController.ShowPlotView(frame: CFrame, size: Vector3, duration: number, authored: any?): boolean
+    local camera = Workspace.CurrentCamera
+    if not camera then return false end
+    local ground = frame.Position - Vector3.yAxis * (size.Y * 0.5)
+    local forward = Vector3.new(frame.LookVector.X, 0, frame.LookVector.Z)
+    if forward.Magnitude < 0.01 then forward = Vector3.zAxis end
+    local extent = math.max(size.X, size.Z)
+    local height = extent * (if camera.ViewportSize.X < camera.ViewportSize.Y then 1.65 else 1.15)
+    local target = if authored then CFrame.new(table.unpack(authored.cframe))
+        else CFrame.lookAt(ground + Vector3.yAxis * height - forward.Unit * extent * 0.63, ground)
+    releaseMouse()
+    clearAutoAim()
+    creationView = {start = camera.CFrame, target = target,
+        fromFov = camera.FieldOfView, toFov = if authored then authored.fov else 52, elapsed = 0, duration = duration}
+    return true
+end
+
 -- Release only when the replicated gameplay root is bound to this camera.
 -- The menu keeps its transition curtain up until this returns true.
 function CameraController.ClearCreationView(): boolean

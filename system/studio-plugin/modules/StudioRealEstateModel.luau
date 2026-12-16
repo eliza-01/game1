@@ -238,12 +238,14 @@ function StudioRealEstateModel.Place(imported: Model, destination: Instance, slu
         entry.rig:SetAttribute("Game1RealEstateManagedRig", true)
         -- DoorAssembly groups the authored door rigs and physical boxes only.
         -- The common client hinge controller deforms the weighted vertices.
-        local moving = movingParts[part] == true or (part == "door" and meshes[part]:FindFirstChild(DOOR_HINGE,true) ~= nil)
+        local publishedHinges = hingeParts[part]
+        local moving = movingParts[part] == true or (publishedHinges and #publishedHinges > 0)
         if moving then
-            local hinge = meshes[part]:FindFirstChild(DOOR_HINGE,true)
+            local hingeName = if part == "door" then DOOR_HINGE else publishedHinges[1]
+            local hinge = meshes[part]:FindFirstChild(hingeName,true)
             if not hinge or not hinge:IsA("Bone") then
                 wrapper:Destroy()
-                error(part .. ": moving mesh lost its authored hinge bone")
+                error(part .. ": moving mesh lost its authored hinge bone " .. tostring(hingeName))
             end
             if not assembly then
                 assembly = Instance.new("Model")

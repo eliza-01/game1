@@ -4,7 +4,6 @@ local Collision = {}
 Collision.Owner = "Game1HouseHingeCollider"
 Collision.Visual = "Game1HouseHingeVisual"
 Collision.Closed = "Game1HouseHingeClosedLocal"
-Collision.ClosedCanCollide = "Game1HouseHingeClosedCanCollide"
 function Collision.Create(mesh, name, frame, size)
     local part = Instance.new("Part")
     part.Name = "__Game1HingeCollider_" .. mesh.Name .. "_" .. name
@@ -19,7 +18,6 @@ function Collision.Create(mesh, name, frame, size)
     part.CollisionGroup = mesh.CollisionGroup
     part.Material = mesh.Material
     part.CanCollide = mesh.CanCollide
-    part:SetAttribute(Collision.ClosedCanCollide, mesh.CanCollide)
     part.CanTouch = mesh.CanTouch
     part.CanQuery = mesh.CanQuery
     return part

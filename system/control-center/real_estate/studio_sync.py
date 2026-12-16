@@ -11,6 +11,27 @@ from services.texture_alpha import texture_binding
 REQUIRED_PLACED_SYNC_VERSION = 5
 
 
+def _hinge_rest_anchors(mesh: dict) -> dict[str, list[float]]:
+    """Authored root Bone positions in the existing house-pivot Roblox frame.
+
+    Use the same Blender -> Roblox axis contract as authoredPlacement v3.
+    A skinned MeshPart.Size is not a reliable substitute for these positions.
+    """
+    bones = {bone.get('name'): bone for bone in mesh.get('bones', [])}
+    result = {}
+    for name in sorted(moving_hinges(mesh)):
+        bone = bones.get(name)
+        matrix = bone.get('matrixLocal') if bone else None
+        if not bone or bone.get('parent') or not isinstance(matrix, list) or len(matrix) != 16:
+            raise ValueError(f"{mesh.get('name')}: missing root hinge frame for {name}; reinspect original FBX")
+        from math import isfinite
+        xyz = [-float(matrix[3]), float(matrix[11]), float(matrix[7])]
+        if not all(isfinite(x) for x in xyz):
+            raise ValueError(f"{mesh.get('name')}: invalid root hinge frame for {name}")
+        result[name] = xyz
+    return result
+
+
 class RealEstateStudioSync:
     def __init__(self, store, load_model):
         self.store = store
@@ -57,6 +78,8 @@ class RealEstateStudioSync:
                            for mesh in row['skeleton']['meshes'] if moving_hinges(mesh)},
             'hingeBounds': {mesh['name']: mesh['hingeBounds'] for mesh in row['skeleton']['meshes']
                             if mesh.get('hingeBounds')},
+            'hingeAnchors': {mesh['name']: _hinge_rest_anchors(mesh) for mesh in row['skeleton']['meshes']
+                             if moving_hinges(mesh)},
             'syncPart': '',
             'houseSlug': row['slug'],
             'rigAssetIds': {part: str(rigs[part]['assetId']) for part in ('rig_carrier', *parts)},

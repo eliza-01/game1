@@ -6,22 +6,82 @@ local function vec(values)
     assert(type(values)=="table" and #values==3,"Invalid authored hinge bounds")
     return Vector3.new(values[1],values[2],values[3])
 end
-local function localBounds(mesh, pivot)
-    local lower = Vector3.new(math.huge,math.huge,math.huge)
-    local upper = -lower
-    for _, x in {-1,1} do
-        for _, y in {-1,1} do
-            for _, z in {-1,1} do
-                local corner = mesh.CFrame:PointToWorldSpace(mesh.Size*Vector3.new(x,y,z)/2)
-                local point = pivot:PointToObjectSpace(corner)
-                lower = Vector3.new(math.min(lower.X,point.X),math.min(lower.Y,point.Y),math.min(lower.Z,point.Z))
-                upper = Vector3.new(math.max(upper.X,point.X),math.max(upper.Y,point.Y),math.max(upper.Z,point.Z))
+-- An imported skinned MeshPart.Size is an engine-local bounds envelope,
+-- not the authored v3 geometry AABB. Validate invariant rest-Bone spacing instead;
+-- Roblox may give a separately imported skinned MeshPart a different local origin.
+local function publishedScale(mesh, names, anchors, placement)
+    assert(type(anchors) == "table", mesh.Name .. ": missing authored hinge anchors; update Control Center")
+    local measured = {}
+    for _, name in names do
+        local authored = vec(assert(anchors[name], mesh.Name .. ": missing authored hinge anchor " .. name))
+        local bone = mesh:FindFirstChild(name, true)
+        assert(bone and bone:IsA("Bone") and bone:IsDescendantOf(mesh),
+            mesh.Name .. ": published hinge Bone missing: " .. name)
+        table.insert(measured, {name=name, authored=authored, imported=bone.WorldCFrame.Position})
+    end
+
+    -- Published skinned MeshParts may have a local origin different from the
+    -- house/armature pivot. Translation and rigid orientation therefore must
+    -- not participate in scale validation. Pairwise hinge spacing is invariant
+    -- to both and still detects non-uniform/incorrect publication scale.
+    local ratios = {}
+    for i = 1, #measured - 1 do
+        for j = i + 1, #measured do
+            local authoredDistance = (measured[i].authored - measured[j].authored).Magnitude
+            if authoredDistance > 0.0001 then
+                local importedDistance = (measured[i].imported - measured[j].imported).Magnitude
+                local ratio = importedDistance / authoredDistance
+                assert(ratio == ratio and ratio > 0.00001 and ratio < 1000,
+                    mesh.Name .. ": invalid imported hinge scale")
+                table.insert(ratios, ratio)
             end
         end
     end
-    return (lower+upper)/2,upper-lower
+
+    if #ratios == 0 then
+        -- A mixed single-hinge door has no second moving Bone from which to
+        -- establish an invariant distance. Its v3 envelope is only a scale
+        -- fallback; absolute MeshPart bounds are deliberately not compared.
+        local authoredDiagonal = vec(placement.size).Magnitude
+        local importedDiagonal = mesh.Size.Magnitude
+        assert(authoredDiagonal > 0.00001 and importedDiagonal > 0.00001,
+            mesh.Name .. ": hinge geometry cannot establish imported scale")
+        local scale = importedDiagonal / authoredDiagonal
+        assert(scale == scale and scale > 0.00001 and scale < 1000,
+            mesh.Name .. ": invalid imported hinge scale")
+        return scale
+    end
+
+    table.sort(ratios)
+    local scale = ratios[math.ceil(#ratios / 2)]
+    for _, ratio in ratios do
+        assert(math.abs(ratio - scale) <= math.max(0.005, scale * 0.02),
+            mesh.Name .. ": published hinge spacing disagrees with authored FBX; check scale")
+    end
+    return scale
 end
-function Studio.Apply(mesh, names, bounds, mixed, placement, pivot, parent, settings)
+
+local function validEnvelope(mesh, placement)
+    assert(placement and placement.version == 3,
+        mesh.Name .. ": missing v3 placement; replace original FBX")
+    local center, authoredSize = vec(placement.centerInPivot), vec(placement.size)
+    for _, axis in {"X", "Y", "Z"} do
+        local actual = mesh.Size[axis]
+        assert(actual == actual and actual > 0 and actual < math.huge,
+            mesh.Name .. ": invalid imported MeshPart size")
+        assert(authoredSize[axis] >= 0 and authoredSize[axis] < math.huge
+            and center[axis] == center[axis] and math.abs(center[axis]) < math.huge,
+            mesh.Name .. ": invalid authored v3 envelope")
+    end
+    local positive = 0
+    for _, axis in {"X", "Y", "Z"} do
+        if authoredSize[axis] > 0.00001 then positive += 1 end
+    end
+    assert(positive >= 2, mesh.Name .. ": authored hinge mesh has no surface")
+    return center, authoredSize
+end
+
+function Studio.Apply(mesh, names, bounds, anchors, mixed, placement, pivot, parent, settings)
     if not names or #names==0 then return end
     if mesh.CanCollide then
         -- An authored fully weighted single door has exactly the old box;
@@ -34,24 +94,30 @@ function Studio.Apply(mesh, names, bounds, mixed, placement, pivot, parent, sett
             local part = Collision.Create(mesh,names[1],mesh.CFrame,mesh.Size)
             part.Parent=parent
         else
-            assert(bounds and placement and placement.version==3,mesh.Name..": missing hinge surface bounds; replace original FBX")
-            local actualCenter,actualSize=localBounds(mesh,pivot)
-            local declaredCenter,declaredSize=vec(placement.centerInPivot),vec(placement.size)
-            local ratios={}
-            for _, axis in {"X","Y","Z"} do
-                if declaredSize[axis]>0.00001 then table.insert(ratios,actualSize[axis]/declaredSize[axis]) end
-            end
-            assert(#ratios>=2,mesh.Name..": invalid hinge bounds scale")
-            local scale=ratios[1]
-            for _, ratio in ratios do
-                assert(math.abs(ratio-scale)<=math.max(0.005,scale*0.02),mesh.Name..": hinge bounds disagree with imported geometry; check FBX axis/scale")
-            end
-            assert((actualCenter-declaredCenter*scale).Magnitude<=math.max(0.05,actualSize.Magnitude*0.02),
-                mesh.Name..": hinge bounds centre disagrees with imported geometry; check shared pivot")
+            assert(type(bounds) == "table", mesh.Name .. ": missing authored hinge surface bounds")
+            validEnvelope(mesh, placement)
+            local scale = publishedScale(mesh, names, anchors, placement)
+            -- Independent skinned FBX imports may rotate their local AABB,
+            -- changing each Size axis. The diagonal must still be plausible;
+            -- otherwise matching Bone positions alone cannot prove the skin.
+            local authoredDiagonal = vec(placement.size).Magnitude * scale
+            local importedDiagonal = mesh.Size.Magnitude
+            assert(authoredDiagonal > 0.00001
+                and importedDiagonal >= authoredDiagonal * 0.5
+                and importedDiagonal <= authoredDiagonal * 2,
+                mesh.Name .. ": imported mesh geometry differs drastically from authored FBX; check publication")
             for _, name in names do
                 local row=assert(bounds[name],mesh.Name..": missing bounds for "..name)
-                local frame=pivot*CFrame.new(vec(row.centerInPivot)*scale)
-                local part=Collision.Create(mesh,name,frame,vec(row.size)*scale)
+                local center, size = vec(row.centerInPivot), vec(row.size)
+                local meshCenter, meshSize = vec(placement.centerInPivot), vec(placement.size)
+                for _, axis in {"X", "Y", "Z"} do
+                    assert(size[axis] >= 0 and size[axis] < math.huge
+                        and math.abs(center[axis] - meshCenter[axis]) + size[axis] / 2
+                            <= meshSize[axis] / 2 + 0.02,
+                        mesh.Name .. ": authored hinge bounds exceed mesh envelope: " .. name)
+                end
+                local frame=pivot*CFrame.new(center*scale)
+                local part=Collision.Create(mesh,name,frame,size*scale)
                 part.Parent=parent
             end
         end

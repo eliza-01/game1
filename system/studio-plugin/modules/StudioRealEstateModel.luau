@@ -114,6 +114,7 @@ function StudioRealEstateModel.Place(imported: Model, destination: Instance, slu
     local movingParts = typeof(metadata.doorParts) == "table" and metadata.doorParts or {}
     local hingeParts = assert(metadata.hingeParts, "Install current Control Center: missing hinge publication metadata")
     local hingeBounds = metadata.hingeBounds or {}
+    local hingeAnchors = metadata.hingeAnchors or {}
     local hingeMixed = metadata.hingeMixed or {}
     local imageAssets = {}
     local imageAlpha = {}
@@ -276,7 +277,7 @@ function StudioRealEstateModel.Place(imported: Model, destination: Instance, slu
         StudioRealEstateCollisionPolicy.Apply(meshes[part], part, settings)
         local colliderParent = if moving then assembly else static
         local collisionOk, collisionError = pcall(HingeCollision.Apply, meshes[part], hingeParts[part],
-            hingeBounds[part], hingeMixed[part], authoredPlacements[part], authoredOrigin, colliderParent, settings)
+            hingeBounds[part], hingeAnchors[part], hingeMixed[part], authoredPlacements[part], authoredOrigin, colliderParent, settings)
         if not collisionOk then
             wrapper:Destroy()
             error("Real Estate "..part..": "..tostring(collisionError))

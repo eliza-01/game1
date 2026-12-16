@@ -27,7 +27,7 @@
           "gain": 1.0,
           "group": ":sword:attack",
           "id": "mmxgqxzru6gyi1p",
-          "normalizedTime": 0.35340632603406325,
+          "normalizedTime": 0.20194647201946472,
           "variant": "",
           "weaponOverrides": {
             "dagger": {
@@ -55,7 +55,7 @@
           "gain": 1.0,
           "group": ":sword:attack",
           "id": "mmxgskx38efn1sb",
-          "normalizedTime": 0.36313868613138683,
+          "normalizedTime": 0.17335766423357665,
           "variant": "",
           "weaponOverrides": {
             "dagger": {
@@ -83,7 +83,7 @@
           "gain": 1.0,
           "group": ":sword:attack",
           "id": "mmxgsnoc9h29rwp",
-          "normalizedTime": 0.3838199513381995,
+          "normalizedTime": 0.21654501216545013,
           "variant": "",
           "weaponOverrides": {
             "dagger": {
@@ -104,6 +104,114 @@
       "animationAssetId": "89877200678956",
       "animationRevision": "3",
       "animationSourceHash": "b162c571a6fe7f8bac79a1192a1fea4dc65462feeddc6180aa7d8824f0c34cbb",
+      "duration": 1.6666666269302368,
+      "markers": [
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": ":boots_grass:step",
+          "id": "mmxgdmw1lprndli",
+          "normalizedTime": 0.20786516853932585,
+          "variant": ""
+        },
+        {
+          "event": "step",
+          "gain": 1.0,
+          "group": ":boots_grass:step",
+          "id": "mmxgdnkarw83olu",
+          "normalizedTime": 0.6629213483146067,
+          "variant": ""
+        }
+      ]
+    },
+    "character__human_male|human_male__weapon__1hs__attack__01": {
+      "animationAssetId": "106676962056967",
+      "animationRevision": "1",
+      "animationSourceHash": "9c0351fd338458071597c82a1adf894d87bc0c4acd9a74f9daad45579c037043",
+      "duration": 1.5,
+      "markers": [
+        {
+          "event": "attack",
+          "gain": 1.0,
+          "group": ":sword:attack",
+          "id": "mmxgqxzru6gyi1p",
+          "normalizedTime": 0.35340632603406325,
+          "variant": "",
+          "weaponOverrides": {
+            "dagger": {
+              "gain": 1.0,
+              "group": ":dagger:attack",
+              "variant": ""
+            },
+            "sword": {
+              "gain": 1.0,
+              "group": ":sword:attack",
+              "variant": ""
+            }
+          }
+        }
+      ]
+    },
+    "character__human_male|human_male__weapon__1hs__attack__02": {
+      "animationAssetId": "139041038718083",
+      "animationRevision": "1",
+      "animationSourceHash": "6945f6bc20316d5780ef031311ea2b85367c8f2a9ad6162882a6cbc8ba7e865b",
+      "duration": 1.5,
+      "markers": [
+        {
+          "event": "attack",
+          "gain": 1.0,
+          "group": ":sword:attack",
+          "id": "mmxgskx38efn1sb",
+          "normalizedTime": 0.36313868613138683,
+          "variant": "",
+          "weaponOverrides": {
+            "dagger": {
+              "gain": 1.0,
+              "group": ":dagger:attack",
+              "variant": ""
+            },
+            "sword": {
+              "gain": 1.0,
+              "group": ":sword:attack",
+              "variant": ""
+            }
+          }
+        }
+      ]
+    },
+    "character__human_male|human_male__weapon__1hs__attack__03": {
+      "animationAssetId": "75231329593103",
+      "animationRevision": "1",
+      "animationSourceHash": "004adc079a2d440c780303debc46a7bc602f1592fa66eb5bc4a906894f43bf93",
+      "duration": 1.466666667,
+      "markers": [
+        {
+          "event": "attack",
+          "gain": 1.0,
+          "group": ":sword:attack",
+          "id": "mmxgsnoc9h29rwp",
+          "normalizedTime": 0.3838199513381995,
+          "variant": "",
+          "weaponOverrides": {
+            "dagger": {
+              "gain": 1.0,
+              "group": ":dagger:attack",
+              "variant": ""
+            },
+            "sword": {
+              "gain": 1.0,
+              "group": ":sword:attack",
+              "variant": ""
+            }
+          }
+        }
+      ]
+    },
+    "character__human_male|human_male__weapon__1hs__run__01": {
+      "animationAssetId": "123558039981038",
+      "animationRevision": "1",
+      "animationSourceHash": "3730f08e7a8af3f7047b4125e4ca8d55fac7f1110d643a46cb1a527d76ba606f",
       "duration": 1.6666666269302368,
       "markers": [
         {

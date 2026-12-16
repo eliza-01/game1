@@ -68,4 +68,14 @@ art.DefaultSprites = table.freeze({
     dagger = "badge.dagger",
     sword = "badge.sword",
 })
+art.Bindings = table.freeze({
+    ["ChestOpen"] = table.freeze({Image = "rbxassetid://73844778052533", Rect = table.freeze({256, 0, 128, 128})}),
+    ["Cooking"] = table.freeze({Image = "rbxassetid://73844778052533", Rect = table.freeze({384, 0, 128, 128})}),
+    ["Dialogue"] = table.freeze({Image = "rbxassetid://73844778052533", Rect = table.freeze({512, 0, 128, 128})}),
+    ["Fire"] = table.freeze({Image = "rbxassetid://73844778052533", Rect = table.freeze({0, 0, 128, 128})}),
+    ["Pickup"] = table.freeze({Image = "rbxassetid://73844778052533", Rect = table.freeze({128, 128, 128, 128})}),
+    ["ShutterOpen"] = table.freeze({Image = "rbxassetid://73844778052533", Rect = table.freeze({128, 0, 128, 128})}),
+    ["WaterBucket"] = table.freeze({Image = "rbxassetid://73844778052533", Rect = table.freeze({0, 128, 128, 128})}),
+    ["WateringCan"] = table.freeze({Image = "rbxassetid://73844778052533", Rect = table.freeze({256, 128, 128, 128})}),
+})
 return table.freeze(art)

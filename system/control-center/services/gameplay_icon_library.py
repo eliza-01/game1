@@ -20,6 +20,8 @@ DEFAULTS = {
     'DoorClosed': 'badge.door_closed', 'DoorOpen': 'badge.door_open',
     'LockClosed': 'badge.lock_closed', 'LockOpen': 'badge.lock_open',
     'WeaponMenu': 'badge.sword', 'AppearanceLockClosed': 'badge.lock_closed', 'AppearanceLockOpen': 'badge.lock_open',
+    'Fire': None, 'ShutterOpen': None, 'ChestOpen': None, 'Cooking': None,
+    'Dialogue': None, 'WaterBucket': None, 'Pickup': None, 'WateringCan': None,
     **dict.fromkeys(('Aim','Settings','Save','wood','carrot','onion','potato','meal','Skill1','Skill2','Skill3','Skill4')),
 }
 LOCK = RLock()

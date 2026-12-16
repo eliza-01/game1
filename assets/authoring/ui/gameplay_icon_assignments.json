@@ -1,0 +1,34 @@
+{
+  "ChestOpen": {
+    "atlas": "interface_gameplay_02_640x512_atlas",
+    "sprite": "badge.chest_open"
+  },
+  "Cooking": {
+    "atlas": "interface_gameplay_02_640x512_atlas",
+    "sprite": "badge.cooking"
+  },
+  "Dialogue": {
+    "atlas": "interface_gameplay_02_640x512_atlas",
+    "sprite": "badge.dialogue"
+  },
+  "Fire": {
+    "atlas": "interface_gameplay_02_640x512_atlas",
+    "sprite": "badge.fire"
+  },
+  "Pickup": {
+    "atlas": "interface_gameplay_02_640x512_atlas",
+    "sprite": "badge.raise"
+  },
+  "ShutterOpen": {
+    "atlas": "interface_gameplay_02_640x512_atlas",
+    "sprite": "badge.window_open"
+  },
+  "WaterBucket": {
+    "atlas": "interface_gameplay_02_640x512_atlas",
+    "sprite": "badge.water_bucket"
+  },
+  "WateringCan": {
+    "atlas": "interface_gameplay_02_640x512_atlas",
+    "sprite": "badge.water_can"
+  }
+}

@@ -593,9 +593,9 @@
       "model_asset_id": "119003195385184",
       "model_published_hash": "62183b253431965da6fb865a426a56182e6514a43af8ec641900e4403178a4e5",
       "model_moderation": "Approved",
-      "revision": 24,
+      "revision": 25,
       "created_at": 1793726925.4643605,
-      "updated_at": 1797407312.2444258,
+      "updated_at": 1797408561.6044507,
       "skeleton": {
         "schemaVersion": 1,
         "meshes": [

@@ -51,8 +51,9 @@ ITEMS = [
          ['window_NN_shutter_01_socket', 'window_NN_shutter_02_socket'], [
              {'title': 'Подключение', 'lines': [
                  'Для каждой существующей weighted hinge зарегистрируйте USE/AIM и общий House Activation через Sockets в Studio.',
-                 'E открывает и закрывает. В Control Center → Sockets задаются подписанный угол и время, по умолчанию +90/-90° и 0.42 с.',
+                 'E открывает и закрывает. В Control Center → Sockets задаются подписанный угол и время, по умолчанию -135/+135° и 0.42 с.',
                  'Нулевые веса неподвижны; смешивание независимых hinges запрещено. В Runtime скелетные MeshParts не заменяются статическими LOD прокси.',
+                 'CanCollide создаёт отдельный статический collider каждой створки в закрытом положении: при открытии он сразу выключается, при закрытии включается только после завершения анимации. Collider не следует за Bone и не обновляется по кадрам.',
              ]},
          ], ['socket-contract', 'socket-service', 'hinge-service', 'hinge-rig', 'chest-visual', 'socket-volume-store']),
     card('padlock', 'Дверь · навесной замок', 'Состояние двери',

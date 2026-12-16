@@ -9,6 +9,9 @@ local Collision=require(script.Parent:WaitForChild("HouseDoorCollision"))
 local Service={}
 local entries,active={},{}
 local connection=nil
+local function isShutter(name)
+    return name:match("^window_%d%d_shutter_0[12]_socket$") ~= nil
+end
 local function stopIfIdle()
     if connection and not next(active) then connection:Disconnect();connection=nil end
 end
@@ -17,6 +20,9 @@ local function state(house,name)
     return entry and entry[name]
 end
 local function pose(item,fraction)
+    -- Shutter colliders stay permanently in their authored closed position.
+    -- Only the skinned visual follows Bone.Transform.
+    if item.staticCollider then return end
     local joint=item.binding.joints[1]
     if joint.bone.Parent then Collision.Pose(item.colliders,joint.bone.WorldCFrame,item.angle*fraction) end
 end
@@ -33,7 +39,13 @@ local function finish(item,token)
     item.token=nil
     active[item]=nil
     pose(item,if item.open then 1 else 0)
-    if item.snapshot then Collision.Restore(item.snapshot);item.snapshot=nil end
+    if item.staticCollider then
+        -- Open shutters never collide. During closing the rest-frame collider
+        -- is enabled only after the visual leaf has reached the closed pose.
+        Collision.SetClosed(item.colliders,not item.open)
+    elseif item.snapshot then
+        Collision.Restore(item.snapshot);item.snapshot=nil
+    end
     doorFlags(item,false,item.open)
     local changed=item.changed
     item.changed=nil
@@ -72,9 +84,13 @@ function Service.Register(house, anchors)
         if typeof(transition)~="number" then transition=0 end
         local open=transition>0
         local item={house=house,name=name,binding=binding,colliders=collisions[name],angle=angle,
-            seconds=seconds,transition=transition,open=open}
+            seconds=seconds,transition=transition,open=open,staticCollider=isShutter(name)}
         entry[name]=item
-        pose(item,if open then 1 else 0)
+        if item.staticCollider then
+            Collision.SetClosed(item.colliders,not open)
+        else
+            pose(item,if open then 1 else 0)
+        end
         doorFlags(item,false,open)
         house:SetAttribute(Rig.Attribute(name),if open then Workspace:GetServerTimeNow()-seconds-1 else 0)
     end
@@ -102,9 +118,15 @@ function Service.Toggle(house,name,changed)
     -- Preserve the old door rule: opening temporarily suspends collision so
     -- the moving leaf cannot push the player; closing keeps it active.
     if #item.colliders>0 then
-        if item.open then item.snapshot=Collision.Suspend(item.colliders) end
-        active[item]=token
-        startCollisionClock()
+        if item.staticCollider then
+            -- Static shutter collider: disable immediately when motion starts.
+            -- Closing keeps it off until finish() re-enables it at rest.
+            Collision.SetClosed(item.colliders,false)
+        else
+            if item.open then item.snapshot=Collision.Suspend(item.colliders) end
+            active[item]=token
+            startCollisionClock()
+        end
     end
     doorFlags(item,true,item.open)
     house:SetAttribute(Rig.Attribute(name),item.transition)

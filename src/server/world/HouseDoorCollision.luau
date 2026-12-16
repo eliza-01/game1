@@ -16,7 +16,15 @@ function Collision.Bind(house, bindings)
                 reference=bindings[name].frame:ToObjectSpace(child.CFrame)
                 child:SetAttribute(Core.Closed,reference)
             end
-            table.insert(byName[name],{part=child,closed=reference})
+            local closedCanCollide=child:GetAttribute(Core.ClosedCanCollide)
+            if typeof(closedCanCollide)~="boolean" then
+                -- Explicit hinge collider Parts only exist for an authored
+                -- CanCollide visual. Recover older Studio templates once.
+                closedCanCollide=true
+                child:SetAttribute(Core.ClosedCanCollide,true)
+            end
+            child.CanCollide=closedCanCollide
+            table.insert(byName[name],{part=child,closed=reference,closedCanCollide=closedCanCollide})
         end
     end
     for name, binding in bindings do
@@ -41,11 +49,18 @@ function Collision.Bind(house, bindings)
             local reference=bindings[name].frame:ToObjectSpace(part.CFrame)
             part:SetAttribute(Core.Closed,reference)
             part.Parent=mesh.Parent
-            table.insert(byName[name],{part=part,closed=reference})
+            table.insert(byName[name],{part=part,closed=reference,closedCanCollide=part.CanCollide})
         end
         Core.DisableVisual(mesh)
     end
     return byName,invalid
+end
+function Collision.SetClosed(items, closed)
+    for _, item in items do
+        if item.part.Parent then
+            item.part.CanCollide = closed and item.closedCanCollide == true
+        end
+    end
 end
 function Collision.Pose(items, frame, angle)
     local rotation=frame*CFrame.Angles(0,angle,0)

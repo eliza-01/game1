@@ -28,6 +28,19 @@ function Keys.Has(player: Player, house: Model?, kind: Kind?): boolean
     return if kind == "door" then entry.door elseif kind == "chest" then entry.chest else false
 end
 
+function Keys.Snapshot(player: Player)
+    local entry = grants[player]
+    if not entry or not Keys.Has(player) then return {} end
+    local index = entry.house:GetAttribute("Game1PlotIndex")
+    local rows = {}
+    for _, kind in {"door", "chest"} do
+        if Keys.Has(player, entry.house, kind) then
+            table.insert(rows, {kind = kind, ownerUserId = player.UserId, ownerName = player.DisplayName, plotIndex = index})
+        end
+    end
+    return rows
+end
+
 function Keys.SetTestEnabled(player: Player, enabled: boolean): boolean
     if not RunService:IsStudio() then return false end
     suspended[player] = if enabled then nil else true

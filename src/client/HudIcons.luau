@@ -84,7 +84,7 @@ local function scheduleCheck(delaySeconds)
     end)
 end
 
-local function bindSprite(image, sprite, state, color, binding)
+local function bindSprite(image, sprite, state, color, binding, transparency)
     local label = Instance.new("TextLabel")
     label.Name = "AtlasUnavailable"
     label.Active = false
@@ -126,7 +126,7 @@ local function bindSprite(image, sprite, state, color, binding)
         pending[image] = nil
         if connection then connection:Disconnect(); connection = nil end
         if label.Parent then label:Destroy() end
-        image.ImageTransparency = 0
+        image.ImageTransparency = transparency
         if not readyLogged[id] then
             readyLogged[id] = true
             print("[game1][interface] Gameplay atlas rendered: " .. id)
@@ -150,7 +150,7 @@ local Sprites = Art.DefaultSprites
 local Bindings = Art.Bindings or {}
 local Icons = {}
 local INK = Color3.fromRGB(244,246,249)
-function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: number?, position: UDim2?)
+function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: number?, position: UDim2?, transparency: number?)
     local binding = Bindings[state]
     local sprite = Sprites[state] or (binding and state)
     local paths = if sprite then nil else assert(Art[state], "Unknown HUD icon: " .. state)
@@ -175,12 +175,13 @@ function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: nu
         image.Name = "AtlasSprite"
         image.Active = false
         image.BackgroundTransparency = 1
+        image.ImageTransparency = transparency or 0
         image.Size = UDim2.fromScale(1,1)
         image.ZIndex = canvas.ZIndex
         image.Image = ""
         image.ScaleType = Enum.ScaleType.Fit
         image.Parent = canvas
-        bindSprite(image, sprite, state, color or INK, binding)
+        bindSprite(image, sprite, state, color or INK, binding, transparency or 0)
         return function(newColor: Color3)
             local label = canvas:FindFirstChild("AtlasUnavailable")
             if label then label.TextColor3 = newColor end
@@ -199,6 +200,7 @@ function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: nu
             line.Size=UDim2.fromScale((math.sqrt(dx*dx+dy*dy)+1.1)/24,1.7/24)
             line.Rotation=math.deg(math.atan2(dy,dx))
             line.BackgroundColor3=color or INK
+            line.BackgroundTransparency=transparency or 0
             line.ZIndex=canvas.ZIndex
             line.Parent=canvas
             table.insert(pieces,line)

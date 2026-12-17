@@ -45,5 +45,5 @@ class WoodCarryTests(unittest.TestCase):
         self.assertIn('CharacterAdded:Connect',service)
         self.assertIn('row.modelAssetId',service)
         inventory=(ROOT/'src/server/inventory/ItemInventoryService.luau').read_text()
-        self.assertLess(inventory.index('inventory.GrantBatch(id, awards)'),inventory.index('pcall(Carry.SetCount'))
-        self.assertIn('quantity=quantity+row.quantity',inventory)
+        self.assertLess(inventory.index('inventory.Apply(changes, existingTransfer)'),inventory.index('pcall(Carry.SetCount'))
+        self.assertIn('quantity = quantity + row.quantity',inventory)

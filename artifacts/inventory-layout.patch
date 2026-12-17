@@ -1,0 +1,210 @@
+diff --git a/src/client/HudIcons.luau b/src/client/HudIcons.luau
+--- a/src/client/HudIcons.luau
++++ b/src/client/HudIcons.luau
+@@ -84,7 +84,7 @@
+     end)
+ end
+ 
+-local function bindSprite(image, sprite, state, color, binding)
++local function bindSprite(image, sprite, state, color, binding, transparency)
+     local label = Instance.new("TextLabel")
+     label.Name = "AtlasUnavailable"
+     label.Active = false
+@@ -126,7 +126,7 @@
+         pending[image] = nil
+         if connection then connection:Disconnect(); connection = nil end
+         if label.Parent then label:Destroy() end
+-        image.ImageTransparency = 0
++        image.ImageTransparency = transparency
+         if not readyLogged[id] then
+             readyLogged[id] = true
+             print("[game1][interface] Gameplay atlas rendered: " .. id)
+@@ -150,7 +150,7 @@
+ local Bindings = Art.Bindings or {}
+ local Icons = {}
+ local INK = Color3.fromRGB(244,246,249)
+-function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: number?, position: UDim2?)
++function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: number?, position: UDim2?, transparency: number?)
+     local binding = Bindings[state]
+     local sprite = Sprites[state] or (binding and state)
+     local paths = if sprite then nil else assert(Art[state], "Unknown HUD icon: " .. state)
+@@ -175,12 +175,13 @@
+         image.Name = "AtlasSprite"
+         image.Active = false
+         image.BackgroundTransparency = 1
++        image.ImageTransparency = transparency or 0
+         image.Size = UDim2.fromScale(1,1)
+         image.ZIndex = canvas.ZIndex
+         image.Image = ""
+         image.ScaleType = Enum.ScaleType.Fit
+         image.Parent = canvas
+-        bindSprite(image, sprite, state, color or INK, binding)
++        bindSprite(image, sprite, state, color or INK, binding, transparency or 0)
+         return function(newColor: Color3)
+             local label = canvas:FindFirstChild("AtlasUnavailable")
+             if label then label.TextColor3 = newColor end
+@@ -199,6 +200,7 @@
+             line.Size=UDim2.fromScale((math.sqrt(dx*dx+dy*dy)+1.1)/24,1.7/24)
+             line.Rotation=math.deg(math.atan2(dy,dx))
+             line.BackgroundColor3=color or INK
++            line.BackgroundTransparency=transparency or 0
+             line.ZIndex=canvas.ZIndex
+             line.Parent=canvas
+             table.insert(pieces,line)
+diff --git a/src/client/inventory/InventoryPanel.luau b/src/client/inventory/InventoryPanel.luau
+--- a/src/client/inventory/InventoryPanel.luau
++++ b/src/client/inventory/InventoryPanel.luau
+@@ -70,14 +70,10 @@
+     local grid = place(Instance.new("Frame"),root,"Inventory",267,106,
+         pitch*config.InventoryColumns-Panel.SlotGap,pitch*config.InventoryRows-Panel.SlotGap,2)
+     grid.BackgroundTransparency = 1
+-    local toggle = button(gui,"InventoryToggle",0,0,126,42)
++    local toggle = place(Instance.new("TextButton"),gui,"InventoryToggle",0,0,44,44,4)
+     toggle.AnchorPoint = Vector2.new(1,1)
+     toggle.Position = UDim2.new(1,-16,1,-14)
+-    local icon = place(Instance.new("Frame"),toggle,"InventoryIcon",8,8,26,26,5)
+-    icon.BackgroundTransparency = 1
+-    Icons.Mount(icon,"InventoryToggle",nil,1)
+-    local toggleText = label(toggle,"Caption",38,0,80,42,12,INK,true,5)
+-    toggle.Text = ""
++    Icons.Apply(toggle,"InventoryToggle",nil,1)
+     local close = button(root,"Close",668,15,34,32)
+     close.Text = "×"
+     close.TextSize = 23
+@@ -88,7 +84,7 @@
+         local x,y = 20 + ((i-1)%3)*75, 98 + math.floor((i-1)/3)*75
+         local box = place(Instance.new("Frame"),root,"Equipment_"..key,x,y,67,67,3)
+         shape(box,TILE,7,Color3.fromRGB(53,67,75))
+-        Icons.Mount(box,gearIcons[i],MUTED,.60)
++        Icons.Mount(box,gearIcons[i],MUTED,.60,nil,.60)
+     end
+     local statsHeading = label(root,"StatsHeading",20,246,236,22,15,GOLD,true)
+     local stats = {}
+@@ -111,7 +107,6 @@
+     local function translate()
+         local function name(key) return Language.Translate("hud.inventory_"..key) end
+         title.Text = name("title")
+-        toggleText.Text = title.Text
+         equipment.Text = name("equipment")
+         statsHeading.Text = name("stats")
+         emptyGrid.Text = name("empty")
+diff --git a/src/client/inventory/InventoryKeyList.luau b/src/client/inventory/InventoryKeyList.luau
+--- a/src/client/inventory/InventoryKeyList.luau
++++ b/src/client/inventory/InventoryKeyList.luau
+@@ -1,6 +1,10 @@
+ local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
+ local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
+ local KeyList = {}
++local ROW_HEIGHT = 54
++local ICON_PADDING = 2
++local ICON_SIZE = ROW_HEIGHT - 2 * ICON_PADDING
++local LABEL_LEFT = 64
+ 
+ function KeyList.Create(parent)
+     local list = Instance.new("ScrollingFrame")
+@@ -30,8 +34,8 @@
+         item.TextXAlignment = Enum.TextXAlignment.Left
+         item.TextTruncate = Enum.TextTruncate.AtEnd
+         item.BackgroundTransparency = 1
+-        item.Position = UDim2.fromOffset(52,y)
+-        item.Size = UDim2.new(1,-64,0,20)
++        item.Position = UDim2.fromOffset(LABEL_LEFT,y)
++        item.Size = UDim2.new(1,-LABEL_LEFT-12,0,20)
+         item.ZIndex = parentRow.ZIndex + 1
+         item.Parent = parentRow
+     end
+@@ -43,7 +47,7 @@
+                 local row = Instance.new("Frame")
+                 row.Name = "Key_"..i
+                 row.LayoutOrder = i
+-                row.Size = UDim2.new(1,-8,0,54)
++                row.Size = UDim2.new(1,-8,0,ROW_HEIGHT)
+                 row.BorderSizePixel = 0
+                 row.BackgroundColor3 = Color3.fromRGB(35,47,55)
+                 row.ZIndex = parent.ZIndex + 1
+@@ -52,8 +56,8 @@
+                 corner.CornerRadius = UDim.new(0,7)
+                 corner.Parent = row
+                 local icon = Instance.new("Frame")
+-                icon.Position = UDim2.fromOffset(13,15)
+-                icon.Size = UDim2.fromOffset(24,24)
++                icon.Position = UDim2.fromOffset(6,ICON_PADDING)
++                icon.Size = UDim2.fromOffset(ICON_SIZE,ICON_SIZE)
+                 icon.BackgroundTransparency = 1
+                 icon.ZIndex = row.ZIndex+1
+                 icon.Parent = row
+diff --git a/src/client/inventory/DevInventoryView.luau b/src/client/inventory/DevInventoryView.luau
+--- a/src/client/inventory/DevInventoryView.luau
++++ b/src/client/inventory/DevInventoryView.luau
+@@ -146,17 +146,24 @@
+     local activeTab = "all"
+     local keyRows = {}
+     local lastBindings, lastEquipped
++    function view.InventoryItem(bindings, index)
++        local item = bindings.Item(index)
++        if item and (activeTab == "all"
++            or activeTab == "materials" and item.itemId ~= nil
++            or activeTab == "gear" and item.weaponType ~= nil) then
++            return item
++        end
++        return nil
++    end
+     local function drawInventory(bindings)
+         local position = 0
+         local pitch = Panel.SlotSize+Panel.SlotGap
+         local columns = config.InventoryColumns
+         local empty = {}
++        local showingKeys = activeTab == "keys"
+         for i, itemButton in ipairs(inventory) do
+-            local item = bindings.Item(i)
+-            local matching = item and (activeTab == "all"
+-                or activeTab == "materials" and item.itemId ~= nil
+-                or activeTab == "gear" and item.weaponType ~= nil)
+-            itemButton.Visible = activeTab == "all" or matching == true
++            local item = view.InventoryItem(bindings, i)
++            itemButton.Visible = not showingKeys
+             if itemButton.Visible then
+                 if not shortcutsEnabled and not item then
+                     table.insert(empty,itemButton)
+@@ -174,7 +181,6 @@
+             position += 1
+             draw(itemButton,nil)
+         end
+-        local showingKeys = activeTab == "keys"
+         keyList.SetVisible(showingKeys)
+         if showingKeys then keyList.Render(keyRows) end
+         panel.EmptyCategory.Visible = if showingKeys then #keyRows == 0 else position == 0
+@@ -193,13 +199,14 @@
+         keyRows = rows
+         if activeTab == "keys" and lastBindings then drawInventory(lastBindings) end
+     end
+-    panel.SetTab(activeTab)
++    function view.SetTab(key)
++        activeTab = key
++        panel.SetTab(key)
++        if lastBindings then drawInventory(lastBindings) end
++    end
++    view.SetTab(activeTab)
+     for key, tab in panel.Tabs do
+-        tab.Activated:Connect(function()
+-            activeTab = key
+-            panel.SetTab(key)
+-            if lastBindings then drawInventory(lastBindings) end
+-        end)
++        tab.Activated:Connect(function() view.SetTab(key) end)
+     end
+     local locale = Language.Changed:Connect(function() if lastBindings then view.Render(lastBindings,lastEquipped) end end)
+     gui.Destroying:Connect(function() locale:Disconnect() end)
+diff --git a/src/client/inventory/DevInventoryController.luau b/src/client/inventory/DevInventoryController.luau
+--- a/src/client/inventory/DevInventoryController.luau
++++ b/src/client/inventory/DevInventoryController.luau
+@@ -216,7 +216,8 @@
+         if not canUse() or input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+         if kind == "inventory" and not open then return end
+         local itemSlot = kind == "inventory" and index or bindings.Bound(index)
+-        local item = itemSlot and bindings.Item(itemSlot)
++        local item = if kind == "inventory" then view.InventoryItem(bindings, index)
++            else itemSlot and bindings.Item(itemSlot)
+         if not item or not item.weaponType then return end
+         drag = {kind = kind, index = index, slot = itemSlot, item = item,
+             origin = pointerPosition(input), moving = false}

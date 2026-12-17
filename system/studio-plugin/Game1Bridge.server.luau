@@ -195,6 +195,12 @@ local rescueOk,rescueError=pcall(function()
 end)
 if not rescueOk then warn("[game1 plugin] Rescue Routes: "..tostring(rescueError)) end
 
+local questRouteOk, openQuestRoute = pcall(function()
+    return require(script.Parent.modules.StudioQuestRoutes).new(plugin, toolbar, BRIDGE_URL, BRIDGE_TOKEN,
+        AGENT_BASE_URL, AGENT_TOKEN)
+end)
+if not questRouteOk then warn("[game1 plugin] Quest Route: "..tostring(openQuestRoute)) end
+
 local handleTimelineEditor = StudioTimelineEditorCommands({
     plugin = plugin,
     AssetService = AssetService,
@@ -314,6 +320,9 @@ local function pollBridge()
         handleMnpcAlignment(data)
     elseif data.command == "timeline-editor" then
         handleTimelineEditor(data)
+    elseif data.command == "quest-route-open" and questRouteOk then
+        local success, problem = pcall(openQuestRoute,data)
+        if not success then warn("[game1 plugin] Quest Route: "..tostring(problem)) end
     elseif data.command == "location-authoring" then
         locationCommands.handle(data)
     elseif data.command == "deco-refresh" then

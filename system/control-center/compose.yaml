@@ -1,5 +1,22 @@
 name: game1-control
 services:
+  economy-db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: game1_economy
+      POSTGRES_USER: game1_economy
+      POSTGRES_PASSWORD: ${GAME1_ECONOMY_PASSWORD:-game1_local_economy}
+    ports:
+      - "127.0.0.1:43824:5432"
+    volumes:
+      - game1-economy-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "game1_economy", "-d", "game1_economy"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [game1-control-net]
   asset-audit-db:
     image: mysql:8.4
     container_name: game1-asset-audit-db
@@ -29,6 +46,9 @@ services:
     build: .
     container_name: game1-control-center
     restart: unless-stopped
+    depends_on:
+      economy-db:
+        condition: service_healthy
     environment:
       CONTROL_AGENT_URL: http://host.docker.internal:43821
       CONTROL_TOKEN: Game1LocalControlV1
@@ -43,5 +63,6 @@ networks:
   game1-control-net:
     name: game1-control-net
 volumes:
+  game1-economy-data:
   game1-asset-audit-data:
     name: game1-asset-audit-data

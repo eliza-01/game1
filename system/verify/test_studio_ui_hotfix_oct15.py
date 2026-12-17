@@ -48,15 +48,22 @@ class StudioDebugDockTests(unittest.TestCase):
                 {slug:'z',weapon_type:'sword',name_en:'Zed',rarity:'common'},
                 {slug:'a',weapon_type:'dagger',name_en:'A',rarity:'common'},
                 {slug:'b',weapon_type:'sword',name_en:'Blade',rarity:'common'}
+            ]};weaponState.catalog={items:[
+                {id:11,sku:'WPN-000001',slug:'player_blade',name:'Player Blade',kind:'weapon',publishedRevision:1,draftRevision:2,publishedModelSlug:'b',modelSlug:'a'},
+                {id:12,sku:'TOOL-000001',slug:'player_tool',name:'Player Tool',kind:'tool',modelSlug:'a'},
+                {id:13,slug:'wood',name:'Wood',kind:'material'}
             ]};weaponRenderListFilters();weaponRenderTree();weaponRenderRows();`,context);
             const tree=elem('weapon-tree');const table=elem('weapon-rows');
             if(tree.children.map(x=>x.innerHTML).join('|').indexOf('A')>tree.children.map(x=>x.innerHTML).join('|').indexOf('Blade'))throw Error('type order wrong');
-            if(tree.children.length!==3||table.children.length!==3)throw Error('render list count wrong');
+            if(tree.children.length!==3||table.children.length!==2)throw Error('render list count wrong');
+            if(!table.children.some(x=>x.innerHTML.includes('WPN-000001'))||table.children.some(x=>x.innerHTML.includes('Zed')))throw Error('table did not use item catalog');
             vm.runInContext(`weaponSetListType('sword')`,context);
-            if(tree.children.length!==2||table.children.length!==2)throw Error('type filter wrong');
+            if(tree.children.length!==2||table.children.length!==1)throw Error('type filter wrong');
             if(!tree.children.every(x=>x.innerHTML.includes('sword')))throw Error('wrong type in rail');
             if(elem('weapon-table-type').value!=='sword'||elem('weapon-list-type').value!=='sword')throw Error('filter controls not synced');
             if(saved['game1.weapon.listType']!=='sword')throw Error('filter not persisted');
+            vm.runInContext(`weaponState.catalog=null;weaponState.catalogError='Catalog unavailable';weaponRenderRows();`,context);
+            if(!table.innerHTML.includes('Catalog unavailable')||table.children.length)throw Error('catalog failure fell back to model rows');
             console.log('weapons filter / sort DOM contract passed');
         ''')
         result = subprocess.run([shutil.which('node'), '-e', script, str(STATIC / 'weapon-assets.js')],

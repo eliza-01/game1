@@ -8,6 +8,7 @@
 #items-form:not([hidden]){display:grid;gap:12px}
 #items-form .items-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 #items-form .items-fields label{min-width:0;display:grid;gap:5px;color:var(--muted);font-size:12px}
+#items-form .items-fields label[hidden]{display:none}
 #items-form .items-fields input,#items-form .items-fields select{width:100%;min-width:0}
 #items-form .items-description{grid-column:1/-1}
 #items-form .items-permissions{display:flex;flex-wrap:wrap;gap:12px;border:1px solid var(--line);border-radius:10px;padding:10px;margin:0}

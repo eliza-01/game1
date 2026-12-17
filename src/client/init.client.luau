@@ -17,6 +17,9 @@ task.spawn(function()
 end)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+task.spawn(function()
+    require(script:WaitForChild("npc"):WaitForChild("NpcDialogController")).Start()
+end)
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 -- Language selection is mounted before the gameplay surfaces. It is optional

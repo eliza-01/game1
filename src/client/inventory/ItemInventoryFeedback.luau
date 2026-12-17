@@ -17,9 +17,15 @@ function Controller.Start()
             Feedback.Notice("Inventory full")
             return
         end
-        local item = Catalog.Get(payload.itemId)
-        if not item then return end
-        Feedback.Show({{label=item.name, amount=payload.amount, icon=item.iconKey}})
+        if type(payload.deltas) ~= "table" then return end
+        local rows = {}
+        for _, delta in ipairs(payload.deltas) do
+            local item = Catalog.Get(delta.itemId)
+            if item then
+                table.insert(rows, {label = item.name, amount = delta.amount, icon = item.iconKey})
+            end
+        end
+        if #rows > 0 then Feedback.Show(rows) end
     end)
 end
 return table.freeze(Controller)

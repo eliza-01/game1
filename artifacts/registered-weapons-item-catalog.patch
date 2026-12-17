@@ -1,0 +1,227 @@
+diff --git a/system/control-center/services/economy_catalog.py b/system/control-center/services/economy_catalog.py
+--- a/system/control-center/services/economy_catalog.py
++++ b/system/control-center/services/economy_catalog.py
+@@ -75,10 +75,13 @@
+             if not state['initialized']:
+                 raise RuntimeError('Economy catalog has not been initialized')
+             rows = db.execute("""
+-                SELECT i.item_id, i.draft_revision, i.published_revision, i.retired_at, r.definition
++                SELECT i.item_id, i.draft_revision, i.published_revision, i.retired_at, r.definition,
++                       published.definition->>'modelSlug' AS published_model_slug
+                 FROM economy_items i JOIN economy_item_revisions r
+                 ON (r.item_id, r.revision) =
+                     (i.item_id, COALESCE(i.draft_revision, i.published_revision))
++                LEFT JOIN economy_item_revisions published ON (published.item_id, published.revision)
++                    = (i.item_id, i.published_revision)
+                 ORDER BY i.item_id
+             """).fetchall()
+         models, profiles = self._references()
+@@ -87,6 +90,7 @@
+             'items': [dict(row['definition'], id=row['item_id'],
+                            draftRevision=row['draft_revision'],
+                            publishedRevision=row['published_revision'],
++                           publishedModelSlug=row['published_model_slug'],
+                            retired=row['retired_at'] is not None) for row in rows],
+             'options': {'kinds': templates.KINDS, 'subtypes': templates.SUBTYPES,
+                         'iconKeys': templates.ICON_KEYS, 'permissions': templates.FLAGS,
+diff --git a/system/control-center/static/items.js b/system/control-center/static/items.js
+--- a/system/control-center/static/items.js
++++ b/system/control-center/static/items.js
+@@ -147,4 +147,13 @@
+     el(id).onchange = () => { if (snapshot) render(); };
+   }
+   window.game1ItemsLoad = load;
++  window.game1ItemsOpen = id => {
++    if (busy || (dirty && !confirm('Discard unsaved item changes?'))) return;
++    selected = id;
++    dirty = false;
++    el('search').value = '';
++    el('filter-kind').value = '';
++    el('filter-status').value = '';
++    document.getElementById('nav-items').click();
++  };
+ })();
+diff --git a/system/control-center/static/weapon-assets.js b/system/control-center/static/weapon-assets.js
+--- a/system/control-center/static/weapon-assets.js
++++ b/system/control-center/static/weapon-assets.js
+@@ -1,4 +1,4 @@
+-const weaponState={data:null,selected:null,modelPath:'',texturePaths:[],listType:localStorage.getItem('game1.weapon.listType')||'all'};
++const weaponState={data:null, catalog:null, catalogError:'',selected:null,modelPath:'',texturePaths:[],listType:localStorage.getItem('game1.weapon.listType')||'all'};
+ function weaponSelected(){return weaponState.data?.items?.find(row=>row.slug===weaponState.selected)||null}
+ function weaponSlugify(value){return String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').replace(/_+/g,'_').slice(0,64)}
+ function weaponStatusTag(status){return `<span class="tag ${String(status||'').toLowerCase()}">${esc(status||'')}</span>`}
+@@ -20,27 +20,53 @@
+     if(weaponState.listType!=='all'&&!values.includes(weaponState.listType))weaponState.listType='all';
+     for(const id of selectIds){const select=$(id);select.innerHTML='<option value="all">all types</option>'+values.map(type=>`<option value="${esc(type)}">${esc(type)}</option>`).join('');select.value=weaponState.listType;}
+ }
+-function weaponRenderTree(){const host=$('weapon-tree');host.innerHTML='';for(const row of weaponVisibleItems()){const button=document.createElement('button');button.className=row.slug===weaponState.selected?'active':'';button.innerHTML=`<span>${esc(row.name_en)}<small>${esc(row.weapon_type)}</small></span><small>${esc(row.status)}</small>`;button.onclick=()=>window.game1WeaponWorkflow.open(row.slug);host.appendChild(button)}if(!weaponVisibleItems().length)host.innerHTML='<small class="muted">no weapons for this type.</small>';$('weapon-rail-count').textContent=weaponVisibleItems().length}
++function weaponRenderTree(){const host=$('weapon-tree');host.innerHTML='';for(const row of weaponVisibleItems()){const button=document.createElement('button');button.className=row.slug===weaponState.selected?'active':'';button.innerHTML=`<span>${esc(row.name_en)}<small>${esc(row.weapon_type)}</small></span><small>${esc(row.status)}</small>`;button.onclick=()=>window.game1WeaponWorkflow.open(row.slug);host.appendChild(button)}if(!weaponVisibleItems().length)host.innerHTML='<small class="muted">no models for this type.</small>';$('weapon-rail-count').textContent=weaponVisibleItems().length}
+ function weaponRenderRows(){
+-  const body=$('weapon-rows');body.innerHTML='';
+-  for(const row of weaponVisibleItems()){
+-    const active=weaponState.data.activeWeaponSlug===row.slug;
+-    const textures=row.textures||[];
+-    const legacy=!row.atlas_binding&&textures.some(t=>t.asset_id);
+-    const mismatch=String(row.name_en+' '+row.slug).toLowerCase().includes('bow')&&row.weapon_type!=='bow';
+-    const tr=document.createElement('tr');tr.className=row.slug===weaponState.selected?'active':'';
+-    tr.innerHTML=`<td>${active?'yes':'—'}</td><td><b>${esc(row.name_en)}</b><br><small>${esc(row.slug)}</small></td>`+
+-      `<td>${esc(row.weapon_type)}${mismatch?'<br><small class="deco-atlas-warning">⚠ bow registered as another type</small>':''}</td>`+
+-      `<td>${row.model_asset_id?`Model ${esc(row.model_asset_id)}`:'Local model'}<br><small>${row.atlas_binding?'Shared atlas':textures.length+' legacy texture(s)'}</small></td>`+
+-      `<td><div data-weapon-atlas-preview>${game1WeaponAtlasPicker.summary('weapon',row)}</div>${legacy?'<small class="deco-atlas-warning">⚠ Legacy name · index required</small>':''}</td>`+
+-      `<td>${weaponStatusTag(row.status)}</td>`+
+-      `<td><div class="row-actions"><button data-open>Manage</button><button data-sync ${row.model_asset_id?'':'disabled'}>Sync Studio</button></div></td>`;
+-    tr.querySelector('[data-open]').onclick=()=>window.game1WeaponWorkflow.open(row.slug);
+-    tr.querySelector('[data-sync]').onclick=()=>weaponSync(row.slug);
+-    tr.querySelectorAll('[data-atlas-preview]').forEach(dot=>dot.onclick=()=>window.game1WeaponWorkflow.open(row.slug,'atlas'));
++  const body = $('weapon-rows');
++  body.innerHTML = '';
++  const count = $('weapon-visible-count');
++  count.textContent = '';
++  if (!weaponState.catalog) {
++    body.innerHTML = `<tr><td colspan="5">${esc(weaponState.catalogError || 'Loading item catalog?')}</td></tr>`;
++    return;
++  }
++  const models = new Map(weaponState.data.items.map(model => [model.slug, model]));
++  const items = weaponState.catalog.items.filter(item => item.kind === 'weapon' || item.kind === 'tool');
++  let shown = 0;
++  for (const item of items) {
++    const slug = item.publishedRevision ? item.publishedModelSlug : item.modelSlug;
++    const model = models.get(slug);
++    if (weaponState.listType !== 'all' && model?.weapon_type !== weaponState.listType) continue;
++    const status = item.retired ? 'Retired' : item.publishedRevision
++      ? (item.draftRevision ? 'Published ? draft changes' : 'Published') : 'Draft';
++    const modelTitle = model ? esc(model.name_en || model.slug) : slug ? esc(slug) + ' ? unavailable' : 'Unassigned';
++    const tr = document.createElement('tr');
++    tr.innerHTML = `<td>#${esc(item.id)}</td><td><b>${esc(item.name)}</b><br><small>${esc(item.slug)}</small></td>
++      <td>${esc(item.kind)}${model ? ' ? ' + esc(model.weapon_type) : ''}</td>
++      <td>${modelTitle}${model?.model_asset_id ? '<br><small>Model ' + esc(model.model_asset_id) + '</small>' : ''}</td>
++      <td>${status}<div class="row-actions"><button type="button" data-item>Open item</button>
++      ${model ? '<button type="button" data-model>Manage model</button>' : ''}</div></td>`;
++    tr.querySelector('[data-item]').onclick = () => window.game1ItemsOpen(item.id);
++    if (model) tr.querySelector('[data-model]').onclick = () => window.game1WeaponWorkflow.open(model.slug);
+     body.appendChild(tr);
++    shown++;
+   }
+-  $('weapon-visible-count').textContent=`${weaponVisibleItems().length} / ${weaponState.data.items.length}`;
++  count.textContent = `${shown} / ${items.length}`;
++  if (!shown) {
++    body.innerHTML = '<tr><td colspan="5">No matching weapons or tools in the item catalog.</td></tr>';
++  }
++}
++
++async function weaponLoadCatalog(){
++  weaponState.catalog = null;
++  weaponState.catalogError = '';
++  weaponRenderRows();
++  try {
++    weaponState.catalog = await request('/api/items');
++  } catch (error) {
++    weaponState.catalogError = error.message;
++  }
++  weaponRenderRows();
+ }
+ function weaponRenderDetails(row){const host=$('weapon-details');if(!row){host.innerHTML='<span class="muted">select a weapon.</span>';return}const textureHtml=(row.textures||[]).map(tex=>`<div><b>${esc(tex.slot)}</b><span>${esc(tex.source_path)}</span><span>${esc(tex.asset_id||'local')}</span></div>`).join('');host.innerHTML=`<div class="section-title"><div><span>selected weapon</span><h3>${esc(row.name_en)}</h3></div>${weaponStatusTag(row.status)}</div><div class="details-grid"><div><b>slug</b><span>${esc(row.slug)}</span></div><div><b>type</b><span>${esc(row.weapon_type)}</span></div><div><b>model source</b><span>${esc(row.model_source_path||'—')}</span></div><div><b>model asset id</b><span>${esc(row.model_asset_id||'not published')}</span></div><div><b>serverstorage</b><span>${esc(row.server_storage_path||'—')}</span></div><div><b>revision</b><span>${esc(row.revision)}</span></div></div>${textureHtml?`<div class="texture-list">${textureHtml}</div>`:''}`}
+ function weaponRenderForm(row){game1WeaponAtlasPicker.render('weapon-atlas-picker','weapon',row,weaponLoad);const configured=!!weaponState.data?.publication?.configured;if(row){$('weapon-model-status').innerHTML=`<strong>${esc(row.name_en)} · ${esc(row.status)}</strong><span>${esc(row.model_source_path||'no model')} · ${(row.textures||[]).length} registered texture(s)</span>`;$('register-weapon').textContent=(weaponState.modelPath||weaponState.texturePaths.length)?'register new revision':'save metadata';}else{$('weapon-model-status').innerHTML='<strong>not registered</strong><span>choose a weapon fbx. textures are optional.</span>';$('register-weapon').textContent='register weapon'}$('register-weapon').disabled=!row&&!weaponState.modelPath;$('publish-weapon').disabled=!row||!configured||!row.model_source_path||!!(row.model_asset_id&&row.model_sha256===row.model_published_sha256);$('sync-weapon').disabled=!row?.model_asset_id;$('activate-weapon').disabled=!row?.model_asset_id;$('publish-weapon').textContent=row?.model_asset_id?'Replace changed Model':'Publish Model';$('weapon-publication-hint').textContent=!row?'Register a weapon and attach an atlas.':!configured?'Configure Open Cloud first.':row.model_asset_id&&row.model_sha256===row.model_published_sha256?'Model is up to date. Atlas versions publish separately in Shared Atlas Registry.':row.model_asset_id?`Publish changed FBX · replace Model ${row.model_asset_id}. Atlas is separate.`:'Publish FBX to create Model ID. Atlas is separate.'}
+@@ -49,7 +75,7 @@
+ async function weaponSaveAttackMovement(weaponType,row){try{const percent=Number(row.querySelector('[data-percent]').value);if(!Number.isFinite(percent)||percent<0||percent>200)throw Error('movement % must be between 0 and 200');weaponState.data=await request('/api/weapons/attack-movement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({weaponType,animationSet:row.querySelector('[data-animation-set]').value.trim(),locomotionMode:row.querySelector('[data-mode]').value,runSpeedMultiplier:percent/100})});weaponState.data.publication=(await request('/api/weapons')).publication;weaponRenderAttackMovement();toast(`attack movement saved: ${weaponType}`)}catch(error){toast(error.message,true)}}
+ function weaponRenderRuntime(){const active=weaponState.data.activeWeaponSlug;const host=$('weapon-runtime-state');if(active){const row=weaponState.data.items.find(item=>item.slug===active);host.className='runtime-state registered';host.innerHTML=`<strong>startup weapon · ${esc(active)}</strong><span>${esc(row?.weapon_type||'')}</span>`}else{host.className='runtime-state bootstrap';host.innerHTML='<strong>unarmed startup</strong><span>animation context: hands</span>'}const pub=weaponState.data.publication||{};$('weapon-publication-state').className=pub.configured?'publication-ready':'publication-missing';$('weapon-publication-state').textContent=pub.configured?`open cloud: ${pub.creatorType} ${pub.creatorId}`:'open cloud: not configured'}
+ function weaponRender(){if(!weaponState.data)return;const row=weaponSelected();$('weapon-metric-total').textContent=weaponState.data.summary?.registered||0;$('weapon-metric-published').textContent=weaponState.data.summary?.published||0;$('weapon-metric-active').textContent=weaponState.data.summary?.active||0;weaponRenderRuntime();weaponRenderAttackMovement();weaponRenderListFilters();weaponRenderTree();weaponRenderRows();weaponRenderDetails(row);weaponRenderForm(row)}
+-async function weaponLoad(){try{weaponState.data=await request('/api/weapons');const types=weaponState.data.options?.weaponTypes||['dagger','sword','bigsword','bow','dualswords','axe'];await game1WeaponAtlasPicker.refresh();$('weapon-type').innerHTML=types.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');if(weaponState.selected&&!weaponState.data.items.some(x=>x.slug===weaponState.selected))weaponState.selected=null;weaponRender()}catch(error){toast(error.message,true)}}
++async function weaponLoad(){try{weaponState.data=await request('/api/weapons');const types=weaponState.data.options?.weaponTypes||['dagger','sword','bigsword','bow','dualswords','axe'];await game1WeaponAtlasPicker.refresh();$('weapon-type').innerHTML=types.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');if(weaponState.selected&&!weaponState.data.items.some(x=>x.slug===weaponState.selected))weaponState.selected=null;weaponRender();await weaponLoadCatalog()}catch(error){toast(error.message,true)}}
+ async function weaponChooseModel(){try{const result=await request('/api/files/choose-weapon-model',{method:'POST'});if(!result.path)return;weaponState.modelPath=result.path;window.game1AssetNameDefaults.fillFromPath($('weapon-name-en'),result.path,weaponSyncSlug,!weaponState.selected);$('picked-weapon-model').textContent=result.path;weaponRenderForm(weaponSelected())}catch(error){toast(error.message,true)}}
+ async function weaponChooseTextures(){try{const result=await request('/api/files/choose-weapon-textures',{method:'POST'});weaponState.texturePaths=result.paths||[];$('picked-weapon-textures').textContent=weaponState.texturePaths.length?weaponState.texturePaths.join(' · '):'textures not selected';weaponRenderForm(weaponSelected())}catch(error){toast(error.message,true)}}
+ async function weaponRegister(){try{const row=weaponSelected();const nameEn=$('weapon-name-en').value.trim();if(!nameEn)throw Error('name en is required');const slug=row?.slug||weaponSlugify(nameEn);if(!slug)throw Error('english name cannot generate a slug');if(!row&&!weaponState.modelPath)throw Error('choose a weapon fbx first');$('register-weapon').disabled=true;const result=await request('/api/weapons',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug,nameEn,nameRu:$('weapon-name-ru').value.trim(),weaponType:$('weapon-type').value,modelSourcePath:weaponState.modelPath,texturePaths:weaponState.texturePaths})});weaponState.selected=result.slug;weaponState.modelPath='';weaponState.texturePaths=[];await weaponLoad();weaponSetForm(weaponSelected());toast(`registered weapon ${result.slug}`)}catch(error){toast(error.message,true)}finally{weaponRenderForm(weaponSelected())}}
+diff --git a/system/control-center/static/index.html b/system/control-center/static/index.html
+--- a/system/control-center/static/index.html
++++ b/system/control-center/static/index.html
+@@ -80,7 +80,7 @@
+ </div>
+ <div id="weapon-rail" hidden>
+ <hr class="rail-separator">
+-<div class="section-title"><div><span>weapon registry</span><h3>weapons</h3></div><span id="weapon-rail-count">0</span></div>
++<div class="section-title"><div><span>asset registry</span><h3>Weapon models</h3></div><span id="weapon-rail-count">0</span></div>
+ <div class="tree-actions"><button id="new-weapon" class="primary" type="button">new</button><button id="refresh-weapons" type="button">refresh</button></div>
+ <label class="weapon-list-filter">type filter<select id="weapon-list-type"><option value="all">all types</option></select></label>
+ <div id="weapon-tree" class="tree"></div>
+@@ -826,7 +826,7 @@
+ 
+ <div id="weapons-view" hidden>
+ <div class="panel hero">
+-<div><span class="eyebrow">weapon assets · canonical game1 registry</span><h2>weapons</h2><p>FBX, textures, weapon type and Roblox Asset IDs. Gameplay records and model bindings live in Database → Main.</p></div>
++<div><span class="eyebrow">weapon assets</span><h2>Weapons &amp; Tools</h2><p>Upload models and textures. Manage item definitions and model bindings in Items.</p></div>
+ <div class="metrics"><div><b id="weapon-metric-total">0</b><span>registered</span></div><div><b id="weapon-metric-published">0</b><span>published</span></div><div><b id="weapon-metric-active">0</b><span>startup</span></div></div>
+ </div>
+ <div class="panel runtime-card"><div id="weapon-runtime-state" class="runtime-state bootstrap"><strong>unarmed</strong><span>no startup weapon selected.</span></div><div id="weapon-publication-state" class="publication-missing">open cloud: checking…</div></div>
+@@ -859,8 +859,8 @@
+ <div id="weapon-operation-status" class="game1-asset-publication-state" role="status" aria-live="polite">Select Register, Publish and Sync Studio separately.</div>
+ </details>
+ <div class="panel character-card">
+-<div class="section-title"><div><span>versioned registry</span><h3>registered weapons <small id="weapon-visible-count" class="muted"></small></h3></div><div class="weapon-list-actions"><label>type filter<select id="weapon-table-type"><option value="all">all types</option></select></label><button id="validate-weapons" type="button">refresh</button></div></div>
+-<div class="table-wrap weapon-table-wrap"><table><thead><tr><th>active</th><th>weapon</th><th>type</th><th>Model / Texture</th><th>Atlas resolutions</th><th>status</th><th>actions</th></tr></thead><tbody id="weapon-rows"></tbody></table></div>
++<div class="section-title"><div><span>item catalog</span><h3>Registered weapons &amp; tools <small id="weapon-visible-count" class="muted"></small></h3></div><div class="weapon-list-actions"><label>type filter<select id="weapon-table-type"><option value="all">all types</option></select></label><button id="validate-weapons" type="button">refresh</button></div></div>
++<div class="table-wrap weapon-table-wrap"><table><thead><tr><th>Item ID</th><th>Item</th><th>Type</th><th>Model</th><th>Status and actions</th></tr></thead><tbody id="weapon-rows"></tbody></table></div>
+ <div id="weapon-details" class="details"><span class="muted">select a weapon.</span></div>
+ </div>
+ </div>
+@@ -1499,7 +1499,7 @@
+ <script src="asset-name-defaults.js?v=437"></script>
+ <script src="sound-timelines.js?v=814"></script>
+ <script src="sounds.js?v=814"></script>
+-<script src="items.js?v=economy-1"></script>
++<script src="items.js?v=economy-2"></script>
+ <script src="quest-dialogs.js?v=3"></script>
+ <script src="character-assets.js?v=quests-1"></script>
+ <script src="interface-icons.js?v=739"></script>
+@@ -1556,7 +1556,7 @@
+ <script src="character-creation-options.js?v=505"></script>
+ <script src="languages-options.js?v=455"></script>
+ <script src="weapon-atlas-picker.js?v=309"></script>
+-<script src="weapon-assets.js?v=806"></script>
++<script src="weapon-assets.js?v=items-registry-1"></script>
+ <script src="weapon-workflow.js?v=555"></script>
+ <script src="arrow-assets.js?v=437"></script>
+ <script src="monster-registry-view.js?v=777"></script>
+diff --git a/system/verify/test_studio_ui_hotfix_oct15.py b/system/verify/test_studio_ui_hotfix_oct15.py
+--- a/system/verify/test_studio_ui_hotfix_oct15.py
++++ b/system/verify/test_studio_ui_hotfix_oct15.py
+@@ -48,15 +48,22 @@
+                 {slug:'z',weapon_type:'sword',name_en:'Zed',rarity:'common'},
+                 {slug:'a',weapon_type:'dagger',name_en:'A',rarity:'common'},
+                 {slug:'b',weapon_type:'sword',name_en:'Blade',rarity:'common'}
++            ]};weaponState.catalog={items:[
++                {id:11,slug:'player_blade',name:'Player Blade',kind:'weapon',publishedRevision:1,draftRevision:2,publishedModelSlug:'b',modelSlug:'a'},
++                {id:12,slug:'player_tool',name:'Player Tool',kind:'tool',modelSlug:'a'},
++                {id:13,slug:'wood',name:'Wood',kind:'material'}
+             ]};weaponRenderListFilters();weaponRenderTree();weaponRenderRows();`,context);
+             const tree=elem('weapon-tree');const table=elem('weapon-rows');
+             if(tree.children.map(x=>x.innerHTML).join('|').indexOf('A')>tree.children.map(x=>x.innerHTML).join('|').indexOf('Blade'))throw Error('type order wrong');
+-            if(tree.children.length!==3||table.children.length!==3)throw Error('render list count wrong');
++            if(tree.children.length!==3||table.children.length!==2)throw Error('render list count wrong');
++            if(!table.children[0].innerHTML.includes('#11')||table.children.some(x=>x.innerHTML.includes('Zed')))throw Error('table did not use item catalog');
+             vm.runInContext(`weaponSetListType('sword')`,context);
+-            if(tree.children.length!==2||table.children.length!==2)throw Error('type filter wrong');
++            if(tree.children.length!==2||table.children.length!==1)throw Error('type filter wrong');
+             if(!tree.children.every(x=>x.innerHTML.includes('sword')))throw Error('wrong type in rail');
+             if(elem('weapon-table-type').value!=='sword'||elem('weapon-list-type').value!=='sword')throw Error('filter controls not synced');
+             if(saved['game1.weapon.listType']!=='sword')throw Error('filter not persisted');
++            vm.runInContext(`weaponState.catalog=null;weaponState.catalogError='Catalog unavailable';weaponRenderRows();`,context);
++            if(!table.innerHTML.includes('Catalog unavailable')||table.children.length)throw Error('catalog failure fell back to model rows');
+             console.log('weapons filter / sort DOM contract passed');
+         ''')
+         result = subprocess.run([shutil.which('node'), '-e', script, str(STATIC / 'weapon-assets.js')],
+diff --git a/system/verify/test_economy_catalog_postgres.py b/system/verify/test_economy_catalog_postgres.py
+--- a/system/verify/test_economy_catalog_postgres.py
++++ b/system/verify/test_economy_catalog_postgres.py
+@@ -81,7 +81,11 @@
+         exported = item_catalog.ItemCatalog(self.root).load()['items'][-1]
+         self.assertEqual(exported['id'], item_id)
+         self.assertEqual(exported['balanceId'], 'weapon_001')
+-        retired = self.catalog.retire(dict(revision=published['revision'], id=item_id))
++        revised = self.catalog.save(dict(revision=published['revision'], id=item_id,
++                                         item=dict(item, modelSlug='draft_model')))
++        self.assertEqual(revised['items'][-1]['publishedModelSlug'], 'fixture_blade')
++        self.assertEqual(revised['items'][-1]['modelSlug'], 'draft_model')
++        retired = self.catalog.retire(dict(revision=revised['revision'], id=item_id))
+         self.assertTrue(retired['items'][-1]['retired'])
+         self.assertTrue(item_catalog.ItemCatalog(self.root).load()['items'][-1]['retired'])
+         self.catalog.initialize()

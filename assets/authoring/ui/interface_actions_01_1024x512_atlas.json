@@ -1,33 +1,12 @@
 {
-  "image": "interface_gameplay_01_640x512_atlas.png",
-  "width": 640,
-  "height": 512,
   "cell": 128,
+  "height": 512,
+  "image": "interface_actions_01_1024x512_atlas.png",
   "padding": 4,
   "sprites": {
-    "badge.run": {
+    "badge.bigsword": {
       "offset": [
         0,
-        0
-      ],
-      "size": [
-        128,
-        128
-      ]
-    },
-    "badge.coins": {
-      "offset": [
-        128,
-        0
-      ],
-      "size": [
-        128,
-        128
-      ]
-    },
-    "badge.sword": {
-      "offset": [
-        256,
         0
       ],
       "size": [
@@ -37,7 +16,37 @@
     },
     "badge.bow": {
       "offset": [
+        128,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.chest_open": {
+      "offset": [
+        256,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.coins": {
+      "offset": [
         384,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.cooking": {
+      "offset": [
+        512,
         0
       ],
       "size": [
@@ -47,7 +56,7 @@
     },
     "badge.dagger": {
       "offset": [
-        512,
+        640,
         0
       ],
       "size": [
@@ -55,7 +64,27 @@
         128
       ]
     },
-    "badge.bigsword": {
+    "badge.dialogue": {
+      "offset": [
+        768,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.door_closed": {
+      "offset": [
+        896,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.door_open": {
       "offset": [
         0,
         128
@@ -65,19 +94,9 @@
         128
       ]
     },
-    "badge.door_open": {
+    "badge.fire": {
       "offset": [
         128,
-        128
-      ],
-      "size": [
-        128,
-        128
-      ]
-    },
-    "badge.door_closed": {
-      "offset": [
-        256,
         128
       ],
       "size": [
@@ -87,7 +106,7 @@
     },
     "badge.lock_closed": {
       "offset": [
-        384,
+        256,
         128
       ],
       "size": [
@@ -97,6 +116,16 @@
     },
     "badge.lock_open": {
       "offset": [
+        384,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.plant": {
+      "offset": [
         512,
         128
       ],
@@ -105,7 +134,37 @@
         128
       ]
     },
-    "slot.run": {
+    "badge.raise": {
+      "offset": [
+        640,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.run": {
+      "offset": [
+        768,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.sword": {
+      "offset": [
+        896,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "badge.water_bucket": {
       "offset": [
         0,
         256
@@ -115,7 +174,7 @@
         128
       ]
     },
-    "slot.coins": {
+    "badge.water_can": {
       "offset": [
         128,
         256
@@ -125,7 +184,7 @@
         128
       ]
     },
-    "slot.sword": {
+    "badge.window_open": {
       "offset": [
         256,
         256
@@ -135,7 +194,7 @@
         128
       ]
     },
-    "slot.bow": {
+    "button.emotes": {
       "offset": [
         384,
         256
@@ -145,7 +204,7 @@
         128
       ]
     },
-    "slot.dagger": {
+    "button.inventory": {
       "offset": [
         512,
         256
@@ -155,7 +214,37 @@
         128
       ]
     },
-    "slot.bigsword": {
+    "button.quests": {
+      "offset": [
+        640,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "frame.badge": {
+      "offset": [
+        768,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.pickaxe_swing": {
+      "offset": [
+        896,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.shovel_swing": {
       "offset": [
         0,
         384
@@ -165,7 +254,7 @@
         128
       ]
     },
-    "slot.door_open": {
+    "slot.boots": {
       "offset": [
         128,
         384
@@ -175,7 +264,7 @@
         128
       ]
     },
-    "slot.door_closed": {
+    "slot.gloves": {
       "offset": [
         256,
         384
@@ -185,7 +274,7 @@
         128
       ]
     },
-    "slot.lock_closed": {
+    "slot.hair_accessory": {
       "offset": [
         384,
         384
@@ -195,9 +284,29 @@
         128
       ]
     },
-    "slot.lock_open": {
+    "slot.pants": {
       "offset": [
         512,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.shoulders": {
+      "offset": [
+        640,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.torso": {
+      "offset": [
+        768,
         384
       ],
       "size": [
@@ -205,5 +314,6 @@
         128
       ]
     }
-  }
+  },
+  "width": 1024
 }

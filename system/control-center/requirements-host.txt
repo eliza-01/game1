@@ -3,3 +3,4 @@
 Pillow>=12,<13
 # MySQL 8.4 asset replacement audit (pure Python DB-API driver).
 PyMySQL>=1.1,<2
+psycopg[binary]>=3.2,<4

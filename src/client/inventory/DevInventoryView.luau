@@ -1,7 +1,9 @@
--- PC-only minimal view: nine inventory slots, ten shortcuts and one reusable
--- drag ghost. Only the inventory grid has a dark background.
+-- Desktop inventory items, optional DEV shortcuts and one reusable drag ghost.
 local View = {}
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
+local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
+local Panel = require(script.Parent:WaitForChild("InventoryPanel"))
+local KeyList = require(script.Parent:WaitForChild("InventoryKeyList"))
 local GAP = 4
 local EMPTY = Color3.fromRGB(25, 27, 31)
 local RED = Color3.fromRGB(164, 37, 39)
@@ -42,7 +44,7 @@ local function slot(parent, name, z)
     return button, stroke
 end
 
-function View.Create(wallet, plate, coin, config)
+function View.Create(wallet, plate, config, shortcutsEnabled)
     local gui = Instance.new("ScreenGui")
     gui.Name = "Game1DevInventory"
     gui.ResetOnSpawn = false
@@ -52,19 +54,17 @@ function View.Create(wallet, plate, coin, config)
     gui.DisplayOrder = 21
     gui.Enabled = false
     gui.Parent = wallet.Parent
-    local grid = frame(gui, "Inventory", 2)
-    grid.BackgroundColor3 = Color3.new(0, 0, 0)
-    grid.BackgroundTransparency = 0.36
-    grid.Active = true
-    grid.AnchorPoint = Vector2.new(0.5, 0.5)
-    grid.Position = UDim2.fromScale(0.5, 0.5)
-    grid.Visible = false
+    local panel = Panel.Create(gui,config)
+    local grid = panel.Grid
+    local keyList = KeyList.Create(grid)
     local bar = frame(gui, "Hotbar", 2)
     bar.AnchorPoint = Vector2.new(0.5, 1)
     bar.Position = UDim2.new(0.5, 0, 1, -14)
     local inventory, hotbar, strokes = {}, {}, {}
     for i = 1, config.InventorySlots do inventory[i] = slot(grid, "Item" .. i, 3) end
-    for i = 1, config.HotbarSlots do hotbar[i], strokes[i] = slot(bar, "Shortcut" .. i, 3) end
+    if shortcutsEnabled then
+        for i = 1, config.HotbarSlots do hotbar[i], strokes[i] = slot(bar, "Shortcut" .. i, 3) end
+    end
     local ghost = Instance.new("TextLabel")
     ghost.Name = "DragGhost"
     ghost.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -80,9 +80,8 @@ function View.Create(wallet, plate, coin, config)
     ghost.Visible = false
     ghost.Parent = gui
 
-    -- The wallet owns the original coin Frame; no transparent sibling hitbox
-    -- and no separate position/anchor synchronization.
-    local view = {Gui = gui, Toggle = coin, Inventory = inventory, Hotbar = hotbar}
+    local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, Inventory = inventory, Hotbar = hotbar,
+        RenderStats = panel.RenderStats, StatAttributes = Panel.StatAttributes}
     local walletOrder = wallet.DisplayOrder
     local function resize()
         local width, height = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
@@ -90,13 +89,8 @@ function View.Create(wallet, plate, coin, config)
         local walletWidth = plate.AbsoluteSize.X + 24
         local available = math.max(10, width - 2 * walletWidth)
         local size = math.max(1, math.min(48, math.floor((available - GAP * 9) / 10)))
-        local itemSize = math.max(1, math.min(60, math.floor((height - 90) / 3), math.floor((width - 16) / 3)))
+        panel.Resize(width,height)
         bar.Size = UDim2.fromOffset(size * 10 + GAP * 9, size)
-        grid.Size = UDim2.fromOffset(itemSize * 3 + GAP * 2, itemSize * 3 + GAP * 2)
-        for i, button in ipairs(inventory) do
-            button.Size = UDim2.fromOffset(itemSize, itemSize)
-            button.Position = UDim2.fromOffset((i - 1) % 3 * (itemSize + GAP), math.floor((i - 1) / 3) * (itemSize + GAP))
-        end
         for i, button in ipairs(hotbar) do
             button.Size = UDim2.fromOffset(size, size)
             button.Position = UDim2.fromOffset((i - 1) * (size + GAP), 0)
@@ -112,7 +106,7 @@ function View.Create(wallet, plate, coin, config)
         -- Controller.canUse gates the inventory, not the coin presentation.
     end
     function view.SetOpen(open)
-        grid.Visible = open
+        panel.Root.Visible = open
         gui.DisplayOrder = open and 140 or 21
         wallet.DisplayOrder = open and 141 or walletOrder
     end
@@ -122,7 +116,11 @@ function View.Create(wallet, plate, coin, config)
         local icon = button:FindFirstChild("MaterialIcon")
         if item and item.itemId then
             button.Text = tostring(item.quantity)
-            if not (item.iconKey and Icons.Has(item.iconKey)) then button.Text = item.name .. " ×" .. item.quantity end
+            if not (item.iconKey and Icons.Has(item.iconKey)) then
+                local key = "items." .. item.slug
+                local name = if Language.Has(key) then Language.Translate(key) else item.name
+                button.Text = name .. " ×" .. item.quantity
+            end
             button.BackgroundColor3 = EMPTY
             button.TextXAlignment = Enum.TextXAlignment.Right
             button.TextYAlignment = Enum.TextYAlignment.Bottom
@@ -145,8 +143,51 @@ function View.Create(wallet, plate, coin, config)
             button.TextYAlignment = Enum.TextYAlignment.Center
         end
     end
+    local activeTab = "all"
+    local keyRows = {}
+    local lastBindings, lastEquipped
+    function view.InventoryItem(bindings, index)
+        local item = bindings.Item(index)
+        if item and (activeTab == "all"
+            or activeTab == "materials" and item.itemId ~= nil
+            or activeTab == "gear" and item.weaponType ~= nil) then
+            return item
+        end
+        return nil
+    end
+    local function drawInventory(bindings)
+        local position = 0
+        local pitch = Panel.SlotSize+Panel.SlotGap
+        local columns = config.InventoryColumns
+        local empty = {}
+        local showingKeys = activeTab == "keys"
+        for i, itemButton in ipairs(inventory) do
+            local item = view.InventoryItem(bindings, i)
+            itemButton.Visible = not showingKeys
+            if itemButton.Visible then
+                if not shortcutsEnabled and not item then
+                    table.insert(empty,itemButton)
+                    continue
+                end
+                itemButton.Size = UDim2.fromOffset(Panel.SlotSize,Panel.SlotSize)
+                itemButton.Position = UDim2.fromOffset(position%columns*pitch,math.floor(position/columns)*pitch)
+                position += 1
+                draw(itemButton,item)
+            end
+        end
+        for _, itemButton in ipairs(empty) do
+            itemButton.Size = UDim2.fromOffset(Panel.SlotSize,Panel.SlotSize)
+            itemButton.Position = UDim2.fromOffset(position%columns*pitch,math.floor(position/columns)*pitch)
+            position += 1
+            draw(itemButton,nil)
+        end
+        keyList.SetVisible(showingKeys)
+        if showingKeys then keyList.Render(keyRows) end
+        panel.EmptyCategory.Visible = if showingKeys then #keyRows == 0 else position == 0
+    end
     function view.Render(bindings, equipped)
-        for i, button in ipairs(inventory) do draw(button, bindings.Item(i)) end
+        lastBindings,lastEquipped = bindings,equipped
+        drawInventory(bindings)
         for i, button in ipairs(hotbar) do
             local bound = bindings.Bound(i)
             local item = bound and bindings.Item(bound)
@@ -154,6 +195,21 @@ function View.Create(wallet, plate, coin, config)
             strokes[i].Color = item and item.slug == equipped and SELECTED or BORDER
         end
     end
+    function view.RenderKeys(rows)
+        keyRows = rows
+        if activeTab == "keys" and lastBindings then drawInventory(lastBindings) end
+    end
+    function view.SetTab(key)
+        activeTab = key
+        panel.SetTab(key)
+        if lastBindings then drawInventory(lastBindings) end
+    end
+    view.SetTab(activeTab)
+    for key, tab in panel.Tabs do
+        tab.Activated:Connect(function() view.SetTab(key) end)
+    end
+    local locale = Language.Changed:Connect(function() if lastBindings then view.Render(lastBindings,lastEquipped) end end)
+    gui.Destroying:Connect(function() locale:Disconnect() end)
     function view.Drag(item, position, source)
         ghost.Text = config.StubLetters[item.weaponType]
         ghost.Size = UDim2.fromOffset(source.AbsoluteSize.X, source.AbsoluteSize.Y)

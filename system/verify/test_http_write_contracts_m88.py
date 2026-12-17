@@ -227,7 +227,7 @@ class WriteRoutingM88(unittest.TestCase):
                           and any(isinstance(t, ast.Name) and t.id == "WRITE_SOURCES" for t in node.targets))
         provided = {key.value for key in definition.value.args[0].keys}
         requested = set()
-        for module in ("write_dispatch", "write_files", "write_actors", "write_world", "write_animations", "delete_entities", "real_estate", "character_components", "kanban"):
+        for module in ("write_dispatch", "write_files", "write_actors", "write_world", "write_animations", "delete_entities", "real_estate", "character_components", "kanban", "items", "quest_dialogs"):
             source = ast.parse((ROOT / f"system/control-center/api/{module}.py").read_text(encoding="utf-8"))
             for node in ast.walk(source):
                 if (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name)

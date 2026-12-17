@@ -7,8 +7,23 @@ local Stacks=dofile('src/server/inventory/ItemStackInventory.luau')
 local Catalog={Get=function(id)if id==1 then return {slug='wood',kind='material',maxStack=5}end end}
 local inv=Stacks.Create(Catalog,2)
 local a,b={UserId=1},{UserId=2}
+local swap=Stacks.Create({Get=function(id)
+ if id==1 or id==2 then return {kind='material',maxStack=5} end
+end},1)
+assert(swap.Apply({[a]={take={},give={[1]=5}},[b]={take={},give={[2]=5}}}))
+local committed,_,reason=swap.Apply({[a]={take={[1]=5},give={[2]=5}},[b]={take={[2]=4},give={[1]=5}}})
+assert(not committed and reason=='inventory_full')
+assert(swap.Snapshot(a)[1].itemId==1 and swap.Snapshot(b)[1].quantity==5)
+assert(swap.Apply({[a]={take={[1]=5},give={[2]=5}},[b]={take={[2]=5},give={[1]=5}}}))
+committed,_,reason=swap.Apply({[a]={take={[2]=6},give={[2]=6}}})
+assert(not committed and swap.Snapshot(a)[1].quantity==5)
 local node=State.Create(5,5)
-local function grant(awards)return inv.GrantBatch(1,awards)end
+local function grantTo(stock, id, awards)
+ local changes={}
+ for owner,quantity in pairs(awards) do changes[owner]={take={},give={[id]=quantity}} end
+ return stock.Apply(changes)
+end
+local function grant(awards)return grantTo(inv,1,awards)end
 local function active()return true end
 assert(not node.Hit(a,0,active,grant))
 assert(node.Hit(a,2,active,grant));assert(inv.Snapshot(a)[1].quantity==2)
@@ -19,8 +34,8 @@ assert(inv.Snapshot(a)[1].quantity==3 and inv.Snapshot(b)[1].quantity==2)
 assert(not node.Hit(b,1,active,grant))
 node.Reset(); assert(node.Hit(b,1,active,grant));assert(inv.Snapshot(b)[1].quantity==3)
 -- A full hitter cannot consume progress or prevent a different player harvesting.
-assert(inv.GrantBatch(1,{[a]=7}))
-assert(not inv.GrantBatch(1,{[a]=1,[b]=2}));assert(inv.Snapshot(b)[1].quantity==3)
+assert(grant({[a]=7}))
+assert(not grant({[a]=1,[b]=2}));assert(inv.Snapshot(b)[1].quantity==3)
 local busy=State.Create(2,2); assert(busy.Hit(b,1,active,grant));assert(not busy.Hit(a,1,active,grant))
 inv.Remove(a); local o,d,p=busy.Hit(a,1,active,grant); assert(o and d and p==2)
 assert(inv.Snapshot(a)[1].quantity==1 and inv.Snapshot(b)[1].quantity==4)
@@ -109,7 +124,7 @@ local testProfile=table.clone(dofile('src/shared/gathering/GatheringProfile.luau
 for k,value in pairs({ResourceHP=5,RewardQuantity=5,RespawnSeconds=60,ImpactDegrees=5}) do testProfile[k]=value end
 local Shared=folder{combat=folder{MeleeArcGeometry=Arc},gathering=folder{GatheringProfile=testProfile},balance=folder{Balance={Weapon=function(id)if id=='axe' then return {type='axe',gatheringPower=1}end end}},items=folder{ItemCatalog=Catalog},world=folder{SpatialEnvelopeGrid=dofile('src/shared/world/SpatialEnvelopeGrid.luau'),SocketVolumeGeometry=dofile('src/shared/world/SocketVolumeGeometry.luau')}}
 local RS=folder{Game1Shared=Shared};game={GetService=function(_,k)return ({Players=Players,ReplicatedStorage=RS,Workspace=workspace})[k] end}
-script={Parent=folder{GatheringState=State,TreeFallPresentation=Fall,Parent=folder{world=folder{EnvironmentAssetService=Environment,LandscapeSwayService={GatheringImpact=function(model)assert(model==target);impacts=impacts+1 end}},inventory=folder{ItemInventoryService={GrantBatch=function(id,awards)return rewards.GrantBatch(id,awards)end}},audio=folder{CombatContactEvents={World=function()audio=audio+1 end}}}}}
+script={Parent=folder{GatheringState=State,TreeFallPresentation=Fall,Parent=folder{world=folder{EnvironmentAssetService=Environment,LandscapeSwayService={GatheringImpact=function(model)assert(model==target);impacts=impacts+1 end}},inventory=folder{ItemInventoryService={GrantBatch=function(id,awards)return grantTo(rewards,id,awards)end}},audio=folder{CombatContactEvents={World=function()audio=audio+1 end}}}}}
 require=function(t)return t end;RaycastParams={new=function()return {}end};Enum={RaycastFilterType={Exclude='exclude'}}
 local serviceScript=script
 script={Parent=folder{EntityHitboxService={},Parent=folder{dev=folder{GameplayTestIsolation={}}}}}
@@ -176,6 +191,11 @@ Catalog.Get=function(id)if id==1 then return {slug='wood',kind='material',maxSta
 Shared.inventory=folder{DevInventoryConfig={InventorySlots=6,StarterTypes={1,2,3,4,5}}}
 local carryCounts={}
 script={Parent=folder{ItemStackInventory=Stacks,WoodCarryService={Start=function()end,SetCount=function(owner,count)assert(owner==player);carryCounts[#carryCounts+1]=count end}}}
+script.Parent.Parent=folder{world=folder{HouseKeys={Snapshot=function() return {} end}}}
+remotes.GetItemInventory={IsA=function(_,kind)return kind=='RemoteFunction'end}
+local originalTypeof=typeof
+typeof=function(value)if value==player then return 'Instance' end return originalTypeof(value)end
+function player:IsA(kind)return kind=='Player'end
 local Inventory=dofile('src/server/inventory/ItemInventoryService.luau');Inventory.Start()
 script={Parent=folder{Parent=folder{world=folder{FloatingResourceFeedback={Show=function(items)table.insert(receipts,items[1])end,Notice=function(msg)table.insert(notices,msg)end}}}}}
 local Feedback=dofile('src/client/inventory/ItemInventoryFeedback.luau');Feedback.Start()

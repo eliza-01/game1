@@ -8,6 +8,7 @@ local NpcShared = Shared:WaitForChild("npc")
 local NpcRegistry = require(NpcShared:WaitForChild("NpcRegistry"))
 local NpcAnimationRegistry = require(NpcShared:WaitForChild("NpcAnimationRegistry"))
 local NpcSpawnRegistry = require(script.Parent:WaitForChild("NpcSpawnRegistry"))
+local NpcDialogService = require(script.Parent:WaitForChild("NpcDialogService"))
 local CombatRoot = script.Parent.Parent:WaitForChild("combat")
 local EntityHitboxService = require(CombatRoot:WaitForChild("EntityHitboxService"))
 local DeathLifecycleService = require(CombatRoot:WaitForChild("DeathLifecycleService"))
@@ -147,7 +148,8 @@ local function spawnOne(state: any): boolean
     entity:SetAttribute("NpcSlug", slug)
     entity:SetAttribute("NpcDefinitionId", identity.id)
     entity:SetAttribute("NpcProfileId", identity.profileId)
-    if identity.name and identity.name ~= "" then entity:SetAttribute("NpcDisplayName", identity.name) end
+    local hasRole = NpcDialogService.Bind(entity, root, identity.id)
+    if not hasRole and identity.name and identity.name ~= "" then entity:SetAttribute("NpcDisplayName", identity.name) end
     if identity.title and identity.title ~= "" then entity:SetAttribute("NpcTitle", identity.title) end
     entity:SetAttribute("Game1MnpcFullModelId", tostring(definition.modelAssetId or ""))
     -- Same authored attack range used by NpcCombatAIService.Bind.
@@ -315,6 +317,7 @@ local function fill(state: any)
 end
 
 function NpcSpawnerService.Start()
+    NpcDialogService.Start()
     if started then
         return
     end

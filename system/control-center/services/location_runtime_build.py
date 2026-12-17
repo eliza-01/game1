@@ -651,8 +651,12 @@ class RuntimePlaceBuilder:
         from .runtime_script_freshness import verify_scripts
         scripts = verify_scripts(self.root, tree)
         if self.require_scripts:
+            from .economy_catalog import EconomyCatalog
             from .item_catalog import ItemCatalog
             ItemCatalog(self.root).verify()
+            EconomyCatalog(self.root, None).verify()
+            from localization.postgres_catalog import LocalizationCatalog
+            LocalizationCatalog(self.root).verify()
             from mechanics import gathering
             gathering.verify(self.root)
             from mechanics import wood_carry

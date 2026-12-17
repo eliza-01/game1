@@ -10,7 +10,7 @@
   const search=$('game1-language-search');
   const items=$('game1-language-items');
   const status=$('game1-languages-status');
-  const groupNames={language:'Language selection',action:'Interactions',hud:'HUD & feedback',weapon:'Weapons',feedback:'Common actions',actors:'NPC & monsters',items:'Equipment names'};
+  const groupNames={language:'Language selection',action:'Interactions',hud:'HUD & feedback',weapon:'Weapons',feedback:'Common actions',actors:'NPC & monsters',items:'Equipment names',quests:'Quests & Dialogs'};
   const el=(tag,cls,text)=>{
     const node=document.createElement(tag);
     if(cls)node.className=cls;

@@ -11,6 +11,7 @@ from threading import RLock
 from PIL import Image
 
 from services.interface_icon_catalog import GAMEPLAY_ATLAS
+from services.item_catalog import ICON_KEYS
 from services.texture_atlas_registry import parse_filename
 
 # Stable consumer identities, not localized labels or GUI instance names.
@@ -22,7 +23,12 @@ DEFAULTS = {
     'WeaponMenu': 'badge.sword', 'AppearanceLockClosed': 'badge.lock_closed', 'AppearanceLockOpen': 'badge.lock_open',
     'Fire': None, 'ShutterOpen': None, 'ChestOpen': None, 'Cooking': None,
     'Dialogue': None, 'WaterBucket': None, 'Pickup': None, 'WateringCan': None,
-    **dict.fromkeys(('Aim','Settings','Save','wood','carrot','onion','potato','meal','Skill1','Skill2','Skill3','Skill4')),
+    'InventoryToggle': 'button.inventory',
+    'GearHead': 'slot.hair_accessory', 'GearShoulders': 'slot.shoulders',
+    'GearUpper': 'slot.torso', 'GearGloves': 'slot.gloves',
+    'GearLower': 'slot.pants', 'GearBoots': 'slot.boots',
+    **dict.fromkeys(('HouseKey', 'ChestKey', 'Aim', 'Settings', 'Save', 'Skill1', 'Skill2', 'Skill3', 'Skill4')),
+    **dict.fromkeys(key for key in ICON_KEYS if key),
 }
 LOCK = RLock()
 NAME = re.compile(r'interface_[a-z][a-z0-9_]*_[0-9]{2,}_\d+x\d+_atlas')

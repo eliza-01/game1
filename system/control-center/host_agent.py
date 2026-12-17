@@ -3,6 +3,7 @@ from pathlib import Path
 from types import MappingProxyType
 from urllib.parse import unquote, urlparse
 import json
+import hmac
 import os
 import sys
 
@@ -32,7 +33,10 @@ from character_core.armor import ArmorCatalog
 from character_core.publication_queue import CharacterPublicationQueue
 from animation_store import AnimationStore
 from weapon_store import WeaponStore
-from services.item_catalog import ItemCatalog
+from services.economy_catalog import EconomyCatalog
+from localization.postgres_catalog import LocalizationCatalog
+from services.economy_inventory import EconomyInventory
+from api import economy_runtime
 from arrow_store import ArrowStore
 from monster_store import MonsterStore
 from monster_animation_store import MonsterAnimationStore
@@ -125,10 +129,11 @@ monster_spawns.visual_stores["npc"] = npc_spawns
 from services.actor_range_migration import apply as migrate_actor_range
 migrate_actor_range(monsters, npcs)
 animation_speed_scaling = AnimationSpeedScalingStore(ROOT)
-items = ItemCatalog(ROOT)
+items = EconomyCatalog(ROOT, weapons)
+economy_inventory = EconomyInventory(items.database, capacity=30)
 try:
-    items.export()
-except (OSError, ValueError, TypeError) as error:
+    items.initialize()
+except (OSError, ValueError, TypeError, RuntimeError) as error:
     print(f'[game1][items] Catalog export failed; repair Items before Runtime Build: {error}', flush=True)
 options_store = OptionsStore(ROOT)
 timelines = TimelineStore(ROOT, store, animations, monsters, monster_animations)
@@ -248,8 +253,18 @@ except Exception as exc:
     sound_environment.write_runtime({'zones':{},'events':{},'cues':{},'sourceDigest':''})
     print(f'[sound environment] Runtime export disabled: {exc}')
 
+from services.quest_dialog_catalog import QuestDialogCatalog
+localization = LocalizationCatalog(ROOT)
+try:
+    localization.initialize()
+except (OSError, ValueError, RuntimeError) as error:
+    print(f'[game1][localization] PostgreSQL initialization/export failed: {error}', flush=True)
+quest_dialogs = QuestDialogCatalog(ROOT, localization.snapshot)
+
 # Application composition root for read-only HTTP adapters. Built once, not per request.
 READ_SOURCES = MappingProxyType({
+    "localization": localization,
+    "quest_dialogs": quest_dialogs,
     "items": items,
     "sounds": sounds,
     "sound_timelines": sound_timelines,
@@ -276,6 +291,7 @@ READ_SOURCES = MappingProxyType({
 # import host_agent or instantiate production stores, so unit tests can replace
 # these with in-memory fakes without touching SQLite, Roblox, or the filesystem.
 WRITE_SOURCES = MappingProxyType({
+    "quest_dialogs": quest_dialogs,
     "items": items,
     "animation_speed_scaling": animation_speed_scaling,
     "kanban": kanban_store,
@@ -374,6 +390,24 @@ class Handler(BaseHTTPRequestHandler):
         return self.out(status, payload)
 
     def do_POST(self):
+        path = self.parsed().path
+        if path.startswith(economy_runtime.PREFIX):
+            secret = os.environ.get("GAME1_ECONOMY_RUNTIME_TOKEN", "")
+            supplied = self.headers.get("Authorization", "")
+            if (self.command != "POST" or self.client_address[0] != "127.0.0.1" or not secret
+                    or not hmac.compare_digest(supplied.encode(), ("Bearer " + secret).encode())):
+                return self.out(401, {"error": "unauthorized"})
+            try:
+                if not 0 < int(self.headers.get("Content-Length", "0")) <= 32768:
+                    return self.out(413, {"error": "invalid economy payload size"})
+                status, result = economy_runtime.dispatch(path, self.body(), economy_inventory)
+                return self.out(status, result)
+            except ValueError as error:
+                return self.out(400, {"error": str(error)})
+            except Exception:
+                import traceback
+                traceback.print_exc()
+                return self.out(503, {"error": "economy_unavailable"})
         if not self.auth():
             return self.out(401, {"error": "unauthorized"})
         try:

@@ -365,6 +365,15 @@ class RuntimeBuildRouteTests(unittest.TestCase):
                 self.studio_mutation_counter=0
         self.registry=Registry(self.revisions)
         self.manager=LocationLodManager(Assets(),self.registry)
+        # These route fixtures cover Runtime orchestration with a minimal place.
+        # Catalog persistence and the mechanics exporters have their own integration tests.
+        for target in ('services.economy_catalog.EconomyCatalog.verify',
+                       'localization.postgres_catalog.LocalizationCatalog.verify',
+                       'mechanics.gathering.verify', 'mechanics.wood_carry.verify',
+                       'mechanics.settings.verify'):
+            validator = unittest.mock.patch(target)
+            validator.start()
+            self.addCleanup(validator.stop)
         self.catalog=unittest.mock.patch('services.location_lod_manager.build_catalog',
                      return_value={'digest':'test-digest','items':[{'slug':'stone_fence_02'},{'slug':'stone_pillar_03'}]})
         self.catalog.start()

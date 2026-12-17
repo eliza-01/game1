@@ -1,0 +1,477 @@
+diff --git a/system/control-center/migrations/economy_postgres/002_ownership.sql b/system/control-center/migrations/economy_postgres/002_ownership.sql
+new file mode 100644
+--- /dev/null
++++ b/system/control-center/migrations/economy_postgres/002_ownership.sql
+@@ -0,0 +1,30 @@
++CREATE TABLE economy_inventories (
++    character_id uuid PRIMARY KEY,
++    account_id bigint NOT NULL CHECK (account_id > 0),
++    revision bigint NOT NULL DEFAULT 0 CHECK (revision >= 0)
++);
++
++CREATE TABLE economy_inventory_slots (
++    character_id uuid NOT NULL REFERENCES economy_inventories(character_id),
++    slot smallint NOT NULL CHECK (slot > 0),
++    item_id integer NOT NULL REFERENCES economy_items(item_id),
++    quantity integer NOT NULL CHECK (quantity > 0),
++    instance_id uuid UNIQUE,
++    PRIMARY KEY (character_id, slot),
++    CHECK (instance_id IS NULL OR quantity = 1)
++);
++
++CREATE TABLE economy_operations (
++    operation_id uuid PRIMARY KEY,
++    request_hash char(64) NOT NULL,
++    source varchar(96) NOT NULL,
++    request jsonb NOT NULL,
++    result jsonb NOT NULL,
++    created_at timestamptz NOT NULL DEFAULT now()
++);
++
++CREATE TABLE economy_operation_characters (
++    character_id uuid NOT NULL,
++    operation_id uuid NOT NULL REFERENCES economy_operations(operation_id),
++    PRIMARY KEY (character_id, operation_id)
++);
+diff --git a/system/control-center/services/economy_inventory.py b/system/control-center/services/economy_inventory.py
+new file mode 100644
+--- /dev/null
++++ b/system/control-center/services/economy_inventory.py
+@@ -0,0 +1,221 @@
++"""Durable inventory writes. Callers authorize the source before submitting."""
++import hashlib
++import json
++import re
++from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
++
++
++class Rejected(ValueError):
++    pass
++
++
++def _uuid(value):
++    try:
++        return str(UUID(value))
++    except (ValueError, AttributeError, TypeError) as exc:
++        raise ValueError('invalid identifier') from exc
++
++
++def _owner(character, account):
++    if type(account) is not int or not 1 <= account < 2**53:
++        raise ValueError('invalid account')
++    identity = str(uuid5(NAMESPACE_URL, f'game1:roster:{account}:legacy')) if character == 'legacy' else _uuid(character)
++    return identity, account
++
++
++def _amounts(values):
++    if not isinstance(values, dict) or len(values) > 100:
++        raise ValueError('invalid items')
++    if any(type(key) is not int or not 1 <= key < 2**31 or type(amount) is not int
++           or not 1 <= amount <= 1_000_000 for key, amount in values.items()):
++        raise ValueError('invalid items')
++    return dict(sorted(values.items()))
++
++
++class EconomyInventory:
++    def __init__(self, database, capacity):
++        if type(capacity) is not int or not 1 <= capacity <= 1000:
++            raise ValueError('invalid capacity')
++        self.database = database
++        self.capacity = capacity
++
++    def snapshot(self, character, account):
++        character, account = _owner(character, account)
++        with self.database.connect() as db:
++            row = self._find_owner(db, character, account)
++            return self._snapshot(db, character, row['revision'] if row else 0)
++
++    @staticmethod
++    def _find_owner(db, character, account):
++        row = db.execute('SELECT account_id, revision FROM economy_inventories '
++                         'WHERE character_id = %s FOR UPDATE', (character,)).fetchone()
++        if row and row['account_id'] != account:
++            raise Rejected('owner_mismatch')
++        return row
++
++    @staticmethod
++    def _snapshot(db, character, revision):
++        rows = db.execute('SELECT slot, item_id AS "itemId", quantity, instance_id::text AS "instanceId" '
++                          'FROM economy_inventory_slots WHERE character_id = %s ORDER BY slot',
++                          (character,)).fetchall()
++        return {'revision': revision, 'items': rows}
++
++    def adjust(self, operation_id, source, character, account, take, give):
++        owner = _owner(character, account)
++        debits, credits = _amounts(take), _amounts(give)
++        if not (debits or credits):
++            raise ValueError('empty operation')
++        return self._apply(operation_id, source, [(owner, debits, credits)], False)
++
++    def exchange(self, operation_id, source, first, second, first_offer, second_offer):
++        first, second = _owner(*first), _owner(*second)
++        sent, received = _amounts(first_offer), _amounts(second_offer)
++        if first[0] == second[0] or not (sent or received):
++            raise ValueError('invalid exchange')
++        return self._apply(operation_id, source,
++                           [(first, sent, received), (second, received, sent)], True)
++
++    def _apply(self, operation_id, source, changes, exchange):
++        changes = sorted(changes)
++        return self._record(operation_id, source, {'changes': changes, 'exchange': exchange},
++                            [owner[0] for owner, _, _ in changes],
++                            lambda db: self._commit(db, changes, exchange))
++
++    def transfer_instance(self, operation_id, source, sender, recipient, instance_id):
++        sender, recipient = _owner(*sender), _owner(*recipient)
++        instance_id = _uuid(instance_id)
++        if sender[0] == recipient[0]:
++            raise ValueError('invalid transfer')
++        request = {'sender': sender, 'recipient': recipient, 'instanceId': instance_id}
++        return self._record(operation_id, source, request, [sender[0], recipient[0]],
++                            lambda db: self._move_instance(db, sender, recipient, instance_id))
++
++    def _record(self, operation_id, source, operation, characters, commit):
++        operation_id = _uuid(operation_id)
++        if not isinstance(source, str) or not re.fullmatch(r'[a-z0-9][a-z0-9_:.-]{0,95}', source):
++            raise ValueError('invalid source')
++        request = json.dumps(dict(operation, source=source), sort_keys=True, separators=(',', ':'))
++        digest = hashlib.sha256(request.encode()).hexdigest()
++        with self.database.connect() as db:
++            db.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s, 824))', (operation_id,))
++            previous = db.execute('SELECT request_hash, result FROM economy_operations WHERE operation_id = %s',
++                                  (operation_id,)).fetchone()
++            if previous:
++                if previous['request_hash'] != digest:
++                    raise ValueError('operation_conflict')
++                return previous['result']
++            try:
++                with db.transaction():
++                    # Serialize catalog publication with ownership validation.
++                    db.execute('SELECT revision FROM economy_catalog_state WHERE singleton FOR SHARE')
++                    result = commit(db)
++            except Rejected as error:
++                result = {'ok': False, 'error': str(error)}
++            db.execute('INSERT INTO economy_operations (operation_id, request_hash, source, request, result) '
++                       'VALUES (%s, %s, %s, %s::jsonb, %s::jsonb)',
++                       (operation_id, digest, source, request, json.dumps(result)))
++            for character in characters:
++                db.execute('INSERT INTO economy_operation_characters VALUES (%s, %s)', (character, operation_id))
++            return result
++
++    def _lock_owners(self, db, owners):
++        revisions = {}
++        for character, account in sorted(owners):
++            db.execute('INSERT INTO economy_inventories (character_id, account_id) VALUES (%s, %s) '
++                       'ON CONFLICT DO NOTHING', (character, account))
++            revisions[character] = self._find_owner(db, character, account)['revision']
++        return revisions
++
++    def _finish(self, db, revisions):
++        snapshots = {}
++        for character, revision in revisions.items():
++            db.execute('UPDATE economy_inventories SET revision = %s WHERE character_id = %s',
++                       (revision + 1, character))
++            snapshots[character] = self._snapshot(db, character, revision + 1)
++        return {'ok': True, 'inventories': snapshots}
++
++    def _move_instance(self, db, sender, recipient, instance):
++        revisions = self._lock_owners(db, [sender, recipient])
++        row = db.execute("""
++            SELECT i.definition FROM economy_inventory_slots s
++            JOIN economy_published_items i USING (item_id)
++            WHERE s.character_id = %s AND s.instance_id = %s
++        """, (sender[0], instance)).fetchone()
++        if not row:
++            raise Rejected('instance_not_owned')
++        if not row['definition']['permissions']['tradeable']:
++            raise Rejected('trade_forbidden')
++        occupied = {row['slot'] for row in self._snapshot(db, recipient[0], revisions[recipient[0]])['items']}
++        slot = next((i for i in range(1, self.capacity + 1) if i not in occupied), None)
++        if slot is None:
++            raise Rejected('inventory_full')
++        db.execute('UPDATE economy_inventory_slots SET character_id = %s, slot = %s WHERE instance_id = %s',
++                   (recipient[0], slot, instance))
++        return self._finish(db, revisions)
++
++    def _commit(self, db, changes, exchange):
++        ids = sorted({item for _, take, give in changes for item in {*take, *give}})
++        definitions = {row['item_id']: row for row in db.execute(
++            'SELECT item_id, definition, retired_at FROM economy_published_items WHERE item_id = ANY(%s)',
++            (ids,))}
++        if set(ids) != definitions.keys():
++            raise Rejected('unknown_item')
++        if exchange and any(row['definition']['kind'] != 'material'
++                            or not row['definition']['permissions']['tradeable']
++                            for row in definitions.values()):
++            raise Rejected('trade_forbidden')
++        revisions = self._lock_owners(db, [owner for owner, _, _ in changes])
++        for (character, _), take, give in changes:
++            rows = {row['slot']: row for row in self._snapshot(db, character, revisions[character])['items']}
++            self._debit(rows, take)
++            self._credit(rows, give, definitions, exchange)
++            db.execute('DELETE FROM economy_inventory_slots WHERE character_id = %s', (character,))
++            for row in rows.values():
++                db.execute('INSERT INTO economy_inventory_slots VALUES (%s, %s, %s, %s, %s)',
++                           (character, row['slot'], row['itemId'], row['quantity'], row['instanceId']))
++        return self._finish(db, revisions)
++
++    @staticmethod
++    def _debit(rows, take):
++        for item, amount in take.items():
++            for slot in sorted(rows):
++                row = rows[slot]
++                if row['itemId'] != item or row['instanceId'] is not None:
++                    continue
++                removed = min(amount, row['quantity'])
++                row['quantity'] -= removed
++                amount -= removed
++                if not row['quantity']:
++                    del rows[slot]
++                if not amount:
++                    break
++            if amount:
++                raise Rejected('insufficient_items')
++
++    def _credit(self, rows, give, definitions, exchange):
++        for item, amount in give.items():
++            row = definitions[item]
++            if row['retired_at'] is not None and not exchange:
++                raise Rejected('item_retired')
++            definition = row['definition']
++            unique = definition['kind'] != 'material'
++            limit = definition['maxStack']
++            if not unique:
++                for slot in sorted(rows):
++                    stack = rows[slot]
++                    if stack['itemId'] == item:
++                        added = min(amount, max(0, limit - stack['quantity']))
++                        stack['quantity'] += added
++                        amount -= added
++                    if not amount:
++                        break
++            for slot in range(1, self.capacity + 1):
++                if not amount:
++                    break
++                if slot not in rows:
++                    added = min(amount, limit)
++                    rows[slot] = {'slot': slot, 'itemId': item, 'quantity': added,
++                                  'instanceId': str(uuid4()) if unique else None}
++                    amount -= added
++            if amount:
++                raise Rejected('inventory_full')
+diff --git a/system/control-center/api/economy_runtime.py b/system/control-center/api/economy_runtime.py
+new file mode 100644
+--- /dev/null
++++ b/system/control-center/api/economy_runtime.py
+@@ -0,0 +1,45 @@
++"""Transport-neutral commands for authenticated game servers."""
++
++PREFIX = '/api/economy/runtime/'
++
++
++def dispatch(path, payload, inventory):
++    if not isinstance(payload, dict):
++        raise ValueError('invalid request')
++    action = path.removeprefix(PREFIX)
++    if action == 'inventory':
++        if set(payload) != {'characterId', 'accountId'}:
++            raise ValueError('invalid inventory request')
++        return 200, inventory.snapshot(payload['characterId'], payload['accountId'])
++    common = {'operationId', 'source'}
++    operation = (payload.get('operationId'), payload.get('source'))
++    if action == 'adjust' and set(payload) == common | {'owner', 'take', 'give'}:
++        result = inventory.adjust(*operation, *_owner(payload['owner']),
++                                  _items(payload['take']), _items(payload['give']))
++    elif action == 'exchange' and set(payload) == common | {'first', 'second', 'firstOffer', 'secondOffer'}:
++        result = inventory.exchange(*operation, _owner(payload['first']), _owner(payload['second']),
++                                    _items(payload['firstOffer']), _items(payload['secondOffer']))
++    elif action == 'transfer-instance' and set(payload) == common | {'sender', 'recipient', 'instanceId'}:
++        result = inventory.transfer_instance(*operation, _owner(payload['sender']),
++                                             _owner(payload['recipient']), payload['instanceId'])
++    else:
++        return 404, {'error': 'unknown economy operation or invalid fields'}
++    return 200, result
++
++
++def _owner(value):
++    if not isinstance(value, dict) or set(value) != {'characterId', 'accountId'}:
++        raise ValueError('invalid owner')
++    return value['characterId'], value['accountId']
++
++
++def _items(value):
++    if not isinstance(value, list) or len(value) > 100:
++        raise ValueError('invalid item list')
++    result = {}
++    for row in value:
++        if (not isinstance(row, dict) or set(row) != {'itemId', 'quantity'}
++                or type(row['itemId']) is not int or row['itemId'] in result):
++            raise ValueError('invalid or duplicate item')
++        result[row['itemId']] = row['quantity']
++    return result
+diff --git a/.env.example b/.env.example
+--- a/.env.example
++++ b/.env.example
+@@ -6,6 +6,9 @@
+ STUDIO_BRIDGE_PORT=43137
+ CONTROL_TOKEN=Game1LocalControlV1
+ 
++# Local game-server connection only. Use a separate random secret.
++GAME1_ECONOMY_RUNTIME_TOKEN=
++
+ # optional explicit blender executable. if empty, game1 also checks PATH and common windows blender installs.
+ blender_exe=
+ 
+diff --git a/system/control-center/host_agent.py b/system/control-center/host_agent.py
+--- a/system/control-center/host_agent.py
++++ b/system/control-center/host_agent.py
+@@ -3,6 +3,7 @@
+ from types import MappingProxyType
+ from urllib.parse import unquote, urlparse
+ import json
++import hmac
+ import os
+ import sys
+ 
+@@ -33,6 +34,8 @@
+ from animation_store import AnimationStore
+ from weapon_store import WeaponStore
+ from services.economy_catalog import EconomyCatalog
++from services.economy_inventory import EconomyInventory
++from api import economy_runtime
+ from arrow_store import ArrowStore
+ from monster_store import MonsterStore
+ from monster_animation_store import MonsterAnimationStore
+@@ -126,6 +129,7 @@
+ migrate_actor_range(monsters, npcs)
+ animation_speed_scaling = AnimationSpeedScalingStore(ROOT)
+ items = EconomyCatalog(ROOT, weapons)
++economy_inventory = EconomyInventory(items.database, capacity=30)
+ try:
+     items.initialize()
+ except (OSError, ValueError, TypeError, RuntimeError) as error:
+@@ -379,6 +383,24 @@
+         return self.out(status, payload)
+ 
+     def do_POST(self):
++        path = self.parsed().path
++        if path.startswith(economy_runtime.PREFIX):
++            secret = os.environ.get("GAME1_ECONOMY_RUNTIME_TOKEN", "")
++            supplied = self.headers.get("Authorization", "")
++            if (self.command != "POST" or self.client_address[0] != "127.0.0.1" or not secret
++                    or not hmac.compare_digest(supplied.encode(), ("Bearer " + secret).encode())):
++                return self.out(401, {"error": "unauthorized"})
++            try:
++                if not 0 < int(self.headers.get("Content-Length", "0")) <= 32768:
++                    return self.out(413, {"error": "invalid economy payload size"})
++                status, result = economy_runtime.dispatch(path, self.body(), economy_inventory)
++                return self.out(status, result)
++            except ValueError as error:
++                return self.out(400, {"error": str(error)})
++            except Exception:
++                import traceback
++                traceback.print_exc()
++                return self.out(503, {"error": "economy_unavailable"})
+         if not self.auth():
+             return self.out(401, {"error": "unauthorized"})
+         try:
+diff --git a/system/control-center/web_server.py b/system/control-center/web_server.py
+--- a/system/control-center/web_server.py
++++ b/system/control-center/web_server.py
+@@ -45,6 +45,9 @@
+         self.proxy()
+ 
+     def proxy(self):
++        if self.path.startswith("/api/economy/runtime/"):
++            self.send_error(404)
++            return
+         if self.path.split("?", 1)[0] in ("/api/monster-spawns/studio-apply", "/api/rescue-routes/studio-sync"):
+             self.send_error(403, "Monster spawn zones are authored in Studio")
+             return
+diff --git a/system/verify/test_economy_catalog_postgres.py b/system/verify/test_economy_catalog_postgres.py
+--- a/system/verify/test_economy_catalog_postgres.py
++++ b/system/verify/test_economy_catalog_postgres.py
+@@ -1,5 +1,6 @@
+ """Catalog lifecycle against an isolated schema in a local PostgreSQL database."""
+ import json
++from concurrent.futures import ThreadPoolExecutor
+ import os
+ from pathlib import Path
+ import shutil
+@@ -12,6 +13,8 @@
+ ROOT = Path(__file__).resolve().parents[2]
+ sys.path.insert(0, str(ROOT / 'system/control-center'))
+ from services.economy_catalog import EconomyCatalog
++from services.economy_inventory import EconomyInventory
++from api.economy_runtime import dispatch
+ from services import item_catalog
+ 
+ 
+@@ -94,3 +97,66 @@
+             self.catalog.publish(dict(revision=draft['revision'], id=draft['savedId']))
+         self.catalog.verify()
+         self.assertNotIn('fixture_bad_sword', (self.root / item_catalog.RUNTIME).read_text())
++
++    def test_inventory_replay_exchange_and_rollback(self):
++        service = EconomyInventory(self.catalog.database, capacity=1)
++        first, second = ('legacy', 11), ('legacy', 12)
++        operation = str(uuid.uuid4())
++        with ThreadPoolExecutor(max_workers=4) as pool:
++            results = list(pool.map(lambda _: service.adjust(operation, 'test', *first, {}, {1: 5}), range(4)))
++        self.assertTrue(all(result == results[0] for result in results))
++        with self.assertRaisesRegex(ValueError, 'operation_conflict'):
++            service.adjust(operation, 'test', *first, {}, {1: 6})
++        self.assertEqual(service.snapshot(*first)['items'][0]['quantity'], 5)
++        self.assertTrue(service.adjust(str(uuid.uuid4()), 'test', *second, {}, {2: 5})['ok'])
++        blocked = service.exchange(str(uuid.uuid4()), 'test', first, second, {1: 5}, {2: 4})
++        self.assertEqual(blocked, {'ok': False, 'error': 'inventory_full'})
++        self.assertEqual(service.snapshot(*first)['items'][0]['itemId'], 1)
++        self.assertEqual(service.snapshot(*second)['items'][0]['quantity'], 5)
++        self.assertTrue(service.exchange(str(uuid.uuid4()), 'test', first, second, {1: 5}, {2: 5})['ok'])
++        self.assertEqual(service.snapshot(*first)['items'][0]['itemId'], 2)
++        self.assertEqual(service.snapshot(*second)['items'][0]['itemId'], 1)
++
++    def test_unique_instance_transfer_and_reopen(self):
++        seed = item_catalog.ItemCatalog(self.root).load()['items'][0]
++        item = {key: value for key, value in seed.items() if key != 'id'}
++        item.update(slug='fixture_equipment', kind='weapon', subtype='equipment',
++                    maxStack=1, modelSlug='fixture_blade', balanceId='weapon_001')
++        draft = self.catalog.save(dict(revision=self.catalog.snapshot()['revision'], id=None, item=item))
++        item_id = draft['savedId']
++        self.catalog.publish(dict(revision=draft['revision'], id=item_id))
++        service = EconomyInventory(self.catalog.database, capacity=2)
++        first, second = (str(uuid.uuid4()), 11), (str(uuid.uuid4()), 12)
++        self.assertTrue(service.adjust(str(uuid.uuid4()), 'test', *first, {}, {item_id: 1})['ok'])
++        instance = service.snapshot(*first)['items'][0]['instanceId']
++        request = str(uuid.uuid4())
++        self.assertTrue(service.transfer_instance(request, 'test', first, second, instance)['ok'])
++        reopened = EconomyInventory(self.catalog.database, capacity=2)
++        self.assertEqual(reopened.snapshot(*second)['items'][0]['instanceId'], instance)
++        self.assertEqual(reopened.snapshot(*first)['items'], [])
++        self.assertTrue(reopened.transfer_instance(request, 'test', first, second, instance)['ok'])
++        self.assertEqual(reopened.transfer_instance(str(uuid.uuid4()), 'test', first, second, instance),
++                         {'ok': False, 'error': 'instance_not_owned'})
++        with self.assertRaisesRegex(ValueError, 'owner_mismatch'):
++            reopened.snapshot(second[0], first[1])
++
++    def test_game_server_route_and_competing_debits(self):
++        service = EconomyInventory(self.catalog.database, capacity=2)
++        owner = {'characterId': str(uuid.uuid4()), 'accountId': 11}
++        payload = {'operationId': str(uuid.uuid4()), 'source': 'gathering:tree', 'owner': owner,
++                   'take': [], 'give': [{'itemId': 1, 'quantity': 5}]}
++        status, result = dispatch('/api/economy/runtime/adjust', payload, service)
++        self.assertEqual(status, 200)
++        self.assertTrue(result['ok'])
++        duplicates = dict(payload, give=payload['give'] * 2)
++        with self.assertRaisesRegex(ValueError, 'duplicate'):
++            dispatch('/api/economy/runtime/adjust', duplicates, service)
++        def spend(_):
++            operation = dict(payload, operationId=str(uuid.uuid4()), source='crafting:test',
++                             take=[{'itemId': 1, 'quantity': 4}], give=[])
++            return dispatch('/api/economy/runtime/adjust', operation, service)[1]['ok']
++        with ThreadPoolExecutor(max_workers=2) as pool:
++            self.assertEqual(sorted(pool.map(spend, range(2))), [False, True])
++        _, snapshot = dispatch('/api/economy/runtime/inventory', owner, service)
++        self.assertEqual(snapshot['revision'], 2)
++        self.assertEqual(snapshot['items'][0]['quantity'], 1)
+diff --git a/docs/spec/ECONOMY_IMPLEMENTATION_RU.md b/docs/spec/ECONOMY_IMPLEMENTATION_RU.md

@@ -31,7 +31,8 @@ class M739(unittest.TestCase):
         (self.root/'.control-center').mkdir()
         for name in ('hud_icon_glyphs.luau',lib.GAMEPLAY_ATLAS+'.json'):
             shutil.copy2(ROOT/'assets/authoring/ui'/name,self.folder/name)
-        Image.new('RGBA',(640,512),(255,255,255,128)).save(self.folder/(lib.GAMEPLAY_ATLAS+'.png'))
+        self.atlas = lib.read_map(self.root, lib.GAMEPLAY_ATLAS)
+        Image.new('RGBA',(self.atlas['width'],self.atlas['height']),(255,255,255,128)).save(self.folder/(lib.GAMEPLAY_ATLAS+'.png'))
         self.registry=AtlasRegistry(self.root)
         variant=self.registry.register_file(str(self.folder/(lib.GAMEPLAY_ATLAS+'.png')))
         with self.registry.connect() as db:
@@ -78,9 +79,11 @@ class M739(unittest.TestCase):
         self.assertEqual(old,self.target.read_bytes())
         self.publish()
         before=self.get()['revision']
-        self.assertEqual(self.save({'Attack':ref,'Skill1':ref,'Jump':{'atlas':lib.GAMEPLAY_ATLAS,'sprite':'slot.run'}})[0],200)
+        self.assertEqual(self.save({'Attack':ref,'Skill1':ref,'Jump':{'atlas':lib.GAMEPLAY_ATLAS,'sprite':'badge.coins'}})[0],200)
         text=self.target.read_text();self.assertIn('["Attack"] = table.freeze({Image = "rbxassetid://98765", Rect = table.freeze({0, 0, 64, 64})})',text)
-        self.assertIn('["Jump"] = table.freeze({Image = "rbxassetid://12345", Rect = table.freeze({0, 256, 128, 128})})',text)
+        coin = self.atlas['sprites']['badge.coins']
+        rect = ', '.join(map(str, coin['offset'] + coin['size']))
+        self.assertIn(f'["Jump"] = table.freeze({{Image = "rbxassetid://12345", Rect = table.freeze({{{rect}}})}})',text)
         self.assertIn('["Skill1"]',text);self.assertEqual(runtime_image_id(self.root),'12345')
         self.assertEqual(self.registry.binding('interface','gameplay:'+NAME)['published_id'],'98765')
         self.assertEqual(self.save({},before)[0],400)

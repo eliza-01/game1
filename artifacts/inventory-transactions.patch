@@ -1,0 +1,357 @@
+diff --git a/src/server/inventory/ItemStackInventory.luau b/src/server/inventory/ItemStackInventory.luau
+--- a/src/server/inventory/ItemStackInventory.luau
++++ b/src/server/inventory/ItemStackInventory.luau
+@@ -1,54 +1,99 @@
+--- Pure server-owned material slots. Plan a whole batch before committing any
+--- owner, so a failed capacity check cannot duplicate or partially grant loot.
++-- Plans all debits against original ownership, then credits into freed slots.
+ local Inventory = {}
++
++local function orderedIds(entries)
++    local ids = {}
++    for id in pairs(entries) do table.insert(ids, id) end
++    table.sort(ids)
++    return ids
++end
++
+ function Inventory.Create(catalog, maxSlots)
+     local owners = {}
+     local api = {}
+-    local function plan(owner, id, amount)
+-        local item = catalog.Get(id)
+-        if not item or item.kind ~= "material" or type(amount) ~= "number"
+-            or amount < 1 or amount ~= math.floor(amount) or amount > maxSlots * item.maxStack then return nil end
+-        local nextRows = {}
+-        for i, row in pairs(owners[owner] or {}) do nextRows[i] = table.clone(row) end
+-        local remaining = amount
+-        for i = 1, maxSlots do
+-            local row = nextRows[i]
++
++    local function valid(entries)
++        if type(entries) ~= "table" then return false end
++        for id, quantity in pairs(entries) do
++            local item = type(id) == "number" and catalog.Get(id)
++            if not item or item.kind ~= "material" or type(quantity) ~= "number"
++                or quantity ~= quantity or quantity < 1 or quantity ~= math.floor(quantity)
++                or quantity > maxSlots * item.maxStack then return false end
++        end
++        return true
++    end
++
++    local function take(rows, id, remaining)
++        for slot = 1, maxSlots do
++            local row = rows[slot]
+             if row and row.itemId == id then
+-                local added = math.min(remaining, item.maxStack - row.quantity)
+-                row.quantity = row.quantity + added
+-                remaining = remaining - added
++                local quantity = math.min(row.quantity, remaining)
++                row.quantity = row.quantity - quantity
++                remaining = remaining - quantity
++                if row.quantity == 0 then rows[slot] = nil end
++                if remaining == 0 then return true end
+             end
+         end
+-        for i = 1, maxSlots do
+-            if remaining == 0 then break end
+-            if not nextRows[i] then
+-                local added = math.min(remaining, item.maxStack)
+-                nextRows[i] = {slot = i, itemId = id, quantity = added}
+-                remaining = remaining - added
++        return false
++    end
++
++    local function give(rows, id, remaining)
++        local limit = catalog.Get(id).maxStack
++        for slot = 1, maxSlots do
++            local row = rows[slot]
++            if row and row.itemId == id then
++                local quantity = math.min(remaining, limit - row.quantity)
++                row.quantity = row.quantity + quantity
++                remaining = remaining - quantity
++                if remaining == 0 then return true end
+             end
+         end
+-        if remaining ~= 0 then return nil end
+-        return nextRows
++        for slot = 1, maxSlots do
++            if not rows[slot] then
++                local quantity = math.min(remaining, limit)
++                rows[slot] = {slot = slot, itemId = id, quantity = quantity}
++                remaining = remaining - quantity
++                if remaining == 0 then return true end
++            end
++        end
++        return false
+     end
+-    function api.GrantBatch(id, awards)
+-        local changes = {}
+-        for owner, amount in pairs(awards) do
+-            local rows = plan(owner, id, amount)
+-            if not rows then return false, owner end
+-            changes[owner] = rows
++
++    function api.Apply(changes)
++        local staged = {}
++        for owner, change in pairs(changes) do
++            if type(change) ~= "table" or not valid(change.take) or not valid(change.give)
++                or (next(change.take) == nil and next(change.give) == nil) then
++                return false, owner, "invalid_items"
++            end
++            local rows = {}
++            for slot, row in pairs(owners[owner] or {}) do rows[slot] = table.clone(row) end
++            for _, id in ipairs(orderedIds(change.take)) do
++                if not take(rows, id, change.take[id]) then return false, owner, "insufficient_items" end
++            end
++            for _, id in ipairs(orderedIds(change.give)) do
++                if not give(rows, id, change.give[id]) then return false, owner, "inventory_full" end
++            end
++            staged[owner] = rows
+         end
+-        for owner, rows in pairs(changes) do owners[owner] = rows end
++        for owner, rows in pairs(staged) do owners[owner] = rows end
+         return true
+     end
++
+     function api.Snapshot(owner)
+         local rows = {}
++        local slots = owners[owner] or {}
+         for i = 1, maxSlots do
+-            local row = (owners[owner] or {})[i]
+-            if row then table.insert(rows, table.clone(row)) end
++            if slots[i] then table.insert(rows, table.clone(slots[i])) end
+         end
+         return rows
+     end
+-    function api.Remove(owner) owners[owner] = nil end
++
++    function api.Remove(owner)
++        owners[owner] = nil
++    end
++
+     return table.freeze(api)
+ end
++
+ return table.freeze(Inventory)
+diff --git a/src/server/inventory/ItemInventoryService.luau b/src/server/inventory/ItemInventoryService.luau
+--- a/src/server/inventory/ItemInventoryService.luau
++++ b/src/server/inventory/ItemInventoryService.luau
+@@ -49,27 +49,87 @@
+     end
+     return rows
+ end
+-function Service.GrantBatch(id, awards)
+-    if not remote then return false end
+-    for player in pairs(awards) do
+-        if player.Parent ~= Players then return false end
++local function apply(changes, showCapacityNotice)
++    if not remote then return false, "inventory_unavailable" end
++    if next(changes) == nil then return false, "invalid_items" end
++    for player in pairs(changes) do
++        if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= Players then
++            return false, "player_unavailable", player
++        end
+     end
+-    local ok, blocked = inventory.GrantBatch(id, awards)
++    local ok, blocked, reason = inventory.Apply(changes)
+     if not ok then
+-        if blocked and blocked.Parent == Players then
+-            remote:FireClient(blocked, {full=true})
++        if showCapacityNotice and reason == "inventory_full" then
++            remote:FireClient(blocked, {full = true})
+         end
+-        return false
++        return false, reason, blocked
+     end
+-    for player, amount in pairs(awards) do
+-        local materials=Service.Snapshot(player)
+-        remote:FireClient(player, {itemId=id, amount=amount, materials=materials})
+-        local quantity=0
+-        for _, row in ipairs(materials) do if row.slug=="wood" then quantity=quantity+row.quantity end end
+-        -- Visual errors must never roll back an already committed inventory grant.
+-        local ok,err=pcall(Carry.SetCount,player,quantity)
+-        if not ok then warn("[game1][wood-carry] "..tostring(err)) end
++    for player, change in pairs(changes) do
++        local materials = Service.Snapshot(player)
++        local totals = table.clone(change.give)
++        for id, amount in pairs(change.take) do
++            totals[id] = (totals[id] or 0) - amount
++        end
++        local deltas = {}
++        for id, amount in pairs(totals) do
++            if amount ~= 0 then table.insert(deltas, {itemId = id, amount = amount}) end
++        end
++        table.sort(deltas, function(a, b) return a.itemId < b.itemId end)
++        remote:FireClient(player, {materials = materials, deltas = deltas})
++        local quantity = 0
++        for _, row in ipairs(materials) do
++            if row.slug == "wood" then quantity = quantity + row.quantity end
++        end
++        local updated, err = pcall(Carry.SetCount, player, quantity)
++        if not updated then warn("[game1][wood-carry] " .. tostring(err)) end
+     end
+     return true
+ end
++
++-- Trusted server callers validate entitlement and consume their own event receipt.
++function Service.Grant(player, items)
++    return apply({[player] = {take = {}, give = items}})
++end
++
++function Service.Take(player, items)
++    return apply({[player] = {take = items, give = {}}})
++end
++
++function Service.Convert(player, cost, reward)
++    return apply({[player] = {take = cost, give = reward}})
++end
++
++local function canTrade(items)
++    if type(items) ~= "table" then return false end
++    for id in pairs(items) do
++        local template = type(id) == "number" and Catalog.Get(id)
++        if not template or not template.permissions.tradeable then return false end
++    end
++    return true
++end
++
++-- Called after the initiating domain has authenticated both trade offers.
++function Service.Exchange(first, second, firstOffer, secondOffer)
++    if first == second then return false, "same_player" end
++    if not canTrade(firstOffer) or not canTrade(secondOffer) then
++        return false, "trade_forbidden"
++    end
++    return apply({
++        [first] = {take = firstOffer, give = secondOffer},
++        [second] = {take = secondOffer, give = firstOffer},
++    })
++end
++
++function Service.Transfer(sender, recipient, items)
++    return Service.Exchange(sender, recipient, items, {})
++end
++
++function Service.GrantBatch(id, awards)
++    local changes = {}
++    for player, amount in pairs(awards) do
++        changes[player] = {take = {}, give = {[id] = amount}}
++    end
++    return apply(changes, true)
++end
++
+ return table.freeze(Service)
+diff --git a/src/client/inventory/ItemInventoryFeedback.luau b/src/client/inventory/ItemInventoryFeedback.luau
+--- a/src/client/inventory/ItemInventoryFeedback.luau
++++ b/src/client/inventory/ItemInventoryFeedback.luau
+@@ -17,9 +17,15 @@
+             Feedback.Notice("Inventory full")
+             return
+         end
+-        local item = Catalog.Get(payload.itemId)
+-        if not item then return end
+-        Feedback.Show({{label=item.name, amount=payload.amount, icon=item.iconKey}})
++        if type(payload.deltas) ~= "table" then return end
++        local rows = {}
++        for _, delta in ipairs(payload.deltas) do
++            local item = Catalog.Get(delta.itemId)
++            if item then
++                table.insert(rows, {label = item.name, amount = delta.amount, icon = item.iconKey})
++            end
++        end
++        if #rows > 0 then Feedback.Show(rows) end
+     end)
+ end
+ return table.freeze(Controller)
+diff --git a/system/verify/gathering_m806.lua b/system/verify/gathering_m806.lua
+--- a/system/verify/gathering_m806.lua
++++ b/system/verify/gathering_m806.lua
+@@ -7,8 +7,23 @@
+ local Catalog={Get=function(id)if id==1 then return {slug='wood',kind='material',maxStack=5}end end}
+ local inv=Stacks.Create(Catalog,2)
+ local a,b={UserId=1},{UserId=2}
++local swap=Stacks.Create({Get=function(id)
++ if id==1 or id==2 then return {kind='material',maxStack=5} end
++end},1)
++assert(swap.Apply({[a]={take={},give={[1]=5}},[b]={take={},give={[2]=5}}}))
++local committed,_,reason=swap.Apply({[a]={take={[1]=5},give={[2]=5}},[b]={take={[2]=4},give={[1]=5}}})
++assert(not committed and reason=='inventory_full')
++assert(swap.Snapshot(a)[1].itemId==1 and swap.Snapshot(b)[1].quantity==5)
++assert(swap.Apply({[a]={take={[1]=5},give={[2]=5}},[b]={take={[2]=5},give={[1]=5}}}))
++committed,_,reason=swap.Apply({[a]={take={[2]=6},give={[2]=6}}})
++assert(not committed and swap.Snapshot(a)[1].quantity==5)
+ local node=State.Create(5,5)
+-local function grant(awards)return inv.GrantBatch(1,awards)end
++local function grantTo(stock, id, awards)
++ local changes={}
++ for owner,quantity in pairs(awards) do changes[owner]={take={},give={[id]=quantity}} end
++ return stock.Apply(changes)
++end
++local function grant(awards)return grantTo(inv,1,awards)end
+ local function active()return true end
+ assert(not node.Hit(a,0,active,grant))
+ assert(node.Hit(a,2,active,grant));assert(inv.Snapshot(a)[1].quantity==2)
+@@ -19,8 +34,8 @@
+ assert(not node.Hit(b,1,active,grant))
+ node.Reset(); assert(node.Hit(b,1,active,grant));assert(inv.Snapshot(b)[1].quantity==3)
+ -- A full hitter cannot consume progress or prevent a different player harvesting.
+-assert(inv.GrantBatch(1,{[a]=7}))
+-assert(not inv.GrantBatch(1,{[a]=1,[b]=2}));assert(inv.Snapshot(b)[1].quantity==3)
++assert(grant({[a]=7}))
++assert(not grant({[a]=1,[b]=2}));assert(inv.Snapshot(b)[1].quantity==3)
+ local busy=State.Create(2,2); assert(busy.Hit(b,1,active,grant));assert(not busy.Hit(a,1,active,grant))
+ inv.Remove(a); local o,d,p=busy.Hit(a,1,active,grant); assert(o and d and p==2)
+ assert(inv.Snapshot(a)[1].quantity==1 and inv.Snapshot(b)[1].quantity==4)
+@@ -109,7 +124,7 @@
+ for k,value in pairs({ResourceHP=5,RewardQuantity=5,RespawnSeconds=60,ImpactDegrees=5}) do testProfile[k]=value end
+ local Shared=folder{combat=folder{MeleeArcGeometry=Arc},gathering=folder{GatheringProfile=testProfile},balance=folder{Balance={Weapon=function(id)if id=='axe' then return {type='axe',gatheringPower=1}end end}},items=folder{ItemCatalog=Catalog},world=folder{SpatialEnvelopeGrid=dofile('src/shared/world/SpatialEnvelopeGrid.luau'),SocketVolumeGeometry=dofile('src/shared/world/SocketVolumeGeometry.luau')}}
+ local RS=folder{Game1Shared=Shared};game={GetService=function(_,k)return ({Players=Players,ReplicatedStorage=RS,Workspace=workspace})[k] end}
+-script={Parent=folder{GatheringState=State,TreeFallPresentation=Fall,Parent=folder{world=folder{EnvironmentAssetService=Environment,LandscapeSwayService={GatheringImpact=function(model)assert(model==target);impacts=impacts+1 end}},inventory=folder{ItemInventoryService={GrantBatch=function(id,awards)return rewards.GrantBatch(id,awards)end}},audio=folder{CombatContactEvents={World=function()audio=audio+1 end}}}}}
++script={Parent=folder{GatheringState=State,TreeFallPresentation=Fall,Parent=folder{world=folder{EnvironmentAssetService=Environment,LandscapeSwayService={GatheringImpact=function(model)assert(model==target);impacts=impacts+1 end}},inventory=folder{ItemInventoryService={GrantBatch=function(id,awards)return grantTo(rewards,id,awards)end}},audio=folder{CombatContactEvents={World=function()audio=audio+1 end}}}}}
+ require=function(t)return t end;RaycastParams={new=function()return {}end};Enum={RaycastFilterType={Exclude='exclude'}}
+ local serviceScript=script
+ script={Parent=folder{EntityHitboxService={},Parent=folder{dev=folder{GameplayTestIsolation={}}}}}
+@@ -176,6 +191,11 @@
+ Shared.inventory=folder{DevInventoryConfig={InventorySlots=6,StarterTypes={1,2,3,4,5}}}
+ local carryCounts={}
+ script={Parent=folder{ItemStackInventory=Stacks,WoodCarryService={Start=function()end,SetCount=function(owner,count)assert(owner==player);carryCounts[#carryCounts+1]=count end}}}
++script.Parent.Parent=folder{world=folder{HouseKeys={Snapshot=function() return {} end}}}
++remotes.GetItemInventory={IsA=function(_,kind)return kind=='RemoteFunction'end}
++local originalTypeof=typeof
++typeof=function(value)if value==player then return 'Instance' end return originalTypeof(value)end
++function player:IsA(kind)return kind=='Player'end
+ local Inventory=dofile('src/server/inventory/ItemInventoryService.luau');Inventory.Start()
+ script={Parent=folder{Parent=folder{world=folder{FloatingResourceFeedback={Show=function(items)table.insert(receipts,items[1])end,Notice=function(msg)table.insert(notices,msg)end}}}}}
+ local Feedback=dofile('src/client/inventory/ItemInventoryFeedback.luau');Feedback.Start()
+diff --git a/system/verify/test_m811_wood_carry.py b/system/verify/test_m811_wood_carry.py
+--- a/system/verify/test_m811_wood_carry.py
++++ b/system/verify/test_m811_wood_carry.py
+@@ -45,5 +45,5 @@
+         self.assertIn('CharacterAdded:Connect',service)
+         self.assertIn('row.modelAssetId',service)
+         inventory=(ROOT/'src/server/inventory/ItemInventoryService.luau').read_text()
+-        self.assertLess(inventory.index('inventory.GrantBatch(id, awards)'),inventory.index('pcall(Carry.SetCount'))
+-        self.assertIn('quantity=quantity+row.quantity',inventory)
++        self.assertLess(inventory.index('inventory.Apply(changes)'),inventory.index('pcall(Carry.SetCount'))
++        self.assertIn('quantity = quantity + row.quantity',inventory)
+diff --git a/docs/workflows/INVENTORY_TRANSACTIONS_RU.md b/docs/workflows/INVENTORY_TRANSACTIONS_RU.md
+new file mode 100644
+--- /dev/null
++++ b/docs/workflows/INVENTORY_TRANSACTIONS_RU.md
+@@ -0,0 +1,17 @@
++# Серверные операции с ресурсами
++
++Операции принимают таблицы `{[itemId] = количество}` с положительными целыми количествами. Идентификаторы и предел стака задаёт каталог. Сервер проверяет исходное владение, планирует размещение после списания и применяет изменения всех участников целиком. Нехватка ресурса или места оставляет исходные стаки у всех участников.
++
++| Метод ItemInventoryService | Когда вызывать |
++|---|---|
++| `Grant(player, items)` | Добыча, награда за событие или квест. Добыча дерева использует `GrantBatch(itemId, awards)` для всех получателей одного удара. |
++| `Take(player, items)` | Расходование или изъятие после проверки правил операции. |
++| `Convert(player, cost, reward)` | Рецепт, обмен у NPC за ресурсы или сдача предметов по квесту. Списание и выдача выполняются вместе. |
++| `Transfer(sender, recipient, items)` | Передача после проверки права на неё. |
++| `Exchange(first, second, firstOffer, secondOffer)` | Двусторонний обмен после подтверждения обеих сторон. Сервер проверяет `tradeable` для каждого предмета. |
++
++Домены квестов, торговли и событий проверяют доступ, условия и согласие. Они определяют итоговые количества на сервере и используют идентификатор операции, чтобы повторный запрос не выдал награду дважды. При отказе операция не помечается выполненной. При покупке за золото баланс и инвентарь должны фиксироваться одной операцией владения. Два независимых вызова списания золота и выдачи предмета допускают частичную покупку.
++
++Клиент получает итоговые стаки и подписанные изменения количества только для своего игрока. При отказе сервер возвращает причину вызывающему домену. Добыча сохраняет уведомление о заполненном инвентаре.
++
++Текущий контракт обслуживает стакаемые материалы в памяти одного сервера. Для долговременного владения нужны сохранение по идентификатору персонажа, запись завершённых операций вместе с изменением владения и защита версии записи от параллельной сессии. Магазин за золото, межсерверная торговля, уникальная экипировка и хранилища требуют собственных интеграций с этим контрактом.

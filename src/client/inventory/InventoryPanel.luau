@@ -1,0 +1,140 @@
+-- Desktop inventory layout and character projections.
+local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
+local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
+local Panel = {}
+local INK = Color3.fromRGB(239,234,223)
+local MUTED = Color3.fromRGB(158,174,183)
+local GOLD = Color3.fromRGB(221,187,115)
+local DARK = Color3.fromRGB(22,31,38)
+local TILE = Color3.fromRGB(35,47,55)
+local WIDTH, HEIGHT = 720, 486
+Panel.SlotSize = 66
+Panel.SlotGap = 7
+Panel.StatAttributes = table.freeze({"Level","HP","MaxHP","Damage","CritChance"})
+
+local function place(item, parent, name, x, y, w, h, z)
+    item.Name = name
+    item.Position = UDim2.fromOffset(x,y)
+    item.Size = UDim2.fromOffset(w,h)
+    item.BorderSizePixel = 0
+    item.ZIndex = z
+    item.Parent = parent
+    return item
+end
+local function shape(item, color, radius, border)
+    item.BackgroundColor3 = color
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0,radius)
+    corner.Parent = item
+    if border then
+        local stroke = Instance.new("UIStroke")
+        stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        stroke.Color = border
+        stroke.Parent = item
+    end
+end
+local function text(item, size, color, bold)
+    item:SetAttribute("Game1ManualLocale",true)
+    item.AutoLocalize = false
+    item.Font = if bold then Enum.Font.GothamBold else Enum.Font.GothamMedium
+    item.TextColor3 = color
+    item.TextSize = size
+    item.TextWrapped = true
+    return item
+end
+local function label(parent,name,x,y,w,h,size,color,bold,z)
+    local item = text(place(Instance.new("TextLabel"),parent,name,x,y,w,h,z or 3),size,color,bold)
+    item.BackgroundTransparency = 1
+    item.TextXAlignment = Enum.TextXAlignment.Left
+    return item
+end
+local function button(parent,name,x,y,w,h)
+    local item = text(place(Instance.new("TextButton"),parent,name,x,y,w,h,4),13,INK,true)
+    shape(item,TILE,8)
+    return item
+end
+local function number(value)
+    return if typeof(value) == "number" then string.format("%.0f",value) else "—"
+end
+
+function Panel.Create(gui, config)
+    local root = place(Instance.new("Frame"),gui,"InventoryPanel",0,0,WIDTH,HEIGHT,2)
+    shape(root,DARK,14,Color3.fromRGB(77,90,93))
+    root.AnchorPoint = Vector2.new(.5,.5)
+    root.Position = UDim2.fromScale(.5,.46)
+    root.Active = true
+    root.Visible = false
+    local scale = Instance.new("UIScale")
+    scale.Parent = root
+    local pitch = Panel.SlotSize + Panel.SlotGap
+    local grid = place(Instance.new("Frame"),root,"Inventory",267,106,
+        pitch*config.InventoryColumns-Panel.SlotGap,pitch*config.InventoryRows-Panel.SlotGap,2)
+    grid.BackgroundTransparency = 1
+    local toggle = place(Instance.new("TextButton"),gui,"InventoryToggle",0,0,44,44,4)
+    toggle.AnchorPoint = Vector2.new(1,1)
+    toggle.Position = UDim2.new(1,-16,1,-14)
+    Icons.Apply(toggle,"InventoryToggle",nil,1)
+    local close = button(root,"Close",668,15,34,32)
+    close.Text = "×"
+    close.TextSize = 23
+    local title = label(root,"Title",20,13,340,36,23,INK,true)
+    local equipment = label(root,"EquipmentHeading",20,65,240,26,15,GOLD,true)
+    local gearIcons = {"GearHead","GearShoulders","GearUpper","GearGloves","GearLower","GearBoots"}
+    for i, key in ipairs({"head","shoulders","upper","gloves","lower","boots"}) do
+        local x,y = 20 + ((i-1)%3)*75, 98 + math.floor((i-1)/3)*75
+        local box = place(Instance.new("Frame"),root,"Equipment_"..key,x,y,67,67,3)
+        shape(box,TILE,7,Color3.fromRGB(53,67,75))
+        Icons.Mount(box,gearIcons[i],MUTED,.60,nil,.60)
+    end
+    local statsHeading = label(root,"StatsHeading",20,246,236,22,15,GOLD,true)
+    local stats = {}
+    for i, key in ipairs({"level","hp","damage","crit"}) do
+        local y = 273 + (i-1)*23
+        local info = label(root,"Stat_"..key,20,y,151,21,13,MUTED,false)
+        local value = label(root,"Value_"..key,166,y,70,21,13,INK,true)
+        value.TextXAlignment = Enum.TextXAlignment.Right
+        stats[key] = {label=info,value=value}
+    end
+    local divider = place(Instance.new("Frame"),root,"Divider",250,64,1,400,3)
+    divider.BackgroundColor3 = Color3.fromRGB(57,68,71)
+    local tabs = {}
+    for i,key in ipairs({"all","gear","materials","keys"}) do
+        tabs[key] = button(root,"Tab_"..key,267+(i-1)*110,64,104,32)
+    end
+    local emptyGrid = label(grid,"EmptyCategory",0,142,pitch*config.InventoryColumns-Panel.SlotGap,44,14,MUTED,false)
+    emptyGrid.TextXAlignment = Enum.TextXAlignment.Center
+    emptyGrid.Visible = false
+    local function translate()
+        local function name(key) return Language.Translate("hud.inventory_"..key) end
+        title.Text = name("title")
+        equipment.Text = name("equipment")
+        statsHeading.Text = name("stats")
+        emptyGrid.Text = name("empty")
+        for key,stat in stats do stat.label.Text = name(key) end
+        for key,item in tabs do item.Text = name(key) end
+    end
+    translate()
+    local locale = Language.Changed:Connect(translate)
+    gui.Destroying:Connect(function() locale:Disconnect() end)
+    return {
+        Root=root, Grid=grid, Toggle=toggle, Close=close, Tabs=tabs, EmptyCategory=emptyGrid,
+        Resize=function(width,height)
+            scale.Scale = math.max(.2,math.min(1,(width-24)/WIDTH,(height-100)/HEIGHT))
+        end,
+        RenderStats=function(character)
+            local function attr(key) return character and character:GetAttribute(key) end
+            stats.level.value.Text = number(attr("Level"))
+            stats.hp.value.Text = number(attr("HP")).." / "..number(attr("MaxHP"))
+            stats.damage.value.Text = number(attr("Damage"))
+            stats.crit.value.Text = if typeof(attr("CritChance")) == "number" then number(attr("CritChance")).."%" else "—"
+        end,
+        SetTab=function(active)
+            for key,item in tabs do
+                item.BackgroundColor3 = if active == key then GOLD else TILE
+                item.TextColor3 = if active == key then DARK else INK
+            end
+        end,
+    }
+end
+
+return table.freeze(Panel)

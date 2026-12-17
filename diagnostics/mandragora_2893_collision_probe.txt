@@ -1,0 +1,192 @@
+-- mandragora_2893 collision probe
+-- Read-only Studio Command Bar diagnostic. Does not move, edit or delete instances.
+-- Paste the complete file into Roblox Studio Command Bar while the monster is stuck.
+
+local TARGET_NAME = "mandragora_2893"
+local Workspace = game:GetService("Workspace")
+
+local function v3(v)
+    return string.format("(%.2f, %.2f, %.2f)", v.X, v.Y, v.Z)
+end
+
+local function finiteVector(v)
+    return v.Magnitude > 0.001 and v or Vector3.zero
+end
+
+local function findTarget()
+    local exact = {}
+    for _, instance in ipairs(Workspace:GetDescendants()) do
+        if instance.Name == TARGET_NAME and instance:IsA("Model") then
+            table.insert(exact, instance)
+        end
+    end
+    if #exact == 1 then
+        return exact[1], exact
+    end
+    return exact[1], exact
+end
+
+local model, matches = findTarget()
+print("=== game1 monster collision probe ===")
+print("target:", TARGET_NAME, "matches:", #matches)
+if #matches > 1 then
+    for index, candidate in ipairs(matches) do
+        print("duplicate", index, candidate:GetFullName())
+    end
+end
+if not model then
+    warn("Target model not found in Workspace: " .. TARGET_NAME)
+    return
+end
+
+local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+local humanoid = model:FindFirstChildOfClass("Humanoid")
+local collider = model:FindFirstChild("RootCollider")
+if not root or not root:IsA("BasePart") then
+    warn("No HumanoidRootPart/PrimaryPart found")
+    return
+end
+
+print("model:", model:GetFullName())
+print("root:", root:GetFullName(), "position:", v3(root.Position), "size:", v3(root.Size))
+print("root collision:", root.CanCollide, "query:", root.CanQuery, "touch:", root.CanTouch,
+    "group:", root.CollisionGroup, "anchored:", root.Anchored)
+print("velocity:", v3(root.AssemblyLinearVelocity), "angular:", v3(root.AssemblyAngularVelocity))
+if humanoid then
+    print("humanoid state:", humanoid:GetState().Name, "floor:", humanoid.FloorMaterial.Name,
+        "walk speed:", humanoid.WalkSpeed, "move direction:", v3(humanoid.MoveDirection),
+        "auto rotate:", humanoid.AutoRotate)
+end
+if collider and collider:IsA("BasePart") then
+    print("root collider:", collider:GetFullName(), "position:", v3(collider.Position),
+        "size:", v3(collider.Size), "can collide:", collider.CanCollide,
+        "can query:", collider.CanQuery, "group:", collider.CollisionGroup)
+end
+
+local attributeNames = {
+    "MonsterNavigationBackend", "MonsterRecoveryMode", "MonsterLastRecoveryEvent",
+    "MonsterRecoveryPoint", "MonsterRecoveryStuckSeconds", "MonsterWanderEnabled",
+    "MonsterWanderTargetX", "MonsterWanderTargetZ", "MonsterWanderRouteLength",
+    "MonsterCombatActive", "InCombat", "MonsterTargetName", "MonsterSpawning",
+}
+for _, name in ipairs(attributeNames) do
+    local value = model:GetAttribute(name)
+    if value ~= nil then
+        if typeof(value) == "Vector3" then value = v3(value) end
+        print("attribute", name, "=", value)
+    end
+end
+
+local ignore = {model}
+-- Do not exclude Workspace.Terrain here: terrain is the subject of this probe.
+local monsters = Workspace:FindFirstChild("Monsters")
+if monsters then table.insert(ignore, monsters) end
+local npcs = Workspace:FindFirstChild("NPCs") or Workspace:FindFirstChild("Npcs")
+if npcs then table.insert(ignore, npcs) end
+
+local ray = RaycastParams.new()
+ray.FilterType = Enum.RaycastFilterType.Exclude
+ray.FilterDescendantsInstances = ignore
+ray.RespectCanCollide = true
+ray.CollisionGroup = root.CollisionGroup
+
+local overlap = OverlapParams.new()
+overlap.FilterType = Enum.RaycastFilterType.Exclude
+overlap.FilterDescendantsInstances = ignore
+overlap.RespectCanCollide = true
+overlap.CollisionGroup = root.CollisionGroup
+overlap.MaxParts = 128
+
+local direction = finiteVector(Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z))
+if direction.Magnitude <= 0.001 and humanoid then
+    direction = finiteVector(Vector3.new(humanoid.MoveDirection.X, 0, humanoid.MoveDirection.Z))
+end
+if direction.Magnitude <= 0.001 then
+    direction = finiteVector(Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z))
+end
+direction = direction.Unit
+print("probe direction:", v3(direction), "source: velocity -> MoveDirection -> LookVector")
+
+local hip = humanoid and humanoid.HipHeight or 1.8
+local foot = root.Position - Vector3.yAxis * (root.Size.Y * 0.5 + hip)
+local height = math.max(root.Size.Y, 4)
+local distances = {2, 4, 8, 16}
+local levels = {
+    {name = "foot", origin = foot + Vector3.yAxis * 0.25},
+    {name = "body", origin = foot + Vector3.yAxis * math.min(1.5, height * 0.45)},
+    {name = "head", origin = foot + Vector3.yAxis * (height - 0.05)},
+}
+
+print("--- forward raycasts ---")
+for _, level in ipairs(levels) do
+    for _, distance in ipairs(distances) do
+        local hit = Workspace:Raycast(level.origin, direction * distance, ray)
+        if hit then
+            print(level.name, distance, "HIT", hit.Instance:GetFullName(),
+                "material:", hit.Material.Name, "position:", v3(hit.Position),
+                "normal:", v3(hit.Normal), "distance:", string.format("%.2f", hit.Distance),
+                "part CanCollide:", hit.Instance.CanCollide, "group:", hit.Instance.CollisionGroup)
+            break
+        elseif distance == distances[#distances] then
+            print(level.name, "clear to", distance)
+        end
+    end
+end
+
+print("--- full body blockcast ---")
+local bodyHit = Workspace:Blockcast(root.CFrame, root.Size * 0.95, direction * 8, ray)
+if bodyHit then
+    print("BLOCKCAST HIT", bodyHit.Instance:GetFullName(), "position:", v3(bodyHit.Position),
+        "normal:", v3(bodyHit.Normal), "distance:", string.format("%.2f", bodyHit.Distance),
+        "part CanCollide:", bodyHit.Instance.CanCollide, "group:", bodyHit.Instance.CollisionGroup)
+else
+    print("BLOCKCAST clear to 8")
+end
+
+print("--- terrain-only probes ---")
+local terrainRay = RaycastParams.new()
+terrainRay.FilterType = Enum.RaycastFilterType.Exclude
+terrainRay.FilterDescendantsInstances = ignore
+terrainRay.RespectCanCollide = true
+terrainRay.CollisionGroup = root.CollisionGroup
+local terrainDirections = {
+    {name = "forward", origin = foot + Vector3.yAxis * 0.25, delta = direction * 16},
+    {name = "forward-head", origin = foot + Vector3.yAxis * (height - 0.05), delta = direction * 16},
+    {name = "down", origin = root.Position + Vector3.yAxis * 8, delta = -Vector3.yAxis * 32},
+}
+for _, probe in ipairs(terrainDirections) do
+    local hit = Workspace:Raycast(probe.origin, probe.delta, terrainRay)
+    if hit then
+        print("TERRAIN/RAY HIT", probe.name, "instance:", hit.Instance:GetFullName(),
+            "is terrain:", hit.Instance == Workspace.Terrain, "material:", hit.Material.Name,
+            "position:", v3(hit.Position), "normal:", v3(hit.Normal),
+            "distance:", string.format("%.2f", hit.Distance))
+    else
+        print("TERRAIN/RAY clear", probe.name)
+    end
+end
+local terrainBlock = Workspace:Blockcast(root.CFrame, root.Size * 0.95, direction * 8, terrainRay)
+if terrainBlock then
+    print("TERRAIN/BLOCKCAST HIT", terrainBlock.Instance:GetFullName(),
+        "is terrain:", terrainBlock.Instance == Workspace.Terrain,
+        "material:", terrainBlock.Material.Name, "position:", v3(terrainBlock.Position),
+        "normal:", v3(terrainBlock.Normal), "distance:", string.format("%.2f", terrainBlock.Distance))
+else
+    print("TERRAIN/BLOCKCAST clear to 8")
+end
+
+print("--- nearby collidable/query parts ---")
+local nearby = Workspace:GetPartBoundsInBox(root.CFrame, root.Size + Vector3.new(4, 2, 4), overlap)
+table.sort(nearby, function(a, b) return a:GetFullName() < b:GetFullName() end)
+local seen = {}
+for _, part in ipairs(nearby) do
+    if not seen[part] then
+        seen[part] = true
+        print("NEAR", part:GetFullName(), "position:", v3(part.Position), "size:", v3(part.Size),
+            "CanCollide:", part.CanCollide, "CanQuery:", part.CanQuery,
+            "group:", part.CollisionGroup, "distance:", string.format("%.2f", (part.Position - root.Position).Magnitude))
+    end
+end
+if #nearby == 0 then print("no nearby collidable/query parts") end
+
+print("=== probe complete ===")

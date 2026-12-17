@@ -342,7 +342,7 @@ return table.freeze({
 						weaponSet = "1hs",
 						compatibleWith = table.freeze({"1hs"}),
 						variant = 1,
-						weight = 31,
+						weight = 30,
 						disarm = false,
 						looped = false,
 						priority = "Idle",

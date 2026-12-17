@@ -30,7 +30,7 @@
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=739">
 <link rel="stylesheet" href="sounds.css?v=814">
-<link rel="stylesheet" href="items.css?v=805">
+<link rel="stylesheet" href="items.css?v=economy-1">
 </head>
 <body>
 <header>
@@ -45,7 +45,8 @@
 <button id="nav-animations" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🎞️</span><span class="asset-section-label"><b>animations</b><small>profiles · clips</small></span></button>
 <button id="nav-animation-speed" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⏱️</span><span class="asset-section-label"><b>animation speed</b><small>stat → playback scaling</small></span></button>
 <button id="nav-weapons" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⚔️</span><span class="asset-section-label"><b>weapons &amp; tools</b><small>models · textures</small></span></button>
-<button id="nav-items" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">📦</span><span class="asset-section-label"><b>Items</b><small>templates · materials</small></span></button>
+<button id="nav-items" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">📦</span><span class="asset-section-label"><b>Items</b><small>catalog · publication</small></span></button>
+<button id="nav-quest-dialogs" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">✦</span><span class="asset-section-label"><b>Quests &amp; Dialogs</b><small>roles · story paths</small></span></button>
 <button id="nav-npcs" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">👥</span><span class="asset-section-label"><b>NPCs</b><small>1hs rigs · animations · spawns</small></span></button>
 <button id="nav-monsters" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">👹</span><span class="asset-section-label"><b>monsters</b><small>rigs · stats · animations</small></span></button>
 <button id="nav-locations" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🗺️</span><span class="asset-section-label"><b>zones</b><small>volume registry · studio authoring</small></span></button>
@@ -79,7 +80,7 @@
 </div>
 <div id="weapon-rail" hidden>
 <hr class="rail-separator">
-<div class="section-title"><div><span>weapon registry</span><h3>weapons</h3></div><span id="weapon-rail-count">0</span></div>
+<div class="section-title"><div><span>asset registry</span><h3>Weapon models</h3></div><span id="weapon-rail-count">0</span></div>
 <div class="tree-actions"><button id="new-weapon" class="primary" type="button">new</button><button id="refresh-weapons" type="button">refresh</button></div>
 <label class="weapon-list-filter">type filter<select id="weapon-list-type"><option value="all">all types</option></select></label>
 <div id="weapon-tree" class="tree"></div>
@@ -754,7 +755,7 @@
   <summary><span class="game1-section-icon" aria-hidden="true">🌐</span><span><strong>Languages</strong><small>Игровой интерфейс · каталог · переводы всех языков</small></span></summary>
   <div class="panel character-card game1-languages-options">
     <div class="section-title"><div><span>Game Runtime only · Localization v1</span><h3>UI translations</h3></div><span id="game1-languages-status" class="muted" role="status">Открой раздел для загрузки каталога.</span></div>
-    <small class="hint">Переводы относятся только к игре. Выбор языка выполняет игрок при входе или в игровом меню. Источник: assets/manifests/game-localization.json. Здесь можно проверить каждую строку на всех языках, не меняя настройки Studio.</small>
+    <small class="hint">Здесь можно проверить игровые переводы из PostgreSQL. Игрок выбирает язык при входе или в игровом меню.</small>
     <div class="game1-language-filters">
       <label>Раздел<select id="game1-language-group"><option value="">Все разделы</option></select></label>
       <label>Просмотр<select id="game1-language-locale"><option value="">Все языки</option></select></label>
@@ -825,7 +826,7 @@
 
 <div id="weapons-view" hidden>
 <div class="panel hero">
-<div><span class="eyebrow">weapon assets · canonical game1 registry</span><h2>weapons</h2><p>FBX, textures, weapon type and Roblox Asset IDs. Gameplay records and model bindings live in Database → Main.</p></div>
+<div><span class="eyebrow">weapon assets</span><h2>Weapons &amp; Tools</h2><p>Upload models and textures. Manage item definitions and model bindings in Items.</p></div>
 <div class="metrics"><div><b id="weapon-metric-total">0</b><span>registered</span></div><div><b id="weapon-metric-published">0</b><span>published</span></div><div><b id="weapon-metric-active">0</b><span>startup</span></div></div>
 </div>
 <div class="panel runtime-card"><div id="weapon-runtime-state" class="runtime-state bootstrap"><strong>unarmed</strong><span>no startup weapon selected.</span></div><div id="weapon-publication-state" class="publication-missing">open cloud: checking…</div></div>
@@ -858,8 +859,8 @@
 <div id="weapon-operation-status" class="game1-asset-publication-state" role="status" aria-live="polite">Select Register, Publish and Sync Studio separately.</div>
 </details>
 <div class="panel character-card">
-<div class="section-title"><div><span>versioned registry</span><h3>registered weapons <small id="weapon-visible-count" class="muted"></small></h3></div><div class="weapon-list-actions"><label>type filter<select id="weapon-table-type"><option value="all">all types</option></select></label><button id="validate-weapons" type="button">refresh</button></div></div>
-<div class="table-wrap weapon-table-wrap"><table><thead><tr><th>active</th><th>weapon</th><th>type</th><th>Model / Texture</th><th>Atlas resolutions</th><th>status</th><th>actions</th></tr></thead><tbody id="weapon-rows"></tbody></table></div>
+<div class="section-title"><div><span>item catalog</span><h3>Registered weapons &amp; tools <small id="weapon-visible-count" class="muted"></small></h3></div><div class="weapon-list-actions"><label>type filter<select id="weapon-table-type"><option value="all">all types</option></select></label><button id="validate-weapons" type="button">refresh</button></div></div>
+<div class="table-wrap weapon-table-wrap"><table><thead><tr><th>SKU</th><th>Item</th><th>Catalog kind</th><th>Weapon type</th><th>Model</th><th>Status and actions</th></tr></thead><tbody id="weapon-rows"></tbody></table></div>
 <div id="weapon-details" class="details"><span class="muted">select a weapon.</span></div>
 </div>
 </div>
@@ -1440,29 +1441,41 @@
 </div>
 </div>
 
+<div id="quest-dialogs-view" hidden>
+  <div class="panel hero"><h2>Quests &amp; Dialogs</h2></div>
+  <section class="panel items-panel" style="padding:20px">
+    <label>Role <select id="quest-dialog-role"></select></label>
+    <p id="quest-dialog-assignment" class="muted"></p>
+    <ol id="quest-dialog-flow"></ol>
+    <p id="quest-dialog-status" role="status" aria-live="polite"></p>
+  </section>
+</div>
 <div id="items-view" hidden>
 <div class="panel hero"><div><span class="eyebrow">gameplay · canonical templates</span><h2>Items</h2></div><div class="metrics"><div><b id="items-count">0</b><span>registered</span></div></div></div>
 <div class="panel items-panel">
-<div class="section-title"><div><span>01 · catalog</span><h3>Registered items</h3></div><div class="items-toolbar"><input id="items-search" type="search" placeholder="Name / slug / ID" aria-label="Search items"><button id="items-refresh" type="button">Refresh</button><button id="items-new" class="primary" type="button" disabled>+ New</button></div></div>
-<div class="table-wrap"><table><thead><tr><th>ID</th><th>Item</th><th>Type</th><th>Weight</th><th>Base price · gold</th><th>Max stack</th><th>Icon key</th><th></th></tr></thead><tbody id="items-rows"></tbody></table></div>
+<div class="section-title"><div><span>01 · catalog</span><h3>Registered items</h3></div><div class="items-toolbar"><input id="items-search" type="search" placeholder="SKU / name / slug / ID" aria-label="Search items"><select id="items-filter-kind" aria-label="Filter by item type"><option value="">All types</option><option value="material">Material</option><option value="weapon">Weapon</option><option value="tool">Tool</option></select><select id="items-filter-status" aria-label="Filter by publication status"><option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option><option value="retired">Retired</option></select><button id="items-refresh" type="button">Refresh</button><button id="items-new" class="primary" type="button" disabled>+ New</button></div></div>
+<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Item</th><th>Type</th><th>Status</th><th>Weight</th><th>Reference value · gold</th><th>Max stack</th><th>Icon key</th><th></th></tr></thead><tbody id="items-rows"></tbody></table></div>
 <p id="items-status" class="muted" role="status" aria-live="polite"></p>
 </div>
-<div class="panel items-panel"><div class="section-title"><div><span>02 · template</span><h3 id="items-editor-title">Register item</h3></div><span class="tag">Material</span></div>
+<div class="panel items-panel"><div class="section-title"><div><span>02 · template</span><h3 id="items-editor-title">Register item</h3></div></div>
 <form id="items-form" hidden>
 <div class="items-fields">
 <label>Slug<input name="slug" required maxlength="64" pattern="[a-z][a-z0-9]*(?:_[a-z0-9]+)*" placeholder="wood"></label>
 <label>Name<input name="name" required maxlength="80"></label>
-<label>Subtype<select name="subtype" required></select></label>
+<label>Type<select name="kind" required></select></label>
+<label id="items-subtype">Subtype<select name="subtype" required></select></label>
+<label id="items-model" hidden>Model<select name="modelSlug"></select></label>
+<label id="items-balance" hidden>Balance profile<select name="balanceId"></select></label>
 <label>Icon key<select name="iconKey"></select></label>
 <label>Weight · grams<input name="weightGrams" type="number" min="0" max="1000000000" step="1" required></label>
-<label>Base price · gold<input name="referencePrice" type="number" min="0" max="2147483647" step="1" required></label>
+<label>Reference value · gold<input name="referencePrice" type="number" min="0" max="2147483647" step="1" required></label>
 <label>Max stack<input name="maxStack" type="number" min="1" max="1000000" step="1" required></label>
 <label class="items-description">Description<input name="description" maxlength="240"></label>
 </div>
 <fieldset class="items-permissions"><legend>Permissions · rules for future inventory operations</legend>
 <label><input name="tradeable" type="checkbox">Trade</label><label><input name="droppable" type="checkbox">Drop</label><label><input name="destroyable" type="checkbox">Destroy</label><label><input name="sellable" type="checkbox">Sell to NPC</label><label><input name="depositable" type="checkbox">Warehouse</label>
 </fieldset>
-<div class="actions"><button id="items-save" class="primary" type="submit" disabled>Save</button></div>
+<div class="actions"><button id="items-save" class="primary" type="submit" disabled>Save draft</button><button id="items-publish" type="button" disabled>Publish</button><button id="items-retire" type="button" disabled>Retire</button></div>
 <small class="hint">Icon key refers to Interface / Icons, not an uploaded image. ID and slug are immutable after registration. No player inventory mutation.</small>
 </form></div></div>
 
@@ -1486,8 +1499,9 @@
 <script src="asset-name-defaults.js?v=437"></script>
 <script src="sound-timelines.js?v=814"></script>
 <script src="sounds.js?v=814"></script>
-<script src="items.js?v=805"></script>
-<script src="character-assets.js?v=805"></script>
+<script src="items.js?v=item-types-2"></script>
+<script src="quest-dialogs.js?v=3"></script>
+<script src="character-assets.js?v=quests-1"></script>
 <script src="interface-icons.js?v=739"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>
@@ -1542,7 +1556,7 @@
 <script src="character-creation-options.js?v=505"></script>
 <script src="languages-options.js?v=455"></script>
 <script src="weapon-atlas-picker.js?v=309"></script>
-<script src="weapon-assets.js?v=806"></script>
+<script src="weapon-assets.js?v=item-types-2"></script>
 <script src="weapon-workflow.js?v=555"></script>
 <script src="arrow-assets.js?v=437"></script>
 <script src="monster-registry-view.js?v=777"></script>

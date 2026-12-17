@@ -1,0 +1,179 @@
+{
+  "cell": 128,
+  "height": 384,
+  "image": "interface_skills_01_768x384_atlas.png",
+  "padding": 4,
+  "sprites": {
+    "emote.bow": {
+      "offset": [
+        0,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.clap": {
+      "offset": [
+        128,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.confused": {
+      "offset": [
+        256,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.dance": {
+      "offset": [
+        384,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.laugh": {
+      "offset": [
+        512,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.nod_yes": {
+      "offset": [
+        640,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.shake_no": {
+      "offset": [
+        0,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.victory": {
+      "offset": [
+        128,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.wave": {
+      "offset": [
+        256,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.arrow_barrage": {
+      "offset": [
+        384,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.arrow_stun": {
+      "offset": [
+        512,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.dagger_bleed": {
+      "offset": [
+        640,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.fire_greatsword": {
+      "offset": [
+        0,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.ice_wall": {
+      "offset": [
+        128,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.kick_knockback": {
+      "offset": [
+        256,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.lightning_strike": {
+      "offset": [
+        384,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.sword_sweep_knockback": {
+      "offset": [
+        512,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    }
+  },
+  "width": 768
+}

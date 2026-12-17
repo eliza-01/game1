@@ -154,7 +154,7 @@ function Service.StartInventory()
         if materials then
             for _, row in ipairs(materials.Snapshot(player)) do table.insert(rows, row) end
         end
-        return {enabled = true, items = rows}
+        return {enabled = true, items = rows, keys = if materials then materials.KeySnapshot(player) else {}}
     end
     remote(remotes, "UseDevInventoryItem").OnServerInvoke = function(player, slot)
         if not Access.ServerAllowed(player) then return {ok = false, error = "Developer debug access denied"} end

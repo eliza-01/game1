@@ -1,4 +1,4 @@
-const weaponState={data:null,selected:null,modelPath:'',texturePaths:[],listType:localStorage.getItem('game1.weapon.listType')||'all'};
+const weaponState={data:null, catalog:null, catalogError:'',selected:null,modelPath:'',texturePaths:[],listType:localStorage.getItem('game1.weapon.listType')||'all'};
 function weaponSelected(){return weaponState.data?.items?.find(row=>row.slug===weaponState.selected)||null}
 function weaponSlugify(value){return String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').replace(/_+/g,'_').slice(0,64)}
 function weaponStatusTag(status){return `<span class="tag ${String(status||'').toLowerCase()}">${esc(status||'')}</span>`}
@@ -20,27 +20,55 @@ function weaponRenderListFilters(){
     if(weaponState.listType!=='all'&&!values.includes(weaponState.listType))weaponState.listType='all';
     for(const id of selectIds){const select=$(id);select.innerHTML='<option value="all">all types</option>'+values.map(type=>`<option value="${esc(type)}">${esc(type)}</option>`).join('');select.value=weaponState.listType;}
 }
-function weaponRenderTree(){const host=$('weapon-tree');host.innerHTML='';for(const row of weaponVisibleItems()){const button=document.createElement('button');button.className=row.slug===weaponState.selected?'active':'';button.innerHTML=`<span>${esc(row.name_en)}<small>${esc(row.weapon_type)}</small></span><small>${esc(row.status)}</small>`;button.onclick=()=>window.game1WeaponWorkflow.open(row.slug);host.appendChild(button)}if(!weaponVisibleItems().length)host.innerHTML='<small class="muted">no weapons for this type.</small>';$('weapon-rail-count').textContent=weaponVisibleItems().length}
+function weaponRenderTree(){const host=$('weapon-tree');host.innerHTML='';for(const row of weaponVisibleItems()){const button=document.createElement('button');button.className=row.slug===weaponState.selected?'active':'';button.innerHTML=`<span>${esc(row.name_en)}<small>${esc(row.weapon_type)}</small></span><small>${esc(row.status)}</small>`;button.onclick=()=>window.game1WeaponWorkflow.open(row.slug);host.appendChild(button)}if(!weaponVisibleItems().length)host.innerHTML='<small class="muted">no models for this type.</small>';$('weapon-rail-count').textContent=weaponVisibleItems().length}
 function weaponRenderRows(){
-  const body=$('weapon-rows');body.innerHTML='';
-  for(const row of weaponVisibleItems()){
-    const active=weaponState.data.activeWeaponSlug===row.slug;
-    const textures=row.textures||[];
-    const legacy=!row.atlas_binding&&textures.some(t=>t.asset_id);
-    const mismatch=String(row.name_en+' '+row.slug).toLowerCase().includes('bow')&&row.weapon_type!=='bow';
-    const tr=document.createElement('tr');tr.className=row.slug===weaponState.selected?'active':'';
-    tr.innerHTML=`<td>${active?'yes':'—'}</td><td><b>${esc(row.name_en)}</b><br><small>${esc(row.slug)}</small></td>`+
-      `<td>${esc(row.weapon_type)}${mismatch?'<br><small class="deco-atlas-warning">⚠ bow registered as another type</small>':''}</td>`+
-      `<td>${row.model_asset_id?`Model ${esc(row.model_asset_id)}`:'Local model'}<br><small>${row.atlas_binding?'Shared atlas':textures.length+' legacy texture(s)'}</small></td>`+
-      `<td><div data-weapon-atlas-preview>${game1WeaponAtlasPicker.summary('weapon',row)}</div>${legacy?'<small class="deco-atlas-warning">⚠ Legacy name · index required</small>':''}</td>`+
-      `<td>${weaponStatusTag(row.status)}</td>`+
-      `<td><div class="row-actions"><button data-open>Manage</button><button data-sync ${row.model_asset_id?'':'disabled'}>Sync Studio</button></div></td>`;
-    tr.querySelector('[data-open]').onclick=()=>window.game1WeaponWorkflow.open(row.slug);
-    tr.querySelector('[data-sync]').onclick=()=>weaponSync(row.slug);
-    tr.querySelectorAll('[data-atlas-preview]').forEach(dot=>dot.onclick=()=>window.game1WeaponWorkflow.open(row.slug,'atlas'));
-    body.appendChild(tr);
+  const body = $('weapon-rows');
+  body.innerHTML = '';
+  const count = $('weapon-visible-count');
+  count.textContent = '';
+  if (!weaponState.catalog) {
+    body.innerHTML = `<tr><td colspan="5">${esc(weaponState.catalogError || 'Loading item catalog?')}</td></tr>`;
+    return;
   }
-  $('weapon-visible-count').textContent=`${weaponVisibleItems().length} / ${weaponState.data.items.length}`;
+  const models = new Map(weaponState.data.items.map(model => [model.slug, model]));
+  const items = weaponState.catalog.items.filter(item => item.kind === 'weapon' || item.kind === 'tool')
+    .sort((a, b) => a.sku.localeCompare(b.sku, undefined, {numeric:true}));
+  let shown = 0;
+  for (const item of items) {
+    const slug = item.publishedRevision ? item.publishedModelSlug : item.modelSlug;
+    const model = models.get(slug);
+    if (weaponState.listType !== 'all' && model?.weapon_type !== weaponState.listType) continue;
+    const status = item.retired ? 'Retired' : item.publishedRevision
+      ? (item.draftRevision ? 'Published ? draft changes' : 'Published') : 'Draft';
+    const modelTitle = model ? esc(model.name_en || model.slug) : slug ? esc(slug) + ' ? unavailable' : 'Unassigned';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td title="Item ID: ${esc(item.id)}">${esc(item.sku)}</td><td><b>${esc(item.name)}</b><br><small>${esc(item.slug)}</small></td>
+      <td><small>catalog kind</small><br><b>${esc(item.kind)}</b></td>
+      <td><small>weapon type</small><br><b>${esc(item.balance?.type || model?.weapon_type || 'not assigned')}</b></td>
+      <td>${modelTitle}${model?.model_asset_id ? '<br><small>Model ' + esc(model.model_asset_id) + '</small>' : ''}</td>
+      <td>${status}<div class="row-actions"><button type="button" data-item>Open item</button>
+      ${model ? '<button type="button" data-model>Manage model</button>' : ''}</div></td>`;
+    tr.querySelector('[data-item]').onclick = () => window.game1ItemsOpen(item.id);
+    if (model) tr.querySelector('[data-model]').onclick = () => window.game1WeaponWorkflow.open(model.slug);
+    body.appendChild(tr);
+    shown++;
+  }
+  count.textContent = `${shown} / ${items.length}`;
+  if (!shown) {
+    body.innerHTML = '<tr><td colspan="5">No matching weapons or tools in the item catalog.</td></tr>';
+  }
+}
+
+async function weaponLoadCatalog(){
+  weaponState.catalog = null;
+  weaponState.catalogError = '';
+  weaponRenderRows();
+  try {
+    weaponState.catalog = await request('/api/items');
+  } catch (error) {
+    weaponState.catalogError = error.message;
+  }
+  weaponRenderRows();
 }
 function weaponRenderDetails(row){const host=$('weapon-details');if(!row){host.innerHTML='<span class="muted">select a weapon.</span>';return}const textureHtml=(row.textures||[]).map(tex=>`<div><b>${esc(tex.slot)}</b><span>${esc(tex.source_path)}</span><span>${esc(tex.asset_id||'local')}</span></div>`).join('');host.innerHTML=`<div class="section-title"><div><span>selected weapon</span><h3>${esc(row.name_en)}</h3></div>${weaponStatusTag(row.status)}</div><div class="details-grid"><div><b>slug</b><span>${esc(row.slug)}</span></div><div><b>type</b><span>${esc(row.weapon_type)}</span></div><div><b>model source</b><span>${esc(row.model_source_path||'—')}</span></div><div><b>model asset id</b><span>${esc(row.model_asset_id||'not published')}</span></div><div><b>serverstorage</b><span>${esc(row.server_storage_path||'—')}</span></div><div><b>revision</b><span>${esc(row.revision)}</span></div></div>${textureHtml?`<div class="texture-list">${textureHtml}</div>`:''}`}
 function weaponRenderForm(row){game1WeaponAtlasPicker.render('weapon-atlas-picker','weapon',row,weaponLoad);const configured=!!weaponState.data?.publication?.configured;if(row){$('weapon-model-status').innerHTML=`<strong>${esc(row.name_en)} · ${esc(row.status)}</strong><span>${esc(row.model_source_path||'no model')} · ${(row.textures||[]).length} registered texture(s)</span>`;$('register-weapon').textContent=(weaponState.modelPath||weaponState.texturePaths.length)?'register new revision':'save metadata';}else{$('weapon-model-status').innerHTML='<strong>not registered</strong><span>choose a weapon fbx. textures are optional.</span>';$('register-weapon').textContent='register weapon'}$('register-weapon').disabled=!row&&!weaponState.modelPath;$('publish-weapon').disabled=!row||!configured||!row.model_source_path||!!(row.model_asset_id&&row.model_sha256===row.model_published_sha256);$('sync-weapon').disabled=!row?.model_asset_id;$('activate-weapon').disabled=!row?.model_asset_id;$('publish-weapon').textContent=row?.model_asset_id?'Replace changed Model':'Publish Model';$('weapon-publication-hint').textContent=!row?'Register a weapon and attach an atlas.':!configured?'Configure Open Cloud first.':row.model_asset_id&&row.model_sha256===row.model_published_sha256?'Model is up to date. Atlas versions publish separately in Shared Atlas Registry.':row.model_asset_id?`Publish changed FBX · replace Model ${row.model_asset_id}. Atlas is separate.`:'Publish FBX to create Model ID. Atlas is separate.'}
@@ -49,7 +77,7 @@ function weaponRenderAttackMovement(){const host=$('weapon-attack-movement-rules
 async function weaponSaveAttackMovement(weaponType,row){try{const percent=Number(row.querySelector('[data-percent]').value);if(!Number.isFinite(percent)||percent<0||percent>200)throw Error('movement % must be between 0 and 200');weaponState.data=await request('/api/weapons/attack-movement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({weaponType,animationSet:row.querySelector('[data-animation-set]').value.trim(),locomotionMode:row.querySelector('[data-mode]').value,runSpeedMultiplier:percent/100})});weaponState.data.publication=(await request('/api/weapons')).publication;weaponRenderAttackMovement();toast(`attack movement saved: ${weaponType}`)}catch(error){toast(error.message,true)}}
 function weaponRenderRuntime(){const active=weaponState.data.activeWeaponSlug;const host=$('weapon-runtime-state');if(active){const row=weaponState.data.items.find(item=>item.slug===active);host.className='runtime-state registered';host.innerHTML=`<strong>startup weapon · ${esc(active)}</strong><span>${esc(row?.weapon_type||'')}</span>`}else{host.className='runtime-state bootstrap';host.innerHTML='<strong>unarmed startup</strong><span>animation context: hands</span>'}const pub=weaponState.data.publication||{};$('weapon-publication-state').className=pub.configured?'publication-ready':'publication-missing';$('weapon-publication-state').textContent=pub.configured?`open cloud: ${pub.creatorType} ${pub.creatorId}`:'open cloud: not configured'}
 function weaponRender(){if(!weaponState.data)return;const row=weaponSelected();$('weapon-metric-total').textContent=weaponState.data.summary?.registered||0;$('weapon-metric-published').textContent=weaponState.data.summary?.published||0;$('weapon-metric-active').textContent=weaponState.data.summary?.active||0;weaponRenderRuntime();weaponRenderAttackMovement();weaponRenderListFilters();weaponRenderTree();weaponRenderRows();weaponRenderDetails(row);weaponRenderForm(row)}
-async function weaponLoad(){try{weaponState.data=await request('/api/weapons');const types=weaponState.data.options?.weaponTypes||['dagger','sword','bigsword','bow','dualswords','axe'];await game1WeaponAtlasPicker.refresh();$('weapon-type').innerHTML=types.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');if(weaponState.selected&&!weaponState.data.items.some(x=>x.slug===weaponState.selected))weaponState.selected=null;weaponRender()}catch(error){toast(error.message,true)}}
+async function weaponLoad(){try{weaponState.data=await request('/api/weapons');const types=weaponState.data.options?.weaponTypes||['dagger','sword','bigsword','bow','dualswords','axe'];await game1WeaponAtlasPicker.refresh();$('weapon-type').innerHTML=types.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');if(weaponState.selected&&!weaponState.data.items.some(x=>x.slug===weaponState.selected))weaponState.selected=null;weaponRender();await weaponLoadCatalog()}catch(error){toast(error.message,true)}}
 async function weaponChooseModel(){try{const result=await request('/api/files/choose-weapon-model',{method:'POST'});if(!result.path)return;weaponState.modelPath=result.path;window.game1AssetNameDefaults.fillFromPath($('weapon-name-en'),result.path,weaponSyncSlug,!weaponState.selected);$('picked-weapon-model').textContent=result.path;weaponRenderForm(weaponSelected())}catch(error){toast(error.message,true)}}
 async function weaponChooseTextures(){try{const result=await request('/api/files/choose-weapon-textures',{method:'POST'});weaponState.texturePaths=result.paths||[];$('picked-weapon-textures').textContent=weaponState.texturePaths.length?weaponState.texturePaths.join(' · '):'textures not selected';weaponRenderForm(weaponSelected())}catch(error){toast(error.message,true)}}
 async function weaponRegister(){try{const row=weaponSelected();const nameEn=$('weapon-name-en').value.trim();if(!nameEn)throw Error('name en is required');const slug=row?.slug||weaponSlugify(nameEn);if(!slug)throw Error('english name cannot generate a slug');if(!row&&!weaponState.modelPath)throw Error('choose a weapon fbx first');$('register-weapon').disabled=true;const result=await request('/api/weapons',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug,nameEn,nameRu:$('weapon-name-ru').value.trim(),weaponType:$('weapon-type').value,modelSourcePath:weaponState.modelPath,texturePaths:weaponState.texturePaths})});weaponState.selected=result.slug;weaponState.modelPath='';weaponState.texturePaths=[];await weaponLoad();weaponSetForm(weaponSelected());toast(`registered weapon ${result.slug}`)}catch(error){toast(error.message,true)}finally{weaponRenderForm(weaponSelected())}}

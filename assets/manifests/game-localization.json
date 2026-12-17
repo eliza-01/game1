@@ -14,6 +14,143 @@
     "ko-kr": "한국어"
   },
   "groups": {
+    "quests": {
+      "quests.ron": {
+        "source": "Рон",
+        "translations": {
+          "ru-ru": "Рон",
+          "en-us": "Ron",
+          "de-de": "Ron",
+          "zh-cn": "罗恩",
+          "it-it": "Ron",
+          "es-es": "Ron",
+          "fr-fr": "Ron",
+          "pt-br": "Ron",
+          "ja-jp": "ロン",
+          "ko-kr": "론"
+        }
+      },
+      "quests.talk": {
+        "source": "Поговорить",
+        "translations": {
+          "ru-ru": "Поговорить",
+          "en-us": "Talk",
+          "de-de": "Sprechen",
+          "zh-cn": "交谈",
+          "it-it": "Parla",
+          "es-es": "Hablar",
+          "fr-fr": "Parler",
+          "pt-br": "Conversar",
+          "ja-jp": "話す",
+          "ko-kr": "대화"
+        }
+      },
+      "quests.ron_welcome": {
+        "source": "Привет, вот тебе на первое время. Сходи к кузнецу, сделай инструменты!",
+        "translations": {
+          "ru-ru": "Привет, вот тебе на первое время. Сходи к кузнецу, сделай инструменты!",
+          "en-us": "Hello! Here’s something to get you started. Go see the blacksmith and make some tools!",
+          "de-de": "Hallo! Hier ist etwas für den Anfang. Geh zum Schmied und fertige dir Werkzeuge an!",
+          "zh-cn": "你好！这些给你先用。去找铁匠做些工具吧！",
+          "it-it": "Ciao! Eccoti qualcosa per iniziare. Vai dal fabbro e fabbrica degli attrezzi!",
+          "es-es": "¡Hola! Toma algo para empezar. ¡Ve al herrero y fabrica unas herramientas!",
+          "fr-fr": "Bonjour ! Voici de quoi commencer. Va voir le forgeron et fabrique des outils !",
+          "pt-br": "Olá! Aqui está algo para começar. Vá ao ferreiro e faça algumas ferramentas!",
+          "ja-jp": "やあ！ まずはこれを使ってくれ。鍛冶屋に行って道具を作ろう！",
+          "ko-kr": "안녕! 시작에 필요한 물건이야. 대장장이에게 가서 도구를 만들어 봐!"
+        }
+      },
+      "quests.greetings": {
+        "source": "Приветствие",
+        "translations": {
+          "ru-ru": "Приветствие",
+          "en-us": "Greetings",
+          "de-de": "Begrüßung",
+          "zh-cn": "问候",
+          "it-it": "Saluti",
+          "es-es": "Saludos",
+          "fr-fr": "Salutations",
+          "pt-br": "Saudações",
+          "ja-jp": "あいさつ",
+          "ko-kr": "인사"
+        }
+      },
+      "quests.visit_blacksmith": {
+        "source": "Сходи к кузнецу",
+        "translations": {
+          "ru-ru": "Сходи к кузнецу",
+          "en-us": "Go to the blacksmith",
+          "de-de": "Geh zum Schmied",
+          "zh-cn": "去找铁匠",
+          "it-it": "Vai dal fabbro",
+          "es-es": "Ve al herrero",
+          "fr-fr": "Va voir le forgeron",
+          "pt-br": "Vá ao ferreiro",
+          "ja-jp": "鍛冶屋に行く",
+          "ko-kr": "대장장이에게 가기"
+        }
+      },
+      "quests.pickaxe": {
+        "source": "Кирка",
+        "translations": {
+          "ru-ru": "Кирка",
+          "en-us": "Pickaxe",
+          "de-de": "Spitzhacke",
+          "zh-cn": "镐",
+          "it-it": "Piccone",
+          "es-es": "Pico",
+          "fr-fr": "Pioche",
+          "pt-br": "Picareta",
+          "ja-jp": "つるはし",
+          "ko-kr": "곡괭이"
+        }
+      },
+      "quests.axe": {
+        "source": "Топор",
+        "translations": {
+          "ru-ru": "Топор",
+          "en-us": "Axe",
+          "de-de": "Axt",
+          "zh-cn": "斧头",
+          "it-it": "Ascia",
+          "es-es": "Hacha",
+          "fr-fr": "Hache",
+          "pt-br": "Machado",
+          "ja-jp": "斧",
+          "ko-kr": "도끼"
+        }
+      },
+      "quests.continue": {
+        "source": "Понятно",
+        "translations": {
+          "ru-ru": "Понятно",
+          "en-us": "Got it",
+          "de-de": "Verstanden",
+          "zh-cn": "知道了",
+          "it-it": "Capito",
+          "es-es": "Entendido",
+          "fr-fr": "Compris",
+          "pt-br": "Entendi",
+          "ja-jp": "わかった",
+          "ko-kr": "알겠어"
+        }
+      },
+      "quests.route_unavailable": {
+        "source": "Кузнец сейчас недоступен",
+        "translations": {
+          "ru-ru": "Кузнец сейчас недоступен",
+          "en-us": "The blacksmith is unavailable",
+          "de-de": "Der Schmied ist derzeit nicht verfügbar",
+          "zh-cn": "铁匠暂时不在",
+          "it-it": "Il fabbro non è disponibile",
+          "es-es": "El herrero no está disponible",
+          "fr-fr": "Le forgeron est indisponible",
+          "pt-br": "O ferreiro está indisponível",
+          "ja-jp": "鍛冶屋は今利用できません",
+          "ko-kr": "지금은 대장장이에게 갈 수 없습니다"
+        }
+      }
+    },
     "language": {
       "language.title": {
         "source": "Выберите язык",
@@ -469,6 +606,321 @@
       }
     },
     "hud": {
+      "hud.inventory_keys": {
+        "source": "Ключи",
+        "translations": {
+          "ru-ru": "Ключи",
+          "en-us": "Keys",
+          "de-de": "Schlüssel",
+          "zh-cn": "钥匙",
+          "it-it": "Chiavi",
+          "es-es": "Llaves",
+          "fr-fr": "Clés",
+          "pt-br": "Chaves",
+          "ja-jp": "鍵",
+          "ko-kr": "열쇠"
+        }
+      },
+      "hud.inventory_door_key": {
+        "source": "Ключ от дома",
+        "translations": {
+          "ru-ru": "Ключ от дома",
+          "en-us": "House key",
+          "de-de": "Hausschlüssel",
+          "zh-cn": "房门钥匙",
+          "it-it": "Chiave di casa",
+          "es-es": "Llave de casa",
+          "fr-fr": "Clé de la maison",
+          "pt-br": "Chave da casa",
+          "ja-jp": "家の鍵",
+          "ko-kr": "집 열쇠"
+        }
+      },
+      "hud.inventory_chest_key": {
+        "source": "Ключ от сундука",
+        "translations": {
+          "ru-ru": "Ключ от сундука",
+          "en-us": "Chest key",
+          "de-de": "Truhenschlüssel",
+          "zh-cn": "箱子钥匙",
+          "it-it": "Chiave del forziere",
+          "es-es": "Llave del cofre",
+          "fr-fr": "Clé du coffre",
+          "pt-br": "Chave do baú",
+          "ja-jp": "宝箱の鍵",
+          "ko-kr": "상자 열쇠"
+        }
+      },
+      "hud.inventory_title": {
+        "source": "Инвентарь",
+        "translations": {
+          "ru-ru": "Инвентарь",
+          "en-us": "Inventory",
+          "de-de": "Inventar",
+          "zh-cn": "物品栏",
+          "it-it": "Inventario",
+          "es-es": "Inventario",
+          "fr-fr": "Inventaire",
+          "pt-br": "Inventário",
+          "ja-jp": "所持品",
+          "ko-kr": "인벤토리"
+        }
+      },
+      "hud.inventory_equipment": {
+        "source": "Экипировка",
+        "translations": {
+          "ru-ru": "Экипировка",
+          "en-us": "Equipment",
+          "de-de": "Ausrüstung",
+          "zh-cn": "装备",
+          "it-it": "Equipaggiamento",
+          "es-es": "Equipo",
+          "fr-fr": "Équipement",
+          "pt-br": "Equipamento",
+          "ja-jp": "装備",
+          "ko-kr": "장비"
+        }
+      },
+      "hud.inventory_stats": {
+        "source": "Характеристики",
+        "translations": {
+          "ru-ru": "Характеристики",
+          "en-us": "Character stats",
+          "de-de": "Charakterwerte",
+          "zh-cn": "角色属性",
+          "it-it": "Statistiche",
+          "es-es": "Estadísticas",
+          "fr-fr": "Statistiques",
+          "pt-br": "Atributos",
+          "ja-jp": "能力値",
+          "ko-kr": "능력치"
+        }
+      },
+      "hud.inventory_head": {
+        "source": "Головной убор",
+        "translations": {
+          "ru-ru": "Головной убор",
+          "en-us": "Headwear",
+          "de-de": "Kopfbedeckung",
+          "zh-cn": "头饰",
+          "it-it": "Copricapo",
+          "es-es": "Tocado",
+          "fr-fr": "Couvre-chef",
+          "pt-br": "Chapéu",
+          "ja-jp": "頭装備",
+          "ko-kr": "머리 장비"
+        }
+      },
+      "hud.inventory_shoulders": {
+        "source": "Плечи",
+        "translations": {
+          "ru-ru": "Плечи",
+          "en-us": "Shoulders",
+          "de-de": "Schultern",
+          "zh-cn": "肩部",
+          "it-it": "Spalle",
+          "es-es": "Hombros",
+          "fr-fr": "Épaules",
+          "pt-br": "Ombros",
+          "ja-jp": "肩装備",
+          "ko-kr": "어깨"
+        }
+      },
+      "hud.inventory_upper": {
+        "source": "Тело",
+        "translations": {
+          "ru-ru": "Тело",
+          "en-us": "Torso",
+          "de-de": "Oberkörper",
+          "zh-cn": "躯干",
+          "it-it": "Busto",
+          "es-es": "Torso",
+          "fr-fr": "Torse",
+          "pt-br": "Tronco",
+          "ja-jp": "胴装備",
+          "ko-kr": "상의"
+        }
+      },
+      "hud.inventory_gloves": {
+        "source": "Перчатки",
+        "translations": {
+          "ru-ru": "Перчатки",
+          "en-us": "Gloves",
+          "de-de": "Handschuhe",
+          "zh-cn": "手套",
+          "it-it": "Guanti",
+          "es-es": "Guantes",
+          "fr-fr": "Gants",
+          "pt-br": "Luvas",
+          "ja-jp": "手袋",
+          "ko-kr": "장갑"
+        }
+      },
+      "hud.inventory_lower": {
+        "source": "Штаны",
+        "translations": {
+          "ru-ru": "Штаны",
+          "en-us": "Pants",
+          "de-de": "Hose",
+          "zh-cn": "裤子",
+          "it-it": "Pantaloni",
+          "es-es": "Pantalones",
+          "fr-fr": "Pantalon",
+          "pt-br": "Calças",
+          "ja-jp": "ズボン",
+          "ko-kr": "바지"
+        }
+      },
+      "hud.inventory_boots": {
+        "source": "Ботинки",
+        "translations": {
+          "ru-ru": "Ботинки",
+          "en-us": "Boots",
+          "de-de": "Stiefel",
+          "zh-cn": "靴子",
+          "it-it": "Stivali",
+          "es-es": "Botas",
+          "fr-fr": "Bottes",
+          "pt-br": "Botas",
+          "ja-jp": "ブーツ",
+          "ko-kr": "장화"
+        }
+      },
+      "hud.inventory_level": {
+        "source": "Уровень",
+        "translations": {
+          "ru-ru": "Уровень",
+          "en-us": "Level",
+          "de-de": "Stufe",
+          "zh-cn": "等级",
+          "it-it": "Livello",
+          "es-es": "Nivel",
+          "fr-fr": "Niveau",
+          "pt-br": "Nível",
+          "ja-jp": "レベル",
+          "ko-kr": "레벨"
+        }
+      },
+      "hud.inventory_hp": {
+        "source": "Здоровье",
+        "translations": {
+          "ru-ru": "Здоровье",
+          "en-us": "Health",
+          "de-de": "Gesundheit",
+          "zh-cn": "生命值",
+          "it-it": "Salute",
+          "es-es": "Salud",
+          "fr-fr": "Santé",
+          "pt-br": "Vida",
+          "ja-jp": "体力",
+          "ko-kr": "체력"
+        }
+      },
+      "hud.inventory_damage": {
+        "source": "Урон",
+        "translations": {
+          "ru-ru": "Урон",
+          "en-us": "Damage",
+          "de-de": "Schaden",
+          "zh-cn": "伤害",
+          "it-it": "Danno",
+          "es-es": "Daño",
+          "fr-fr": "Dégâts",
+          "pt-br": "Dano",
+          "ja-jp": "ダメージ",
+          "ko-kr": "피해"
+        }
+      },
+      "hud.inventory_defense": {
+        "source": "Защита",
+        "translations": {
+          "ru-ru": "Защита",
+          "en-us": "Defense",
+          "de-de": "Verteidigung",
+          "zh-cn": "防御",
+          "it-it": "Difesa",
+          "es-es": "Defensa",
+          "fr-fr": "Défense",
+          "pt-br": "Defesa",
+          "ja-jp": "防御",
+          "ko-kr": "방어"
+        }
+      },
+      "hud.inventory_crit": {
+        "source": "Шанс крита",
+        "translations": {
+          "ru-ru": "Шанс крита",
+          "en-us": "Crit chance",
+          "de-de": "Krit. Trefferchance",
+          "zh-cn": "暴击率",
+          "it-it": "Prob. di critico",
+          "es-es": "Prob. de crítico",
+          "fr-fr": "Chances de critique",
+          "pt-br": "Chance de crítico",
+          "ja-jp": "会心率",
+          "ko-kr": "치명타 확률"
+        }
+      },
+      "hud.inventory_all": {
+        "source": "All",
+        "translations": {
+          "ru-ru": "Все",
+          "en-us": "All",
+          "de-de": "Alle",
+          "zh-cn": "全部",
+          "it-it": "Tutti",
+          "es-es": "Todo",
+          "fr-fr": "Tout",
+          "pt-br": "Tudo",
+          "ja-jp": "すべて",
+          "ko-kr": "모두"
+        }
+      },
+      "hud.inventory_gear": {
+        "source": "Снаряжение",
+        "translations": {
+          "ru-ru": "Снаряжение",
+          "en-us": "Gear",
+          "de-de": "Ausrüstung",
+          "zh-cn": "装备",
+          "it-it": "Attrezzatura",
+          "es-es": "Equipo",
+          "fr-fr": "Équipement",
+          "pt-br": "Equipamento",
+          "ja-jp": "装備品",
+          "ko-kr": "장비"
+        }
+      },
+      "hud.inventory_materials": {
+        "source": "Материалы",
+        "translations": {
+          "ru-ru": "Материалы",
+          "en-us": "Materials",
+          "de-de": "Materialien",
+          "zh-cn": "材料",
+          "it-it": "Materiali",
+          "es-es": "Materiales",
+          "fr-fr": "Matériaux",
+          "pt-br": "Materiais",
+          "ja-jp": "素材",
+          "ko-kr": "재료"
+        }
+      },
+      "hud.inventory_empty": {
+        "source": "Здесь пока пусто",
+        "translations": {
+          "ru-ru": "Здесь пока пусто",
+          "en-us": "Nothing here yet",
+          "de-de": "Hier ist noch nichts",
+          "zh-cn": "这里暂时没有物品",
+          "it-it": "Ancora vuoto",
+          "es-es": "Todavía no hay nada",
+          "fr-fr": "Rien pour le moment",
+          "pt-br": "Ainda não há nada",
+          "ja-jp": "まだ何もありません",
+          "ko-kr": "아직 아이템이 없습니다"
+        }
+      },
       "hud.info": {
         "source": "Инфо",
         "translations": {
@@ -1632,6 +2084,66 @@
       }
     },
     "items": {
+      "items.wood": {
+        "source": "Древесина",
+        "translations": {
+          "ru-ru": "Древесина",
+          "en-us": "Wood",
+          "de-de": "Holz",
+          "zh-cn": "木材",
+          "it-it": "Legno",
+          "es-es": "Madera",
+          "fr-fr": "Bois",
+          "pt-br": "Madeira",
+          "ja-jp": "木材",
+          "ko-kr": "목재"
+        }
+      },
+      "items.planks": {
+        "source": "Доски",
+        "translations": {
+          "ru-ru": "Доски",
+          "en-us": "Planks",
+          "de-de": "Bretter",
+          "zh-cn": "木板",
+          "it-it": "Assi",
+          "es-es": "Tablas",
+          "fr-fr": "Planches",
+          "pt-br": "Tábuas",
+          "ja-jp": "板材",
+          "ko-kr": "널빤지"
+        }
+      },
+      "items.iron_ore": {
+        "source": "Железная руда",
+        "translations": {
+          "ru-ru": "Железная руда",
+          "en-us": "Iron Ore",
+          "de-de": "Eisenerz",
+          "zh-cn": "铁矿石",
+          "it-it": "Minerale di ferro",
+          "es-es": "Mineral de hierro",
+          "fr-fr": "Minerai de fer",
+          "pt-br": "Minério de ferro",
+          "ja-jp": "鉄鉱石",
+          "ko-kr": "철광석"
+        }
+      },
+      "items.steel": {
+        "source": "Сталь",
+        "translations": {
+          "ru-ru": "Сталь",
+          "en-us": "Steel",
+          "de-de": "Stahl",
+          "zh-cn": "钢",
+          "it-it": "Acciaio",
+          "es-es": "Acero",
+          "fr-fr": "Acier",
+          "pt-br": "Aço",
+          "ja-jp": "鋼",
+          "ko-kr": "강철"
+        }
+      },
       "items.newbie_bow": {
         "source": "Лук Новичка",
         "translations": {

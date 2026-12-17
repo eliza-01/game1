@@ -31,7 +31,10 @@
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "Game1Server": {
-        "$path": "src/server"
+        "$path": "src/server",
+        "QuestDialogData": {
+          "$path": "assets/manifests/quest-dialogs.model.json"
+        }
       }
     },
     "StarterPlayer": {

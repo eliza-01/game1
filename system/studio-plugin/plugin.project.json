@@ -328,6 +328,12 @@
       "StudioRescueRoutes": {
         "$path": "modules/StudioRescueRoutes.luau"
       },
+      "StudioQuestRoutes": {
+        "$path": "modules/StudioQuestRoutes.luau"
+      },
+      "QuestRouteGeometry": {
+        "$path": "../../src/shared/world/QuestRouteGeometry.luau"
+      },
       "WaterProfile": {
         "$path": "../../src/shared/world/WaterProfile.luau"
       },

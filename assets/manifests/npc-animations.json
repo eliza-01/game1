@@ -712,11 +712,11 @@
       "slot": "idle_special",
       "variant": 1,
       "clip_id": "npc__warsmith__1hs__idle_special__01",
-      "weight": 31,
+      "weight": 30,
       "looped": 0,
       "priority": "Idle",
       "created_at": 1791964441.2710176,
-      "updated_at": 1792149650.3808606,
+      "updated_at": 1797454275.873534,
       "weapon_set": "1hs",
       "disarm": 0,
       "compatible_sets": null

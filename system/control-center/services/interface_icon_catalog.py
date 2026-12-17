@@ -6,7 +6,7 @@ import hashlib
 from services.atlas_source_review import AtlasSourceReview
 
 
-GAMEPLAY_ATLAS = 'interface_gameplay_01_640x512_atlas'
+GAMEPLAY_ATLAS = 'interface_actions_01_1024x512_atlas'
 
 
 def refresh_gameplay_moderation(registry, *, api_key, name=GAMEPLAY_ATLAS):

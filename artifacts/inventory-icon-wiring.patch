@@ -1,0 +1,266 @@
+diff --git a/assets/authoring/ui/gameplay_icon_assignments.json b/assets/authoring/ui/gameplay_icon_assignments.json
+--- a/assets/authoring/ui/gameplay_icon_assignments.json
++++ b/assets/authoring/ui/gameplay_icon_assignments.json
+@@ -1,4 +1,8 @@
+ {
++  "ChestKey": {
++    "atlas": "interface_items_01_768x640_atlas",
++    "sprite": "item.chest_key"
++  },
+   "ChestOpen": {
+     "atlas": "interface_actions_01_1024x512_atlas",
+     "sprite": "badge.chest_open"
+@@ -15,6 +19,10 @@
+     "atlas": "interface_actions_01_1024x512_atlas",
+     "sprite": "badge.fire"
+   },
++  "HouseKey": {
++    "atlas": "interface_items_01_768x640_atlas",
++    "sprite": "item.house_key"
++  },
+   "Pickup": {
+     "atlas": "interface_actions_01_1024x512_atlas",
+     "sprite": "badge.raise"
+@@ -30,5 +38,29 @@
+   "WateringCan": {
+     "atlas": "interface_actions_01_1024x512_atlas",
+     "sprite": "badge.water_can"
++  },
++  "carrot": {
++    "atlas": "interface_items_01_768x640_atlas",
++    "sprite": "item.carrot"
++  },
++  "iron_ore": {
++    "atlas": "interface_items_01_768x640_atlas",
++    "sprite": "item.iron_ore"
++  },
++  "onion": {
++    "atlas": "interface_items_01_768x640_atlas",
++    "sprite": "item.onion"
++  },
++  "planks": {
++    "atlas": "interface_items_01_768x640_atlas",
++    "sprite": "item.planks"
++  },
++  "steel": {
++    "atlas": "interface_items_01_768x640_atlas",
++    "sprite": "item.steel"
++  },
++  "wood": {
++    "atlas": "interface_items_01_768x640_atlas",
++    "sprite": "item.wood"
+   }
+ }
+diff --git a/assets/manifests/items.json b/assets/manifests/items.json
+--- a/assets/manifests/items.json
++++ b/assets/manifests/items.json
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": 1,
+-  "revision": 4,
++  "revision": 5,
+   "items": [
+     {
+       "id": 1,
+@@ -28,7 +28,7 @@
+       "description": "Processed wood used in crafting and construction.",
+       "kind": "material",
+       "subtype": "processed",
+-      "iconKey": "",
++      "iconKey": "planks",
+       "weightGrams": 100,
+       "referencePrice": 1,
+       "maxStack": 9999,
+@@ -47,7 +47,7 @@
+       "description": "Raw ore used to make steel.",
+       "kind": "material",
+       "subtype": "raw",
+-      "iconKey": "",
++      "iconKey": "iron_ore",
+       "weightGrams": 100,
+       "referencePrice": 1,
+       "maxStack": 9999,
+@@ -66,7 +66,7 @@
+       "description": "Processed metal used to craft tools and weapons.",
+       "kind": "material",
+       "subtype": "processed",
+-      "iconKey": "",
++      "iconKey": "steel",
+       "weightGrams": 100,
+       "referencePrice": 1,
+       "maxStack": 9999,
+diff --git a/src/client/HudIconArt.luau b/src/client/HudIconArt.luau
+--- a/src/client/HudIconArt.luau
++++ b/src/client/HudIconArt.luau
+@@ -77,6 +77,13 @@
+     Coins = "badge.coins",
+     DoorClosed = "badge.door_closed",
+     DoorOpen = "badge.door_open",
++    GearBoots = "slot.boots",
++    GearGloves = "slot.gloves",
++    GearHead = "slot.hair_accessory",
++    GearLower = "slot.pants",
++    GearShoulders = "slot.shoulders",
++    GearUpper = "slot.torso",
++    InventoryToggle = "button.inventory",
+     Jump = "badge.run",
+     LockClosed = "badge.lock_closed",
+     LockOpen = "badge.lock_open",
+@@ -87,13 +94,21 @@
+     sword = "badge.sword",
+ })
+ art.Bindings = table.freeze({
++    ["ChestKey"] = table.freeze({Image = "rbxassetid://110801863242713", Rect = table.freeze({384, 0, 128, 128})}),
+     ["ChestOpen"] = table.freeze({Image = "rbxassetid://87451072589386", Rect = table.freeze({256, 0, 128, 128})}),
+     ["Cooking"] = table.freeze({Image = "rbxassetid://87451072589386", Rect = table.freeze({512, 0, 128, 128})}),
+     ["Dialogue"] = table.freeze({Image = "rbxassetid://87451072589386", Rect = table.freeze({768, 0, 128, 128})}),
+     ["Fire"] = table.freeze({Image = "rbxassetid://87451072589386", Rect = table.freeze({128, 128, 128, 128})}),
++    ["HouseKey"] = table.freeze({Image = "rbxassetid://110801863242713", Rect = table.freeze({384, 128, 128, 128})}),
+     ["Pickup"] = table.freeze({Image = "rbxassetid://87451072589386", Rect = table.freeze({640, 128, 128, 128})}),
+     ["ShutterOpen"] = table.freeze({Image = "rbxassetid://87451072589386", Rect = table.freeze({256, 256, 128, 128})}),
+     ["WaterBucket"] = table.freeze({Image = "rbxassetid://87451072589386", Rect = table.freeze({0, 256, 128, 128})}),
+     ["WateringCan"] = table.freeze({Image = "rbxassetid://87451072589386", Rect = table.freeze({128, 256, 128, 128})}),
++    ["carrot"] = table.freeze({Image = "rbxassetid://110801863242713", Rect = table.freeze({256, 0, 128, 128})}),
++    ["iron_ore"] = table.freeze({Image = "rbxassetid://110801863242713", Rect = table.freeze({512, 128, 128, 128})}),
++    ["onion"] = table.freeze({Image = "rbxassetid://110801863242713", Rect = table.freeze({384, 256, 128, 128})}),
++    ["planks"] = table.freeze({Image = "rbxassetid://110801863242713", Rect = table.freeze({512, 256, 128, 128})}),
++    ["steel"] = table.freeze({Image = "rbxassetid://110801863242713", Rect = table.freeze({256, 384, 128, 128})}),
++    ["wood"] = table.freeze({Image = "rbxassetid://110801863242713", Rect = table.freeze({128, 512, 128, 128})}),
+ })
+ return table.freeze(art)
+diff --git a/src/client/inventory/InventoryKeyList.luau b/src/client/inventory/InventoryKeyList.luau
+--- a/src/client/inventory/InventoryKeyList.luau
++++ b/src/client/inventory/InventoryKeyList.luau
+@@ -57,7 +57,7 @@
+                 icon.BackgroundTransparency = 1
+                 icon.ZIndex = row.ZIndex+1
+                 icon.Parent = row
+-                Icons.Mount(icon,"HouseKey",Color3.fromRGB(221,187,115),1)
++                Icons.Mount(icon,if data.kind == "door" then "HouseKey" else "ChestKey",nil,1)
+                 local plot = if type(data.plotIndex) == "number"
+                     then Language.Translate("creation.plot_number",{number=string.format("%02d",data.plotIndex)}) else "—"
+                 local kind = if data.kind == "door" then "hud.inventory_door_key" else "hud.inventory_chest_key"
+diff --git a/src/client/inventory/InventoryPanel.luau b/src/client/inventory/InventoryPanel.luau
+--- a/src/client/inventory/InventoryPanel.luau
++++ b/src/client/inventory/InventoryPanel.luau
+@@ -73,13 +73,10 @@
+     local toggle = button(gui,"InventoryToggle",0,0,126,42)
+     toggle.AnchorPoint = Vector2.new(1,1)
+     toggle.Position = UDim2.new(1,-16,1,-14)
+-    local icon = place(Instance.new("Frame"),toggle,"GridIcon",12,13,16,16,5)
++    local icon = place(Instance.new("Frame"),toggle,"InventoryIcon",8,8,26,26,5)
+     icon.BackgroundTransparency = 1
+-    for i = 0,3 do
+-        local cell = place(Instance.new("Frame"),icon,"Cell"..i,(i%2)*9,math.floor(i/2)*9,7,7,5)
+-        shape(cell,GOLD,1)
+-    end
+-    local toggleText = label(toggle,"Caption",34,0,84,42,12,INK,true,5)
++    Icons.Mount(icon,"InventoryToggle",nil,1)
++    local toggleText = label(toggle,"Caption",38,0,80,42,12,INK,true,5)
+     toggle.Text = ""
+     local close = button(root,"Close",668,15,34,32)
+     close.Text = "×"
+diff --git a/src/client/npc/NpcDialogController.luau b/src/client/npc/NpcDialogController.luau
+--- a/src/client/npc/NpcDialogController.luau
++++ b/src/client/npc/NpcDialogController.luau
+@@ -2,6 +2,7 @@
+ local Players = game:GetService("Players")
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
++local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
+ local Guide = require(script.Parent:WaitForChild("QuestDirectionGuide"))
+ local PromptLocalization = require(script.Parent:WaitForChild("NpcPromptLocalization"))
+ local Controller = {}
+@@ -79,7 +80,16 @@
+             item.Parent = card
+             return item
+         end
+-        label("NpcName", data.nameKey, 10, 32, 23)
++        local icon = Instance.new("Frame")
++        icon.Name = "DialogueIcon"
++        icon.Position = UDim2.fromOffset(18, 10)
++        icon.Size = UDim2.fromOffset(32, 32)
++        icon.BackgroundTransparency = 1
++        icon.Parent = card
++        Icons.Mount(icon, "Dialogue", nil, 1)
++        local title = label("NpcName", data.nameKey, 10, 32, 23)
++        title.Position = UDim2.fromOffset(58, 10)
++        title.Size = UDim2.new(1, -76, 0, 32)
+         label("Dialogue", data.textKey, 46, 65, 16)
+         for i, toolKey in ipairs(data.toolKeys) do
+             local item = label("Tool_" .. i, toolKey, 120, 32, 14)
+diff --git a/src/shared/items/ItemCatalog.luau b/src/shared/items/ItemCatalog.luau
+--- a/src/shared/items/ItemCatalog.luau
++++ b/src/shared/items/ItemCatalog.luau
+@@ -1,6 +1,6 @@
+ -- Generated from assets/manifests/items.json. Do not edit.
+ local HttpService = game:GetService("HttpService")
+-local rows = HttpService:JSONDecode([=[[{"id":1,"slug":"wood","name":"Wood","description":"A basic material used in crafting and construction.","kind":"material","subtype":"raw","iconKey":"wood","weightGrams":100,"referencePrice":1,"maxStack":9999,"permissions":{"tradeable":true,"droppable":true,"destroyable":true,"sellable":true,"depositable":true}},{"id":2,"slug":"planks","name":"Planks","description":"Processed wood used in crafting and construction.","kind":"material","subtype":"processed","iconKey":"","weightGrams":100,"referencePrice":1,"maxStack":9999,"permissions":{"tradeable":true,"droppable":true,"destroyable":true,"sellable":true,"depositable":true}},{"id":3,"slug":"iron_ore","name":"Iron Ore","description":"Raw ore used to make steel.","kind":"material","subtype":"raw","iconKey":"","weightGrams":100,"referencePrice":1,"maxStack":9999,"permissions":{"tradeable":true,"droppable":true,"destroyable":true,"sellable":true,"depositable":true}},{"id":4,"slug":"steel","name":"Steel","description":"Processed metal used to craft tools and weapons.","kind":"material","subtype":"processed","iconKey":"","weightGrams":100,"referencePrice":1,"maxStack":9999,"permissions":{"tradeable":true,"droppable":true,"destroyable":true,"sellable":true,"depositable":true}}]]=])
++local rows = HttpService:JSONDecode([=[[{"id":1,"slug":"wood","name":"Wood","description":"A basic material used in crafting and construction.","kind":"material","subtype":"raw","iconKey":"wood","weightGrams":100,"referencePrice":1,"maxStack":9999,"permissions":{"tradeable":true,"droppable":true,"destroyable":true,"sellable":true,"depositable":true}},{"id":2,"slug":"planks","name":"Planks","description":"Processed wood used in crafting and construction.","kind":"material","subtype":"processed","iconKey":"planks","weightGrams":100,"referencePrice":1,"maxStack":9999,"permissions":{"tradeable":true,"droppable":true,"destroyable":true,"sellable":true,"depositable":true}},{"id":3,"slug":"iron_ore","name":"Iron Ore","description":"Raw ore used to make steel.","kind":"material","subtype":"raw","iconKey":"iron_ore","weightGrams":100,"referencePrice":1,"maxStack":9999,"permissions":{"tradeable":true,"droppable":true,"destroyable":true,"sellable":true,"depositable":true}},{"id":4,"slug":"steel","name":"Steel","description":"Processed metal used to craft tools and weapons.","kind":"material","subtype":"processed","iconKey":"steel","weightGrams":100,"referencePrice":1,"maxStack":9999,"permissions":{"tradeable":true,"droppable":true,"destroyable":true,"sellable":true,"depositable":true}}]]=])
+ local byId, bySlug = {}, {}
+ for _, item in ipairs(rows) do
+     table.freeze(item.permissions)
+diff --git a/system/control-center/services/gameplay_icon_library.py b/system/control-center/services/gameplay_icon_library.py
+--- a/system/control-center/services/gameplay_icon_library.py
++++ b/system/control-center/services/gameplay_icon_library.py
+@@ -11,6 +11,7 @@
+ from PIL import Image
+ 
+ from services.interface_icon_catalog import GAMEPLAY_ATLAS
++from services.item_catalog import ICON_KEYS
+ from services.texture_atlas_registry import parse_filename
+ 
+ # Stable consumer identities, not localized labels or GUI instance names.
+@@ -22,7 +23,12 @@
+     'WeaponMenu': 'badge.sword', 'AppearanceLockClosed': 'badge.lock_closed', 'AppearanceLockOpen': 'badge.lock_open',
+     'Fire': None, 'ShutterOpen': None, 'ChestOpen': None, 'Cooking': None,
+     'Dialogue': None, 'WaterBucket': None, 'Pickup': None, 'WateringCan': None,
+-    **dict.fromkeys(('Aim','Settings','Save','wood','carrot','onion','potato','meal','Skill1','Skill2','Skill3','Skill4')),
++    'InventoryToggle': 'button.inventory',
++    'GearHead': 'slot.hair_accessory', 'GearShoulders': 'slot.shoulders',
++    'GearUpper': 'slot.torso', 'GearGloves': 'slot.gloves',
++    'GearLower': 'slot.pants', 'GearBoots': 'slot.boots',
++    **dict.fromkeys(('HouseKey', 'ChestKey', 'Aim', 'Settings', 'Save', 'Skill1', 'Skill2', 'Skill3', 'Skill4')),
++    **dict.fromkeys(key for key in ICON_KEYS if key),
+ }
+ LOCK = RLock()
+ NAME = re.compile(r'interface_[a-z][a-z0-9_]*_[0-9]{2,}_\d+x\d+_atlas')
+diff --git a/system/control-center/services/item_catalog.py b/system/control-center/services/item_catalog.py
+--- a/system/control-center/services/item_catalog.py
++++ b/system/control-center/services/item_catalog.py
+@@ -12,7 +12,7 @@
+ RUNTIME = 'src/shared/items/ItemCatalog.luau'
+ SUBTYPES = ('raw', 'processed', 'component')
+ # Existing semantic consumer keys in Interface / Icons (not Roblox asset IDs).
+-ICON_KEYS = ('', 'wood', 'carrot', 'onion', 'potato', 'meal')
++ICON_KEYS = ('', 'wood', 'planks', 'iron_ore', 'steel', 'carrot', 'onion', 'potato', 'meal')
+ FLAGS = ('tradeable', 'droppable', 'destroyable', 'sellable', 'depositable')
+ FIELDS = {'slug', 'name', 'description', 'kind', 'subtype', 'iconKey', 'weightGrams', 'referencePrice', 'maxStack', 'permissions'}
+ MAX_ID = 2_147_483_647
+diff --git a/system/verify/test_m739_gameplay_icon_library.py b/system/verify/test_m739_gameplay_icon_library.py
+--- a/system/verify/test_m739_gameplay_icon_library.py
++++ b/system/verify/test_m739_gameplay_icon_library.py
+@@ -31,7 +31,8 @@
+         (self.root/'.control-center').mkdir()
+         for name in ('hud_icon_glyphs.luau',lib.GAMEPLAY_ATLAS+'.json'):
+             shutil.copy2(ROOT/'assets/authoring/ui'/name,self.folder/name)
+-        Image.new('RGBA',(640,512),(255,255,255,128)).save(self.folder/(lib.GAMEPLAY_ATLAS+'.png'))
++        self.atlas = lib.read_map(self.root, lib.GAMEPLAY_ATLAS)
++        Image.new('RGBA',(self.atlas['width'],self.atlas['height']),(255,255,255,128)).save(self.folder/(lib.GAMEPLAY_ATLAS+'.png'))
+         self.registry=AtlasRegistry(self.root)
+         variant=self.registry.register_file(str(self.folder/(lib.GAMEPLAY_ATLAS+'.png')))
+         with self.registry.connect() as db:
+@@ -78,9 +79,11 @@
+         self.assertEqual(old,self.target.read_bytes())
+         self.publish()
+         before=self.get()['revision']
+-        self.assertEqual(self.save({'Attack':ref,'Skill1':ref,'Jump':{'atlas':lib.GAMEPLAY_ATLAS,'sprite':'slot.run'}})[0],200)
++        self.assertEqual(self.save({'Attack':ref,'Skill1':ref,'Jump':{'atlas':lib.GAMEPLAY_ATLAS,'sprite':'badge.coins'}})[0],200)
+         text=self.target.read_text();self.assertIn('["Attack"] = table.freeze({Image = "rbxassetid://98765", Rect = table.freeze({0, 0, 64, 64})})',text)
+-        self.assertIn('["Jump"] = table.freeze({Image = "rbxassetid://12345", Rect = table.freeze({0, 256, 128, 128})})',text)
++        coin = self.atlas['sprites']['badge.coins']
++        rect = ', '.join(map(str, coin['offset'] + coin['size']))
++        self.assertIn(f'["Jump"] = table.freeze({{Image = "rbxassetid://12345", Rect = table.freeze({{{rect}}})}})',text)
+         self.assertIn('["Skill1"]',text);self.assertEqual(runtime_image_id(self.root),'12345')
+         self.assertEqual(self.registry.binding('interface','gameplay:'+NAME)['published_id'],'98765')
+         self.assertEqual(self.save({},before)[0],400)

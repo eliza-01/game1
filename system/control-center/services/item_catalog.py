@@ -11,8 +11,10 @@ from .sound_timelines import atomic_text
 MANIFEST = 'assets/manifests/items.json'
 RUNTIME = 'src/shared/items/ItemCatalog.luau'
 SUBTYPES = ('raw', 'processed', 'component')
+KINDS = ('material', 'weapon', 'tool')
+EQUIPMENT_FIELDS = {'modelSlug', 'balanceId'}
 # Existing semantic consumer keys in Interface / Icons (not Roblox asset IDs).
-ICON_KEYS = ('', 'wood', 'carrot', 'onion', 'potato', 'meal')
+ICON_KEYS = ('', 'wood', 'planks', 'iron_ore', 'steel', 'carrot', 'onion', 'potato', 'meal')
 FLAGS = ('tradeable', 'droppable', 'destroyable', 'sellable', 'depositable')
 FIELDS = {'slug', 'name', 'description', 'kind', 'subtype', 'iconKey', 'weightGrams', 'referencePrice', 'maxStack', 'permissions'}
 MAX_ID = 2_147_483_647
@@ -34,24 +36,33 @@ def integer(value, field, low, high):
 
 
 def normalize(row):
-    if not isinstance(row, dict) or set(row) != FIELDS:
+    if not isinstance(row, dict) or row.get('kind') not in KINDS:
+        raise ValueError('Choose a supported item type')
+    kind = row['kind']
+    if set(row) != (FIELDS if kind == 'material' else FIELDS | EQUIPMENT_FIELDS):
         raise ValueError('Item requires exactly the supported template fields')
     slug = text(row['slug'], 'slug', 64)
     if not re.fullmatch(r'[a-z][a-z0-9]*(?:_[a-z0-9]+)*', slug):
         raise ValueError('slug must be canonical lower snake_case')
-    if row['kind'] != 'material' or row['subtype'] not in SUBTYPES:
-        raise ValueError('Only material templates (raw / processed / component) are supported in this revision')
+    if row['subtype'] not in (SUBTYPES if kind == 'material' else ('equipment',)):
+        raise ValueError('Item subtype does not match its type')
     if row['iconKey'] not in ICON_KEYS:
         raise ValueError('Choose an existing item icon key or leave it unassigned')
     permissions = row['permissions']
     if not isinstance(permissions, dict) or set(permissions) != set(FLAGS) or any(type(v) is not bool for v in permissions.values()):
         raise ValueError('Item permissions must be explicit booleans')
-    return dict(slug=slug, name=text(row['name'], 'name', 80), description=text(row['description'], 'description', 240, False),
-                kind='material', subtype=row['subtype'], iconKey=row['iconKey'],
+    result = dict(slug=slug, name=text(row['name'], 'name', 80), description=text(row['description'], 'description', 240, False),
+                kind=kind, subtype=row['subtype'], iconKey=row['iconKey'],
                 weightGrams=integer(row['weightGrams'], 'weightGrams', 0, 1_000_000_000),
                 referencePrice=integer(row['referencePrice'], 'referencePrice', 0, MAX_ID),
                 maxStack=integer(row['maxStack'], 'maxStack', 1, 1_000_000),
                 permissions={k: permissions[k] for k in FLAGS})
+    if kind != 'material':
+        if result['maxStack'] != 1:
+            raise ValueError('Equipment must have a stack limit of one')
+        result['modelSlug'] = text(row['modelSlug'], 'modelSlug', 64, False)
+        result['balanceId'] = text(row['balanceId'], 'balanceId', 64, False)
+    return result
 
 
 def validate(data):
@@ -62,10 +73,15 @@ def validate(data):
         raise ValueError('items must be a list')
     ids, slugs, rows = set(), set(), []
     for row in data['items']:
-        if not isinstance(row, dict) or set(row) != FIELDS | {'id'}:
+        if not isinstance(row, dict) or 'id' not in row:
             raise ValueError('Invalid item record')
         item_id = integer(row['id'], 'id', 1, MAX_ID)
-        item = normalize({k: v for k, v in row.items() if k != 'id'})
+        retired = row.get('retired', False)
+        if type(retired) is not bool:
+            raise ValueError('Invalid item retirement state')
+        item = normalize({k: v for k, v in row.items() if k not in ('id', 'retired')})
+        if retired:
+            item['retired'] = True
         if item_id in ids or item['slug'] in slugs:
             raise ValueError('Duplicate item ID or slug')
         ids.add(item_id); slugs.add(item['slug'])

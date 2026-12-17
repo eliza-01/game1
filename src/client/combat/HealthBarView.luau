@@ -74,6 +74,8 @@ end
 local NpcDisplayNameFormatter = require(script.Parent:WaitForChild("NpcDisplayNameFormatter"))
 local function displayName(model: Model, monster: boolean): string
     local personalName = model:GetAttribute("NpcDisplayName")
+    local nameKey = model:GetAttribute("NpcDisplayNameKey")
+    if type(nameKey) == "string" and Language.Has(nameKey) then return Language.Translate(nameKey) end
     if model:GetAttribute("NpcDefinitionId") ~= nil and type(personalName) == "string" and personalName ~= "" then
         return personalName -- explicit name, no slug formatter or digit stripping
     end
@@ -423,7 +425,7 @@ function HealthBarView.Create(): any
         for _, attribute in ipairs({"GameplayTestZone", "GameplayTestKind", "MonsterDisplayName", "MonsterNameEn"}) do
             connect(model:GetAttributeChangedSignal(attribute), refreshPortrait)
         end
-        for _, attribute in ipairs({"Level", "MonsterAggressive", "MonsterRarity", "MonsterNameRu", "NpcDisplayName", "CharacterDisplayName"}) do
+        for _, attribute in ipairs({"Level", "MonsterAggressive", "MonsterRarity", "MonsterNameRu", "NpcDisplayName", "NpcDisplayNameKey", "CharacterDisplayName"}) do
             connect(model:GetAttributeChangedSignal(attribute), function() view.ApplyStyle(currentStyle) end)
         end
         if model:GetAttribute("Game1NpcRuntime") == true or model:GetAttribute("NpcSlug") ~= nil then

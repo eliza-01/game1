@@ -26,7 +26,7 @@ const quote = v => typeof v === 'string' ? JSON.stringify(v) : typeof v !== 'obj
   : Array.isArray(v) ? '{'+v.map(quote).join(',')+'}' : '{'+Object.entries(v).map(([k,x])=>'['+quote(k)+']='+quote(x)).join(',')+'}';
 const vm = await LuauState.createAsync();
 const server = ['NpcInteractionService','NpcCatalog','NpcCapabilityRegistry','NpcInteractionPolicy','DialogService','QuestService','PurchaseQuestPlan','PurchaseQuestProgress','PurchaseQuestTutorial','NpcDialogService','ShopService','ShopOfferBook'];
-const client = ['NpcModal','NpcDialogController','PurchaseQuestText','ShopWindow','ShopQuestFocus','ShopUi','ShopDetail','QuestDirectionGuide','NpcPromptLocalization','NpcText'];
+const client = ['NpcModal','NpcDialogController','PurchaseQuestText','ShopWindow','ShopQuestFocus','ShopUi','ShopDetail','QuestDirectionGuide','NpcPromptController','NpcPromptLocalization','NpcText'];
 const modules = {};
 modules.OwnershipKind = 'modules.OwnershipKind=function()\n'+read('src/shared/items/OwnershipKind.luau')+'\nend';
 modules.HudIconArt = 'modules.HudIconArt=function()\n'+read('src/client/HudIconArt.luau')+'\nend';
@@ -49,9 +49,11 @@ local function signal()
         Fire=function(self,...) for f in table.clone(callbacks) do f(...) end end}
 end
 local remotes,registry,history = {},{},{}
-local guid, vectors, decodes = 0,0,0
-local playerGui={}
-local Players={PlayerRemoving=signal(),LocalPlayer={CharacterRemoving=signal(),WaitForChild=function() return playerGui end,GetAttribute=function() return false end}}
+local guid, vectors, decodes, now = 0,0,0,0
+local os={clock=function()return now end}
+local playerGui={GetAttributeChangedSignal=function()return signal()end}
+local Players={PlayerRemoving=signal(),LocalPlayer={CharacterRemoving=signal(),CharacterAdded=signal(),
+    WaitForChild=function() return playerGui end,GetAttribute=function() return false end}}
 local root={Position={}}
 local function actor() return {GetAttribute=function() return nil end} end
 local function newPlayer()
@@ -73,7 +75,8 @@ local clientLocale={Has=function(key) return dictionary[key] ~= nil end,
     Translate=function(key) return locale.Translate(activeLocale,key) end,
     Current=function() return activeLocale end, Changed=signal()}
 local added, removed, tags = signal(), signal(), {}
-local collection = {GetInstanceAddedSignal=function(_,tag) assert(tag==tags.prompt); return added end,
+local collection = {HasTag=function(_,prompt,tag)return prompt.testNPC==true and tag==tags.prompt end,
+    GetInstanceAddedSignal=function(_,tag) assert(tag==tags.prompt); return added end,
     GetInstanceRemovedSignal=function(_,tag) assert(tag==tags.prompt); return removed end, GetTagged=function()return {} end}
 local RuntimeWindow
 local Interaction = {Start=function() end,IsAllowed=function() return openAllowed end,
@@ -93,12 +96,19 @@ local function wait(self,name)
 end
 local x={WaitForChild=wait}
 local script={Parent=setmetatable({Parent=x},{__index=x})}
-local game={GetService=function(_,k) return ({Players=Players,ReplicatedStorage=x,HttpService=http,CollectionService=collection})[k] end}
+local touchInput={PreferredInput="Touch",TouchEnabled=true,InputChanged=signal(),InputEnded=signal(),WindowFocusReleased=signal(),
+    GetPropertyChangedSignal=function()return signal()end,GetFocusedTextBox=function()return nil end}
+local nativePrompts={PromptShown=signal(),PromptHidden=signal(),PromptButtonHoldBegan=signal(),PromptButtonHoldEnded=signal()}
+local guiService={GetPropertyChangedSignal=function()return signal()end,MenuIsOpen=false}
+local game={GetService=function(_,k) return ({Players=Players,ReplicatedStorage=x,HttpService=http,CollectionService=collection,
+    GuiService=guiService,UserInputService=touchInput,ProximityPromptService=nativePrompts})[k] end}
 local Vector3={new=function(a,b,c) vectors+=1; return {X=a,Y=b,Z=c,tag="Vector3"} end}
 local function typeof(v) if type(v)=="table" and v.tag=="Vector3" then return v.tag end; return type(v) end
 local function empty() return {} end
-local UDim,UDim2,Vector2,Color3 = {new=empty},{fromScale=empty,fromOffset=empty,new=empty},{new=empty},{fromRGB=empty,new=empty}
-local Enum=setmetatable({},{__index=function() return {} end})
+local vecmt={__sub=function(a,b)return {Magnitude=math.abs(a.X-b.X)+math.abs(a.Y-b.Y)}end}
+local function position(x,y)return setmetatable({X=x,Y=y},vecmt)end
+local UDim,UDim2,Vector2,Color3 = {new=empty},{fromScale=empty,fromOffset=empty,new=empty},{new=position},{fromRGB=empty,new=empty}
+local Enum=setmetatable({},{__index=function() return setmetatable({},{__index=function(_,k)return k end}) end})
 local created={}
 local delayRouteReply, deferredRouteReply = false, nil
 local Instance={new=function(kind)
@@ -161,6 +171,8 @@ cache.HudIcons = {Has=function(key) return canShowTools and atlas[key] ~= nil en
         table.insert(iconMounts,{parent=parent,key=key,binding=atlas[key]})
     end}
 local function mod(name) return require({Name=name}) end
+-- Native ProximityPrompt UI is tested in npc_prompt_presentation.mjs.
+cache.NpcPromptController={Start=function() mod("NpcPromptLocalization").Start() end}
 local function spawn(role)
     local id; for k,v in fixture.assignments do if v==role then id=k end end
     local attrs={NpcSlug=if role=="jimm" then "warsmith" else "guard_02",NpcDefinitionId=id}
@@ -243,9 +255,16 @@ registry[ron](player)
 assert(#list("ScreenGui","Name")==2 and #iconMounts==4) -- just Dialogue; captions still render
 assert(guideActive and guideStops==0) -- Ron has the same displayed instance name but a different definition
 local withoutIcons = list("ScreenGui","Name")[2]
+local firstTokenAfterClose=history[#history].data.options[1].id
+local firstInteractionAfterClose=history[#history].data.interactionId
 canShowTools=true
 registry[ron](player)
+assert(not withoutIcons.dead and #list("ScreenGui","Name")==2)
+assert(history[#history].data.options[1].id==firstTokenAfterClose and history[#history].data.interactionId==firstInteractionAfterClose)
+withoutIcons:Destroy()
+registry[ron](player)
 assert(withoutIcons.dead and #list("ScreenGui","Name")==3)
+assert(history[#history].data.interactionId==firstInteractionAfterClose) -- real reopen after closing, same valid token
 local diagnostic=history[#history]
 local buttons={}
 for _,o in created do if o.kind=="TextButton" and o.LayoutOrder then buttons[o.LayoutOrder]=o end end
@@ -267,6 +286,7 @@ assert(history[#history].name=="NpcDialogOpened")
 -- Use the current authoring shape: Ron offers the quest; Jimm alone has the shop.
 fixture.quests.greetings.purchase={shopId="village_blacksmith",toolSlugs={"newbie_axe","newbie_pickaxe"}}
 table.clear(actions)
+now+=31 -- fixture authoring change: expire the old offer before the new phase
 local function answer(p,i)
     registry[ron](p)
     assert(history[#history].name=="NpcDialogOpened")
@@ -397,9 +417,59 @@ local owner = mod("NpcModal")
 local function gui() return {Destroying=signal(),Destroy=function(self) self.dead=true; self.Destroying:Fire() end} end
 local a,b,c=gui(),gui(),gui(); owner.Show(a); owner.Show(b); assert(a.dead and not b.dead)
 b:Destroy(); owner.Show(c); Players.LocalPlayer.CharacterRemoving:Fire(); assert(c.dead)
+
+-- Each real server callback below goes through the same Ron dialog service
+-- token, and the same client prompt that handles Studio/mobile touch events.
+cache.NpcPromptController=nil
+cache.UiInputMode={IsTouchLayout=function()return true end,WatchLayout=function()end}
+cache.UiInputGuard={IsWorldSuspended=function()return false end}
+local visiblePrompt=false
+local touchButton={InputBegan=signal(),Activated=signal()}
+cache.NpcPromptView={Create=function()
+    return {Button=touchButton,Hold=function()end,Show=function(anchor)visiblePrompt=anchor~=nil end}
+end}
+local realRoot={Position=position(0,0),Parent={}}
+function realRoot:IsA(k)return k=="BasePart"end
+function player.Character:FindFirstChild(k)if k=="RootCollider" then return realRoot end end
+function player.Character:GetAttribute(k)if k=="LifeState" then return "Alive" end end
+function player.Character:GetAttributeChangedSignal()return signal()end
+local anchor={Position=position(3,0)}
+function anchor:IsA(k)return k=="BasePart"end
+local engine={Style="Custom",Enabled=true,Parent=anchor,HoldDuration=0,ClickablePrompt=true,
+    Destroying=signal(),testNPC=true,GetPropertyChangedSignal=function()return signal()end,
+    GetAttribute=function(_,k)if k=="NpcDisplayNameKey" then return "quests.ron" end end,
+    FindFirstAncestorOfClass=function()return ron end}
+local nativeCount=0
+function engine:InputHoldBegin()nativeCount+=1;registry[ron](player)end
+function engine:InputHoldEnd()end
+mod("NpcPromptController").Start()
+nativePrompts.PromptShown:Fire(engine,"Touch")
+assert(visiblePrompt)
+local function touch(x)return {UserInputType="Touch",Position=position(x,0),UserInputState="End"}end
+local before=#list("ScreenGui","Name")
+local finger=touch(20)
+touchButton.InputBegan:Fire(finger)
+finger.Position=position(47,0);realRoot.Position=position(2,0)
+touchInput.InputChanged:Fire(finger);touchInput.InputEnded:Fire(finger)
+touchButton.Activated:Fire(finger);flush()
+assert(nativeCount==0 and #list("ScreenGui","Name")==before and visiblePrompt)
+realRoot.Position=position(0,0)
+finger=touch(20);touchButton.InputBegan:Fire(finger);touchInput.InputEnded:Fire(finger);touchButton.Activated:Fire(finger);flush()
+local opened=list("ScreenGui","Name")[before+1]
+assert(nativeCount==1 and opened and not opened.dead and not visiblePrompt)
+local ticket=history[#history].data.options[1].id
+local moving=touch(38);touchButton.InputBegan:Fire(moving);moving.Position=position(70,0)
+touchInput.InputChanged:Fire(moving);touchInput.InputEnded:Fire(moving);touchButton.Activated:Fire(moving);flush()
+registry[ron](player) -- engine repeat while still in position
+assert(nativeCount==1 and #list("ScreenGui","Name")==before+1 and not opened.dead)
+assert(history[#history].data.options[1].id==ticket and not visiblePrompt)
+opened:Destroy();assert(visiblePrompt)
+finger=touch(20);touchButton.InputBegan:Fire(finger);touchButton.Activated:Fire(finger);touchInput.InputEnded:Fire(finger);flush()
+assert(nativeCount==2 and #list("ScreenGui","Name")==before+2 and not visiblePrompt)
+assert(history[#history].data.options[1].id==ticket)
 return true
 `;
 try {
   assert.deepEqual(await vm.loadstring(test, 'npc-integration', true)(), [true]);
-  console.log('PASS: '+Object.keys(modules).length+' Luau modules compiled; Jimm direct shop, Ron choices and route, single dialogue/quest result without replay, pickaxe and axe icon fallback, modal respawn; translated prompts and exact shop titles in RU/EN, distinct shops, absent/untitled filtering; real axe kit first, missing and later pickaxe, independent exact-once packages, retry, wrong shop/NPC, stale character, completion and session replay; target prompt closes only its own route, in direct and choice flows');
+  console.log('PASS: '+Object.keys(modules).length+' Luau modules compiled; Jimm direct shop, Ron choices and route, single dialogue/quest result without replay, pickaxe and axe icon fallback, modal respawn, touch movement/replayed Ron/open-close-reopen; translated prompts and exact shop titles in RU/EN, distinct shops, absent/untitled filtering; real axe kit first, missing and later pickaxe, independent exact-once packages, retry, wrong shop/NPC, stale character, completion and session replay; target prompt closes only its own route, in direct and choice flows');
 } finally { vm.destroy(); }

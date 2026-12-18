@@ -217,6 +217,10 @@ for _,page in ipairs(opened.pages) do
  end
 end
 assert(keys.newbie_axe and keys.newbie_pickaxe)
+local function slotOf(a,id)
+ for _, row in ipairs(data(a).items) do if row.itemId==id then return row.slot end end
+end
+assert(slotOf(a,2)==1 and slotOf(a,3)==2 and slotOf(a,4)==3 and slotOf(a,61)==4)
 local guide=assert(opened.questGuide)
 assert(guide[keys.newbie_axe]=="newbie_axe" and guide[keys.newbie_pickaxe]=="newbie_pickaxe")
 local length=0;for _ in pairs(guide)do length+=1 end;assert(length==2)
@@ -225,11 +229,13 @@ exact(a,2)
 local buy=remotes.NpcShopPurchase.OnServerInvoke
 local aResult=buy(a,opened.session,keys.newbie_axe,1)
 assert(aResult.ok and count(a,39)==1 and count(a,41)==0)
+assert(slotOf(a,39)==5) -- ingredients still occupy 1..4 after the first purchase
 exact(a,1)
 assert(buy(a,opened.session,keys.newbie_axe,1)==aResult)
 exact(a,1)
 local bResult=buy(a,opened.session,keys.newbie_pickaxe,2)
 assert(bResult.ok and count(a,39)==1 and count(a,41)==1)
+assert(slotOf(a,41)==1 and slotOf(a,39)==5) -- debit frees 1..4; never relocate the axe
 exact(a,0)
 assert(buy(a,opened.session,keys.newbie_pickaxe,2)==bResult)
 assert(a.Character:GetAttribute("Gold")==0 and a:GetAttribute("CharacterGold")==nil)
@@ -326,6 +332,18 @@ local small=module("ItemStackInventory").Create(catalog,1,function()return clock
 assert(small.Apply({a={take={},give={[3]=2}}}))
 assert(not small.Purchase("a",{[3]=1},{[39]=1},function()return true end))
 assert(small.Snapshot("a")[1].quantity==2 and #small.Snapshot("a")==1)
+-- Mixed credits: fill the prior Gold stack, then use holes left by the same debit.
+local slots=module("ItemStackInventory").Create(catalog,6,function()return clock.GenerateGUID()end,module("OwnershipKind"))
+assert(slots.Apply({test={take={},give={[2]=1,[3]=1,[4]=1,[61]=19}}}))
+assert(slots.Apply({test={take={[3]=1},give={}}}))
+assert(slots.Purchase("test",{[2]=1},{[39]=2,[61]=3},function()return true end))
+local packed=slots.Snapshot("test")
+assert(#packed==5)
+assert(packed[1].slot==1 and packed[1].itemId==39 and packed[1].instanceId)
+assert(packed[2].slot==2 and packed[2].itemId==39 and packed[2].instanceId~=packed[1].instanceId)
+assert(packed[3].slot==3 and packed[3].itemId==4 and packed[3].quantity==1)
+assert(packed[4].slot==4 and packed[4].itemId==61 and packed[4].quantity==20)
+assert(packed[5].slot==5 and packed[5].itemId==61 and packed[5].quantity==2)
 local gold,oreForGold,barter,bare
 for _,page in ipairs(opened.pages)do for _,r in ipairs(page.recipes)do
  if r.product.slug=="gold" then gold=r end

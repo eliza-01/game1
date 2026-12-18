@@ -51,13 +51,13 @@ function Focus.Create(gui, targets, accent)
             layers[button]=nil
         end
     end
-    function self.Style(button, state)
+    function self.Style(button, state, strokeColor)
         local decoration=layers[button]
         if not decoration and state~="normal" then
             local stroke=Instance.new("UIStroke")
             stroke.Name="QuestPulse"
             stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
-            stroke.Color=accent
+            stroke.Color=strokeColor or accent
             stroke.Thickness=2.5
             stroke.Enabled=false
             stroke.Parent=button

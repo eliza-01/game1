@@ -27,6 +27,7 @@ class DevInventoryM802(unittest.TestCase):
         self.assertIn('InventoryRows = 5', config)
         self.assertIn('InventorySlots = 30', config)
         self.assertIn('HotbarSlots = 10', config)
+        self.assertIn('HotbarSlots = 5', read('src/client/character/mobile/MobileLayout.luau'))
         for kind,slug,letter in [('dagger','newbie_dagger','d'),('sword','newbie_sword_01','s'),('bigsword','newbie_slayer_01','B'),('bow','newbie_bow','b')]:
             row = registry.split('["'+slug+'"] = table.freeze({',1)[1].split('serverStoragePath',1)[0]
             self.assertIn('weaponType = "'+kind+'"', row)
@@ -50,7 +51,7 @@ class DevInventoryM802(unittest.TestCase):
         self.assertIn('if ownedSlot and previous == slug',service)
         self.assertIn('GetAvailable(slug)', service)
         wallet = read('src/client/combat/WalletHud.luau')
-        self.assertIn('local desktop=not Input.TouchEnabled or Input.KeyboardEnabled',wallet)
+        self.assertIn('InputMode.IsTouchLayout()',wallet)
         self.assertIn('local coin=Instance.new("Frame")',wallet)
         self.assertNotIn('Instance.new("TextButton")',wallet)
         self.assertNotIn('WorldInputPassthrough',wallet)
@@ -58,8 +59,8 @@ class DevInventoryM802(unittest.TestCase):
         self.assertNotIn('showCoinFallback',wallet)
         self.assertNotIn('immediateFallback',read('src/client/HudIcons.luau'))
         controller = read('src/client/inventory/DevInventoryController.luau')
-        self.assertIn('local touchOnly = Input.TouchEnabled and not Input.KeyboardEnabled',controller)
-        self.assertIn('if shortcutsEnabled and not touchOnly then Actions:BindActionAtPriority',controller)
+        self.assertIn('local touchLayout = InputMode.IsTouchLayout()',controller)
+        self.assertIn('if shortcutsEnabled then Actions:BindActionAtPriority',controller)
         self.assertIn('Config.Enabled and SelectionConfig.Enabled and Access.ClientAllowed()',controller)
         self.assertIn('remotes:WaitForChild("GetItemInventory", 12)',controller)
         self.assertIn('if not use or busy or not pending then return end',controller)

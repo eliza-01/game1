@@ -34,6 +34,10 @@ local statusText = {
 }
 local NAME = "Game1BlacksmithWindow"
 local GAP = 8
+local DETAIL_INSET = 10
+local FOOTER_GAP = 6
+local BUY_HEIGHT = 44
+local STATUS_HEIGHT = 36
 local en = {
     exchange = "Item exchange", section = "Section", items = "Items",
     empty = "There are no offers in this section.", noSections = "There are no sections yet.",
@@ -45,7 +49,54 @@ local ru = {
     required = "Отдать", noIngredients = "Состав не указан.", unknown = "Неизвестный предмет",
 }
 
-local function makeGrid(scroll: ScrollingFrame): (Frame, UIGridLayout)
+local TILE_ICON_SIZE = 57
+local TILE_TOP = 7
+local TILE_LABEL_Y = TILE_TOP + TILE_ICON_SIZE + 10 + 5
+local TILE_LABEL_HEIGHT = 52
+local SECTION_HEIGHT = TILE_LABEL_Y + TILE_LABEL_HEIGHT + 4
+
+local function makeSectionGrid(scroll: ScrollingFrame): Frame
+    return Ui.frame(scroll, "Grid")
+end
+
+-- Lay out each row around its own center, including a partial final row.
+local function fitSections(grid: Frame, buttons: {TextButton}, available: number, availableHeight: number)
+    local width = math.max(1, available - 2 * Ui.ScrollGutter)
+    local columns = math.clamp(math.floor((width + GAP) / (112 + GAP)), 1, 5)
+    local tileWidth = math.min(144, math.floor((width - (columns - 1) * GAP) / columns))
+    local pitch = tileWidth + GAP
+    local count = #buttons
+    for index, button in ipairs(buttons) do
+        local row = math.floor((index - 1) / columns)
+        local column = (index - 1) % columns
+        local rowCount = math.min(columns, count - row * columns)
+        button.Size = UDim2.fromOffset(tileWidth, SECTION_HEIGHT)
+        button.Position = UDim2.new(.5, (column - (rowCount - 1) / 2) * pitch, 0, row * (SECTION_HEIGHT + GAP))
+    end
+    local rowsHeight = math.max(0, math.ceil(count / columns) * (SECTION_HEIGHT + GAP) - GAP)
+    local freeHeight = availableHeight - 2 * Ui.SectionVerticalGutter - rowsHeight
+    grid.Position = UDim2.fromOffset(0, math.max(0, math.floor(freeHeight * .5)))
+    grid.Size = UDim2.new(1, 0, 0, rowsHeight)
+end
+
+local function sectionTile(parent: Frame, index: number, name: string, iconKey: string): (TextButton, TextLabel)
+    local button = Ui.button(parent, "Tile", "")
+    button.LayoutOrder = index
+    button.AnchorPoint = Vector2.new(.5, 0)
+    local icon = Ui.framedIcon(button, iconKey, TILE_ICON_SIZE)
+    icon.AnchorPoint = Vector2.new(.5, 0)
+    icon.Position = UDim2.new(.5, 0, 0, TILE_TOP)
+    local label = Ui.text(button, name, 14, Ui.Ink, true)
+    label.Name = "Caption"
+    label.TextXAlignment = Enum.TextXAlignment.Center
+    label.TextYAlignment = Enum.TextYAlignment.Top
+    label.Position = UDim2.fromOffset(5, TILE_LABEL_Y)
+    label.Size = UDim2.new(1, -10, 0, TILE_LABEL_HEIGHT)
+    label.TextWrapped = true
+    return button, label
+end
+
+local function makeOfferGrid(scroll: ScrollingFrame): (Frame, UIGridLayout)
     local container = Ui.frame(scroll, "Grid")
     container.Size = UDim2.new(1, 0, 0, 0)
     local layout = Instance.new("UIGridLayout")
@@ -58,30 +109,30 @@ local function makeGrid(scroll: ScrollingFrame): (Frame, UIGridLayout)
     return container, layout
 end
 
-local function fitGrid(grid: UIGridLayout, available: number, minWidth: number, height: number, cap: number)
+local function fitOfferGrid(grid: UIGridLayout, available: number, minWidth: number, height: number, cap: number)
     local width = math.max(1, math.floor(available) - 6)
     local columns = math.clamp(math.floor((width + GAP) / (minWidth + GAP)), 1, cap)
     grid.FillDirectionMaxCells = columns
     grid.CellSize = UDim2.fromOffset(math.max(1, math.floor((width - (columns - 1) * GAP) / columns)), height)
 end
 
-local function tile(parent: Frame, index: number, name: string, iconKey: string, count: string?): (TextButton, UIStroke, TextLabel)
+local function offerTile(parent: Frame, index: number, name: string, iconKey: string, count: string): (TextButton, UIStroke, TextLabel)
     local button = Ui.button(parent, "Tile", "")
     button.LayoutOrder = index
-    local icon = if count then Ui.itemIcon(button, iconKey, 38) else Ui.icon(button, iconKey, 38)
+    local icon = Ui.itemIcon(button, iconKey, 38)
     icon.AnchorPoint = Vector2.new(.5, 0)
     icon.Position = UDim2.new(.5, 0, 0, 7)
-    local label = Ui.text(button, name, 12, Ui.Ink, true)
+    local label = Ui.text(button, name, 12, Ui.ProductName, true)
+    label.Name = "ProductName"
     label.TextXAlignment = Enum.TextXAlignment.Center
     label.Position = UDim2.fromOffset(5, 49)
     label.Size = UDim2.new(1, -10, 0, 33)
     label.TextWrapped = true
-    if count then
-        local units = Ui.text(button, count, 11, Ui.Accent)
-        units.Position = UDim2.fromOffset(5, 82)
-        units.Size = UDim2.new(1, -10, 0, 16)
-        units.TextXAlignment = Enum.TextXAlignment.Center
-    end
+    local units = Ui.text(button, count, 11, Ui.BrightGold)
+    units.Name = "Quantity"
+    units.Position = UDim2.fromOffset(5, 82)
+    units.Size = UDim2.new(1, -10, 0, 16)
+    units.TextXAlignment = Enum.TextXAlignment.Center
     return button, Ui.border(button), label
 end
 
@@ -105,8 +156,8 @@ local function open(playerGui: Instance, data: any)
     gui.ResetOnSpawn = false
     gui.DisplayOrder = 95
     gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
-    gui.Parent = playerGui
     Modal.Show(gui)
+    gui.Parent=playerGui
     local guide = QuestFocus.Create(gui,data.questGuide,Ui.Accent)
 
     local viewport = Ui.frame(gui, "SafeViewport")
@@ -128,26 +179,52 @@ local function open(playerGui: Instance, data: any)
     back.Position = UDim2.fromOffset(2, 2)
     back.TextSize = 24
     local title = Ui.text(header, "", 18, Ui.Ink, true)
+    title.Name = "ShopTitle"
     local body = Ui.frame(card, "Body")
     body.Position = UDim2.fromOffset(10, 58)
     body.Size = UDim2.new(1, -20, 1, -68)
 
-    local sections = Ui.scroll(body, "MultisellSections")
+    local sections = Ui.scroll(body, "MultisellSections", true)
     sections.Size = UDim2.fromScale(1, 1)
-    local sectionTiles, sectionGrid = makeGrid(sections)
+    local sectionTiles = makeSectionGrid(sections)
     local offers = Ui.scroll(body, "MultisellRecipes")
-    local offerTiles, offerGrid = makeGrid(offers)
+    local offerTiles, offerGrid = makeOfferGrid(offers)
     local detailFrame = Ui.frame(body, "SelectedRecipe", Ui.Surface)
+    detailFrame.ClipsDescendants=true
     local detail = Ui.scroll(detailFrame, "Details")
-    detail.Position = UDim2.fromOffset(10, 9)
-    detail.Size = UDim2.new(1, -20, 1, -98)
-    local buy = Ui.button(detailFrame, "Buy", "")
-    buy.Size = UDim2.new(1, -20, 0, 40)
-    buy.Position = UDim2.new(0, 10, 1, -82)
-    local status = Ui.text(detailFrame, "", 12, Ui.Muted)
-    status.Position = UDim2.new(0, 10, 1, -39)
-    status.Size = UDim2.new(1, -20, 0, 36)
-    status.TextWrapped = true
+    detail.Position = UDim2.fromOffset(DETAIL_INSET,DETAIL_INSET)
+    detail.ClipsDescendants=true
+    local footer=Ui.frame(detailFrame,"CheckoutFooter")
+    footer.AnchorPoint=Vector2.new(0,1)
+    footer.Position=UDim2.new(0,DETAIL_INSET,1,-DETAIL_INSET)
+    local buy=Ui.button(footer,"Buy","")
+    buy.Size=UDim2.new(1,0,0,BUY_HEIGHT)
+    buy.TextWrapped=true
+    local radius=Instance.new("UICorner")
+    radius.CornerRadius=UDim.new(0,5)
+    radius.Parent=buy
+    local padding=Instance.new("UIPadding")
+    padding.PaddingLeft=UDim.new(0,3)
+    padding.PaddingRight=UDim.new(0,3)
+    padding.PaddingTop=UDim.new(0,3)
+    padding.PaddingBottom=UDim.new(0,3)
+    padding.Parent=buy
+    local status=Ui.text(footer,"",12,Ui.Muted)
+    status.Position=UDim2.fromOffset(0,BUY_HEIGHT+FOOTER_GAP)
+    status.Size=UDim2.new(1,0,0,STATUS_HEIGHT)
+    status.TextWrapped=true
+    local footerSize=-1
+    local function fitCheckout(hasOffer,hasStatus)
+        local height=if hasOffer then BUY_HEIGHT+(if hasStatus then FOOTER_GAP+STATUS_HEIGHT else 0) else 0
+        if height==footerSize then return end
+        footerSize=height
+        footer.Size=UDim2.new(1,-2*DETAIL_INSET,0,height)
+        footer.Visible=hasOffer
+        -- The last ingredient can scroll to the edge of a clipped viewport
+        -- which ends before the separate checkout footer on every layout.
+        local reserved=2*DETAIL_INSET+height+(if hasOffer then FOOTER_GAP else 0)
+        detail.Size=UDim2.new(1,-2*DETAIL_INSET,1,-reserved)
+    end
     local busy = false
     local nextSeq = data.nextSeq
     local expired = false
@@ -168,18 +245,14 @@ local function open(playerGui: Instance, data: any)
     local itemLabels: {[TextLabel]: any} = {}
     local sectionLabels: {[TextLabel]: any} = {}
     local offerButtons: {[TextButton]: any} = {}
-    local sectionButtons: {[TextButton]: any} = {}
+    local sectionTilesOrder: {TextButton} = {}
 
     local function refreshGuide(detailsOnly: boolean)
         if not guide then return end
         local active=guide.HasTargets()
-        for button, page in pairs(sectionButtons) do
-            guide.Style(button, if not active or not sections.Visible then "normal"
-                elseif guide.PageHasGoal(page) then "focus" else "dim")
-        end
         for button, recipe in pairs(offerButtons) do
             guide.Style(button, if not active or not offers.Visible then "normal"
-                elseif guide.IsGoal(recipe) then "focus" else "dim")
+                elseif guide.IsGoal(recipe) then "focus" else "dim", Ui.BrightGold)
         end
         local target=guide.IsGoal(selected)
         guide.Style(buy, if not active or not buy.Visible or not detailFrame.Visible then "normal"
@@ -209,7 +282,8 @@ local function open(playerGui: Instance, data: any)
         local russian = Language.Current() == "ru-ru"
         local problem = if selected then selected.unavailable or (if expired then "shop_expired" else notices[selected]) else nil
         local enabled = selected ~= nil and not selected.unavailable and not expired and not busy and purchaseRemote ~= nil
-        buy.Visible, status.Visible = selected ~= nil, selected ~= nil
+        buy.Visible, status.Visible = selected~=nil, problem~=nil
+        fitCheckout(selected~=nil,problem~=nil)
         buy.Active, buy.Selectable, buy.AutoButtonColor = enabled, enabled, enabled
         buy.BackgroundColor3 = if enabled then Ui.Selected else Ui.Raised
         buy.Text = if busy then (if russian then "Проверка…" else "Checking…")
@@ -219,8 +293,10 @@ local function open(playerGui: Instance, data: any)
         empty.Visible = isEmpty
         empty.Text = if hasPage then strings.empty else strings.noSections
         back.Visible = hasPage
-        title.Position = UDim2.fromOffset(if hasPage then 56 else 12, 0)
-        title.Size = UDim2.new(1, if hasPage then -112 else -64, 1, 0)
+        title.TextXAlignment = if hasPage then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+        title.TextWrapped = not hasPage
+        title.Position = UDim2.fromOffset(if hasPage then 56 else 48, 0)
+        title.Size = UDim2.new(1, if hasPage then -112 else -96, 1, 0)
         title.Text = if detailsOnly then strings.items .. " · " .. sectionName(activePage)
             elseif hasPage then sectionName(activePage)
             else tostring(data.title or strings.exchange)
@@ -237,8 +313,8 @@ local function open(playerGui: Instance, data: any)
         offers.Size = UDim2.new(0, offerWidth, 1, 0)
         detailFrame.Position = UDim2.fromOffset(if wide then offerWidth + GAP else 0, 0)
         detailFrame.Size = UDim2.new(0, if wide then bodyWidth - offerWidth - GAP else bodyWidth, 1, 0)
-        fitGrid(sectionGrid, bodyWidth, 102, 86, 5)
-        fitGrid(offerGrid, offerWidth, 72, 101, 5)
+        fitSections(sectionTiles, sectionTilesOrder, bodyWidth, math.max(0, height - 68))
+        fitOfferGrid(offerGrid, offerWidth, 72, 101, 5)
         refresh()
     end
 
@@ -247,7 +323,7 @@ local function open(playerGui: Instance, data: any)
         if selectedStroke then selectedStroke.Color = Ui.Edge end
         selectedTile, selectedStroke = button, stroke
         button.BackgroundColor3 = Ui.Selected
-        stroke.Color = Ui.Accent
+        stroke.Color = Ui.BrightGold
         selected = recipe
         showProduct = explicit
         refresh()
@@ -282,7 +358,7 @@ local function open(playerGui: Instance, data: any)
                 local product = recipe.product or {}
                 local slug = tostring(product.slug or "")
                 local label = offerName(recipe)
-                local button, stroke, itemLabel = tile(offerTiles, index, label, slug, "×" .. tostring(product.count or 1))
+                local button, stroke, itemLabel = offerTile(offerTiles, index, label, slug, "×" .. tostring(product.count or 1))
                 itemLabels[itemLabel] = recipe
                 offerButtons[button] = recipe
                 button.Activated:Connect(function() selectOffer(recipe, button, stroke, true) end)
@@ -293,9 +369,9 @@ local function open(playerGui: Instance, data: any)
     end
 
     for index, page in ipairs(pages) do
-        local button, _, sectionLabel = tile(sectionTiles, index, sectionName(page), tostring(page.iconKey or ""))
+        local button, sectionLabel = sectionTile(sectionTiles, index, sectionName(page), tostring(page.iconKey or ""))
         sectionLabels[sectionLabel] = page
-        sectionButtons[button] = page
+        table.insert(sectionTilesOrder, button)
         button.Activated:Connect(function() openPage(page) end)
     end
     back.Activated:Connect(function()

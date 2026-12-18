@@ -37,13 +37,19 @@ local function fitText(value, preferred, width, height)
     return best, bounds
 end
 
-function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipmentSlot)
+function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipmentSlot, dragPreview)
     local isShortcut = shortcutKey ~= nil
-    local button = Instance.new("TextButton")
+    local showShortcut = isShortcut
+    local button = Instance.new(if dragPreview then "Frame" else "TextButton")
     button.Name = name
-    button.Text = ""
-    button.AutoButtonColor = false
-    button.Active = true
+    if dragPreview then
+        button.Interactable=false
+        button:SetAttribute("WorldInputPassthrough",true)
+    else
+        button.Text=""
+        button.AutoButtonColor=false
+    end
+    button.Active=not dragPreview
     button.Selectable = false
     button.ClipsDescendants = true
     button.BorderSizePixel = 0
@@ -57,32 +63,36 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
     stroke.Parent = button
     button.Parent = parent
 
-    local badge = textLabel(button, if isShortcut then "ShortcutKey" elseif equipmentSlot then "LinkedHands" else "ItemCount")
-    badge.Font = BADGE_FONT
-    badge.Text = shortcutKey or ""
-    badge.Visible = false
-    badge.ZIndex = z + 3
-    badge.AnchorPoint = Vector2.new(1, 1)
-    if equipmentSlot then
-        badge.BackgroundColor3 = theme.Badge.Background
-        badge.TextColor3 = theme.Badge.Text
-        local corner = Instance.new("UICorner")
-        corner.CornerRadius = UDim.new(0, 3)
-        corner.Parent = badge
-    else
-        badge.BackgroundTransparency = 1
-        badge.TextColor3 = theme.Badge.Background
-        badge.TextStrokeColor3 = theme.Badge.Text
-        badge.TextStrokeTransparency = 0.45
-        badge.TextXAlignment = Enum.TextXAlignment.Right
-        badge.TextYAlignment = Enum.TextYAlignment.Bottom
-        badge.Position = UDim2.fromScale(1, 1)
+    local badge
+    if not dragPreview then
+        badge = textLabel(button, if isShortcut then "ShortcutKey" elseif equipmentSlot then "LinkedHands" else "ItemCount")
+        badge.Font = BADGE_FONT
+        badge.Text = shortcutKey or ""
+        badge.Visible = false
+        badge.ZIndex = z + 3
+        badge.AnchorPoint = Vector2.new(1, 1)
+        if equipmentSlot then
+            badge.BackgroundColor3 = theme.Badge.Background
+            badge.TextColor3 = theme.Badge.Text
+            local corner = Instance.new("UICorner")
+            corner.CornerRadius = UDim.new(0, 3)
+            corner.Parent = badge
+        else
+            badge.BackgroundTransparency = 1
+            badge.TextColor3 = theme.Badge.Background
+            badge.TextStrokeColor3 = theme.Badge.Text
+            badge.TextStrokeTransparency = 0.45
+            badge.TextXAlignment = Enum.TextXAlignment.Right
+            badge.TextYAlignment = Enum.TextYAlignment.Bottom
+            badge.Position = UDim2.fromScale(1, 1)
+        end
     end
 
     local size, scale = 0, 1
     local icon, currentIcon, placeholder
     local badgeHeight = 0
     local function layoutBadge()
+        if not badge then return end
         local margin = if equipmentSlot then math.ceil(2 / scale) else 0
         local padX = if equipmentSlot then math.ceil(2 / scale) else 0
         local padY = if equipmentSlot then math.ceil(1 / scale) else 0
@@ -126,16 +136,28 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
             layoutBadge()
             layoutArt()
         end,
+        SetShortcutVisible = function(visible)
+            if not isShortcut or showShortcut==visible then return end
+            showShortcut=visible
+            badge.Text=if visible then shortcutKey else ""
+            layoutBadge()
+            layoutArt()
+        end,
         Draw = function(item, linked)
-            local badgeValue = if isShortcut then shortcutKey
+            local badgeValue = if isShortcut then (if showShortcut then shortcutKey else "")
                 elseif equipmentSlot then (if linked then (if Language.Current() == "ru-ru" then "Занята" else "In use") else "")
                 elseif item and item.itemId and type(item.quantity) == "number" then tostring(item.quantity) else ""
-            if badge.Text ~= badgeValue then
+            if badge and badge.Text ~= badgeValue then
                 badge.Text = badgeValue
                 layoutBadge()
             end
             local registered = item and item.itemId ~= nil
             local key = registered and item.iconKey
+            if dragPreview and item and not registered then
+                -- An authored atlas slice for this exact legacy model may
+                -- exist even when the starter slot has no registered item ID.
+                key = if Icons.Has(item.slug) then item.slug else nil
+            end
             local showIcon = type(key) == "string" and key ~= "" and Icons.Has(key)
             local resolvedKey = if showIcon then key else nil
             if currentIcon ~= resolvedKey then
@@ -159,7 +181,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
                 local textKey = "items." .. item.slug
                 fallback = if Language.Has(textKey) then Language.Translate(textKey)
                     elseif type(item.name) == "string" and item.name ~= "" then item.name else item.slug
-            elseif item and not registered then
+            elseif item and not registered and not showIcon then
                 fallback = stubLetters[item.weaponType] or ""
             end
             if fallback ~= "" and not placeholder then

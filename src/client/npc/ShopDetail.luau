@@ -52,13 +52,15 @@ function Detail.render(scroll: ScrollingFrame, recipe: any, strings: { [string]:
     textLayout.SortOrder = Enum.SortOrder.LayoutOrder
     textLayout.Padding = UDim.new(0, 3)
     textLayout.Parent = identification
-    local title = Ui.text(identification, name, 16, Ui.Ink, true)
+    local title = Ui.text(identification, name, 16, Ui.ProductName, true)
+    title.Name = "ProductName"
     title.LayoutOrder = 1
     title.TextWrapped = true
     title.TextTruncate = Enum.TextTruncate.None
     title.Size = UDim2.new(1, 0, 0, 0)
     title.AutomaticSize = Enum.AutomaticSize.Y
-    local quantity = Ui.text(identification, "×" .. tostring(product.count or 1), 13, Ui.Accent)
+    local quantity = Ui.text(identification, "×" .. tostring(product.count or 1), 13, Ui.BrightGold)
+    quantity.Name = "Quantity"
     quantity.LayoutOrder = 2
     quantity.Size = UDim2.new(1, 0, 0, 20)
     if description and description ~= "" then block(description, 13, Ui.Muted) end
@@ -77,10 +79,12 @@ function Detail.render(scroll: ScrollingFrame, recipe: any, strings: { [string]:
         layoutItem(row)
         Ui.itemIcon(row, ingredient, 28).Position = UDim2.fromOffset(4, 4)
         local ingredientName = itemInfo(ingredient)
-        local label = Ui.text(row, ingredientName, 13)
+        local label = Ui.text(row, ingredientName, 13, Ui.Ink, true)
+        label.Name = "IngredientName"
         label.Position = UDim2.fromOffset(40, 0)
         label.Size = UDim2.new(1, -115, 1, 0)
-        local amount = Ui.text(row, count, 13, Ui.Accent, true)
+        local amount = Ui.text(row, count, 13, Ui.BrightGold, true)
+        amount.Name = "Quantity"
         amount.Position = UDim2.new(1, -72, 0, 0)
         amount.Size = UDim2.new(0, 64, 1, 0)
         amount.TextXAlignment = Enum.TextXAlignment.Right

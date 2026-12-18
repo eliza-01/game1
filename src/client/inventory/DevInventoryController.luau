@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
+local InputMode = require(script.Parent.Parent:WaitForChild("UiInputMode"))
 local Actions = game:GetService("ContextActionService")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local inventoryFolder = Shared:WaitForChild("inventory", 10)
@@ -15,13 +16,14 @@ local View = require(assert(script.Parent:WaitForChild("DevInventoryView", 10), 
 local Controller = {}
 local ACTION = "Game1DevInventoryHotbar"
 local BLOCK = "Game1InventoryInputBlocked"
+local DOUBLE_CLICK_SECONDS = 0.28
+local DOUBLE_CLICK_RADIUS = 12
 local KEYS = {Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four,
     Enum.KeyCode.Five, Enum.KeyCode.Six, Enum.KeyCode.Seven, Enum.KeyCode.Eight, Enum.KeyCode.Nine, Enum.KeyCode.Zero}
 local keySlots = {}
 for i, key in ipairs(KEYS) do keySlots[key] = i end
 
 function Controller.Attach(wallet, plate, coin)
-    local touchOnly = Input.TouchEnabled and not Input.KeyboardEnabled
     if not coin:IsA("Frame") then
         wallet:SetAttribute("DevInventoryState", "invalid_coin")
         warn("[game1][dev-inventory] wallet coin is not a Frame")
@@ -71,18 +73,19 @@ function Controller.Attach(wallet, plate, coin)
     bindings.SetItems(snapshot.items)
     local shortcutsEnabled = use ~= nil or consume ~= nil
     local keyLabels = {}
-    if shortcutsEnabled and not touchOnly then
+    if shortcutsEnabled then
         -- Display the same physical bindings used below, including non-QWERTY keyboards.
         for i, key in ipairs(KEYS) do
             local name = Input:GetStringForKeyCode(key)
             keyLabels[i] = if name ~= "" then name else string.char(key.Value)
         end
     end
-    local view = View.Create(wallet, plate, Config, shortcutsEnabled, owned, sessionOwned, keyLabels, touchOnly)
+    local touchLayout = InputMode.IsTouchLayout()
+    local view = View.Create(wallet, plate, Config, shortcutsEnabled, owned, sessionOwned, keyLabels, touchLayout)
     local inventoryRevision = snapshot.revision
     local selected, selectedSlot, consumeBusy
     local open, available, busy = false, false, false
-    local watched, drag = nil, nil
+    local watched, drag, inspectionClick = nil, nil, nil
     local characterConnections, connections = {}, {}
     local disposed = false
     view.RenderKeys(if type(snapshot.keys) == "table" then snapshot.keys else {})
@@ -104,11 +107,16 @@ function Controller.Attach(wallet, plate, coin)
         drag = nil
         view.EndDrag()
     end
+    local function cancelGesture()
+        inspectionClick=nil
+        clearDrag()
+        view.ClearLeftSkillHint()
+    end
     local render
     local viewGeneration, materialVersion = 0, 0
     local function setOpen(value)
         open = value and available
-        clearDrag()
+        cancelGesture()
         view.SetOpen(open)
         if not open then
             selected, selectedSlot = nil, nil
@@ -296,7 +304,8 @@ function Controller.Attach(wallet, plate, coin)
         if not canUse() or watched:GetAttribute("AttackEndsAt")~=nil then return end
         local action = actionFor(row)
         if action=="use" then consumeRow(row); return end
-        -- Reusing an equipped hotbar slot is intentionally idempotent.
+        -- Unequip remains conditional on this exact committed GUID (or legacy
+        -- slug); the server must not clear a replacement from a stale click.
         if action~="equip" and not (allowUnequip and action=="unequip") then return end
         view.SetActionStatus(nil)
         pending = {argument = if action=="unequip" then "" elseif owned then row.instanceId else row.slot,
@@ -305,6 +314,7 @@ function Controller.Attach(wallet, plate, coin)
         flushEquip()
     end
     local function inspect(row)
+        inspectionClick=nil
         selected,selectedSlot=identity(row),row and row.slot
         view.SetActionStatus(nil)
         render()
@@ -317,6 +327,32 @@ function Controller.Attach(wallet, plate, coin)
         return slot and bindings.Item(slot)
     end
 
+    local function primaryInventoryClick(state,row,position)
+        if state.device~=Enum.UserInputType.MouseButton1 or actionFor(row)~="equip" then
+            inspect(row)
+            return
+        end
+        local now=os.clock()
+        local previous=inspectionClick
+        if previous and previous.id==state.id and previous.index==state.index and previous.character==watched
+            and now-previous.time<=DOUBLE_CLICK_SECONDS and (position-previous.position).Magnitude<=DOUBLE_CLICK_RADIUS then
+            inspect(nil)
+            useRow(row,false)
+            return
+        end
+        -- Defer only equippable mouse inspection: a compact floating card
+        -- could otherwise intercept the second click above the same slot.
+        local click={id=state.id,index=state.index,time=now,position=position,character=watched}
+        inspectionClick=click
+        task.delay(DOUBLE_CLICK_SECONDS,function()
+            if inspectionClick~=click then return end
+            inspectionClick=nil
+            if not open or not canUse() or watched~=click.character then return end
+            local current=rowAt("inventory",click.index)
+            if identity(current)==click.id then inspect(current) end
+        end)
+    end
+
     -- One pointer state machine for all slot gestures. Only a release on the
     -- same visible slot is a click. A drag, cancellation or changed row never
     -- leaks through to an independent Activated handler.
@@ -325,16 +361,21 @@ function Controller.Attach(wallet, plate, coin)
     end
     local function press(kind,index,button,input)
         local device=input.UserInputType
-        if drag or not canUse() or (kind~="hotbar" and kind~="coin" and not open)
+        if drag or not button.Visible or not canUse() or (kind~="hotbar" and kind~="coin" and not open)
             or (device~=Enum.UserInputType.MouseButton1 and device~=Enum.UserInputType.MouseButton2
                 and device~=Enum.UserInputType.Touch)
             or (kind=="coin" and device==Enum.UserInputType.MouseButton2) then return end
         local position=positionOf(input)
         if view.Contains(view.PopupRoot,position) then return end
         local row=rowAt(kind,index)
+        local id=identity(row)
         local action=actionFor(row)
-        local assignable=open and (kind=="inventory" or kind=="hotbar") and action~=nil
-        drag={kind=kind,index=index,button=button,input=input,device=device,row=row,id=identity(row),
+        if kind~="inventory" or device~=Enum.UserInputType.MouseButton1 or action~="equip"
+            or (inspectionClick and (inspectionClick.id~=id or inspectionClick.index~=index)) then
+            inspectionClick=nil
+        end
+        local assignable=open and (kind=="inventory" or kind=="hotbar" or kind=="hand") and action~=nil
+        drag={kind=kind,index=index,button=button,input=input,device=device,row=row,id=id,
             origin=position,moving=false,assignable=assignable,
             threshold=if device==Enum.UserInputType.Touch then 9 else 4}
     end
@@ -353,17 +394,25 @@ function Controller.Attach(wallet, plate, coin)
     for hand, button in pairs(view.Hands) do
         connect(button.InputBegan,function(input) press("hand",hand,button,input) end)
     end
+    connect(view.Hands.left.MouseEnter,function()
+        if open and not touchLayout and canUse() then view.SetLeftSkillHover(true) end
+    end)
+    connect(view.Hands.left.MouseLeave,function() view.SetLeftSkillHover(false) end)
     connect(coin.InputBegan,function(input) press("coin",nil,coin,input) end)
     connect(Input.InputChanged,function(input)
         if not drag or drag.device==Enum.UserInputType.MouseButton2 then return end
         if drag.device==Enum.UserInputType.Touch then
             if input~=drag.input then return end
         elseif input.UserInputType~=Enum.UserInputType.MouseMovement then return end
-        if not canUse() then clearDrag(); return end
+        if not canUse() or identity(rowAt(drag.kind,drag.index))~=drag.id then cancelGesture(); return end
         local position=positionOf(input)
         if not drag.moving and (position-drag.origin).Magnitude>=drag.threshold then
             drag.moving=true
-            if drag.assignable then view.Drag(drag.row,position,drag.button) end
+            inspectionClick=nil
+            if drag.assignable then
+                if selected then inspect(nil) end
+                view.Drag(drag.row,position,drag.button)
+            end
         elseif drag.moving and drag.assignable then
             view.MoveGhost(position)
         end
@@ -373,42 +422,68 @@ function Controller.Attach(wallet, plate, coin)
         local state=drag
         local position=positionOf(input)
         clearDrag()
-        if not canUse() or input.UserInputState==Enum.UserInputState.Cancel then return end
+        if not canUse() or input.UserInputState==Enum.UserInputState.Cancel then inspectionClick=nil; return end
         local row=rowAt(state.kind,state.index)
-        if identity(row)~=state.id then return end
+        if identity(row)~=state.id then inspectionClick=nil; return end
         if state.moving or (position-state.origin).Magnitude>=state.threshold then
+            inspectionClick=nil
             if open and state.assignable and state.device~=Enum.UserInputType.MouseButton2 then
+                if view.IsHandTarget(position) then
+                    -- Either slot requests the same main loadout. Its server-confirmed
+                    -- weapon profile chooses the hands; a drop never toggles, consumes
+                    -- an item, or changes any hotbar shortcut.
+                    if state.kind~="hand" and actionFor(row)=="equip" then useRow(row,false) end
+                    return
+                end
                 local target=view.HotbarAt(position)
                 if target then
-                    if state.kind=="inventory" then bindings.Assign(target,row.slot)
-                    else bindings.Move(state.index,target) end
+                    if state.kind=="hotbar" then bindings.Move(state.index,target)
+                    else bindings.Assign(target,row.slot) end
                     render()
                 end
             end
             return
         end
-        if not view.Contains(state.button,position) or view.Contains(view.PopupRoot,position) then return end
+        if not view.Contains(state.button,position) or view.Contains(view.PopupRoot,position) then inspectionClick=nil; return end
         local secondary=state.device==Enum.UserInputType.MouseButton2
         if state.kind=="coin" then
             setOpen(not open)
         elseif state.kind=="hotbar" then
             if secondary and open then bindings.Clear(state.index); render()
-            elseif not secondary then useRow(row,false) end
+            elseif not secondary then useRow(row,true) end
         elseif open then
             if secondary then useRow(row,state.kind=="hand")
-            else inspect(row) end
+            elseif state.kind=="inventory" then primaryInventoryClick(state,row,position)
+            else
+                inspect(row)
+                if state.index=="left" and not row and state.device==Enum.UserInputType.Touch then
+                    view.ShowLeftSkillHint()
+                end
+            end
         end
     end)
-    connect(Input.WindowFocusReleased, function() clearDrag(); cancelPending() end)
+    connect(Input.WindowFocusReleased, function() cancelGesture(); cancelPending() end)
     -- Explicit key routing, no mobile touch buttons. Sink empty slots too, so
     -- the native Roblox tool hotkeys cannot compete with the custom hotbar.
-    if shortcutsEnabled and not touchOnly then Actions:BindActionAtPriority(ACTION, function(_, state, input)
-        if not canUse() then return Enum.ContextActionResult.Pass end
+    if shortcutsEnabled then Actions:BindActionAtPriority(ACTION, function(_, state, input)
+        if not Input.KeyboardEnabled or not canUse() then return Enum.ContextActionResult.Pass end
         local index = keySlots[input.KeyCode]
         if not index then return Enum.ContextActionResult.Pass end
-        if state == Enum.UserInputState.Begin then useRow(rowAt("hotbar",index),false) end
+        if state == Enum.UserInputState.Begin then
+            inspectionClick=nil
+            useRow(rowAt("hotbar",index),true)
+        end
         return Enum.ContextActionResult.Sink
     end, false, Enum.ContextActionPriority.High.Value + 1, table.unpack(KEYS)) end
+    local function updateInputLayout()
+        local touch=InputMode.IsTouchLayout()
+        if touch~=touchLayout then
+            touchLayout=touch
+            cancelGesture()
+            view.SetTouchLayout(touch)
+        end
+    end
+    table.insert(connections,InputMode.WatchLayout(updateInputLayout))
 
     local function bindCharacter(character)
         for _, connection in ipairs(characterConnections) do connection:Disconnect() end
@@ -443,8 +518,9 @@ function Controller.Attach(wallet, plate, coin)
     connect(wallet.Destroying, function()
         disposed = true
         cancelPending()
+        cancelGesture()
         playerGui:SetAttribute(BLOCK, nil)
-        if shortcutsEnabled and not touchOnly then Actions:UnbindAction(ACTION) end
+        if shortcutsEnabled then Actions:UnbindAction(ACTION) end
         for _, connection in ipairs(connections) do connection:Disconnect() end
         for _, connection in ipairs(characterConnections) do connection:Disconnect() end
         view.Gui:Destroy()

@@ -12,7 +12,11 @@ local Ui = {
     Ink = Color3.fromRGB(246, 232, 209),
     Muted = Color3.fromRGB(199, 183, 162),
     Accent = Color3.fromRGB(238, 195, 115),
+    BrightGold = Color3.fromRGB(255, 227, 155),
+    ProductName = Color3.new(1, 1, 1),
     ItemPlaceholder = Color3.fromRGB(0, 0, 0),
+    ScrollGutter = 7,
+    SectionVerticalGutter = 4,
 }
 
 function Ui.frame(parent: Instance, name: string, color: Color3?): Frame
@@ -61,11 +65,11 @@ function Ui.button(parent: Instance, name: string, value: string): TextButton
     return button
 end
 
-function Ui.icon(parent: GuiObject, key: string, size: number): Frame
+function Ui.icon(parent: GuiObject, key: string, size: number, scale: number?): Frame
     local icon = Ui.frame(parent, "ItemIcon", Ui.Background)
     icon.Size = UDim2.fromOffset(size, size)
     if Icons.Has(key) then
-        Icons.Mount(icon, key, Color3.new(1, 1, 1), 0.83)
+        Icons.Mount(icon, key, Color3.new(1, 1, 1), scale or 0.83)
     else
         local fallback = Ui.text(icon, "◇", math.floor(size / 2), Ui.Muted)
         fallback.Size = UDim2.fromScale(1, 1)
@@ -85,7 +89,28 @@ function Ui.itemIcon(parent: GuiObject, slug: string, size: number): Frame
     return tile
 end
 
-function Ui.scroll(parent: Instance, name: string): ScrollingFrame
+local ICON_BORDER = 3
+local ICON_GAP = 2
+local ICON_INSET = ICON_BORDER + ICON_GAP
+
+function Ui.framedIcon(parent: GuiObject, key: string, size: number): Frame
+    local shell = Ui.frame(parent, "IconFrame", Ui.Background)
+    local side = size + 2 * ICON_INSET
+    shell.Size = UDim2.fromOffset(side, side)
+    shell.Active = false
+    local corners = Instance.new("UICorner")
+    corners.CornerRadius = UDim.new(0, 3)
+    corners.Parent = shell
+    local stroke = Ui.border(shell, Ui.Accent)
+    stroke.Name = "IconBorder"
+    stroke.Thickness = ICON_BORDER
+    stroke.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+    local art = Ui.icon(shell, key, size, 1)
+    art.Position = UDim2.fromOffset(ICON_INSET, ICON_INSET)
+    return shell
+end
+
+function Ui.scroll(parent: Instance, name: string, centered: boolean?): ScrollingFrame
     local scroll = Instance.new("ScrollingFrame")
     scroll.Name = name
     scroll.BackgroundTransparency = 1
@@ -95,12 +120,13 @@ function Ui.scroll(parent: Instance, name: string): ScrollingFrame
     scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
     scroll.ScrollBarThickness = 4
     scroll.ScrollBarImageColor3 = Ui.Accent
-    scroll.VerticalScrollBarInset = Enum.ScrollBarInset.Always
+    scroll.VerticalScrollBarInset = if centered then Enum.ScrollBarInset.None else Enum.ScrollBarInset.Always
     scroll.Parent = parent
     local padding = Instance.new("UIPadding")
-    padding.PaddingLeft = UDim.new(0, 1)
-    padding.PaddingRight = UDim.new(0, 5)
-    padding.PaddingTop = UDim.new(0, 1)
+    -- Reserve matching gutters; the scrollbar must not shift the optical center.
+    padding.PaddingLeft = UDim.new(0, if centered then Ui.ScrollGutter else 1)
+    padding.PaddingRight = UDim.new(0, if centered then Ui.ScrollGutter else 5)
+    padding.PaddingTop = UDim.new(0, if centered then Ui.SectionVerticalGutter else 1)
     padding.PaddingBottom = UDim.new(0, 4)
     padding.Parent = scroll
     return scroll

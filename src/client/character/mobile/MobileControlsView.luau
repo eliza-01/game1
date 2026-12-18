@@ -1,13 +1,12 @@
 -- Presentation only: combat buttons, reserved skill cells, and passive floating stick.
 local Layout = require(script.Parent:WaitForChild("MobileLayout"))
-local GuiService = game:GetService("GuiService")
+local InputMode = require(script.Parent.Parent.Parent:WaitForChild("UiInputMode"))
 local Theme = require(script.Parent.Parent.Parent:WaitForChild("HudButtonTheme"))
 local Icons = require(script.Parent.Parent.Parent:WaitForChild("HudIcons"))
 local View = {}
-local function resolve()
-    local area = GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
-    local size = area.Max - area.Min
-    return Layout.Resolve(size.X, size.Y)
+local function resolve(gui)
+    local size = gui.AbsoluteSize
+    return Layout.Resolve(size.X,size.Y,InputMode.IsTouchLayout())
 end
 
 local PALETTE = {
@@ -90,7 +89,7 @@ function View.Create(playerGui: PlayerGui)
     local gui = Instance.new("ScreenGui")
     gui.Name = "Game1MobileControls"
     gui.ResetOnSpawn = false
-    gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+    gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
     gui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
     gui.ClipToDeviceSafeArea = true
     gui.DisplayOrder = 15
@@ -128,8 +127,8 @@ function View.Create(playerGui: PlayerGui)
     end
     function result.RestStick()
         local size = left.pad.Size.X.Offset
-        local bounds = resolve()
-        left.pad.Position = UDim2.new(0, bounds.margin + size/2, 1, -bounds.margin - size/2)
+        local bounds = resolve(gui)
+        left.pad.Position = UDim2.new(0, bounds.margin + size/2, 1, -bounds.stickBottom - size/2)
         left.pad.BackgroundTransparency = 0.78
         left.thumb.BackgroundTransparency = 0.76
         left.thumb.Position = UDim2.fromScale(0.5, 0.5)
@@ -139,13 +138,21 @@ function View.Create(playerGui: PlayerGui)
         local half = left.pad.Size.X.Offset/2
         local size = gui.AbsoluteSize
         local x = math.clamp(localPoint.X, half, math.max(half, size.X-half))
-        local y = math.clamp(localPoint.Y, half, math.max(half, size.Y-half))
+        local lowest = size.Y-half
+        if InputMode.IsTouchLayout() then
+            local footer=Layout.Hotbar(size.X)
+            local startX=(size.X-footer.width)/2
+            if x+half>startX-4 and x-half<startX+footer.width+4 then
+                lowest-=footer.bottom+footer.size+4
+            end
+        end
+        local y = math.clamp(localPoint.Y, half, math.max(half,lowest))
         left.pad.Position = UDim2.fromOffset(x, y)
         left.pad.BackgroundTransparency = 0.34
         left.thumb.BackgroundTransparency = 0.40
     end
     function result.Layout()
-        local bounds = resolve()
+        local bounds = resolve(gui)
         result.radius = bounds.radius
         left.pad.Size = UDim2.fromOffset(bounds.stick, bounds.stick)
         left.thumb.Size = UDim2.fromOffset(math.floor(bounds.stick * 0.42), math.floor(bounds.stick * 0.42))
@@ -161,8 +168,9 @@ function View.Create(playerGui: PlayerGui)
         end
         result.RestStick()
     end
-    local connection = GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(result.Layout)
-    gui.Destroying:Once(function() connection:Disconnect() end)
+    -- MobileInputController already relayouts/reset touch on size/inset changes.
+    local layoutMode = InputMode.WatchLayout(result.Layout)
+    gui.Destroying:Once(function() layoutMode:Disconnect() end)
     paintAim()
     result.Layout()
     return result

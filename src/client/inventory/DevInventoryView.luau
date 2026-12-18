@@ -28,18 +28,95 @@ local function frame(parent, name, z)
     return object
 end
 
-function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwned, keyLabels, touchOnly)
+local function createHandHint(gui, button)
+    local mark = Instance.new("TextLabel")
+    mark.Name = "LeftHandLocked"
+    mark.AutoLocalize = false
+    mark.Size = UDim2.fromScale(1,1)
+    mark.BackgroundTransparency = 1
+    mark.Text = "?"
+    mark.TextColor3 = WHITE
+    mark.TextTransparency = .5
+    mark.TextSize = 34
+    mark.Font = Enum.Font.GothamBold
+    mark.Active, mark.Interactable, mark.Selectable = false, false, false
+    mark.ZIndex = button.ZIndex + 1
+    mark.Parent = button
+
+    -- Screen-space lettering stays legible when the inventory UIScale shrinks.
+    local hint = Instance.new("TextLabel")
+    hint.Name = "LeftHandSkillHint"
+    hint.AutoLocalize = false
+    hint.Size = UDim2.fromOffset(168,32)
+    hint.BackgroundColor3 = Panel.ActiveTabStyle.Text
+    hint.TextColor3 = Panel.ActiveTabStyle.Background
+    hint.BorderSizePixel = 0
+    hint.Font = Enum.Font.GothamBold
+    hint.TextSize = 14
+    hint.Active, hint.Interactable, hint.Selectable = false, false, false
+    hint:SetAttribute("WorldInputPassthrough",true)
+    hint.ZIndex = 13
+    hint.Visible = false
+    hint.Parent = gui
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0,6)
+    corner.Parent = hint
+
+    local active, hovered, flash = false, false, nil
+    local function layout()
+        local origin, pos, size = gui.AbsolutePosition, button.AbsolutePosition, button.AbsoluteSize
+        if not origin or not pos or not size then return end
+        local viewport = gui.AbsoluteSize
+        local width, height, margin = math.min(168,math.max(1,viewport.X-8)),32,4
+        local x = pos.X-origin.X+(size.X-width)/2
+        local above = pos.Y-origin.Y-height-margin
+        local y = if above>=margin then above else pos.Y-origin.Y+size.Y+margin
+        hint.Size = UDim2.fromOffset(width,height)
+        hint.Position = UDim2.fromOffset(math.clamp(x,margin,math.max(margin,viewport.X-width-margin)),
+            math.clamp(y,margin,math.max(margin,viewport.Y-height-margin)))
+    end
+    local function update()
+        hint.Visible = active and (hovered or flash~=nil)
+        if hint.Visible then layout() end
+    end
+    local function reset()
+        hovered, flash = false, nil
+        update()
+    end
+    local function relocalize()
+        hint.Text = if Language.Current()=="ru-ru" then "Умение не изучено" else "Skill not learned"
+    end
+    relocalize()
+    return {
+        Render = function(empty, open)
+            mark.Visible, active = empty, empty and open
+            if not active then reset() end
+        end,
+        SetOpen = function(open)
+            active = open and mark.Visible
+            if not active then reset() end
+        end,
+        SetHover = function(value) hovered=active and value; update() end,
+        Flash = function()
+            if not active then return end
+            local token = {}
+            flash = token
+            update()
+            task.delay(2.2,function() if flash==token then flash=nil; update() end end)
+        end,
+        Reset = reset, Update = update, Relocalize = relocalize,
+    }
+end
+
+function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwned, keyLabels, initialTouch)
     local gui = Instance.new("ScreenGui")
     gui.Name = "Game1DevInventory"
     gui.ResetOnSpawn = false
-    gui.ScreenInsets = if touchOnly then Enum.ScreenInsets.CoreUISafeInsets else Enum.ScreenInsets.None
-    gui.ClipToDeviceSafeArea = touchOnly
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Global
     gui.DisplayOrder = 21
     gui.Enabled = false
     gui.Parent = wallet.Parent
     local panel = Panel.Create(gui,config)
-    if touchOnly then panel.Toggle.Visible = false end -- wallet coin opens the same inventory
     local popup = Popup.Create(gui,Panel.ActiveTabStyle)
     local hands, handVisuals = {}, {}
     for i, hand in ipairs({"left", "right"}) do
@@ -48,7 +125,9 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         visual.Button.Size = UDim2.fromOffset(Panel.SlotSize,Panel.SlotSize)
         visual.Button.Position = UDim2.fromOffset(panel.HandX+(i-1)*(Panel.SlotSize+9),0)
     end
+    local handHint = createHandHint(gui,hands.left)
     local grid = panel.Grid
+    panel.EmptyCategory.ZIndex = 4
     local keyList = KeyList.Create(grid)
     local bar = frame(gui, "Hotbar", 2)
     bar.AnchorPoint = Vector2.new(0.5, 1)
@@ -65,20 +144,10 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             hotbar[i], hotbarVisuals[i] = visual.Button, visual
         end
     end
-    local ghost = Instance.new("TextLabel")
-    ghost.Name = "DragGhost"
-    ghost.AnchorPoint = Vector2.new(0.5, 0.5)
-    ghost.BackgroundColor3 = RED
-    ghost.BorderSizePixel = 0
-    ghost.BackgroundTransparency = 0.15
-    ghost.TextColor3 = WHITE
-    ghost.TextScaled = true
-    ghost.Font = Enum.Font.GothamBold
-    ghost.ZIndex = 5
-    ghost.Active = false
-    ghost:SetAttribute("WorldInputPassthrough", true)
+    local dragVisual = SlotVisual.Create(gui,"DragGhost",20,SLOT_THEME,config.StubLetters,nil,false,true)
+    local ghost = dragVisual.Button
+    ghost.AnchorPoint = Vector2.new(.5,.5)
     ghost.Visible = false
-    ghost.Parent = gui
 
     local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, Inventory = inventory, Hotbar = hotbar,
         Hands = hands, PopupRoot = popup.Root, PopupClose = popup.Close, PopupUse = popup.Use, RenderPopup = popup.Render,
@@ -125,47 +194,47 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     end
     drawStatus()
     local walletOrder = wallet.DisplayOrder
+    local touchLayout, visibleCount
     local function resize()
         local width, height = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
         if width <= 0 or height <= 0 then return end
         local panelScale = panel.Resize(width, height)
         for _, visual in ipairs(inventoryVisuals) do visual.Resize(Panel.SlotSize, panelScale) end
         for _, visual in pairs(handVisuals) do visual.Resize(Panel.SlotSize,panelScale) end
-        popup.Resize(width,height,panelScale,touchOnly)
+        popup.Resize(width,height,panelScale,touchLayout)
+        handHint.Update()
 
-        local count = #hotbar
+        local count = visibleCount or 0
         if count == 0 then return end
-        -- Keep the familiar centered row where it fits beside the wallet.
-        local left, right = plate.AbsoluteSize.X + 24, 68
-        local side = math.max(right, left)
-        local size = math.floor((width - 2 * side - GAP * (count - 1)) / count)
-        local columns, bottom, centerOffset = count, 14, 0
-        if size < MIN_HOTBAR_SLOT then
-            local between = math.floor((width - left - right - GAP * (count - 1)) / count)
-            if between >= MIN_HOTBAR_SLOT then size, centerOffset = between, (left - right) / 2 end
-        end
-        if touchOnly or size < MIN_HOTBAR_SLOT then
-            -- Reclaim the full width above the coin and inventory toggle. Wrap
-            -- only when another row is needed to keep the key hints legible.
-            local available = math.max(1, width - 16)
-            local minSlot = if touchOnly then 42 else MIN_HOTBAR_SLOT
-            columns = math.clamp(math.floor((available + GAP) / (minSlot + GAP)), 1, count)
-            columns = math.ceil(count / math.ceil(count / columns))
-            size = math.floor((available - GAP * (columns - 1)) / columns)
-            if touchOnly then
-                local mobile = MobileLayout.Resolve(width,height)
-                bottom = math.max(mobile.contextBottom, mobile.stick + mobile.margin + mobile.gap + plate.AbsoluteSize.Y) + 8
-                centerOffset = 0
-            else
-                bottom += math.max(plate.AbsoluteSize.Y, 44) + 8
+        local columns, size, bottom, centerOffset, gap
+        if touchLayout then
+            local footer=MobileLayout.Hotbar(width)
+            columns,size,bottom,centerOffset,gap=count,footer.size,footer.bottom,0,footer.gap
+        else
+            -- Preserve the desktop layout next to the wallet.
+            local left,right=plate.AbsoluteSize.X+24,68
+            local side=math.max(right,left)
+            size=math.floor((width-2*side-GAP*(count-1))/count)
+            columns,bottom,centerOffset,gap=count,14,0,GAP
+            if size<MIN_HOTBAR_SLOT then
+                local between=math.floor((width-left-right-GAP*(count-1))/count)
+                if between>=MIN_HOTBAR_SLOT then size,centerOffset=between,(left-right)/2 end
             end
+            if size<MIN_HOTBAR_SLOT then
+                local available=math.max(1,width-16)
+                columns=math.clamp(math.floor((available+GAP)/(MIN_HOTBAR_SLOT+GAP)),1,count)
+                columns=math.ceil(count/math.ceil(count/columns))
+                size=math.floor((available-GAP*(columns-1))/columns)
+                bottom+=math.max(plate.AbsoluteSize.Y,44)+8
+            end
+            size=math.clamp(size,1,MAX_HOTBAR_SLOT)
         end
-        size = math.clamp(size, 1, MAX_HOTBAR_SLOT)
         local rows = math.ceil(count / columns)
-        local pitch = size + GAP
+        local pitch = size + gap
         bar.Position = UDim2.new(0.5, centerOffset, 1, -bottom)
-        bar.Size = UDim2.fromOffset(pitch * columns - GAP, pitch * rows - GAP)
-        for i, button in ipairs(hotbar) do
+        bar.Size = UDim2.fromOffset(pitch * columns - gap, pitch * rows - gap)
+        for i = 1, count do
+            local button = hotbar[i]
             local row = math.floor((i - 1) / columns)
             local rowCount = math.min(columns, count - row * columns)
             button.Size = UDim2.fromOffset(size, size)
@@ -173,9 +242,22 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             hotbarVisuals[i].Resize(size, 1)
         end
     end
+    function view.SetTouchLayout(touch)
+        if touchLayout==touch then return end
+        touchLayout=touch
+        visibleCount=if touch then math.min(#hotbar,MobileLayout.HotbarSlots) else #hotbar
+        for i,button in ipairs(hotbar) do
+            button.Visible=i<=visibleCount
+            hotbarVisuals[i].SetShortcutVisible(not touch)
+        end
+        panel.Toggle.Visible=not touch -- touch uses the same wallet coin
+        gui.ScreenInsets=if touch then Enum.ScreenInsets.CoreUISafeInsets else Enum.ScreenInsets.None
+        gui.ClipToDeviceSafeArea=touch
+        resize()
+    end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
     plate:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
-    resize()
+    view.SetTouchLayout(initialTouch)
 
     function view.SetAvailable(available)
         gui.Enabled = available
@@ -184,6 +266,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     end
     function view.SetOpen(open)
         panel.Root.Visible = open
+        handHint.SetOpen(open)
         gui.DisplayOrder = open and 140 or 21
         wallet.DisplayOrder = open and 141 or walletOrder
     end
@@ -199,39 +282,46 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         end
         return nil
     end
+    -- Pack the visible buttons, not the owned rows: a button still represents
+    -- its original slot for inspection/drag, even when drawn in another cell.
+    local emptySlots = {}
     local function drawInventory(bindings)
         local position = 0
         local pitch = Panel.SlotSize+Panel.SlotGap
         local columns = config.InventoryColumns
-        local empty = {}
         local showingKeys = activeTab == "keys"
+        table.clear(emptySlots)
         for i, itemButton in ipairs(inventory) do
-            local item = view.InventoryItem(bindings, i)
             itemButton.Visible = not showingKeys
-            if itemButton.Visible then
-                if not shortcutsEnabled and not item then
-                    table.insert(empty,i)
-                    continue
+            if not showingKeys then
+                local item = view.InventoryItem(bindings, i)
+                if item then
+                    itemButton.Size = UDim2.fromOffset(Panel.SlotSize,Panel.SlotSize)
+                    itemButton.Position = UDim2.fromOffset(position%columns*pitch,math.floor(position/columns)*pitch)
+                    inventoryVisuals[i].Draw(item)
+                    position += 1
+                else
+                    emptySlots[#emptySlots+1] = i
                 end
-                itemButton.Size = UDim2.fromOffset(Panel.SlotSize,Panel.SlotSize)
-                itemButton.Position = UDim2.fromOffset(position%columns*pitch,math.floor(position/columns)*pitch)
-                position += 1
-                inventoryVisuals[i].Draw(item)
             end
         end
-        for _, index in ipairs(empty) do
+        local hasItems = position > 0
+        for _, index in ipairs(emptySlots) do
             local itemButton = inventory[index]
             itemButton.Size = UDim2.fromOffset(Panel.SlotSize,Panel.SlotSize)
             itemButton.Position = UDim2.fromOffset(position%columns*pitch,math.floor(position/columns)*pitch)
-            position += 1
             inventoryVisuals[index].Draw(nil)
+            position += 1
         end
         keyList.SetVisible(showingKeys)
         if showingKeys then keyList.Render(keyRows) end
-        panel.EmptyCategory.Visible = if showingKeys then #keyRows == 0 else position == 0
+        panel.EmptyCategory.Visible = if showingKeys then #keyRows == 0 else not hasItems
     end
     local handItems = {}
     function view.HandItem(hand) return handItems[hand] end
+    function view.SetLeftSkillHover(value) handHint.SetHover(value) end
+    function view.ShowLeftSkillHint() handHint.Flash() end
+    function view.ClearLeftSkillHint() handHint.Reset() end
     function view.Render(bindings, equipped, layout)
         lastBindings,lastEquipped,lastHands = bindings,equipped,layout
         local dressed = equipped and bindings.Find(equipped)
@@ -243,6 +333,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             visual.Draw(if hand==main then dressed else nil, linked)
             visual.Stroke.Color = if handItems[hand] then SELECTED else BORDER
         end
+        handHint.Render(handItems.left==nil,panel.Root.Visible)
         drawInventory(bindings)
         for i, visual in ipairs(hotbarVisuals) do
             local bound = bindings.Bound(i)
@@ -267,12 +358,15 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     local locale = Language.Changed:Connect(function()
         drawStatus()
         popup.Relocalize()
+        handHint.Relocalize()
         if lastBindings then view.Render(lastBindings,lastEquipped,lastHands) end
     end)
-    gui.Destroying:Connect(function() locale:Disconnect() end)
+    gui.Destroying:Connect(function() locale:Disconnect(); handHint.Reset() end)
     function view.Drag(item, position, source)
-        ghost.Text = config.StubLetters[item.weaponType] or item.name or item.slug
-        ghost.Size = UDim2.fromOffset(source.AbsoluteSize.X, source.AbsoluteSize.Y)
+        local size = math.max(1,math.min(source.AbsoluteSize.X,source.AbsoluteSize.Y))
+        ghost.Size = UDim2.fromOffset(size,size)
+        dragVisual.Resize(size,1)
+        dragVisual.Draw(item)
         view.MoveGhost(position)
         ghost.Visible = true
     end
@@ -280,11 +374,18 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         -- Both positions use CoreUI safe-inset coordinates. Convert to GUI-local.
         ghost.Position = UDim2.fromOffset(position.X - gui.AbsolutePosition.X, position.Y - gui.AbsolutePosition.Y)
     end
-    function view.EndDrag() ghost.Visible = false end
+    function view.EndDrag()
+        if not ghost.Visible then return end
+        ghost.Visible=false
+        dragVisual.Draw(nil)
+    end
     function view.Contains(button, position)
         local p,size = button.AbsolutePosition,button.AbsoluteSize
         return button.Visible and p~=nil and size~=nil
             and position.X>=p.X and position.X<p.X+size.X and position.Y>=p.Y and position.Y<p.Y+size.Y
+    end
+    function view.IsHandTarget(position)
+        return panel.Root.Visible and (view.Contains(hands.left,position) or view.Contains(hands.right,position))
     end
     function view.HotbarAt(position)
         for i, button in ipairs(hotbar) do

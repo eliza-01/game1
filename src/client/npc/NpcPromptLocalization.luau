@@ -7,29 +7,39 @@ local Text = require(script.Parent:WaitForChild("NpcText"))
 local Presentation = require(ReplicatedStorage:WaitForChild("Game1Shared")
     :WaitForChild("npc"):WaitForChild("NpcInteractionPresentation"))
 local TAG = Presentation.PromptTag
+local started = false
+
+function Prompts.Labels(prompt: ProximityPrompt): (string, string)
+    local action = prompt:GetAttribute("NpcActionTextKey")
+    local key = prompt:GetAttribute("NpcDisplayNameKey")
+    local npc = prompt:FindFirstAncestorOfClass("Model")
+    local displayName = npc and npc:GetAttribute("NpcDisplayName")
+    local actorKey = npc and npc:GetAttribute("NpcActorNameKey")
+    return Text.Phrase(action, Text.Phrase(Presentation.TalkKey, "Talk")), Text.Name(key, actorKey, displayName)
+end
 
 function Prompts.Start()
-    local watches: {[Instance]: RBXScriptConnection} = {}
+    if started then return end
+    started = true
+    local watches: {[Instance]: {RBXScriptConnection}} = {}
     local function translate(prompt: Instance)
         if not prompt:IsA("ProximityPrompt") then return end
-        local key = prompt:GetAttribute("NpcDisplayNameKey")
-        prompt.ActionText = Text.Phrase(Presentation.TalkKey, "Talk")
-        local npc = prompt:FindFirstAncestorOfClass("Model")
-        local displayName = npc and npc:GetAttribute("NpcDisplayName")
-        local actorKey = npc and npc:GetAttribute("NpcActorNameKey")
-        prompt.ObjectText = Text.Name(key, actorKey, displayName)
+        prompt.ActionText, prompt.ObjectText = Prompts.Labels(prompt)
     end
     local function attach(prompt: Instance)
         if watches[prompt] then return end
-        watches[prompt] = prompt:GetAttributeChangedSignal("NpcDisplayNameKey"):Connect(function()
-            translate(prompt)
-        end)
+        watches[prompt]={}
+        for _, name in ipairs({"NpcDisplayNameKey","NpcActionTextKey"}) do
+            table.insert(watches[prompt],prompt:GetAttributeChangedSignal(name):Connect(function() translate(prompt) end))
+        end
         translate(prompt)
     end
     CollectionService:GetInstanceAddedSignal(TAG):Connect(attach)
     CollectionService:GetInstanceRemovedSignal(TAG):Connect(function(prompt)
         local watch = watches[prompt]
-        if watch then watch:Disconnect(); watches[prompt] = nil end
+        if not watch then return end
+        for _, connection in ipairs(watch) do connection:Disconnect() end
+        watches[prompt]=nil
     end)
     for _, prompt in CollectionService:GetTagged(TAG) do attach(prompt) end
     Language.Changed:Connect(function()

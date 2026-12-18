@@ -1,9 +1,9 @@
 --!strict
 -- Gold projection; the existing coin Frame also opens inventory.
 local Players=game:GetService("Players")
-local Input=game:GetService("UserInputService")
 local TextService=game:GetService("TextService")
 local root=script.Parent.Parent
+local InputMode=require(root:WaitForChild("UiInputMode"))
 local characterRoot=assert(root:WaitForChild("character",10),"character folder missing")
 local mobileRoot=assert(characterRoot:WaitForChild("mobile",10),"mobile layout folder missing")
 local Layout=require(assert(mobileRoot:WaitForChild("MobileLayout",10),"MobileLayout missing"))
@@ -19,8 +19,6 @@ function View.Start()
     local player=Players.LocalPlayer
     local playerGui=player:WaitForChild("PlayerGui")
     if playerGui:FindFirstChild("Game1Wallet") then return end
-    -- TouchEnabled is a hardware capability, not a phone identifier.
-    local desktop=not Input.TouchEnabled or Input.KeyboardEnabled
     local gui=Instance.new("ScreenGui"); gui.Name="Game1Wallet"; gui.ResetOnSpawn=false; gui.DisplayOrder=20; gui.Enabled=false
     gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets; gui.Parent=playerGui
     gui:SetAttribute("WalletRevision","M802g")
@@ -36,10 +34,13 @@ function View.Start()
     local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,8); corner.Parent=valuePlate
     local number=Instance.new("TextLabel"); number.Name="Amount"; number.BackgroundTransparency=1; number.Position=UDim2.fromOffset(6,0); number.Size=UDim2.new(1,-12,1,0); number.Font=Enum.Font.GothamBold; number.TextSize=17; number.TextXAlignment=Enum.TextXAlignment.Left; number.TextColor3=Color3.fromRGB(255,222,135); number.TextTruncate=Enum.TextTruncate.AtEnd; number.Parent=valuePlate
     local function resize()
-        local bounds=Layout.Resolve(gui.AbsoluteSize.X,gui.AbsoluteSize.Y)
-        plate.Position=UDim2.new(0,bounds.margin,1,-(if not desktop then bounds.margin+bounds.stick+bounds.gap else bounds.margin))
+        local mobile=InputMode.IsTouchLayout()
+        local bounds=Layout.Resolve(gui.AbsoluteSize.X,gui.AbsoluteSize.Y,mobile)
+        plate.Position=UDim2.new(0,bounds.margin,1,-(if mobile then bounds.stickBottom+bounds.stick+bounds.gap else bounds.margin))
     end
-    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize); resize()
+    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+    local modeChanged=InputMode.WatchLayout(resize)
+    resize()
     local connections: {RBXScriptConnection}={}
     local watched: Model?=nil
     local inventoryStarted=false
@@ -82,7 +83,7 @@ function View.Start()
     local added=player.CharacterAdded:Connect(bind)
     local removing=player.CharacterRemoving:Connect(function(c) if watched==c then bind(nil) end end)
     gui.Destroying:Connect(function()
-        added:Disconnect(); removing:Disconnect()
+        added:Disconnect(); removing:Disconnect(); modeChanged:Disconnect()
         for _,c in ipairs(connections) do c:Disconnect() end; table.clear(connections)
     end)
     bind(player.Character)

@@ -24,7 +24,7 @@ for _, quest in pairs(Catalog.quests or {}) do
 end
 local remote: RemoteEvent?
 local selectRemote: RemoteEvent?
-local sessions: {[Player]: {character: Model?, npc: Model, definitionId: string, origin: Vector3, payload: any, actions: {[string]: any}, expiresAt: number}} = {}
+local sessions: {[Player]: {character: Model?, npc: Model, definitionId: string, origin: Vector3, payload: any, view: any, actions: {[string]: any}, expiresAt: number}} = {}
 
 local function event(): RemoteEvent
     if remote then return remote end
@@ -82,13 +82,22 @@ function Service.Bind(npc: Model, root: BasePart, definitionId: string): boolean
     Interaction.Bind(npc, root, role.nameKey, function(context)
         local current, currentRole = Dialog.Payload(definitionId, actorKey)
         if not current or currentRole ~= roleId then return end
-        sessions[context.player] = nil
+        local previous=sessions[context.player]
         if destinations[definitionId] then
             -- Reaching the authorized prompt ends the route even if the NPC
             -- offers a choice. Shop opening still exclusively completes the quest.
             event():FireClient(context.player, {kind = "quest_route_reached",
                 targetNpcId = definitionId, character = context.player.Character})
         end
+        if previous and previous.npc==context.npc and previous.character==context.player.Character
+            and previous.expiresAt>os.clock() then
+            -- An engine re-trigger must not replace the live option tokens.
+            -- After closing, a real prompt can still reopen this same offer.
+            previous.origin=context.root.Position
+            event():FireClient(context.player,previous.view)
+            return
+        end
+        sessions[context.player]=nil
         -- Keep only shop actions that can actually open. Labels come from the same
         -- authored shop record used at dispatch, not from action localization.
         local actions, shopTitles = {}, {}
@@ -130,21 +139,26 @@ function Service.Bind(npc: Model, root: BasePart, definitionId: string): boolean
                     acceptsPurchase = if action.type == "quest_continue" then action.acceptsPurchase else nil,
                 })
             end
+            local public = {npcDefinitionId=definitionId, interactionId=sessionToken, character=context.player.Character,
+                nameKey=current.nameKey, actorKey=current.actorKey, displayName=current.displayName,
+                textKey=current.textKey, questId=current.questId, targetNpcId=current.targetNpcId,
+                toolKeys=if purchaseQuest then nil else current.toolKeys,
+                purchaseTutorial=purchaseQuest, questRewards=rewards, options=options}
             sessions[context.player] = {
                 character = context.player.Character,
                 origin = context.root.Position,
                 npc = context.npc,
                 definitionId = definitionId,
                 payload = current,
+                view = public,
                 actions = indexed,
                 expiresAt = os.clock() + 30,
             }
-            event():FireClient(context.player, {nameKey = current.nameKey, actorKey = current.actorKey,
-                displayName = current.displayName, textKey = current.textKey, questId = current.questId,
-                targetNpcId = current.targetNpcId, toolKeys = if purchaseQuest then nil else current.toolKeys,
-                purchaseTutorial = purchaseQuest, questRewards = rewards, options = options})
+            event():FireClient(context.player,public)
             return
         end
+        current.npcDefinitionId=definitionId
+        current.character=context.player.Character
         event():FireClient(context.player, Dialog.WithRoute(current, context.root.Position))
     end)
     return true

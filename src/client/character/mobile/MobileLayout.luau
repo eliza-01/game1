@@ -1,8 +1,15 @@
 -- Pure geometry: all coordinates are relative to CoreUISafeInsets, in pixels.
 -- Both the combat HUD and context prompt use this same layout contract.
-local Layout = {}
+local Layout = {HotbarSlots = 5}
 
-function Layout.Resolve(width, height)
+-- Bottom edge of CoreUISafeInsets, centered even in portrait and notch layouts.
+function Layout.Hotbar(width)
+    local gap, bottom = 4, 10
+    local size = math.clamp(math.floor((width - 16 - gap * (Layout.HotbarSlots-1))/Layout.HotbarSlots),1,48)
+    return {size=size, gap=gap, bottom=bottom, width=Layout.HotbarSlots*(size+gap)-gap}
+end
+
+function Layout.Resolve(width, height, reserveHotbar)
     -- One scale for the whole cluster: preserve the reference proportions.
     -- The width cap keeps the floating stick and action cluster independent.
     local short = math.max(1, math.min(width, height))
@@ -40,8 +47,32 @@ function Layout.Resolve(width, height)
     local jumpBox = {size = secondary, x = skills[1].x, y = bottom}
     local aimBox = {size = secondary, x = jumpBox.x + secondary + gap, y = bottom}
     maxLeft = math.max(maxLeft, aimBox.x + secondary)
+    local stickBottom = margin
+    if reserveHotbar then
+        local footer = Layout.Hotbar(width)
+        local left, right = (width-footer.width)/2, (width+footer.width)/2
+        local top = footer.bottom+footer.size
+        -- Only move docks whose actual hitboxes intersect the footer. Preserve
+        -- the usual positions when there is enough width, e.g. landscape.
+        if margin+stick+gap>left and margin<top+gap and margin+stick>footer.bottom then
+            stickBottom=top+gap
+        end
+        local boxes = {attackBox,jumpBox,aimBox,table.unpack(skills)}
+        local lift=0
+        for _, box in ipairs(boxes) do
+            local x=width-box.x-box.size
+            if x<right+gap and x+box.size>left-gap and box.y<top+gap and box.y+box.size>footer.bottom-gap then
+                lift=math.max(lift,top+gap-box.y)
+            end
+        end
+        if lift>0 then
+            for _, box in ipairs(boxes) do box.y+=lift end
+            maxTop+=lift
+        end
+    end
     return {
         stick = stick,
+        stickBottom = stickBottom,
         radius = stick * 0.58,
         margin = margin,
         gap = gap,
@@ -60,14 +91,15 @@ end
 -- Keep the context dock independent of the combat hit targets even on very
 -- short landscape views. In compact mode it sits to the left of the cluster.
 function Layout.Context(width, height, panelHeight, preferredWidth)
-    local bounds = Layout.Resolve(width, height)
+    local bounds = Layout.Resolve(width, height, true)
     local right = bounds.margin
     local bottom = bounds.contextBottom
     local desiredWidth = math.min(preferredWidth or bounds.contextWidth, width - 2*bounds.margin)
     local panelWidth = desiredWidth
     if bottom + panelHeight > height - bounds.weapon.height then
         right = bounds.margin + bounds.clusterWidth + bounds.gap
-        bottom = bounds.margin
+        local footer=Layout.Hotbar(width)
+        bottom = math.max(bounds.margin,footer.bottom+footer.size+bounds.gap)
         panelWidth = math.min(panelWidth, math.max(0, width - right - bounds.stick - 2*bounds.margin))
         -- Place it above the stick if a particularly narrow viewport has no
         -- horizontal space. Normal phone/tablet safe sizes never need this.
@@ -83,7 +115,7 @@ end
 -- One horizontal row above the skill arc. Reserve both slots so the lock
 -- stays on the left and the door on the right as actions appear/disappear.
 function Layout.InteractionIcons(width, height, preferredSize)
-    local bounds = Layout.Resolve(width, height)
+    local bounds = Layout.Resolve(width, height, true)
     local gap = bounds.gap
     local right = bounds.margin
     local bottom = bounds.contextBottom

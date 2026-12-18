@@ -48,7 +48,7 @@ class M605(unittest.TestCase):
         layout=read('src/client/character/mobile/MobileLayout.luau')
         self.assertIn('local attackRight = 2',layout); self.assertIn('local weaponMargin = 2',layout)
         self.assertIn('if i == 4 then x = attackRight end',layout); self.assertIn('x = skills[1].x',layout)
-        self.assertIn('gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets',read('src/client/character/mobile/MobileControlsView.luau'))
+        self.assertIn('gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets',read('src/client/character/mobile/MobileControlsView.luau'))
         for path in ('character/mobile/MobileControlsView','weapon/MobileWeaponSlots','combat/WalletHud','localization/LanguageMenuController','dev/StudioDebugDock'):
             self.assertIn('Theme.Apply(',read('src/client/'+path+'.luau'))
         prompt=read('src/client/world/HouseSocketPromptController.luau')

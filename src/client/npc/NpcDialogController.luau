@@ -8,7 +8,7 @@ local Items = require(Shared:WaitForChild("items"):WaitForChild("ItemCatalog"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local Guide = require(script.Parent:WaitForChild("QuestDirectionGuide"))
-local PromptLocalization = require(script.Parent:WaitForChild("NpcPromptLocalization"))
+local Prompts = require(script.Parent:WaitForChild("NpcPromptController"))
 local Modal = require(script.Parent:WaitForChild("NpcModal"))
 local Text = require(script.Parent:WaitForChild("NpcText"))
 local ShopUi = require(script.Parent:WaitForChild("ShopUi"))
@@ -59,7 +59,7 @@ end
 function Controller.Start()
     if started then return end
     started = true
-    PromptLocalization.Start()
+    Prompts.Start()
     local player = Players.LocalPlayer
     local playerGui = player:WaitForChild("PlayerGui")
     local remotes = ReplicatedStorage:WaitForChild("Game1Remotes", 15)
@@ -69,6 +69,9 @@ function Controller.Start()
 
     local pending: {id: string, apply: (any) -> ()}? = nil
     local activeTarget: string? = nil
+    local activeDialog: ScreenGui? = nil
+    local activeNpc: string? = nil
+    local activeInteraction: string? = nil
     local arrivals: {[string]: number} = {}
     player.CharacterRemoving:Connect(function()
         pending, activeTarget = nil, nil
@@ -76,6 +79,10 @@ function Controller.Start()
         Guide.Stop()
     end)
     local function present(data: any)
+        if data.character and data.character~=player.Character then return end
+        local npcId=if type(data.npcDefinitionId)=="string" then data.npcDefinitionId else nil
+        local interactionId=if type(data.interactionId)=="string" then data.interactionId else nil
+        if activeDialog and npcId and activeNpc==npcId and activeInteraction==interactionId then return end
         local destination = if type(data.targetNpcId) == "string" and data.targetNpcId ~= "" then data.targetNpcId else nil
         local arrivalAtOpen = if destination then arrivals[destination] or 0 else 0
         local gui = Instance.new("ScreenGui")
@@ -83,8 +90,9 @@ function Controller.Start()
         gui.ResetOnSpawn = false
         gui.DisplayOrder = 90
         gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
-        gui.Parent = playerGui
+        activeDialog,activeNpc,activeInteraction=gui,npcId,interactionId
         Modal.Show(gui)
+        gui.Parent=playerGui
 
         local overlay = Instance.new("TextButton")
         overlay.Name = "DialogOverlay"
@@ -294,6 +302,7 @@ function Controller.Start()
         end
         local changed = Language.Changed:Connect(translate)
         gui.Destroying:Once(function()
+            if activeDialog==gui then activeDialog,activeNpc,activeInteraction=nil,nil,nil end
             changed:Disconnect()
             if pending and pending.id == replyId then pending = nil end
         end)

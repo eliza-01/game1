@@ -4387,16 +4387,39 @@ function Route.Index(points: {Vector3})
     return {edges = edges, length = length}
 end
 
-function Route.Sample(path: any, distance: number): (Vector3, Vector3)
-    local edges = path.edges
+local function edgeAt(edges: any, distance: number): number
     local lo, hi = 1, #edges
-    distance = math.clamp(distance, 0, path.length)
     while lo < hi do
         local middle = math.floor((lo + hi) / 2)
         if distance > edges[middle].last then lo = middle + 1 else hi = middle end
     end
-    local edge = edges[lo]
+    return lo
+end
+
+function Route.Sample(path: any, distance: number): (Vector3, Vector3)
+    distance = math.clamp(distance, 0, path.length)
+    local edge = path.edges[edgeAt(path.edges, distance)]
     return edge.a:Lerp(edge.b, (distance-edge.first)/edge.size), (edge.b-edge.a)/edge.size
+end
+
+-- A render-only trim on the already selected path. In particular it never
+-- changes the authoritative join or sends a connector through new geometry.
+function Route.VisibleOffset(path: any, offset: number, origin: Vector3, lookahead: number, corridor: number): number
+    local limit = math.min(path.length, offset + lookahead)
+    local best, rangeSquared = offset, corridor * corridor
+    local edges = path.edges
+    for i = edgeAt(edges, offset), #edges do
+        local edge = edges[i]
+        if edge.first >= limit then break end
+        local along = (origin - edge.a):Dot(edge.b - edge.a) / edge.size
+        local distance = math.clamp(edge.first + along, math.max(offset, edge.first), math.min(edge.last, limit))
+        local gap = origin - edge.a:Lerp(edge.b, (distance - edge.first) / edge.size)
+        local squared = gap:Dot(gap)
+        if squared < rangeSquared then
+            best, rangeSquared = distance, squared
+        end
+    end
+    return best
 end
 
 function Route.Join(path: any, origin: Vector3, clear: (Vector3, Vector3) -> boolean): (number, boolean)

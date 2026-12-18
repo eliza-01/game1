@@ -60,23 +60,28 @@ end
 
 function Service.IsAllowed(player: Player, npc: Model): boolean
     local root = npc.PrimaryPart or npc:FindFirstChild("HumanoidRootPart")
-    local prompt = root and root:FindFirstChild("Game1NpcInteraction")
+    local prompt = root and root:FindFirstChild(Presentation.PromptName)
     return root ~= nil and root:IsA("BasePart") and prompt ~= nil and prompt:IsA("ProximityPrompt")
         and allowed(prompt, npc, root, player)
 end
 
 function Service.Bind(npc: Model, root: BasePart, displayNameKey: string, onTriggered: (TriggerContext) -> ()): ProximityPrompt
     local prompt = Instance.new("ProximityPrompt")
-    prompt.Name = "Game1NpcInteraction"
+    prompt.Name = Presentation.PromptName
+    prompt.Enabled = false
+    prompt.Style = Enum.ProximityPromptStyle.Custom
+    -- Preserve Roblox's normal mutually exclusive selection for a key.
+    prompt.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
     prompt.ActionText = ""
     prompt.ObjectText = ""
     prompt.AutoLocalize = false
     prompt.KeyboardKeyCode = Enum.KeyCode.E
     prompt:SetAttribute("NpcDisplayNameKey", displayNameKey)
+    prompt:SetAttribute("NpcActionTextKey", Presentation.TalkKey)
     prompt.MaxActivationDistance = DISTANCE
     prompt.RequiresLineOfSight = true
-    prompt.Parent = root
     CollectionService:AddTag(prompt, Presentation.PromptTag)
+    prompt.Parent = root
 
     local function refresh()
         prompt.Enabled = npc:GetAttribute("LifeState") == "Alive"

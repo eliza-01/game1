@@ -48,6 +48,9 @@ function Controller.Start()
     started = true
     task.spawn(function()
         local remotes = ReplicatedStorage:WaitForChild("Game1Remotes", 15)
+        local ownership = remotes and remotes:WaitForChild("GetItemInventory", 5)
+        local mode = ownership and ownership:GetAttribute("InventoryMode")
+        if mode == "studio_owned" or mode == "session_owned" then return end
         local getCatalog = remotes and remotes:WaitForChild("GetWeaponSelectionCatalog", 12)
         local selectRemote = remotes and remotes:WaitForChild("SelectWeapon", 12)
         if not getCatalog or not selectRemote then

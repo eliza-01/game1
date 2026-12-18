@@ -18,7 +18,7 @@ from api.economy_runtime import dispatch
 from services import item_catalog
 
 
-@unittest.skipUnless(os.environ.get('GAME1_TEST_ECONOMY'), 'PostgreSQL integration is opt-in')
+@unittest.skipUnless(os.environ.get('GAME1_TEST_ECONOMY_DSN'), 'Set GAME1_TEST_ECONOMY_DSN to an isolated test PostgreSQL')
 class EconomyCatalogPostgres(unittest.TestCase):
     def setUp(self):
         import psycopg
@@ -28,12 +28,8 @@ class EconomyCatalogPostgres(unittest.TestCase):
         schema = sql.Identifier('economy_test_' + uuid.uuid4().hex)
 
         def raw_connect():
-            return psycopg.connect(
-                host='127.0.0.1', port=43824, dbname='game1_economy',
-                user='game1_economy',
-                password=os.environ.get('GAME1_ECONOMY_PASSWORD', 'game1_local_economy'),
-                connect_timeout=3, row_factory=dict_row,
-            )
+            return psycopg.connect(os.environ['GAME1_TEST_ECONOMY_DSN'], connect_timeout=3,
+                                   row_factory=dict_row)
 
         def remove_schema():
             with raw_connect() as db:
@@ -56,13 +52,25 @@ class EconomyCatalogPostgres(unittest.TestCase):
         shutil.copyfile(ROOT / item_catalog.MANIFEST, manifest)
         config = self.root / 'config/balance/gameplay.json'
         config.parent.mkdir(parents=True)
-        config.write_text(json.dumps({'weapons': [{'id': 'weapon_001', 'type': 'sword'}]}))
+        profile = dict(id='weapon_001', type='sword', level=1, rarity='common',
+                       damage=1, price=0, attackSpeedDelta=0, radius=4, arc=60,
+                       upgradePrice=0, critChance=0)
+        config.write_text(json.dumps({'weapons': [profile]}), encoding='utf-8')
         model = dict(slug='fixture_blade', weapon_type='sword', model_asset_id='123',
                      moderation_state='Approved', model_sha256='fixture', model_published_sha256='fixture')
         self.catalog = EconomyCatalog(self.root, SimpleNamespace(list=lambda: [model]))
-        self.catalog.database.migrations = ROOT / 'system/control-center/migrations/economy_postgres'
+        migrations = ROOT / 'system/control-center/migrations/economy_postgres'
+        self.catalog.database.migrations = migrations
+        if self._testMethodName in ('test_icon_batch_is_idempotent_and_draft_only', 'test_gold_wallet_registration'):
+            # Both tests exercise individual upgrades, not the latest fresh schema.
+            without_wallet = self.root / 'before-wallet-migrations'
+            without_wallet.mkdir()
+            for legacy in migrations.glob('00[1-7]_*.sql'):
+                shutil.copyfile(legacy, without_wallet / legacy.name)
+            self.catalog.database.migrations = without_wallet
         self.catalog.database.connect = connect
         self.catalog.initialize()
+        self.catalog.database.migrations = migrations
 
     def test_draft_publish_and_retire(self):
         seed = item_catalog.ItemCatalog(self.root).load()['items'][0]
@@ -97,6 +105,182 @@ class EconomyCatalogPostgres(unittest.TestCase):
         self.catalog.initialize()
         self.assertEqual(self.catalog.snapshot()['revision'], retired['revision'])
 
+    def test_usable_revisions_need_effect_and_never_leak_drafts(self):
+        seed = item_catalog.ItemCatalog(self.root).load()['items'][0]
+        item = {key: value for key, value in seed.items() if key != 'id'}
+        item.update(slug='fixture_food', iconKey='soup', use={'effect':'pending'})
+        draft = self.catalog.save(dict(revision=self.catalog.snapshot()['revision'], id=None, item=item))
+        item_id = draft['savedId']
+        pending = next(row for row in draft['items'] if row['id'] == item_id)
+        self.assertEqual(pending['use'], {'effect':'pending'})
+        self.assertNotIn('fixture_food', (self.root / item_catalog.RUNTIME).read_text())
+        with self.assertRaisesRegex(ValueError, 'effect before'):
+            self.catalog.publish(dict(revision=draft['revision'], id=item_id))
+        for bad in (0, 10001, True, 2.0):
+            with self.assertRaisesRegex(ValueError, 'HP restored'):
+                item_catalog.normalize(dict(item, use={'effect':'restore_hp', 'amount':bad}))
+        draft = self.catalog.save(dict(revision=draft['revision'], id=item_id,
+                                       item=dict(item, use={'effect':'restore_hp', 'amount':13})))
+        published = self.catalog.publish(dict(revision=draft['revision'], id=item_id))
+        projected = next(row for row in item_catalog.ItemCatalog(self.root).load()['items'] if row['id'] == item_id)
+        self.assertEqual(projected['use'], {'effect':'restore_hp','amount':13})
+        self.catalog.verify()
+        revised = self.catalog.save(dict(revision=published['revision'], id=item_id, item=item))
+        self.assertEqual(revised['items'][-1]['use'], {'effect':'pending'})
+        self.assertEqual(item_catalog.ItemCatalog(self.root).load()['items'][-1], projected)
+        self.catalog.verify()
+
+    def test_icon_batch_is_idempotent_and_draft_only(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('register', ROOT / 'system/tools/register_item_atlas_drafts.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        rows = module.candidates(ROOT)
+        prior = (self.root / item_catalog.MANIFEST).read_bytes()
+        plan = module.register(self.catalog, rows)
+        self.assertEqual(len(plan['add']), 19)
+        self.assertEqual(sum(row['usable'] for row in plan['add']), 7)
+        with self.assertRaisesRegex(ValueError, 'no longer matches'):
+            module.register(self.catalog, rows, 'changed', self.root / 'not-created.json')
+        self.assertFalse((self.root / 'not-created.json').exists())
+        # Exercise the real upgrade from an initialized economy at migration 006.
+        # setUp isolates this schema in a disposable PostgreSQL cluster.
+        with self.catalog.database.connect() as db:
+            db.execute('DROP TRIGGER economy_published_item_use_effect ON economy_items')
+            db.execute('DROP FUNCTION economy_require_published_item_use_effect()')
+            db.execute('DROP TABLE economy_item_use_revisions')
+            db.execute("DELETE FROM economy_schema_versions WHERE name = '007_item_use.sql'")
+        applied = module.register(self.catalog, rows, plan['fingerprint'], self.root / 'backup.json')
+        self.assertEqual(len(applied['created']), 19)
+        self.assertEqual(applied['finalRevision'], plan['revision'] + 1)
+        repeated = module.register(self.catalog, rows)
+        self.assertEqual(repeated['add'], [])
+        self.assertEqual(len(repeated['present']), 19)
+        reiterate = module.register(self.catalog, rows, repeated['fingerprint'], self.root / 'not-needed.json')
+        self.assertEqual(reiterate['created'], [])
+        self.assertFalse((self.root / 'not-needed.json').exists())
+        with self.catalog.database.connect() as db:
+            seen = db.execute("SELECT count(*) n FROM economy_schema_versions WHERE name = '007_item_use.sql'").fetchone()
+            self.assertEqual(seen['n'], 1)
+        self.assertEqual((self.root / item_catalog.MANIFEST).read_bytes(), prior)
+        self.catalog.verify()
+
+    def test_items_editor_usable_roundtrip(self):
+        try:
+            from playwright.sync_api import sync_playwright, expect
+        except ImportError:
+            self.skipTest('Playwright unavailable')
+        chromium = os.environ.get('GAME1_TEST_CHROMIUM')
+        if not chromium or not Path(chromium).is_file():
+            self.skipTest('Set GAME1_TEST_CHROMIUM to a test browser executable')
+        from urllib.parse import urlparse
+        from api import items as api
+        static = ROOT / 'system/control-center/static'
+        source = (static/'index.html').read_text(encoding='utf-8')
+        import re
+        markup = re.sub(r'<script\b[^>]*>[\s\S]*?</script>|<link\b[^>]*>', '', source)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=chromium, args=['--no-sandbox'])
+            page = browser.new_page(viewport={'width': 1400, 'height': 850})
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.on('dialog', lambda dialog: dialog.accept())
+            page.set_default_timeout(5000)
+            def transport(route):
+                request = route.request
+                parsed = urlparse(request.url)
+                if parsed.path == '/':
+                    return route.fulfill(content_type='text/html', body=markup)
+                if request.method == 'POST':
+                    status, payload = api.write(parsed.path, lambda: request.post_data_json, {'items':self.catalog})
+                else:
+                    status, payload = api.read(parsed, {'items':self.catalog})
+                route.fulfill(status=status, json=payload)
+            page.route('http://game1.test/**', transport)
+            page.goto('http://game1.test/')
+            page.locator('#items-view').evaluate('(node) => {node.hidden = false; node.removeAttribute("style")}')
+            page.add_style_tag(path=str(static/'items.css'))
+            page.add_script_tag(content='window.request = async (url,o) => { const r = await fetch(url,o); const d = await r.json(); if (!r.ok) throw Error(d.error); return d; }')
+            page.add_script_tag(path=str(static/'items.js'))
+            page.evaluate('game1ItemsLoad()')
+            page.locator('#items-new').click()
+            page.locator('input[name=slug]').fill('fixture_soup')
+            page.locator('input[name=name]').fill('Fixture Soup')
+            page.locator('select[name=iconKey]').select_option('soup')
+            page.get_by_label('Usable', exact=True).check()
+            expect(page.locator('input[name=restoreHp]')).to_be_visible()
+            with page.expect_response('**/api/items') as response:
+                page.locator('#items-save').click()
+            self.assertTrue(response.value.ok)
+            expect(page.locator('#items-rows').get_by_text('Effect pending')).to_be_visible()
+            expect(page.locator('#items-publish')).to_be_disabled()
+            page.locator('input[name=restoreHp]').fill('13')
+            with page.expect_response('**/api/items') as response:
+                page.locator('#items-save').click()
+            self.assertTrue(response.value.ok)
+            expect(page.locator('#items-publish')).to_be_enabled()
+            with page.expect_response('**/api/items/publish') as response:
+                page.locator('#items-publish').click()
+            self.assertTrue(response.value.ok)
+            expect(page.locator('#items-rows').get_by_text('Restore HP', exact=True)).to_be_visible()
+            self.assertEqual(self.catalog.snapshot()['items'][-1]['use'], {'effect':'restore_hp', 'amount':13})
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_gold_wallet_registration(self):
+        import importlib.util
+        from localization.postgres_catalog import LocalizationCatalog
+        from services.gameplay_icon_library import DEFAULTS
+        spec = importlib.util.spec_from_file_location('wallet', ROOT / 'system/tools/register_gold_draft.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        manifest = self.root / 'assets/manifests/game-localization.json'
+        from localization.catalog import read_catalog
+        seeds = read_catalog(ROOT)
+        seeds['groups']['items'].pop('items.gold', None)
+        manifest.write_text(json.dumps(seeds, ensure_ascii=False), encoding='utf-8')
+        store = LocalizationCatalog(self.root)
+        store.database = self.catalog.database
+        # The existing 007 schema already includes verified localization tables.
+        store.database.migrations = self.root / 'before-wallet-migrations'
+        store.initialize()
+        store.database.migrations = ROOT / 'system/control-center/migrations/economy_postgres'
+        prior = (self.root / item_catalog.MANIFEST).read_bytes()
+        plan = module.register(self.catalog, store)
+        self.assertTrue(plan['register'])
+        self.assertTrue(plan['addTranslation'])
+        self.assertEqual(DEFAULTS['Coins'], 'badge.coins')
+        saved = module.register(self.catalog, store, plan['fingerprint'], self.root / 'wallet-backup.json')
+        gold = next(row for row in self.catalog.snapshot()['items'] if row['slug'] == 'gold')
+        self.assertEqual((gold['id'], gold['sku'], gold['kind'], gold['subtype'], gold['iconKey']),
+                         (saved['itemId'], 'CUR-000001','currency','wallet','Coins'))
+        self.assertFalse(any(gold['permissions'].values()))
+        self.assertIsNone(gold['publishedRevision'])
+        repeated = module.register(self.catalog, store)
+        self.assertFalse(repeated['register'])
+        self.assertFalse(repeated['addTranslation'])
+        self.assertIsNone(repeated['migration'])
+        self.assertEqual(module.register(self.catalog, store, repeated['fingerprint'],
+                                        self.root / 'not-needed.json')['itemId'], gold['id'])
+        self.assertFalse((self.root / 'not-needed.json').exists())
+        self.assertEqual(module.project_localization(store), 'items.gold projected')
+        self.assertEqual(module.project_localization(store), 'current')
+        self.assertEqual(store.snapshot()['groups']['items']['items.gold'], module.TEXT)
+        store.verify()
+        with self.assertRaisesRegex(ValueError, 'reference-only'):
+            self.catalog.publish(dict(revision=saved['finalRevision'], id=gold['id']))
+        # Emulate an older process trying to update the publication pointer directly.
+        with self.assertRaisesRegex(Exception, 'reference-only'):
+            with self.catalog.database.connect() as db:
+                db.execute('UPDATE economy_items SET published_revision=draft_revision WHERE item_id=%s', (gold['id'],))
+        inventory = EconomyInventory(self.catalog.database, capacity=2)
+        owner = ('legacy', 25)
+        self.assertEqual(inventory.adjust(str(uuid.uuid4()), 'test', *owner, {}, {gold['id']:1}),
+                         {'ok':False,'error':'unknown_item'})
+        self.assertEqual(inventory.snapshot(*owner), {'revision':0,'items':[]})
+        self.assertEqual((self.root / item_catalog.MANIFEST).read_bytes(), prior)
+        self.catalog.verify()
+
     def test_invalid_visual_stays_draft(self):
         seed = item_catalog.ItemCatalog(self.root).load()['items'][0]
         item = {key: value for key, value in seed.items() if key != 'id'}
@@ -107,6 +291,85 @@ class EconomyCatalogPostgres(unittest.TestCase):
             self.catalog.publish(dict(revision=draft['revision'], id=draft['savedId']))
         self.catalog.verify()
         self.assertNotIn('fixture_bad_sword', (self.root / item_catalog.RUNTIME).read_text())
+
+    def test_studio_snapshot_uses_durable_owned_rows(self):
+        from services.economy_inventory import EconomyInventory
+        from api.economy_runtime import PREFIX, dispatch
+        snapshot = self.catalog.snapshot()
+        template = dict(slug='fixture_owned_blade', name='Owned Blade', description='', kind='weapon',
+                        subtype='equipment', iconKey='', weightGrams=1, referencePrice=0, maxStack=1,
+                        modelSlug='fixture_blade', balanceId='weapon_001',
+                        permissions={flag:True for flag in item_catalog.FLAGS})
+        draft = self.catalog.save(dict(revision=snapshot['revision'], id=None, item=template))
+        item_id = draft['savedId']
+        self.catalog.publish(dict(revision=draft['revision'], id=item_id))
+        character = str(uuid.uuid4())
+        owner = {'characterId': character, 'accountId': 12}
+        inventory = EconomyInventory(self.catalog.database, capacity=30)
+        status, initial = dispatch(PREFIX + 'inventory', owner, inventory)
+        self.assertEqual((status, initial), (200, {'revision':0,'items':[]}))
+        operation = {'operationId':str(uuid.uuid4()), 'source':'fixture:studio-owned', 'owner':owner,
+                     'take':[], 'give':[{'itemId':item_id,'quantity':2},{'itemId':1,'quantity':5}]}
+        _, first = dispatch(PREFIX + 'adjust', operation, inventory)
+        self.assertTrue(first['ok'])
+        _, again = dispatch(PREFIX + 'adjust', operation, inventory)
+        self.assertEqual(first, again)
+        reopened = EconomyInventory(self.catalog.database, capacity=30)
+        status, loaded = dispatch(PREFIX + 'inventory', owner, reopened)
+        self.assertEqual((status, loaded),(200, first['inventories'][character]))
+        self.assertEqual(loaded['revision'], 1)
+        materials = [row for row in loaded['items'] if row['itemId'] == 1]
+        gear = [row for row in loaded['items'] if row['itemId'] == item_id]
+        self.assertEqual([(row['quantity'], row['instanceId']) for row in materials],[(5,None)])
+        self.assertEqual(len({row['instanceId'] for row in gear}), 2)
+        self.assertEqual([row['quantity'] for row in gear], [1,1])
+        denied_status, denied = dispatch(PREFIX + 'inventory', dict(owner, accountId=99), reopened)
+        self.assertEqual((denied_status, denied), (403, {'error':'owner_mismatch'}))
+        # Optional handoff to the Studio Luau mock, only from this isolated schema.
+        target = os.environ.get('GAME1_TEST_OWNED_FIXTURE')
+        if target:
+            Path(target).write_text(json.dumps({'snapshot':loaded,'gearId':item_id,'owner':owner}),encoding='utf-8')
+
+    def test_npc_buy_consumes_all_ingredients_and_creates_one_owned_axe(self):
+        catalog = self.catalog
+        fixture = dict(slug='fixture_shop_axe', name='Shop Axe', description='', kind='tool',
+                       subtype='equipment', iconKey='newbie_axe', maxStack=1, weightGrams=0,
+                       referencePrice=0, modelSlug='fixture_blade', balanceId='',
+                       permissions=dict.fromkeys(item_catalog.FLAGS, False))
+        draft = catalog.save(dict(revision=catalog.snapshot()['revision'], id=None, item=fixture))
+        axe = draft['savedId']
+        owner = {'characterId':str(uuid.uuid4()), 'accountId':23}
+        stock = EconomyInventory(catalog.database, capacity=3)
+        materials = {2:2, 3:2, 4:2}
+        stock.adjust(str(uuid.uuid4()), 'test', *owner.values(), {}, materials)
+        def buy(operation):
+            return dispatch('/api/economy/runtime/adjust', {
+                'owner':owner,'operationId':operation,'source':'npc-shop',
+                'take':[{'itemId':key,'quantity':1} for key in materials],
+                'give':[{'itemId':axe,'quantity':1}],
+            }, stock)[1]
+        before = stock.snapshot(*owner.values())
+        self.assertEqual(buy(str(uuid.uuid4()))['error'], 'unknown_item')
+        self.assertEqual(stock.snapshot(*owner.values()), before)
+        catalog.publish(dict(revision=draft['revision'],id=axe))
+        self.assertEqual(buy(str(uuid.uuid4()))['error'], 'inventory_full')
+        self.assertEqual(stock.snapshot(*owner.values()), before)
+        stock.adjust(str(uuid.uuid4()), 'test', *owner.values(), {3:1}, {})
+        repeat = str(uuid.uuid4())
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first, second = list(pool.map(lambda _:buy(repeat), range(2)))
+        self.assertTrue(first['ok'])
+        self.assertEqual(first, second)
+        after = EconomyInventory(catalog.database, capacity=3).snapshot(*owner.values())
+        self.assertEqual([(r['itemId'],r['quantity']) for r in after['items'] if r['itemId']!=axe],[(2,1),(4,1)])
+        gear = next(r for r in after['items'] if r['itemId']==axe)
+        self.assertEqual(gear['quantity'], 1)
+        self.assertTrue(uuid.UUID(gear['instanceId']))
+        self.assertEqual(buy(str(uuid.uuid4()))['error'], 'insufficient_items')
+        self.assertEqual(stock.snapshot(*owner.values()), after)
+        catalog.retire(dict(revision=catalog.snapshot()['revision'],id=axe))
+        self.assertEqual(buy(str(uuid.uuid4()))['error'], 'item_retired')
+        self.assertEqual(stock.snapshot(*owner.values()), after)
 
     def test_inventory_replay_exchange_and_rollback(self):
         service = EconomyInventory(self.catalog.database, capacity=1)

@@ -1,6 +1,8 @@
 """Character runtime selection and reproducible JSON/Luau registry projections."""
 from __future__ import annotations
 
+from services.projection_io import atomic_text
+
 
 import json
 from character_core.archetype_contract import SCHEMA_VERSION, PROJECT, RACES, GENDERS
@@ -82,7 +84,7 @@ class CharacterRegistryExportMixin:
 
         manifest = self.root / "assets/manifests/character-archetypes.json"
         manifest.parent.mkdir(parents=True, exist_ok=True)
-        manifest.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        atomic_text(manifest, json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
 
         def lua(value):
             if value is None:
@@ -133,5 +135,5 @@ class CharacterRegistryExportMixin:
                 lines.insert(len(lines)-1, '\t\t\tassembly = '+lua_table(row['assembly'])+',')
         lines += ["\t},", "})", ""]
         (self.root / "src/shared/character").mkdir(parents=True, exist_ok=True)
-        (self.root / "src/shared/character/CharacterRegistry.luau").write_text("\n".join(lines), encoding="utf-8")
+        atomic_text(self.root / 'src/shared/character/CharacterRegistry.luau', "\n".join(lines))
         return payload

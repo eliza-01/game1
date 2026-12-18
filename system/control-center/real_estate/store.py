@@ -6,6 +6,8 @@ plot bindings belong to real_estate.placement.
 """
 from __future__ import annotations
 
+from services.projection_io import atomic_text
+
 import hashlib
 import json
 from pathlib import Path
@@ -873,4 +875,4 @@ class RealEstateStore:
     def export(self):
         target = self.root / 'assets/manifests/real-estate.json'
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(self.snapshot(), ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        atomic_text(target, json.dumps(self.snapshot(), ensure_ascii=False, indent=2) + '\n')

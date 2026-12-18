@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.projection_io import atomic_text
+
 from pathlib import Path
 from animation_scan_conflicts import partition_scan_candidates
 from mnpc_asset_naming import model_slug, animation_body, monster_filename
@@ -479,7 +481,7 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
         payload = {"schemaVersion": SCHEMA_VERSION, "project": PROJECT, "slotCatalog": (NPC_SLOT_CATALOG if self.kind == "npc" else SLOT_CATALOG), "weaponSets": (list(WEAPON_SETS) if self.kind == "npc" else []), "profiles": profiles, "clips": clips, "bindings": manifest_bindings}
         manifest = self.root / f"assets/manifests/{self.kind}-animations.json"
         manifest.parent.mkdir(parents=True, exist_ok=True)
-        manifest.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        atomic_text(manifest, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
 
         clips_by_id = {str(row["id"]): row for row in clips if str(row.get("asset_id") or "").isdigit()}
         profiles_map = {str(row["monster_slug"]): {"skeletonSignature": str(row.get("skeleton_signature") or ""), "slots": {}} for row in profiles}
@@ -534,4 +536,4 @@ class MonsterAnimationStore(MonsterAnimationSchemaMixin, MonsterAnimationBinding
         lines += ["\t}),", "})", ""]
         target = self.root / ("src/shared/npc/NpcAnimationRegistry.luau" if self.kind == "npc" else "src/shared/monster/MonsterAnimationRegistry.luau")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text("\n".join(lines), encoding="utf-8")
+        atomic_text(target, "\n".join(lines))

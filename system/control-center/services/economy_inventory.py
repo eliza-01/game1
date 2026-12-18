@@ -4,6 +4,9 @@ import json
 import re
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
+from .shop_exchange_contract import ownership
+from .registered_item_projection import registered_rows
+
 
 class Rejected(ValueError):
     pass
@@ -33,11 +36,17 @@ def _amounts(values):
 
 
 class EconomyInventory:
-    def __init__(self, database, capacity):
+    def __init__(self, database, capacity, protection=None, currency_stack=False):
         if type(capacity) is not int or not 1 <= capacity <= 1000:
             raise ValueError('invalid capacity')
         self.database = database
         self.capacity = capacity
+        # A server-owned adapter reads committed protection under this transaction's roster lock.
+        # Nothing in the HTTP request can set this policy or provide a list of protected instances.
+        self.protection = protection
+        # The shared backend cannot spend/issue inventory currency until roster wallet
+        # migration and durable ownership transport are explicitly enabled.
+        self.currency_stack = currency_stack is True
 
     def snapshot(self, character, account):
         character, account = _owner(character, account)
@@ -61,11 +70,22 @@ class EconomyInventory:
         return {'revision': revision, 'items': rows}
 
     def adjust(self, operation_id, source, character, account, take, give):
+        if source == 'npc-shop':
+            return self.purchase(operation_id, character, account, take, give)
         owner = _owner(character, account)
         debits, credits = _amounts(take), _amounts(give)
         if not (debits or credits):
             raise ValueError('empty operation')
         return self._apply(operation_id, source, [(owner, debits, credits)], False)
+
+    def purchase(self, operation_id, character, account, take, give):
+        """Trusted NPC caller resolves its bound offer against the published item catalog."""
+        owner = _owner(character, account)
+        debits, credits = _amounts(take), _amounts(give)
+        if not (debits and credits):
+            raise ValueError('NPC shop requires ingredients and a product')
+        # Preserve digest/receipt compatibility with the earlier authenticated npc-shop adjust.
+        return self._apply(operation_id, 'npc-shop', [(owner, debits, credits)], False, shop=True)
 
     def exchange(self, operation_id, source, first, second, first_offer, second_offer):
         first, second = _owner(*first), _owner(*second)
@@ -75,11 +95,11 @@ class EconomyInventory:
         return self._apply(operation_id, source,
                            [(first, sent, received), (second, received, sent)], True)
 
-    def _apply(self, operation_id, source, changes, exchange):
+    def _apply(self, operation_id, source, changes, exchange, shop=False):
         changes = sorted(changes)
         return self._record(operation_id, source, {'changes': changes, 'exchange': exchange},
                             [owner[0] for owner, _, _ in changes],
-                            lambda db: self._commit(db, changes, exchange))
+                            lambda db: self._commit(db, changes, exchange, active_only=shop, shop=shop))
 
     def transfer_instance(self, operation_id, source, sender, recipient, instance_id):
         sender, recipient = _owner(*sender), _owner(*recipient)
@@ -136,14 +156,13 @@ class EconomyInventory:
 
     def _move_instance(self, db, sender, recipient, instance):
         revisions = self._lock_owners(db, [sender, recipient])
-        row = db.execute("""
-            SELECT i.tradeable FROM economy_inventory_slots s
-            JOIN economy_published_items i USING (item_id)
-            WHERE s.character_id = %s AND s.instance_id = %s
-        """, (sender[0], instance)).fetchone()
-        if not row:
+        slot = db.execute("""
+            SELECT item_id FROM economy_inventory_slots WHERE character_id=%s AND instance_id=%s
+        """, (sender[0],instance)).fetchone()
+        if not slot:
             raise Rejected('instance_not_owned')
-        if not row['tradeable']:
+        rows = registered_rows(db,[slot['item_id']])
+        if not rows or rows[0]['retired_at'] is not None or not rows[0]['tradeable']:
             raise Rejected('trade_forbidden')
         occupied = {row['slot'] for row in self._snapshot(db, recipient[0], revisions[recipient[0]])['items']}
         slot = next((i for i in range(1, self.capacity + 1) if i not in occupied), None)
@@ -153,31 +172,67 @@ class EconomyInventory:
                    (recipient[0], slot, instance))
         return self._finish(db, revisions)
 
-    def _commit(self, db, changes, exchange):
+    def _commit(self, db, changes, exchange, active_only=False, shop=False):
         ids = sorted({item for _, take, give in changes for item in {*take, *give}})
-        definitions = {row['item_id']: row for row in db.execute(
-            'SELECT item_id, kind, max_stack, tradeable, retired_at FROM economy_published_items WHERE item_id = ANY(%s)',
-            (ids,))}
+        definitions = {row['item_id']: row for row in registered_rows(db,ids)}
         if set(ids) != definitions.keys():
             raise Rejected('unknown_item')
-        if exchange and any(row['kind'] != 'material'
-                            or not row['tradeable']
-                            for row in definitions.values()):
+        if any(row['kind'] == 'currency' for row in definitions.values()) and not self.currency_stack:
+            raise Rejected('inventory_currency_authority_unavailable')
+        if active_only and any(row['retired_at'] is not None for row in definitions.values()):
+            raise Rejected('item_retired')
+        if shop and any(not ownership(row) for row in definitions.values()):
+            raise Rejected('shop_item_protected')
+        if exchange and any(not self._stack(row) or not row['tradeable'] for row in definitions.values()):
             raise Rejected('trade_forbidden')
         revisions = self._lock_owners(db, [owner for owner, _, _ in changes])
         for (character, _), take, give in changes:
             rows = {row['slot']: row for row in self._snapshot(db, character, revisions[character])['items']}
-            self._debit(rows, take)
+            original = {slot: row.copy() for slot, row in rows.items()}
+            guarded = frozenset()
+            instance_cost = {item for item in take if not self._stack(definitions[item])} if shop else set()
+            if instance_cost:
+                if self.protection is None:
+                    raise Rejected('equipment_protection_unavailable')
+                state = self.protection(db, character)
+                if not isinstance(state, (set, frozenset)) or len(state) > self.capacity:
+                    raise Rejected('equipment_protection_unavailable')
+                try:
+                    guarded = frozenset(_uuid(instance) for instance in state)
+                except ValueError as exc:
+                    raise Rejected('equipment_protection_unavailable') from exc
+            self._debit(rows, take, instance_cost, guarded)
             self._credit(rows, give, definitions, exchange)
-            db.execute('DELETE FROM economy_inventory_slots WHERE character_id = %s', (character,))
-            for row in rows.values():
-                db.execute('INSERT INTO economy_inventory_slots VALUES (%s, %s, %s, %s, %s)',
-                           (character, row['slot'], row['itemId'], row['quantity'], row['instanceId']))
+            # Do not recreate unaffected slots (including equipped instances). Free removed slots
+            # first, then insert/update only touched rows, under the same owner lock.
+            for slot in sorted(original.keys() - rows.keys()):
+                db.execute('DELETE FROM economy_inventory_slots WHERE character_id=%s AND slot=%s', (character, slot))
+            for slot, row in sorted(rows.items()):
+                if original.get(slot) == row:
+                    continue
+                db.execute("""
+                    INSERT INTO economy_inventory_slots VALUES (%s,%s,%s,%s,%s)
+                    ON CONFLICT (character_id,slot) DO UPDATE SET item_id=EXCLUDED.item_id,
+                        quantity=EXCLUDED.quantity,instance_id=EXCLUDED.instance_id
+                """, (character, slot, row['itemId'], row['quantity'], row['instanceId']))
         return self._finish(db, revisions)
 
     @staticmethod
-    def _debit(rows, take):
+    def _stack(row):
+        return row['kind'] == 'material' or (row['kind'] == 'currency' and row['subtype'] == 'stack')
+
+    @staticmethod
+    def _debit(rows, take, instance_cost, guarded):
         for item, amount in take.items():
+            if item in instance_cost:
+                candidates = [slot for slot in sorted(rows)
+                              if rows[slot]['itemId'] == item and rows[slot]['instanceId'] is not None]
+                available = [slot for slot in candidates if rows[slot]['instanceId'] not in guarded]
+                if len(available) < amount:
+                    raise Rejected('owned_items_locked' if len(candidates) >= amount else 'insufficient_items')
+                for slot in available[:amount]:
+                    del rows[slot]
+                continue
             for slot in sorted(rows):
                 row = rows[slot]
                 if row['itemId'] != item or row['instanceId'] is not None:
@@ -197,12 +252,12 @@ class EconomyInventory:
             row = definitions[item]
             if row['retired_at'] is not None and not exchange:
                 raise Rejected('item_retired')
-            unique = row['kind'] != 'material'
+            unique = not self._stack(row)
             limit = row['max_stack']
             if not unique:
                 for slot in sorted(rows):
                     stack = rows[slot]
-                    if stack['itemId'] == item:
+                    if stack['itemId'] == item and stack['instanceId'] is None:
                         added = min(amount, max(0, limit - stack['quantity']))
                         stack['quantity'] += added
                         amount -= added

@@ -133,11 +133,11 @@ def validate(data):
 
 
 def check_bindings(data, models, monsters):
-    types = {r['slug']:r['weapon_type'] for r in models}
-    rows = {r['id']:r for r in data['weapons']}
+    registered = {r['slug'] for r in models}
+    profiles = {r['id'] for r in data['weapons']}
     for slug, identity in data['weaponBindings'].items():
-        if types.get(slug) != rows[identity]['type']:
-            raise ValueError(f'{slug}: missing model or incompatible weapon type')
+        if slug not in registered or identity not in profiles:
+            raise ValueError(f'{slug}: missing model or balance profile')
     # Retired visual references remain recoverable and resolve through the stub.
     # The API restricts newly selected values to registered catalog entries.
 

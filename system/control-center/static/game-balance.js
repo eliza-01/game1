@@ -22,8 +22,8 @@
     const all=new Map(models.map(model=>[model.slug,model]));for(const slug of Object.keys(bindings))if(!all.has(slug))all.set(slug,{slug});
     for(const model of all.values()){
       const tr=node('tr');cell(tr,model.slug);const options=[['','—']];
-      for(const r of rows)if(kind==='Monster model'||r.type===model.type)options.push([r.id,`${r.nameEn||label(r.id)} · ${r.type} · LVL ${r.level}`]);
-      if(bindings[model.slug]&&!options.some(v=>v[0]===bindings[model.slug]))options.push([bindings[model.slug],`${label(bindings[model.slug])} · incompatible / retired`]);
+      for(const r of rows)options.push([r.id,`${r.nameEn||label(r.id)} · ${r.type} · LVL ${r.level}`]);
+      if(bindings[model.slug]&&!options.some(v=>v[0]===bindings[model.slug]))options.push([bindings[model.slug],`${label(bindings[model.slug])} · profile missing`]);
       cell(tr,select(options,bindings[model.slug]||'',value=>{if(value)bindings[model.slug]=value;else delete bindings[model.slug];change()}));body.append(tr);
     }
     tableView(body,'bindings',['model','balanceId']);

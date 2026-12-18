@@ -3,6 +3,8 @@
 Do not mutate weapon definitions or NPC model revisions when loadout changes.
 """
 from __future__ import annotations
+
+from services.projection_io import atomic_text
 from pathlib import Path
 import json
 import time
@@ -63,7 +65,7 @@ class NpcEquipmentStore:
         snapshot = self.snapshot()
         manifest = self.root / 'assets/manifests/npc-equipment.json'
         manifest.parent.mkdir(parents=True, exist_ok=True)
-        manifest.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+        atomic_text(manifest, json.dumps(snapshot, ensure_ascii=False, indent=2)+'\n')
         target = self.root / 'src/shared/npc/NpcEquipmentRegistry.luau'
         target.parent.mkdir(parents=True, exist_ok=True)
         q=lambda text:json.dumps(str(text),ensure_ascii=False)
@@ -71,4 +73,4 @@ class NpcEquipmentStore:
         for slug, row in sorted(snapshot['loadouts'].items()):
             lines += [f'\t\t[{q(slug)}] = table.freeze({{',f'\t\t\tright = {q(row["right"])},',f'\t\t\tleft = {q(row["left"])},','\t\t}),']
         lines += ['\t}),','})','']
-        target.write_text('\n'.join(lines), encoding='utf-8')
+        atomic_text(target, '\n'.join(lines))

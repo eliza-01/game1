@@ -7,17 +7,28 @@ from pathlib import Path
 from threading import RLock
 
 from .sound_timelines import atomic_text
+from .registered_item_projection import REGISTERED_SCHEMA
 
 MANIFEST = 'assets/manifests/items.json'
 RUNTIME = 'src/shared/items/ItemCatalog.luau'
 SUBTYPES = ('raw', 'processed', 'component')
-KINDS = ('material', 'weapon', 'tool')
+KINDS = ('material', 'weapon', 'tool', 'currency')
+EQUIPMENT_KINDS = ('weapon', 'tool')
 EQUIPMENT_FIELDS = {'modelSlug', 'balanceId'}
 # Existing semantic consumer keys in Interface / Icons (not Roblox asset IDs).
-ICON_KEYS = ('', 'wood', 'planks', 'iron_ore', 'steel', 'carrot', 'onion', 'potato', 'meal')
+ICON_GROUPS = {
+    'Materials': ('wood', 'planks', 'iron_ore', 'steel'),
+    'Tools': ('newbie_axe', 'newbie_pickaxe', 'newbie_shovel'),
+    'Food': ('blueberry', 'chicken_roasted', 'fried_eggs', 'soup', 'strawberry', 'vegetable_salad', 'white_berry', 'meal'),
+    'Ingredients': ('cabbage', 'carrot', 'chicken_raw', 'cucumber', 'eggs', 'meat', 'onion', 'pumpkin', 'radish', 'tomato', 'potato'),
+    'Keys': ('chest_key', 'house_key'),
+    'Currency': ('Coins',),
+}
+ICON_KEYS = ('',) + tuple(key for keys in ICON_GROUPS.values() for key in keys)
 FLAGS = ('tradeable', 'droppable', 'destroyable', 'sellable', 'depositable')
 FIELDS = {'slug', 'name', 'description', 'kind', 'subtype', 'iconKey', 'weightGrams', 'referencePrice', 'maxStack', 'permissions'}
 MAX_ID = 2_147_483_647
+MAX_RESTORE_HP = 10_000
 
 
 def text(value, field, limit, required=True):
@@ -39,12 +50,16 @@ def normalize(row):
     if not isinstance(row, dict) or row.get('kind') not in KINDS:
         raise ValueError('Choose a supported item type')
     kind = row['kind']
-    if set(row) != (FIELDS if kind == 'material' else FIELDS | EQUIPMENT_FIELDS):
+    required = FIELDS | EQUIPMENT_FIELDS if kind in EQUIPMENT_KINDS else FIELDS
+    if set(row) != required and not (kind == 'material' and set(row) == required | {'use'}):
         raise ValueError('Item requires exactly the supported template fields')
     slug = text(row['slug'], 'slug', 64)
     if not re.fullmatch(r'[a-z][a-z0-9]*(?:_[a-z0-9]+)*', slug):
         raise ValueError('slug must be canonical lower snake_case')
-    if row['subtype'] not in (SUBTYPES if kind == 'material' else ('equipment',)):
+    if (slug == 'gold') != (kind == 'currency'):
+        raise ValueError('Gold is reserved for currency records')
+    subtypes = SUBTYPES if kind == 'material' else ('wallet','stack') if kind == 'currency' else ('equipment',)
+    if row['subtype'] not in subtypes:
         raise ValueError('Item subtype does not match its type')
     if row['iconKey'] not in ICON_KEYS:
         raise ValueError('Choose an existing item icon key or leave it unassigned')
@@ -57,7 +72,22 @@ def normalize(row):
                 referencePrice=integer(row['referencePrice'], 'referencePrice', 0, MAX_ID),
                 maxStack=integer(row['maxStack'], 'maxStack', 1, 1_000_000),
                 permissions={k: permissions[k] for k in FLAGS})
-    if kind != 'material':
+    if kind == 'currency' and result['subtype'] == 'wallet' and (result['iconKey'] != 'Coins' or result['weightGrams'] != 0
+                              or result['referencePrice'] != 0 or result['maxStack'] != 1
+                              or any(result['permissions'].values())):
+        raise ValueError('Wallet currency is a reference, never a stack or payment')
+    if 'use' in row:
+        use = row['use']
+        if not isinstance(use, dict):
+            raise ValueError('Choose an item use effect')
+        if use == {'effect': 'pending'}:
+            result['use'] = {'effect': 'pending'}
+        elif set(use) == {'effect', 'amount'} and use['effect'] == 'restore_hp':
+            result['use'] = {'effect': 'restore_hp',
+                             'amount': integer(use['amount'], 'HP restored', 1, MAX_RESTORE_HP)}
+        else:
+            raise ValueError('Choose a supported item use effect')
+    if kind in EQUIPMENT_KINDS:
         if result['maxStack'] != 1:
             raise ValueError('Equipment must have a stack limit of one')
         result['modelSlug'] = text(row['modelSlug'], 'modelSlug', 64, False)
@@ -65,13 +95,25 @@ def normalize(row):
     return result
 
 
+def require_effect(item):
+    if item.get('use', {}).get('effect') == 'pending':
+        raise ValueError('Set an effect before publishing a usable item')
+
+
+def require_publishable(item):
+    if item['kind'] == 'currency' and item['subtype'] == 'wallet':
+        raise ValueError('Wallet currency is reference-only and cannot enter the runtime item catalog')
+    require_effect(item)
+
+
 def validate(data):
-    if not isinstance(data, dict) or set(data) != {'schemaVersion', 'revision', 'items'} or type(data['schemaVersion']) is not int or data['schemaVersion'] != 1:
+    if not isinstance(data, dict) or set(data) != {'schemaVersion', 'revision', 'items'} or type(data['schemaVersion']) is not int or data['schemaVersion'] not in (1, REGISTERED_SCHEMA):
         raise ValueError('Invalid item manifest schema')
     revision = integer(data['revision'], 'revision', 1, MAX_ID)
     if not isinstance(data['items'], list):
         raise ValueError('items must be a list')
-    ids, slugs, rows = set(), set(), []
+    schema_version = data['schemaVersion']
+    ids, slugs, skus, rows = set(), set(), set(), []
     for row in data['items']:
         if not isinstance(row, dict) or 'id' not in row:
             raise ValueError('Invalid item record')
@@ -79,14 +121,25 @@ def validate(data):
         retired = row.get('retired', False)
         if type(retired) is not bool:
             raise ValueError('Invalid item retirement state')
-        item = normalize({k: v for k, v in row.items() if k not in ('id', 'retired')})
+        fields = {'id', 'retired'}
+        if schema_version == REGISTERED_SCHEMA:
+            fields.add('sku')
+        item = normalize({k: v for k, v in row.items() if k not in fields})
+        require_publishable(item)
+        if schema_version == REGISTERED_SCHEMA:
+            sku = row.get('sku')
+            prefix = {'material': 'MAT', 'weapon': 'WPN', 'tool': 'TOOL', 'currency': 'CUR'}[item['kind']]
+            if not isinstance(sku,str) or not re.fullmatch(prefix+r'-[0-9]{6,12}',sku) or sku in skus:
+                raise ValueError('Invalid or duplicate registered SKU')
+            skus.add(sku)
+            item['sku'] = sku
         if retired:
             item['retired'] = True
         if item_id in ids or item['slug'] in slugs:
             raise ValueError('Duplicate item ID or slug')
         ids.add(item_id); slugs.add(item['slug'])
         rows.append(dict(id=item_id, **item))
-    return {'schemaVersion': 1, 'revision': revision, 'items': sorted(rows, key=lambda x: x['id'])}
+    return {'schemaVersion': schema_version, 'revision': revision, 'items': sorted(rows, key=lambda x: x['id'])}
 
 
 def encoded(data):
@@ -106,13 +159,15 @@ def compiled(data):
             'local byId, bySlug = {}, {}\n'
             'for _, item in ipairs(rows) do\n'
             '    table.freeze(item.permissions)\n'
+            '    if item.use then table.freeze(item.use) end\n'
             '    table.freeze(item)\n'
             '    byId[item.id] = item\n'
             '    bySlug[item.slug] = item\n'
             'end\n'
             'table.freeze(rows)\n'
             'return table.freeze({\n'
-            '    Get = function(id) return byId[id] end,\n'
+            + ('    SchemaVersion = 2,\n' if data['schemaVersion'] == REGISTERED_SCHEMA else '')
+            + '    Get = function(id) return byId[id] end,\n' 
             '    GetBySlug = function(slug) return bySlug[slug] end,\n'
             '    GetAll = function() return rows end,\n'
             '})\n')
@@ -123,18 +178,25 @@ class ItemCatalog:
         self.root = Path(root)
         self.lock = RLock()
 
-    def load(self):
-        return validate(json.loads((self.root / MANIFEST).read_text(encoding='utf-8')))
+    def load(self, registered=False):
+        data = validate(json.loads((self.root / MANIFEST).read_text(encoding='utf-8')))
+        if registered and data['schemaVersion'] != REGISTERED_SCHEMA:
+            raise ValueError('Registered inventory export (v2) is missing: update the catalog Host Agent and export before building')
+        return data
 
     def snapshot(self):
         with self.lock:
-            return dict(self.load(), options={'subtypes': list(SUBTYPES), 'iconKeys': list(ICON_KEYS), 'permissions': list(FLAGS)})
+            return dict(self.load(), options={'subtypes': list(SUBTYPES), 'iconKeys': list(ICON_KEYS),
+                                              'iconGroups': {name: list(keys) for name, keys in ICON_GROUPS.items()},
+                                              'permissions': list(FLAGS), 'maxRestoreHp': MAX_RESTORE_HP})
 
     def save(self, payload):
         with self.lock:
             if not isinstance(payload, dict) or set(payload) != {'revision', 'id', 'item'}:
                 raise ValueError('Save requires revision, id (null for new) and item')
             data = self.load()
+            if data['schemaVersion'] == REGISTERED_SCHEMA:
+                raise ValueError('Registered stock is generated from the PostgreSQL item registry')
             if type(payload['revision']) is not int or payload['revision'] != data['revision']:
                 raise ValueError('Item catalog changed; refresh before saving')
             item = normalize(payload['item'])
@@ -160,7 +222,9 @@ class ItemCatalog:
         with self.lock:
             atomic_text(self.root / RUNTIME, compiled(self.load()))
 
-    def verify(self):
+    def verify(self, registered=False):
         with self.lock:
-            if (self.root / RUNTIME).read_text(encoding='utf-8') != compiled(self.load()):
+            data = self.load(registered=registered)
+            if (self.root / RUNTIME).read_text(encoding='utf-8') != compiled(data):
                 raise ValueError('ItemCatalog projection is stale; restart Control Center and sync Studio')
+            return data

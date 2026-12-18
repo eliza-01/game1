@@ -8,9 +8,9 @@
     "male",
     "female"
   ],
-  "activeArchetypeId": "human_female",
-  "defaultArchetypeId": "human_female",
-  "studioAdminArchetypeId": "human_female",
+  "activeArchetypeId": "human_male",
+  "defaultArchetypeId": "human_male",
+  "studioAdminArchetypeId": "human_male",
   "archetypes": [
     {
       "id": "human_female",

@@ -58,10 +58,10 @@ end
 function Balance.Threshold(level: number): number
     return thresholds[math.clamp(math.floor(level), 1, #thresholds)]
 end
-function Balance.WeaponForModel(slug: string, weaponType: string): any?
-    local row = weapons[Registry.weaponBindings[slug] or ""]
-    return if row and row.type == weaponType then row else nil
+function Balance.WeaponForModel(slug: string): any?
+    return weapons[Registry.weaponBindings[slug] or ""]
 end
+
 function Balance.Weapon(id: string): any?
     return weapons[id]
 end

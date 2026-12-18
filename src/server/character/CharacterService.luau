@@ -29,6 +29,7 @@ local GameplayTestLoadout = require(script.Parent.Parent:WaitForChild("dev"):Wai
 local CombatRoot = script.Parent.Parent:WaitForChild("combat")
 local EntityHitboxService = require(CombatRoot:WaitForChild("EntityHitboxService"))
 local DeathLifecycleService = require(CombatRoot:WaitForChild("DeathLifecycleService"))
+local StudioEconomyMode = require(script.Parent.Parent:WaitForChild("inventory"):WaitForChild("StudioEconomyMode"))
 local WeaponEquipService = require(script.Parent.Parent:WaitForChild("weapon"):WaitForChild("WeaponEquipService"))
 
 local CharacterService = {}
@@ -266,14 +267,22 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
     player:SetAttribute("SelectedCharacterArchetype", if archetype ~= "bootstrap" then archetype else "")
     character.Parent = Workspace
     CharacterRigService.Finish(rig)
+    if StudioEconomyMode.Enabled then
+        local _, profileId, persistent = CharacterCreationProfileStore.List(player)
+        if persistent then StudioEconomyMode.Bind(character, player.UserId, profileId) end
+    end
     player.Character = character
     PlayerSpatialIndex.Invalidate()
     Progression.Attach(player, character)
     if appearance then creationSelections[player] = appearance end
     require(script.Parent:WaitForChild("FaceEmotionService")).Bind(character)
-    if GameplayTestLoadout.Get(player) then
+    if StudioEconomyMode.Enabled then
+        WeaponEquipService.Unequip(character, true)
+    elseif GameplayTestLoadout.Get(player) then
         local ok, reason = GameplayTestLoadout.Apply(player, character)
         if not ok then warn("[game1][gameplay-test] " .. tostring(reason)) end
+    elseif StudioEconomyMode.SessionOwned then
+        WeaponEquipService.Unequip(character, true)
     else
         WeaponEquipService.EquipStartup(character)
     end
@@ -416,7 +425,7 @@ function CharacterService.Start()
         local isTest = GameplayTestLoadout.Get(player) ~= nil
         local replacement = CharacterService.Respawn(player, archetype)
         if not replacement then return false end
-        if not isTest then
+        if not isTest and not StudioEconomyMode.Enabled and not StudioEconomyMode.SessionOwned then
             -- Preserve the selected weapon; the test path reapplies its full transient loadout.
             if weapon == "" then WeaponEquipService.Unequip(replacement, true)
             elseif replacement:GetAttribute("EquippedWeaponSlug") ~= weapon then WeaponEquipService.Equip(replacement, weapon, nil, nil, true) end

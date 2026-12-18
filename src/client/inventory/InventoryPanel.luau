@@ -57,7 +57,7 @@ local function number(value)
     return if typeof(value) == "number" then string.format("%.0f",value) else "—"
 end
 
-function Panel.Create(gui, config)
+function Panel.Create(gui, config, owned, consumables)
     local root = place(Instance.new("Frame"),gui,"InventoryPanel",0,0,WIDTH,HEIGHT,2)
     shape(root,DARK,14,Color3.fromRGB(77,90,93))
     root.AnchorPoint = Vector2.new(.5,.5)
@@ -78,6 +78,11 @@ function Panel.Create(gui, config)
     close.Text = "×"
     close.TextSize = 23
     local title = label(root,"Title",20,13,340,36,23,INK,true)
+    local ownedStatus, unequip
+    if owned then
+        ownedStatus = label(root,"OwnedStatus",258,14,282,32,12,MUTED,false)
+        unequip = button(root,"Unequip",549,15,109,32)
+    end
     local equipment = label(root,"EquipmentHeading",20,65,240,26,15,GOLD,true)
     local gearIcons = {"GearHead","GearShoulders","GearUpper","GearGloves","GearLower","GearBoots"}
     for i, key in ipairs({"head","shoulders","upper","gloves","lower","boots"}) do
@@ -94,6 +99,13 @@ function Panel.Create(gui, config)
         local value = label(root,"Value_"..key,166,y,70,21,13,INK,true)
         value.TextXAlignment = Enum.TextXAlignment.Right
         stats[key] = {label=info,value=value}
+    end
+    local useButton, useStatus
+    if consumables then
+        useButton = button(root,"UseItem",20,375,216,34)
+        useButton.Visible = false
+        useStatus = label(root,"UseItemStatus",20,413,216,45,12,MUTED,false)
+        useStatus.Text = ""
     end
     local divider = place(Instance.new("Frame"),root,"Divider",250,64,1,400,3)
     divider.BackgroundColor3 = Color3.fromRGB(57,68,71)
@@ -117,7 +129,7 @@ function Panel.Create(gui, config)
     local locale = Language.Changed:Connect(translate)
     gui.Destroying:Connect(function() locale:Disconnect() end)
     return {
-        Root=root, Grid=grid, Toggle=toggle, Close=close, Tabs=tabs, EmptyCategory=emptyGrid,
+        Root=root, Grid=grid, Toggle=toggle, Close=close, OwnedStatus=ownedStatus, Unequip=unequip, Use=useButton, UseStatus=useStatus, Tabs=tabs, EmptyCategory=emptyGrid,
         Resize=function(width,height)
             scale.Scale = math.max(.2,math.min(1,(width-24)/WIDTH,(height-100)/HEIGHT))
         end,

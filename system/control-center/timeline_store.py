@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.projection_io import atomic_text
+
 from pathlib import Path
 import json
 import math
@@ -134,7 +136,7 @@ class TimelineStore:
             lines.extend(["        }),", "    }),"])
         lines.extend(["}", "", "return table.freeze(BY_CLIP)", ""])
         self.runtime_path.parent.mkdir(parents=True, exist_ok=True)
-        self.runtime_path.write_text("\n".join(lines), encoding="utf-8")
+        atomic_text(self.runtime_path, "\n".join(lines))
 
     def _timeline_map(self) -> dict[str, dict]:
         return {str(row.get("clipId") or ""): row for row in self._load().get("timelines") or []}

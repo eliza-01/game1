@@ -1,0 +1,111 @@
+/* NPC authoring only. Let the panel, not the overall window, determine editor layout. */
+#quest-dialogs-view { min-width:0; }
+.npc-interactions-panel { container-type:inline-size; padding:clamp(12px,2vw,24px); margin-top:14px; }
+.npc-interactions-panel [hidden] { display:none !important; }
+.npc-interactions-panel :is(input,select) { min-width:0; width:100%; max-width:100%; }
+.npc-interactions-panel :is(button,input,select) { min-height:40px; }
+.npc-interactions-panel :focus-visible { outline:2px solid var(--accent,#79baff); outline-offset:2px; }
+.npc-interactions-panel :is(p,small,b,pre,h3,h4,label) { overflow-wrap:anywhere; }
+.npc-interactions-panel :is(h3,h4,h5,p) { margin:0 0 .55rem; }
+.npc-interactions-panel label { display:grid; gap:4px; min-width:0; margin:0; }
+.npc-catalog-bar,.npc-interaction-tabs,.shop-editor-footer { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.npc-catalog-bar { color:var(--muted); font-size:.86rem; margin-bottom:12px; }
+#quest-dialog-reload { margin-inline-start:auto; }
+#quest-dialog-dirty,.npc-save-note { font-weight:600; }
+.npc-interaction-tabs { border-bottom:1px solid var(--line); padding-bottom:10px; }
+.npc-interaction-tabs .active,.shop-page-button.active { background:var(--accent,#acdaff); color:#101821; border-color:transparent; }
+#quest-dialog-status { margin:0; }
+#quest-dialog-status:not(:empty) { padding:9px 12px; margin:10px 0; border-inline-start:3px solid var(--accent,#79baff); background:var(--panel2); }
+#quest-dialog-status[data-tone=error] { border-color:#d9896f; }
+#quest-dialog-assignment { margin:14px 0; }
+#quest-dialog-role-label { max-width:26rem; margin-bottom:14px; }
+.npc-interaction-flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:12px; }
+.npc-interaction-card,.shop-publication,.shop-editor,.shop-bindings,.shop-picker,.shop-recipe-card {
+  min-width:0; border:1px solid var(--line); border-radius:10px; padding:clamp(12px,1.5vw,18px);
+}
+.npc-interaction-card small,.npc-interactions-panel .muted { color:var(--muted); }
+.npc-interaction-card :is(details,button) { margin-top:10px; display:block; }
+.npc-interactions-panel summary { cursor:pointer; }
+.npc-interactions-panel pre { white-space:pre-wrap; }
+/* Compact shop editor: layout and density stay local to the Recipes mode. */
+.npc-shop-workspace { display:grid; gap:8px; min-width:0; }
+.npc-shop-modes { padding-block-end:6px; }
+.shop-picker,.shop-editor,.shop-publication { padding:8px 10px; }
+.shop-picker { display:flex; flex-wrap:wrap; gap:8px; align-items:end; }
+.shop-picker .shop-select-field,.shop-picker .shop-name-field { flex:1 1 11rem; }
+.shop-picker label,.shop-page-settings label { font-size:.84rem; }
+.shop-picker label > span,.shop-page-settings label > span { color:var(--muted); }
+.shop-publication { display:grid; gap:4px; font-size:.86rem; }
+.shop-publication :is(p,ul) { margin:0; }
+.shop-publication ul { padding-inline-start:1.2rem; }
+.shop-publication li { overflow-wrap:anywhere; }
+.shop-editor-layout { display:grid; grid-template-columns:clamp(7rem,16%,9rem) minmax(0,1fr); gap:10px; }
+.shop-page-list { display:flex; flex-direction:column; gap:4px; align-self:start; }
+.shop-page-list h3 { margin:0; font-size:.84rem; color:var(--muted); }
+.shop-page-button { text-align:start; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.shop-page-button small { font-variant-numeric:tabular-nums; opacity:.8; }
+.shop-page-editor { min-width:0; }
+.shop-page-settings { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) max-content; gap:6px; align-items:end; margin-bottom:8px; }
+.npc-page-actions { display:flex; gap:3px; }
+.shop-binding-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:center; margin-bottom:12px; padding-block:8px; border-bottom:1px solid var(--line); }
+.shop-recipe-card { margin-bottom:6px; padding:6px; background:var(--panel2); }
+.shop-product-row { display:grid; grid-template-columns:max-content minmax(0,1fr) max-content max-content; gap:5px; align-items:start; }
+.shop-line-label { align-self:center; font-size:.8rem; color:var(--muted); }
+.shop-ingredients { display:grid; gap:4px; margin-block-start:5px; border-block-start:1px solid var(--line); padding-block-start:4px; }
+.shop-ingredients-head { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.shop-ingredient-tiles { list-style:none; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,6.75rem),1fr)); gap:4px; padding:0; margin:0; }
+.shop-ingredient-tile { min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:3px; border:1px solid var(--line); border-radius:6px; padding:3px; }
+.shop-ingredient-tile > .npc-field { grid-column:1/-1; }
+.shop-ingredient-tile .npc-item-chip { display:grid; align-content:start; justify-items:center; gap:2px; text-align:center; }
+.shop-ingredient-tile .npc-item-chip b { line-height:1.1; }
+.shop-ingredient-tile .shop-quantity { justify-self:center; }
+.shop-ingredient-tile .shop-quantity input { width:4.2rem; }
+.shop-quantity:is(label) { display:flex; flex:none; gap:2px; align-items:center; font-size:.84rem; color:var(--muted); }
+.shop-quantity input { width:5.1rem; text-align:center; padding-inline:2px; font-variant-numeric:tabular-nums; }
+.shop-picker :is(button,input,select),.shop-editor :is(button,input,select):not(.npc-item-picker *) { min-height:32px; padding-block:3px; }
+.shop-picker button,.shop-editor button:not(.npc-item-picker *) { padding-inline:7px; }
+.shop-editor .shop-icon-action { min-width:32px; padding-inline:3px; }
+.shop-editor .shop-add-ingredient { font-size:.8rem; }
+.shop-editor .npc-item-chip { font-size:.84rem; }
+.shop-editor .npc-field { min-width:0; }
+.shop-editor-footer { margin-top:8px; padding-top:6px; border-top:1px solid var(--line); }
+.shop-editor-footer .npc-save-note { margin-inline-end:auto; font-size:.86rem; }
+.shop-page-editor .shop-empty { color:var(--muted); font-size:.86rem; margin-block:0 6px; }
+.shop-item-problem { color:#e4b79c; display:block; margin-top:4px; }
+body.light .shop-item-problem { color:#813c18; }
+.npc-interactions-panel .quiet-danger { background:transparent; }
+@container (max-width:640px) {
+  .shop-binding-row { grid-template-columns:minmax(0,1fr); }
+}
+@container (max-width:470px) {
+  .shop-editor-layout { grid-template-columns:minmax(0,1fr); gap:6px; }
+  .shop-page-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr)); }
+  .shop-page-list h3 { grid-column:1/-1; }
+}
+@container (max-width:370px) {
+  .shop-page-settings { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .npc-page-actions { grid-column:1/-1; }
+  .shop-product-row { grid-template-columns:minmax(0,1fr) max-content max-content; }
+  .shop-product-row > .shop-line-label { grid-column:1/-1; }
+  .shop-editor-footer .npc-save-note { width:100%; }
+  .shop-picker :is(button,input,select),.shop-editor :is(button,input,select):not(.npc-item-picker *) { min-height:36px; }
+  .shop-editor .shop-icon-action { min-width:36px; }
+}
+
+.shop-publication[data-state=blocked] { border-inline-start:4px solid var(--orange,#ff9f43); }
+.shop-publication[data-state=ready] { border-inline-start:4px solid var(--mint,#42d6b1); }
+#quest-dialogs-view,.npc-interactions-panel,.npc-interactions-panel :is(button,input,select) { scroll-margin-block-start:90px; }
+@media (max-width:650px) {
+  body:has(#quest-dialogs-view:not([hidden])) > header .pill { display:none; }
+}
+
+.npc-item-chip { display:flex; text-align:start; gap:8px; align-items:center; width:100%; overflow-wrap:anywhere; }
+.npc-recipe-icon { width:34px; height:34px; display:inline-grid; place-items:center; flex:none; background-repeat:no-repeat; border-radius:4px; background-color:var(--panel2,#20252b); image-rendering:pixelated; }
+.npc-item-picker { inset:0; width:min(38rem,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; margin:auto; box-sizing:border-box; border:1px solid var(--line); border-radius:12px; color:var(--text, inherit); background:var(--panel,#1c2127); padding:clamp(12px,3vw,20px); }
+.npc-item-picker::backdrop { background:#0b0e13bb; }
+.npc-item-picker header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-block-end:12px; }
+.npc-item-picker .npc-interaction-tabs { margin-block-end:12px; }
+.npc-item-picker .npc-item-tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,7.3rem),1fr)); gap:8px; margin-block-start:12px; }
+.npc-item-picker .npc-item-tile { display:grid; justify-items:center; align-content:start; text-align:center; gap:6px; min-height:100px; padding:8px 5px; overflow-wrap:anywhere; }
+.npc-item-picker .npc-item-tile:disabled { opacity:.58; }
+.npc-item-picker .npc-item-tile small { color:inherit; font-size:.72rem; }

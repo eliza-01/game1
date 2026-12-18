@@ -324,8 +324,12 @@ class RuntimeBuildRouteTests(unittest.TestCase):
         folder.mkdir(parents=True)
         (folder / 'Fixture.luau').write_text('return {}\n', encoding='utf-8')
         from services.item_catalog import ItemCatalog, MANIFEST, RUNTIME
-        (self.root / MANIFEST).write_text(json.dumps({'schemaVersion':1,'revision':1,'items':[]}),encoding='utf-8')
+        (self.root / MANIFEST).write_text(json.dumps({'schemaVersion':2,'revision':1,'items':[]}),encoding='utf-8')
         ItemCatalog(self.root).export()
+        from services.quest_dialog_catalog import QuestDialogCatalog
+        self.npc = QuestDialogCatalog(self.root)
+        self.npc._persist({'schemaVersion': 2, 'revision': 1, 'assignments': {}, 'roles': {},
+                           'dialogs': {}, 'quests': {}, 'shops': {}})
         # Production preflight also verifies the existing gameplay icon projection.
         from services.gameplay_icon_runtime import render as render_icons
         from services.interface_icon_catalog import GAMEPLAY_ATLAS
@@ -350,6 +354,13 @@ class RuntimeBuildRouteTests(unittest.TestCase):
         item_props = ET.SubElement(item_module,'Properties')
         ET.SubElement(item_props,'string',name='Name').text = 'ItemCatalog'
         ET.SubElement(item_props,'ProtectedString',name='Source').text = (self.root / RUNTIME).read_text(encoding='utf-8')
+        server = ET.SubElement(tree.getroot(), 'Item', {'class':'ServerScriptService','referent':'RBX_SERVER'})
+        game = ET.SubElement(server, 'Item', {'class':'Folder','referent':'RBX_GAME1_SERVER'})
+        ET.SubElement(ET.SubElement(game,'Properties'),'string',name='Name').text = 'Game1Server'
+        quest = ET.SubElement(game,'Item',{'class':'StringValue','referent':'RBX_QUEST_CATALOG'})
+        props = ET.SubElement(quest,'Properties')
+        ET.SubElement(props,'string',name='Name').text = 'QuestDialogData'
+        ET.SubElement(props,'string',name='Value').text = json.dumps(self.npc.read())
         tree.write(self.source, encoding='utf-8', xml_declaration=True)
         self.revisions=PlaceRevisionStore(self.root)
         report={'schemaVersion':1,'placeId':0,'placements':self.rows,'protected':[], 'warnings':[]}
@@ -379,6 +390,59 @@ class RuntimeBuildRouteTests(unittest.TestCase):
         self.catalog.start()
         self.addCleanup(self.catalog.stop)
 
+    def _preflight(self):
+        from api.write_world import route
+        import time
+        self.manager._verified = (1, time.time(), 0)
+        return route('/api/lod-manager/preflight', lambda: {}, {'lod_manager': self.manager})
+
+    def test_bound_recipe_blocks_preflight_but_unbound_draft_does_not(self):
+        data = self.npc.read()
+        data['roles']['smith'] = {'dialog': 'shop'}
+        data['dialogs']['shop'] = {'actions': [{'type': 'open_shop', 'shopId': 'forge'}]}
+        page = {'id': 'tools', 'recipes': [{'id': 'axe', 'product': {'slug': 'axe', 'count': 1},
+                                         'ingredients': [{'slug': 'wood', 'count': 2}]}]}
+        data['shops']['forge'] = {'pages': [page]}
+        def write_source(catalog):
+            self.npc._persist(catalog)
+            tree = ET.parse(self.source)
+            value = tree.getroot().find(".//Item[@referent='RBX_QUEST_CATALOG']/Properties/string[@name='Value']")
+            value.text = json.dumps(catalog)
+            tree.write(self.source, encoding='utf-8', xml_declaration=True)
+        write_source(data)
+        code, result = self._preflight()
+        self.assertEqual(code, 200, result)  # No assigned NPC yet; this shop is a draft.
+        data['assignments']['npc_a'] = 'smith'
+        write_source(data)
+        code, result = self._preflight()
+        self.assertEqual(code, 400, result)
+        self.assertIn('forge/tools/axe/product: axe (not a registered inventory item)', result['error'])
+        self.assertIn('forge/tools/axe/ingredients[1]: wood (not a registered inventory item)', result['error'])
+
+        # Export the two registered templates and sync the exact generated ModuleScript into XML.
+        from services.item_catalog import ItemCatalog, MANIFEST, RUNTIME
+        rows = [dict(id=id, sku=f'MAT-{id:06d}', slug=slug, name=slug.title(), description='', kind='material',
+                     subtype='raw', iconKey='', weightGrams=1, referencePrice=0, maxStack=1,
+                     permissions={k: True for k in ('tradeable', 'droppable', 'destroyable', 'sellable', 'depositable')})
+                for id, slug in enumerate(('axe', 'wood'), 1)]
+        (self.root / MANIFEST).write_text(json.dumps({'schemaVersion':2, 'revision':2, 'items':rows}), encoding='utf-8')
+        ItemCatalog(self.root).export()
+        tree = ET.parse(self.source)
+        source = tree.getroot().find(".//Item[@referent='RBX_ITEMCATALOG']/Properties/ProtectedString[@name='Source']")
+        source.text = (self.root / RUNTIME).read_text(encoding='utf-8')
+        tree.write(self.source, encoding='utf-8', xml_declaration=True)
+        code, result = self._preflight()
+        self.assertEqual(code, 200, result)
+
+    def test_stale_synced_quest_catalog_blocks_preflight(self):
+        data = self.npc.read()
+        data['revision'] += 1
+        self.npc._persist(data)
+        code, result = self._preflight()
+        self.assertEqual(code, 400, result)
+        self.assertIn('QuestDialogData', result['error'])
+        self.assertIn('sync Rojo', result['error'])
+
     def test_200_preflight_and_single_use_prepare_from_same_session(self):
         from api.write_world import route
         import time
@@ -406,10 +470,10 @@ class RuntimeBuildRouteTests(unittest.TestCase):
         (self.root / MANIFEST).write_text(json.dumps(ItemCatalog(ROOT).load()),encoding='utf-8')
         status,detail=route('/api/lod-manager/prepare',lambda:{'token':plan['token']},{'lod_manager':self.manager})
         self.assertEqual(status,400,detail)
-        self.assertIn('ItemCatalog projection is stale',detail['error'])
+        self.assertIn('Registered inventory export (v2) is missing',detail['error'])
         status,detail=route('/api/lod-manager/preflight',lambda:{},{'lod_manager':self.manager})
         self.assertEqual(status,400,detail)
-        self.assertIn('ItemCatalog projection is stale',detail['error'])
+        self.assertIn('Registered inventory export (v2) is missing',detail['error'])
         self.assertFalse(self.manager.builder.destination.exists())
 
     def test_missing_live_scan_and_invalid_token_payload_block_build(self):

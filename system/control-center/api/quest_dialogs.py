@@ -11,7 +11,7 @@ def read(path, sources):
 
 
 def write(path, body, deps):
-    if path not in ('/api/quest-dialogs/destination', '/api/quest-dialogs/route/open', '/api/quest-dialogs/route/save'):
+    if path not in ('/api/quest-dialogs/destination', '/api/quest-dialogs/route/open', '/api/quest-dialogs/route/save', '/api/quest-dialogs/shop/save', '/api/quest-dialogs/bindings/save'):
         return None
     try:
         catalog = deps['quest_dialogs']
@@ -19,6 +19,10 @@ def write(path, body, deps):
         if path.endswith('/open'):
             return 200, catalog.open_route(payload['quest'])
         if path.endswith('/save'):
+            if path.endswith('/shop/save'):
+                return 200, catalog.save_shop(payload)
+            if path.endswith('/bindings/save'):
+                return 200, catalog.save_bindings(payload)
             return 200, catalog.save_route(payload)
         return 200, catalog.save_destination(payload)
     except (ValueError, KeyError, TypeError, RuntimeError) as error:

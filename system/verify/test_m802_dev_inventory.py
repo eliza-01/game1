@@ -111,7 +111,7 @@ class DevInventoryM802(unittest.TestCase):
         self.assertIn('toggle.Position = UDim2.new(1,-16,1,-14)',panel)
         materials = read('src/server/inventory/ItemInventoryService.luau')
         self.assertIn('items = Service.Snapshot(player), keys = Service.KeySnapshot(player)',materials)
-        self.assertIn('use:InvokeServer(itemSlot)',controller)
+        self.assertIn('use:InvokeServer(argument)',controller)
         self.assertIn('Game1GameplayTestActive',controller)
         for path in ('src/client/UiInputGuard.luau','src/client/combat/AttackController.luau'):
             self.assertIn('Game1InventoryInputBlocked',read(path))

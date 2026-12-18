@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.projection_io import atomic_text
+
 from pathlib import Path
 import hashlib
 import json
@@ -78,17 +80,17 @@ def _safe_texture_slot(path: Path) -> str:
 
 
 class MonsterStore:
-    def __init__(self, root: Path, kind: str = "monster"):
+    def __init__(self, root: Path, kind: str = "monster", *, atlases=None):
         if kind not in {"monster", "npc"}:
             raise ValueError("unsupported actor kind")
         self.kind = kind
-        self.atlases = None  # injected shared AtlasRegistry for NPC, not a parallel catalog
+        self.atlases = atlases
         self.root = root.resolve()
         self.runtime = self.root / ".control-center"
         self.runtime.mkdir(parents=True, exist_ok=True)
         self.db = self.runtime / ("game1_npcs.db" if self.kind == "npc" else "game1.db")
         self._init()
-        if self.kind == "monster":
+        if self.kind == "monster" and self.atlases is None:
             self.atlases = AtlasRegistry(self.root)
         self.export()
 
@@ -781,7 +783,7 @@ class MonsterStore:
         snapshot = self.snapshot()
         manifest_path = self.root / f"assets/manifests/{self.kind}s.json"
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
-        manifest_path.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        atomic_text(manifest_path, json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n")
 
         registry_path = self.root / ("src/shared/npc/NpcRegistry.luau" if self.kind == "npc" else "src/shared/monster/MonsterRegistry.luau")
         registry_path.parent.mkdir(parents=True, exist_ok=True)
@@ -834,6 +836,6 @@ class MonsterStore:
                 ])
             lines.extend(["\t\t\t}),", "\t\t}),"])
         lines.extend(["\t}),", "})", ""])
-        registry_path.write_text("\n".join(lines), encoding="utf-8")
+        atomic_text(registry_path, "\n".join(lines))
         if self.kind == "monster":
             monster_evolution.export_runtime(self)

@@ -6,9 +6,12 @@ from threading import RLock
 from . import item_catalog as templates
 from .economy_postgres import EconomyDatabase
 from .sound_timelines import atomic_text
+from .registered_item_projection import REGISTERED_SCHEMA, registered_rows
 
 
 class EconomyCatalog:
+    runtime_schema = REGISTERED_SCHEMA
+
     def __init__(self, root, weapons):
         self.root = Path(root)
         self.database = EconomyDatabase(self.root)
@@ -21,15 +24,27 @@ class EconomyCatalog:
             state = self._state(db, lock=True)
             if not state['initialized']:
                 seed = templates.ItemCatalog(self.root).load()
+                bootstrap_registered = seed['schemaVersion'] == REGISTERED_SCHEMA
                 for item in seed['items']:
                     definition = dict(item)
                     item_id = definition.pop('id')
-                    sku = self._allocate_sku(db, item['kind'])
+                    retired = definition.pop('retired', False)
+                    sku = definition.pop('sku', None) if bootstrap_registered else self._allocate_sku(db, item['kind'])
+                    if bootstrap_registered:
+                        db.execute("""
+                            INSERT INTO economy_item_sku_counters VALUES (%s,%s)
+                            ON CONFLICT (kind) DO UPDATE SET last_number=GREATEST(
+                              economy_item_sku_counters.last_number,EXCLUDED.last_number)
+                        """, (item['kind'],int(sku.split('-',1)[1])))
                     db.execute('INSERT INTO economy_items (item_id, slug, sku) VALUES (%s, %s, %s)',
                                (item_id, item['slug'], sku))
                     self._append(db, item_id, definition, 1)
-                    db.execute('UPDATE economy_items SET published_revision = 1 WHERE item_id = %s',
-                               (item_id,))
+                    # A generated registered snapshot is not a backup of approvals/history.
+                    # Never synthesize publication from those rows on a clean database.
+                    field = 'draft_revision' if bootstrap_registered else 'published_revision'
+                    db.execute('UPDATE economy_items SET '+field+
+                               ' = 1, retired_at = CASE WHEN %s THEN now() END WHERE item_id = %s',
+                               (retired,item_id))
                 db.execute("""
                     SELECT setval(pg_get_serial_sequence('economy_items', 'item_id'),
                                   COALESCE(max(item_id), 1), count(*) > 0) FROM economy_items
@@ -49,11 +64,12 @@ class EconomyCatalog:
         source = json.loads((self.root / 'config/balance/gameplay.json').read_text(encoding='utf-8'))
         weapons = {row['id']: row for row in source.get('weapons', [])}
         rows = db.execute("""
-            SELECT e.item_id, e.revision, e.balance_id
+            SELECT DISTINCT ON (e.balance_id) e.item_id, e.revision, e.balance_id
             FROM economy_equipment_revisions e
             JOIN economy_items i USING (item_id)
-            WHERE (e.kind = 'weapon' OR e.balance_id = 'weapon_035')
-              AND e.revision = COALESCE(i.draft_revision, i.published_revision)
+            WHERE e.balance_id <> '' AND i.retired_at IS NULL
+              AND e.revision = COALESCE(i.published_revision, i.draft_revision)
+            ORDER BY e.balance_id, (i.published_revision IS NOT NULL) DESC, i.item_id
         """).fetchall()
         for link in rows:
             row = weapons.get(link['balance_id'])
@@ -61,6 +77,15 @@ class EconomyCatalog:
                 continue
             recipe = row.get('recipe') or {}
             grade_code, required = self._grade(row['level'])
+            stale = db.execute(
+                'SELECT item_id, revision FROM economy_weapon_balance_revisions '
+                'WHERE balance_id = %s AND (item_id, revision) <> (%s, %s)',
+                (row['id'], link['item_id'], link['revision'])).fetchall()
+            for old in stale:
+                db.execute('DELETE FROM economy_weapon_grade_revisions WHERE item_id = %s AND revision = %s',
+                           (old['item_id'], old['revision']))
+                db.execute('DELETE FROM economy_weapon_balance_revisions WHERE item_id = %s AND revision = %s',
+                           (old['item_id'], old['revision']))
             db.execute("""
                 INSERT INTO economy_weapon_balance_revisions
                     (item_id, revision, balance_id, level, weapon_type, rarity,
@@ -77,6 +102,7 @@ class EconomyCatalog:
                     crit_chance=excluded.crit_chance, gathering_power=excluded.gathering_power,
                     recipe_sword_balance_id=excluded.recipe_sword_balance_id,
                     recipe_quantity=excluded.recipe_quantity, recipe_fee=excluded.recipe_fee
+                WHERE (economy_weapon_balance_revisions.balance_id, economy_weapon_balance_revisions.level, economy_weapon_balance_revisions.weapon_type, economy_weapon_balance_revisions.rarity, economy_weapon_balance_revisions.damage, economy_weapon_balance_revisions.price, economy_weapon_balance_revisions.attack_speed_delta, economy_weapon_balance_revisions.radius, economy_weapon_balance_revisions.arc, economy_weapon_balance_revisions.upgrade_price, economy_weapon_balance_revisions.crit_chance, economy_weapon_balance_revisions.gathering_power, economy_weapon_balance_revisions.recipe_sword_balance_id, economy_weapon_balance_revisions.recipe_quantity, economy_weapon_balance_revisions.recipe_fee) IS DISTINCT FROM (excluded.balance_id, excluded.level, excluded.weapon_type, excluded.rarity, excluded.damage, excluded.price, excluded.attack_speed_delta, excluded.radius, excluded.arc, excluded.upgrade_price, excluded.crit_chance, excluded.gathering_power, excluded.recipe_sword_balance_id, excluded.recipe_quantity, excluded.recipe_fee)
             """, (link['item_id'], link['revision'], row['id'], row['level'], row['type'],
                    row['rarity'], row['damage'], row['price'], row['attackSpeedDelta'],
                    row['radius'], row['arc'], row['upgradePrice'], row['critChance'],
@@ -87,6 +113,7 @@ class EconomyCatalog:
                 VALUES (%s, %s, %s, %s)
                 ON CONFLICT (item_id, revision) DO UPDATE
                   SET grade_code=excluded.grade_code, required_level=excluded.required_level
+                WHERE (economy_weapon_grade_revisions.grade_code, economy_weapon_grade_revisions.required_level) IS DISTINCT FROM (excluded.grade_code, excluded.required_level)
             """, (link['item_id'], link['revision'], grade_code, required))
 
     @staticmethod
@@ -110,7 +137,10 @@ class EconomyCatalog:
         """, (item_id, revision, item['kind'], item['subtype'], item['name'], item['description'],
               item['iconKey'], item['weightGrams'], item['referencePrice'], item['maxStack'],
               *(item['permissions'][flag] for flag in templates.FLAGS)))
-        if item['kind'] != 'material':
+        if 'use' in item:
+            db.execute('INSERT INTO economy_item_use_revisions (item_id, revision, restore_hp) VALUES (%s, %s, %s)',
+                       (item_id, revision, item['use'].get('amount')))
+        if item['kind'] in templates.EQUIPMENT_KINDS:
             db.execute('INSERT INTO economy_equipment_revisions VALUES (%s, %s, %s, %s, %s)',
                        (item_id, revision, item['kind'], item['modelSlug'], item['balanceId']))
 
@@ -120,13 +150,16 @@ class EconomyCatalog:
         item.update(iconKey=row['icon_key'], weightGrams=row['weight_grams'],
                     referencePrice=row['reference_price'], maxStack=row['max_stack'],
                     permissions={key: row[key] for key in templates.FLAGS})
-        if item['kind'] != 'material':
+        if row.get('usable'):
+            amount = row['restore_hp']
+            item['use'] = dict(effect='pending') if amount is None else dict(effect='restore_hp', amount=amount)
+        if item['kind'] in templates.EQUIPMENT_KINDS:
             item.update(modelSlug=row['model_slug'], balanceId=row['balance_id'])
         return item
 
     @staticmethod
     def _allocate_sku(db, kind):
-        prefix = {'material': 'MAT', 'weapon': 'WPN', 'tool': 'TOOL'}[kind]
+        prefix = {'material': 'MAT', 'weapon': 'WPN', 'tool': 'TOOL', 'currency': 'CUR'}[kind]
         row = db.execute("""
             INSERT INTO economy_item_sku_counters VALUES (%s, 1)
             ON CONFLICT (kind) DO UPDATE
@@ -143,7 +176,7 @@ class EconomyCatalog:
 
     @staticmethod
     def _check_assets(item, models, profiles):
-        if item['kind'] == 'material':
+        if item['kind'] in ('material','currency'):
             return
         model = models.get(item['modelSlug'])
         if (not model or not str(model.get('model_asset_id') or '').isdigit()
@@ -151,11 +184,10 @@ class EconomyCatalog:
                 or model['model_sha256'] != model.get('model_published_sha256')
                 or model.get('moderation_state') != 'Approved'):
             raise ValueError('Select a current approved weapon or tool model')
-        model_type = model['weapon_type']
         if item['kind'] == 'weapon' and not item['balanceId']:
             raise ValueError('Weapons require a balance profile')
-        if item['balanceId'] and profiles.get(item['balanceId']) != model_type:
-            raise ValueError('Model and balance profile must use the same weapon type')
+        if item['balanceId'] and item['balanceId'] not in profiles:
+            raise ValueError('Select an existing balance profile')
 
     def snapshot(self):
         with self.database.connect() as db:
@@ -164,7 +196,7 @@ class EconomyCatalog:
                 raise RuntimeError('Economy catalog has not been initialized')
             rows = db.execute("""
                 SELECT r.*, i.sku, i.draft_revision, i.published_revision, i.retired_at,
-                       wb.balance_id AS balance_id, wb.level AS balance_level,
+                       wb.balance_id AS projected_balance_id, wb.level AS balance_level,
                        wb.weapon_type AS balance_weapon_type, wb.rarity AS balance_rarity,
                        wb.damage AS balance_damage, wb.price AS balance_price,
                        wb.attack_speed_delta, wb.radius AS balance_radius,
@@ -172,23 +204,30 @@ class EconomyCatalog:
                        wb.crit_chance, wb.gathering_power,
                        wb.recipe_sword_balance_id, wb.recipe_quantity, wb.recipe_fee,
                        wg.grade_code, wg.required_level AS grade_required_level,
-                       published.model_slug AS published_model_slug
+                       published.model_slug AS published_model_slug,
+                       u.item_id IS NOT NULL AS usable, u.restore_hp
                 FROM economy_items i JOIN economy_catalog_revisions r
                 ON (r.item_id, r.revision) =
                     (i.item_id, COALESCE(i.draft_revision, i.published_revision))
                 LEFT JOIN economy_weapon_balance_revisions wb
-                  ON (wb.item_id, wb.revision) = (r.item_id, r.revision)
+                  ON wb.balance_id = r.balance_id
                 LEFT JOIN economy_weapon_grade_revisions wg
-                  ON (wg.item_id, wg.revision) = (r.item_id, r.revision)
+                  ON (wg.item_id, wg.revision) = (wb.item_id, wb.revision)
                 LEFT JOIN economy_equipment_revisions published ON (published.item_id, published.revision)
                     = (i.item_id, i.published_revision)
+                LEFT JOIN economy_item_use_revisions u ON (u.item_id, u.revision) = (r.item_id, r.revision)
                 ORDER BY i.item_id
             """).fetchall()
+        try:
+            exported = templates.ItemCatalog(self.root).verify(registered=True)
+            runtime_ready = exported['revision'] == state['revision']
+        except (OSError,ValueError):
+            runtime_ready = False
         models, profiles = self._references()
         return {
             'revision': state['revision'],
             'items': [dict(self._item(row), id=row['item_id'], sku=row['sku'],
-                           balance=(dict(id=row['balance_id'], level=row['balance_level'],
+                           balance=(dict(id=row['projected_balance_id'], level=row['balance_level'],
                                          type=row['balance_weapon_type'], rarity=row['balance_rarity'],
                                          damage=row['balance_damage'], price=row['balance_price'],
                                          attackSpeedDelta=row['attack_speed_delta'], radius=row['balance_radius'],
@@ -197,14 +236,19 @@ class EconomyCatalog:
                                          recipe=(dict(swordId=row['recipe_sword_balance_id'], quantity=row['recipe_quantity'], fee=row['recipe_fee'])
                                                  if row['recipe_sword_balance_id'] else None),
                                          grade=dict(code=row['grade_code'], requiredLevel=row['grade_required_level']))
-                                    if row['balance_id'] else None),
+                                    if row['projected_balance_id'] else None),
                            draftRevision=row['draft_revision'],
                            publishedRevision=row['published_revision'],
                            publishedModelSlug=row['published_model_slug'],
                            retired=row['retired_at'] is not None) for row in rows],
-            'options': {'kinds': templates.KINDS, 'subtypes': templates.SUBTYPES,
-                        'iconKeys': templates.ICON_KEYS, 'permissions': templates.FLAGS,
-                        'models': sorted(models), 'profiles': sorted(profiles)},
+            'options': {'runtimeCatalogVersion': REGISTERED_SCHEMA, 'runtimeProjectionReady': runtime_ready,
+                        'kinds': templates.KINDS, 'subtypes': templates.SUBTYPES,
+                        'iconKeys': templates.ICON_KEYS,
+                        'iconGroups': {name: list(keys) for name, keys in templates.ICON_GROUPS.items()},
+                        'permissions': templates.FLAGS, 'maxRestoreHp': templates.MAX_RESTORE_HP,
+                        'models': sorted(models), 'profiles': sorted(profiles),
+                        'modelTypes': {slug: row.get('weapon_type') for slug, row in models.items()},
+                        'profileTypes': profiles},
         }
 
     def save(self, payload):
@@ -233,62 +277,75 @@ class EconomyCatalog:
                 if type(payload['revision']) is not int or payload['revision'] != state['revision']:
                     raise ValueError('Catalog changed. Refresh before retrying.')
                 if item_id is None:
-                    if db.execute('SELECT 1 FROM economy_items WHERE slug = %s',
-                                  (item['slug'],)).fetchone():
-                        raise ValueError('Item slug is already registered')
-                    sku = self._allocate_sku(db, item['kind'])
-                    item_id = db.execute('INSERT INTO economy_items (slug, sku) VALUES (%s, %s) RETURNING item_id',
-                                         (item['slug'], sku)).fetchone()['item_id']
+                    item_id = self._register(db, item)
                 row = db.execute('SELECT * FROM economy_items WHERE item_id = %s', (item_id,)).fetchone()
                 if not row or row['retired_at'] is not None:
                     raise ValueError('Unknown or retired item')
                 if draft:
                     if item['slug'] != row['slug']:
                         raise ValueError('Item slug is immutable')
-                    previous = row['published_revision'] or row['draft_revision']
-                    if previous and self._definition(db, item_id, previous)['kind'] != item['kind']:
-                        raise ValueError('Item type is immutable')
-                    newer = db.execute('SELECT COALESCE(max(revision), 0) + 1 AS revision '
-                                       'FROM economy_item_revisions WHERE item_id = %s',
-                                       (item_id,)).fetchone()['revision']
-                    self._append(db, item_id, item, newer)
-                    db.execute('UPDATE economy_items SET draft_revision = %s WHERE item_id = %s',
-                               (newer, item_id))
+                    previous = row['draft_revision'] or row['published_revision']
+                    if previous:
+                        baseline = self._definition(db,item_id,previous)
+                        if baseline['kind'] != item['kind'] or (
+                                baseline['kind'] == 'currency' and baseline['subtype'] == 'stack'
+                                and item['subtype'] != 'stack'):
+                            raise ValueError('Owned item type is immutable')
+                        if item['maxStack'] < baseline['maxStack'] and db.execute(
+                                'SELECT 1 FROM economy_inventory_slots WHERE item_id=%s AND quantity>%s LIMIT 1',
+                                (item_id,item['maxStack'])).fetchone():
+                            raise ValueError('Stack limit is below an existing inventory stack')
+                    self._write_draft(db, item_id, item)
                 elif action == 'publish':
                     if not row['draft_revision']:
                         raise ValueError('Item has no draft to publish')
-                    self._check_assets(self._definition(db, item_id, row['draft_revision']),
-                                       *self._references())
+                    definition = self._definition(db, item_id, row['draft_revision'])
+                    templates.require_publishable(definition)
+                    if definition['kind'] == 'currency':
+                        raise ValueError('Registered currency stacks do not need Publish')
+                    self._check_assets(definition, *self._references())
                     db.execute('UPDATE economy_items SET published_revision = draft_revision, '
                                'draft_revision = NULL WHERE item_id = %s', (item_id,))
                 else:
-                    if not row['published_revision']:
-                        raise ValueError('Only a published item can be retired')
-                    db.execute('UPDATE economy_items SET retired_at = now(), draft_revision = NULL '
-                               'WHERE item_id = %s', (item_id,))
+                    # Preserve the last registered revision for existing possessions/history.
+                    db.execute('UPDATE economy_items SET retired_at = now() WHERE item_id = %s', (item_id,))
                 db.execute('UPDATE economy_catalog_state SET revision = revision + 1')
             warning = None
-            if not draft:
-                try:
-                    self.export()
-                except (OSError, ValueError, RuntimeError) as error:
-                    warning = f'Catalog change committed. Runtime export failed: {error}'
+            try:
+                self.export()
+            except (OSError, ValueError, RuntimeError) as error:
+                warning = f'Catalog change committed. Runtime export failed: {error}'
             return dict(self.snapshot(), savedId=item_id, exportWarning=warning)
 
+    def _register(self, db, item):
+        if db.execute('SELECT 1 FROM economy_items WHERE slug = %s', (item['slug'],)).fetchone():
+            raise ValueError('Item slug is already registered')
+        sku = self._allocate_sku(db, item['kind'])
+        return db.execute('INSERT INTO economy_items (slug, sku) VALUES (%s, %s) RETURNING item_id',
+                          (item['slug'], sku)).fetchone()['item_id']
+
+    def _write_draft(self, db, item_id, item):
+        newer = db.execute('SELECT COALESCE(max(revision), 0) + 1 AS revision '
+                           'FROM economy_item_revisions WHERE item_id = %s',
+                           (item_id,)).fetchone()['revision']
+        self._append(db, item_id, item, newer)
+        db.execute('UPDATE economy_items SET draft_revision = %s WHERE item_id = %s', (newer, item_id))
+
     def _definition(self, db, item_id, revision):
-        row = db.execute('SELECT * FROM economy_catalog_revisions WHERE item_id = %s AND revision = %s',
-                         (item_id, revision)).fetchone()
+        row = db.execute('''
+            SELECT r.*, u.item_id IS NOT NULL AS usable, u.restore_hp
+            FROM economy_catalog_revisions r
+            LEFT JOIN economy_item_use_revisions u USING (item_id, revision)
+            WHERE r.item_id = %s AND r.revision = %s
+        ''', (item_id, revision)).fetchone()
         return self._item(row)
 
     def _projection(self, db, state):
         if not state['initialized']:
             raise RuntimeError('Economy catalog has not been initialized')
-        rows = db.execute("""
-            SELECT * FROM economy_published_items
-            ORDER BY item_id
-        """).fetchall()
-        return templates.validate(dict(schemaVersion=1, revision=state['revision'],
-                                       items=[dict(self._item(row), id=row['item_id'],
+        rows = registered_rows(db)
+        return templates.validate(dict(schemaVersion=REGISTERED_SCHEMA, revision=state['revision'],
+                                       items=[dict(self._item(row), id=row['item_id'], sku=row['sku'],
                                                    retired=row['retired_at'] is not None) for row in rows]))
 
     def export(self):
@@ -300,6 +357,6 @@ class EconomyCatalog:
     def verify(self):
         with self.database.connect() as db:
             data = self._projection(db, self._state(db, lock=True))
-            # Draft edits advance the editorial revision without affecting the published runtime.
-            if templates.compiled(data) != (self.root / templates.RUNTIME).read_text(encoding='utf-8'):
-                raise ValueError('Economy Runtime projection is stale')
+            if (templates.encoded(data) != (self.root / templates.MANIFEST).read_text(encoding='utf-8')
+                    or templates.compiled(data) != (self.root / templates.RUNTIME).read_text(encoding='utf-8')):
+                raise ValueError('Registered Economy Runtime projection is stale; export with the updated Host Agent')

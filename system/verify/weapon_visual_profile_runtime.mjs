@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const { LuauState } = await import(process.env.LUAU_WEB_MODULE || 'luau-web');
+const root = new URL('../../', import.meta.url);
+const modules = {Balance:'src/shared/balance/Balance.luau', WeaponEquipService:'src/server/weapon/WeaponEquipService.luau',
+  OwnedInventorySession:'src/server/inventory/OwnedInventorySession.luau'};
+const vm = await LuauState.createAsync();
+try {
+  const script = [
+`local seen,mounts,mods={}, {}, {}
+local function obj(kind,name)
+ local attrs={}
+ local o={Name=name}
+ function o:IsA(k) return kind==k end
+ function o:GetFullName() return name end
+ function o:WaitForChild(k) return obj("Folder",k) end
+ function o:FindFirstChild(k) return self[k] end
+ function o:GetAttribute(k) return attrs[k] end
+ function o:SetAttribute(k,v) attrs[k]=v end
+ function o:Destroy() self.removed=true end
+ return o
+end
+local function model(name, geometry)
+ local o=obj("Model",name)
+ if geometry then o.PrimaryPart=obj("BasePart","gripPart") end
+ function o:GetDescendants() return if self.PrimaryPart then {self.PrimaryPart} else {} end
+ function o:FindFirstChildWhichIsA() return self.PrimaryPart end
+ function o:GetPivot() return {Position={}} end
+ function o:Clone() return model(name,geometry) end
+ return o
+end
+local function stats(id,kind,dmg)
+ return {id=id,type=kind,level=1,price=0,rarity="common",radius=7,arc=108,damage=dmg,attackSpeedDelta=0,critChance=5}
+end
+local sw,ax,du=stats("weapon_001","sword",12),stats("weapon_035","axe",19),stats("dual","dualswords",22)
+local visual={slug="hammer",weaponType="sword",serverStoragePath="ServerStorage.weapons.hammer",modelAssetId="123",status="PUBLISHED"}
+local empty=table.clone(visual); empty.serverStoragePath="ServerStorage.weapons.empty"
+local absent=table.clone(visual); absent.serverStoragePath="ServerStorage.weapons.absent"
+local storage=obj("Folder","ServerStorage");storage.weapons=obj("Folder","weapons")
+storage.weapons.hammer=model("hammer",true);storage.weapons.empty=model("empty",false)
+local game={GetService=function(_,key) return if key=="ServerStorage" then storage else obj("Folder",key) end}
+local script={Parent=obj("Folder","parent")};script.Parent.Parent=obj("Folder","root")
+local packages={}
+local noBone=false
+local cache={
+ BalanceRegistry={rules={critChance=5,upgradePercent=6.67,maxUpgrade=10},test={},monsters={},skills={},armor={},resolvedSkilledMonsters={},
+  monsterModels={},monsterRarityCurve={maxEffectiveLevel=70},weaponBindings={hammer=sw.id},levels={{level=1}},weapons={sw,ax,du}},
+ WeaponRegistry={weapons={hammer=visual,empty=empty,absent=absent}},
+ MonsterRarityBalance={}, EquipmentGrade={ForLevel=function()return "-",1 end},
+ AttackConfig={Range=5,MaxAimDistance=35,MeleeDefaultArcAngle=108}, GameplayTestAnimationPolicy={IsMaleTest=function()return false end},
+ CharacterAnimationRegistry={profiles={},shared={}},CharacterAnimationVariantMerge={},AttackTimelineConfig={},MeleeHitPlan={},
+ WeaponAttackMovement={Resolve=function(kind) return {animationSet="profile:"..kind,locomotionMode="Run",runSpeedMultiplier=1} end},
+ CharacterStatsService={ApplyModifiers=function(p,m) mods[p]=m end},
+ EquipmentAudioState={Commit=function(p,kind,slug) seen[p]={kind,slug} end},
+ BoneModelMount={CreateGrip=function(reference,name) local g=obj("Attachment",name);g.Parent=reference;return g end},
+ RigidEquipmentMount={FindBone=function(p,name) if not noBone then return obj("Bone",name) end end,
+   Attach=function(item,grip,bone) table.insert(mounts,bone.Name) end}}
+local function require(ref) if not cache[ref.Name] then cache[ref.Name]=assert(packages[ref.Name],ref.Name)() end; return cache[ref.Name] end`,
+  ...Object.entries(modules).map(([name,path])=>'packages.'+name+'=function()\n'+readFileSync(new URL(path,root),'utf8')+'\nend'),
+`local equip=require({Name="WeaponEquipService"})
+local Session=require({Name="OwnedInventorySession"})
+local item={id=41,slug="fixture_pickaxe",kind="tool",modelSlug="hammer",balanceId=ax.id,maxStack=1}
+local row, template=equip.ResolveItem(item)
+assert(row and template and row.visualType=="sword" and row.weaponType=="axe" and row.balanceId==ax.id)
+assert(visual.weaponType=="sword" and row~=visual)
+local character=obj("Model","actor");character:SetAttribute("Level",35)
+local iid="00000000-0000-4000-8000-000000000001"
+local catalog={Get=function() return item end}
+local owned=assert(Session.Project({revision=1,items={{slot=1,itemId=41,instanceId=iid,quantity=1}}},catalog,equip,30))
+assert(owned.items[1].itemId==41 and owned.items[1].weaponType=="axe" and owned.items[1].equippable)
+assert(not Session.Use(character,"unowned",owned,equip))
+assert(Session.Use(character,iid,owned,equip))
+assert(character:GetAttribute("EquippedWeaponBalanceId")==ax.id and character:GetAttribute("EquippedWeaponType")=="axe")
+assert(character:GetAttribute("EquippedWeaponSlug")=="hammer" and character:GetAttribute("AnimationWeaponSet")=="profile:axe")
+assert(mods[character].Damage==ax.damage and seen[character][1]=="axe" and mounts[#mounts]=="weapon_grip_r")
+local npcModel,npcRow=equip.EquipVisual(obj("Model","npc"),"hammer","right","NpcHeld")
+assert(npcModel and npcRow.weaponType=="sword" and mounts[#mounts]=="weapon_grip_r")
+assert(equip.Equip(character,"hammer")); assert(character:GetAttribute("EquippedWeaponType")=="sword")
+assert(not equip.Equip(character,"hammer",ax.id)) -- no unauthorized test override
+local bad=table.clone(item); bad.balanceId="invalid"; assert(not equip.ResolveItem(bad))
+bad.balanceId=ax.id;bad.modelSlug="absent";assert(not equip.ResolveItem(bad))
+bad.modelSlug="empty";assert(not equip.ResolveItem(bad))
+bad.modelSlug="hammer";bad.balanceId=du.id;assert(not equip.EquipItem(character,bad)) -- no two-hit animation
+noBone=true
+assert(not equip.EquipItem(character,item))
+return true`].join('\n');
+  assert.deepEqual(await vm.loadstring(script,'visual-profile',true)(),[true]);
+  console.log('PASS: independent visual and owned axe profile; NPC visual classification unchanged; missing assets/rig, test permissions and dual animations guarded.');
+} finally { vm.destroy(); }

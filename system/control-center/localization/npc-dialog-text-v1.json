@@ -1,0 +1,29 @@
+{
+  "quests.jimm": {
+    "source": "Джимм",
+    "translations": {"ru-ru": "Джимм", "en-us": "Jimm", "de-de": "Jimm", "zh-cn": "吉姆", "it-it": "Jimm", "es-es": "Jimm", "fr-fr": "Jimm", "pt-br": "Jimm", "ja-jp": "ジム", "ko-kr": "짐"}
+  },
+  "quests.jimm_blacksmith": {
+    "source": "Посмотри, какие предметы можно обменять.",
+    "translations": {
+      "ru-ru": "Посмотри, какие предметы можно обменять.",
+      "en-us": "Take a look at the items available for exchange.",
+      "de-de": "Schau dir an, welche Gegenstände du tauschen kannst.",
+      "zh-cn": "来看看有哪些物品可以兑换。",
+      "it-it": "Dai un'occhiata agli oggetti disponibili per lo scambio.",
+      "es-es": "Echa un vistazo a los objetos que puedes intercambiar.",
+      "fr-fr": "Regarde quels objets tu peux échanger.",
+      "pt-br": "Dê uma olhada nos itens disponíveis para troca.",
+      "ja-jp": "どんなアイテムが交換できるか見ていってくれ。",
+      "ko-kr": "어떤 아이템을 교환할 수 있는지 둘러봐."
+    }
+  },
+  "quests.open_blacksmith": {
+    "source": "Открыть кузницу",
+    "translations": {
+      "ru-ru": "Открыть кузницу", "en-us": "Open the smithy", "de-de": "Schmiede öffnen", "zh-cn": "打开铁匠铺",
+      "it-it": "Apri la fucina", "es-es": "Abrir la herrería", "fr-fr": "Ouvrir la forge",
+      "pt-br": "Abrir a ferraria", "ja-jp": "鍛冶屋を開く", "ko-kr": "대장간 열기"
+    }
+  }
+}

@@ -6,6 +6,7 @@ local Panel = require(script.Parent:WaitForChild("InventoryPanel"))
 local KeyList = require(script.Parent:WaitForChild("InventoryKeyList"))
 local GAP = 4
 local EMPTY = Color3.fromRGB(25, 27, 31)
+local ITEM_PLACEHOLDER = Color3.fromRGB(0, 0, 0)
 local RED = Color3.fromRGB(164, 37, 39)
 local WHITE = Color3.fromRGB(247, 241, 238)
 local BORDER = Color3.fromRGB(100, 103, 111)
@@ -44,7 +45,7 @@ local function slot(parent, name, z)
     return button, stroke
 end
 
-function View.Create(wallet, plate, config, shortcutsEnabled)
+function View.Create(wallet, plate, config, shortcutsEnabled, owned, consumables, sessionOwned)
     local gui = Instance.new("ScreenGui")
     gui.Name = "Game1DevInventory"
     gui.ResetOnSpawn = false
@@ -54,7 +55,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled)
     gui.DisplayOrder = 21
     gui.Enabled = false
     gui.Parent = wallet.Parent
-    local panel = Panel.Create(gui,config)
+    local panel = Panel.Create(gui,config,owned,consumables)
     local grid = panel.Grid
     local keyList = KeyList.Create(grid)
     local bar = frame(gui, "Hotbar", 2)
@@ -80,8 +81,54 @@ function View.Create(wallet, plate, config, shortcutsEnabled)
     ghost.Visible = false
     ghost.Parent = gui
 
-    local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, Inventory = inventory, Hotbar = hotbar,
+    local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, Unequip = panel.Unequip, Use = panel.Use, Inventory = inventory, Hotbar = hotbar,
         RenderStats = panel.RenderStats, StatAttributes = Panel.StatAttributes}
+    local ownedStatus = "ready"
+    local statuses = {
+        ready = {"Studio · PostgreSQL", "Studio · PostgreSQL"},
+        persistent_profile_required = {"Persistent character required", "Нужен сохранённый персонаж"},
+        economy_secret_missing = {"Set Studio economy Local Secret", "Настройте Local Secret экономики"},
+        economy_auth_required = {"Check Host Agent token", "Проверьте токен Host Agent"},
+        economy_busy = {"Inventory busy. Reopen to refresh.", "Инвентарь занят. Откройте снова."},
+        economy_catalog_outdated = {"Sync the published Items catalog", "Синхронизируйте опубликованный каталог Items"},
+        item_not_owned = {"Item no longer belongs to this character", "Предмет больше не у этого персонажа"},
+        item_equipment_unavailable = {"Item model or balance is unavailable", "Модель или баланс предмета недоступны"},
+        equip_failed = {"Could not equip item", "Не удалось экипировать предмет"},
+    }
+    function view.SetOwnedStatus(status)
+        if not panel.OwnedStatus then return end
+        ownedStatus = status
+        local russian = Language.Current() == "ru-ru"
+        local line = (if sessionOwned and status == "ready" then {"This session only", "Только текущая сессия"} else statuses[status]) or {"Inventory unavailable", "Инвентарь недоступен"}
+        panel.OwnedStatus.Text = line[russian and 2 or 1]
+        panel.Unequip.Text = if russian then "Снять оружие" else "Unequip"
+    end
+    local useMessages = {
+        used = {"Used", "Использовано"},
+        item_unusable = {"This item cannot be used", "Этот предмет нельзя использовать"},
+        insufficient_items = {"You no longer have this item", "Предмета больше нет"},
+        health_does_not_need_restore = {"No health to restore", "Здоровье не нужно восстанавливать"},
+        inventory_changed = {"Inventory changed. Select again.", "Инвентарь изменился. Выбери предмет снова."},
+        inventory_busy = {"Wait a moment", "Подожди немного"},
+        character_unavailable = {"Not available right now", "Сейчас недоступно"},
+    }
+    local selectedUse, useMessage, useBusy
+    function view.SetConsumable(item, message, busy)
+        if not panel.Use then return end
+        selectedUse, useMessage, useBusy = item, message, busy
+        local russian = Language.Current() == "ru-ru"
+        panel.Use.Visible = item ~= nil
+        panel.Use.Active = not busy
+        panel.Use.AutoButtonColor = not busy
+        if item then
+            local key = "items." .. item.slug
+            local name = if Language.Has(key) then Language.Translate(key) else item.name
+            panel.Use.Text = (if russian then "Использовать: " else "Use: ") .. name
+        end
+        local line = useMessages[message]
+        panel.UseStatus.Text = if line then line[russian and 2 or 1] else ""
+    end
+    view.SetOwnedStatus(ownedStatus)
     local walletOrder = wallet.DisplayOrder
     local function resize()
         local width, height = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
@@ -116,16 +163,19 @@ function View.Create(wallet, plate, config, shortcutsEnabled)
         local icon = button:FindFirstChild("MaterialIcon")
         if item and item.itemId then
             button.Text = tostring(item.quantity)
-            if not (item.iconKey and Icons.Has(item.iconKey)) then
+            local hasArt = type(item.iconKey) == "string" and item.iconKey ~= "" and Icons.Has(item.iconKey)
+            if not hasArt then
                 local key = "items." .. item.slug
-                local name = if Language.Has(key) then Language.Translate(key) else item.name
+                local name = if Language.Has(key) then Language.Translate(key)
+                    elseif type(item.name) == "string" and item.name ~= "" then item.name else item.slug
                 button.Text = name .. " ×" .. item.quantity
             end
-            button.BackgroundColor3 = EMPTY
-            button.TextXAlignment = Enum.TextXAlignment.Right
-            button.TextYAlignment = Enum.TextYAlignment.Bottom
-            if icon and icon:GetAttribute("ItemId") ~= item.itemId then icon:Destroy(); icon = nil end
-            if not icon and item.iconKey and Icons.Has(item.iconKey) then
+            button.BackgroundColor3 = if hasArt then EMPTY else ITEM_PLACEHOLDER
+            button.TextXAlignment = if hasArt then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
+            button.TextYAlignment = if hasArt then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center
+            button.TextWrapped = not hasArt
+            if icon and (not hasArt or icon:GetAttribute("ItemId") ~= item.itemId) then icon:Destroy(); icon = nil end
+            if not icon and hasArt then
                 icon = Instance.new("Frame")
                 icon.Name = "MaterialIcon"
                 icon.BackgroundTransparency = 1
@@ -139,6 +189,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled)
             end
         else
             if icon then icon:Destroy() end
+            button.TextWrapped = false
             button.TextXAlignment = Enum.TextXAlignment.Center
             button.TextYAlignment = Enum.TextYAlignment.Center
         end
@@ -149,8 +200,8 @@ function View.Create(wallet, plate, config, shortcutsEnabled)
     function view.InventoryItem(bindings, index)
         local item = bindings.Item(index)
         if item and (activeTab == "all"
-            or activeTab == "materials" and item.itemId ~= nil
-            or activeTab == "gear" and item.weaponType ~= nil) then
+            or activeTab == "materials" and (item.kind == "material" or item.kind == "currency" or not item.kind and item.itemId ~= nil)
+            or activeTab == "gear" and (item.kind == "tool" or item.kind == "weapon" or item.weaponType ~= nil)) then
             return item
         end
         return nil
@@ -192,7 +243,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled)
             local bound = bindings.Bound(i)
             local item = bound and bindings.Item(bound)
             draw(button, item)
-            strokes[i].Color = item and item.slug == equipped and SELECTED or BORDER
+            strokes[i].Color = item and (item.instanceId or item.slug) == equipped and SELECTED or BORDER
         end
     end
     function view.RenderKeys(rows)
@@ -208,7 +259,11 @@ function View.Create(wallet, plate, config, shortcutsEnabled)
     for key, tab in panel.Tabs do
         tab.Activated:Connect(function() view.SetTab(key) end)
     end
-    local locale = Language.Changed:Connect(function() if lastBindings then view.Render(lastBindings,lastEquipped) end end)
+    local locale = Language.Changed:Connect(function()
+        view.SetOwnedStatus(ownedStatus)
+        view.SetConsumable(selectedUse, useMessage, useBusy)
+        if lastBindings then view.Render(lastBindings,lastEquipped) end
+    end)
     gui.Destroying:Connect(function() locale:Disconnect() end)
     function view.Drag(item, position, source)
         ghost.Text = config.StubLetters[item.weaponType]

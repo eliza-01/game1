@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.projection_io import atomic_text
+
 from model_publication_service import staged_model
 
 from contextlib import contextmanager
@@ -65,12 +67,12 @@ def _safe_texture_slot(path: Path) -> str:
 
 
 class WeaponStore:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, atlases=None):
         self.root = root.resolve()
         self.runtime = self.root / ".control-center"
         self.runtime.mkdir(parents=True, exist_ok=True)
         self.db = self.runtime / "game1.db"
-        self.atlases = None  # injected shared AtlasRegistry after LocationAssetStore initializes
+        self.atlases = atlases
         self._init()
         self.export()
 
@@ -665,7 +667,7 @@ class WeaponStore:
         snapshot = self.snapshot()
         manifest_path = self.root / "assets/manifests/weapons.json"
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
-        manifest_path.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        atomic_text(manifest_path, json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n")
 
         registry_path = self.root / "src/shared/weapon/WeaponRegistry.luau"
         registry_path.parent.mkdir(parents=True, exist_ok=True)
@@ -724,4 +726,4 @@ class WeaponStore:
                 ])
             lines.extend(["\t\t\t}),", "\t\t}),"])
         lines.extend(["\t}),", "})", ""])
-        registry_path.write_text("\n".join(lines), encoding="utf-8")
+        atomic_text(registry_path, "\n".join(lines))

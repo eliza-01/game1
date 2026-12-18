@@ -137,6 +137,30 @@ local function commit(player: Player, session: any, candidate: any, replace: boo
     return true
 end
 
+-- Atomically write the grant and its once-per-profile receipt using the existing roster CAS.
+-- Concurrent combat accrual in the cached record is preserved after the committed snapshot.
+function Store.GrantQuestGold(player: Player, profileId: string, questId: string, amount: number): (number?, string?)
+    if #questId > 64 or not questId:match("^[a-z0-9][a-z0-9_]*$")
+        or amount < 1 or amount > 1000000 or amount % 1 ~= 0 then return nil, "quest_gold_invalid" end
+    local session, record = sessions[player], Store.Get(player)
+    if not session or not record or record.id ~= profileId then return nil, "persistent_profile_required" end
+    if record.questGoldReceipts ~= nil and type(record.questGoldReceipts) ~= "table" then return nil, "quest_gold_unavailable" end
+    if type(record.questGoldReceipts) == "table" and record.questGoldReceipts[questId] ~= nil then return 0 end
+    if session.busy or session.blocked then return nil, "quest_gold_unavailable" end
+    local previous = Balance.NormalizeGold(record.gold)
+    local total = previous + amount
+    if Balance.NormalizeGold(total) ~= total then return nil, "quest_gold_capacity" end
+    local candidate = Roster.Copy(session.document)
+    local updated = assert(Roster.Find(candidate, profileId))
+    local receipts = if type(updated.questGoldReceipts) == "table" then updated.questGoldReceipts else {}
+    receipts[questId] = amount
+    updated.gold, updated.questGoldReceipts = total, receipts
+    if not commit(player, session, candidate, false) then return nil, "quest_gold_unavailable" end
+    record.gold = Balance.NormalizeGold(Balance.NormalizeGold(record.gold) + amount)
+    record.questGoldReceipts = receipts
+    return amount
+end
+
 function Store.Save(player: Player): boolean
     local session = sessions[player]
     if not session or not Store.Get(player) then return false end

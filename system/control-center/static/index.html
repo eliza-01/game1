@@ -30,7 +30,8 @@
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=739">
 <link rel="stylesheet" href="sounds.css?v=814">
-<link rel="stylesheet" href="items.css?v=economy-1">
+<link rel="stylesheet" href="items.css?v=npc-ux2">
+<link rel="stylesheet" href="npc-interactions.css?v=compact-shop-1">
 </head>
 <body>
 <header>
@@ -46,7 +47,7 @@
 <button id="nav-animation-speed" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⏱️</span><span class="asset-section-label"><b>animation speed</b><small>stat → playback scaling</small></span></button>
 <button id="nav-weapons" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⚔️</span><span class="asset-section-label"><b>weapons &amp; tools</b><small>models · textures</small></span></button>
 <button id="nav-items" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">📦</span><span class="asset-section-label"><b>Items</b><small>catalog · publication</small></span></button>
-<button id="nav-quest-dialogs" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">✦</span><span class="asset-section-label"><b>Quests &amp; Dialogs</b><small>roles · story paths</small></span></button>
+<button id="nav-quest-dialogs" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">✦</span><span class="asset-section-label"><b>NPC Interactions</b><small>роли · диалоги · квесты · магазины</small></span></button>
 <button id="nav-npcs" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">👥</span><span class="asset-section-label"><b>NPCs</b><small>1hs rigs · animations · spawns</small></span></button>
 <button id="nav-monsters" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">👹</span><span class="asset-section-label"><b>monsters</b><small>rigs · stats · animations</small></span></button>
 <button id="nav-locations" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🗺️</span><span class="asset-section-label"><b>zones</b><small>volume registry · studio authoring</small></span></button>
@@ -754,7 +755,8 @@
 <details class="game1-option-section" data-option-section="languages" id="game1-language-options">
   <summary><span class="game1-section-icon" aria-hidden="true">🌐</span><span><strong>Languages</strong><small>Игровой интерфейс · каталог · переводы всех языков</small></span></summary>
   <div class="panel character-card game1-languages-options">
-    <div class="section-title"><div><span>Game Runtime only · Localization v1</span><h3>UI translations</h3></div><span id="game1-languages-status" class="muted" role="status">Открой раздел для загрузки каталога.</span></div>
+    <div class="section-title"><div><span>Game Runtime only · Localization v1</span><h3>UI translations</h3></div><button id="game1-languages-refresh" type="button">Обновить переводы</button>
+<span id="game1-languages-status" class="muted" role="status">Открой раздел для загрузки каталога.</span></div>
     <small class="hint">Здесь можно проверить игровые переводы из PostgreSQL. Игрок выбирает язык при входе или в игровом меню.</small>
     <div class="game1-language-filters">
       <label>Раздел<select id="game1-language-group"><option value="">Все разделы</option></select></label>
@@ -1442,19 +1444,62 @@
 </div>
 
 <div id="quest-dialogs-view" hidden>
-  <div class="panel hero"><h2>Quests &amp; Dialogs</h2></div>
-  <section class="panel items-panel" style="padding:20px">
-    <label>Role <select id="quest-dialog-role"></select></label>
-    <p id="quest-dialog-assignment" class="muted"></p>
-    <ol id="quest-dialog-flow"></ol>
-    <p id="quest-dialog-status" role="status" aria-live="polite"></p>
+  <div class="panel hero"><div><span class="eyebrow">npc content · bounded contexts</span><h2>NPC Interactions</h2><p>Проверьте, что увидит игрок при разговоре с NPC. Настройте магазин здесь, а предметы публикуйте в Items.</p></div></div>
+  <section class="panel npc-interactions-panel" lang="ru" aria-label="Взаимодействия NPC">
+    <div class="npc-catalog-bar"><span id="quest-dialog-revision">Каталог</span><span id="quest-dialog-dirty" hidden>Есть несохранённые изменения</span><button type="button" id="quest-dialog-reload">Обновить</button></div>
+    <div class="npc-interaction-tabs" role="tablist" aria-label="Разделы NPC">
+        <button id="npc-tab-roles" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="roles">Роли</button>
+        <button id="npc-tab-dialogs" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="dialogs">Диалоги</button>
+        <button id="npc-tab-quests" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="quests">Квесты</button>
+        <button id="npc-tab-routes" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="routes">Маршруты</button>
+        <button id="npc-tab-capabilities" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="capabilities">Действия</button>
+        <button id="npc-tab-shop" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="shop">Магазины</button>
+    </div>
+    <p id="quest-dialog-status" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div role="tabpanel" id="quest-dialog-content" tabindex="0">
+      <p id="quest-dialog-assignment" class="muted"></p>
+      <label id="quest-dialog-role-label">Роль NPC <select id="quest-dialog-role"></select></label>
+      <div id="quest-dialog-flow"></div>
+    </div>
   </section>
 </div>
 <div id="items-view" hidden>
 <div class="panel hero"><div><span class="eyebrow">gameplay · canonical templates</span><h2>Items</h2></div><div class="metrics"><div><b id="items-count">0</b><span>registered</span></div></div></div>
 <div class="panel items-panel">
-<div class="section-title"><div><span>01 · catalog</span><h3>Registered items</h3></div><div class="items-toolbar"><input id="items-search" type="search" placeholder="SKU / name / slug / ID" aria-label="Search items"><select id="items-filter-kind" aria-label="Filter by item type"><option value="">All types</option><option value="material">Material</option><option value="weapon">Weapon</option><option value="tool">Tool</option></select><select id="items-filter-status" aria-label="Filter by publication status"><option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option><option value="retired">Retired</option></select><button id="items-refresh" type="button">Refresh</button><button id="items-new" class="primary" type="button" disabled>+ New</button></div></div>
-<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Item</th><th>Type</th><th>Status</th><th>Weight</th><th>Reference value · gold</th><th>Max stack</th><th>Icon key</th><th></th></tr></thead><tbody id="items-rows"></tbody></table></div>
+<div class="section-title">
+  <div><span>01 · catalog</span><h3>Registered items</h3></div>
+  <div class="items-toolbar">
+    <button id="items-unpublished" type="button" aria-controls="items-rows" aria-pressed="false" disabled>Unpublished</button>
+    <input id="items-search" type="search" placeholder="SKU / name / slug / ID" aria-label="Search items">
+    <select id="items-filter-kind" aria-label="Filter by item type"><option value="">All types</option><option value="material">Material</option><option value="weapon">Weapon</option><option value="tool">Tool</option><option value="currency">Currency</option></select>
+    <select id="items-filter-status" aria-label="Filter by publication status">
+      <option value="">All statuses</option><option value="unpublished">Unpublished</option><option value="changes">Published with draft changes</option><option value="published">Published</option><option value="retired">Retired</option>
+    </select>
+    <button id="items-refresh" type="button">Refresh</button><button id="items-new" class="primary" type="button" disabled>+ New</button>
+  </div>
+</div>
+<details id="items-columns" class="items-column-controls">
+  <summary>Columns</summary>
+  <ol id="items-column-order" aria-label="Column order"></ol>
+  <button id="items-columns-reset" type="button">Reset column order</button>
+</details>
+<div class="table-wrap">
+  <table>
+    <thead><tr id="items-head">
+      <th scope="col" data-column="sku">SKU</th>
+      <th scope="col" data-column="item">Item</th>
+      <th scope="col" data-column="kind">Catalog kind</th>
+      <th scope="col" data-column="weaponType">Weapon type</th>
+      <th scope="col" data-column="status">Status</th>
+      <th scope="col" data-column="weight">Weight</th>
+      <th scope="col" data-column="value">Reference value · gold</th>
+      <th scope="col" data-column="stack">Max stack</th>
+      <th scope="col" data-column="icon">Icon key</th>
+      <th scope="col" data-column="use">Use</th><th scope="col" data-column="actions">Actions</th>
+    </tr></thead>
+    <tbody id="items-rows"></tbody>
+  </table>
+</div>
 <p id="items-status" class="muted" role="status" aria-live="polite"></p>
 </div>
 <div class="panel items-panel"><div class="section-title"><div><span>02 · template</span><h3 id="items-editor-title">Register item</h3></div></div>
@@ -1465,6 +1510,8 @@
 <label>Type<select name="kind" required></select></label>
 <label id="items-subtype">Subtype<select name="subtype" required></select></label>
 <label id="items-model" hidden>Model<select name="modelSlug"></select></label>
+<label id="items-usable" hidden>Usable<input name="usable" type="checkbox"></label>
+<label id="items-use-hp" hidden>Restore HP on use<input name="restoreHp" type="number" min="1" step="1" placeholder="Effect not set"><small>Leave blank to save the intention as a draft. Publishing requires an effect.</small></label>
 <label id="items-balance" hidden>Balance profile<select name="balanceId"></select></label>
 <label>Icon key<select name="iconKey"></select></label>
 <label>Weight · grams<input name="weightGrams" type="number" min="0" max="1000000000" step="1" required></label>
@@ -1499,9 +1546,13 @@
 <script src="asset-name-defaults.js?v=437"></script>
 <script src="sound-timelines.js?v=814"></script>
 <script src="sounds.js?v=814"></script>
-<script src="items.js?v=item-types-2"></script>
-<script src="quest-dialogs.js?v=3"></script>
-<script src="character-assets.js?v=quests-1"></script>
+<script src="items.js?v=registered-2"></script>
+<script src="npc-ui.js?v=npc-ux2"></script>
+<script src="npc-shop-picker.js?v=registered-2"></script>
+<script src="npc-shop-editor.js?v=compact-shop-1"></script>
+<script src="npc-shop-workspace.js?v=compact-shop-1"></script>
+<script src="quest-dialogs.js?v=registered-2"></script>
+<script src="character-assets.js?v=npc-title-2"></script>
 <script src="interface-icons.js?v=739"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>
@@ -1554,7 +1605,7 @@
 <script src="options.js?v=808"></script>
 <script src="socket-volumes.js?v=817t"></script>
 <script src="character-creation-options.js?v=505"></script>
-<script src="languages-options.js?v=455"></script>
+<script src="languages-options.js?v=npc-locale-1"></script>
 <script src="weapon-atlas-picker.js?v=309"></script>
 <script src="weapon-assets.js?v=item-types-2"></script>
 <script src="weapon-workflow.js?v=555"></script>

@@ -8,37 +8,55 @@ local function orderedIds(entries)
     return ids
 end
 
-function Inventory.Create(catalog, maxSlots)
-    local owners = {}
+function Inventory.Create(catalog, maxSlots, newInstanceId, Kind)
+    local owners, revisions = {}, {}
     local api = {}
 
-    local function valid(entries)
+    local function valid(entries, equipment)
         if type(entries) ~= "table" then return false end
         for id, quantity in pairs(entries) do
             local item = type(id) == "number" and catalog.Get(id)
-            if not item or item.kind ~= "material" or type(quantity) ~= "number"
+            if not item then return false end
+            local gear = equipment and newInstanceId and Kind.IsUnique(item)
+            if (not gear and not Kind.IsStack(item)) or type(quantity) ~= "number"
                 or quantity ~= quantity or quantity < 1 or quantity ~= math.floor(quantity)
                 or quantity > maxSlots * item.maxStack then return false end
         end
         return true
     end
 
-    local function take(rows, id, remaining)
+    local function take(rows, id, remaining, canSpend)
+        local locked = 0
         for slot = 1, maxSlots do
             local row = rows[slot]
             if row and row.itemId == id then
-                local quantity = math.min(row.quantity, remaining)
-                row.quantity = row.quantity - quantity
-                remaining = remaining - quantity
-                if row.quantity == 0 then rows[slot] = nil end
-                if remaining == 0 then return true end
+                if row.instanceId and not (canSpend and canSpend(row.instanceId)) then
+                    locked = locked + row.quantity
+                else
+                    local quantity = math.min(row.quantity, remaining)
+                    row.quantity = row.quantity - quantity
+                    remaining = remaining - quantity
+                    if row.quantity == 0 then rows[slot] = nil end
+                    if remaining == 0 then return true end
+                end
             end
         end
-        return false
+        return false, locked >= remaining and "owned_items_locked" or "insufficient_items"
     end
 
     local function give(rows, id, remaining)
-        local limit = catalog.Get(id).maxStack
+        local item = catalog.Get(id)
+        if Kind.IsUnique(item) then
+            for slot = 1, maxSlots do
+                if not rows[slot] then
+                    rows[slot] = {slot = slot, itemId = id, quantity = 1, instanceId = newInstanceId()}
+                    remaining = remaining - 1
+                    if remaining == 0 then return true end
+                end
+            end
+            return false
+        end
+        local limit = item.maxStack
         for slot = 1, maxSlots do
             local row = rows[slot]
             if row and row.itemId == id then
@@ -59,17 +77,18 @@ function Inventory.Create(catalog, maxSlots)
         return false
     end
 
-    function api.Apply(changes, existingTransfer)
+    local function transact(changes, existingTransfer, equipmentCredit, canSpend)
         local staged = {}
         for owner, change in pairs(changes) do
-            if type(change) ~= "table" or not valid(change.take) or not valid(change.give)
+            if type(change) ~= "table" or not valid(change.take, canSpend ~= nil) or not valid(change.give, equipmentCredit)
                 or (next(change.take) == nil and next(change.give) == nil) then
                 return false, owner, "invalid_items"
             end
             local rows = {}
             for slot, row in pairs(owners[owner] or {}) do rows[slot] = table.clone(row) end
             for _, id in ipairs(orderedIds(change.take)) do
-                if not take(rows, id, change.take[id]) then return false, owner, "insufficient_items" end
+                local ok, reason = take(rows, id, change.take[id], canSpend)
+                if not ok then return false, owner, reason end
             end
             for _, id in ipairs(orderedIds(change.give)) do
                 if catalog.Get(id).retired and not existingTransfer then
@@ -79,8 +98,26 @@ function Inventory.Create(catalog, maxSlots)
             end
             staged[owner] = rows
         end
-        for owner, rows in pairs(staged) do owners[owner] = rows end
+        for owner, rows in pairs(staged) do
+            owners[owner] = rows
+            revisions[owner] = (revisions[owner] or 0) + 1
+        end
         return true
+    end
+
+    function api.Apply(changes, existingTransfer)
+        return transact(changes, existingTransfer, false, nil)
+    end
+
+    function api.Purchase(owner, costs, results, canSpend)
+        if type(costs) ~= "table" or next(costs) == nil or type(results) ~= "table" or next(results) == nil then
+            return false, owner, "invalid_offer"
+        end
+        for id in pairs(costs) do
+            local item = type(id) == "number" and catalog.Get(id)
+            if not item or item.retired then return false, owner, "unpublished_offer" end
+        end
+        return transact({[owner] = {take = costs, give = results}}, false, true, canSpend)
     end
 
     function api.Snapshot(owner)
@@ -92,8 +129,20 @@ function Inventory.Create(catalog, maxSlots)
         return rows
     end
 
+    function api.Count(owner, itemId)
+        local count = 0
+        for _, row in pairs(owners[owner] or {}) do
+            if row.itemId == itemId then count = count + row.quantity end
+        end
+        return count
+    end
+
+    function api.Revision(owner)
+        return revisions[owner] or 0
+    end
+
     function api.Remove(owner)
-        owners[owner] = nil
+        owners[owner], revisions[owner] = nil, nil
     end
 
     return table.freeze(api)

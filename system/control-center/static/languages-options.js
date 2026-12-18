@@ -10,7 +10,8 @@
   const search=$('game1-language-search');
   const items=$('game1-language-items');
   const status=$('game1-languages-status');
-  const groupNames={language:'Language selection',action:'Interactions',hud:'HUD & feedback',weapon:'Weapons',feedback:'Common actions',actors:'NPC & monsters',items:'Equipment names',quests:'Quests & Dialogs'};
+  const refresh=$('game1-languages-refresh');
+  const groupNames={language:'Language selection',action:'Interactions',hud:'HUD & feedback',weapon:'Weapons',feedback:'Common actions',actors:'NPC и монстры',items:'Названия предметов',quests:'Квесты и диалоги'};
   const el=(tag,cls,text)=>{
     const node=document.createElement(tag);
     if(cls)node.className=cls;
@@ -58,19 +59,25 @@
     items.replaceChildren(fragment);
     status.textContent=`${count} строк · ${Object.keys(state.catalog.locales).length} языков`;
   }
-  async function load(){
-    if(state.loading||state.catalog)return;
+  async function load(force=false){
+    if(state.loading||(!force&&state.catalog))return;
     state.loading=true;
+    if(refresh)refresh.disabled=true;
     status.textContent='Загрузка…';
     try{
-      const catalog=await request('/api/options/languages');
+      const catalog=await request('/api/options/languages',{cache:'no-store'});
       if(catalog.schemaVersion!==1||!catalog.groups||!catalog.locales)throw Error('Incompatible localization schema');
+      const groupId=group.value,localeId=locale.value;
       state.catalog=catalog;
-      fillFilters();render();
+      fillFilters();
+      if([...group.options].some(o=>o.value===groupId))group.value=groupId;
+      if([...locale.options].some(o=>o.value===localeId))locale.value=localeId;
+      render();
     }catch(error){status.textContent=error.message||String(error);}
-    finally{state.loading=false;}
+    finally{state.loading=false;if(refresh)refresh.disabled=false;}
   }
   root.addEventListener('toggle',()=>{if(root.open)void load();});
+  if(refresh) refresh.onclick=()=>load(true);
   group.addEventListener('change',render);
   locale.addEventListener('change',render);
   search.addEventListener('input',render);

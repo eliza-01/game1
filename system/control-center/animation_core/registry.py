@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.projection_io import atomic_text
+
 import json
 import re
 
@@ -80,7 +82,7 @@ class AnimationRegistryMixin:
         }
         manifest = self.root / "assets/manifests/character-animations.json"
         manifest.parent.mkdir(parents=True, exist_ok=True)
-        manifest.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        atomic_text(manifest, json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
 
         clips_by_id = {str(row["id"]): row for row in clips if str(row.get("asset_id") or "").isdigit() or str(row.get('source_path') or '').endswith('.animation.json')}
         profile_map: dict[str, dict] = {}
@@ -216,5 +218,5 @@ class AnimationRegistryMixin:
         lines += ["\t}),", "})", ""]
         target = self.root / "src/shared/character/CharacterAnimationRegistry.luau"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text("\n".join(lines), encoding="utf-8")
+        atomic_text(target, "\n".join(lines))
         return payload

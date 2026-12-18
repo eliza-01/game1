@@ -1,0 +1,60 @@
+--!strict
+-- Presentation only: called after an authoritative mutation has succeeded.
+local Players = game:GetService("Players")
+local Rewards = {}
+local remote: RemoteEvent?
+
+export type Delta = {itemId: number, amount: number}
+
+function Rewards.Start(folder: Instance)
+    if remote then return end
+    local current = folder:FindFirstChild("RewardReceipt")
+    if current and current:IsA("RemoteEvent") then
+        remote = current
+        return
+    end
+    if current then
+        warn("[game1][reward] invalid RewardReceipt remote")
+        return
+    end
+    local event = Instance.new("RemoteEvent")
+    event.Name = "RewardReceipt"
+    event.Parent = folder
+    remote = event
+end
+
+function Rewards.Deltas(take: {[number]: number}, give: {[number]: number}): {Delta}
+    local amounts = table.clone(give)
+    for id, quantity in pairs(take) do
+        amounts[id] = (amounts[id] or 0) - quantity
+    end
+    local deltas: {Delta} = {}
+    for id, amount in pairs(amounts) do
+        if amount ~= 0 then table.insert(deltas, {itemId = id, amount = amount}) end
+    end
+    table.sort(deltas, function(a, b) return a.itemId < b.itemId end)
+    return deltas
+end
+
+function Rewards.Items(player: Player, deltas: {Delta}, expectedCharacter: Model?)
+    local character = player.Character
+    local event = remote
+    if not event or not character or player.Parent ~= Players
+        or (expectedCharacter and character ~= expectedCharacter) then return end
+
+    local gains: {Delta} = {}
+    for _, delta in ipairs(deltas) do
+        if delta.amount > 0 then table.insert(gains, delta) end
+    end
+    if #gains > 0 then event:FireClient(player, {character = character, items = gains}) end
+end
+
+function Rewards.Gold(character: Model, amount: number)
+    local event = remote
+    if not event or amount <= 0 then return end
+    local player = Players:GetPlayerFromCharacter(character)
+    if not player or player.Character ~= character or player.Parent ~= Players then return end
+    event:FireClient(player, {character = character, gold = amount})
+end
+
+return table.freeze(Rewards)

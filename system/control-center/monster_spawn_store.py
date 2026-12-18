@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.projection_io import atomic_text
+
 from pathlib import Path
 import hashlib
 import json
@@ -756,11 +758,12 @@ class MonsterSpawnStore:
         # Authored names/titles cannot close the Luau long-string delimiter.
         encoded = encoded.replace("]==]", r"\u005d==]")
         self.registry_path.parent.mkdir(parents=True, exist_ok=True)
-        game_balance.atomic(self.registry_path,
+        atomic_text(self.registry_path,
             "-- generated. do not edit by hand.\n"
             "local HttpService = game:GetService(\"HttpService\")\n"
             f"local data = HttpService:JSONDecode([==[{encoded}]==])\n"
             "return table.freeze(data)\n",
+            newline="\n",
         )
 
     def _commit(self, manifest: dict):

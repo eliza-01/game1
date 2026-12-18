@@ -39,13 +39,65 @@
     "atlas": "interface_actions_01_1024x512_atlas",
     "sprite": "badge.water_can"
   },
+  "blueberry": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.blueberry"
+  },
+  "cabbage": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.cabbage"
+  },
   "carrot": {
     "atlas": "interface_items_01_768x640_atlas",
     "sprite": "item.carrot"
   },
+  "chest_key": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.chest_key"
+  },
+  "chicken_raw": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.chicken_raw"
+  },
+  "chicken_roasted": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.chicken_roasted"
+  },
+  "cucumber": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.cucumber"
+  },
+  "eggs": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.eggs"
+  },
+  "fried_eggs": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.fried_eggs"
+  },
+  "house_key": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.house_key"
+  },
   "iron_ore": {
     "atlas": "interface_items_01_768x640_atlas",
     "sprite": "item.iron_ore"
+  },
+  "meat": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.meat"
+  },
+  "newbie_axe": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.newbie_axe"
+  },
+  "newbie_pickaxe": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.newbie_pickaxe"
+  },
+  "newbie_shovel": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.newbie_shovel"
   },
   "onion": {
     "atlas": "interface_items_01_768x640_atlas",
@@ -55,9 +107,37 @@
     "atlas": "interface_items_01_768x640_atlas",
     "sprite": "item.planks"
   },
+  "pumpkin": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.pumpkin"
+  },
+  "radish": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.radish"
+  },
+  "soup": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.soup"
+  },
   "steel": {
     "atlas": "interface_items_01_768x640_atlas",
     "sprite": "item.steel"
+  },
+  "strawberry": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.strawberry"
+  },
+  "tomato": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.tomato"
+  },
+  "vegetable_salad": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.vegetable_salad"
+  },
+  "white_berry": {
+    "atlas": "interface_items_01_768x640_atlas",
+    "sprite": "item.white_berry"
   },
   "wood": {
     "atlas": "interface_items_01_768x640_atlas",

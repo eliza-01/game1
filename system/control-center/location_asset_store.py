@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.projection_io import atomic_text
+
 from model_publication_service import staged_model
 
 from pathlib import Path
@@ -67,7 +69,7 @@ def slugify_english(value: str) -> str:
 
 
 class LocationAssetStore:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, atlases=None):
         self.root = root.resolve()
         self.runtime = self.root / ".control-center"
         self.runtime.mkdir(parents=True, exist_ok=True)
@@ -75,7 +77,7 @@ class LocationAssetStore:
         self._init()
         migrate_ivy_category(self)
         location_lod_resource.ensure_schema(self)
-        self.atlases = AtlasRegistry(self.root)
+        self.atlases = atlases if atlases is not None else AtlasRegistry(self.root)
         self._index_legacy_texture_publications()
         with self.connect() as db:
             columns = {r[1] for r in db.execute('PRAGMA table_info(location_assets)')}
@@ -981,7 +983,7 @@ class LocationAssetStore:
         snapshot = self.snapshot()
         manifest_path = self.root / "assets/manifests/location-assets.json"
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
-        manifest_path.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        atomic_text(manifest_path, json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n")
 
         registry_path = self.root / "src/shared/world/LocationAssetRegistry.luau"
         registry_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1023,4 +1025,4 @@ class LocationAssetStore:
         for old_slug, new_slug in sorted(snapshot.get('aliases', {}).items()):
             lines.append(f"\t\t[{self._lua_string(old_slug)}] = {self._lua_string(new_slug)},")
         lines.extend(["\t}),", "})", ""])
-        registry_path.write_text("\n".join(lines), encoding="utf-8")
+        atomic_text(registry_path, "\n".join(lines))

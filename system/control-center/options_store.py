@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.projection_io import atomic_text
+
 import json
 import re
 import time
@@ -587,12 +589,12 @@ class OptionsStore:
             "",
         ]
         self.registry_path.parent.mkdir(parents=True, exist_ok=True)
-        self.registry_path.write_text("\n".join(lines), encoding="utf-8")
+        atomic_text(self.registry_path, "\n".join(lines))
 
     def _write(self, payload: dict):
         self._validate(payload)
         self.manifest_path.parent.mkdir(parents=True, exist_ok=True)
-        self.manifest_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        atomic_text(self.manifest_path, json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
         self._write_registry(payload)
 
     def _ensure(self):

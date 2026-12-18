@@ -1,44 +1,90 @@
 --!strict
+-- A single dialogue card for speech and its options. Quest replies update the
+-- active card or start navigation; they never replay the NPC's opening line.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
+local Items = require(Shared:WaitForChild("items"):WaitForChild("ItemCatalog"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local Guide = require(script.Parent:WaitForChild("QuestDirectionGuide"))
 local PromptLocalization = require(script.Parent:WaitForChild("NpcPromptLocalization"))
+local Modal = require(script.Parent:WaitForChild("NpcModal"))
+local Text = require(script.Parent:WaitForChild("NpcText"))
+local QuestText = require(script.Parent:WaitForChild("PurchaseQuestText"))
+local Presentation = require(Shared:WaitForChild("npc"):WaitForChild("NpcInteractionPresentation"))
 local Controller = {}
+local started = false
+local INK = Color3.fromRGB(242, 235, 221)
+local GOLD = Color3.fromRGB(224, 185, 113)
+
+-- Presentation only. The standalone icon binding is available before a tool
+-- has a published catalog item; it is never used to resolve shop or reward data.
+local previewSlugs: {[string]: string} = {["quests.axe"] = "newbie_axe", ["quests.pickaxe"] = "newbie_pickaxe"}
+local function toolIcon(key: string): string?
+    local slug = previewSlugs[key]
+    if not slug then return nil end
+    local item = Items.GetBySlug(slug)
+    if item and not item.retired and type(item.iconKey) == "string" and Icons.Has(item.iconKey) then
+        return item.iconKey
+    end
+    return if Icons.Has(slug) then slug else nil
+end
+
+local function label(parent: GuiObject, name: string, size: number): TextLabel
+    local text = Instance.new("TextLabel")
+    text.Name = name
+    text.BackgroundTransparency = 1
+    text.Font = Enum.Font.GothamMedium
+    text.TextColor3 = INK
+    text.TextSize = size
+    text.TextWrapped = true
+    text.TextXAlignment = Enum.TextXAlignment.Left
+    Text.Manual(text)
+    text.Parent = parent
+    return text
+end
+
+local function mount(parent: GuiObject, name: string, key: string, size: number): Frame
+    local icon = Instance.new("Frame")
+    icon.Name = name
+    icon.Size = UDim2.fromOffset(size, size)
+    icon.BackgroundTransparency = 1
+    icon.Parent = parent
+    Icons.Mount(icon, key)
+    return icon
+end
 
 function Controller.Start()
+    if started then return end
+    started = true
     PromptLocalization.Start()
     local player = Players.LocalPlayer
     local playerGui = player:WaitForChild("PlayerGui")
     local remotes = ReplicatedStorage:WaitForChild("Game1Remotes", 15)
-    local remote = remotes and remotes:WaitForChild("NpcDialogOpened", 15)
-    if not remote or not remote:IsA("RemoteEvent") then return end
-    local active: ScreenGui? = nil
-    local textLabels: {[TextLabel | TextButton]: string} = {}
-    local function translate()
-        for item, key in textLabels do item.Text = Language.Translate(key) end
-    end
-    local function close()
-        if active then active:Destroy(); active = nil end
-        table.clear(textLabels)
-    end
-    Language.Changed:Connect(translate)
+    local opened = remotes and remotes:WaitForChild("NpcDialogOpened", 15)
+    local selected = remotes and remotes:WaitForChild("NpcInteractionSelect", 15)
+    if not opened or not opened:IsA("RemoteEvent") or not selected or not selected:IsA("RemoteEvent") then return end
+
+    local pending: {id: string, apply: (any) -> ()}? = nil
+    local activeTarget: string? = nil
+    local arrivals: {[string]: number} = {}
     player.CharacterRemoving:Connect(function()
-        close()
+        pending, activeTarget = nil, nil
+        table.clear(arrivals)
         Guide.Stop()
     end)
-
-    remote.OnClientEvent:Connect(function(data)
-        if player:GetAttribute("CharacterCreationPending") then return end
-        close()
+    local function present(data: any)
+        local destination = if type(data.targetNpcId) == "string" and data.targetNpcId ~= "" then data.targetNpcId else nil
+        local arrivalAtOpen = if destination then arrivals[destination] or 0 else 0
         local gui = Instance.new("ScreenGui")
         gui.Name = "Game1NpcDialog"
         gui.ResetOnSpawn = false
         gui.DisplayOrder = 90
-        gui.ScreenInsets = Enum.ScreenInsets.None
+        gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
         gui.Parent = playerGui
-        active = gui
+        Modal.Show(gui)
+
         local overlay = Instance.new("TextButton")
         overlay.Name = "DialogOverlay"
         overlay.Size = UDim2.fromScale(1, 1)
@@ -50,79 +96,197 @@ function Controller.Start()
         overlay.Selectable = false
         overlay.Modal = true
         overlay.Parent = gui
+
         local card = Instance.new("Frame")
+        card.Name = "DialogueCard"
         card.AnchorPoint = Vector2.new(0.5, 0.5)
         card.Position = UDim2.fromScale(0.5, 0.5)
-        card.Size = UDim2.new(1, -28, 0, 224)
+        card.Size = UDim2.new(1, -28, 0.90, 0)
         card.BackgroundColor3 = Color3.fromRGB(20, 26, 32)
         card.Active = true
         card.Parent = gui
         local limit = Instance.new("UISizeConstraint")
-        limit.MaxSize = Vector2.new(540, 224)
         limit.Parent = card
         local corner = Instance.new("UICorner")
         corner.CornerRadius = UDim.new(0, 14)
         corner.Parent = card
-        local function label(name: string, key: string, y: number, height: number, size: number): TextLabel
-            local item = Instance.new("TextLabel")
-            item.Name = name
-            item:SetAttribute("Game1ManualLocale", true)
-            item.AutoLocalize = false
-            textLabels[item] = key
-            item.Font = Enum.Font.GothamMedium
-            item.TextColor3 = Color3.fromRGB(242, 235, 221)
-            item.TextSize = size
-            item.TextWrapped = true
-            item.TextXAlignment = Enum.TextXAlignment.Left
-            item.BackgroundTransparency = 1
-            item.Position = UDim2.fromOffset(18, y)
-            item.Size = UDim2.new(1, -36, 0, height)
-            item.Parent = card
-            return item
-        end
-        local icon = Instance.new("Frame")
-        icon.Name = "DialogueIcon"
-        icon.Position = UDim2.fromOffset(18, 10)
-        icon.Size = UDim2.fromOffset(32, 32)
-        icon.BackgroundTransparency = 1
-        icon.Parent = card
-        Icons.Mount(icon, "Dialogue", nil, 1)
-        local title = label("NpcName", data.nameKey, 10, 32, 23)
+
+        local badge = mount(card, "DialogueIcon", "Dialogue", 32)
+        badge.Position = UDim2.fromOffset(18, 10)
+        local title = label(card, "NpcName", 23)
         title.Position = UDim2.fromOffset(58, 10)
-        title.Size = UDim2.new(1, -76, 0, 32)
-        label("Dialogue", data.textKey, 46, 65, 16)
-        for i, toolKey in ipairs(data.toolKeys) do
-            local item = label("Tool_" .. i, toolKey, 120, 32, 14)
-            item.Position = UDim2.fromOffset(18 + (i - 1) * 112, 120)
-            item.Size = UDim2.fromOffset(102, 32)
-            item.BackgroundTransparency = 0.25
-            item.BackgroundColor3 = Color3.fromRGB(41, 47, 53)
-            item.TextTransparency = 0.45
-            item.TextXAlignment = Enum.TextXAlignment.Center
+        title.Size = UDim2.new(1, -108, 0, 32)
+        local body = label(card, "Dialogue", 16)
+        body.Position = UDim2.fromOffset(18, 46)
+        body.Size = UDim2.new(1, -36, 0, 69)
+
+        local close = Instance.new("TextButton")
+        close.Name = "Close"
+        close.Position = UDim2.new(1, -48, 0, 5)
+        close.Size = UDim2.fromOffset(42, 42)
+        close.BackgroundTransparency = 1
+        close.Text = "×"
+        close.TextSize = 23
+        close.TextColor3 = INK
+        close.Parent = card
+        close.Activated:Connect(function() gui:Destroy() end)
+
+        local y = 116
+        local toolLabels: {[TextLabel]: string} = {}
+        local tools = data.toolKeys or {}
+        for i, key in ipairs(tools) do
+            if type(key) ~= "string" then continue end
+            local tool = Instance.new("Frame")
+            tool.Name = "Tool_" .. i
+            local scale = math.min(0.5, 1 / #tools)
+            tool.Position = UDim2.new((i - 1) * scale, 18, 0, y)
+            tool.Size = UDim2.new(scale, -18, 0, 40)
+            tool.BackgroundTransparency = 1
+            tool.Parent = card
+            local iconKey = toolIcon(key)
+            if iconKey then mount(tool, "ToolIcon", iconKey, 36) end
+            local caption = label(tool, "ToolCaption", 14)
+            local offset = if iconKey then 42 else 0
+            caption.Position = UDim2.fromOffset(offset, 0)
+            caption.Size = UDim2.new(1, -offset, 1, 0)
+            toolLabels[caption] = key
         end
-        local button = Instance.new("TextButton")
-        button.Name = "Continue"
-        button:SetAttribute("Game1ManualLocale", true)
-        button.AutoLocalize = false
-        textLabels[button] = "quests.continue"
-        button.Font = Enum.Font.GothamBold
-        button.TextSize = 16
-        button.TextColor3 = Color3.fromRGB(28, 25, 19)
-        button.BackgroundColor3 = Color3.fromRGB(224, 185, 113)
-        button.Position = UDim2.new(1, -147, 1, -54)
-        button.Size = UDim2.fromOffset(129, 40)
-        button.Parent = card
-        local destination = data.target
-        local ready = typeof(destination) == "Vector3"
-        if not ready then
-            local hint = label("RouteStatus", "quests.route_unavailable", 166, 42, 13)
-            hint.Size = UDim2.new(1, -170, 0, 42)
+        if next(toolLabels) then y += 46 end
+
+        local hint = label(card, "QuestStatus", 13)
+        local choices = Instance.new("ScrollingFrame")
+        choices.Name = "Options"
+        choices.BackgroundTransparency = 1
+        choices.BorderSizePixel = 0
+        choices.CanvasSize = UDim2.fromOffset(0, 0)
+        choices.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        choices.ScrollingDirection = Enum.ScrollingDirection.Y
+        choices.ScrollBarThickness = 4
+        choices.Parent = card
+        local list = Instance.new("UIListLayout")
+        list.SortOrder = Enum.SortOrder.LayoutOrder
+        list.Padding = UDim.new(0, 6)
+        list.Parent = choices
+
+        local actions: {[TextButton]: any} = {}
+        local count = 0
+        local status: string?
+        local failure: string?
+        local routeUnavailable, waiting = false, false
+        local replyId: string? = nil
+        local function translate()
+            title.Text = Text.Name(data.nameKey, data.actorKey, data.displayName)
+            body.Text = Text.Phrase(data.textKey)
+            for caption, key in pairs(toolLabels) do caption.Text = Text.Phrase(key) end
+            for button, option in pairs(actions) do
+                button.Text = option.literal or (if option.acceptsPurchase then QuestText.Accept(Language.Current())
+                    else Text.Phrase(option.key, Text.Phrase(Presentation.ContinueKey, "Continue")))
+            end
+            local message = if routeUnavailable then Text.Phrase("quests.route_unavailable")
+                elseif status then QuestText.Status(Language.Current(), status, failure) else ""
+            hint.Text, hint.Visible = message, message ~= ""
+            hint.Position = UDim2.fromOffset(18, y)
+            hint.Size = UDim2.new(1, -36, 0, 36)
+            local base = y + (if hint.Visible then 38 else 0)
+            choices.Position = UDim2.fromOffset(18, base)
+            choices.Size = UDim2.new(1, -36, 1, -base - 12)
+            limit.MaxSize = Vector2.new(540, base + math.min(count, 3) * 46 + 16)
         end
-        button.Activated:Connect(function()
-            close()
-            if typeof(destination) == "Vector3" then Guide.Start(destination, data.path) end
+        local function showRoute(target: any, path: any): boolean
+            if typeof(target) ~= "Vector3" then return false end
+            gui:Destroy()
+            -- A prompt reached while this card or its reply was pending must
+            -- not relight the same guide when the older route arrives.
+            if destination and (arrivals[destination] or 0) > arrivalAtOpen then return true end
+            activeTarget = destination
+            Guide.Start(target, path, destination ~= nil)
+            return true
+        end
+
+        local function addAction(option: any?)
+            count += 1
+            local button = Instance.new("TextButton")
+            button.Name = if option then "Option_" .. count else "Continue"
+            button.Size = UDim2.new(1, -6, 0, 40)
+            button.LayoutOrder = count
+            button.Font = Enum.Font.GothamBold
+            button.TextSize = 15
+            button.TextColor3 = Color3.fromRGB(28, 25, 19)
+            button.BackgroundColor3 = GOLD
+            Text.Manual(button)
+            actions[button] = {key = option and option.labelKey or Presentation.ContinueKey,
+                literal = option and option.label, acceptsPurchase = option and option.acceptsPurchase == true}
+            button.Parent = choices
+            button.Activated:Connect(function()
+                if waiting then return end
+                if not option then
+                    if not showRoute(data.target, data.path) then gui:Destroy() end
+                    return
+                end
+                if option.type ~= "quest_continue" then
+                    gui:Destroy()
+                    selected:FireServer(option.id)
+                    return
+                end
+                waiting = true
+                replyId = option.id
+                for action in pairs(actions) do action.Interactable = false end
+                local request = {
+                    id = option.id,
+                    apply = function(result: any)
+                        if showRoute(result.target, result.path) then return end
+                        status, failure = result.status, result.failure
+                        routeUnavailable = status == "accepted" or status == "navigation"
+                        translate()
+                    end,
+                }
+                pending = request
+                task.delay(6, function()
+                    if pending ~= request then return end
+                    pending = nil
+                    request.apply({status = "failed"})
+                end)
+                selected:FireServer(option.id)
+            end)
+        end
+        for _, option in ipairs(data.options or {}) do
+            if type(option) ~= "table" or type(option.id) ~= "string" then continue end
+            if option.type == "open_shop" and (type(option.label) ~= "string" or not option.label:find("%S")) then continue end
+            addAction(option)
+        end
+        if count == 0 then
+            routeUnavailable = data.questId ~= nil and typeof(data.target) ~= "Vector3"
+            addAction()
+        end
+        local changed = Language.Changed:Connect(translate)
+        gui.Destroying:Once(function()
+            changed:Disconnect()
+            if pending and pending.id == replyId then pending = nil end
         end)
         translate()
+    end
+    opened.OnClientEvent:Connect(function(data)
+        if type(data) ~= "table" or player:GetAttribute("CharacterCreationPending") then return end
+        if data.kind == "quest_route_reached" then
+            local id = data.targetNpcId
+            if data.character == player.Character and type(id) == "string" then
+                arrivals[id] = (arrivals[id] or 0) + 1
+                if activeTarget == id then
+                    activeTarget = nil
+                    Guide.Stop()
+                end
+            end
+            return
+        end
+        if data.kind == "quest_result" then
+            local request = pending
+            if request and request.id == data.id then
+                pending = nil
+                request.apply(data)
+            end
+            return
+        end
+        present(data)
     end)
 end
 

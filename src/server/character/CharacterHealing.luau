@@ -31,14 +31,20 @@ function Healing.TestRate(character: Model, attribute: string): number
     return if valid(rate, maximum) then rate :: number else 0
 end
 
-function Healing.Restore(character: Model, amount: number): number
+function Healing.PreviewRestore(character: Model, amount: number): number
     if not character.Parent or character:GetAttribute("LifeState") ~= "Alive"
         or character:GetAttribute("Damageable") ~= true or not (amount > 0 and amount < math.huge) then return 0 end
     local maxHP = math.max(0, tonumber(character:GetAttribute("MaxHP")) or 0)
     local hp = math.clamp(tonumber(character:GetAttribute("HP")) or 0, 0, maxHP)
     if hp <= 0 or hp >= maxHP then return 0 end
-    local restored = math.min(amount, maxHP - hp)
-    character:SetAttribute("HP", hp + restored)
+    return math.min(amount, maxHP - hp)
+end
+
+function Healing.Restore(character: Model, amount: number): number
+    local restored = Healing.PreviewRestore(character, amount)
+    if restored > 0 then
+        character:SetAttribute("HP", (tonumber(character:GetAttribute("HP")) or 0) + restored)
+    end
     return restored
 end
 

@@ -22,6 +22,9 @@ function ServiceCatalog.Build(root: Instance)
     local monster = root:WaitForChild("monster")
     local npc = root:WaitForChild("npc")
     local world = root:WaitForChild("world")
+    local economy = require(root:WaitForChild("inventory"):WaitForChild("StudioEconomyMode"))
+    local owned = economy.Enabled
+    local inventoryOwnsEquipment = owned or economy.SessionOwned
     local socketsEnabled = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
         :WaitForChild("GameOptions")).WorldSocketsEnabled()
     if not socketsEnabled then warn("[game1][sockets] OFF · world socket services disabled for A/B") end
@@ -80,7 +83,7 @@ function ServiceCatalog.Build(root: Instance)
             require(root:WaitForChild("inventory"):WaitForChild("ItemInventoryService")).Start()
         end},
         {name = "GatheringService", critical = false, dependsOn = {"EnvironmentAssetService", "ItemInventoryService"}, start = function()
-            require(root:WaitForChild("gathering"):WaitForChild("GatheringService")).Start()
+            if not owned then require(root:WaitForChild("gathering"):WaitForChild("GatheringService")).Start() end
         end},
         {name = "AttackService", critical = true, dependsOn = {"EntityHitboxService"}, start = function()
             require(combat:WaitForChild("AttackService")).Start()
@@ -117,22 +120,22 @@ function ServiceCatalog.Build(root: Instance)
             if publishedDebugEnabled() then require(dev:WaitForChild("CustomScalingDebugService")).Start() end
         end},
         {name = "WeaponSelectionService", critical = false, dependsOn = {"CharacterService"}, start = function()
-            require(root:WaitForChild("weapon"):WaitForChild("WeaponSelectionService")).Start()
+            if not inventoryOwnsEquipment then require(root:WaitForChild("weapon"):WaitForChild("WeaponSelectionService")).Start() end
         end},
         {name = "DevInventoryService", critical = false, dependsOn = {"WeaponSelectionService"}, start = function()
-            require(root:WaitForChild("weapon"):WaitForChild("WeaponSelectionService")).StartInventory()
+            if not inventoryOwnsEquipment then require(root:WaitForChild("weapon"):WaitForChild("WeaponSelectionService")).StartInventory() end
         end},
         {name = "TestLoadoutService", critical = false, dependsOn = {"CharacterService", "AttackService"}, start = function()
-            if publishedDebugEnabled() then
+            if not inventoryOwnsEquipment and publishedDebugEnabled() then
                 local TestLoadoutService = require(dev:WaitForChild("TestLoadoutService"))
                 TestLoadoutService.Start()
             end
         end},
         {name = "GameplayTestService", critical = false, dependsOn = {"CharacterService", "MonsterAIService", "PublishedDebugAccessService"}, start = function()
-            if gameplayTestEnabled() then require(dev:WaitForChild("GameplayTestService")).Start() end
+            if not owned and gameplayTestEnabled() then require(dev:WaitForChild("GameplayTestService")).Start() end
         end},
         {name = "GameplayAggroService", critical = false, dependsOn = {"GameplayTestService"}, start = function()
-            if RunService:IsStudio() and gameplayTestEnabled() then require(dev:WaitForChild("GameplayAggroService")).Start() end
+            if not owned and RunService:IsStudio() and gameplayTestEnabled() then require(dev:WaitForChild("GameplayAggroService")).Start() end
         end},
         {name = "HouseSocketDebugService", critical = false, dependsOn = {"HouseSocketService"}, start = function()
             if socketsEnabled and publishedDebugEnabled() then require(dev:WaitForChild("HouseSocketDebugService")).Start() end

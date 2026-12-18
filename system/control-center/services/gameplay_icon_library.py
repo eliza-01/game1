@@ -16,6 +16,7 @@ from services.texture_atlas_registry import parse_filename
 
 # Stable consumer identities, not localized labels or GUI instance names.
 DEFAULTS = {
+    **dict.fromkeys(key for key in ICON_KEYS if key),
     'Attack': 'badge.sword', 'Jump': 'badge.run', 'Coins': 'badge.coins',
     'dagger': 'badge.dagger', 'sword': 'badge.sword', 'bigsword': 'badge.bigsword', 'bow': 'badge.bow',
     'DoorClosed': 'badge.door_closed', 'DoorOpen': 'badge.door_open',
@@ -28,7 +29,6 @@ DEFAULTS = {
     'GearUpper': 'slot.torso', 'GearGloves': 'slot.gloves',
     'GearLower': 'slot.pants', 'GearBoots': 'slot.boots',
     **dict.fromkeys(('HouseKey', 'ChestKey', 'Aim', 'Settings', 'Save', 'Skill1', 'Skill2', 'Skill3', 'Skill4')),
-    **dict.fromkeys(key for key in ICON_KEYS if key),
 }
 LOCK = RLock()
 NAME = re.compile(r'interface_[a-z][a-z0-9_]*_[0-9]{2,}_\d+x\d+_atlas')

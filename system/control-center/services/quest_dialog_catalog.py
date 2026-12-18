@@ -2,11 +2,14 @@
 import json
 import math
 import os
+import re
 from pathlib import Path
 import tempfile
 from threading import RLock
 from localization.catalog import read_catalog
 from services.mnpc_capture_bridge import request_studio
+from services.item_catalog import ICON_GROUPS, ICON_KEYS, ItemCatalog
+from services.npc_shop_publication import publication_view
 
 
 class QuestDialogCatalog:
@@ -25,7 +28,205 @@ class QuestDialogCatalog:
             return data
 
     def snapshot(self):
-        return {**self.read(), 'texts': self.localization()['groups']['quests']}
+        data = self.read()
+        shops = data.get('shops') or {}
+        capabilities, shop_views = set(), {key: {'shopId': key, 'roles': []} for key in shops}
+        for role_id, role in data.get('roles', {}).items():
+            dialog = data.get('dialogs', {}).get(role.get('dialog'), {})
+            bound = set()
+            for action in dialog.get('actions', role.get('actions', [])):
+                if not isinstance(action, dict) or not isinstance(action.get('type'), str):
+                    continue
+                capabilities.add(action['type'])
+                shop_id = action.get('shopId')
+                if action['type'] == 'open_shop' and isinstance(shop_id, str) and shop_id in shop_views and shop_id not in bound:
+                    bound.add(shop_id)
+                    shop_views[shop_id]['roles'].append(role_id)
+        try:
+            items = ItemCatalog(self.root).load()
+        except (OSError, ValueError, KeyError, TypeError):
+            # A missing or unreadable item projection must not break draft, role or route editing.
+            publication = {'available': False, 'items': [], 'retiredSlugs': [], 'bindingIssues': [], 'shops': {}}
+        else:
+            publication = publication_view(data, items)
+        groups = self.localization()['groups']
+        identities, actor_keys = self._identity_preview(data)
+        # Expose referenced actor translations as well as quest strings without duplicating the catalog.
+        texts = {**groups.get('quests', {}), **{key: groups['actors'][key] for key in actor_keys
+                                              if key in groups.get('actors', {})}}
+        return {**data, 'texts': texts, 'npcIdentityPreview': identities,
+                'capabilities': sorted(capabilities), 'shops': shops, 'shopBindings': shop_views,
+                'shopPublication': publication, 'shopIconGroups': ICON_GROUPS}
+
+    def _identity_preview(self, data):
+        try:
+            manifest = json.loads((self.root / 'assets/manifests/npc-spawns.json').read_text(encoding='utf-8'))
+            definitions = manifest.get('npcDefinitions') or {}
+        except (OSError, ValueError):
+            return {}, set()
+        identities, keys = {}, set()
+        for ident in data.get('assignments', {}):
+            row = definitions.get(ident, {})
+            slug = row.get('assetSlug')
+            if isinstance(slug, str) and slug:
+                key = 'actors.' + slug
+                keys.add(key)
+                identities[ident] = {'assetSlug': slug, 'assetNameKey': key, 'nameOverride': row.get('name') or '',
+                                     'titleOverride': row.get('title') or ''}
+        return identities, keys
+
+    @staticmethod
+    def _positive_count(value, field):
+        if type(value) is not int or value < 1 or value > 1_000_000:
+            raise ValueError(f'{field} must be an integer from 1 to 1000000')
+        return value
+
+    @staticmethod
+    def _item_ref(value, field):
+        if not isinstance(value, str) or not value or len(value) > 80:
+            raise ValueError(f'{field} must be a non-empty item slug')
+        return value
+
+    @staticmethod
+    def _shop_id(value):
+        if not isinstance(value, str) or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', value):
+            raise ValueError('shop id must contain lowercase latin letters, numbers, _ or -')
+        return value
+
+    def _persist(self, data):
+        model = {'className': 'StringValue', 'properties': {
+            'Value': json.dumps(data, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+        }}
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n',
+                                         dir=self.path.parent, delete=False) as handle:
+            temporary = Path(handle.name)
+            try:
+                json.dump(model, handle, ensure_ascii=False, indent=2)
+                handle.write('\n'); handle.close(); os.replace(temporary, self.path)
+            finally:
+                handle.close(); temporary.unlink(missing_ok=True)
+
+    def save_shop(self, payload):
+        with self.lock:
+            data = self.read()
+            data.setdefault('shops', {})
+            if payload.get('revision') != data['revision']:
+                raise ValueError('Catalog changed. Reload before saving.')
+            shop = payload.get('shop')
+            if not isinstance(shop, dict):
+                raise ValueError('Shop object is required')
+            shop_id = self._shop_id(shop.get('id'))
+            title = self._item_ref(shop.get('title'), 'shop title')
+            if not title.strip():
+                raise ValueError('Shop title must not be blank')
+            previous = data['shops'].get(shop_id, {})
+            old_pages = {page['id']:page for page in previous.get('pages', [])}
+            pages = shop.get('pages')
+            if not isinstance(pages, list) or not pages:
+                raise ValueError('Shop must contain at least one page')
+            page_ids, normalized_pages = set(), []
+            for page_index, page in enumerate(pages, 1):
+                if not isinstance(page, dict):
+                    raise ValueError(f'page {page_index} is invalid')
+                page_id = self._item_ref(page.get('id'), f'page {page_index} id')
+                if page_id in page_ids:
+                    raise ValueError(f'Duplicate page id: {page_id}')
+                page_ids.add(page_id)
+                page_title = self._item_ref(page.get('title'), f'page {page_index} title')
+                page_icon = page.get('iconKey', '')
+                if page_icon not in ICON_KEYS:
+                    raise ValueError(f'page {page_index} icon is not registered')
+                recipes = page.get('recipes')
+                if not isinstance(recipes, list) or len(recipes) > 20:
+                    raise ValueError(f'page {page_index} must contain 0..20 recipes')
+                recipe_ids, normalized_recipes = set(), []
+                old_recipes = {r['id']:r for r in old_pages.get(page_id, {}).get('recipes', [])}
+                for recipe_index, recipe in enumerate(recipes, 1):
+                    if not isinstance(recipe, dict):
+                        raise ValueError(f'recipe {recipe_index} is invalid')
+                    recipe_id = self._item_ref(recipe.get('id'), f'recipe {recipe_index} id')
+                    if recipe_id in recipe_ids:
+                        raise ValueError(f'Duplicate recipe id in {page_id}: {recipe_id}')
+                    recipe_ids.add(recipe_id)
+                    product = recipe.get('product')
+                    ingredients = recipe.get('ingredients')
+                    if not isinstance(product, dict) or not isinstance(ingredients, list) or not ingredients:
+                        raise ValueError(f'recipe {recipe_id} requires product and ingredients')
+                    product = {'slug': self._item_ref(product.get('slug'), f'{recipe_id} product'),
+                               'count': self._positive_count(product.get('count'), f'{recipe_id} product count')}
+                    normalized_ingredients = []
+                    for ingredient_index, ingredient in enumerate(ingredients, 1):
+                        if not isinstance(ingredient, dict):
+                            raise ValueError(f'{recipe_id} ingredient {ingredient_index} is invalid')
+                        normalized_ingredients.append({
+                            'slug': self._item_ref(ingredient.get('slug'), f'{recipe_id} ingredient'),
+                            'count': self._positive_count(ingredient.get('count'), f'{recipe_id} ingredient count'),
+                        })
+                    extras = {key: value for key, value in old_recipes.get(recipe_id, {}).items()
+                              if key in {'title', 'titleKey', 'stock'}}
+                    normalized_recipes.append({**extras, 'id': recipe_id, 'product': product,
+                                               'ingredients': normalized_ingredients})
+                normalized_pages.append({'id': page_id, 'title': page_title, 'iconKey': page_icon, 'recipes': normalized_recipes})
+            updated = {'id': shop_id, 'title': title, 'pages': normalized_pages}
+            if data['shops'].get(shop_id) == updated:
+                return self.snapshot()
+            data['shops'][shop_id] = updated
+            data['revision'] += 1
+            self._persist(data)
+            return self.snapshot()
+
+    def save_bindings(self, payload):
+        with self.lock:
+            data = self.read()
+            if payload.get('revision') != data['revision']:
+                raise ValueError('Catalog changed. Reload before saving.')
+            bindings = payload.get('bindings')
+            if not isinstance(bindings, list):
+                raise ValueError('Bindings must be a list')
+            shop_ids = set(data.get('shops', {}))
+            requested = {}
+            for binding in bindings:
+                role_id = binding.get('roleId') if isinstance(binding, dict) else None
+                shop_id = binding.get('shopId') if isinstance(binding, dict) else None
+                if role_id not in data.get('roles', {}):
+                    raise ValueError('Binding role does not exist')
+                if shop_id not in shop_ids and shop_id not in (None, ''):
+                    raise ValueError('Binding shop does not exist')
+                if role_id in requested:
+                    raise ValueError('Duplicate role binding')
+                requested[role_id] = shop_id or None
+            # A dialog can be shared: reject divergent edits before writing rather than letting the last role win.
+            proposals, unchanged = {}, set()
+            for role_id, role in data['roles'].items():
+                dialog_id = role.get('dialog')
+                dialog = data.get('dialogs', {}).get(dialog_id)
+                if dialog is None:
+                    if role_id in requested:
+                        raise ValueError(f'Role {role_id} references missing dialog: {dialog_id}')
+                    continue
+                previous = dialog.get('actions', role.get('actions', []))
+                shops = [action.get('shopId') for action in previous
+                         if isinstance(action, dict) and action.get('type') == 'open_shop']
+                shop_id = requested.get(role_id)
+                if role_id not in requested or shops == ([shop_id] if shop_id else []):
+                    unchanged.add(dialog_id)
+                    continue
+                actions = [action for action in previous
+                           if not (isinstance(action, dict) and action.get('type') == 'open_shop')]
+                if shop_id:
+                    actions.append({'type': 'open_shop', 'shopId': shop_id})
+                if dialog_id in proposals and proposals[dialog_id] != actions:
+                    raise ValueError('Cannot assign different shops to roles sharing a dialog')
+                proposals[dialog_id] = actions
+            if unchanged.intersection(proposals):
+                raise ValueError('Cannot change a shared dialog for only one role')
+            if not proposals:
+                return self.snapshot()
+            for dialog_id, actions in proposals.items():
+                data['dialogs'][dialog_id]['actions'] = actions
+            data['revision'] += 1
+            self._persist(data)
+            return self.snapshot()
 
     def save_destination(self, payload):
         return self._save(payload, 'destination', self._point(payload['destination'], optional=True))
@@ -80,18 +281,5 @@ class QuestDialogCatalog:
             else:
                 quest[field] = value
             data['revision'] += 1
-            model = {'className': 'StringValue', 'properties': {
-                'Value': json.dumps(data, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
-            }}
-            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n',
-                                             dir=self.path.parent, delete=False) as handle:
-                temporary = Path(handle.name)
-                try:
-                    json.dump(model, handle, ensure_ascii=False, indent=2)
-                    handle.write('\n')
-                    handle.close()
-                    os.replace(temporary, self.path)
-                finally:
-                    handle.close()
-                    temporary.unlink(missing_ok=True)
+            self._persist(data)
             return self.snapshot()

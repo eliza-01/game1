@@ -9,16 +9,17 @@ local WeaponRegistry = require(WeaponShared:WaitForChild("WeaponRegistry"))
 local Balance = require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
 
 -- Only the Database owns gameplay stats. Asset rows supply geometry and sockets.
-local function gameplayRow(slug: string, testStats: any?, upgrade: number?): any?
+local function gameplayRow(slug: string, profile: any?, upgrade: number?): any?
     local model = WeaponRegistry.weapons and WeaponRegistry.weapons[slug]
     if not model then return nil end
-    local stats = testStats or Balance.WeaponForModel(slug, model.weaponType)
+    local stats = profile or Balance.WeaponForModel(slug)
     if not stats then return nil end
     local row = table.clone(model)
     row.balanceId = stats.id
     local grade, requiredLevel = Balance.Grade.ForLevel(stats.level)
     row.requiredLevel = requiredLevel
     row.grade = grade
+    row.visualType = model.weaponType
     row.weaponType = stats.type
     row.price = stats.price
     row.rarity = stats.rarity
@@ -194,29 +195,37 @@ function WeaponEquipService.Unequip(character: Model, silentAudio: boolean?)
     EquipmentAudio.Commit(character, "hands", "", silentAudio)
 end
 
-function WeaponEquipService.Equip(character: Model, slugValue: any, testId: string?, upgrade: number?, silentAudio: boolean?): (boolean, string?)
-    local slug = string.lower(tostring(slugValue or ""))
-    local row = gameplayRow(slug)
-    if testId then
-        if not TestPolicy.IsMaleTest(character) then return false, "Test override denied" end
-        local stats = Balance.Weapon(testId)
-        local model = WeaponRegistry.weapons[slug]
-        if not stats or not model or (model.weaponType ~= stats.type and not (stats.type == "dualswords" and model.weaponType == "sword")) then
-            return false, "Incompatible test model"
-        end
-        row = gameplayRow(slug, stats, upgrade)
+-- Item links are resolved independently; this path accepts only trusted item definitions.
+function WeaponEquipService.ResolveItem(item: any): (any?, Model?, string?)
+    if type(item) ~= "table" or (item.kind ~= "tool" and item.kind ~= "weapon")
+        or type(item.modelSlug) ~= "string" or type(item.balanceId) ~= "string" then
+        return nil, nil, "invalid item equipment references"
     end
-    if not row then
-        return false, "weapon model has no compatible Database binding: " .. slug
+    local stats = Balance.Weapon(item.balanceId)
+    if not stats then return nil, nil, "item balance profile not found: " .. item.balanceId end
+    local row = gameplayRow(item.modelSlug, stats)
+    if not row or row.status ~= "PUBLISHED" or not tonumber(row.modelAssetId) then
+        return nil, nil, "item visual is not published: " .. item.modelSlug
     end
+    local template = findByStudioPath(tostring(row.serverStoragePath or ""))
+    if not template or not template:IsA("Model") then
+        return nil, nil, "item visual is not synced to ServerStorage: " .. item.modelSlug
+    end
+    if not template.PrimaryPart and not template:FindFirstChildWhichIsA("BasePart", true) then
+        return nil, nil, "item visual contains no BasePart for runtime grip"
+    end
+    return row, template, nil
+end
 
+local function equipRow(character: Model, slug: string, row: any, testOverride: boolean,
+    silentAudio: boolean?, resolvedTemplate: Model?): (boolean, string?)
     local isDual = row.weaponType == "dualswords"
     local dualReady = isDual and dualAnimationReady(character)
     if isDual and (tonumber(character:GetAttribute("Level")) or 1) < row.requiredLevel then
         return false, "Dualswords require LVL " .. row.requiredLevel
     end
-    if isDual and not dualReady and not testId then return false, "Publish dualswords animations and two hit timings first" end
-    local template = findByStudioPath(tostring(row.serverStoragePath or ""))
+    if isDual and not dualReady and not testOverride then return false, "Publish dualswords animations and two hit timings first" end
+    local template = resolvedTemplate or findByStudioPath(tostring(row.serverStoragePath or ""))
     if not template or not template:IsA("Model") then
         WeaponEquipService.Unequip(character, true)
         return false, "weapon template is not synced into ServerStorage: " .. slug
@@ -281,11 +290,30 @@ function WeaponEquipService.Equip(character: Model, slugValue: any, testId: stri
     return true, nil
 end
 
+function WeaponEquipService.Equip(character: Model, slugValue: any, testId: string?, upgrade: number?, silentAudio: boolean?): (boolean, string?)
+    local slug = string.lower(tostring(slugValue or ""))
+    local row = gameplayRow(slug)
+    if testId then
+        if not TestPolicy.IsMaleTest(character) then return false, "Test override denied" end
+        local stats = Balance.Weapon(testId)
+        if not stats then return false, "Test balance profile missing" end
+        row = gameplayRow(slug, stats, upgrade)
+    end
+    if not row then return false, "weapon model has no Database binding: " .. slug end
+    return equipRow(character, slug, row, testId ~= nil, silentAudio)
+end
+
+function WeaponEquipService.EquipItem(character: Model, item: any, silentAudio: boolean?): (boolean, string?)
+    local row, template, reason = WeaponEquipService.ResolveItem(item)
+    if not row or not template then return false, reason end
+    return equipRow(character, item.modelSlug, row, false, silentAudio, template)
+end
+
 -- Common actor equipment entry point: NPCs call this without player-only stats.
 -- Reuses the runtime grip and bone solver of Equip(); weapon OBBs are legacy.
 function WeaponEquipService.ResolveVisual(slugValue: any): (any?, Model?, string?)
     local slug = string.lower(tostring(slugValue or ""))
-    local row = gameplayRow(slug) or (WeaponRegistry.weapons and WeaponRegistry.weapons[slug])
+    local row = WeaponRegistry.weapons and WeaponRegistry.weapons[slug]
     if not row or row.status ~= "PUBLISHED" then
         return row, nil, "weapon not registered/published: " .. slug
     end

@@ -7,6 +7,8 @@ function Bindings.Create(config)
         return type(index) == "number" and index >= 1 and index <= limit and index == math.floor(index)
     end
     function self.SetItems(rows)
+        local previous = table.clone(items)
+        local instanceSlots = {}
         table.clear(items)
         for _, row in ipairs(rows) do
             if type(row) == "table" and valid(row.slot, config.InventorySlots)
@@ -14,16 +16,25 @@ function Bindings.Create(config)
                 and (config.StubLetters[row.weaponType] or (type(row.itemId) == "number"
                     and type(row.quantity) == "number" and row.quantity > 0)) then
                 items[row.slot] = row
+                if row.instanceId then instanceSlots[row.instanceId] = row.slot end
             end
         end
         for index = 1, config.HotbarSlots do
-            if not items[shortcuts[index]] then shortcuts[index] = nil end
+            local slot = shortcuts[index]
+            local old = slot and previous[slot]
+            if old and old.instanceId then
+                shortcuts[index] = instanceSlots[old.instanceId]
+            elseif not items[slot] then shortcuts[index] = nil end
         end
     end
     function self.Item(slot) return items[slot] end
     function self.Bound(index) return shortcuts[index] end
     function self.Assign(index, slot)
-        if not valid(index, config.HotbarSlots) or not valid(slot, config.InventorySlots) or not items[slot] or not config.StubLetters[items[slot].weaponType] then return false end
+        local item = items[slot]
+        if not valid(index, config.HotbarSlots) or not valid(slot, config.InventorySlots) or not item then return false end
+        if item.instanceId then
+            if not item.equippable then return false end
+        elseif not config.StubLetters[item.weaponType] then return false end
         shortcuts[index] = slot
         return true
     end

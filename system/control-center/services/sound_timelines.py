@@ -7,6 +7,7 @@ import re
 import uuid
 from pathlib import Path
 from services.sound_catalog import publication_approved
+from services.projection_io import atomic_text
 from services import sound_run_bindings
 from weapon_store import WEAPON_TYPES
 
@@ -18,15 +19,6 @@ TIMED = ('step', 'attack', 'death', 'fall', 'idle', 'combatidle')
 ACTOR_TIMED = TIMED + ('jump', 'land', 'voice', 'release', 'swim')
 GAMEPLAY = ('hit', 'damage', 'land', 'aggro', 'spawn')
 MAX_MARKERS = 32
-
-
-def atomic_text(path, text):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists() and path.read_text(encoding='utf-8') == text:
-        return
-    temp = path.with_suffix(path.suffix + '.tmp')
-    temp.write_text(text, encoding='utf-8')
-    temp.replace(path)
 
 
 def effective_publication(row):

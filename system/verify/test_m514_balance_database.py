@@ -37,13 +37,13 @@ class BalanceDatabase(unittest.TestCase):
         self.assertLess(round(75*(1+10*.0667)),round(120*(1+10*.0667)))
         self.assertEqual(5*12,60)
 
-    def test_reject_invalid_and_type_mismatch(self):
+    def test_reject_invalid_and_allow_independent_visual_type(self):
         for key,value in [('hp',-1),('xpNext',float('nan')),('xpNext',0)]:
             data=deepcopy(self.data);data['levels'][0][key]=value
             with self.assertRaises(ValueError): b.validate(data)
         data=deepcopy(self.data);data['weaponBindings']={'mock_model': data['weapons'][0]['id']}
         wrong='bow' if data['weapons'][0]['type']!='bow' else 'sword'
-        with self.assertRaises(ValueError): b.check_bindings(data,[{'slug':'mock_model','weapon_type':wrong}],self.monsters)
+        b.check_bindings(data,[{'slug':'mock_model','weapon_type':wrong}],self.monsters)
         data=deepcopy(self.data);data['weaponBindings']['missing']='weapon_001'
         with self.assertRaises(ValueError): b.check_bindings(data,self.models,self.monsters)
 
@@ -74,7 +74,7 @@ class BalanceDatabase(unittest.TestCase):
     def test_runtime_is_wired(self):
         def src(path): return (ROOT/path).read_text(encoding='utf8')
         equip=src('src/server/weapon/WeaponEquipService.luau')
-        self.assertIn('Balance.WeaponForModel(slug, model.weaponType)',equip)
+        self.assertIn('Balance.WeaponForModel(slug)',equip)
         self.assertIn('local row = gameplayRow(slug)',equip)
         self.assertIn('Progression.Start()',src('src/server/character/CharacterService.luau'))
         progression=src('src/server/character/CharacterProgressionService.luau')

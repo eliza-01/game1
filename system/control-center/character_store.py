@@ -15,14 +15,15 @@ from character_core.registry_export import CharacterRegistryExportMixin
 
 
 class CharacterStore(CharacterModelWorkflowMixin, CharacterRegistryExportMixin):
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, export_on_init: bool = True):
         self.assemblies = None
         self.root = root
         self.runtime = root / ".control-center"
         self.runtime.mkdir(parents=True, exist_ok=True)
         self.db = self.runtime / "game1.db"
         self._init()
-        self.export()
+        if export_on_init:
+            self.export()
 
     def connect(self):
         # This project's connection manager closes the SQLite handle at context exit.

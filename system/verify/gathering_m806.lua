@@ -4,12 +4,13 @@ table.clone=function(t)local r={} for k,v in pairs(t) do r[k]=v end return r end
 math.clamp=function(x,a,b)return math.max(a,math.min(x,b))end
 local State=dofile('src/server/gathering/GatheringState.luau')
 local Stacks=dofile('src/server/inventory/ItemStackInventory.luau')
+local Kind=dofile('src/shared/items/OwnershipKind.luau')
 local Catalog={Get=function(id)if id==1 then return {slug='wood',kind='material',maxStack=5}end end}
-local inv=Stacks.Create(Catalog,2)
+local inv=Stacks.Create(Catalog,2,nil,Kind)
 local a,b={UserId=1},{UserId=2}
 local swap=Stacks.Create({Get=function(id)
  if id==1 or id==2 then return {kind='material',maxStack=5} end
-end},1)
+end},1,nil,Kind)
 assert(swap.Apply({[a]={take={},give={[1]=5}},[b]={take={},give={[2]=5}}}))
 local committed,_,reason=swap.Apply({[a]={take={[1]=5},give={[2]=5}},[b]={take={[2]=4},give={[1]=5}}})
 assert(not committed and reason=='inventory_full')

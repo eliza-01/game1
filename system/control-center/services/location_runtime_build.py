@@ -653,8 +653,17 @@ class RuntimePlaceBuilder:
         if self.require_scripts:
             from .economy_catalog import EconomyCatalog
             from .item_catalog import ItemCatalog
-            ItemCatalog(self.root).verify()
+            from .npc_shop_publication import validate_runtime as validate_npc_shop_release
+            from .quest_dialog_catalog import QuestDialogCatalog
+            registry = ItemCatalog(self.root)
+            # A still-running old Host keeps its legacy preflight. Once new
+            # code is loaded, stale v1 bytes cannot pass quietly as ready.
+            if getattr(EconomyCatalog,'runtime_schema',None) == 2:
+                items = registry.verify(registered=True)
+            else:
+                items = registry.verify()
             EconomyCatalog(self.root, None).verify()
+            validate_npc_shop_release(tree, QuestDialogCatalog(self.root).read(), items)
             from localization.postgres_catalog import LocalizationCatalog
             LocalizationCatalog(self.root).verify()
             from mechanics import gathering

@@ -9,6 +9,7 @@ local NpcRegistry = require(NpcShared:WaitForChild("NpcRegistry"))
 local NpcAnimationRegistry = require(NpcShared:WaitForChild("NpcAnimationRegistry"))
 local NpcSpawnRegistry = require(script.Parent:WaitForChild("NpcSpawnRegistry"))
 local NpcDialogService = require(script.Parent:WaitForChild("NpcDialogService"))
+local ShopService = require(script.Parent:WaitForChild("ShopService"))
 local CombatRoot = script.Parent.Parent:WaitForChild("combat")
 local EntityHitboxService = require(CombatRoot:WaitForChild("EntityHitboxService"))
 local DeathLifecycleService = require(CombatRoot:WaitForChild("DeathLifecycleService"))
@@ -318,6 +319,7 @@ end
 
 function NpcSpawnerService.Start()
     NpcDialogService.Start()
+    ShopService.Start()
     if started then
         return
     end

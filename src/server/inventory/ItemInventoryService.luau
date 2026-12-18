@@ -1,23 +1,75 @@
--- Session-owned materials, independent of temporary equipment selection.
+-- Transient inventory: stack and unique purchases use the same staged transaction.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Shared = RS:WaitForChild("Game1Shared")
 local Catalog = require(Shared:WaitForChild("items"):WaitForChild("ItemCatalog"))
+local Kind = require(Shared:WaitForChild("items"):WaitForChild("OwnershipKind"))
 local Config = require(Shared:WaitForChild("inventory"):WaitForChild("DevInventoryConfig"))
 local StackInventory = require(script.Parent:WaitForChild("ItemStackInventory"))
-local slots = Config.InventorySlots - #Config.StarterTypes
-local inventory = StackInventory.Create(Catalog, slots)
+local StudioEconomyMode = require(script.Parent:WaitForChild("StudioEconomyMode"))
+local sessionOwned = StudioEconomyMode.SessionOwned == true
+local sessionGoldId = StudioEconomyMode.SessionGoldItemId
+local slots = Config.InventorySlots - (if sessionOwned then 0 else #Config.StarterTypes)
+local Http = if sessionOwned then game:GetService("HttpService") else nil
+local Session = if sessionOwned then require(script.Parent:WaitForChild("OwnedInventorySession")) else nil
+local Weapons = if sessionOwned then require(script.Parent.Parent:WaitForChild("weapon"):WaitForChild("WeaponEquipService")) else nil
+-- A stack currency in the template projection is not a second balance for roster/PG sessions.
+local sessionCatalog = {Get = function(id)
+    local item = Catalog.Get(id)
+    if item and item.kind == "currency" and not sessionGoldId then return nil end
+    return item
+end}
+local inventory = StackInventory.Create(sessionCatalog, slots, if Http then function() return Http:GenerateGUID(false) end else nil, Kind)
 local Service = {}
+local Rewards = require(script.Parent:WaitForChild("RewardReceipts"))
+local Consumable = require(script.Parent:WaitForChild("ConsumableUse"))
+local Healing = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CharacterHealing"))
+local started = false
+local lastUse, lastEquip = {}, {}
 local Carry = require(script.Parent:WaitForChild("WoodCarryService"))
 local HouseKeys = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("HouseKeys"))
 local remote
+local function ownedSnapshot(player)
+    return Session.Project({revision = inventory.Revision(player), items = inventory.Snapshot(player)}, Catalog, Weapons, slots)
+end
+
+local function bindEquip(remotes)
+    local use = Instance.new("RemoteFunction")
+    use.Name = "UseOwnedInventoryItem"
+    use.OnServerInvoke = function(player, instanceId, expectedCharacter)
+        local character = player.Character
+        if player.Parent ~= Players or not character or expectedCharacter ~= character or not character.Parent
+            or character:GetAttribute("LifeState") ~= "Alive" or character:GetAttribute("AttackEndsAt") ~= nil
+            or player:GetAttribute("Game1GameplayTestActive") == true then
+            return {ok = false, error = "character_unavailable"}
+        end
+        if type(instanceId) ~= "string" or #instanceId > 36 then return {ok = false, error = "invalid_item"} end
+        local now = os.clock()
+        local wait = .10 - (now - (lastEquip[player] or -math.huge))
+        if wait > 0 then return {ok = false, error = "economy_busy", retryAfter = wait} end
+        lastEquip[player] = now
+        if instanceId == "" then Session.Clear(character, Weapons); return {ok = true} end
+        local view, reason = ownedSnapshot(player)
+        if not view then return {ok = false, error = reason} end
+        local ok, failure = Session.Use(character, instanceId, view, Weapons)
+        return {ok = ok, error = failure}
+    end
+    use.Parent = remotes
+end
+
 function Service.Start()
-    if remote then return end
+    if started then return end
+    started = true
     local remotes = RS:FindFirstChild("Game1Remotes")
     if not remotes then
         remotes = Instance.new("Folder")
         remotes.Name = "Game1Remotes"
         remotes.Parent = RS
+    end
+    Rewards.Start(remotes)
+    if StudioEconomyMode.Enabled then
+        require(script.Parent:WaitForChild("StudioOwnedInventory")).Start(remotes, Service.KeySnapshot)
+        return
     end
     remote = remotes:FindFirstChild("ItemInventoryChanged")
     if remote then
@@ -30,26 +82,96 @@ function Service.Start()
     local snapshot = remotes:FindFirstChild("GetItemInventory") or Instance.new("RemoteFunction")
     assert(snapshot:IsA("RemoteFunction"), "Invalid inventory snapshot remote")
     snapshot.Name = "GetItemInventory"
+    if sessionOwned then
+        snapshot:SetAttribute("InventoryMode", "session_owned")
+        bindEquip(remotes)
+    end
     snapshot.OnServerInvoke = function(player)
-        return {enabled = true, items = Service.Snapshot(player), keys = Service.KeySnapshot(player)}
+        local items, reason = Service.Snapshot(player)
+        return {enabled = true, ready = items ~= nil, reason = reason, items = items or {},
+            keys = Service.KeySnapshot(player), revision = Service.Revision(player)}
     end
     snapshot.Parent = remotes
-    Players.PlayerRemoving:Connect(inventory.Remove)
+    local consume = remotes:FindFirstChild("ConsumeInventoryItem") or Instance.new("RemoteFunction")
+    assert(consume:IsA("RemoteFunction"), "Invalid consume inventory remote")
+    consume.Name = "ConsumeInventoryItem"
+    consume.OnServerInvoke = function(player, itemId, revision, expectedCharacter)
+        local character = player.Character
+        if not character or character ~= expectedCharacter or not character.Parent or character:GetAttribute("LifeState") ~= "Alive"
+            or character:GetAttribute("AttackEndsAt") ~= nil or player.Parent ~= Players then
+            return {ok = false, error = "character_unavailable"}
+        end
+        local now = os.clock()
+        if now - (lastUse[player] or -math.huge) < 0.25 then return {ok = false, error = "inventory_busy"} end
+        lastUse[player] = now
+        if type(itemId) ~= "number" or itemId < 1 or itemId >= 2 ^ 31 or itemId % 1 ~= 0 then
+            return {ok = false, error = "item_unusable"}
+        end
+        if revision ~= inventory.Revision(player) then
+            return {ok = false, error = "inventory_changed"}
+        end
+        local change = {take = {[itemId] = 1}, give = {}}
+        local ok, reason = Consumable.Apply(Catalog.Get(itemId), character, Healing, function()
+            local taken, _, failure = inventory.Apply({[player] = change})
+            return taken, failure
+        end)
+        if ok then Service.Notify(player, change) end
+        return {ok = ok, error = reason}
+    end
+    consume.Parent = remotes
+    Players.PlayerRemoving:Connect(function(player)
+        inventory.Remove(player)
+        lastUse[player], lastEquip[player] = nil, nil
+    end)
     Carry.Start()
 end
 function Service.KeySnapshot(player)
     return HouseKeys.Snapshot(player)
 end
+function Service.Revision(player)
+    return inventory.Revision(player)
+end
+
+function Service.Count(player, itemId)
+    return inventory.Count(player, itemId)
+end
+
 function Service.Snapshot(player)
+    if sessionOwned then
+        local view, reason = ownedSnapshot(player)
+        if not view then return nil, reason end
+        for _, row in ipairs(view.items) do row.consumable = Consumable.Resolve(Catalog.Get(row.itemId)) ~= nil end
+        return view.items
+    end
     local rows = inventory.Snapshot(player)
     for _, row in ipairs(rows) do
         local item = Catalog.Get(row.itemId)
         row.slot = row.slot + #Config.StarterTypes
         row.slug, row.name, row.iconKey = item.slug, item.name, item.iconKey
+        row.consumable = Consumable.Resolve(item) ~= nil
     end
     return rows
 end
-local function apply(changes, showCapacityNotice, existingTransfer)
+function Service.Notify(player, change)
+    local character = player.Character
+    if sessionGoldId and character and character:GetAttribute("Game1SessionGoldMirror") == true
+        and ((change.take and change.take[sessionGoldId]) or (change.give and change.give[sessionGoldId])) then
+        character:SetAttribute("Gold", inventory.Count(player, sessionGoldId))
+    end
+    local materials = Service.Snapshot(player) or {}
+    local deltas = Rewards.Deltas(change.take, change.give)
+    remote:FireClient(player, {items = if sessionOwned then materials else nil,
+        materials = if not sessionOwned then materials else nil, deltas = deltas, revision = inventory.Revision(player)})
+    Rewards.Items(player, deltas)
+    local quantity = 0
+    for _, row in ipairs(materials) do
+        if row.slug == "wood" then quantity = quantity + row.quantity end
+    end
+    local updated, err = pcall(Carry.SetCount, player, quantity)
+    if not updated then warn("[game1][wood-carry] " .. tostring(err)) end
+end
+
+local function apply(changes, showCapacityNotice, existingTransfer, purchase)
     if not remote then return false, "inventory_unavailable" end
     if next(changes) == nil then return false, "invalid_items" end
     for player in pairs(changes) do
@@ -57,7 +179,19 @@ local function apply(changes, showCapacityNotice, existingTransfer)
             return false, "player_unavailable", player
         end
     end
-    local ok, blocked, reason = inventory.Apply(changes, existingTransfer)
+    local ok, blocked, reason
+    if purchase then
+        local player, plan = next(changes)
+        local character = player.Character
+        if not character or not character.Parent or character:GetAttribute("LifeState") ~= "Alive"
+            or character:GetAttribute("AttackEndsAt") ~= nil then return false, "character_unavailable" end
+        local equipped = character:GetAttribute("EquippedItemInstanceId")
+        ok, blocked, reason = inventory.Purchase(player, plan.take, plan.give, function(id)
+            return id ~= equipped
+        end)
+    else
+        ok, blocked, reason = inventory.Apply(changes, existingTransfer)
+    end
     if not ok then
         if showCapacityNotice and reason == "inventory_full" then
             remote:FireClient(blocked, {full = true})
@@ -65,30 +199,16 @@ local function apply(changes, showCapacityNotice, existingTransfer)
         return false, reason, blocked
     end
     for player, change in pairs(changes) do
-        local materials = Service.Snapshot(player)
-        local totals = table.clone(change.give)
-        for id, amount in pairs(change.take) do
-            totals[id] = (totals[id] or 0) - amount
-        end
-        local deltas = {}
-        for id, amount in pairs(totals) do
-            if amount ~= 0 then table.insert(deltas, {itemId = id, amount = amount}) end
-        end
-        table.sort(deltas, function(a, b) return a.itemId < b.itemId end)
-        remote:FireClient(player, {materials = materials, deltas = deltas})
-        local quantity = 0
-        for _, row in ipairs(materials) do
-            if row.slug == "wood" then quantity = quantity + row.quantity end
-        end
-        local updated, err = pcall(Carry.SetCount, player, quantity)
-        if not updated then warn("[game1][wood-carry] " .. tostring(err)) end
+        -- A presentation failure cannot turn a committed grant into a retryable failure.
+        local notified, failure = pcall(Service.Notify, player, change)
+        if not notified then warn("[game1][item-inventory] notify failed: " .. tostring(failure)) end
     end
     return true
 end
 
 -- Trusted server callers validate entitlement and consume their own event receipt.
-function Service.Grant(player, items)
-    return apply({[player] = {take = {}, give = items}})
+function Service.Grant(player, items, showCapacityNotice)
+    return apply({[player] = {take = {}, give = items}}, showCapacityNotice == true)
 end
 
 function Service.Take(player, items)
@@ -97,6 +217,21 @@ end
 
 function Service.Convert(player, cost, reward)
     return apply({[player] = {take = cost, give = reward}})
+end
+
+-- Trusted NPC multisell only. Ordinary grants/transfers never mint or move unique equipment.
+function Service.Purchase(player, cost, reward)
+    if not sessionOwned or player:GetAttribute("Game1GameplayTestActive") == true then return false, "unsupported_offer" end
+    if type(cost) ~= "table" or next(cost) == nil or type(reward) ~= "table" or next(reward) == nil then
+        return false, "invalid_offer"
+    end
+    for id in pairs(reward) do
+        local item = type(id) == "number" and Catalog.Get(id)
+        if not Kind.IsStack(item) and not Kind.IsUnique(item) then
+            return false, "unsupported_offer"
+        end
+    end
+    return apply({[player] = {take = cost, give = reward}}, false, false, true)
 end
 
 local function canTrade(items)

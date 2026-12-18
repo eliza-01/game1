@@ -91,7 +91,8 @@ token = os.environ.get("CONTROL_TOKEN", "Game1LocalControlV1")
 asset_audit_repository = MySqlAssetReplacementAudit(MySqlAuditConfig.from_environment())
 asset_replacement_audit = SqliteAssetAuditImporter(ROOT, asset_audit_repository)
 kanban_store = KanbanStore(ROOT)
-store = CharacterStore(ROOT)
+# CharacterAssemblies supplies the visual resolver before the first projection.
+store = CharacterStore(ROOT, export_on_init=False)
 character_components = CharacterComponents(ROOT)
 armor = ArmorCatalog(character_components)
 character_assemblies = CharacterAssemblies(ROOT, store, character_components, armor)
@@ -107,9 +108,12 @@ def export_character_publication():
 character_publications = CharacterPublicationQueue(
     ROOT, character_components, on_published=export_character_publication)
 animations = AnimationStore(ROOT)
-weapons = WeaponStore(ROOT)
-arrows = ArrowStore(ROOT)
-monsters = MonsterStore(ROOT)
+# Compose the single shared registry before any consumer's first export.
+from services.texture_atlas_registry import AtlasRegistry
+shared_atlases = AtlasRegistry(ROOT)
+weapons = WeaponStore(ROOT, atlases=shared_atlases)
+arrows = ArrowStore(ROOT, atlases=shared_atlases)
+monsters = MonsterStore(ROOT, atlases=shared_atlases)
 monster_animations = MonsterAnimationStore(ROOT)
 from services.sound_catalog import SoundCatalog
 from services.sound_timelines import SoundTimelines
@@ -117,7 +121,7 @@ from services.sound_mixer import SoundMixer
 from services.sound_environment import SoundEnvironment
 monster_spawns = MonsterSpawnStore(ROOT, monsters, monster_animations, run_monster_spawn_bridge)
 # NPC data uses the same proven asset pipelines, with its own SQLite DB and runtime registries.
-npcs = MonsterStore(ROOT, kind="npc")
+npcs = MonsterStore(ROOT, kind="npc", atlases=shared_atlases)
 npc_animations = MonsterAnimationStore(ROOT, kind="npc")
 from services.sound_subjects import SoundSubjects
 sounds = SoundCatalog(ROOT, monster_animations, SoundSubjects(store, animations, npcs, npc_animations))
@@ -138,7 +142,7 @@ except (OSError, ValueError, TypeError, RuntimeError) as error:
 options_store = OptionsStore(ROOT)
 timelines = TimelineStore(ROOT, store, animations, monsters, monster_animations)
 locations = LocationStore(ROOT, run_location_authoring_bridge)
-location_assets = LocationAssetStore(ROOT)
+location_assets = LocationAssetStore(ROOT, atlases=shared_atlases)
 from services.gameplay_icon_runtime import export as export_gameplay_icons
 try:
     export_gameplay_icons(location_assets.atlases)
@@ -149,16 +153,10 @@ except (ValueError, OSError, KeyError, TypeError, RuntimeError) as error:
 location_collision_authoring = LocationCollisionAuthoring(location_assets, run_location_collision_bridge)
 # Weapon and Arrow atlases are consumers of the ONE shared published atlas catalog.
 # Switching a variant updates authoring only; Sync Studio remains an explicit action.
-weapons.atlases = location_assets.atlases
-arrows.atlases = location_assets.atlases
-npcs.atlases = location_assets.atlases
-npcs.export()
 mnpc_lod = MnpcLodResource(ROOT, monsters, npcs, npc_equipment, weapons, location_assets.atlases,
     animations={"monster": monster_animations, "npc": npc_animations})
 from services.mnpc_lod_runtime import export as export_mnpc_runtime, affects_runtime as mnpc_runtime_mutation
 export_mnpc_runtime(mnpc_lod)
-weapons.export()
-arrows.export()
 location_asset_sync_history = LocationAssetSyncHistory(ROOT, database=asset_audit_repository)
 place_registry = LocationPlaceRegistry(location_assets, PlaceRevisionStore(ROOT), run_place_registry_bridge)
 location_instance_manager = LocationInstanceManager(location_assets, run_location_instance_bridge)

@@ -53,7 +53,7 @@ class WeaponCornerM601(unittest.TestCase):
         equip = read('src/server/weapon/WeaponEquipService.luau')
         selection = read('src/server/weapon/WeaponSelectionService.luau')
         quick = read('src/client/weapon/MobileWeaponQuickSelect.luau')
-        self.assertIn('Balance.WeaponForModel(slug, model.weaponType)', equip)
+        self.assertIn('Balance.WeaponForModel(slug)', equip)
         self.assertIn('if not Access.ServerAllowed(player)', selection)
         self.assertIn('WeaponEquipService.ListAvailable()', selection)
         self.assertIn('WeaponEquipService.Equip(character, slug)', selection)

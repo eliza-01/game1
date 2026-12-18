@@ -1,0 +1,88 @@
+--!strict
+-- Project the durable rows once. Possession comes from a fresh backend snapshot, never a UI slot.
+local RS = game:GetService("ReplicatedStorage")
+local Kind = require(RS:WaitForChild("Game1Shared"):WaitForChild("items"):WaitForChild("OwnershipKind"))
+local Session = {}
+local EQUIPPED = "EquippedItemInstanceId"
+local function natural(value: any): boolean
+    return type(value) == "number" and value >= 1 and value < 2 ^ 31 and value % 1 == 0
+end
+local function guid(value: any): boolean
+    return type(value) == "string" and #value == 36 and value:match("^[%da-f]+%-[%da-f]+%-[%da-f]+%-[%da-f]+%-[%da-f]+$") ~= nil
+end
+
+function Session.Project(data: any, catalog: any, weapons: any, capacity: number): (any?, string?)
+    if type(data) ~= "table" or type(data.items) ~= "table" or #data.items > capacity
+        or type(data.revision) ~= "number" or data.revision < 0 or data.revision % 1 ~= 0 then
+        return nil, "economy_snapshot_invalid"
+    end
+    for key in pairs(data.items) do
+        if not natural(key) or key > #data.items then return nil, "economy_snapshot_invalid" end
+    end
+    local rows, instances, slots, visuals = {}, {}, {}, {}
+    for _, record in ipairs(data.items) do
+        if type(record) ~= "table" or not natural(record.slot) or record.slot > capacity
+            or slots[record.slot] or not natural(record.itemId) or not natural(record.quantity) then
+            return nil, "economy_snapshot_invalid"
+        end
+        local item = catalog.Get(record.itemId)
+        if not item then return nil, "economy_catalog_outdated" end
+        local id = record.instanceId
+        local gear = Kind.IsUnique(item)
+        if not gear and not Kind.IsStack(item) then return nil, "economy_snapshot_invalid" end
+        if gear then
+            if not guid(id) or instances[id] or record.quantity ~= 1 then return nil, "economy_snapshot_invalid" end
+        elseif id ~= nil or record.quantity > item.maxStack then
+            return nil, "economy_snapshot_invalid"
+        end
+        slots[record.slot] = true
+        local weapon = visuals[record.itemId]
+        if weapon == nil and gear then
+            weapon = weapons.ResolveItem(item) or false
+            visuals[record.itemId] = weapon
+        end
+        local usable = weapon ~= false and weapon ~= nil
+        local view = {slot = record.slot, itemId = record.itemId, instanceId = id,
+            slug = item.slug, name = item.name, iconKey = item.iconKey, quantity = record.quantity,
+            kind = item.kind, weaponType = if usable then weapon.weaponType else nil, equippable = usable}
+        if gear then
+            instances[id] = {view = view, item = item}
+        end
+        table.insert(rows, view)
+    end
+    return {revision = data.revision, items = rows, instances = instances}, nil
+end
+
+function Session.Clear(character: Model, weapons: any)
+    weapons.Unequip(character, true)
+    character:SetAttribute(EQUIPPED, nil)
+end
+
+function Session.Use(character: Model, instanceId: string, snapshot: any, weapons: any): (boolean, string?)
+    local nextItem = snapshot.instances[instanceId]
+    if not nextItem then return false, "item_not_owned" end
+    if not nextItem.view.equippable then return false, "item_equipment_unavailable" end
+    local equipped = character:GetAttribute(EQUIPPED)
+    if equipped == instanceId and character:GetAttribute("EquippedWeaponSlug") == nextItem.item.modelSlug
+        and character:GetAttribute("EquippedWeaponBalanceId") == nextItem.item.balanceId then return true, nil end
+    local ok, applied = pcall(weapons.EquipItem, character, nextItem.item)
+    if ok and applied then
+        character:SetAttribute(EQUIPPED, instanceId)
+        return true, nil
+    end
+    local before = if equipped then snapshot.instances[equipped] else nil
+    if before and before.view.equippable then
+        local restored, success = pcall(weapons.EquipItem, character, before.item, true)
+        if restored and success then return false, "equip_failed" end
+    end
+    Session.Clear(character, weapons)
+    return false, "equip_failed"
+end
+
+function Session.Reconcile(character: Model, snapshot: any, weapons: any)
+    local equipped = character:GetAttribute(EQUIPPED)
+    local row = if equipped then snapshot.instances[equipped] else nil
+    if equipped and (not row or not row.view.equippable) then Session.Clear(character, weapons) end
+end
+
+return table.freeze(Session)

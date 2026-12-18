@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from services.projection_io import atomic_text
+
 from pathlib import Path
 from datetime import datetime, timezone
 import hashlib
@@ -316,13 +318,13 @@ class LocationStore:
         payload = self._runtime_payload(manifest)
         encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         self.registry_path.parent.mkdir(parents=True, exist_ok=True)
-        self.registry_path.write_text(
+        atomic_text(
+            self.registry_path,
             "-- generated from assets/manifests/locations.json. do not edit by hand.\n"
             "-- client-readable volumetric zone registry.\n"
             "local HttpService = game:GetService(\"HttpService\")\n\n"
             f"local data = HttpService:JSONDecode([==[{encoded}]==])\n\n"
             "return table.freeze(data)\n",
-            encoding="utf-8",
         )
 
     def _commit(self, manifest: dict) -> None:

@@ -5,6 +5,8 @@ confirmation belongs to AttackService/BowHitscanService, never this store.
 """
 from __future__ import annotations
 
+from services.projection_io import atomic_text
+
 from pathlib import Path
 import hashlib
 import json
@@ -34,10 +36,10 @@ def sha(path):
 
 
 class ArrowStore:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, atlases=None):
         self.root = Path(root).resolve()
         self.db = self.root / ".control-center" / "game1.db"
-        self.atlases = None  # shared registry injected by composition root
+        self.atlases = atlases
         self.db.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as conn:
             conn.execute("""CREATE TABLE IF NOT EXISTS arrow_assets (
@@ -234,7 +236,7 @@ class ArrowStore:
         snap = self.snapshot()
         path = self.root / 'assets/manifests/arrows.json'
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(snap, indent=2, ensure_ascii=False)+'\n', encoding='utf-8')
+        atomic_text(path, json.dumps(snap, indent=2, ensure_ascii=False)+'\n')
         # JSONDecode here avoids hand-rolled Luau escaping and preserves exact authoring values.
         data = {'schemaVersion': 1, 'activeArrowSlug': snap['activeArrowSlug'],
                 'arrows': {r['slug']: {'slug':r['slug'], 'speed':r['speed'], 'status':r['status'],
@@ -248,7 +250,7 @@ class ArrowStore:
         serialized = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
         depth = '='
         while ']' + depth + ']' in serialized: depth += '='
-        registry.write_text('-- generated from assets/manifests/arrows.json; do not edit by hand.\n'
+        atomic_text(registry, '-- generated from assets/manifests/arrows.json; do not edit by hand.\n'
                             'local HttpService = game:GetService("HttpService")\n'
                             + 'return table.freeze(HttpService:JSONDecode([' + depth + '['
-                            + serialized + ']' + depth + ']))\n', encoding='utf-8')
+                            + serialized + ']' + depth + ']))\n')

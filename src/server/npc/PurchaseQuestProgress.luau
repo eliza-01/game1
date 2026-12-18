@@ -28,10 +28,15 @@ end
 local function planFor(questId)
     local plan = indexed[questId]
     if plan then return plan end
-    plan = Plan.Resolve(catalog, Items, questId)
+    plan = Plan.Resolve(catalog, Items, questId, Mode.SessionGoldItemId)
     local quest = catalog.quests and catalog.quests[questId]
     if plan and quest and #plan.packages == #quest.purchase.toolSlugs then indexed[questId] = plan end
     return plan
+end
+
+-- Read-only preview uses the same canonical plan and cache as the grant.
+function Progress.TutorialPlan(questId)
+    return if Progress.Configured(questId) then planFor(questId) else nil
 end
 
 function Progress.CanOffer(questId)

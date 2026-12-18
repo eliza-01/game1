@@ -163,7 +163,10 @@ assert(a.Character:GetAttribute("EquippedItemInstanceId")==gear.instanceId)
 assert(select(a,gear.instanceId).ok and equipCalls==1)
 assert(select(a,other.instanceId).ok and equipCalls==2)
 assert(a.Character:GetAttribute("EquippedItemInstanceId")==other.instanceId)
-assert(select(a,"").ok and a.Character:GetAttribute("EquippedItemInstanceId")==nil)
+assert(select(a,"",a.Character,gear.instanceId).error=="equipment_changed")
+assert(select(a,"",char(),other.instanceId).error=="character_unavailable")
+assert(a.Character:GetAttribute("EquippedItemInstanceId")==other.instanceId)
+assert(select(a,"",a.Character,other.instanceId).ok and a.Character:GetAttribute("EquippedItemInstanceId")==nil)
 flags.http=false
 assert(not inventory(a).ready and not select(a,gear.instanceId).ok and equipCalls==2)
 flags.http=true

@@ -8,6 +8,7 @@ const luau = process.env.LUAU_WEB_MODULE;
 delete WebAssembly.Suspending;
 const {LuauState} = await import(luau && !luau.startsWith('file:') ? pathToFileURL(luau).href : luau || 'luau-web');
 const paths = {
+  OwnershipKind:'src/shared/items/OwnershipKind.luau',
   Profiles:'src/server/character/CharacterCreationProfileStore.luau',
   Roster:'src/server/character/CharacterProfileRoster.luau',
   Progression:'src/server/character/CharacterProgressionService.luau',
@@ -21,6 +22,12 @@ function lua(v) {
     Array.isArray(v)?'{'+v.map(lua).join(',')+'}':'{'+Object.entries(v).map(([k,x])=>'['+lua(k)+']='+lua(x)).join(',')+'}';
 }
 const content=JSON.parse(JSON.parse(read('assets/manifests/quest-dialogs.model.json')).properties.Value);
+// Freeze the historical material-only offers for roster and old per-tool receipts.
+for(const page of content.shops.village_blacksmith.pages) {
+ page.recipes=page.recipes.filter(recipe=>recipe.product.slug!=='newbie_pickaxe');
+ for(const recipe of page.recipes) if(recipe.product.slug==='newbie_axe')
+  recipe.ingredients=recipe.ingredients.filter(item=>item.slug!=='gold');
+}
 const items=JSON.parse(read('assets/manifests/items.json')).items;
 const vm=await LuauState.createAsync();
 try {

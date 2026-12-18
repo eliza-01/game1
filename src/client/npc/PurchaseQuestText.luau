@@ -5,6 +5,23 @@ function Text.Accept(locale)
     return if locale == "ru-ru" then "Принять задание" else "Accept quest"
 end
 
+local instruction = {
+    ["ru-ru"]="Купи кирку и топор!",
+    ["en-us"]="Buy a pickaxe and an axe!",
+    ["de-de"]="Kauf eine Spitzhacke und eine Axt!",
+    ["zh-cn"]="买一把镐和一把斧头！",
+    ["it-it"]="Compra un piccone e un'ascia!",
+    ["es-es"]="¡Compra un pico y un hacha!",
+    ["fr-fr"]="Achète une pioche et une hache !",
+    ["pt-br"]="Compre uma picareta e um machado!",
+    ["ja-jp"]="つるはしと斧を買おう！",
+    ["ko-kr"]="곡괭이와 도끼를 사세요!",
+}
+
+function Text.Instruction(locale, questId)
+    return if questId=="greetings" then (instruction[locale] or instruction["en-us"]) else ""
+end
+
 function Text.Status(locale, status, reason)
     local ru = locale == "ru-ru"
     if status == "complete" then

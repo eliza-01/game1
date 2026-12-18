@@ -46,15 +46,19 @@ end
 function Studio.Start(folder: Instance, keys: (Player) -> any)
     if started or not Mode.Enabled then return end
     started = true
-    remote(folder, "UseOwnedInventoryItem", function(player, instanceId)
+    remote(folder, "UseOwnedInventoryItem", function(player, instanceId, expectedCharacter, expectedEquipped)
         local character = player.Character
-        if not character or player.Parent ~= Players or not Mode.Owner(character)
+        if not character or (expectedCharacter ~= nil and expectedCharacter ~= character)
+            or player.Parent ~= Players or not Mode.Owner(character)
             or character:GetAttribute("LifeState") ~= "Alive" or character:GetAttribute("AttackEndsAt") ~= nil then
             return {ok = false, error = "character_unavailable"}
         end
         if type(instanceId) ~= "string" or #instanceId > 36 then return {ok = false, error = "invalid_item"} end
         if instanceId == "" then
             if inFlight[player] then return {ok = false, error = "economy_busy"} end
+            if expectedEquipped ~= nil and character:GetAttribute("EquippedItemInstanceId") ~= expectedEquipped then
+                return {ok = false, error = "equipment_changed"}
+            end
             Session.Clear(character, Weapons)
             return {ok = true}
         end

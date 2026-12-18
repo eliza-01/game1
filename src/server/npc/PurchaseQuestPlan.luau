@@ -1,4 +1,6 @@
--- Independent authored material packages. One valid purchase per tool.
+-- Independent authored tutorial packages. One valid purchase per tool.
+local RS = game:GetService("ReplicatedStorage")
+local Kind = require(RS:WaitForChild("Game1Shared"):WaitForChild("items"):WaitForChild("OwnershipKind"))
 local Plan = {}
 
 local function count(n)
@@ -42,13 +44,14 @@ function Plan.Keys(questId, quest)
     return entries
 end
 
-local function materialAmounts(items, recipe)
-    if type(recipe) ~= "table" or recipe.product.count ~= 1 or recipe.stock ~= nil
+local function stackAmounts(items, recipe, allowsCurrency)
+    if type(recipe) ~= "table" or type(recipe.product) ~= "table" or recipe.product.count ~= 1 or recipe.stock ~= nil
         or type(recipe.ingredients) ~= "table" or #recipe.ingredients == 0 then return nil end
     local amounts = {}
     for _, entry in ipairs(recipe.ingredients) do
         local item = type(entry) == "table" and entry.wallet == nil and type(entry.slug) == "string" and items.GetBySlug(entry.slug)
-        if not item or item.retired or item.kind ~= "material" or not count(entry.count) then return nil end
+        if not Kind.IsStack(item) or item.retired or (item.kind == "currency" and not allowsCurrency)
+            or not count(entry.count) then return nil end
         local sum = (amounts[item.id] or 0) + entry.count
         if not count(sum) then return nil end
         amounts[item.id] = sum
@@ -56,7 +59,7 @@ local function materialAmounts(items, recipe)
     return amounts
 end
 
-function Plan.Resolve(catalog, items, questId)
+function Plan.Resolve(catalog, items, questId, sessionGoldItemId)
     local quest = catalog.quests and catalog.quests[questId]
     local keys = Plan.Keys(questId, quest)
     if not keys then return nil, "quest_navigation_only" end
@@ -74,23 +77,15 @@ function Plan.Resolve(catalog, items, questId)
             if type(slug) == "string" then offers[slug] = if offers[slug] ~= nil then false else recipe end
         end
     end
-    local packages = {}
-    for _, entry in ipairs(keys) do
-        local item = items.GetBySlug(entry.slug)
-        if not item or item.retired or item.kind ~= "tool" then continue end
-        local amounts = materialAmounts(items, offers[entry.slug])
-        if amounts then
-            table.insert(packages, {slug = entry.slug, key = entry.key, materials = amounts})
-        end
-    end
-    local budget
+    local budget, remaining
     if quest.purchase.materialBudget ~= nil then
         local authored = quest.purchase.materialBudget
         if type(authored) ~= "table" or next(authored) == nil then return nil, "quest_invalid_budget" end
         local amounts, history = {}, {}
         for slug, quantity in pairs(authored) do
             local item = type(slug) == "string" and items.GetBySlug(slug)
-            if not item or item.retired or item.kind ~= "material" or not count(quantity) then
+            if not Kind.IsStack(item) or item.retired or (item.kind == "currency" and not sessionGoldItemId)
+                or not count(quantity) then
                 return nil, "quest_invalid_budget"
             end
             amounts[item.id] = quantity
@@ -98,6 +93,30 @@ function Plan.Resolve(catalog, items, questId)
         for _, entry in ipairs(keys) do table.insert(history, entry.key) end
         budget = {key = Plan.BudgetKey(questId), history = history, materials = amounts}
         if not budget.key then return nil, "quest_invalid_budget" end
+        remaining = table.clone(amounts)
+        -- The balance reward has its own existing receipt. Count it toward what Ron can
+        -- fund, but never include it in the material grant or issue it a second time.
+        if sessionGoldItemId and rewardGold then
+            if remaining[sessionGoldItemId] then return nil, "quest_invalid_budget" end
+            remaining[sessionGoldItemId] = rewardGold
+        end
+    end
+    local packages = {}
+    for _, entry in ipairs(keys) do
+        local item = items.GetBySlug(entry.slug)
+        if not item or item.retired or item.kind ~= "tool" then continue end
+        local amounts = stackAmounts(items, offers[entry.slug], budget ~= nil and sessionGoldItemId ~= nil)
+        if amounts and remaining then
+            for id, quantity in pairs(amounts) do
+                if quantity > (remaining[id] or 0) then amounts = nil; break end
+            end
+        end
+        if amounts then
+            if remaining then
+                for id, quantity in pairs(amounts) do remaining[id] -= quantity end
+            end
+            table.insert(packages, {slug = entry.slug, key = entry.key, materials = amounts})
+        end
     end
     return {shopId = shopId, targetNpcId = target, packages = packages, rewardGold = rewardGold, budget = budget}
 end

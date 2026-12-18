@@ -1,5 +1,4 @@
--- Desktop dev inventory. Only confirmed server equipment requests cross the
--- network; dragging, binding and the entire view stay local to the session.
+-- Input routing for inventory and shortcuts. Ownership and use stay server-authoritative.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Input = game:GetService("UserInputService")
@@ -22,8 +21,7 @@ local keySlots = {}
 for i, key in ipairs(KEYS) do keySlots[key] = i end
 
 function Controller.Attach(wallet, plate, coin)
-    -- This is a desktop surface, even on a touch-capable PC with a keyboard.
-    if Input.TouchEnabled and not Input.KeyboardEnabled then return end
+    local touchOnly = Input.TouchEnabled and not Input.KeyboardEnabled
     if not coin:IsA("Frame") then
         wallet:SetAttribute("DevInventoryState", "invalid_coin")
         warn("[game1][dev-inventory] wallet coin is not a Frame")
@@ -41,7 +39,7 @@ function Controller.Attach(wallet, plate, coin)
     local sessionOwned = mode == "session_owned"
     local owned = persistent or sessionOwned
     local consume = not persistent and remotes:FindFirstChild("ConsumeInventoryItem")
-    if consume and not consume:IsA("RemoteFunction") then consume = nil end
+    if not consume or not consume:IsA("RemoteFunction") then consume = nil end
     local use, initialSnapshot
     if owned then
         local item = remotes:WaitForChild("UseOwnedInventoryItem", 5)
@@ -65,14 +63,24 @@ function Controller.Attach(wallet, plate, coin)
     end
     if not wallet.Parent or wallet.Parent:FindFirstChild("Game1DevInventory") then return end
     local player = Players.LocalPlayer
+    local initialCharacter = player.Character
     local playerGui = wallet.Parent
     local bindings = Bindings.Create(Config)
     local equipmentRows = {}
     for _, row in ipairs(snapshot.items) do if row.weaponType then table.insert(equipmentRows, row) end end
     bindings.SetItems(snapshot.items)
-    local view = View.Create(wallet, plate, Config, use ~= nil, owned, consume ~= nil and consume ~= false, sessionOwned)
+    local shortcutsEnabled = use ~= nil or consume ~= nil
+    local keyLabels = {}
+    if shortcutsEnabled and not touchOnly then
+        -- Display the same physical bindings used below, including non-QWERTY keyboards.
+        for i, key in ipairs(KEYS) do
+            local name = Input:GetStringForKeyCode(key)
+            keyLabels[i] = if name ~= "" then name else string.char(key.Value)
+        end
+    end
+    local view = View.Create(wallet, plate, Config, shortcutsEnabled, owned, sessionOwned, keyLabels, touchOnly)
     local inventoryRevision = snapshot.revision
-    local selectedUse, useMessage, consumeBusy
+    local selected, selectedSlot, consumeBusy
     local open, available, busy = false, false, false
     local watched, drag = nil, nil
     local characterConnections, connections = {}, {}
@@ -97,49 +105,60 @@ function Controller.Attach(wallet, plate, coin)
         view.EndDrag()
     end
     local render
-    local viewGeneration = 0
+    local viewGeneration, materialVersion = 0, 0
     local function setOpen(value)
         open = value and available
         clearDrag()
         view.SetOpen(open)
         if not open then
-            selectedUse, useMessage = nil, nil
-            view.SetConsumable(nil, nil, consumeBusy)
+            selected, selectedSlot = nil, nil
+            view.RenderPopup(nil, nil, false)
+            view.SetActionStatus(nil)
         end
         playerGui:SetAttribute(BLOCK, open and true or nil)
         viewGeneration = viewGeneration + 1
         if open then
-            local character, generation = watched, viewGeneration
+            local character, generation, version = watched, viewGeneration, materialVersion
             task.spawn(function()
                 local fetched, latest = pcall(get.InvokeServer,get)
                 if disposed or not open or watched ~= character or generation ~= viewGeneration then return end
                 local valid = fetched and type(latest) == "table" and latest.enabled
-                if owned then
-                    local ready = valid and latest.ready and type(latest.items) == "table"
-                    bindings.SetItems(if ready then latest.items else {})
-                    view.SetOwnedStatus(if ready then "ready" elseif valid then latest.reason else "economy_unavailable")
+                if version == materialVersion and valid and type(latest.items) == "table" and (not owned or latest.ready) then
+                    bindings.SetItems(latest.items)
+                    inventoryRevision = latest.revision
+                    if owned then view.SetOwnedStatus("ready") end
                     render()
+                elseif owned and version == materialVersion then
+                    -- A throttled refresh is not proof the previously confirmed inventory vanished.
+                    view.SetOwnedStatus(if valid then latest.reason else "economy_unavailable")
                 end
                 if valid and type(latest.keys) == "table" then view.RenderKeys(latest.keys) end
             end)
         end
     end
-    render = function()
-        local key = if owned then "EquippedItemInstanceId" else "EquippedWeaponSlug"
-        view.Render(bindings, watched and watched:GetAttribute(key))
-        view.RenderStats(watched)
-        local selected
-        if selectedUse then
-            for slot = 1, Config.InventorySlots do
-                local row = bindings.Item(slot)
-                if row and row.itemId == selectedUse and row.consumable then selected = row; break end
-            end
+    local equipmentKey = if owned then "EquippedItemInstanceId" else "EquippedWeaponSlug"
+    local function equipped()
+        local key = watched and watched:GetAttribute(equipmentKey)
+        return if key == "" then nil else key
+    end
+    local function identity(item) return item and (item.instanceId or item.itemId or item.slug) end
+    local function actionFor(row)
+        if not row then return nil end
+        if use then
+            local equipment = if owned then row.instanceId and row.equippable else row.weaponType
+            if equipment then return if identity(row)==equipped() then "unequip" else "equip" end
         end
-        if not selected then selectedUse = nil end
-        view.SetConsumable(selected, useMessage, consumeBusy)
+        return if consume and row.consumable then "use" else nil
+    end
+    render = function()
+        local layout = watched and watched:GetAttribute("EquippedWeaponHands")
+        view.Render(bindings, equipped(), layout)
+        view.RenderStats(watched)
+        local row = selected and bindings.Find(selected,selectedSlot)
+        if not row then selected,selectedSlot=nil,nil end
+        view.RenderPopup(row, actionFor(row), consumeBusy or busy)
     end
     if owned then view.SetOwnedStatus(if snapshot.ready then "ready" else snapshot.reason) end
-    local materialVersion = 0
     local function applyMaterials(rows)
         local all = table.clone(equipmentRows)
         for _, row in ipairs(rows) do table.insert(all, row) end
@@ -165,8 +184,8 @@ function Controller.Attach(wallet, plate, coin)
         local version = materialVersion
         task.spawn(function()
             local success, latest = pcall(function() return get:InvokeServer() end)
-            if not disposed and version == materialVersion and success and type(latest) == "table"
-                and latest.enabled and type(latest.items) == "table" then
+            if not disposed and player.Character == initialCharacter and version == materialVersion and success and type(latest) == "table"
+                and latest.enabled and type(latest.items) == "table" and (not owned or latest.ready) then
                 bindings.SetItems(latest.items)
                 inventoryRevision = latest.revision
                 if type(latest.keys) == "table" then view.RenderKeys(latest.keys) end
@@ -202,7 +221,8 @@ function Controller.Attach(wallet, plate, coin)
     -- a separate observer of the committed equipment state, never an input lock.
     local function flushEquip()
         if not use or busy or not pending then return end
-        if not canUse() or pending.character ~= watched or watched:GetAttribute("AttackEndsAt") ~= nil then
+        if not canUse() or pending.character ~= watched or watched:GetAttribute("AttackEndsAt") ~= nil
+            or (pending.expectedEquipped and equipped()~=pending.expectedEquipped) then
             cancelPending()
             return
         end
@@ -222,12 +242,10 @@ function Controller.Attach(wallet, plate, coin)
         local argument = request.argument
         lastRequest = os.clock()
         busy = true
+        render()
         task.spawn(function()
             -- An owned request carries an instance id, not a mutable slot or model slug.
-            local invoked, result = pcall(function()
-                if sessionOwned then return use:InvokeServer(argument, request.character) end
-                return use:InvokeServer(argument)
-            end)
+            local invoked, result = pcall(use.InvokeServer,use,argument,request.character,request.expectedEquipped)
             busy = false
             if not disposed and (not invoked or type(result) ~= "table") then
                 warn("[game1][dev-inventory] equip request failed")
@@ -240,139 +258,155 @@ function Controller.Attach(wallet, plate, coin)
                 pending = request
                 lastRequest = math.max(lastRequest, os.clock() + result.retryAfter - cooldown)
             end
-            if owned and not disposed and watched == request.character then
-                view.SetOwnedStatus(if invoked and type(result) == "table" then (result.error or "ready") else "economy_unavailable")
+            if not disposed and watched == request.character then
+                view.SetActionStatus(if invoked and type(result)=="table" then (if result.ok then nil else result.error or "equip_failed") else "equip_failed")
+                render()
             end
             -- Never predict equipment; the replicated server choice owns highlighting.
             flushEquip()
         end)
     end
-    local function equipSlot(itemSlot)
-        if not canUse() or watched:GetAttribute("AttackEndsAt") ~= nil then return end
-        local item = itemSlot and bindings.Item(itemSlot)
-        if not item or (owned and (not item.instanceId or not item.equippable)) then return end
-        pending = {argument = if owned then item.instanceId else itemSlot,
-            character = watched, generation = requestGeneration, retry = true}
+    local function consumeRow(row)
+        if not consume or consumeBusy or not row.consumable or type(inventoryRevision) ~= "number" then return end
+        local character, itemId, revision = watched, row.itemId, inventoryRevision
+        local version = materialVersion
+        consumeBusy = true
+        view.SetActionStatus(nil)
+        render()
+        task.spawn(function()
+            local invoked, result = pcall(consume.InvokeServer, consume, itemId, revision, character)
+            if disposed then return end
+            consumeBusy = false
+            if watched ~= character then render(); return end
+            local problem = if invoked and type(result)=="table" then (if result.ok then nil else result.error or "item_unusable") else "inventory_busy"
+            if open then view.SetActionStatus(problem) end
+            if problem=="inventory_changed" and version==materialVersion then
+                local fetched, refreshed = pcall(get.InvokeServer,get)
+                if disposed or watched~=character then return end
+                if version==materialVersion and fetched and type(refreshed)=="table"
+                    and refreshed.enabled and type(refreshed.items)=="table" and (not owned or refreshed.ready) then
+                    inventoryRevision=refreshed.revision
+                    bindings.SetItems(refreshed.items)
+                end
+            end
+            render()
+        end)
+    end
+    local function useRow(row, allowUnequip)
+        if not canUse() or watched:GetAttribute("AttackEndsAt")~=nil then return end
+        local action = actionFor(row)
+        if action=="use" then consumeRow(row); return end
+        -- Reusing an equipped hotbar slot is intentionally idempotent.
+        if action~="equip" and not (allowUnequip and action=="unequip") then return end
+        view.SetActionStatus(nil)
+        pending = {argument = if action=="unequip" then "" elseif owned then row.instanceId else row.slot,
+            character=watched, expectedEquipped=if action=="unequip" then identity(row) else nil,
+            generation=requestGeneration, retry=true}
         flushEquip()
     end
-    local function equip(index) equipSlot(bindings.Bound(index)) end
-    -- InputObject.Position and GuiBase2d.AbsolutePosition share the CoreUI
-    -- safe-inset coordinates, unlike GetMouseLocation (raw viewport pixels).
-    local function pointerPosition(input)
-        return Vector2.new(input.Position.X, input.Position.Y)
+    local function inspect(row)
+        selected,selectedSlot=identity(row),row and row.slot
+        view.SetActionStatus(nil)
+        render()
     end
-    local function beginDrag(kind, index, input)
-        if not canUse() or input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-        if kind == "inventory" and not open then return end
-        local itemSlot = kind == "inventory" and index or bindings.Bound(index)
-        local item = if kind == "inventory" then view.InventoryItem(bindings, index)
-            else itemSlot and bindings.Item(itemSlot)
-        if not item or not item.weaponType then return end
-        drag = {kind = kind, index = index, slot = itemSlot, item = item,
-            origin = pointerPosition(input), moving = false}
+    local function rowAt(kind, index)
+        if kind=="coin" then return nil end
+        if kind=="hand" then return view.HandItem(index) end
+        if kind=="inventory" then return view.InventoryItem(bindings,index) end
+        local slot=bindings.Bound(index)
+        return slot and bindings.Item(slot)
     end
-    connect(view.Toggle.Activated, function() if canUse() then setOpen(not open) end end)
-    connect(view.Close.Activated, function() setOpen(false) end)
-    if owned and use and view.Unequip then
-        connect(view.Unequip.Activated, function()
-            if not canUse() then return end
-            pending = {argument = "", character = watched, generation = requestGeneration, retry = false}
-            flushEquip()
-        end)
+
+    -- One pointer state machine for all slot gestures. Only a release on the
+    -- same visible slot is a click. A drag, cancellation or changed row never
+    -- leaks through to an independent Activated handler.
+    local function positionOf(input)
+        return Vector2.new(input.Position.X,input.Position.Y)
     end
-    connect(coin.InputBegan, function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 and canUse() then
-            setOpen(not open)
-        end
+    local function press(kind,index,button,input)
+        local device=input.UserInputType
+        if drag or not canUse() or (kind~="hotbar" and kind~="coin" and not open)
+            or (device~=Enum.UserInputType.MouseButton1 and device~=Enum.UserInputType.MouseButton2
+                and device~=Enum.UserInputType.Touch)
+            or (kind=="coin" and device==Enum.UserInputType.MouseButton2) then return end
+        local position=positionOf(input)
+        if view.Contains(view.PopupRoot,position) then return end
+        local row=rowAt(kind,index)
+        local action=actionFor(row)
+        local assignable=open and (kind=="inventory" or kind=="hotbar") and action~=nil
+        drag={kind=kind,index=index,button=button,input=input,device=device,row=row,id=identity(row),
+            origin=position,moving=false,assignable=assignable,
+            threshold=if device==Enum.UserInputType.Touch then 9 else 4}
+    end
+    connect(view.Toggle.Activated,function() if canUse() then setOpen(not open) end end)
+    connect(view.Close.Activated,function() setOpen(false) end)
+    connect(view.PopupClose.Activated,function() inspect(nil) end)
+    connect(view.PopupUse.Activated,function()
+        if open and selected then useRow(bindings.Find(selected,selectedSlot),true) end
     end)
     for i, button in ipairs(view.Inventory) do
-        connect(button.InputBegan, function(input) beginDrag("inventory", i, input) end)
-        if view.Use or sessionOwned then
-            connect(button.Activated, function()
-                if not open or not canUse() or consumeBusy then return end
-                local row = view.InventoryItem(bindings, i)
-                if sessionOwned and row and row.instanceId and row.equippable then
-                    if not drag or not drag.moving then equipSlot(row.slot) end
-                    return
-                end
-                selectedUse, useMessage = if row and row.consumable then row.itemId else nil, nil
-                render()
-            end)
-        end
-    end
-    if consume and view.Use then
-        connect(view.Use.Activated, function()
-            if not open or not canUse() or consumeBusy or not selectedUse or type(inventoryRevision) ~= "number" then return end
-            local character, itemId, revision = watched, selectedUse, inventoryRevision
-            consumeBusy = true
-            render()
-            task.spawn(function()
-                local invoked, result = pcall(consume.InvokeServer, consume, itemId, revision, character)
-                consumeBusy = false
-                if disposed or not open or watched ~= character then return end
-                useMessage = if invoked and type(result) == "table" then (result.error or "used") else "inventory_busy"
-                if useMessage == "inventory_changed" then
-                    selectedUse = nil
-                    local version = materialVersion
-                    local fetched, refreshed = pcall(get.InvokeServer,get)
-                    if disposed or watched ~= character then return end
-                    if version == materialVersion and fetched and type(refreshed) == "table"
-                        and refreshed.enabled and type(refreshed.items) == "table" then
-                        inventoryRevision = refreshed.revision
-                        bindings.SetItems(refreshed.items)
-                    end
-                end
-                render()
-            end)
-        end)
+        connect(button.InputBegan,function(input) press("inventory",i,button,input) end)
     end
     for i, button in ipairs(view.Hotbar) do
-        connect(button.InputBegan, function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton2 and open and canUse() then
-                bindings.Clear(i); render()
-            else
-                beginDrag("hotbar", i, input)
-            end
-        end)
+        connect(button.InputBegan,function(input) press("hotbar",i,button,input) end)
     end
-    connect(Input.InputChanged, function(input)
-        if not drag or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+    for hand, button in pairs(view.Hands) do
+        connect(button.InputBegan,function(input) press("hand",hand,button,input) end)
+    end
+    connect(coin.InputBegan,function(input) press("coin",nil,coin,input) end)
+    connect(Input.InputChanged,function(input)
+        if not drag or drag.device==Enum.UserInputType.MouseButton2 then return end
+        if drag.device==Enum.UserInputType.Touch then
+            if input~=drag.input then return end
+        elseif input.UserInputType~=Enum.UserInputType.MouseMovement then return end
         if not canUse() then clearDrag(); return end
-        local position = pointerPosition(input)
-        if not drag.moving and (position - drag.origin).Magnitude >= 4 then
-            drag.moving = true
-            if open then
-                local source = drag.kind == "inventory" and view.Inventory[drag.index] or view.Hotbar[drag.index]
-                view.Drag(drag.item, position, source)
-            end
-        elseif drag.moving and open then
+        local position=positionOf(input)
+        if not drag.moving and (position-drag.origin).Magnitude>=drag.threshold then
+            drag.moving=true
+            if drag.assignable then view.Drag(drag.row,position,drag.button) end
+        elseif drag.moving and drag.assignable then
             view.MoveGhost(position)
         end
     end)
-    connect(Input.InputEnded, function(input)
-        if not drag or input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-        local state = drag
-        local position = pointerPosition(input)
-        local moving = state.moving or (position - state.origin).Magnitude >= 4
+    connect(Input.InputEnded,function(input)
+        if not drag or input.UserInputType~=drag.device or (drag.device==Enum.UserInputType.Touch and input~=drag.input) then return end
+        local state=drag
+        local position=positionOf(input)
         clearDrag()
-        if not canUse() then return end
-        local target = view.HotbarAt(position)
-        if moving and open and target then
-            if state.kind == "inventory" then bindings.Assign(target, state.slot)
-            else bindings.Move(state.index, target) end
-            render()
-        elseif not moving and state.kind == "hotbar" and target == state.index then
-            equip(target)
+        if not canUse() or input.UserInputState==Enum.UserInputState.Cancel then return end
+        local row=rowAt(state.kind,state.index)
+        if identity(row)~=state.id then return end
+        if state.moving or (position-state.origin).Magnitude>=state.threshold then
+            if open and state.assignable and state.device~=Enum.UserInputType.MouseButton2 then
+                local target=view.HotbarAt(position)
+                if target then
+                    if state.kind=="inventory" then bindings.Assign(target,row.slot)
+                    else bindings.Move(state.index,target) end
+                    render()
+                end
+            end
+            return
+        end
+        if not view.Contains(state.button,position) or view.Contains(view.PopupRoot,position) then return end
+        local secondary=state.device==Enum.UserInputType.MouseButton2
+        if state.kind=="coin" then
+            setOpen(not open)
+        elseif state.kind=="hotbar" then
+            if secondary and open then bindings.Clear(state.index); render()
+            elseif not secondary then useRow(row,false) end
+        elseif open then
+            if secondary then useRow(row,state.kind=="hand")
+            else inspect(row) end
         end
     end)
     connect(Input.WindowFocusReleased, function() clearDrag(); cancelPending() end)
     -- Explicit key routing, no mobile touch buttons. Sink empty slots too, so
     -- the native Roblox tool hotkeys cannot compete with the custom hotbar.
-    if use then Actions:BindActionAtPriority(ACTION, function(_, state, input)
+    if shortcutsEnabled and not touchOnly then Actions:BindActionAtPriority(ACTION, function(_, state, input)
         if not canUse() then return Enum.ContextActionResult.Pass end
         local index = keySlots[input.KeyCode]
         if not index then return Enum.ContextActionResult.Pass end
-        if state == Enum.UserInputState.Begin then equip(index) end
+        if state == Enum.UserInputState.Begin then useRow(rowAt("hotbar",index),false) end
         return Enum.ContextActionResult.Sink
     end, false, Enum.ContextActionPriority.High.Value + 1, table.unpack(KEYS)) end
 
@@ -382,13 +416,15 @@ function Controller.Attach(wallet, plate, coin)
         cancelPending()
         setOpen(false)
         watched = character
-        if persistent then
+        if persistent and character~=initialCharacter then
             bindings.SetItems({})
             view.SetOwnedStatus("persistent_profile_required")
         end
         if character then
             table.insert(characterConnections, character:GetAttributeChangedSignal("LifeState"):Connect(refresh))
-            table.insert(characterConnections, character:GetAttributeChangedSignal(if owned then "EquippedItemInstanceId" else "EquippedWeaponSlug"):Connect(render))
+            for _, attribute in ipairs({equipmentKey,"EquippedWeaponHands"}) do
+                table.insert(characterConnections, character:GetAttributeChangedSignal(attribute):Connect(render))
+            end
             for _, attribute in ipairs(view.StatAttributes) do
                 table.insert(characterConnections,character:GetAttributeChangedSignal(attribute):Connect(function()
                     view.RenderStats(character)
@@ -408,7 +444,7 @@ function Controller.Attach(wallet, plate, coin)
         disposed = true
         cancelPending()
         playerGui:SetAttribute(BLOCK, nil)
-        if use then Actions:UnbindAction(ACTION) end
+        if shortcutsEnabled and not touchOnly then Actions:UnbindAction(ACTION) end
         for _, connection in ipairs(connections) do connection:Disconnect() end
         for _, connection in ipairs(characterConnections) do connection:Disconnect() end
         view.Gui:Destroy()

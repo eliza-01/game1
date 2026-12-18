@@ -183,6 +183,7 @@ function WeaponEquipService.Unequip(character: Model, silentAudio: boolean?)
     character:SetAttribute("EquippedWeaponBalanceId", "")
     character:SetAttribute("EquippedWeaponRequiredLevel", nil)
     character:SetAttribute("EquippedWeaponGrade", nil)
+    character:SetAttribute("EquippedWeaponHands", nil)
     character:SetAttribute("EquippedWeaponSlug", "")
     character:SetAttribute("EquippedWeaponType", "")
     character:SetAttribute("EquippedWeaponRarity", "")
@@ -276,6 +277,10 @@ local function equipRow(character: Model, slug: string, row: any, testOverride: 
     character:SetAttribute("EquippedWeaponBalanceId", row.balanceId)
     character:SetAttribute("EquippedWeaponRequiredLevel", row.requiredLevel)
     character:SetAttribute("EquippedWeaponGrade", row.grade)
+    -- Presentation of the one committed loadout: duals attach on both sides;
+    -- a bow or bigsword is anchored left but uses both hands.
+    local usesLeftGrip = table.find(LEFT_SOCKET_NAMES, targetBone.Name) ~= nil
+    character:SetAttribute("EquippedWeaponHands", if isDual then "both_right" elseif usesLeftGrip then "both_left" else "right")
     character:SetAttribute("EquippedWeaponSlug", slug)
     character:SetAttribute("EquippedWeaponType", tostring(row.weaponType or ""))
     character:SetAttribute("EquippedWeaponRarity", tostring(row.rarity or ""))

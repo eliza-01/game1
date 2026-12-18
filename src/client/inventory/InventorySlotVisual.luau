@@ -1,0 +1,182 @@
+-- A shared visual slot. Hotbar key overlays never read inventory quantities.
+local TextService = game:GetService("TextService")
+local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
+local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
+local Visual = {}
+local ICON_INSET = 3 -- screen pixels, independent of the inventory UIScale
+local BADGE_FONT = Enum.Font.BuilderSansExtraBold
+local KEY_FONT_SIZE = 20 -- half the previous 39 px key label, rounded
+local COUNT_FONT_SIZE = 33 -- round(2.5 × 13 px)
+local UNWRAPPED = Vector2.new(10000, 10000)
+
+local function textLabel(parent, name)
+    local label = Instance.new("TextLabel")
+    label.Name = name
+    label.AutoLocalize = false
+    label.Active = false
+    label.Selectable = false
+    label.BorderSizePixel = 0
+    label.Parent = parent
+    return label
+end
+
+local function fitText(value, preferred, width, height)
+    local ideal = TextService:GetTextSize(value, preferred, BADGE_FONT, UNWRAPPED)
+    if ideal.X <= width and ideal.Y <= height then return preferred, ideal end
+    local lo, hi = 1, preferred - 1
+    local best, bounds = nil, nil
+    while lo <= hi do
+        local size = math.floor((lo + hi) / 2)
+        local measured = TextService:GetTextSize(value, size, BADGE_FONT, UNWRAPPED)
+        if measured.X <= width and measured.Y <= height then
+            best, bounds, lo = size, measured, size + 1
+        else
+            hi = size - 1
+        end
+    end
+    return best, bounds
+end
+
+function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipmentSlot)
+    local isShortcut = shortcutKey ~= nil
+    local button = Instance.new("TextButton")
+    button.Name = name
+    button.Text = ""
+    button.AutoButtonColor = false
+    button.Active = true
+    button.Selectable = false
+    button.ClipsDescendants = true
+    button.BorderSizePixel = 0
+    button.BackgroundColor3 = theme.Empty
+    button.BackgroundTransparency = 0.1
+    button.ZIndex = z
+    local stroke = Instance.new("UIStroke")
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Color = theme.Border
+    stroke.Thickness = 1
+    stroke.Parent = button
+    button.Parent = parent
+
+    local badge = textLabel(button, if isShortcut then "ShortcutKey" elseif equipmentSlot then "LinkedHands" else "ItemCount")
+    badge.Font = BADGE_FONT
+    badge.Text = shortcutKey or ""
+    badge.Visible = false
+    badge.ZIndex = z + 3
+    badge.AnchorPoint = Vector2.new(1, 1)
+    if equipmentSlot then
+        badge.BackgroundColor3 = theme.Badge.Background
+        badge.TextColor3 = theme.Badge.Text
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 3)
+        corner.Parent = badge
+    else
+        badge.BackgroundTransparency = 1
+        badge.TextColor3 = theme.Badge.Background
+        badge.TextStrokeColor3 = theme.Badge.Text
+        badge.TextStrokeTransparency = 0.45
+        badge.TextXAlignment = Enum.TextXAlignment.Right
+        badge.TextYAlignment = Enum.TextYAlignment.Bottom
+        badge.Position = UDim2.fromScale(1, 1)
+    end
+
+    local size, scale = 0, 1
+    local icon, currentIcon, placeholder
+    local badgeHeight = 0
+    local function layoutBadge()
+        local margin = if equipmentSlot then math.ceil(2 / scale) else 0
+        local padX = if equipmentSlot then math.ceil(2 / scale) else 0
+        local padY = if equipmentSlot then math.ceil(1 / scale) else 0
+        local maxWidth = size - 2 * (margin + padX)
+        local maxHeight = math.min(size - 2 * margin, math.floor(size * (if isShortcut then 0.86 else 0.57))) - 2 * padY
+        local fontSize, bounds
+        if badge.Text ~= "" and maxWidth > 0 and maxHeight > 0 then
+            fontSize, bounds = fitText(badge.Text, if isShortcut then KEY_FONT_SIZE else COUNT_FONT_SIZE, maxWidth, maxHeight)
+        end
+        badge.Visible = fontSize ~= nil
+        if fontSize and bounds then
+            badgeHeight = math.ceil(bounds.Y) + 2 * padY
+            badge.TextSize = fontSize
+            badge.Size = UDim2.fromOffset(math.ceil(bounds.X) + 2 * padX, badgeHeight)
+            if equipmentSlot then badge.Position = UDim2.new(1, -margin, 1, -margin) end
+        else
+            badgeHeight = 0
+        end
+    end
+    local function layoutArt()
+        local inset = math.ceil(ICON_INSET / scale)
+        if icon then
+            icon.Size = UDim2.fromOffset(math.max(0, size - 2 * inset), math.max(0, size - 2 * inset))
+            icon.Visible = size > 2 * inset
+        end
+        if placeholder then
+            local bottom = if badgeHeight > 0 then badgeHeight + (if equipmentSlot then inset + 1 else 1) else inset
+            local usableWidth, usableHeight = math.max(0, size - 2 * inset), math.max(0, size - inset - bottom)
+            placeholder.Position = UDim2.fromOffset(inset, inset)
+            placeholder.Size = UDim2.fromOffset(usableWidth, usableHeight)
+            placeholder.Visible = placeholder.Text ~= "" and usableWidth > 0 and usableHeight > 0
+        end
+    end
+
+    return table.freeze({
+        Button = button,
+        Stroke = stroke,
+        Resize = function(newSize, newScale)
+            if size == newSize and scale == newScale then return end
+            size, scale = newSize, newScale
+            layoutBadge()
+            layoutArt()
+        end,
+        Draw = function(item, linked)
+            local badgeValue = if isShortcut then shortcutKey
+                elseif equipmentSlot then (if linked then (if Language.Current() == "ru-ru" then "Занята" else "In use") else "")
+                elseif item and item.itemId and type(item.quantity) == "number" then tostring(item.quantity) else ""
+            if badge.Text ~= badgeValue then
+                badge.Text = badgeValue
+                layoutBadge()
+            end
+            local registered = item and item.itemId ~= nil
+            local key = registered and item.iconKey
+            local showIcon = type(key) == "string" and key ~= "" and Icons.Has(key)
+            local resolvedKey = if showIcon then key else nil
+            if currentIcon ~= resolvedKey then
+                if icon then icon:Destroy(); icon = nil end
+                currentIcon = resolvedKey
+                if resolvedKey then
+                    icon = Instance.new("Frame")
+                    icon.Name = "MaterialIcon"
+                    icon.BackgroundTransparency = 1
+                    icon.BorderSizePixel = 0
+                    icon.Active = false
+                    icon.ZIndex = z
+                    icon.AnchorPoint = Vector2.new(0.5, 0.5)
+                    icon.Position = UDim2.fromScale(0.5, 0.5)
+                    icon.Parent = button
+                    Icons.Mount(icon, resolvedKey, nil, 1)
+                end
+            end
+            local fallback = ""
+            if registered and not showIcon then
+                local textKey = "items." .. item.slug
+                fallback = if Language.Has(textKey) then Language.Translate(textKey)
+                    elseif type(item.name) == "string" and item.name ~= "" then item.name else item.slug
+            elseif item and not registered then
+                fallback = stubLetters[item.weaponType] or ""
+            end
+            if fallback ~= "" and not placeholder then
+                placeholder = textLabel(button, "ItemPlaceholder")
+                placeholder.BackgroundTransparency = 1
+                placeholder.TextColor3 = theme.Ink
+                placeholder.Font = Enum.Font.GothamBold
+                placeholder.TextScaled = true
+                placeholder.TextWrapped = true
+                placeholder.ZIndex = z + 1
+            end
+            if placeholder then placeholder.Text = fallback end
+            button.BackgroundColor3 = if registered and not showIcon then theme.Unillustrated
+                elseif item and not registered then theme.Legacy else theme.Empty
+            layoutArt()
+        end,
+    })
+end
+
+return table.freeze(Visual)

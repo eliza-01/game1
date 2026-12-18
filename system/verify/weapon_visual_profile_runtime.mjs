@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 const { LuauState } = await import(process.env.LUAU_WEB_MODULE || 'luau-web');
 const root = new URL('../../', import.meta.url);
 const modules = {Balance:'src/shared/balance/Balance.luau', WeaponEquipService:'src/server/weapon/WeaponEquipService.luau',
-  OwnedInventorySession:'src/server/inventory/OwnedInventorySession.luau'};
+  OwnershipKind:'src/shared/items/OwnershipKind.luau', OwnedInventorySession:'src/server/inventory/OwnedInventorySession.luau'};
 const vm = await LuauState.createAsync();
 try {
   const script = [
@@ -26,13 +26,20 @@ local function model(name, geometry)
  function o:GetDescendants() return if self.PrimaryPart then {self.PrimaryPart} else {} end
  function o:FindFirstChildWhichIsA() return self.PrimaryPart end
  function o:GetPivot() return {Position={}} end
- function o:Clone() return model(name,geometry) end
+ function o:Clone()
+   local copy=model(name,geometry)
+   if self.PrimaryPart and self.PrimaryPart.runtimeGrip then copy.PrimaryPart.runtimeGrip=obj("Attachment","Game1WeaponGrip") end
+   return copy
+ end
+ function o:FindFirstChild(key) return if key=="Game1WeaponGrip" and self.PrimaryPart then self.PrimaryPart.runtimeGrip else self[key] end
  return o
 end
 local function stats(id,kind,dmg)
  return {id=id,type=kind,level=1,price=0,rarity="common",radius=7,arc=108,damage=dmg,attackSpeedDelta=0,critChance=5}
 end
 local sw,ax,du=stats("weapon_001","sword",12),stats("weapon_035","axe",19),stats("dual","dualswords",22)
+local bow,big=stats("bow","bow",22),stats("big","bigsword",24)
+local dualReady=false
 local visual={slug="hammer",weaponType="sword",serverStoragePath="ServerStorage.weapons.hammer",modelAssetId="123",status="PUBLISHED"}
 local empty=table.clone(visual); empty.serverStoragePath="ServerStorage.weapons.empty"
 local absent=table.clone(visual); absent.serverStoragePath="ServerStorage.weapons.absent"
@@ -44,22 +51,24 @@ local packages={}
 local noBone=false
 local cache={
  BalanceRegistry={rules={critChance=5,upgradePercent=6.67,maxUpgrade=10},test={},monsters={},skills={},armor={},resolvedSkilledMonsters={},
-  monsterModels={},monsterRarityCurve={maxEffectiveLevel=70},weaponBindings={hammer=sw.id},levels={{level=1}},weapons={sw,ax,du}},
+  monsterModels={},monsterRarityCurve={maxEffectiveLevel=70},weaponBindings={hammer=sw.id},levels={{level=1}},weapons={sw,ax,du,bow,big}},
  WeaponRegistry={weapons={hammer=visual,empty=empty,absent=absent}},
  MonsterRarityBalance={}, EquipmentGrade={ForLevel=function()return "-",1 end},
  AttackConfig={Range=5,MaxAimDistance=35,MeleeDefaultArcAngle=108}, GameplayTestAnimationPolicy={IsMaleTest=function()return false end},
- CharacterAnimationRegistry={profiles={},shared={}},CharacterAnimationVariantMerge={},AttackTimelineConfig={},MeleeHitPlan={},
+ CharacterAnimationRegistry={profiles={fixture={family="test"}},shared={}},
+ CharacterAnimationVariantMerge={Rows=function()return if dualReady then {{clipId="test"}} else {} end},
+ AttackTimelineConfig={ResolveCharacterRuntime=function()return true end},MeleeHitPlan={Resolve=function()return true end},
  WeaponAttackMovement={Resolve=function(kind) return {animationSet="profile:"..kind,locomotionMode="Run",runSpeedMultiplier=1} end},
  CharacterStatsService={ApplyModifiers=function(p,m) mods[p]=m end},
  EquipmentAudioState={Commit=function(p,kind,slug) seen[p]={kind,slug} end},
- BoneModelMount={CreateGrip=function(reference,name) local g=obj("Attachment",name);g.Parent=reference;return g end},
+ BoneModelMount={CreateGrip=function(reference,name) local g=obj("Attachment",name);g.Parent=reference;reference.runtimeGrip=g;return g end},
  RigidEquipmentMount={FindBone=function(p,name) if not noBone then return obj("Bone",name) end end,
    Attach=function(item,grip,bone) table.insert(mounts,bone.Name) end}}
 local function require(ref) if not cache[ref.Name] then cache[ref.Name]=assert(packages[ref.Name],ref.Name)() end; return cache[ref.Name] end`,
   ...Object.entries(modules).map(([name,path])=>'packages.'+name+'=function()\n'+readFileSync(new URL(path,root),'utf8')+'\nend'),
 `local equip=require({Name="WeaponEquipService"})
 local Session=require({Name="OwnedInventorySession"})
-local item={id=41,slug="fixture_pickaxe",kind="tool",modelSlug="hammer",balanceId=ax.id,maxStack=1}
+local item={id=41,slug="fixture_pickaxe",kind="tool",subtype="equipment",modelSlug="hammer",balanceId=ax.id,maxStack=1}
 local row, template=equip.ResolveItem(item)
 assert(row and template and row.visualType=="sword" and row.weaponType=="axe" and row.balanceId==ax.id)
 assert(visual.weaponType=="sword" and row~=visual)
@@ -73,6 +82,7 @@ assert(Session.Use(character,iid,owned,equip))
 assert(character:GetAttribute("EquippedWeaponBalanceId")==ax.id and character:GetAttribute("EquippedWeaponType")=="axe")
 assert(character:GetAttribute("EquippedWeaponSlug")=="hammer" and character:GetAttribute("AnimationWeaponSet")=="profile:axe")
 assert(mods[character].Damage==ax.damage and seen[character][1]=="axe" and mounts[#mounts]=="weapon_grip_r")
+assert(character:GetAttribute("EquippedWeaponHands")=="right")
 local npcModel,npcRow=equip.EquipVisual(obj("Model","npc"),"hammer","right","NpcHeld")
 assert(npcModel and npcRow.weaponType=="sword" and mounts[#mounts]=="weapon_grip_r")
 assert(equip.Equip(character,"hammer")); assert(character:GetAttribute("EquippedWeaponType")=="sword")
@@ -81,6 +91,15 @@ local bad=table.clone(item); bad.balanceId="invalid"; assert(not equip.ResolveIt
 bad.balanceId=ax.id;bad.modelSlug="absent";assert(not equip.ResolveItem(bad))
 bad.modelSlug="empty";assert(not equip.ResolveItem(bad))
 bad.modelSlug="hammer";bad.balanceId=du.id;assert(not equip.EquipItem(character,bad)) -- no two-hit animation
+bad.balanceId=bow.id;assert(equip.EquipItem(character,bad))
+assert(character:GetAttribute("EquippedWeaponHands")=="both_left" and mounts[#mounts]=="weapon_grip_l")
+bad.balanceId=big.id;assert(equip.EquipItem(character,bad))
+assert(character:GetAttribute("EquippedWeaponHands")=="both_left" and mounts[#mounts]=="weapon_grip_l")
+bad.balanceId=du.id;dualReady=true;character:SetAttribute("AnimationProfileId","fixture")
+assert(equip.EquipItem(character,bad))
+assert(character:GetAttribute("EquippedWeaponHands")=="both_right" and mounts[#mounts-1]=="weapon_grip_l" and mounts[#mounts]=="weapon_grip_r")
+equip.Unequip(character,true)
+assert(character:GetAttribute("EquippedWeaponHands")==nil)
 noBone=true
 assert(not equip.EquipItem(character,item))
 return true`].join('\n');

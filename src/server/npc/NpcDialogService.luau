@@ -10,6 +10,7 @@ local Shop = require(script.Parent:WaitForChild("ShopService"))
 local Capabilities = require(script.Parent:WaitForChild("NpcCapabilityRegistry"))
 local Policy = require(script.Parent:WaitForChild("NpcInteractionPolicy"))
 local PurchaseQuest = require(script.Parent:WaitForChild("PurchaseQuestProgress"))
+local Tutorial = require(script.Parent:WaitForChild("PurchaseQuestTutorial"))
 local Catalog = require(script.Parent:WaitForChild("NpcCatalog"))
 
 local Presentation = require(ReplicatedStorage:WaitForChild("Game1Shared")
@@ -58,6 +59,7 @@ local function selectionEvent(): RemoteEvent
             local payload = session.payload
             local status, reason = PurchaseQuest.Accept(player, session.character, session.definitionId, payload.questId)
             if player.Character ~= session.character then return end
+            Tutorial.NoteResult(player,session.character,payload.questId,status)
             if status == "accepted" or status == "navigation" then Dialog.WithRoute(payload, session.origin) end
             event():FireClient(player, {kind = "quest_result", id = token, status = status, failure = reason,
                 path = payload.path, target = payload.target, targetNpcId = payload.targetNpcId})
@@ -107,13 +109,15 @@ function Service.Bind(npc: Model, root: BasePart, definitionId: string): boolean
             Capabilities.Dispatch(context.player, context.npc, decision.options[1])
             return
         end
-        if decision.mode == "choice" or (current.questId and PurchaseQuest.Configured(current.questId)) then
+        local purchaseQuest = current.questId ~= nil and PurchaseQuest.Configured(current.questId)
+        if decision.mode == "choice" or purchaseQuest then
+            local rewards = if purchaseQuest then Tutorial.Rewards(context.player,context.player.Character,current.questId) else nil
             local sessionToken = HttpService:GenerateGUID(false)
             local options = {}
             local indexed: {[string]: any} = {}
             if current.questId ~= nil then
                 table.insert(decision.options, 1, {type = "quest_continue", labelKey = Presentation.ContinueKey,
-                    acceptsPurchase = PurchaseQuest.CanOffer(current.questId)})
+                    acceptsPurchase = rewards ~= nil and #rewards > 0 and PurchaseQuest.CanOffer(current.questId)})
             end
             for index, action in ipairs(decision.options) do
                 local optionToken = sessionToken .. ":" .. tostring(index)
@@ -137,7 +141,8 @@ function Service.Bind(npc: Model, root: BasePart, definitionId: string): boolean
             }
             event():FireClient(context.player, {nameKey = current.nameKey, actorKey = current.actorKey,
                 displayName = current.displayName, textKey = current.textKey, questId = current.questId,
-                targetNpcId = current.targetNpcId, toolKeys = current.toolKeys, options = options})
+                targetNpcId = current.targetNpcId, toolKeys = if purchaseQuest then nil else current.toolKeys,
+                purchaseTutorial = purchaseQuest, questRewards = rewards, options = options})
             return
         end
         event():FireClient(context.player, Dialog.WithRoute(current, context.root.Position))

@@ -36,7 +36,7 @@ end
 local function bindEquip(remotes)
     local use = Instance.new("RemoteFunction")
     use.Name = "UseOwnedInventoryItem"
-    use.OnServerInvoke = function(player, instanceId, expectedCharacter)
+    use.OnServerInvoke = function(player, instanceId, expectedCharacter, expectedEquipped)
         local character = player.Character
         if player.Parent ~= Players or not character or expectedCharacter ~= character or not character.Parent
             or character:GetAttribute("LifeState") ~= "Alive" or character:GetAttribute("AttackEndsAt") ~= nil
@@ -48,7 +48,13 @@ local function bindEquip(remotes)
         local wait = .10 - (now - (lastEquip[player] or -math.huge))
         if wait > 0 then return {ok = false, error = "economy_busy", retryAfter = wait} end
         lastEquip[player] = now
-        if instanceId == "" then Session.Clear(character, Weapons); return {ok = true} end
+        if instanceId == "" then
+            if expectedEquipped ~= nil and character:GetAttribute("EquippedItemInstanceId") ~= expectedEquipped then
+                return {ok = false, error = "equipment_changed"}
+            end
+            Session.Clear(character, Weapons)
+            return {ok = true}
+        end
         local view, reason = ownedSnapshot(player)
         if not view then return {ok = false, error = reason} end
         local ok, failure = Session.Use(character, instanceId, view, Weapons)

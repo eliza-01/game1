@@ -7,6 +7,7 @@ local catalog = require(script.Parent:WaitForChild("NpcCatalog"))
 local Interaction = require(script.Parent:WaitForChild("NpcInteractionService"))
 local Capabilities = require(script.Parent:WaitForChild("NpcCapabilityRegistry"))
 local Offers = require(script.Parent:WaitForChild("ShopOfferBook"))
+local Tutorial = require(script.Parent:WaitForChild("PurchaseQuestTutorial"))
 local inventory = script.Parent.Parent:WaitForChild("inventory")
 local Mode = require(inventory:WaitForChild("StudioEconomyMode"))
 local Rewards = require(inventory:WaitForChild("RewardReceipts"))
@@ -74,6 +75,7 @@ function Service.Open(player, shopId, npc)
     Interaction.OpenWindow(player, npc, "blacksmith", {
         shopId = shopId, revision = catalog.revision, npcName = npc:GetAttribute("NpcDisplayName"),
         title = shop.title, pages = book.pages, session = current.token, nextSeq = current.seq,
+        questGuide = Tutorial.Open(player,current.character,npc,shopId,book.pages),
     })
 end
 

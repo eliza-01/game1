@@ -157,8 +157,18 @@ function Service.StartInventory()
         return {enabled = true, items = rows, keys = if materials then materials.KeySnapshot(player) else {},
             revision = if materials then materials.Revision(player) else 0}
     end
-    remote(remotes, "UseDevInventoryItem").OnServerInvoke = function(player, slot)
+    remote(remotes, "UseDevInventoryItem").OnServerInvoke = function(player, slot, expectedCharacter, expectedEquipped)
         if not Access.ServerAllowed(player) then return {ok = false, error = "Developer debug access denied"} end
+        local character = player.Character
+        if expectedCharacter ~= nil and expectedCharacter ~= character then
+            return {ok = false, error = "character_unavailable"}
+        end
+        if slot == "" then
+            if expectedEquipped ~= nil and (not character or character:GetAttribute("EquippedWeaponSlug") ~= expectedEquipped) then
+                return {ok = false, error = "equipment_changed"}
+            end
+            return selectWeapon(player, "", true)
+        end
         local item = inventory.Resolve(player, slot)
         if not item then return {ok = false, error = "Inventory slot is empty or invalid"} end
         return selectWeapon(player, item.slug, true)

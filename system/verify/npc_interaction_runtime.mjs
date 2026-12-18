@@ -12,7 +12,11 @@ fixture.dialogs.jimm_blacksmith.actions = [{type:'open_shop',shopId:'village_bla
 fixture.dialogs.ron_welcome.actions = [{type:'open_shop',shopId:'village_blacksmith'}];
 delete fixture.quests.greetings.purchase;
 // Exercise the absent → registered sequence explicitly; v2 already includes the actual #41.
-for (const page of fixture.shops.village_blacksmith.pages) page.recipes = page.recipes.filter(row=>row.product.slug!=='newbie_pickaxe');
+for (const page of fixture.shops.village_blacksmith.pages) {
+  page.recipes=page.recipes.filter(row=>row.product.slug!=='newbie_pickaxe');
+  for(const recipe of page.recipes) if(recipe.product.slug==='newbie_axe')
+    recipe.ingredients=recipe.ingredients.filter(item=>item.slug!=='gold');
+}
 const ronDefinition=Object.keys(fixture.assignments).find(key=>fixture.assignments[key]==='ron');
 fixture.roles.route_fixture={dialog:'route_fixture',nameKey:'quests.ron'};
 fixture.dialogs.route_fixture={kind:'story',quest:'route_fixture'};
@@ -21,8 +25,8 @@ fixture.quests.route_fixture={targetNpcId:ronDefinition,route:{path:[[10,0,0],[2
 const quote = v => typeof v === 'string' ? JSON.stringify(v) : typeof v !== 'object' ? String(v)
   : Array.isArray(v) ? '{'+v.map(quote).join(',')+'}' : '{'+Object.entries(v).map(([k,x])=>'['+quote(k)+']='+quote(x)).join(',')+'}';
 const vm = await LuauState.createAsync();
-const server = ['NpcInteractionService','NpcCatalog','NpcCapabilityRegistry','NpcInteractionPolicy','DialogService','QuestService','PurchaseQuestPlan','PurchaseQuestProgress','NpcDialogService','ShopService','ShopOfferBook'];
-const client = ['NpcModal','NpcDialogController','PurchaseQuestText','ShopWindow','ShopUi','ShopDetail','QuestDirectionGuide','NpcPromptLocalization','NpcText'];
+const server = ['NpcInteractionService','NpcCatalog','NpcCapabilityRegistry','NpcInteractionPolicy','DialogService','QuestService','PurchaseQuestPlan','PurchaseQuestProgress','PurchaseQuestTutorial','NpcDialogService','ShopService','ShopOfferBook'];
+const client = ['NpcModal','NpcDialogController','PurchaseQuestText','ShopWindow','ShopQuestFocus','ShopUi','ShopDetail','QuestDirectionGuide','NpcPromptLocalization','NpcText'];
 const modules = {};
 modules.OwnershipKind = 'modules.OwnershipKind=function()\n'+read('src/shared/items/OwnershipKind.luau')+'\nend';
 modules.HudIconArt = 'modules.HudIconArt=function()\n'+read('src/client/HudIconArt.luau')+'\nend';
@@ -110,7 +114,8 @@ local Instance={new=function(kind)
             end}
         return setmetatable(r,{__newindex=function(self,k,v) rawset(self,k,v); if k=="Parent" then remotes[self.Name]=self end end})
     end
-    local object={kind=kind,Activated=signal(),Destroying=signal(),SetAttribute=function(self,k,v) self[k]=v end}
+    local object={kind=kind,Activated=signal(),Destroying=signal(),AbsoluteContentSize={Y=0},SetAttribute=function(self,k,v) self[k]=v end}
+    function object:GetPropertyChangedSignal() return signal() end
     function object:Destroy() self.Destroying:Fire(); self.dead=true end
     table.insert(created,object)
     return object
@@ -137,7 +142,8 @@ local modules,cache={}, {StudioEconomyMode={Enabled=false}, ItemInventoryService
             return {status="PUBLISHED",modelAssetId="123",balanceId=item.balanceId}
         end
     end},
-    ItemCatalog={GetBySlug=function(slug) return templates[slug] end},
+    ItemCatalog={GetBySlug=function(slug) return templates[slug] end,
+        Get=function(id) for _,row in pairs(templates)do if row.id==id then return row end end end},
     QuestDirectionGuide={Start=function(target,path,requiresInteraction)
         assert(typeof(target)=="Vector3" and requiresInteraction==true)
         navigationStarts+=1; guideActive=true
@@ -272,6 +278,19 @@ flush()
 registry[jimm](player); flush() -- cannot complete before the authoritative grant.
 registry[ron](player)
 assert(#history[#history].data.options==1 and history[#history].data.options[1].acceptsPurchase==true)
+assert(history[#history].data.toolKeys==nil and #history[#history].data.questRewards==3)
+activeLocale="ru-ru"; clientLocale.Changed:Fire()
+local seen={}
+for i=#created,1,-1 do
+ local child=created[i]
+ local parent=child.Parent
+ if parent and parent.Name=="DialogueContent" then
+  if child.Name=="QuestInstruction" then assert(child.Visible and child.Text=="Купи кирку и топор!"); seen.instruction=true end
+  if child.Name and child.Name:match("^QuestReward_") then seen[child.LayoutOrder]=true end
+  if child.Name=="Dialogue" then break end
+ end
+end
+assert(seen.instruction and seen[3] and seen[4] and seen[5])
 local rule=mod("PurchaseQuestPlan")
 local itemCatalog=cache.ItemCatalog
 local initialPlan=assert(rule.Resolve(fixture,itemCatalog,"greetings"))

@@ -3,24 +3,42 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const {LuauState}=await import(process.env.LUAU_WEB_MODULE||'luau-web');
 const root=new URL('../../',import.meta.url), read=p=>readFileSync(new URL(p,root),'utf8');
-const itemRows=JSON.parse(read('assets/manifests/items.json')).items.filter(row=>row.id!==61);
+const liveRon=process.env.GAME1_TEST_RON_CURRENT_OFFERS==='1';
+const registeredItems=JSON.parse(read('assets/manifests/items.json')).items;
+const itemRows=registeredItems.filter(row=>row.id!==61);
 const goldTemplate=process.env.GAME1_TEST_GOLD_TEMPLATE ?? 'stack';
-if(goldTemplate!=='missing') itemRows.push({id:61,slug:'gold',name:'Gold',kind:'currency',subtype:goldTemplate==='wallet'?'wallet':'stack',maxStack:20,iconKey:'gold',retired:goldTemplate==='retired'});
+if(liveRon) itemRows.push(registeredItems.find(row=>row.slug==='gold' && row.id===61));
+else if(goldTemplate!=='missing') itemRows.push({id:61,slug:'gold',name:'Gold',kind:'currency',subtype:goldTemplate==='wallet'?'wallet':'stack',maxStack:20,iconKey:'gold',retired:goldTemplate==='retired'});
 itemRows.push({id:901,slug:'fixture_bare_tool',name:'Unillustrated Tool',kind:'tool',subtype:'equipment',maxStack:1,iconKey:'',modelSlug:'',balanceId:''});
 const studio=process.env.GAME1_TEST_MIXED_RUNTIME!=='1';
 const hasRoster=process.env.GAME1_TEST_GOLD_ROSTER==='1';
 const usesGold=goldTemplate==='stack' && !hasRoster;
 const content=JSON.parse(JSON.parse(read('assets/manifests/quest-dialogs.model.json')).properties.Value);
 const exchanges=content.shops.village_blacksmith.pages[0].recipes;
-exchanges.push({product:{slug:'gold',count:3},ingredients:[{slug:'iron_ore',count:3}]});
-exchanges.push({product:{slug:'iron_ore',count:3},ingredients:[{slug:'gold',count:3}]});
-exchanges.push({product:{slug:'planks',count:5},ingredients:[{slug:'newbie_axe',count:1},{slug:'gold',count:2}]});
-exchanges.push({product:{slug:'fixture_bare_tool',count:1},ingredients:[{slug:'planks',count:1}]});
+if(liveRon) {
+ const expected=['gold','iron_ore','planks','steel'].map(slug=>({slug,count:1}));
+ for(const slug of ['newbie_axe','newbie_pickaxe']) {
+  const match=exchanges.filter(recipe=>recipe.product.slug===slug);
+  assert.equal(match.length,1,slug);
+  assert.deepEqual(match[0].product,{slug,count:1});
+  assert.deepEqual([...match[0].ingredients].sort((a,b)=>a.slug.localeCompare(b.slug)),expected);
+ }
+} else {
+ if(!usesGold) {
+  // Keep the historical wallet test on its own material-only offers.
+  for(const recipe of exchanges) if(content.quests.greetings.purchase.toolSlugs.includes(recipe.product.slug))
+   recipe.ingredients=recipe.ingredients.filter(item=>item.slug!=='gold');
+ }
+ exchanges.push({product:{slug:'gold',count:3},ingredients:[{slug:'iron_ore',count:3}]});
+ exchanges.push({product:{slug:'iron_ore',count:3},ingredients:[{slug:'gold',count:3}]});
+ exchanges.push({product:{slug:'planks',count:5},ingredients:[{slug:'newbie_axe',count:1},{slug:'gold',count:2}]});
+ exchanges.push({product:{slug:'fixture_bare_tool',count:1},ingredients:[{slug:'planks',count:1}]});
+}
 const api={
  OwnershipKind:'src/shared/items/OwnershipKind.luau',
  CharacterProgressionService:'src/server/character/CharacterProgressionService.luau',
  CharacterProgressionView:'src/server/character/CharacterProgressionView.luau',
- PurchaseQuestPlan:'src/server/npc/PurchaseQuestPlan.luau',
+ PurchaseQuestPlan:'src/server/npc/PurchaseQuestPlan.luau', PurchaseQuestTutorial:'src/server/npc/PurchaseQuestTutorial.luau',
  PurchaseQuestProgress:'src/server/npc/PurchaseQuestProgress.luau',
  DamageService:'src/server/combat/DamageService.luau',ActorDamageSignals:'src/server/combat/ActorDamageSignals.luau',
  ShopWindow:'src/client/npc/ShopWindow.luau',
@@ -99,7 +117,7 @@ local m,cache={},{
   end,Items=function(p,ds)for _,d in ipairs(ds)do if d.amount>0 then table.insert(receives,{p,d.itemId,d.amount})end end end,
   Gold=function(c,amount)table.insert(cashNotices,{character=c,amount=amount})end},
  ConsumableUse={Resolve=function()return nil end},
- LanguageContract={Translate=function(_,key)return key end},QuestService={},
+ LanguageContract={Translate=function(_,key)return key end},QuestService={Route=function(q)return q.route.path,q.route.path[#q.route.path]end},
  NpcInteractionPresentation={ContinueKey="quests.continue"},
  StudioEconomyHttp={NpcPurchase=function()pgCalls+=1;error("test must not use PostgreSQL") end},
  NpcInteractionService={Start=function()end,IsAllowed=function()return true end,
@@ -125,7 +143,7 @@ local dialog=module("NpcDialogService");dialog.Start()
 module("ShopService").Start()
 local jimm=obj("Model");jimm:SetAttribute("NpcSlug","warsmith")
 local def="npc_6de4624d878b4e7b9e7a4d77406b071b"
-assert(dialog.Bind(jimm,{Position={}},def))
+jimm:SetAttribute("NpcDefinitionId",def);assert(dialog.Bind(jimm,{Position={}},def))
 local a,b=actor(17),actor(18)
 local ronId;for id,role in pairs(shopData.assignments)do if role=="ron" then ronId=id end end
 assert(ronId and shopData.quests.greetings.purchase.rewardGold==2)
@@ -139,8 +157,126 @@ local function kill(p)
 end
 local snapshot=remotes.GetItemInventory
 local function data(p)return snapshot.OnServerInvoke(p)end
-local function choose(p,id,c)return remotes.UseOwnedInventoryItem.OnServerInvoke(p,id,c or p.Character)end
+local function choose(p,id,c,expected)return remotes.UseOwnedInventoryItem.OnServerInvoke(p,id,c or p.Character,expected)end
 local function count(p,id)local n=0;for _,r in ipairs(data(p).items)do if r.itemId==id then n+=r.quantity end end;return n end
+if ${liveRon} then
+local ron=obj("Model");ron:SetAttribute("NpcSlug","ron")
+assert(dialog.Bind(ron,{Position={}},ronId))
+local selectRemote=remotes.NpcInteractionSelect
+local function chooseRon(p,canOffer)
+ prompts[ron](p)
+ local payload=notices[#notices].data
+ local option=payload.options[1]
+ assert(option.type=="quest_continue" and option.acceptsPurchase==canOffer,"Ron did not offer the starting items")
+ assert(payload.purchaseTutorial==true and payload.toolKeys==nil)
+ if canOffer then
+  local rewards={}
+  for _,row in ipairs(payload.questRewards)do rewards[row.slug]=row.quantity end
+  assert(#payload.questRewards==4 and rewards.iron_ore==2 and rewards.planks==2 and rewards.steel==2 and rewards.gold==2)
+  assert(not rewards.newbie_axe and not rewards.newbie_pickaxe)
+ else assert(payload.questRewards==nil) end
+ local previous=#notices
+ selectRemote.OnServerEvent:Fire(p,option.id)
+ -- The actual selection capability consumes its short-lived token once.
+ local result=notices[#notices].data
+ assert(#notices>previous and result.kind=="quest_result")
+ previous=#notices
+ selectRemote.OnServerEvent:Fire(p,option.id)
+ assert(#notices==previous)
+ return result
+end
+local expected={[2]=2,[3]=2,[4]=2,[61]=2}
+local function exact(p,n) for id in pairs(expected) do assert(count(p,id)==n,tostring(id)) end end
+progression.Attach(a,a.Character)
+exact(a,0)
+assert(chooseRon(a,true).status=="accepted")
+exact(a,2)
+assert(a.Character:GetAttribute("Gold")==2 and a:GetAttribute("CharacterGold")==nil)
+assert(chooseRon(a,false).status=="accepted")
+exact(a,2)
+local received={}
+for _,line in ipairs(receives) do if line[1]==a then received[line[2]]=(received[line[2]] or 0)+line[3] end end
+for id,value in pairs(expected) do assert(received[id]==value) end
+assert(#cashNotices==0 and pgCalls==0)
+
+prompts[jimm](b) -- ordinary visit never shows the guide
+assert(notices[#notices].data.questGuide==nil)
+local impostor=obj("Model");impostor:SetAttribute("NpcRoleId","jimm");impostor:SetAttribute("NpcDefinitionId","wrong")
+module("ShopService").Open(a,"village_blacksmith",impostor)
+assert(notices[#notices].data.questGuide==nil) -- matching role/title is not the bound quest actor
+prompts[jimm](a) -- real authored binding, real ShopOpen and closeout observer
+local opened=notices[#notices].data
+assert(opened.shopId=="village_blacksmith")
+local keys={}
+for _,page in ipairs(opened.pages) do
+ for _,row in ipairs(page.recipes) do
+  if row.product.slug=="newbie_axe" or row.product.slug=="newbie_pickaxe" then
+   assert(not row.unavailable and #row.ingredients==4)
+   keys[row.product.slug]=row.offerKey
+  end
+ end
+end
+assert(keys.newbie_axe and keys.newbie_pickaxe)
+local guide=assert(opened.questGuide)
+assert(guide[keys.newbie_axe]=="newbie_axe" and guide[keys.newbie_pickaxe]=="newbie_pickaxe")
+local length=0;for _ in pairs(guide)do length+=1 end;assert(length==2)
+assert(chooseRon(a,false).status=="complete") -- opening, not buying, remains the completion rule
+exact(a,2)
+local buy=remotes.NpcShopPurchase.OnServerInvoke
+local aResult=buy(a,opened.session,keys.newbie_axe,1)
+assert(aResult.ok and count(a,39)==1 and count(a,41)==0)
+exact(a,1)
+assert(buy(a,opened.session,keys.newbie_axe,1)==aResult)
+exact(a,1)
+local bResult=buy(a,opened.session,keys.newbie_pickaxe,2)
+assert(bResult.ok and count(a,39)==1 and count(a,41)==1)
+exact(a,0)
+assert(buy(a,opened.session,keys.newbie_pickaxe,2)==bResult)
+assert(a.Character:GetAttribute("Gold")==0 and a:GetAttribute("CharacterGold")==nil)
+assert(chooseRon(a,false).status=="complete")
+exact(a,0)
+prompts[jimm](a)
+assert(notices[#notices].data.questGuide==nil) -- later window does not inherit first-view overlays
+
+progression.Attach(b,b.Character)
+local maxOre=catalog.Get(3).maxStack
+assert(inventory.Grant(b,{[3]=30*maxOre}))
+local denied=chooseRon(b,true)
+assert(denied.status=="failed" and denied.failure=="inventory_full")
+assert(count(b,3)==30*maxOre and count(b,2)==0 and count(b,4)==0 and count(b,61)==0)
+assert(inventory.Take(b,{[3]=30*maxOre}))
+assert(chooseRon(b,true).status=="accepted")
+exact(b,2)
+assert(chooseRon(b,false).status=="accepted")
+exact(b,2)
+
+local tight=actor(77)
+progression.Attach(tight,tight.Character)
+assert(inventory.Grant(tight,{[3]=27*maxOre}))
+denied=chooseRon(tight,true)
+assert(denied.status=="failed" and denied.failure=="quest_gold_unavailable")
+assert(count(tight,3)==27*maxOre+2 and count(tight,2)==2 and count(tight,4)==2 and count(tight,61)==0)
+assert(inventory.Take(tight,{[3]=maxOre}))
+assert(chooseRon(tight,true).status=="accepted")
+assert(chooseRon(tight,false).status=="accepted")
+assert(count(tight,3)==26*maxOre+2 and count(tight,2)==2 and count(tight,4)==2 and count(tight,61)==2)
+
+-- Authoring constraints: an incompatible backend must not award money it cannot spend;
+-- an over-budget later offer does not raise the explicitly authored grant.
+local planner=module("PurchaseQuestPlan")
+local wrong=assert(planner.Resolve(shopData,catalog,"greetings"))
+assert(#wrong.packages==0)
+local price=shopData.shops.village_blacksmith.pages[1].recipes[2].ingredients[4]
+assert(price.slug=="gold");price.count=2
+local partial=assert(planner.Resolve(shopData,catalog,"greetings",61))
+assert(#partial.packages==1 and partial.packages[1].slug=="newbie_axe" and partial.rewardGold==2)
+price.count=1
+local budget=shopData.quests.greetings.purchase.materialBudget
+budget.gold=2
+assert(select(2,planner.Resolve(shopData,catalog,"greetings",61))=="quest_invalid_budget")
+budget.gold=nil
+return true
+end
 if not ${usesGold} then
  if ${hasRoster} then profiles[a]={id="saved_fixture",xp=0,gold=7} end
  local legacy=if ${hasRoster} then 7 else 0
@@ -161,11 +297,24 @@ local opened=notices[#notices].data;local axe
 for _,page in ipairs(opened.pages)do for _,r in ipairs(page.recipes)do if r.product.slug=="newbie_axe" then axe=r end end end
 assert(axe and not axe.unavailable)
 local buy=remotes.NpcShopPurchase.OnServerInvoke
+local axeCost={}
+for _,page in ipairs(shopData.shops.village_blacksmith.pages)do
+ for _,recipe in ipairs(page.recipes)do
+  if recipe.product.slug=="newbie_axe" then
+   for _,ingredient in ipairs(recipe.ingredients)do
+    local template=assert(catalog.GetBySlug(ingredient.slug),ingredient.slug)
+    axeCost[template.id]=(axeCost[template.id] or 0)+ingredient.count
+   end
+  end
+ end
+end
+assert(next(axeCost)~=nil)
 assert(buy(a,opened.session,axe.offerKey,1).error=="insufficient_items" and #data(a).items==0)
-assert(inventory.Grant(a,{[2]=1,[3]=1,[4]=1}))
+assert(inventory.Grant(a,axeCost))
 local paid=buy(a,opened.session,axe.offerKey,2)
 assert(paid.ok and paid.nextSeq==3 and buy(a,opened.session,axe.offerKey,2)==paid)
-assert(count(a,2)==0 and count(a,3)==0 and count(a,4)==0 and count(a,39)==1)
+for id in pairs(axeCost)do assert(count(a,id)==0)end
+assert(count(a,39)==1)
 local slot=data(a).items[1];assert(slot.instanceId and slot.equippable and slot.weaponType=="axe" and slot.kind=="tool")
 local equipCount=0;for _,receipt in ipairs(receives)do if receipt[2]==39 then equipCount+=1;assert(receipt[3]==1)end end
 assert(equipCount==1)
@@ -192,7 +341,7 @@ assert(buy(a,opened.session,gold.offerKey,6).ok and count(a,61)==3 and count(a,3
 local goldStack; for _,r in ipairs(data(a).items)do if r.itemId==61 then goldStack=r end end
 assert(goldStack and goldStack.kind=="currency" and goldStack.instanceId==nil and not goldStack.equippable)
 assert(buy(a,opened.session,barter.offerKey,7).error=="owned_items_locked" and count(a,61)==3 and count(a,39)==1)
-assert(inventory.Grant(a,{[2]=1,[3]=1,[4]=1})); assert(buy(a,opened.session,axe.offerKey,8).ok and count(a,39)==2)
+assert(inventory.Grant(a,axeCost)); assert(buy(a,opened.session,axe.offerKey,8).ok and count(a,39)==2)
 local traded=buy(a,opened.session,barter.offerKey,9)
 assert(traded.ok and buy(a,opened.session,barter.offerKey,9)==traded)
 assert(count(a,61)==1 and count(a,39)==1 and count(a,2)==5 and a.Character:GetAttribute("EquippedItemInstanceId")==slot.instanceId)
@@ -216,6 +365,11 @@ assert(count(a,901)==1 and count(a,2)==4)
 local bareOwned; for _,row in ipairs(data(a).items)do if row.itemId==901 then bareOwned=row end end
 assert(bareOwned and bareOwned.instanceId and bareOwned.name=="Unillustrated Tool" and bareOwned.iconKey=="" and not bareOwned.equippable)
 assert(choose(a,bareOwned.instanceId).error=="item_equipment_unavailable" and count(a,901)==1)
+assert(choose(a,"",nil,"obsolete").error=="equipment_changed")
+assert(not choose(a,"",obj("Model"),slot.instanceId).ok and a.Character:GetAttribute("EquippedItemInstanceId")==slot.instanceId)
+assert(choose(a,"",nil,slot.instanceId).ok and a.Character:GetAttribute("EquippedItemInstanceId")==nil)
+assert(count(a,39)==1 and count(a,901)==1)
+for _,row in ipairs(data(a).items)do if row.itemId==39 then assert(row.instanceId==slot.instanceId) end end
 Players.PlayerRemoving:Fire(a)
 local again=actor(17)
 assert(#data(again).items==0 and not choose(again,slot.instanceId).ok and pgCalls==0)
@@ -251,5 +405,5 @@ assert(inventory.Take(restricted,{[3]=oreSize}));assert(accept(restricted)=="acc
 assert(accept(restricted)=="accepted" and count(restricted,61)==2 and #cashNotices==0)
 return true`].join('\n');
  assert.deepEqual(await vm.loadstring(code,'normal-studio-npc-purchase',true)(),[true]);
- console.log('PASS: '+(studio?'Studio simulation':'non-Studio runtime')+(usesGold?'; auto stack, real Ron/Damage rewards, 3/3 Jimm purchase, HUD count/mixed costs/rollback/capacity/idempotency and reconnect.':'; legacy wallet fallback, no inventory currency ('+goldTemplate+(hasRoster?', roster':'')+').'));
+ console.log(liveRon ? 'PASS: actual Ron dialog grants 2 ore/planks/steel and 2 Gold, both 1-Gold Jimm offers, receipts, failed capacity and replay; '+(studio?'Studio VM':'runtime VM') : 'PASS: '+(studio?'Studio simulation':'non-Studio runtime')+(usesGold?'; auto stack, real Ron/Damage rewards, 3/3 Jimm purchase, HUD count/mixed costs/rollback/capacity/idempotency and reconnect.':'; legacy wallet fallback, no inventory currency ('+goldTemplate+(hasRoster?', roster':'')+').'));
 } finally { vm.destroy(); }

@@ -54,6 +54,7 @@ try {
 'modules.ItemInventoryService={Convert=function(p,take,give) converted+=1; local ok,_,why=stack.Apply({[p]={take=take,give=give}});return ok,why end}',
 'modules.StudioEconomyHttp={NpcPurchase=function(owner,id,take,give) durableCalls+=1; assert(owner.accountId==23 and give[39]==1 and take[2]==1 and take[3]==1 and take[4]==1); if durableCalls==1 then lastOp=id; return nil,"economy_unavailable" end; assert(id==lastOp); return {ok=true} end}',
 'modules.WeaponEquipService={ResolveItem=function(item) assert(item.modelSlug=="newbie_axe" and item.balanceId=="weapon_035");return {status="PUBLISHED",modelAssetId="42",balanceId="weapon_035"} end}',
+'modules.PurchaseQuestTutorial={Open=function()return nil end}',
 'modules.ShopOfferBook=(function()',shop('ShopOfferBook'),'end)()',
 'local handler; Instance.new=function(kind) assert(kind=="RemoteFunction");handler={};return handler end',
 'local function start() return (function()', shop('ShopService'), 'end)() end',

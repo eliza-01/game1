@@ -11,6 +11,7 @@ local Guide = require(script.Parent:WaitForChild("QuestDirectionGuide"))
 local PromptLocalization = require(script.Parent:WaitForChild("NpcPromptLocalization"))
 local Modal = require(script.Parent:WaitForChild("NpcModal"))
 local Text = require(script.Parent:WaitForChild("NpcText"))
+local ShopUi = require(script.Parent:WaitForChild("ShopUi"))
 local QuestText = require(script.Parent:WaitForChild("PurchaseQuestText"))
 local Presentation = require(Shared:WaitForChild("npc"):WaitForChild("NpcInteractionPresentation"))
 local Controller = {}
@@ -116,9 +117,25 @@ function Controller.Start()
         local title = label(card, "NpcName", 23)
         title.Position = UDim2.fromOffset(58, 10)
         title.Size = UDim2.new(1, -108, 0, 32)
-        local body = label(card, "Dialogue", 16)
-        body.Position = UDim2.fromOffset(18, 46)
-        body.Size = UDim2.new(1, -36, 0, 69)
+        local content = ShopUi.scroll(card,"DialogueContent")
+        content.Position = UDim2.fromOffset(18,49)
+        content.Size = UDim2.new(1,-36,1,-59)
+        local stack = Instance.new("UIListLayout")
+        stack.SortOrder = Enum.SortOrder.LayoutOrder
+        stack.Padding = UDim.new(0,8)
+        stack.Parent = content
+        local function autoText(name, size, order)
+            local widget = label(content,name,size)
+            widget.LayoutOrder = order
+            widget.Size = UDim2.new(1,-5,0,0)
+            widget.AutomaticSize = Enum.AutomaticSize.Y
+            return widget
+        end
+        local body = autoText("Dialogue",16,1)
+        local function fitContent()
+            limit.MaxSize = Vector2.new(540,math.max(146,stack.AbsoluteContentSize.Y+69))
+        end
+        stack:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitContent)
 
         local close = Instance.new("TextButton")
         close.Name = "Close"
@@ -131,41 +148,56 @@ function Controller.Start()
         close.Parent = card
         close.Activated:Connect(function() gui:Destroy() end)
 
-        local y = 116
         local toolLabels: {[TextLabel]: string} = {}
-        local tools = data.toolKeys or {}
-        for i, key in ipairs(tools) do
-            if type(key) ~= "string" then continue end
-            local tool = Instance.new("Frame")
-            tool.Name = "Tool_" .. i
-            local scale = math.min(0.5, 1 / #tools)
-            tool.Position = UDim2.new((i - 1) * scale, 18, 0, y)
-            tool.Size = UDim2.new(scale, -18, 0, 40)
-            tool.BackgroundTransparency = 1
-            tool.Parent = card
-            local iconKey = toolIcon(key)
-            if iconKey then mount(tool, "ToolIcon", iconKey, 36) end
-            local caption = label(tool, "ToolCaption", 14)
-            local offset = if iconKey then 42 else 0
-            caption.Position = UDim2.fromOffset(offset, 0)
-            caption.Size = UDim2.new(1, -offset, 1, 0)
-            toolLabels[caption] = key
+        local rewardLabels: {[TextLabel]: any} = {}
+        if data.purchaseTutorial==true then
+            local rewards = if type(data.questRewards)=="table" then data.questRewards else {}
+            for i, reward in ipairs(rewards) do
+                if type(reward)~="table" or type(reward.slug)~="string" or type(reward.quantity)~="number"
+                    or reward.quantity<=0 or reward.quantity%1~=0 then continue end
+                local row = ShopUi.frame(content,"QuestReward_"..i)
+                row.LayoutOrder = 2+i
+                row.Size = UDim2.new(1,-5,0,34)
+                local icon = ShopUi.itemIcon(row,reward.slug,31)
+                icon.Position = UDim2.fromOffset(0,1)
+                local caption = label(row,"RewardCaption",15)
+                caption.Position = UDim2.fromOffset(40,0)
+                caption.Size = UDim2.new(1,-40,1,0)
+                rewardLabels[caption] = reward
+            end
+        else
+            local tools = data.toolKeys or {}
+            local toolStrip = ShopUi.frame(content,"ToolPreviews")
+            toolStrip.LayoutOrder = 2
+            toolStrip.Size = UDim2.new(1,-4,0,40)
+            for i, key in ipairs(tools) do
+                if type(key)~="string" then continue end
+                local tool = ShopUi.frame(toolStrip,"Tool_"..i)
+                local scale = math.min(.5,1/#tools)
+                tool.Position = UDim2.new((i-1)*scale,0,0,0)
+                tool.Size = UDim2.new(scale,-6,1,0)
+                local iconKey = toolIcon(key)
+                if iconKey then mount(tool,"ToolIcon",iconKey,36) end
+                local caption = label(tool,"ToolCaption",14)
+                local offset = if iconKey then 42 else 0
+                caption.Position = UDim2.fromOffset(offset,0)
+                caption.Size = UDim2.new(1,-offset,1,0)
+                toolLabels[caption] = key
+            end
+            toolStrip.Visible = next(toolLabels)~=nil
         end
-        if next(toolLabels) then y += 46 end
 
-        local hint = label(card, "QuestStatus", 13)
-        local choices = Instance.new("ScrollingFrame")
-        choices.Name = "Options"
-        choices.BackgroundTransparency = 1
-        choices.BorderSizePixel = 0
-        choices.CanvasSize = UDim2.fromOffset(0, 0)
-        choices.AutomaticCanvasSize = Enum.AutomaticSize.Y
-        choices.ScrollingDirection = Enum.ScrollingDirection.Y
-        choices.ScrollBarThickness = 4
-        choices.Parent = card
+        local instruction = autoText("QuestInstruction",16,900)
+        instruction.Font = Enum.Font.GothamBold
+        instruction.TextColor3 = GOLD
+        local hint = autoText("QuestStatus",13,901)
+        local choices = ShopUi.frame(content,"Options")
+        choices.LayoutOrder = 902
+        choices.Size = UDim2.new(1,-5,0,0)
+        choices.AutomaticSize = Enum.AutomaticSize.Y
         local list = Instance.new("UIListLayout")
         list.SortOrder = Enum.SortOrder.LayoutOrder
-        list.Padding = UDim.new(0, 6)
+        list.Padding = UDim.new(0,6)
         list.Parent = choices
 
         local actions: {[TextButton]: any} = {}
@@ -178,6 +210,13 @@ function Controller.Start()
             title.Text = Text.Name(data.nameKey, data.actorKey, data.displayName)
             body.Text = Text.Phrase(data.textKey)
             for caption, key in pairs(toolLabels) do caption.Text = Text.Phrase(key) end
+            for caption, reward in pairs(rewardLabels) do
+                local item = Items.GetBySlug(reward.slug)
+                local fallback = if item and type(item.name)=="string" and item.name~="" then item.name else reward.slug
+                caption.Text = Text.Phrase("items."..reward.slug,fallback).." ×"..reward.quantity
+            end
+            instruction.Text = if data.purchaseTutorial==true then QuestText.Instruction(Language.Current(),data.questId) else ""
+            instruction.Visible = instruction.Text~=""
             for button, option in pairs(actions) do
                 button.Text = option.literal or (if option.acceptsPurchase then QuestText.Accept(Language.Current())
                     else Text.Phrase(option.key, Text.Phrase(Presentation.ContinueKey, "Continue")))
@@ -185,12 +224,7 @@ function Controller.Start()
             local message = if routeUnavailable then Text.Phrase("quests.route_unavailable")
                 elseif status then QuestText.Status(Language.Current(), status, failure) else ""
             hint.Text, hint.Visible = message, message ~= ""
-            hint.Position = UDim2.fromOffset(18, y)
-            hint.Size = UDim2.new(1, -36, 0, 36)
-            local base = y + (if hint.Visible then 38 else 0)
-            choices.Position = UDim2.fromOffset(18, base)
-            choices.Size = UDim2.new(1, -36, 1, -base - 12)
-            limit.MaxSize = Vector2.new(540, base + math.min(count, 3) * 46 + 16)
+            fitContent()
         end
         local function showRoute(target: any, path: any): boolean
             if typeof(target) ~= "Vector3" then return false end

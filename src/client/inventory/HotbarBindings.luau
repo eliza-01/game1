@@ -1,4 +1,4 @@
--- A shortcut references an inventory slot; it never consumes or copies an item.
+-- Shortcuts reference owned rows; slot compaction must not retarget a bind.
 local Bindings = {}
 function Bindings.Create(config)
     local items, shortcuts = {}, {}
@@ -6,9 +6,20 @@ function Bindings.Create(config)
     local function valid(index, limit)
         return type(index) == "number" and index >= 1 and index <= limit and index == math.floor(index)
     end
+    local function identity(item)
+        return item and (item.instanceId or item.itemId or item.slug)
+    end
+    function self.Find(value, preferred)
+        local item = preferred and items[preferred]
+        if value == nil or identity(item) == value then return item end
+        for slot = 1, config.InventorySlots do
+            local row = items[slot]
+            if identity(row) == value then return row end
+        end
+        return nil
+    end
     function self.SetItems(rows)
         local previous = table.clone(items)
-        local instanceSlots = {}
         table.clear(items)
         for _, row in ipairs(rows) do
             if type(row) == "table" and valid(row.slot, config.InventorySlots)
@@ -16,15 +27,13 @@ function Bindings.Create(config)
                 and (config.StubLetters[row.weaponType] or (type(row.itemId) == "number"
                     and type(row.quantity) == "number" and row.quantity > 0)) then
                 items[row.slot] = row
-                if row.instanceId then instanceSlots[row.instanceId] = row.slot end
             end
         end
         for index = 1, config.HotbarSlots do
             local slot = shortcuts[index]
             local old = slot and previous[slot]
-            if old and old.instanceId then
-                shortcuts[index] = instanceSlots[old.instanceId]
-            elseif not items[slot] then shortcuts[index] = nil end
+            local fresh = old and self.Find(identity(old), slot)
+            shortcuts[index] = fresh and fresh.slot
         end
     end
     function self.Item(slot) return items[slot] end
@@ -32,9 +41,11 @@ function Bindings.Create(config)
     function self.Assign(index, slot)
         local item = items[slot]
         if not valid(index, config.HotbarSlots) or not valid(slot, config.InventorySlots) or not item then return false end
-        if item.instanceId then
-            if not item.equippable then return false end
-        elseif not config.StubLetters[item.weaponType] then return false end
+        if not item.consumable then
+            if item.instanceId then
+                if not item.equippable then return false end
+            elseif not config.StubLetters[item.weaponType] then return false end
+        end
         shortcuts[index] = slot
         return true
     end

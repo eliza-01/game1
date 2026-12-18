@@ -10,6 +10,7 @@ local TILE = Color3.fromRGB(35,47,55)
 local WIDTH, HEIGHT = 720, 486
 Panel.SlotSize = 66
 Panel.SlotGap = 7
+Panel.ActiveTabStyle = table.freeze({Background = GOLD, Text = DARK})
 Panel.StatAttributes = table.freeze({"Level","HP","MaxHP","Damage","CritChance"})
 
 local function place(item, parent, name, x, y, w, h, z)
@@ -57,7 +58,7 @@ local function number(value)
     return if typeof(value) == "number" then string.format("%.0f",value) else "—"
 end
 
-function Panel.Create(gui, config, owned, consumables)
+function Panel.Create(gui, config)
     local root = place(Instance.new("Frame"),gui,"InventoryPanel",0,0,WIDTH,HEIGHT,2)
     shape(root,DARK,14,Color3.fromRGB(77,90,93))
     root.AnchorPoint = Vector2.new(.5,.5)
@@ -78,11 +79,8 @@ function Panel.Create(gui, config, owned, consumables)
     close.Text = "×"
     close.TextSize = 23
     local title = label(root,"Title",20,13,340,36,23,INK,true)
-    local ownedStatus, unequip
-    if owned then
-        ownedStatus = label(root,"OwnedStatus",258,14,282,32,12,MUTED,false)
-        unequip = button(root,"Unequip",549,15,109,32)
-    end
+    local status = label(root,"InventoryStatus",380,14,277,32,12,MUTED,false)
+    status.TextXAlignment = Enum.TextXAlignment.Right
     local equipment = label(root,"EquipmentHeading",20,65,240,26,15,GOLD,true)
     local gearIcons = {"GearHead","GearShoulders","GearUpper","GearGloves","GearLower","GearBoots"}
     for i, key in ipairs({"head","shoulders","upper","gloves","lower","boots"}) do
@@ -91,21 +89,22 @@ function Panel.Create(gui, config, owned, consumables)
         shape(box,TILE,7,Color3.fromRGB(53,67,75))
         Icons.Mount(box,gearIcons[i],MUTED,.60,nil,.60)
     end
-    local statsHeading = label(root,"StatsHeading",20,246,236,22,15,GOLD,true)
+    local hands = place(Instance.new("Frame"),root,"WeaponHands",20,246,217,76,3)
+    hands.BackgroundTransparency = 1
+    local handLabels = {}
+    local handX = (217 - (2 * Panel.SlotSize + 9)) / 2
+    for i, hand in ipairs({"left", "right"}) do
+        handLabels[hand] = label(hands,hand,handX+(i-1)*(Panel.SlotSize+9),Panel.SlotSize+1,Panel.SlotSize,16,11,MUTED,true)
+        handLabels[hand].TextXAlignment = Enum.TextXAlignment.Center
+    end
+    local statsHeading = label(root,"StatsHeading",20,339,236,22,15,GOLD,true)
     local stats = {}
     for i, key in ipairs({"level","hp","damage","crit"}) do
-        local y = 273 + (i-1)*23
+        local y = 364 + (i-1)*23
         local info = label(root,"Stat_"..key,20,y,151,21,13,MUTED,false)
         local value = label(root,"Value_"..key,166,y,70,21,13,INK,true)
         value.TextXAlignment = Enum.TextXAlignment.Right
         stats[key] = {label=info,value=value}
-    end
-    local useButton, useStatus
-    if consumables then
-        useButton = button(root,"UseItem",20,375,216,34)
-        useButton.Visible = false
-        useStatus = label(root,"UseItemStatus",20,413,216,45,12,MUTED,false)
-        useStatus.Text = ""
     end
     local divider = place(Instance.new("Frame"),root,"Divider",250,64,1,400,3)
     divider.BackgroundColor3 = Color3.fromRGB(57,68,71)
@@ -120,6 +119,9 @@ function Panel.Create(gui, config, owned, consumables)
         local function name(key) return Language.Translate("hud.inventory_"..key) end
         title.Text = name("title")
         equipment.Text = name("equipment")
+        local russian = Language.Current() == "ru-ru"
+        handLabels.left.Text = if russian then "Левая рука" else "Left hand"
+        handLabels.right.Text = if russian then "Правая рука" else "Right hand"
         statsHeading.Text = name("stats")
         emptyGrid.Text = name("empty")
         for key,stat in stats do stat.label.Text = name(key) end
@@ -129,9 +131,10 @@ function Panel.Create(gui, config, owned, consumables)
     local locale = Language.Changed:Connect(translate)
     gui.Destroying:Connect(function() locale:Disconnect() end)
     return {
-        Root=root, Grid=grid, Toggle=toggle, Close=close, OwnedStatus=ownedStatus, Unequip=unequip, Use=useButton, UseStatus=useStatus, Tabs=tabs, EmptyCategory=emptyGrid,
+        Root=root, Grid=grid, Hands=hands, HandX=handX, Toggle=toggle, Close=close, Status=status, Tabs=tabs, EmptyCategory=emptyGrid,
         Resize=function(width,height)
             scale.Scale = math.max(.2,math.min(1,(width-24)/WIDTH,(height-100)/HEIGHT))
+            return scale.Scale
         end,
         RenderStats=function(character)
             local function attr(key) return character and character:GetAttribute(key) end
@@ -142,8 +145,8 @@ function Panel.Create(gui, config, owned, consumables)
         end,
         SetTab=function(active)
             for key,item in tabs do
-                item.BackgroundColor3 = if active == key then GOLD else TILE
-                item.TextColor3 = if active == key then DARK else INK
+                item.BackgroundColor3 = if active == key then Panel.ActiveTabStyle.Background else TILE
+                item.TextColor3 = if active == key then Panel.ActiveTabStyle.Text else INK
             end
         end,
     }

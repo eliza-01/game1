@@ -1,5 +1,5 @@
 --!strict
--- Gold projection; the existing coin Frame is the desktop inventory hit target.
+-- Gold projection; the existing coin Frame also opens inventory.
 local Players=game:GetService("Players")
 local Input=game:GetService("UserInputService")
 local TextService=game:GetService("TextService")
@@ -43,9 +43,9 @@ function View.Start()
     local connections: {RBXScriptConnection}={}
     local watched: Model?=nil
     local inventoryStarted=false
-    if desktop then gui:SetAttribute("DevInventoryState","waiting_character") end
+    gui:SetAttribute("DevInventoryState","waiting_character")
     local function startInventory()
-        if not desktop or inventoryStarted then return end
+        if inventoryStarted then return end
         inventoryStarted=true
         gui:SetAttribute("DevInventoryState","initializing")
         task.spawn(function()

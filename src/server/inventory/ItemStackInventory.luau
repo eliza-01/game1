@@ -109,15 +109,27 @@ function Inventory.Create(catalog, maxSlots, newInstanceId, Kind)
         return transact(changes, existingTransfer, false, nil)
     end
 
-    function api.Purchase(owner, costs, results, canSpend)
-        if type(costs) ~= "table" or next(costs) == nil or type(results) ~= "table" or next(results) == nil then
-            return false, owner, "invalid_offer"
-        end
+    local function authoredExchange(owner, costs, results, canSpend)
         for id in pairs(costs) do
             local item = type(id) == "number" and catalog.Get(id)
             if not item or item.retired then return false, owner, "unpublished_offer" end
         end
         return transact({[owner] = {take = costs, give = results}}, false, true, canSpend)
+    end
+
+    function api.Purchase(owner, costs, results, canSpend)
+        if type(costs) ~= "table" or next(costs) == nil or type(results) ~= "table" or next(results) == nil then
+            return false, owner, "invalid_offer"
+        end
+        return authoredExchange(owner,costs,results,canSpend)
+    end
+
+    -- Quest rewards can mint ordinary owned equipment. Quest debits are
+    -- deliberately stack-only until there is general unique-item protection.
+    function api.QuestExchange(owner, costs, results)
+        if type(costs) ~= "table" or type(results) ~= "table"
+            or (next(costs) == nil and next(results) == nil) then return false, owner, "invalid_items" end
+        return authoredExchange(owner,costs,results,nil)
     end
 
     function api.Snapshot(owner)

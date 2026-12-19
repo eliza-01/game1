@@ -2129,6 +2129,34 @@ return table.freeze({
                     ["ko-kr"] = "그렘린",
                 },
             },
+            ["actors.npc_role_r_0995834cd5224828963e48e4988daab8_name"] = {
+                ["source"] = "@actors.npc_role_r_0995834cd5224828963e48e4988daab8_name",
+                ["translations"] = {
+                    ["ru-ru"] = "Рон",
+                    ["en-us"] = "Ron",
+                },
+            },
+            ["actors.npc_role_r_0995834cd5224828963e48e4988daab8_title"] = {
+                ["source"] = "@actors.npc_role_r_0995834cd5224828963e48e4988daab8_title",
+                ["translations"] = {
+                    ["ru-ru"] = "Охранник",
+                    ["en-us"] = "Guard",
+                },
+            },
+            ["actors.npc_role_jimm_name"] = {
+                ["source"] = "@actors.npc_role_jimm_name",
+                ["translations"] = {
+                    ["ru-ru"] = "Джимм",
+                    ["en-us"] = "Jimm",
+                },
+            },
+            ["actors.npc_role_jimm_title"] = {
+                ["source"] = "@actors.npc_role_jimm_title",
+                ["translations"] = {
+                    ["ru-ru"] = "Кузнец",
+                    ["en-us"] = "Warsmith",
+                },
+            },
         },
         ["items"] = {
             ["items.wood"] = {

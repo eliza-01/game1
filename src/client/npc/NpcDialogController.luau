@@ -55,6 +55,7 @@ function Controller.Start()
 
     local pending: {id: string, apply: (any) -> ()}? = nil
     local activeTarget: string? = nil
+    local authoredTracking, authoredRevision = false, 0
     local activeDialog: ScreenGui? = nil
     local activeNpc: string? = nil
     local activeInteraction: string? = nil
@@ -62,7 +63,7 @@ function Controller.Start()
     player.CharacterRemoving:Connect(function()
         pending, activeTarget = nil, nil
         table.clear(arrivals)
-        Guide.Stop()
+        if not authoredTracking then Guide.Stop() end
     end)
     local function present(data: any)
         if data.character and data.character~=player.Character then return end
@@ -71,6 +72,7 @@ function Controller.Start()
         if activeDialog and npcId and activeNpc==npcId and activeInteraction==interactionId then return end
         local destination = if type(data.targetNpcId) == "string" and data.targetNpcId ~= "" then data.targetNpcId else nil
         local arrivalAtOpen = if destination then arrivals[destination] or 0 else 0
+        local revisionAtOpen = authoredRevision
         local gui = Instance.new("ScreenGui")
         gui.Name = "Game1NpcDialog"
         gui.ResetOnSpawn = false
@@ -184,9 +186,10 @@ function Controller.Start()
             gui:Destroy()
             -- A prompt reached while this card or its reply was pending must
             -- not relight the same guide when the older route arrives.
-            if destination and (arrivals[destination] or 0) > arrivalAtOpen then return true end
+            if authoredTracking or authoredRevision ~= revisionAtOpen
+                or (destination and (arrivals[destination] or 0) > arrivalAtOpen) then return true end
             activeTarget = destination
-            Guide.Start(target, path, destination ~= nil)
+            Guide.Start(target, path, destination ~= nil, true)
             return true
         end
 
@@ -285,7 +288,19 @@ function Controller.Start()
         translate()
     end
     opened.OnClientEvent:Connect(function(data)
-        if type(data) ~= "table" or player:GetAttribute("CharacterCreationPending") then return end
+        if type(data) ~= "table" then return end
+        if data.kind == "authored_quest_guide" then
+            local revision = data.revision
+            if type(revision) ~= "number" or revision % 1 ~= 0 or revision <= authoredRevision then return end
+            -- Authored progress is scoped to the player session, not a respawn.
+            -- One visual follows the new root; legacy dialog replies cannot recapture it.
+            authoredRevision, authoredTracking = revision, data.tracking == true
+            activeTarget = nil
+            if authoredTracking and typeof(data.target) == "Vector3" then Guide.Start(data.target,nil,true)
+            else Guide.Stop() end
+            return
+        end
+        if player:GetAttribute("CharacterCreationPending") then return end
         if data.kind == "quest_route_reached" then
             local id = data.targetNpcId
             if data.character == player.Character and type(id) == "string" then

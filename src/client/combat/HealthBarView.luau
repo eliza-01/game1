@@ -2,6 +2,7 @@
 local TweenService = game:GetService("TweenService")
 local TextService = game:GetService("TextService")
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
+local NpcText = require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("NpcText"))
 local IconView = require(script.Parent:WaitForChild("MonsterIconView"))
 local Rarity = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("monster"):WaitForChild("MonsterRarity"))
 local HealthBarView = {}
@@ -52,14 +53,12 @@ local function rawDisplayName(model: Model, monster: boolean): string
         end
         local testName=model:GetAttribute("MonsterDisplayName")
         if model:GetAttribute("Game1GameplayTestOwner")~=nil and type(testName)=="string" and testName~="" then return testName end
-        local slug = model:GetAttribute("NpcSlug") or model:GetAttribute("MonsterSlug")
+        local slug = model:GetAttribute("MonsterSlug")
         if typeof(slug) == "string" and Language.Has("actors." .. slug) then
             return Language.Translate("actors." .. slug)
         end
     end
-    local text = if monster then tostring(model:GetAttribute("NpcDisplayName")
-        or model:GetAttribute("MonsterDisplayName")
-        or model:GetAttribute("NpcSlug")
+    local text = if monster then tostring(model:GetAttribute("MonsterDisplayName")
         or model:GetAttribute("MonsterSlug") or model.Name):gsub("_", " ")
         else tostring(model:GetAttribute("CharacterDisplayName") or model.Name)
     -- English monster slugs/names are always title-cased, including multiword names.
@@ -67,23 +66,6 @@ local function rawDisplayName(model: Model, monster: boolean): string
         return (text:gsub("(%a)([%w']*)", function(first, tail)
             return first:upper() .. tail:lower()
         end))
-    end
-    return text
-end
-
-local NpcDisplayNameFormatter = require(script.Parent:WaitForChild("NpcDisplayNameFormatter"))
-local function displayName(model: Model, monster: boolean): string
-    local personalName = model:GetAttribute("NpcDisplayName")
-    local nameKey = model:GetAttribute("NpcDisplayNameKey")
-    if type(nameKey) == "string" and Language.Has(nameKey) then return Language.Translate(nameKey) end
-    local actorKey = model:GetAttribute("NpcActorNameKey")
-    if type(actorKey) == "string" and Language.Has(actorKey) then return Language.Translate(actorKey) end
-    if model:GetAttribute("NpcDefinitionId") ~= nil and type(personalName) == "string" and personalName ~= "" then
-        return personalName -- explicit name, no slug formatter or digit stripping
-    end
-    local text = rawDisplayName(model, monster)
-    if model:GetAttribute("Game1NpcRuntime") == true or model:GetAttribute("NpcSlug") ~= nil then
-        return NpcDisplayNameFormatter.Format(text)
     end
     return text
 end
@@ -255,9 +237,11 @@ function HealthBarView.Create(): any
     function view.ApplyStyle(settings: {[string]: any})
         if not model then return end
         currentStyle = settings
-        local personalName = model:GetAttribute("NpcDisplayName")
-        local hasPersonalName = model:GetAttribute("NpcDefinitionId") ~= nil and type(personalName) == "string" and personalName ~= ""
-        nameText = if hasPersonalName then displayName(model, monster) else Language.FromSource(displayName(model, monster))
+        if model:GetAttribute("Game1NpcRuntime") == true or model:GetAttribute("NpcSlug") ~= nil then
+            nameText = NpcText.ModelName(model)
+        else
+            nameText = Language.FromSource(rawDisplayName(model, monster))
+        end
         title.Text = nameText
         level = if monster then tonumber(model:GetAttribute("Level")) else nil
         number.Visible = monster and level ~= nil and level > 0
@@ -280,20 +264,28 @@ function HealthBarView.Create(): any
         local levelWidth = if number.Visible then measure(number.Text, levelSize) + 5 else 0
         local lineWidth = math.max(width + 28, nameWidth + starWidth + levelWidth + 6)
         local role = model:GetAttribute("NpcTitle")
+        local roleKey = model:GetAttribute("NpcTitleKey")
+        if type(roleKey) == "string" and Language.Has(roleKey) then role = Language.Translate(roleKey) end
         npcTitleHeight = 0
-        if model:GetAttribute("NpcDefinitionId") ~= nil and type(role) == "string" and role ~= "" then
+        if model:GetAttribute("NpcDefinitionId") ~= nil and type(role) == "string" and role:find("%S") then
             if not npcTitle then
                 npcTitle = title:Clone()
                 npcTitle.Name = "NpcTitle"
-                npcTitle.TextColor3 = Color3.fromRGB(228, 194, 115)
+                npcTitle.Font = Enum.Font.GothamMedium
+                npcTitle.TextColor3 = Color3.fromRGB(176, 184, 194)
+                npcTitle.TextTransparency = 0.12
+                npcTitle.TextStrokeTransparency = 0.28
+                npcTitle.TextTruncate = Enum.TextTruncate.AtEnd
                 npcTitle.Parent = gui
             end
             npcTitle.Text = role
             npcTitle.TextSize = math.max(10, titleSize - 2)
             npcTitleHeight = npcTitle.TextSize + 4
-            lineWidth = math.max(lineWidth, measure(role, npcTitle.TextSize) + 6)
+            lineWidth = math.max(lineWidth, math.min(measure(role, npcTitle.TextSize) + 6, math.max(200,width + 28)))
             npcTitle.Position = UDim2.fromOffset(0, portraitHeight)
             npcTitle.Size = UDim2.fromOffset(lineWidth, npcTitleHeight)
+        elseif npcTitle then
+            npcTitle.Text = ""
         end
         local statsHeight = if hasPortrait then 17 else 0
         if hasPortrait then
@@ -431,7 +423,7 @@ function HealthBarView.Create(): any
             connect(model:GetAttributeChangedSignal(attribute), function() view.ApplyStyle(currentStyle) end)
         end
         if model:GetAttribute("Game1NpcRuntime") == true or model:GetAttribute("NpcSlug") ~= nil then
-            for _, attribute in ipairs({"NpcTitle", "NpcDefinitionId"}) do
+            for _, attribute in ipairs({"NpcTitle", "NpcTitleKey", "NpcDefinitionId"}) do
                 connect(model:GetAttributeChangedSignal(attribute), function() view.ApplyStyle(currentStyle) end)
             end
         end

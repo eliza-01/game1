@@ -26,7 +26,12 @@ class M455Localization(unittest.TestCase):
         self.assertEqual(set(self.catalog['locales']), set(LOCALES))
         self.assertGreaterEqual(len(self.entries), 115)
         for key, row in self.entries.items():
-            self.assertEqual(set(row['translations']), set(LOCALES), key)
+            if key.startswith('actors.npc_role_'):
+                self.assertIn('en-us', row['translations'], key)
+                self.assertLessEqual(set(row['translations']), set(LOCALES), key)
+                self.assertEqual(row['source'], '@' + key)
+            else:
+                self.assertEqual(set(row['translations']), set(LOCALES), key)
             self.assertTrue(all(v.strip() for v in row['translations'].values()), key)
             source_placeholders = set(re.findall(r'{([a-z_]+)}', row['source']))
             for locale, translated in row['translations'].items():

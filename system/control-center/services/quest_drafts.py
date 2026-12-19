@@ -12,7 +12,8 @@ _MAX_DIALOG_TEXT = 4000
 _ITEM_ACTION_KEYS = ('require', 'take', 'give')
 AUTHORING_CAPABILITIES = {'middleDialogText': True, 'middleItemActions': True, 'emptyObjectives': True,
                           'obtainObjective': True, 'questActivation': True, 'instantRewardDialogue': True, 'multipleObtainItems': True, 'startItems': True,
-                          'instantReplicaTitle': True, 'instantAuthorTitle': True, 'runtimeInstantTitle': True}
+                          'instantReplicaTitle': True, 'instantAuthorTitle': True, 'runtimeInstantTitle': True,
+                          'questItemExchanges': True, 'terminalTalk': True}
 
 
 def _id(value, field):
@@ -37,8 +38,7 @@ def _objective_items(value, label, min_items=1):
 
 
 def _item_actions(value, index):
-    # Authoring only. Runtime must check require/take against committed ownership,
-    # then apply take+give and the stage receipt together after capacity validation.
+    # Legacy require data remains editable/round-trippable but cannot be activated.
     if not isinstance(value, dict) or set(value) - set(_ITEM_ACTION_KEYS):
         raise ValueError(f'Цель {index}: неизвестное действие с предметами')
     actions = {}
@@ -84,7 +84,7 @@ def instant_author_title(record):
 
 def validate_draft(value):
     required = {'id', 'giverNpcId', 'objectives'}
-    allowed = required | {'title', 'authorTitle', 'description', 'turnInNpcId', 'dialogs', 'rewards', 'completionMode', 'startItems'}
+    allowed = required | {'title', 'authorTitle', 'description', 'turnInNpcId', 'dialogs', 'rewards', 'completionMode', 'startItems', 'startTakeItems', 'finishTakeItems'}
     if not isinstance(value, dict) or not required <= set(value) or set(value) - allowed:
         raise ValueError('Некорректные поля квеста')
     if 'completionMode' in value and value['completionMode'] != 'instant':
@@ -146,7 +146,7 @@ def validate_draft(value):
         item_objective = kind in ('obtain', 'possess')
         target_key = 'itemId' if item_objective else 'targetId'
         required_fields = {'id', 'type', 'count', target_key}
-        allowed_fields = required_fields | ({'dialogText', 'itemActions'} if kind == 'talk' else set())
+        allowed_fields = required_fields | ({'dialogText', 'itemActions', 'endsQuest'} if kind == 'talk' else set())
         if not required_fields <= set(row) or set(row) - allowed_fields:
             raise ValueError(f'Цель {index}: некорректные поля')
         ident_row = _id(row['id'], f'Цель {index}')
@@ -170,14 +170,22 @@ def validate_draft(value):
             objective['dialogText'] = line
         if 'itemActions' in row:
             objective['itemActions'] = _item_actions(row['itemActions'], index)
+        if 'endsQuest' in row:
+            if row['endsQuest'] is not True or index != len(objectives):
+                raise ValueError(f'Этап {index}: завершать квест может только последний диалог.')
+            objective['endsQuest'] = True
         normalized.append(objective)
+    start_take = _objective_items(value.get('startTakeItems', []), 'Забрать при принятии', min_items=0)
+    finish_take = _objective_items(value.get('finishTakeItems', []), 'Забрать в финале', min_items=0)
     start_items = _objective_items(value.get('startItems', []), 'Выдача при принятии', min_items=0)
-    if instant and (start_items or normalized or giver != turn_in or description.strip()
+    if instant and (start_items or start_take or normalized or giver != turn_in or description.strip()
                     or any(dialogs.get(key, '').strip() for key in ('active', 'ready', 'completed'))
                     or rewards['gold'] or rewards['xp']):
         raise ValueError('Диалог с выдачей: один NPC, одна реплика и предметы, без целей, других реплик и числовых наград.')
     return {**({'completionMode': 'instant'} if instant else {}),
             **({'startItems': start_items} if start_items else {}),
+            **({'startTakeItems': start_take} if start_take else {}),
+            **({'finishTakeItems': finish_take} if finish_take else {}),
             **({'title': title.strip()} if not instant else {}),
             **({'authorTitle': author_title} if author_title else {}),
             'id': ident, 'description': description,
@@ -229,10 +237,14 @@ class QuestDrafts:
             npc_ids = {row['id'] for row in refs['npcs']}
             monster_ids = {row['id'] for row in refs['monsters']}
             item_ids = {row['id'] for row in refs['items']}
-            if draft['giverNpcId'] not in npc_ids or draft['turnInNpcId'] not in npc_ids:
+            terminal = draft['objectives'] and draft['objectives'][-1].get('endsQuest')
+            if draft['giverNpcId'] not in npc_ids or (not terminal and draft['turnInNpcId'] not in npc_ids):
                 raise ValueError('Выдающий NPC или NPC сдачи не найден в реестре')
             if any(row['itemId'] not in item_ids for row in draft.get('startItems', [])):
                 raise ValueError('Предмет для выдачи при принятии не найден в реестре.')
+            for field, caption in (('startTakeItems', 'Забрать при принятии'), ('finishTakeItems', 'Забрать в финале')):
+                if any(row['itemId'] not in item_ids for row in draft.get(field, [])):
+                    raise ValueError(f'{caption}: предмет не найден в Items.')
             if any(row['itemId'] not in item_ids for row in draft['rewards']['items']):
                 raise ValueError('Предмет награды не найден в реестре')
             for index, row in enumerate(draft['objectives'], 1):

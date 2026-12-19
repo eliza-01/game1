@@ -11,16 +11,18 @@ from services.mnpc_capture_bridge import request_studio
 from services.item_catalog import ICON_GROUPS, ICON_KEYS, ItemCatalog
 from services.npc_shop_publication import publication_view
 from services.quest_drafts import QuestDrafts, instant_author_title, validate_draft
-from services import quest_definitions
+from services import quest_definitions, npc_roles
 
 
 class QuestDialogCatalog:
-    def __init__(self, root: Path, localization=None):
+    def __init__(self, root: Path, localization=None, *, role_localization=None, npc_spawns=None):
         self.root = root
         self.path = root / 'assets/manifests/quest-dialogs.model.json'
         self.lock = RLock()
         self.localization = localization or (lambda: read_catalog(root))
         self.drafts = QuestDrafts(root)
+        self.role_localization = role_localization
+        self.npc_spawns = npc_spawns
 
     def read(self):
         with self.lock:
@@ -31,6 +33,10 @@ class QuestDialogCatalog:
             return data
 
     def snapshot(self):
+        with self.lock:
+            return self._snapshot_locked()
+
+    def _snapshot_locked(self):
         data = self.read()
         shops = data.get('shops') or {}
         capabilities, shop_views = set(), {key: {'shopId': key, 'roles': []} for key in shops}
@@ -45,17 +51,21 @@ class QuestDialogCatalog:
                 if action['type'] == 'open_shop' and isinstance(shop_id, str) and shop_id in shop_views and shop_id not in bound:
                     bound.add(shop_id)
                     shop_views[shop_id]['roles'].append(role_id)
+        placed = npc_roles.read_placements(self.root)
+        behavior = npc_roles.legacy_behaviors(data, placed)
         try:
             items = ItemCatalog(self.root).load()
         except (OSError, ValueError, KeyError, TypeError):
             # A missing or unreadable item projection must not break draft, role or route editing.
             publication = {'available': False, 'items': [], 'retiredSlugs': [], 'bindingIssues': [], 'shops': {}}
         else:
-            publication = publication_view(data, items)
+            publication = publication_view(data, items, reachable_roles=set(behavior.values()) if placed is not None else None)
         groups = self.localization()['groups']
         identities, actor_keys = self._identity_preview(data)
-        # Expose referenced actor translations as well as quest strings without duplicating the catalog.
-        texts = {**groups.get('quests', {}), **{key: groups['actors'][key] for key in actor_keys
+        role_placements, effective = npc_roles.placement_views(data, placed, behavior)
+        role_keys = {role.get(field) for role in data.get('roles', {}).values() for field in ('nameKey', 'titleKey')}
+        texts = {**groups.get('quests', {}), **{key: groups['actors'][key] for key in actor_keys | role_keys |
+                                              {row['assetNameKey'] for row in role_placements}
                                               if key in groups.get('actors', {})}}
         legacy_labels = {}
         for ident, definition in data.get('questDefinitions', {}).items():
@@ -65,7 +75,41 @@ class QuestDialogCatalog:
                     legacy_labels[ident] = label
         return {**data, 'texts': texts, 'npcIdentityPreview': identities, 'instantLegacyAuthorTitles': legacy_labels,
                 'capabilities': sorted(capabilities), 'shops': shops, 'shopBindings': shop_views,
-                'shopPublication': publication, 'shopIconGroups': ICON_GROUPS}
+                'shopPublication': publication, 'shopIconGroups': ICON_GROUPS,
+                'roleEditor': self.role_localization is not None and self.npc_spawns is not None,
+                'rolePlacements': role_placements, 'presentationByDefinition': effective}
+
+    def save_role(self, payload):
+        if self.role_localization is None:
+            raise RuntimeError('Редактор ролей недоступен: нужен общий каталог локализации.')
+        with self.lock:
+            data = self.read()
+            role_id, labels, role = npc_roles.prepare_edit(data, payload)
+            old = self.path.read_bytes()
+            written = None
+            try:
+                with self.role_localization.edit_role_labels(labels) as changed:
+                    roles = data.setdefault('roles', {})
+                    if changed or roles.get(role_id) != role:
+                        roles[role_id] = role
+                        data['revision'] += 1
+                        self._persist(data)
+                        written = self.path.read_bytes()
+            except Exception:
+                if written is not None and self.path.read_bytes() == written:
+                    from services.projection_io import atomic_text
+                    atomic_text(self.path, old.decode('utf-8'), newline='')
+                raise
+            return {**self.snapshot(), 'savedRoleId': role_id}
+
+    def assign_role(self, payload):
+        if self.npc_spawns is None:
+            raise RuntimeError('Назначение ролей недоступно.')
+        with self.lock:
+            data = self.read()
+            role_id, spawn_id, revision = npc_roles.prepare_assignment(data, payload)
+            self.npc_spawns.set_npc_role(spawn_id, revision, role_id)
+            return self.snapshot()
 
     def _identity_preview(self, data):
         try:

@@ -33,6 +33,10 @@ class M600(unittest.TestCase):
         self.assertIn('at = now, unlockedHouse = nil', server)
     def test_npc_format_only(self):
         hud = read('src/client/combat/HealthBarView.luau')
-        self.assertIn('return NpcDisplayNameFormatter.Format(text)', hud)
+        self.assertIn('NpcText.ModelName(model)', hud)
         self.assertIn('model:GetAttribute("Game1NpcRuntime") == true or model:GetAttribute("NpcSlug") ~= nil', hud)
-        self.assertIn('gsub("%d+", "")', read('src/client/combat/NpcDisplayNameFormatter.luau'))
+        text = read('src/client/npc/NpcText.luau')
+        self.assertIn('Formatter.Format(inherited,actorKey)', text)
+        formatter = read('src/client/combat/NpcDisplayNameFormatter.luau')
+        self.assertIn('assetKey:match("_(%d+)$")', formatter)
+        self.assertNotIn('gsub("%d+", "")', formatter)

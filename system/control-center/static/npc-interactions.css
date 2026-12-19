@@ -19,6 +19,21 @@
 #quest-dialog-status[data-tone=error] { border-color:#d9896f; }
 #quest-dialog-assignment { margin:14px 0; }
 #quest-dialog-role-label { max-width:26rem; margin-bottom:14px; }
+.npc-role-workspace { grid-column:1/-1; display:grid; gap:12px; min-width:0; }
+.npc-role-heading,.npc-role-controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.npc-role-heading { justify-content:space-between; }
+.npc-role-heading strong { min-width:0; overflow-wrap:anywhere; }
+.npc-role-form,.npc-role-placements { display:grid; gap:8px; border:1px solid var(--line); padding:10px; border-radius:8px; min-width:0; }
+.npc-role-form :is(h3,small),.npc-role-placements :is(h3,p) { margin:0; overflow-wrap:anywhere; }
+.npc-role-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; }
+.npc-role-fields :is(label,input),.npc-role-placement select { min-width:0; width:100%; }
+.npc-role-placement { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1.25fr) auto; align-items:center; gap:7px; padding-top:7px; border-top:1px solid var(--line); min-width:0; }
+.npc-role-placement-name { min-width:0; overflow-wrap:anywhere; font-size:.86rem; }
+.npc-role-placement select { text-overflow:ellipsis; }
+@media (max-width:640px) {
+  .npc-role-placement { grid-template-columns:minmax(0,1fr) auto; }
+  .npc-role-placement-name { grid-column:1/-1; }
+}
 .npc-interaction-flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:12px; }
 .npc-interaction-card,.shop-publication,.shop-editor,.shop-bindings,.shop-picker,.shop-recipe-card {
   min-width:0; border:1px solid var(--line); border-radius:10px; padding:clamp(12px,1.5vw,18px);

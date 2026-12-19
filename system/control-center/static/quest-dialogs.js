@@ -15,15 +15,20 @@
     busy=value; get('content').inert=value; root.querySelector('[role=tablist]').inert=value;
     get('reload').disabled=value; get('content').setAttribute('aria-busy',String(value));
   };
+  const roleEditor=ui.rolesWorkspace({catalog:()=>catalog,render,tell,setBusy,dirtyChanged:()=>syncDirty(),
+    complete:(data,id,message)=>{accept(data);if(data.roles?.[id])picker.value=id;previousRole=picker.value;render();tell(message);}});
+  let previousRole='';
   const shop=ui.shopWorkspace({catalog:()=>catalog,accept,render,tell,setBusy,refresh,
     dirtyChanged:()=>syncDirty()});
-  function syncDirty(){get('dirty').hidden=!(shop.dirty() || questDirty);}
+  function syncDirty(){get('dirty').hidden=!(shop.dirty() || questDirty || roleEditor.dirty());}
   function accept(data){
     catalog=data;shop.update(data);
     const previous=picker.value;
-    picker.replaceChildren(...Object.entries(data.roles || {}).map(([id,r])=>new Option(text(r.nameKey)+' · '+id,id)));
+    picker.replaceChildren(...Object.entries(data.roles || {}).map(([id,r])=>
+      new Option(text(r.nameKey)+(r.titleKey ? ' · '+text(r.titleKey) : ''),id)));
     if(data.roles?.[previous])picker.value=previous;
     picker.disabled=!picker.options.length;
+    previousRole=picker.value;
     get('revision').textContent='Ревизия '+data.revision;
   }
   async function refresh(onSuccess){
@@ -31,12 +36,12 @@
     try{
       const data=await request('/api/quest-dialogs',{cache:'no-store'});
       if(typeof onSuccess==='function')onSuccess();
-      accept(data);render();tell((shop.dirty() || questDirty)?'Каталог обновлён. Несохранённые изменения остались в этой вкладке.':'');
+      accept(data);render();tell((shop.dirty() || questDirty || roleEditor.dirty())?'Каталог обновлён. Несохранённые изменения остались в этой вкладке.':'');
     }catch(error){tell('Не удалось загрузить каталог: '+error.message+'. Нажмите «Обновить», чтобы повторить.','error');}
     finally{setBusy(false);}
   }
   const descriptions={
-    roles:'Выберите роль, чтобы увидеть диалог, квест и действия её NPC.',
+    roles:'Создайте роль с именем и титулом, затем выберите размещённого NPC ниже.',
     dialogs:'Содержание диалогов и их связи с ролями. Тексты показаны на русском, если есть перевод.',
     quests:'Черновики квестов: настройте начало, промежуточные этапы и завершение.',
     routes:'Посмотрите, куда ведёт каждый квест. Редактирование и сохранение маршрута выполняются в Roblox Studio.',
@@ -77,6 +82,7 @@
   }
   function roles(){
     const id=picker.value,r=catalog.roles?.[id];
+    if(catalog.roleEditor)roleEditor.draw(flow,id);
     if(!r)return;
     const ids=Object.entries(catalog.assignments || {}).filter(([,value])=>value===id).map(([k])=>k);
     const role=card('Роль: '+text(r.nameKey),ids.length?'Назначено NPC: '+ids.length:'Не назначена ни одному NPC',id);
@@ -93,9 +99,9 @@
       }
       d.append(list);role.append(d);
     }
-    flow.append(role);
+    if(!catalog.roleEditor)flow.append(role);
     const dialog=catalog.dialogs?.[r.dialog];
-    if(!dialog){flow.append(card('Диалог не найден','Проверьте ссылку роли на диалог.',r.dialog));return;}
+    if(!dialog){if(r.dialog)flow.append(card('Диалог не найден','Проверьте ссылку роли на диалог.',r.dialog));return;}
     flow.append(card('Диалог',text(dialog.textKey),(dialog.kind==='service'?'Сервисный':'Сюжетный')+' · '+r.dialog+' · '+(dialog.textKey || 'без ключа')));
     const q=catalog.quests?.[dialog.quest];
     const quest=card('Квест',q?text(q.titleKey):dialog.quest?'Не найден: '+dialog.quest:'Квест не назначен',q?text(q.objectiveKey):'');
@@ -133,6 +139,7 @@
   const questItemActions=[['take','Забрать','Списать у игрока.'],['give','Выдать','Выдать игроку.']];
   const questActionKeys=['require',...questItemActions.map(([key])=>key)];
   const legacyAvailability=step=>step.itemActions?.require || [];
+  const terminalTalk=record=>record.objectives?.at(-1)?.endsQuest === true ? record.objectives.at(-1) : null;
   const questTalkDrafts=new WeakMap(), questObtainDrafts=new WeakMap();
   const questBadId='[a-z0-9][a-z0-9_]{0,63}';
   function focusQuest(key){
@@ -176,7 +183,8 @@
     if(!questDrafts)return;
     if(support.questActivation)notes.append(el('p','Прогресс пока сохраняется только до выхода из обычной игровой сессии.','muted'));
     const refs={...questDrafts.references,npcs:questDrafts.references.npcs.map(row=>{
-      const nameKey=catalog.roles?.[catalog.assignments?.[row.id]]?.nameKey;
+      const role=catalog.roleEditor ? catalog.presentationByDefinition?.[row.id] : catalog.assignments?.[row.id];
+      const nameKey=catalog.roles?.[role]?.nameKey;
       return nameKey?{...row,name:text(nameKey)}:row;
     })};
     const selectLabel=(name,field)=>{
@@ -228,13 +236,15 @@
       const npc=labels.npcs.get(draft.giverNpcId) || 'NPC пока не выбран';
       parent.replaceChildren(el('strong',npc),el('h4',draft.authorTitle||'Диалог с выдачей','npc-quest-quote'),
         el('p',visibleReplica(draft) || 'Реплика ещё не написана.','npc-quest-quote'));
+      const take=(draft.finishTakeItems || []).filter(row=>row.itemId && row.count>0);
+      if(take.length)parent.append(el('p','Забрать: '+itemText(take),'npc-quest-quote'));
       const rewards=draft.rewards.items.filter(row=>row.itemId && row.count>0);
       if(rewards.length){
         const list=el('ul');
         for(const row of rewards)list.append(el('li',itemText([row])));
         parent.append(list);
       }
-      const claim=button('Забрать',()=>{},'primary');claim.disabled=true;
+      const claim=button(take.length?'Подтвердить':'Забрать',()=>{},'primary');claim.disabled=true;
       parent.append(claim);
     };
     const list=el('section',undefined,'npc-quest-list');
@@ -317,6 +327,7 @@
         const line=(parent,key,value)=>{if(value)parent.append(el('p',key+': '+value,'npc-quest-quote'));};
         story.append(el('h4','Начало · '+giver));
         line(story,'Реплика',draft.dialogs.offer);
+        if(draft.startTakeItems?.length)line(story,'Забрать при принятии',itemText(draft.startTakeItems));
         if(draft.startItems?.length)line(story,'Выдача при принятии',itemText(draft.startItems));
         if(draft.objectives.length){
           story.append(el('h4','Промежуточные этапы'));
@@ -327,7 +338,8 @@
             const kind=[...questKinds,legacyQuestKind].find(([id])=>id===objective.type)?.[1] || objective.type;
             const step=el('li',objective.items?kind+': '+itemText(objective.items)+' (все)':
               kind+': '+target+(objective.type==='talk'&&objective.count===1?'':' ×'+objective.count));
-            line(step,'Реплика',objective.dialogText);
+            if(objective.endsQuest)step.append(el('strong',' · Завершает квест'));
+            line(step,objective.endsQuest?'Финальная реплика':'Реплика',objective.dialogText);
             const legacy=legacyAvailability(objective);
             if(legacy.length)step.append(el('p','Старое условие наличия (только чтение): '+itemText(legacy)));
             for(const [action,title] of questItemActions){
@@ -338,7 +350,13 @@
           }
           story.append(steps);
         }
+        if(terminalTalk(draft)){
+          if(draft.finishTakeItems?.length || draft.rewards.items.length)
+            story.append(el('p','Перед активацией перенесите предметы отдельного финала в последний этап.','npc-quest-compat'));
+          preview.append(story);return;
+        }
         story.append(el('h4','Завершение · '+turnIn));
+        if(draft.finishTakeItems?.length)line(story,'Забрать',itemText(draft.finishTakeItems));
         line(story,'Перед сдачей',draft.dialogs.ready);
         line(story,'После сдачи',draft.dialogs.completed);
         const rewards=draft.rewards.items.map(item=>(labels.items.get(String(item.itemId)) || item.itemId)+' ×'+item.count);
@@ -353,6 +371,7 @@
     if(!questEdit){layout.append(list);if(Object.keys(definitions).length || !support.questActivation)flow.append(activeQuests);return;}
     const form=el('form',undefined,'npc-interaction-card npc-quest-editor');
     const instant=questEdit.completionMode==='instant';
+    const terminal=terminalTalk(questEdit);
     const heading=el('h3',instant?'Диалог с выдачей':questOriginal?'Редактор черновика':'Новый квест');
     heading.id='npc-quest-editor-title';
     form.setAttribute('aria-labelledby',heading.id);form.append(heading);
@@ -419,6 +438,17 @@
       add.disabled=rows.length>=50;
       return add;
     }
+    function takeGroup(parent,key,label){
+      const rows=questEdit[key] || [];
+      if(!support.questItemExchanges && !rows.length)return;
+      const section=el('div',undefined,'npc-quest-group');
+      const record=next=>{if(next.length)questEdit[key]=next;else delete questEdit[key];};
+      section.append(el('strong',label),
+        el('small','Забирать пока можно только складываемые предметы. Инструменты и оружие можно выдавать.','muted'));
+      itemRows(section,rows,key,label,record);
+      if(support.questItemExchanges)section.append(addRow(rows,key,'+ Забрать',record));
+      parent.append(section);
+    }
     const first=group(instant?'Диалог':'Начало','start');
     const npc=tag(select(refs.npcs,questEdit.giverNpcId,v=>questEdit.giverNpcId=v,{required:true}),'quest-npc');
     first.append(selectLabel('Выдающий NPC',npc),paragraph(instant?'Реплика NPC':'Начальная реплика NPC',
@@ -429,7 +459,7 @@
         if(mode.checked){
           const previous=questEdit;
           const advanced=previous.objectives.length || previous.turnInNpcId && previous.turnInNpcId!==previous.giverNpcId ||
-            previous.description || previous.rewards.items.length || previous.rewards.gold || previous.rewards.xp ||
+            previous.description || previous.rewards.items.length || previous.rewards.gold || previous.rewards.xp || previous.finishTakeItems?.length ||
             ['active','ready','completed'].some(key=>previous.dialogs[key]);
           if(advanced && !confirm('При сохранении конечной реплики этапы и прежнее завершение не войдут в новый сценарий. Снимите отметку до сохранения, чтобы вернуть их.')){
             mode.checked=false;return;
@@ -437,14 +467,17 @@
           questEdit={id:previous.id,authorTitle:previous.title,description:'',giverNpcId:previous.giverNpcId,
             turnInNpcId:previous.giverNpcId,completionMode:'instant',objectives:[],
             dialogs:{offer:previous.dialogs.offer,active:'',ready:'',completed:''},
-            rewards:{gold:0,xp:0,items:previous.startItems || []}};
+             rewards:{gold:0,xp:0,items:previous.startItems || []},
+             ...(previous.startTakeItems?.length?{finishTakeItems:previous.startTakeItems}:{})};
           standardByInstant.set(questEdit,previous);
         }else{
           const previous=standardByInstant.get(questEdit);
           const base=previous || {id:questEdit.id,title:questEdit.authorTitle||'',description:'',objectives:[],
             dialogs:{active:'',ready:'',completed:''},rewards:{gold:0,xp:0,items:[]}};
           questEdit={...base,giverNpcId:questEdit.giverNpcId,turnInNpcId:previous?.turnInNpcId || '',
-            dialogs:{...base.dialogs,offer:questEdit.dialogs.offer},startItems:questEdit.rewards.items};
+             dialogs:{...base.dialogs,offer:questEdit.dialogs.offer},startItems:questEdit.rewards.items};
+           if(questEdit.finishTakeItems?.length)questEdit.startTakeItems=questEdit.finishTakeItems;
+           else delete questEdit.startTakeItems;
         }
         dirty();render();focusQuest('quest-terminal');
       };
@@ -452,11 +485,12 @@
     }
     let finish;
     if(!instant){
+    takeGroup(first,'startTakeItems','Забрать при принятии');
     if(support.startItems || questEdit.startItems?.length){
       const startGroup=el('div',undefined,'npc-quest-group');
       const rows=questEdit.startItems || [];
       const record=next=>{if(next.length)questEdit.startItems=next;else delete questEdit.startItems;};
-      startGroup.append(el('strong','Выдать при принятии'),el('p','Игрок получит предметы после кнопки «Принять», не при открытии разговора.','muted'));
+       startGroup.append(el('strong','Выдать при принятии'),el('p','Предметы меняются только после «Принять». Если обмен не проходит, квест не начнётся.','muted'));
       itemRows(startGroup,rows,'starter','Выдача при принятии',record);
       if(support.startItems)startGroup.append(addRow(rows,'starter','Добавить предмет при принятии',record));
       first.append(startGroup);
@@ -466,24 +500,66 @@
       paragraph('Квест выполняется',questEdit.dialogs.active,v=>questEdit.dialogs.active=v));
     first.append(optional);
     const goals=group('Промежуточные этапы','middle');
-    if(!questEdit.objectives.length)goals.append(el('p','Пока нет промежуточных этапов. Можно сохранить только начало и завершение.','muted'));
+    if(!questEdit.objectives.length)goals.append(el('p','Можно оставить только начало и завершение: добавьте реплику или обмен в финале.','muted'));
     else goals.append(el('p','Этапы идут сверху вниз. «Получить» считает новые предметы, когда этот этап активен.','muted'));
 
     function talkDetails(objective,index){
       const details=el('div',undefined,'npc-quest-talk');
-      details.append(paragraph('Реплика NPC',objective.dialogText,v=>{
+      if(support.terminalTalk || objective.endsQuest){
+        const id='terminal-'+index;
+        const final=tag(el('input'),id);final.type='checkbox';final.checked=Boolean(objective.endsQuest);
+        final.disabled=!support.terminalTalk || index!==questEdit.objectives.length-1;
+        final.onchange=()=>{
+          if(final.checked)objective.endsQuest=true;else delete objective.endsQuest;
+          dirty();render();focusQuest(id);
+        };
+        details.append(ui.label('Завершить квест здесь',final));
+        if(final.disabled && !final.checked)details.append(el('small','Завершить квест может только последний этап.','muted'));
+      }
+      details.append(paragraph(objective.endsQuest?'Финальная реплика NPC':'Реплика NPC',objective.dialogText,v=>{
         if(v==='')delete objective.dialogText;
         else objective.dialogText=v;
       }));
       const panel=el('div',undefined,'npc-quest-talk-items');
-      if(support.questActivation)panel.append(el('p','Простой диалог можно активировать. Забрать и выдать предметы на этом этапе пока можно только настроить в черновике.','npc-quest-compat'));
+      if(!support.questItemExchanges)panel.append(el('p','Для активации обменов нужен обновлённый Host Agent. Эти строки пока сохраняются в черновике.','npc-quest-compat'));
+      if(objective.endsQuest){
+        panel.append(el('p','Эта реплика и обмен завершают квест одной кнопкой. NPC и реплики отдельного финала сохранены в черновике и вернутся при снятии отметки.','muted'));
+        const pendingTake=questEdit.finishTakeItems || [], pendingGive=questEdit.rewards.items;
+        if(pendingTake.length || pendingGive.length){
+          panel.append(el('p','Перед активацией перенесите предметы отдельного финала в этот этап.','npc-quest-compat'));
+          if(pendingTake.length)panel.append(el('p','Забрать: '+itemText(pendingTake)));
+          if(pendingGive.length)panel.append(el('p','Выдать: '+itemText(pendingGive)));
+          panel.append(button('Перенести предметы в этап',()=>{
+            const merge=(a,b)=>{
+              const counts=new Map();
+              for(const row of [...a,...b])counts.set(row.itemId,(counts.get(row.itemId)||0)+row.count);
+              return [...counts].map(([itemId,count])=>({itemId,count}));
+            };
+            const take=merge(objective.itemActions?.take||[],pendingTake),give=merge(objective.itemActions?.give||[],pendingGive);
+            if([take,give].some(side=>side.length>50 || side.some(row=>!row.itemId || !Number.isInteger(row.count) || row.count>1000000))){
+              tell('Не удалось перенести предметы: проверьте позиции и суммарные количества.','error');return;
+            }
+            if(!confirm('Перенести предметы из отдельного финала в этот этап? Количества одинаковых предметов сложатся.'))return;
+            objective.itemActions={...objective.itemActions,...(take.length?{take}:{}),...(give.length?{give}:{})};
+            delete questEdit.finishTakeItems;questEdit.rewards.items=[];
+            dirty();render();focusQuest('terminal-'+index);
+          }));
+        }
+        if(questEdit.rewards.gold || questEdit.rewards.xp)panel.append(el('p','В отдельном финале есть старые числовые награды. Чтобы удалить их, снимите отметку, поправьте финал и снова отметьте этап.','npc-quest-compat'));
+      }
       panel.append(el('strong','Действия с предметами'),el('p','Можно забрать и выдать предметы в одном диалоге.','muted'));
       const buttons=el('div',undefined,'npc-quest-actions');
       panel.append(buttons);
       const legacy=legacyAvailability(objective);
       if(legacy.length){
         panel.append(el('p','Старое условие наличия (только чтение): '+itemText(legacy)+
-          '. Оно сохранится без изменений при сохранении этого черновика.','npc-quest-compat'));
+          '. Для активации его нужно удалить.','npc-quest-compat'),
+          button('Удалить старое условие',()=>{
+            if(!confirm('Удалить старое условие «Попросить» из черновика?'))return;
+            delete objective.itemActions.require;
+            if(!Object.keys(objective.itemActions).length)delete objective.itemActions;
+            dirty();render();focusQuest('step-'+index);
+          },'quiet-danger'));
       }
       for(const [key,title,meaning] of questItemActions){
         const rows=objective.itemActions?.[key] || [];
@@ -519,8 +595,8 @@
           kind.value=objective.type;return;
         }
         if(objective.type==='talk'){
-          questTalkDrafts.set(objective,{targetId:objective.targetId,dialogText:objective.dialogText,itemActions:objective.itemActions});
-          delete objective.dialogText;delete objective.itemActions;
+          questTalkDrafts.set(objective,{targetId:objective.targetId,dialogText:objective.dialogText,itemActions:objective.itemActions,endsQuest:objective.endsQuest});
+          delete objective.dialogText;delete objective.itemActions;delete objective.endsQuest;
         }
         if(objective.type==='obtain')questObtainDrafts.set(objective,objective.items?{items:objective.items}:{itemId:objective.itemId,count:objective.count});
         objective.type=kind.value;delete objective.itemId;delete objective.targetId;delete objective.items;
@@ -535,6 +611,7 @@
           objective.targetId=previous?.targetId || '';
           if(previous?.dialogText!==undefined)objective.dialogText=previous.dialogText;
           if(previous?.itemActions!==undefined)objective.itemActions=previous.itemActions;
+          if(previous?.endsQuest && index===questEdit.objectives.length-1)objective.endsQuest=true;
         }
         dirty();render();focusQuest(stepKey);
       };
@@ -567,7 +644,7 @@
           [questEdit.objectives[target],questEdit.objectives[index]]=[questEdit.objectives[index],questEdit.objectives[target]];
           dirty();render();focusQuest('step-'+target);
         });
-        b.disabled=target<0 || target>=questEdit.objectives.length;
+        b.disabled=target<0 || target>=questEdit.objectives.length || Boolean(objective.endsQuest || questEdit.objectives[target]?.endsQuest);
         return b;
       };
       actions.append(move(-1,'Выше'),move(1,'Ниже'));
@@ -580,19 +657,23 @@
       row.append(actions);goals.append(row);
     });
     const add=tag(button('Добавить цель',()=>{
-      const index=questEdit.objectives.length;
-      questEdit.objectives.push({id:ui.nextId(questEdit.objectives,'step_'),type:'kill',targetId:'',count:1});
+      const index=questEdit.objectives.length-(terminal?1:0);
+      questEdit.objectives.splice(index,0,{id:ui.nextId(questEdit.objectives,'step_'),type:'kill',targetId:'',count:1});
       dirty();render();focusQuest('step-'+index);
     }),'add-step');
     add.disabled=questEdit.objectives.length>=100;goals.append(add);
 
+    if(!terminal){
     finish=group('Завершение','finish');
     finish.append(selectLabel('NPC сдачи',select(refs.npcs,questEdit.turnInNpcId,v=>questEdit.turnInNpcId=v,{empty:'Тот же, что выдаёт'})));
     const dialogueFields=el('div',undefined,'npc-quest-fields');
     dialogueFields.append(paragraph('Реплика перед сдачей',questEdit.dialogs.ready,v=>questEdit.dialogs.ready=v),
       paragraph('Финальная реплика NPC',questEdit.dialogs.completed,v=>questEdit.dialogs.completed=v));
     finish.append(dialogueFields);
+    }
     }else finish=first;
+    if(finish){
+    takeGroup(finish,'finishTakeItems',instant?'Забрать в диалоге':'Забрать в финале');
     const rewardGroup=el('div',undefined,'npc-quest-group');
     rewardGroup.append(el('h5',instant?'Выдать и завершить':'Награды'));finish.append(rewardGroup);
     if(!instant)rewardGroup.append(el('p','Золото выбирается как обычный предмет. Награды игрок увидит перед сдачей.','muted'));
@@ -606,6 +687,7 @@
     }
     itemRows(rewardGroup,questEdit.rewards.items,'reward','Награда',()=>{});
     rewardGroup.append(addRow(questEdit.rewards.items,'reward','Добавить предмет',()=>{}));
+    }
     if(instant){
       const preview=el('div',undefined,'npc-quest-preview-flow');
       const section=group('Как увидит игрок','preview');
@@ -641,6 +723,10 @@
       if(!questEdit.objectives.length && !support.emptyObjectives){
         tell('Текущий Host Agent пока не сохраняет квест без промежуточных этапов. Черновик оставлен в редакторе.','error');return;
       }
+      if(!support.questItemExchanges && (questEdit.startTakeItems?.length || questEdit.finishTakeItems?.length) ||
+          !support.terminalTalk && terminal){
+        tell('Обновите Host Agent: текущая версия не сохранит новый обмен или завершение.','error');return;
+      }
       if(questEdit.objectives.some(step=>step.dialogText!==undefined && !support.middleDialogText ||
           step.itemActions!==undefined && !support.middleItemActions)){
         tell('Текущий Host Agent не сохраняет реплики или действия промежуточного диалога. Черновик оставлен в редакторе.','error');return;
@@ -660,11 +746,12 @@
             retained?.title===draft.title.trim()) &&
           retained?.dialogs.offer===draft.dialogs.offer && sameRows(draft.rewards.items,retained?.rewards.items) &&
           sameRows(draft.startItems,retained?.startItems) &&
+          sameRows(draft.startTakeItems,retained?.startTakeItems) && sameRows(draft.finishTakeItems,retained?.finishTakeItems) &&
           retained?.objectives.length===draft.objectives.length && draft.objectives.every((step,i)=>{
           const current=retained.objectives[i];
           if(current.id!==step.id || current.type!==step.type || current.count!==step.count ||
               current.itemId!==step.itemId || current.targetId!==step.targetId || !sameRows(step.items,current.items) ||
-              step.dialogText!==undefined && current.dialogText!==step.dialogText)return false;
+              current.endsQuest!==step.endsQuest || step.dialogText!==undefined && current.dialogText!==step.dialogText)return false;
           return questActionKeys.every(key=>{
             const expected=step.itemActions?.[key] || [], actual=current.itemActions?.[key] || [];
             return actual.length===expected.length && expected.every((item,n)=>actual[n].itemId===item.itemId&&actual[n].count===item.count);
@@ -713,8 +800,11 @@
       if(dest===undefined)return;e.preventDefault();activate(tabs[dest].dataset.npcTab,true);
     };
   });
-  picker.onchange=render;get('reload').onclick=()=>refresh();
-  const guard=e=>{if(shop.dirty() || questDirty){e.preventDefault();e.returnValue='';}};
+  picker.onchange=()=>{
+    if(!roleEditor.choose(()=>{previousRole=picker.value;render();},picker.value,previousRole))picker.value=previousRole;
+  };
+  get('reload').onclick=()=>refresh();
+  const guard=e=>{if(shop.dirty() || questDirty || roleEditor.dirty()){e.preventDefault();e.returnValue='';}};
   window.addEventListener('beforeunload',guard);
   window.game1QuestDialogsLoad=()=>{
     if(matchMedia('(max-width: 1050px)').matches && root.getBoundingClientRect().top>innerHeight)

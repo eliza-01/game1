@@ -74,18 +74,72 @@ class QuestDefinitionTest(unittest.TestCase):
         self.assertEqual(self.write('delete', {'revision': 2, 'id': self.draft['id']})[0], 200)
         self.assertEqual(self.store.path.read_bytes(), written)
 
-    def test_legacy_or_future_drafts_keep_payload_but_do_not_activate(self):
+    def test_legacy_possession_and_require_remain_draft_only(self):
         original = self.store.path.read_bytes()
         for index, objective in enumerate((
             {'id': 'x', 'type': 'possess', 'itemId': self.gold, 'count': 2},
             {'id': 'x', 'type': 'talk', 'targetId': self.npc, 'count': 1,
-             'dialogText': 'Держи', 'itemActions': {'give': [{'itemId': self.gold, 'count': 1}]}},
+             'dialogText': 'Держи', 'itemActions': {'require': [{'itemId': self.gold, 'count': 1}]}},
         ), 1):
             self.draft['objectives'] = [objective]
             self.save(index - 1, self.draft['id'] if index > 1 else None)
             self.assertEqual(self.activate(index)[0], 400)
             self.assertEqual(self.store.drafts.read()['drafts'][0]['objectives'], [objective])
             self.assertEqual(self.store.path.read_bytes(), original)
+
+    def test_talk_exact_multiple_materials_two_tools_terminal_and_separate_finishes(self):
+        rows = {'take': [{'itemId': ident, 'count': 2} for ident in (2, 3, 4, 61)],
+                'give': [{'itemId': ident, 'count': 1} for ident in (39, 41)]}
+        objective = {'id': 'trade', 'type': 'talk', 'targetId': self.npc, 'count': 1,
+                     'dialogText': 'Одна финальная реплика.', 'itemActions': rows}
+        self.draft['objectives'] = [objective]
+        self.draft['startItems'] = rows['take']
+        self.draft['rewards']['items'] = []
+        self.save()
+        code, result = self.activate()
+        self.assertEqual(code, 200, result)
+        self.assertEqual(result['definition']['objectives'], [objective])
+        self.assertEqual(result['definition']['version'], 2)
+        self.assertEqual(result['definition']['dialogs']['completed'], 'Прими награду')
+        self.draft['id'] = 'terminal_sample'
+        objective['endsQuest'] = True
+        self.draft['rewards']['items'] = [{'itemId': 61, 'count': 1}]
+        self.save(1)
+        self.assertEqual(self.activate(2)[0], 400)
+        self.draft['rewards']['items'] = []
+        self.save(2, self.draft['id'])
+        code, result = self.activate(3)
+        self.assertEqual(code, 200, result)
+        self.assertEqual(result['definition']['objectives'], [objective])
+        self.assertEqual(result['definition']['turnInNpcId'], self.npc)
+        self.assertEqual(result['definition']['dialogs']['completed'], '')
+        self.assertEqual(self.store.drafts.read()['drafts'][-1]['dialogs']['completed'], 'Прими награду')
+        self.draft['id'] = 'bad_terminal'
+        self.draft['objectives'].append({'id': 'x', 'type': 'kill', 'targetId': self.monster, 'count': 1})
+        self.assertEqual(self.write('save',{'revision':3,'originalId':None,'draft':self.draft})[0],400)
+
+    def test_start_and_finish_exchange_without_middle(self):
+        self.draft.update(objectives=[], startTakeItems=[{'itemId': 2, 'count': 1}],
+                          startItems=[{'itemId': 39, 'count': 1}],
+                          finishTakeItems=[{'itemId': 3, 'count': 1}])
+        self.draft['rewards']['items']=[{'itemId': 41, 'count': 1}]
+        self.save()
+        code, result = self.activate()
+        self.assertEqual(code,200,result)
+        self.assertEqual(result['definition']['version'],2)
+        for key in ('objectives','startTakeItems','startItems','finishTakeItems'):
+            self.assertEqual(result['definition'][key], self.draft[key])
+
+    def test_instant_take_only_cannot_leak_debit_into_old_runtime(self):
+        self.draft={'id':'one_exchange','authorTitle':'Сдать руду','completionMode':'instant','giverNpcId':self.npc,
+                    'objectives':[],'dialogs':{'offer':'Оставь две руды, пожалуйста.'},
+                    'finishTakeItems':[{'itemId':3,'count':2}]}
+        self.save()
+        code,result=self.activate()
+        self.assertEqual(code,200,result)
+        self.assertEqual(result['definition']['version'],2)
+        self.assertEqual(result['definition']['rewards'],{'items':[]})
+        self.assertEqual(result['definition']['finishTakeItems'],self.draft['finishTakeItems'])
 
     def test_ordered_kill_obtain_talk_uses_same_npc_and_item_identity(self):
         self.draft['objectives'].extend([
@@ -108,8 +162,10 @@ class QuestDefinitionTest(unittest.TestCase):
         self.assertEqual(code, 400, result)
         self.assertIn('сохранённых персонажей', result['error'])
 
-    def test_reject_stale_no_goals_numeric_rewards_and_unique_gear(self):
+    def test_reject_stale_no_finish_numeric_rewards_and_unsupported_debit(self):
         self.draft['objectives'] = []
+        self.draft['dialogs']['completed'] = ''
+        self.draft['rewards']['items'] = []
         self.save()
         for revision in (0, 1):
             self.assertEqual(self.activate(revision)[0], 400)
@@ -117,7 +173,8 @@ class QuestDefinitionTest(unittest.TestCase):
         self.draft['rewards']['xp'] = 4
         self.save(1, self.draft['id'])
         self.assertEqual(self.activate(2)[0], 400)
-        self.draft['rewards'] = {'gold': 0, 'xp': 0, 'items': [{'itemId': 39, 'count': 1}]}
+        self.draft['rewards']['xp'] = 0
+        self.draft['finishTakeItems'] = [{'itemId': 39, 'count': 1}]
         self.save(2, self.draft['id'])
         self.assertEqual(self.activate(3)[0], 400)
         self.assertNotIn(self.draft['id'], self.store.read().get('questDefinitions', {}))
@@ -201,7 +258,7 @@ class QuestDefinitionTest(unittest.TestCase):
                                   'itemId':1,'count':1}]
         self.assertEqual(self.write('save',{'revision':0,'originalId':None,'draft':self.draft})[0],400)
         self.draft['objectives']=[{'id':'gather','type':'obtain','itemId':1,'count':1}]
-        self.draft['startItems']=[{'itemId':39,'count':1}]
+        self.draft['startItems']=[{'itemId':39,'count':31}]
         self.save()
         self.assertEqual(self.activate()[0],400)
         self.assertEqual(self.store.drafts.read()['drafts'][0]['objectives'],self.draft['objectives'])

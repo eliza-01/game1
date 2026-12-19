@@ -51,7 +51,10 @@ class NpcAuthoring(unittest.TestCase):
         ident = next(k for k, v in snapshot['assignments'].items() if v == 'jimm')
         self.assertEqual(snapshot['npcIdentityPreview'][ident]['assetSlug'], 'warsmith')
         self.assertEqual(snapshot['texts']['actors.warsmith']['translations']['ru-ru'], 'Кузнец')
-        self.assertEqual(snapshot['roles']['jimm']['nameKey'], 'quests.jimm')
+        role_key=self.base['roles']['jimm']['nameKey']
+        self.assertEqual(snapshot['roles']['jimm']['nameKey'],role_key)
+        self.assertNotEqual(role_key,'actors.warsmith')
+        self.assertIn(role_key,snapshot['texts'])
         self.assertEqual(snapshot['texts']['quests.ron']['translations']['ru-ru'], 'Рон')
 
     def test_edit_shop_roundtrip_revision_and_empty_draft_page(self):

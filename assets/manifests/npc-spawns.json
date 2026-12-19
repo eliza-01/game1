@@ -52,7 +52,8 @@
         "markerPath": "Workspace.Game1Authoring.NpcSpawns.Guard_02_7b6f92b8",
         "syncedAtUtc": "2026-11-20T15:23:39.185314Z"
       },
-      "npcDefinitionId": "npc_7b6f92b8a5734282b50bde01ef420933"
+      "npcDefinitionId": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "roleId": "r_0995834cd5224828963e48e4988daab8"
     },
     "spawn-2057f9cd572c4a97b64d2b0d4191b6df": {
       "spawnId": "spawn-2057f9cd572c4a97b64d2b0d4191b6df",

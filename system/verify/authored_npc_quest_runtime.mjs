@@ -9,7 +9,8 @@ const read = p => { try { return readFileSync(new URL(p,checkout),'utf8') }
 const modules = {};
 const vm = await LuauState.createAsync();
 for (const [name, dir] of Object.entries({
-  NpcQuestFlow:'server/npc',NpcQuestRuntime:'server/npc',NpcDialogService:'server/npc',
+  NpcQuestFlow:'server/npc',NpcQuestRuntime:'server/npc',NpcDialogService:'server/npc',NpcPlacedRole:'server/npc',
+  QuestGuideDestination:'server/npc',
   NpcInteractionPolicy:'server/npc',NpcCapabilityRegistry:'server/npc',ItemInventoryService:'server/inventory',
   ItemStackInventory:'server/inventory',OwnershipKind:'shared/items',ActorDamageSignals:'server/combat',ServerEventOrder:'server'
 })) {
@@ -27,7 +28,17 @@ local function signal()
     return {Connect=function(_,f)table.insert(calls,f)end,
         Fire=function(_,...) for _,f in ipairs(calls) do f(...) end end}
 end
-local remotes, bound, history={}, {}, {}
+local remotes, bound, history, guidance={}, {}, {}, {}
+local world={NPCs={},Monsters={}}
+local workspace={FindFirstChild=function(_,key) if world[key] then return {GetChildren=function()return world[key]end} end end}
+local mt={}
+local Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},mt)end}
+mt.__sub=function(a,b)return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
+mt.__index={Dot=function(a,b)return a.X*b.X+a.Y*b.Y+a.Z*b.Z end}
+local function part(p)
+    local pos=if p then Vector3.new(p.x,p.y,p.z) else Vector3.new(0,0,0)
+    return {Position=pos,IsA=function(_,class)return class=="BasePart" end}
+end
 local time,guid=100,0
 local os={clock=function() return time end}
 local function tree()
@@ -40,7 +51,8 @@ local t=tree()
 local script={Parent=t}
 local Players={PlayerRemoving=signal()}
 local function actor(attrs)
-    return {Parent=true,GetAttribute=function(_,n) return attrs[n] end, SetAttribute=function(_,n,value) attrs[n]=value end}
+    return {Parent=true,GetAttribute=function(_,n) return attrs[n] end, SetAttribute=function(_,n,value) attrs[n]=value end,
+        FindFirstChild=function()return part()end,IsA=function(_,class)return class=="Model" end}
 end
 local function player()
     return {Character=actor({LifeState="Alive"}),Parent=Players,GetAttribute=function() return nil end}
@@ -60,7 +72,8 @@ local Instance={new=function(class)
         return {Event=e,Fire=function(_,...)e:Fire(...)end}
     end
     local obj={OnServerEvent=signal(),FireClient=function(_,who,view)
-        table.insert(history,{owner=who,view=view})
+        if view.kind=="authored_quest_guide" then table.insert(guidance,{owner=who,view=view})
+        else table.insert(history,{owner=who,view=view}) end
     end}
     return setmetatable(obj,{__newindex=function(v,k,value)
         if k=="Name" then remotes[value]=v end
@@ -75,6 +88,7 @@ local function require(name)
 end
 `;
 const defs=`
+loaded.MonsterSpawnRegistry={records={}}
 local permissions={tradeable=true}
 local templates = {[1]={kind="material",maxStack=5,permissions=permissions,slug="wood",name="Wood"},
     [2]={kind="material",maxStack=2,permissions=permissions,slug="planks",name="Planks"},
@@ -118,8 +132,10 @@ local function def(id,giver,ender,steps,rewards)
         rewards={items=rewards or {}}}
 end
 local catalog={quests={},questDefinitions={},questPresentation={menu_named={title="Starter Supplies"}},
-    assignments={shop="smith"},roles={smith={nameKey="smith"}}}
-loaded.NpcSpawnRegistry={definitions={shop={assetSlug="warsmith",name="Smith"},talker={assetSlug="guard",name="Guard"}}}
+    assignments={shop="smith"},roles={smith={nameKey="smith",dialog="smith"}},dialogs={smith={}}}
+loaded.NpcSpawnRegistry={definitions={shop={assetSlug="warsmith",name="Smith"},talker={assetSlug="guard",name="Guard"}},
+    records={{npcDefinitionId="shop",monsterSlug="warsmith"},{npcDefinitionId="talker",monsterSlug="guard"}}}
+loaded.LanguageContract={Translate=function(_,key) if key=="smith" then return "Smith" end; return key end}
 catalog.questDefinitions.test=def("test","giver","shop",{
     {id="kill_a",type="kill",targetId="monster_001",count=2},
     {id="obtain_a",type="obtain",itemId=1,count=2},
@@ -152,9 +168,20 @@ require("NpcCapabilityRegistry").Register("open_shop",function()shopCount+=1 end
 local service=require("NpcDialogService")
 service.Start()
 local function npc(id)
-    local m=actor({NpcSlug=id})
-    local r={Position={}}
-    return m,service.Bind(m,r,id)
+    local records=loaded.NpcSpawnRegistry
+    local definition=records.definitions[id]
+    local slug=if definition then definition.assetSlug else id
+    local selected
+    for _,record in ipairs(records.records or {}) do if record.npcDefinitionId==id then selected=record;break end end
+    local m=actor({NpcSlug=slug})
+    local r=part(selected and selected.position)
+    if selected then
+        m.PrimaryPart=r
+        m:SetAttribute("LifeState","Alive");m:SetAttribute("Game1NpcRuntime",true)
+        m:SetAttribute("NpcDefinitionId",id);m:SetAttribute("SpawnId",selected.spawnId)
+        table.insert(world.NPCs,m)
+    end
+    return m,service.Bind(m,r,id,selected)
 end
 local giver,a=npc("giver");local shop,b=npc("shop");local talker,c=npc("talker")
 local notPublished,d=npc("bad_npc")
@@ -389,14 +416,22 @@ function activationTest() {
     'Agent.JSONDecode=function(_,text)assert(text==serialized);return published end',
     'local find=t.WaitForChild',
     'function t:WaitForChild(n) return if n=="QuestDialogData" then {Value=serialized} else find(self,n) end',
-    'loaded.NpcSpawnRegistry={definitions='+lua(spawn.npcDefinitions)+'}',
+    'loaded.NpcSpawnRegistry={definitions='+lua(spawn.npcDefinitions)+',records='+lua(Object.values(spawn.records))+'}',
     'loaded.LanguageContract={Translate=function(_,key) return key end}',
     'loaded.QuestService={Route=function() return {},nil end}',
     'loaded.DialogService=nil',
     'modules.DialogService=function()\n'+read('src/server/npc/DialogService.luau')+'\nend',
     'local catalog=require("NpcCatalog")',
   ].join('\n');
+  const monsterSpawns=JSON.parse(read('src/server/monster/MonsterSpawnRegistry.luau').match(/\[==\[(.*?)\]==\]/s)[1]).records;
+  const chooseMonster=monsterSpawns.find(rec=>rec.balanceId===kill.targetId&&rec.enabled!==false&&rec.placeId===0);
+  assert.ok(chooseMonster,'real fixture kill target must be an authored population');
+  const useMonster='loaded.MonsterSpawnRegistry={records='+lua(monsterSpawns)+'}';
+  const authoredTalk=Object.values(spawn.records).find(rec=>rec.npcDefinitionId===talk.targetId);
+  const authoredTurnIn=Object.values(spawn.records).find(rec=>rec.npcDefinitionId===started.turnInNpcId);
+  assert.ok(authoredTalk&&authoredTurnIn);
   const setup=defs.split('-- A giver preview is not AddQuest.')[0]
+    .replace('loaded.MonsterSpawnRegistry={records={}}',useMonster)
     .replace(/local catalog=\{quests=.*?\nloaded\.NpcCatalog=catalog/s,published)
     .replaceAll('"giver"',lua(started.giverNpcId))
     .replaceAll('"talker"',lua(talk.targetId))
@@ -407,19 +442,28 @@ function activationTest() {
     'prompt(shop);assert(shopCount==1)',
     'prompt(giver)',
     'for _, option in ipairs(view().options) do if option.label=='+lua(started.title)+' then click(option.id);break end end',
-    'assert(view().authoredQuest.id=="quest_2" and view().authoredQuest.status=="offer")',
+    'assert(view().authoredQuest.id=="quest_2" and view().authoredQuest.status=="offer" and #guidance==0)',
     'assert(view().authoredQuest.objectives[1].targetId==killId and view().authoredQuest.rewards[2].itemId==61)',
+    'local function guided(i,point,tracking)',
+    '  assert(#guidance==i and guidance[i].owner==p and guidance[i].view.tracking==tracking)',
+    '  local data=guidance[i].view; if i>1 then assert(data.revision>guidance[i-1].view.revision) end',
+    '  if point then assert(data.target and data.target.X==point.x and data.target.Y==point.y and data.target.Z==point.z) else assert(data.target==nil) end',
+    'end',
+    'local live='+lua(chooseMonster)+';local actual=monster(killId);actual:SetAttribute("LifeState","Alive");actual:SetAttribute("SpawnId",live.spawnId);actual.PrimaryPart=part(live.position);table.insert(world.Monsters,actual)',
     'click(intent("accept"));assert(view().authoredQuest.status=="active" and view().authoredQuest.objectives[1].current==0)',
+    'guided(1,live.position,true);killed(other,monster(killId));killed(p,monster("wrong_visual_slug"));guided(1,live.position,true)',
     'for _=1,'+kill.count+' do killed(p,monster(killId)) end',
+    'guided(2,nil,true)', 
     'assert(grant(p,{[obtainId]=obtainCount}))',
-    'prompt(talker);assert(view().authoredQuest.text=='+lua(talk.dialogText)+')',
-    'click(intent("talk"));assert(view().authoredQuest.status=="ready")',
+    'guided(3,'+lua(authoredTalk.position)+',true)',
+    'prompt(talker);assert(view().authoredQuest.text=='+lua(talk.dialogText)+');guided(3,'+lua(authoredTalk.position)+',true)',
+    'click(intent("talk"));assert(view().authoredQuest.status=="ready");guided(4,'+lua(authoredTurnIn.position)+',true)',
     'assert(view().authoredQuest.turnInNpc.actorKey=="actors.warsmith")',
     'for _, button in ipairs(view().options) do assert(button.questIntent~="claim") end',
     'assert(inventory.Apply({[p]={take={[obtainId]=obtainCount},give={}}}))',
     'prompt(shop);viewQuest();local token=intent("claim");click(token)',
-    'assert(view().authoredQuest.status=="completed")',
-    'click(token);assert(inventory.Count(p,2)==2 and inventory.Count(p,61)==1)',
+    'assert(view().authoredQuest.status=="completed");guided(5,nil,false)',
+    'click(token);assert(inventory.Count(p,2)==2 and inventory.Count(p,61)==1);guided(5,nil,false)',
     'return true',
   ].join('\n');
 }
@@ -447,7 +491,7 @@ function quickTest() {
     'Agent.JSONDecode=function(_,text)assert(text==serialized);return published end',
     'local find=t.WaitForChild',
     'function t:WaitForChild(n) return if n=="QuestDialogData" then {Value=serialized} else find(self,n) end',
-    'loaded.NpcSpawnRegistry={definitions='+lua(spawn.npcDefinitions)+'}',
+    'loaded.NpcSpawnRegistry={definitions='+lua(spawn.npcDefinitions)+',records='+lua(Object.values(spawn.records))+'}',
     'loaded.LanguageContract={Translate=function(_,key) return key end}',
     'loaded.QuestService={Route=function() return {},nil end}',
     'loaded.DialogService=nil',
@@ -496,6 +540,206 @@ function quickTest() {
   ].join('\n');
 }
 
+
+const exchangeFile=process.env.GAME1_QUEST_EXCHANGE_MANIFEST;
+function exchangeRuntime(declarations) {
+ const serialized=JSON.parse(readFileSync(exchangeFile,'utf8')).properties.Value, snapshot=JSON.parse(serialized);
+ const author=snapshot.questDefinitions.quest_3, terminal=snapshot.questDefinitions.fixture_terminal_jimm;
+ const simple=snapshot.questDefinitions.fixture_start_finish, instant=snapshot.questDefinitions.fixture_instant_trade;
+ assert.ok(author?.version===2&&terminal?.objectives.at(-1)?.endsQuest&&simple?.objectives.length===0&&instant?.completionMode==='instant');
+ assert.deepEqual(terminal.objectives[0].itemActions.take.map(x=>[x.itemId,x.count]),[[2,2],[3,2],[4,2],[61,2]]);
+ assert.deepEqual(terminal.objectives[0].itemActions.give.map(x=>[x.itemId,x.count]),[[39,1],[41,1]]);
+ const spawn=JSON.parse(readFileSync(resolve(exchangeFile,'..','npc-spawns.json'),'utf8'));
+ const items=JSON.parse(read('assets/manifests/items.json')).items;
+ assert.ok(items.some(x=>x.id===39&&x.kind==='tool')&&items.some(x=>x.id===41&&x.kind==='tool'));
+ const extra=Object.fromEntries(Object.entries({
+    NpcCatalog:'server/npc',DialogService:'server/npc',OwnedInventorySession:'server/inventory',
+    RewardReceipts:'server/inventory',DevInventoryConfig:'shared/inventory',
+ }).map(([name,dir])=>[name,read('src/'+dir+'/'+name+'.luau')]));
+ const pre=bootstrap
+    .replace('local world=', 'local heldOwnedEvent,holdOwnedEvent=nil,false;local rewardPackets={}\nlocal world=')
+    .replace('    v.Parent=v','    v.Parent=v\n    function v:FindFirstChild(n) return if n=="Game1Remotes" then v else remotes[n] end')
+    .replace('return {Character=actor({LifeState="Alive"}),Parent=Players,GetAttribute=function() return nil end}',
+       'return {Character=actor({LifeState="Alive"}),Parent=Players,GetAttribute=function() return nil end,fixturePlayer=true,IsA=function(_,s)return s=="Player" end}')
+    .replace('local Agent = {GenerateGUID=function()guid+=1;return "nonce"..guid end}',
+       'local function typeof(v)return if type(v)=="table" and v.fixturePlayer then "Instance" else type(v) end\nlocal Agent = {GenerateGUID=function()guid+=1;return string.format("00000000-0000-0000-0000-%012x",guid) end}')
+    .replace('function v:WaitForChild(name) return setmetatable({key=name},{__index=v}) end',
+       'function v:WaitForChild(name) if name=="QuestDialogData" then return {Value=literalQuestData} end; return setmetatable({key=name},{__index=v}) end')
+    .replace('return {Event=e,Fire=function(_,...)e:Fire(...)end}',
+       'return {Event=e,Fire=function(_,...)if holdOwnedEvent then heldOwnedEvent={signal=e,args={...}};holdOwnedEvent=false else e:Fire(...) end end}')
+    .replace('local obj={OnServerEvent=signal(),FireClient=function(_,who,view)',
+       'local obj={OnServerEvent=signal(),IsA=function(_,k)return k==class end,SetAttribute=function()end,FireClient=function(self,who,view)')
+    .replace('if view.kind=="authored_quest_guide" then',
+       'if self.Name=="RewardReceipt" then table.insert(rewardPackets,{owner=who,view=view});return end\n        if self.Name=="ItemInventoryChanged" then return end\n        if view.kind=="authored_quest_guide" then');
+ const fromAsset=[
+    'local liveCatalog='+lua(snapshot),
+    'Agent.JSONDecode=function(_,text)assert(text==literalQuestData);return liveCatalog end',
+    'loaded.NpcSpawnRegistry={definitions='+lua(spawn.npcDefinitions)+',records='+lua(Object.values(spawn.records))+'}',
+    'loaded.LanguageContract={Translate=function(_,key) return key end}',
+    'loaded.QuestService={Route=function() return {},nil end}',
+    'loaded.DialogService=nil',
+    'local catalog=require("NpcCatalog")',
+    'local id='+lua(terminal.giverNpcId),
+    'catalog.questDefinitions.test_causal={id="test_causal",version=2,title="Causal test",description="",giverNpcId=id,turnInNpcId=id,'+
+       'rewards={items={}},dialogs={offer="Take the supplies."},objectives={{id="give_a",type="talk",count=1,targetId=id,dialogText="Take ore.",itemActions={give={{itemId=3,count=1}}}},'+
+       '{id="obtain_a",type="obtain",itemId=3,count=1}}}',
+    'local invalid = table.clone(catalog.questDefinitions.fixture_terminal_jimm); invalid.id="test_bad_terminal";invalid.finishTakeItems={{itemId=3,count=1}};catalog.questDefinitions[invalid.id]=invalid',
+    'local disguised = table.clone(catalog.questDefinitions.fixture_start_finish); disguised.id="test_bad_v1";disguised.version=1;catalog.questDefinitions[disguised.id]=disguised',
+ ].join('\n');
+ const actualBag=[
+    'loaded.WoodCarryService={Start=function()end,SetCount=function()end}',
+    'loaded.WeaponEquipService={ResolveItem=function()return nil end}',
+    'loaded.HouseKeys={Snapshot=function()return {}end}',
+    'loaded.ConsumableUse={Resolve=function()return nil end}',
+    'loaded.CharacterHealing={}',
+    'local bag=require("ItemInventoryService");bag.Start()',
+    'local function grant(who,rows) return bag.Grant(who,rows) end',
+ ].join('\n');
+ const configured=defs.split('-- A giver preview is not AddQuest.')[0]
+   .replace(/local templates = \{.*?\nmodules.ItemCatalog=/s,
+     'local templates={};for _,row in ipairs('+lua(items)+') do templates[row.id]=row end\nmodules.ItemCatalog=')
+   .replace(/local inventory=require.*?\nloaded\.ItemInventoryService=\{Committed=itemsCommitted,Grant=grant\}/s,actualBag)
+   .replace(/local catalog=\{quests=.*?\nloaded\.NpcCatalog=catalog/s,fromAsset)
+   .replace('assert(id=="main")','assert(id=="village_blacksmith")')
+   .replaceAll('"giver"',lua(terminal.giverNpcId)).replaceAll('"shop"',lua(terminal.turnInNpcId))
+   .replace('assert(a and b and c and not d)','assert(a and b and not d)');
+ return 'local literalQuestData='+lua(serialized)+'\n'+pre+declarations+
+    Object.entries(extra).map(([m,c])=>'\nmodules.'+m+'=function()\n'+c+'\nend\n').join('')+configured+String.raw`
+ local Authority=require("NpcQuestRuntime")
+ local function decoded(questId)
+     return Authority.View(p,id,questId)
+ end
+ local function menuSelect(questId)
+     prompt(giver)
+     local quest=catalog.questDefinitions[questId]
+     local label=(catalog.questPresentation or {})[questId]
+     if not view().authoredQuest or view().authoredQuest.id~=questId then
+         local index=0
+         for _,candidate in ipairs(Authority.Options(p,id)) do
+             if candidate.status~="completed" then
+                 index+=1
+                 if candidate.id==questId then
+                     local option=view().options[index]
+                     assert(option.type=="authored_quest_view" and option.label==(label and label.title or quest.title))
+                     click(option.id);break
+                 end
+             end
+         end
+     end
+     assert(view().authoredQuest.id==questId,"expected "..questId.." saw "..view().authoredQuest.id)
+ end
+ local function reset()
+     Players.PlayerRemoving:Fire(p)
+     assert(#bag.Snapshot(p)==0)
+     table.clear(guidance);table.clear(rewardPackets)
+ end
+ local function amount(id,n)
+     assert(bag.Count(p,id)==n,tostring(id)..": "..bag.Count(p,id).." vs "..n)
+ end
+ local stackIds={2,3,4,61}
+ local function quartet(n)
+     for _,stackId in ipairs(stackIds) do amount(stackId,n) end
+ end
+ local function checkTools()
+     local seen,slots={},{}
+     for _,row in ipairs(bag.Snapshot(p)) do
+         if row.itemId==39 or row.itemId==41 then
+             assert(row.kind=="tool" and row.quantity==1 and row.slug==templates[row.itemId].slug)
+             assert(#row.instanceId==36 and not seen[row.instanceId] and not slots[row.itemId])
+             seen[row.instanceId]=true;slots[row.itemId]=row.slot
+         end
+     end
+     assert(slots[39] and slots[41] and slots[39]~=slots[41]);amount(39,1);amount(41,1)
+ end
+ local function panel(k, take, give)
+     assert(k and #k.take==take and #k.give==give)
+ end
+ assert(not decoded("test_bad_terminal") and not decoded("test_bad_v1"))
+ local terminalId="fixture_terminal_jimm"
+ menuSelect(terminalId)
+ assert(view().authoredQuest.status=="offer" and #guidance==0)
+ quartet(0);panel(view().authoredQuest.exchange,0,4)
+ click(intent("accept"));quartet(2)
+ assert(guidance[#guidance].view.tracking)
+ local active=view().authoredQuest
+ assert(active.status=="active" and active.action=="finish_talk" and active.text==catalog.questDefinitions[terminalId].objectives[1].dialogText)
+ assert(card.Label(view().options[1])=="Finish quest")
+ panel(active.exchange,4,2)
+ local texts=cardTexts(active)
+ assert(texts.QuestExchangeTake.Text=="You give" and texts.QuestExchangeGive.Text=="You receive")
+ assert(texts.QuestExchangeGive_1.nameLabel.Text:find(templates[39].name,1,true))
+ local wrong=intent("finish_talk")
+ local hist=#history
+ click(wrong,other);assert(#history==hist)
+ allow=false;click(wrong);assert(#history==hist);allow=true
+ assert(not Authority.Perform(p,"wrong_npc",terminalId,"finish_talk",active.actionStageId))
+ assert(not Authority.Perform(p,id,terminalId,"finish_talk","wrong_step"))
+ assert(bag.Take(p,{[61]=2}))
+ local onReject=bag.Revision(p)
+ click(wrong);assert(view().questFailure=="insufficient_items" and bag.Revision(p)==onReject)
+ amount(2,2);amount(3,2);amount(4,2);amount(61,0);amount(39,0)
+ assert(grant(p,{[2]=1,[3]=1,[4]=1,[61]=3}))
+ assert(grant(p,{[1]=26*templates[1].maxStack}))
+ assert(#bag.Snapshot(p)==30)
+ local crowded=bag.Revision(p);local receipts=#rewardPackets
+ click(intent("finish_talk"));assert(view().questFailure=="inventory_full")
+ quartet(3);amount(39,0);amount(41,0);assert(bag.Revision(p)==crowded and #rewardPackets==receipts)
+ assert(view().authoredQuest.status=="active" and view().authoredQuest.text==active.text)
+ assert(bag.Take(p,{[2]=1,[3]=1,[4]=1,[61]=1}))
+ assert(#bag.Snapshot(p)==30) -- the valid exchange itself frees the equipment slots
+ local success=intent("finish_talk");local before=bag.Revision(p)
+ click(success);assert(view().close==true and bag.Revision(p)==before+1 and #rewardPackets==receipts+1)
+ assert(#rewardPackets[#rewardPackets].view.items==2)
+ click(success);assert(bag.Revision(p)==before+1 and #rewardPackets==receipts+1)
+ checkTools();quartet(0)
+ assert(decoded(terminalId).status=="completed" and decoded(terminalId).action==nil and not guidance[#guidance].view.tracking)
+ assert(not bag.QuestExchange(p,{[39]=1},{[61]=1}));checkTools()
+
+ reset()
+ menuSelect("quest_3");click(intent("accept"));quartet(2)
+ local standard=view().authoredQuest
+ panel(standard.exchange,4,2)
+ click(intent("talk"));checkTools();quartet(0)
+ assert(view().authoredQuest.status=="ready")
+ assert(view().authoredQuest.text==catalog.questDefinitions.quest_3.dialogs.ready)
+ local standardBefore=bag.Revision(p)
+ click(intent("claim"));assert(decoded("quest_3").status=="completed" and bag.Revision(p)==standardBefore)
+ checkTools()
+
+ reset()
+ menuSelect("fixture_start_finish");panel(view().authoredQuest.exchange,1,1)
+ click(intent("accept"));assert(view().authoredQuest.status=="offer" and view().questFailure=="insufficient_items")
+ amount(39,0);assert(grant(p,{[3]=1}))
+ click(intent("accept"));assert(view().authoredQuest.status=="ready" and #view().authoredQuest.objectives==0)
+ amount(3,0);amount(39,1);panel(view().authoredQuest.exchange,1,1)
+ click(intent("claim"));assert(view().questFailure=="insufficient_items" and view().authoredQuest.status=="ready")
+ assert(grant(p,{[4]=1}));local claim=intent("claim")
+ click(claim);click(claim)
+ assert(decoded("fixture_start_finish").status=="completed")
+ amount(4,0);checkTools()
+
+ reset()
+ menuSelect("fixture_instant_trade");panel(view().authoredQuest.exchange,1,1)
+ assert(#guidance==0 and card.Label(view().options[1])=="Confirm")
+ click(intent("claim_instant"));assert(view().questFailure=="insufficient_items" and view().authoredQuest.status=="offer")
+ assert(grant(p,{[3]=2}));local direct=intent("claim_instant")
+ click(direct);assert(view().close==true and decoded("fixture_instant_trade").status=="completed")
+ click(direct);amount(3,0);amount(39,1);assert(#guidance==0)
+
+ reset()
+ menuSelect("test_causal");click(intent("accept"))
+ holdOwnedEvent=true
+ click(intent("talk"))
+ assert(view().authoredQuest.objectives[2].active and view().authoredQuest.objectives[2].current==0)
+ assert(heldOwnedEvent and heldOwnedEvent.args[3][3]==1)
+ heldOwnedEvent.signal:Fire(table.unpack(heldOwnedEvent.args))
+ assert(decoded("test_causal").objectives[2].current==0)
+ assert(grant(p,{[3]=1}))
+ assert(decoded("test_causal").status=="ready")
+ return true
+ `;
+}
+
 try {
   const source=bootstrap+Object.entries(modules).map(([m,c])=>`\nmodules.${m}=function()\n${c}\nend\n`).join('')+defs;
   try { assert.deepEqual(await vm.loadstring(source,'npc-quest-runtime-v1',true)(),[true]); } catch(e) { const i=Number(String(e).match(/:(\d+):/)?.[1]); if(i) console.error(source.split('\n').slice(i-3,i+2).join('\n')); throw e; }
@@ -512,6 +756,13 @@ try {
     try {assert.deepEqual(await vm.loadstring(runtime,'activated-direct-and-source-items',true)(),[true]);}
     catch(e){const line=Number(String(e).match(/:(\d+):/)?.[1]);if(line)console.error(runtime.split('\n').slice(line-2,line+1));throw e;}
     console.log('PASS: exact browser/API activated instant and starting gift/grouped Obtain through NpcCatalog and NPC flow.');
+  }
+  if(exchangeFile) {
+    const declarations=source.slice(bootstrap.length,source.length-defs.length);
+    const exchangeSource=exchangeRuntime(declarations);
+    try {assert.deepEqual(await vm.loadstring(exchangeSource,'actual-quest-exchanges',true)(),[true]);}
+    catch(e){const line=Number(String(e).match(/:(\d+):/)?.[1]);if(line)console.error(exchangeSource.split('\n').slice(line-2,line+1));throw e;}
+    console.log('PASS: exact v2 API fixture; one start, normal finish/instant/terminal Talk exchanges; real inventory capacity, retries, unique equipment and causal guard.');
   }
   console.log('PASS: giver/turn-in authorization, preview without grants, active-only death/obtain/talk, once-only capacity-atomic claim, rejoin scope and untouched shop.');
 } finally {vm.destroy();}

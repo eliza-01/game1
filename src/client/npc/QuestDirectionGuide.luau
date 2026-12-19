@@ -1,98 +1,69 @@
 --!strict
+-- One horizontal compass arrow, using the original route chevron artwork.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local Geometry = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
-    :WaitForChild("world"):WaitForChild("QuestRouteGeometry"))
-local Ground = require(script.Parent:WaitForChild("QuestGroundSurface"))
-local ChevronTrail = require(script.Parent:WaitForChild("QuestChevronTrail"))
+local Mode = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
+    :WaitForChild("world"):WaitForChild("QuestRouteMode"))
+local Chevron = require(script.Parent:WaitForChild("QuestChevronTrail"))
 local Guide = {}
-local ARROWS = 18
-local SPACING = 4
-local FLOW_SPEED = 7
-local FIRST_DISTANCE = 2
-local ON_ROUTE_RADIUS = 2.5
-local TRIM_LOOKAHEAD = 64
+local ORBIT_RADIUS, BOB_DISTANCE, BOB_PERIOD = 4.3, 0.45, 1.15
+local NEAR_RADIUS = 5
 local connection: RBXScriptConnection?
-local trail: any
+local markers: any
+local legacy: any
+local destination: Vector3?
+local distanceArrival = false
+
+local function finite(n: number): boolean
+    return n == n and math.abs(n) ~= math.huge
+end
 
 function Guide.Stop()
     if connection then connection:Disconnect(); connection = nil end
-    if trail then trail.Destroy(); trail = nil end
+    if markers then markers.Destroy(); markers = nil end
+    if legacy then legacy.Stop(); legacy = nil end
+    destination = nil
 end
 
-function Guide.Start(target: Vector3, points: {Vector3}?, requiresInteraction: boolean?)
-    Guide.Stop()
+function Guide.Start(target: Vector3, points: {Vector3}?, requiresInteraction: boolean?, legacyRoute: boolean?)
+    if not finite(target.X) or not finite(target.Y) or not finite(target.Z) then Guide.Stop(); return end
+    if legacyRoute and Mode.LegacyTrailEnabled then
+        Guide.Stop()
+        legacy = require(script.Parent:WaitForChild("QuestLegacyTrail"))
+        legacy.Start(target,points,requiresInteraction)
+        return
+    end
+    if legacy then Guide.Stop() end
+    destination = target
+    distanceArrival = requiresInteraction == false
+    if connection then return end
+    markers = Chevron.Create(1)
     local player = Players.LocalPlayer
-    local markers = ChevronTrail.Create(ARROWS)
-    trail = markers
-    local ground = Ground.Create()
     local began = os.clock()
-    local path = if points and #points >= 2 then Geometry.Index(points) else nil
-    if path and path.length <= 0 then path = nil end
-    local nextJoin, joinedAt = 0, began
-    local offset, connected = 0, false
-    local phaseLength: number? = nil
-    local params = RaycastParams.new()
-    params.RespectCanCollide = true
-    params.FilterType = Enum.RaycastFilterType.Exclude
     connection = RunService.PreRender:Connect(function()
         local character = player.Character
         local root = character and character:FindFirstChild("RootCollider")
-        if not character or not root or not root:IsA("BasePart")
+        local finish = destination
+        if not character or not root or not root:IsA("BasePart") or not finish
+            or player:GetAttribute("CharacterCreationPending") == true
             or character:GetAttribute("LifeState") ~= "Alive" then
-            for i = 1, ARROWS do markers.Hide(i) end
+            markers.Hide(1)
             return
         end
-        local start = root.Position - Vector3.yAxis * (root.Size.Y * 0.5 - 0.65)
-        local now = os.clock()
-        local finish = if path and points then points[#points] else target
-        local delta = finish - start
-        if not requiresInteraction and delta.Magnitude <= 5 then Guide.Stop(); return end
-        local entry, connector, visibleOffset = start, 0, offset
-        if path then
-            if now >= nextJoin then
-                params.FilterDescendantsInstances = {character}
-                local nextOffset, nextConnected = Geometry.Join(path, start, function(a, b)
-                    return (b-a).Magnitude < 0.1
-                        or not workspace:Spherecast(a + Vector3.yAxis * 0.65, 0.32, b-a, params)
-                end)
-                if math.abs(nextOffset-offset) > 2 or nextConnected ~= connected then joinedAt = now end
-                offset, connected, nextJoin = nextOffset, nextConnected, now+2
-            end
-            visibleOffset = offset
-            entry = Geometry.Sample(path, offset)
-            connector = if connected then (entry - start).Magnitude else 0
-            if connector > FIRST_DISTANCE then
-                local ahead = Geometry.VisibleOffset(path, offset, start, TRIM_LOOKAHEAD, ON_ROUTE_RADIUS)
-                if ahead > offset + FIRST_DISTANCE then
-                    visibleOffset, connector = ahead, 0
-                end
-            end
+        local position = root.Position
+        local x,z = finish.X - position.X,finish.Z - position.Z
+        local distance = x*x + z*z
+        if distance <= NEAR_RADIUS * NEAR_RADIUS then
+            if distanceArrival and math.abs(finish.Y-position.Y) <= NEAR_RADIUS then Guide.Stop()
+            else markers.Hide(1) end
+            return
         end
-        local length = if path then connector + path.length - visibleOffset else delta.Magnitude
-        -- Measure the moving lattice from the destination, not the player.
-        -- Rejoining a path or changing the connector only clips its visible
-        -- portion; neither changes the phase in the fixed suffix of the route.
-        local anchorLength = phaseLength or length
-        phaseLength = anchorLength
-        local shift = ((now - began) * FLOW_SPEED + length - anchorLength) % SPACING
-        for i = 1, ARROWS do
-            local distance = (i - 1) * SPACING + shift + FIRST_DISTANCE
-            if distance >= length then markers.Hide(i); continue end
-            local point, direction
-            if path and distance >= connector then
-                point, direction = Geometry.Sample(path, visibleOffset + distance - connector)
-            else
-                direction = if path then (entry-start).Unit else delta.Unit
-                point = start + direction * distance
-            end
-            local groundPoint, normal = ground(point, character, now)
-            if not groundPoint or not normal then markers.Hide(i); continue end
-            local joinFade = if path then math.clamp((now-joinedAt)/0.28, 0, 1) else 1
-            local endFade = math.clamp((math.min(length, ARROWS*SPACING+FIRST_DISTANCE)-distance)/6, 0, 1)
-            local startFade = math.clamp((distance-FIRST_DISTANCE)/SPACING, 0, 1)
-            markers.Draw(i, groundPoint, normal, direction, math.min(startFade, endFade) * joinFade)
-        end
+        local inverse = 1 / math.sqrt(distance)
+        local bearing = Vector3.new(x * inverse,0,z * inverse)
+        local radius = ORBIT_RADIUS + BOB_DISTANCE * math.sin((os.clock()-began) * (2*math.pi/BOB_PERIOD))
+        local floor = position.Y - root.Size.Y * 0.5 + 0.65
+        local point = Vector3.new(position.X+bearing.X*radius,floor,position.Z+bearing.Z*radius)
+        markers.Draw(1,point,Vector3.yAxis,bearing,1)
     end)
 end
 

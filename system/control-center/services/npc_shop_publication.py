@@ -5,10 +5,11 @@ from .shop_exchange_contract import issue, ownership, quantity
 from .registered_item_projection import REGISTERED_SCHEMA
 
 
-def _assigned_bindings(data):
+def _assigned_bindings(data, reachable_roles=None):
     shops = data.get('shops') or {}
     active, missing = set(), []
-    for role_id in sorted(set(data.get('assignments', {}).values())):
+    roles = set(data.get('assignments', {}).values()) if reachable_roles is None else reachable_roles
+    for role_id in sorted(roles):
         role = data.get('roles', {}).get(role_id, {})
         dialog = data.get('dialogs', {}).get(role.get('dialog'), {})
         for action in dialog.get('actions', role.get('actions', [])):
@@ -58,11 +59,11 @@ def _recipe_issues(shop_id, shop, active_items, retired, missing_code):
     return issues
 
 
-def publication_view(data, item_snapshot):
+def publication_view(data, item_snapshot, *, reachable_roles=None):
     active_items = {item['slug']: item for item in item_snapshot['items'] if not item.get('retired')}
     registered = item_snapshot.get('schemaVersion') == REGISTERED_SCHEMA
     retired = {item['slug'] for item in item_snapshot['items'] if item.get('retired')}
-    active, missing = _assigned_bindings(data)
+    active, missing = _assigned_bindings(data, reachable_roles)
     return {
         'available': True,
         'itemRevision': item_snapshot['revision'],
@@ -95,9 +96,9 @@ def _saved_catalog(tree):
         raise ValueError('Runtime NPC catalog: invalid QuestDialogData; sync Rojo and save the authoring Place XML') from exc
 
 
-def validate_runtime(tree, authored, items):
+def validate_runtime(tree, authored, items, *, reachable_roles=None):
     """Only player-reachable shops gate Runtime Build, never editor saves."""
-    view = publication_view(authored, items)
+    view = publication_view(authored, items, reachable_roles=reachable_roles)
     blockers = [f"role {issue['roleId']}: shop {issue['shopId'] or '(none)'} missing"
                 for issue in view['bindingIssues']]
     for shop in view['shops'].values():

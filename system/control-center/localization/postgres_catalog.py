@@ -1,10 +1,11 @@
 """PostgreSQL source and file projections for game translations."""
+from contextlib import contextmanager
 import json
 from pathlib import Path
 
 from services.economy_postgres import EconomyDatabase
 from services.sound_timelines import atomic_text
-from .catalog import read_catalog, render_luau, validate_catalog
+from .catalog import npc_role_source, read_catalog, render_luau, validate_catalog
 
 
 class LocalizationCatalog:
@@ -61,6 +62,51 @@ class LocalizationCatalog:
                 cursor.executemany('INSERT INTO game_localization_translations VALUES (%s,%s,%s)',
                                    [(key, locale, text) for locale, text in row['translations'].items()])
         return tuple(patch)
+
+    @contextmanager
+    def edit_role_labels(self, rows):
+        """Write only the requested en/ru slots; leave all other locales in place."""
+        if not rows:
+            yield False
+            return
+        projection_started = False
+        try:
+            with self.database.connect() as db:
+                db.execute('SELECT pg_advisory_xact_lock(1748022)')
+                original = self._snapshot(db)
+                pending = {}
+                for key, translations in rows.items():
+                    identity = npc_role_source(key)
+                    if not identity or set(translations) != {'en-us', 'ru-ru'} or not translations['en-us']:
+                        raise ValueError('Invalid NPC role localization')
+                    if key not in original['groups']['actors']:
+                        pending[key] = {'source': identity, 'translations': {
+                            locale: value for locale, value in translations.items() if value}}
+                    else:
+                        for locale, value in translations.items():
+                            if value:
+                                db.execute(
+                                    'INSERT INTO game_localization_translations VALUES (%s,%s,%s) '
+                                    'ON CONFLICT(text_key,locale) DO UPDATE SET translation=EXCLUDED.translation '
+                                    'WHERE game_localization_translations.translation IS DISTINCT FROM EXCLUDED.translation',
+                                    (key, locale, value))
+                            else:
+                                db.execute('DELETE FROM game_localization_translations WHERE text_key=%s AND locale=%s',
+                                           (key, locale))
+                self._insert_text(db, 'actors', pending)
+                updated = self._snapshot(db)
+                changed = updated != original
+                if changed:
+                    projection_started = True
+                    self._write_projection(updated)
+                # Called under the quest catalog lock; no reader observes mixed editor revisions.
+                yield changed
+        except Exception:
+            if projection_started:
+                # The connection context rolled back (or reconciled an uncertain commit);
+                # the database remains the authority for the generated dictionaries.
+                self.export()
+            raise
 
     def snapshot(self):
         with self.database.connect() as db:

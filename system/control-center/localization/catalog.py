@@ -20,6 +20,13 @@ GROUPS = {
     'creation': 'Character Creation', 'settings': 'Player settings', 'quests': 'Quests & Dialogs',
 }
 KEY_RE = re.compile(r'^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$')
+NPC_ROLE_KEY = re.compile(r'^actors\.npc_role_[a-z0-9_]{1,64}_(name|title)$')
+
+
+def npc_role_source(key):
+    # Role labels are addressed by key, not reverse-looked-up by display text.
+    # Two distinct guards can both be named Guard; the database source stays unique.
+    return '@' + key if NPC_ROLE_KEY.fullmatch(key) else None
 
 
 def read_catalog(root: Path) -> dict:
@@ -51,7 +58,10 @@ def validate_catalog(data):
                 # Exact source->key lookup must remain deterministic across all consumers.
                 raise ValueError(f'{key}: duplicate source text {row["source"]!r}')
             source_values.add(row['source'])
-            if set(row['translations']) != set(LOCALES):
+            role_source = npc_role_source(key)
+            locales = set(row['translations'])
+            if ((role_source and (row['source'] != role_source or 'en-us' not in locales or locales.difference(LOCALES)))
+                    or (not role_source and locales != set(LOCALES))):
                 raise ValueError(f'{key}: missing or unknown locale')
             placeholders = set(re.findall(r'{([a-z_][a-z0-9_]*)}', row['source']))
             for locale, value in row['translations'].items():

@@ -180,7 +180,7 @@ function Service.Notify(player, change)
     if not updated then warn("[game1][wood-carry] " .. tostring(err)) end
 end
 
-local function apply(changes, showCapacityNotice, existingTransfer, purchase)
+local function apply(changes, showCapacityNotice, existingTransfer, ownedExchange)
     if not remote then return false, "inventory_unavailable" end
     if next(changes) == nil then return false, "invalid_items" end
     for player in pairs(changes) do
@@ -189,15 +189,19 @@ local function apply(changes, showCapacityNotice, existingTransfer, purchase)
         end
     end
     local ok, blocked, reason
-    if purchase then
+    if ownedExchange then
         local player, plan = next(changes)
         local character = player.Character
         if not character or not character.Parent or character:GetAttribute("LifeState") ~= "Alive"
             or character:GetAttribute("AttackEndsAt") ~= nil then return false, "character_unavailable" end
-        local equipped = character:GetAttribute("EquippedItemInstanceId")
-        ok, blocked, reason = inventory.Purchase(player, plan.take, plan.give, function(id)
-            return id ~= equipped
-        end)
+        if ownedExchange == "quest" then
+            ok, blocked, reason = inventory.QuestExchange(player,plan.take,plan.give)
+        else
+            local equipped = character:GetAttribute("EquippedItemInstanceId")
+            ok, blocked, reason = inventory.Purchase(player, plan.take, plan.give, function(id)
+                return id ~= equipped
+            end)
+        end
     else
         ok, blocked, reason = inventory.Apply(changes, existingTransfer)
     end
@@ -250,7 +254,14 @@ function Service.Purchase(player, cost, reward)
             return false, "unsupported_offer"
         end
     end
-    return apply({[player] = {take = cost, give = reward}}, false, false, true)
+    return apply({[player] = {take = cost, give = reward}}, false, false, "purchase")
+end
+
+-- Only a validated server quest action can call this; no client-supplied
+-- inventory plans. The same receipt path reports one committed net batch.
+function Service.QuestExchange(player, cost, reward)
+    if not sessionOwned or player:GetAttribute("Game1GameplayTestActive") == true then return false, "quest_unavailable" end
+    return apply({[player] = {take = cost, give = reward}}, false, false, "quest")
 end
 
 local function canTrade(items)

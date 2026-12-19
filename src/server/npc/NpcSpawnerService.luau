@@ -9,6 +9,7 @@ local NpcRegistry = require(NpcShared:WaitForChild("NpcRegistry"))
 local NpcAnimationRegistry = require(NpcShared:WaitForChild("NpcAnimationRegistry"))
 local NpcSpawnRegistry = require(script.Parent:WaitForChild("NpcSpawnRegistry"))
 local NpcDialogService = require(script.Parent:WaitForChild("NpcDialogService"))
+local PlacedRole = require(script.Parent:WaitForChild("NpcPlacedRole"))
 local ShopService = require(script.Parent:WaitForChild("ShopService"))
 local CombatRoot = script.Parent.Parent:WaitForChild("combat")
 local EntityHitboxService = require(CombatRoot:WaitForChild("EntityHitboxService"))
@@ -149,9 +150,8 @@ local function spawnOne(state: any): boolean
     entity:SetAttribute("NpcSlug", slug)
     entity:SetAttribute("NpcDefinitionId", identity.id)
     entity:SetAttribute("NpcProfileId", identity.profileId)
-    local hasRole = NpcDialogService.Bind(entity, root, identity.id)
-    if not hasRole and identity.name and identity.name ~= "" then entity:SetAttribute("NpcDisplayName", identity.name) end
-    if identity.title and identity.title ~= "" then entity:SetAttribute("NpcTitle", identity.title) end
+    entity:SetAttribute("SpawnId", tostring(record.spawnId or ""))
+    NpcDialogService.Bind(entity, root, identity.id, record)
     entity:SetAttribute("Game1MnpcFullModelId", tostring(definition.modelAssetId or ""))
     -- Same authored attack range used by NpcCombatAIService.Bind.
     entity:SetAttribute("NpcAttackRadius", math.max(0, finite(behavior.attackRadiusStuds, 3)))
@@ -174,7 +174,6 @@ local function spawnOne(state: any): boolean
         weaponSet = NpcEquipmentService.Equip(entity, slug, equipmentContext, rigLease)
         aligned = NpcAnimationRigBinding.Align(visual, slug, profile, weaponSet)
     end
-    entity:SetAttribute("SpawnId", tostring(record.spawnId or ""))
     entity:SetAttribute("NpcHomeRadiusStuds", math.clamp(finite(record.homeRadiusStuds, 16), 1, 10000))
     entity:SetAttribute("LifeState", "Alive")
     entity:SetAttribute("InCombat", false)
@@ -340,8 +339,7 @@ function NpcSpawnerService.Start()
     end)
     local count = 0
     for _, record in ipairs(NpcSpawnRegistry.records or {}) do
-        local placeId = math.floor(finite(record.placeId, 0))
-        if record.enabled ~= false and (placeId == 0 or game.PlaceId == 0 or placeId == game.PlaceId) then
+        if PlacedRole.IsActive(record) then
             local state = { record = record, active = true, filling = false, instances = {} }
             state.fill = function() fill(state) end
             states[tostring(record.spawnId or count + 1)] = state

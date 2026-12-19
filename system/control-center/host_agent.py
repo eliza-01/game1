@@ -257,7 +257,8 @@ try:
     localization.initialize()
 except (OSError, ValueError, RuntimeError) as error:
     print(f'[game1][localization] PostgreSQL initialization/export failed: {error}', flush=True)
-quest_dialogs = QuestDialogCatalog(ROOT, localization.snapshot)
+quest_dialogs = QuestDialogCatalog(ROOT, localization.snapshot,
+                                    role_localization=localization, npc_spawns=npc_spawns)
 
 # Application composition root for read-only HTTP adapters. Built once, not per request.
 READ_SOURCES = MappingProxyType({

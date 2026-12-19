@@ -11,6 +11,7 @@ import uuid
 import threading
 from services import game_balance, monster_models, monster_rarity_balance
 import npc_definitions
+from services.npc_roles import placement_revision, valid_role_id
 from datetime import datetime, timezone
 
 SCHEMA_VERSION = 1
@@ -588,6 +589,13 @@ class MonsterSpawnStore:
         spawn_id = str(payload.get("spawnId") or "").strip().lower()
         existing = manifest["records"].get(spawn_id) or {}
         record = self._validate({**existing, **payload})
+        if self.kind == "npc":
+            # Never take role authority from the placement/Studio input payload.
+            if "roleId" in existing:
+                record["roleId"] = existing["roleId"]
+            if (not existing or existing.get("inheritLegacyDialog") is False
+                    or record.get("npcDefinitionId") != existing.get("npcDefinitionId")):
+                record["inheritLegacyDialog"] = False
         ready = self.readiness(record["monsterSlug"])
         if not ready["ready"]:
             raise ValueError("Monster Spawn is blocked: " + " ".join(ready["reasons"]))
@@ -623,6 +631,18 @@ class MonsterSpawnStore:
         manifest["records"][record["spawnId"]] = record
         self._commit(manifest)
         return {"ok": True, "record": self._record_view(record, manifest=manifest), "studio": studio}
+
+    def set_npc_role(self, spawn_id, expected_revision, role_id):
+        if self.kind != "npc" or (role_id is not False and not valid_role_id(role_id)):
+            raise ValueError("Invalid NPC role")
+        with self._lock:
+            manifest = self._load()
+            record = manifest["records"].get(spawn_id)
+            if record is None or expected_revision != placement_revision(record):
+                raise ValueError("Точка NPC изменилась или удалена. Обновите список.")
+            if record.get("roleId") != role_id:
+                record["roleId"] = role_id
+                self._commit(manifest)
 
     def select(self, payload: dict) -> dict:
         spawn_id = str(payload.get("spawnId") or "").strip().lower()
@@ -748,7 +768,18 @@ class MonsterSpawnStore:
             return {"ok": True, "item": row}
 
     def _write_registry(self, manifest: dict):
-        records = [self._core(row, npc=self.kind == "npc") for _, row in sorted(manifest["records"].items())]
+        records = []
+        for _, row in sorted(manifest["records"].items()):
+            projected = self._core(row, npc=self.kind == "npc")
+            if self.kind == "npc":
+                if "roleId" in row:
+                    role_id = row["roleId"]
+                    if role_id is not False and not valid_role_id(role_id):
+                        raise ValueError("Invalid placed NPC role")
+                    projected["roleId"] = role_id
+                if row.get("inheritLegacyDialog") is False:
+                    projected["inheritLegacyDialog"] = False
+            records.append(projected)
         identities = ({"definitions": manifest["npcDefinitions"], "profiles": manifest["npcProfiles"]}
                       if self.kind == "npc" else {})
         digest_source = {"records": records, **identities} if identities else records

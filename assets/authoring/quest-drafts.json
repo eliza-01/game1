@@ -1,5 +1,5 @@
 {
-  "revision": 5,
+  "revision": 7,
   "drafts": [
     {
       "completionMode": "instant",
@@ -73,6 +73,81 @@
             "count": 10
           }
         ]
+      }
+    },
+    {
+      "startItems": [
+        {
+          "itemId": 2,
+          "count": 2
+        },
+        {
+          "itemId": 3,
+          "count": 2
+        },
+        {
+          "itemId": 4,
+          "count": 2
+        },
+        {
+          "itemId": 61,
+          "count": 2
+        }
+      ],
+      "title": "Построй дом!",
+      "id": "quest_3",
+      "description": "",
+      "giverNpcId": "npc_6de4624d878b4e7b9e7a4d77406b071b",
+      "turnInNpcId": "npc_6de4624d878b4e7b9e7a4d77406b071b",
+      "objectives": [
+        {
+          "id": "step_1",
+          "type": "talk",
+          "count": 1,
+          "targetId": "npc_6de4624d878b4e7b9e7a4d77406b071b",
+          "dialogText": "Твои инструменты! ",
+          "itemActions": {
+            "take": [
+              {
+                "itemId": 2,
+                "count": 2
+              },
+              {
+                "itemId": 3,
+                "count": 2
+              },
+              {
+                "itemId": 4,
+                "count": 2
+              },
+              {
+                "itemId": 61,
+                "count": 2
+              }
+            ],
+            "give": [
+              {
+                "itemId": 39,
+                "count": 1
+              },
+              {
+                "itemId": 41,
+                "count": 1
+              }
+            ]
+          }
+        }
+      ],
+      "dialogs": {
+        "offer": "Привет салага. Держи пару монет. Купи инструменты, тебе нужно построить дом!",
+        "active": "",
+        "ready": "",
+        "completed": "Построй лачугу!"
+      },
+      "rewards": {
+        "gold": 0,
+        "xp": 0,
+        "items": []
       }
     }
   ]

@@ -267,7 +267,7 @@ return table.freeze({
 		}),
 	}),
 	startPlot = table.freeze({
-		selectionEnabled = true,
+		selectionEnabled = false,
 		debugEnabled = true,
 		debugPlotIndex = 31,
 		debugHouseSlug = "house_level2_01",

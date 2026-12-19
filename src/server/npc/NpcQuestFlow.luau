@@ -21,32 +21,47 @@ local function dense(rows, limit)
     return actual == #rows
 end
 
-local function rewardRows(rows, stack)
+local function rewardRows(rows, supports, ceiling)
     if not dense(rows,50) then return nil end
     local items, view = {}, {}
     for _, row in ipairs(rows) do
-        if type(row) ~= "table" or not integer(row.itemId,1) or not stack(row.itemId)
-            or not integer(row.count,1) or items[row.itemId] then return nil end
+        if type(row) ~= "table" or not integer(row.itemId,1) or not supports(row.itemId)
+            or not integer(row.count,1) or (ceiling and row.count > ceiling) or items[row.itemId] then return nil end
         items[row.itemId] = row.count
         table.insert(view,table.freeze({itemId=row.itemId,count=row.count}))
     end
     return table.freeze(items),table.freeze(view)
 end
 
+local function questExchange(take, takeView, give, giveView)
+    return table.freeze({take=take,give=give,preview=table.freeze({take=takeView,give=giveView})})
+end
+
+local function hasItems(plan)
+    return next(plan.take) ~= nil or next(plan.give) ~= nil
+end
+
 local function compile(ident, row, item, stack)
-    if not id(ident) or type(row) ~= "table" or row.id ~= ident or row.version ~= 1
+    if not id(ident) or type(row) ~= "table" or row.id ~= ident or (row.version ~= 1 and row.version ~= 2)
         or not id(row.giverNpcId) or not id(row.turnInNpcId or row.giverNpcId)
         or not dense(row.objectives, 100)
         or type(row.dialogs) ~= "table" or type(row.rewards) ~= "table" then return nil end
-    local rewards, rewardView = rewardRows(row.rewards.items,stack)
-    local startItems,startView = rewardRows(if row.startItems == nil then {} else row.startItems,stack)
-    if not rewards or not startItems then return nil end
+    local modern = row.version == 2
+    if not modern and (row.startTakeItems ~= nil or row.finishTakeItems ~= nil) then return nil end
+    local credit, cap = if modern then item else stack, if modern then 1000000 else nil
+    local rewards,rewardView = rewardRows(row.rewards.items,credit,cap)
+    local startItems,startView = rewardRows(if row.startItems == nil then {} else row.startItems,credit,cap)
+    local startTake,startTakeView = rewardRows(if row.startTakeItems == nil then {} else row.startTakeItems,stack,cap)
+    local finishTake,finishTakeView = rewardRows(if row.finishTakeItems == nil then {} else row.finishTakeItems,stack,cap)
+    if not rewards or not startItems or not startTake or not finishTake then return nil end
+    local startPlan = questExchange(startTake,startTakeView,startItems,startView)
+    local finishPlan = questExchange(finishTake,finishTakeView,rewards,rewardView)
     local instant = row.completionMode == "instant"
     if row.completionMode ~= nil and not instant then return nil end
     if instant then
-        if #row.objectives ~= 0 or #rewardView == 0 or #startView > 0
+        if #row.objectives ~= 0 or not hasItems(finishPlan) or hasItems(startPlan)
             or (row.turnInNpcId or row.giverNpcId) ~= row.giverNpcId then return nil end
-    elseif #row.objectives == 0 or type(row.title) ~= "string" or not row.title:find("%S")
+    elseif (not modern and #row.objectives == 0) or type(row.title) ~= "string" or not row.title:find("%S")
         or #row.title > 640 or type(row.description) ~= "string" or #row.description > 16000 then return nil end
     for key in pairs(row.rewards) do if key ~= "items" then return nil end end
     local dialogs = {}
@@ -58,9 +73,11 @@ local function compile(ident, row, item, stack)
     if instant and (not dialogs.offer:find("%S") or dialogs.active:find("%S")
         or dialogs.ready:find("%S") or dialogs.completed:find("%S")) then return nil end
     local objectives, seen = {}, {}
-    for _, step in ipairs(row.objectives) do
-        if type(step) ~= "table" or not id(step.id) or seen[step.id]
-            or step.itemActions ~= nil then return nil end
+    local turnInNpcId = row.turnInNpcId or row.giverNpcId
+    local terminal = false
+    for idx, step in ipairs(row.objectives) do
+        if type(step) ~= "table" or not id(step.id) or seen[step.id] then return nil end
+        if (step.itemActions ~= nil or step.endsQuest ~= nil) and (not modern or step.type ~= "talk") then return nil end
         seen[step.id] = true
         local entry = {id=step.id, type=step.type, count=step.count}
         if step.type == "obtain" then
@@ -89,6 +106,24 @@ local function compile(ident, row, item, stack)
                 if type(step.dialogText) ~= "string" or #step.dialogText > 16000 then return nil end
                 entry.dialogText = step.dialogText
             end
+            if step.itemActions ~= nil then
+                local actions = step.itemActions
+                if type(actions) ~= "table" then return nil end
+                for key in pairs(actions) do if key ~= "take" and key ~= "give" then return nil end end
+                local take,takeView = rewardRows(if actions.take == nil then {} else actions.take,stack,cap)
+                local give,giveView = rewardRows(if actions.give == nil then {} else actions.give,credit,cap)
+                if not take or not give then return nil end
+                local plan = questExchange(take,takeView,give,giveView)
+                if hasItems(plan) then entry.plan = plan end
+            end
+            if step.endsQuest ~= nil then
+                if step.endsQuest ~= true or idx ~= #row.objectives or hasItems(finishPlan)
+                    or (row.turnInNpcId ~= nil and row.turnInNpcId ~= step.targetId) then return nil end
+                entry.endsQuest = true
+                terminal,turnInNpcId = true,step.targetId
+            end
+            if (entry.plan or entry.endsQuest) and (step.count ~= 1 or not entry.dialogText
+                or not entry.dialogText:find("%S")) then return nil end
         else
             return nil
         end
@@ -98,9 +133,9 @@ local function compile(ident, row, item, stack)
     -- have been generated from (and clipped to) the first part of the replica.
     return table.freeze({id=ident, version=row.version, title=if instant then nil else row.title,
         description=if instant then "" else row.description,
-        giverNpcId=row.giverNpcId, turnInNpcId=row.turnInNpcId or row.giverNpcId, instant=instant,
+        giverNpcId=row.giverNpcId, turnInNpcId=turnInNpcId, instant=instant,terminal=terminal,
         dialogs=table.freeze(dialogs), objectives=table.freeze(objectives),
-        rewards=rewards, rewardView=rewardView, startItems=startItems,startView=startView})
+        finishPlan=finishPlan,startPlan=startPlan,rewardView=rewardView,startView=startView})
 end
 
 local function instantTitle(entry, offer)
@@ -111,9 +146,9 @@ local function instantTitle(entry, offer)
     return title
 end
 
-function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentation)
+function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentation, exchange)
     local states, active, activeCounts, revisions, byNpc, catalog, claims = {}, {}, {}, {}, {}, {}, {}
-    local instantTitles = {}
+    local instantTitles, tracked = {}, {}
     local captions = if type(presentation) == "table" then presentation else {}
     local function changed(owner) revisions[owner] = (revisions[owner] or 0) + 1 end
     local function register(npcId, def)
@@ -123,7 +158,7 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
     end
     for ident, raw in pairs(if type(definitions) == "table" then definitions else {}) do
         local def = compile(ident, raw, item, stack)
-        if not def then continue end
+        if not def or (def.version == 2 and type(exchange) ~= "function") then continue end
         catalog[ident] = def
         if def.instant then instantTitles[ident] = instantTitle(captions[ident],def.dialogs.offer) end
         register(def.giverNpcId, def)
@@ -147,7 +182,7 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
         if progress.status == "ready" then return if def.turnInNpcId == npcId then "claim" else nil end
         local step = def.objectives[progress.stage]
         if progress.status == "active" and step.type == "talk" and step.targetId == npcId then
-            return "talk"
+            return if step.endsQuest then "finish_talk" else "talk"
         end
         return nil
     end
@@ -156,6 +191,22 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
 
     function runtime.HasNpc(npcId)
         return byNpc[npcId] ~= nil
+    end
+
+    -- The newest accepted unfinished quest owns the one guide. Looking at an
+    -- offer never changes it. An obtain step can have no geographic target.
+    function runtime.Navigation(owner)
+        local order = tracked[owner]
+        local ident = order and order[#order]
+        local progress = ident and lookup(owner,ident)
+        if not progress then return nil end
+        if progress.status == "ready" then
+            return ident,progress.stage,"npc",progress.definition.turnInNpcId
+        end
+        local step = progress.definition.objectives[progress.stage]
+        if step.type == "talk" then return ident,progress.stage,"npc",step.targetId end
+        if step.type == "kill" then return ident,progress.stage,"kill",step.targetId end
+        return ident,progress.stage,nil,nil
     end
 
     function runtime.View(owner, npcId, ident)
@@ -185,10 +236,23 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
                 count=step.count, current=current, active=idx == stage})
         end
         local text = def.dialogs[status]
-        if action == "talk" then text = def.objectives[stage].dialogText or text end
+        if status == "completed" and def.terminal then text = "" end
+        local interaction, stageId
+        if action == "talk" or action == "finish_talk" then
+            local step = def.objectives[stage]
+            text,stageId = step.dialogText or text,step.id
+            if step.plan then interaction = step.plan.preview end
+        elseif action == "accept" and def.version == 2 and hasItems(def.startPlan) then
+            interaction = def.startPlan.preview
+        elseif action == "claim" and def.version == 2 and hasItems(def.finishPlan) then
+            interaction = def.finishPlan.preview
+        elseif action == "claim_instant" and next(def.finishPlan.take) ~= nil then
+            interaction = def.finishPlan.preview
+        end
         return {id=def.id,title=def.title,presentationTitle=instantTitles[def.id],
             description=def.description,status=status,text=text,turnInNpcId=def.turnInNpcId,
-            action=action,completionMode=if def.instant then "instant" else nil,objectives=objectives,
+            action=action,actionStageId=stageId,exchange=interaction,
+            completionMode=if def.instant then "instant" else nil,objectives=objectives,
             rewards=def.rewardView,startItems=if status == "offer" then def.startView else nil}
     end
 
@@ -235,11 +299,18 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
         return updated
     end
 
-    local function grantOnce(owner, ident, prior, items, kind)
+    local function commitOnce(owner, def, prior, plan, kind)
+        if not plan or not hasItems(plan) then return true end
+        local ident = def.id
         local inFlight = claims[owner] or {}
         if inFlight[ident] then return false,"quest_state_changed" end
         inFlight[ident], claims[owner] = kind, inFlight
-        local called, ok, reason = pcall(grant, owner, items)
+        local called, ok, reason
+        if def.version == 2 then
+            called,ok,reason = pcall(exchange,owner,plan.take,plan.give)
+        else
+            called,ok,reason = pcall(grant,owner,plan.give)
+        end
         if claims[owner] ~= inFlight or lookup(owner, ident) ~= prior then return false,"quest_state_changed" end
         inFlight[ident] = nil
         if next(inFlight) == nil then claims[owner] = nil end
@@ -247,7 +318,17 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
         return true
     end
 
-    function runtime.Perform(owner, npcId, ident, expected, at)
+    local function complete(owner, ident, progress)
+        progress.status = "completed"
+        active[owner][ident] = nil
+        activeCounts[owner] = (activeCounts[owner] or 1) - 1
+        local order = tracked[owner]
+        local index = order and table.find(order,ident)
+        if index then table.remove(order,index) end
+        if order and #order == 0 then tracked[owner] = nil end
+    end
+
+    function runtime.Perform(owner, npcId, ident, expected, at, expectedStage)
         local def = catalog[ident]
         local progress = lookup(owner, ident)
         if not def or (progress and progress.definition ~= def)
@@ -257,32 +338,47 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
             for _, pending in pairs(claims[owner] or {}) do if pending == "accept" then count += 1 end end
             if count >= MAX_ACTIVE then return false, "too_many_active" end
             local startedAt = at
-            if next(def.startItems) ~= nil then
+            if hasItems(def.startPlan) then
                 if type(nextOrder) ~= "function" then return false,"quest_unavailable" end
-                local ok,reason = grantOnce(owner,ident,nil,def.startItems,"accept")
+                local ok,reason = commitOnce(owner,def,nil,def.startPlan,"accept")
                 if not ok then return false,reason end
                 -- The source-item grant never counts as an acquisition after Accept,
                 -- even when Roblox defers its delivery until after this call returns.
                 startedAt = nextOrder()
             end
             local entries, running = states[owner] or {}, active[owner] or {}
-            local progress = {definition=def, status="active", stage=1, count=0, startedAt=startedAt}
-            entries[ident], running[ident] = progress, progress
+            local progress = {definition=def, status=if #def.objectives == 0 then "ready" else "active",
+                stage=1, count=0, startedAt=startedAt}
+            entries[ident] = progress
+            if progress.status == "active" then running[ident] = progress end
             states[owner], active[owner], activeCounts[owner] = entries, running, (activeCounts[owner] or 0) + 1
+            local order = tracked[owner] or {}
+            table.insert(order,ident)
+            tracked[owner] = order
             changed(owner)
             return true
-        elseif expected == "talk" then
+        elseif expected == "talk" or expected == "finish_talk" then
+            local step = progress.definition.objectives[progress.stage]
+            if step.id ~= expectedStage then return false,"quest_state_changed" end
+            if step.plan then
+                if type(nextOrder) ~= "function" then return false,"quest_unavailable" end
+                local ok,reason = commitOnce(owner,def,progress,step.plan,"talk")
+                if not ok then return false,reason end
+                -- A stage payment/grant happens before its successor opens,
+                -- even if delivery of the committed-inventory signal is deferred.
+                at = nextOrder()
+            end
             progress.lastTalkNpcId = npcId
-            advance(progress, 1, at)
-            if progress.status == "ready" then active[owner][ident] = nil end
+            advance(progress,1,at)
+            if step.endsQuest then complete(owner,ident,progress)
+            elseif progress.status == "ready" then active[owner][ident] = nil end
             changed(owner)
             return true
         elseif expected == "claim" or expected == "claim_instant" then
-            local ok,reason = grantOnce(owner,ident,progress,def.rewards,"claim")
+            local ok,reason = commitOnce(owner,def,progress,def.finishPlan,"claim")
             if not ok then return false,reason end
             if progress then
-                progress.status = "completed"
-                activeCounts[owner] = (activeCounts[owner] or 1) - 1
+                complete(owner,ident,progress)
             else
                 -- An instant offer has no quest log entry before a successful grant.
                 local entries = states[owner] or {}
@@ -318,7 +414,7 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
     end
 
     function runtime.Remove(owner)
-        states[owner], active[owner], activeCounts[owner], revisions[owner], claims[owner] = nil, nil, nil, nil, nil
+        states[owner], active[owner], activeCounts[owner], revisions[owner], claims[owner], tracked[owner] = nil, nil, nil, nil, nil, nil
     end
 
     return table.freeze(runtime)

@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const {LuauState}=await import(process.env.LUAU_WEB_MODULE||'luau-web');
 const root=new URL('../../',import.meta.url);
+const {resolve}=await import('node:path');
+const read=p=>{try{return readFileSync(new URL(p,root),'utf8')}catch(e){
+ if(!process.env.GAME1_QUEST_BASE_ROOT||e.code!=='ENOENT')throw e;
+ return readFileSync(resolve(process.env.GAME1_QUEST_BASE_ROOT,p),'utf8');
+}};
 const modules={
  NpcInteractionService:'src/server/npc/NpcInteractionService.luau',
  NpcInteractionPresentation:'src/shared/npc/NpcInteractionPresentation.luau',
@@ -10,6 +15,7 @@ const modules={
  NpcPromptLocalization:'src/client/npc/NpcPromptLocalization.luau',
  NpcPromptView:'src/client/npc/NpcPromptView.luau',
  NpcText:'src/client/npc/NpcText.luau',
+ NpcDisplayNameFormatter:'src/client/combat/NpcDisplayNameFormatter.luau',
  UiInputMode:'src/client/UiInputMode.luau', HudButtonTheme:'src/client/HudButtonTheme.luau',
 };
 const vm=await LuauState.createAsync();
@@ -111,7 +117,7 @@ local art={}
 local cache={LanguageState=lang,HudIcons={Mount=function(p,k,color)art[#art+1]={key=k,color=color};p:SetAttribute("Icon",k)end},
  UiInputGuard={IsWorldSuspended=function()return playerGui:GetAttribute("Game1InventoryInputBlocked")==true end}}
 local function require(ref)local name=ref.Name;if not cache[name] then cache[name]=assert(modules[name],name)()end;return cache[name]end`,
- ...Object.entries(modules).map(([name,path])=>'modules.'+name+'=function()\n'+readFileSync(new URL(path,root),'utf8')+'\nend'),
+ ...Object.entries(modules).map(([name,path])=>'modules.'+name+'=function()\n'+read(path)+'\nend'),
 `local function mod(name)return require({Name=name})end
 local service=mod("NpcInteractionService")
 local events={}

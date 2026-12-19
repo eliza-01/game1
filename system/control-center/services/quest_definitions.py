@@ -64,6 +64,25 @@ def present_instant_title(title, definition):
     return {'title': clean}
 
 
+def _validate_exchange_rows(rows, items, source, *, take=False):
+    uses_instances = False
+    for row in rows:
+        ident = row['itemId']
+        template = items.get(ident)
+        kind = ownership(template)
+        max_stack = template.get('maxStack') if template else None
+        if not kind or not quantity(max_stack) or (kind == 'instance' and max_stack != 1):
+            raise ValueError(f'{source}: предмет #{ident} не поддерживается инвентарём. Проверьте Items.')
+        if take and kind != 'stack':
+            raise ValueError(f'{source}: пока можно забирать только складываемые предметы (#{ident}). Инструменты и оружие можно выдавать.')
+        # Same session bag as NPC Shop. It cannot fit more than 30 full stacks,
+        # even when completely empty. The transaction checks actual capacity.
+        if not quantity(row['count']) or row['count'] > 30 * max_stack:
+            raise ValueError(f'{source}: количество предмета #{ident} не помещается даже в пустую сумку.')
+        uses_instances |= kind == 'instance'
+    return uses_instances
+
+
 def compile_definition(draft, references, projection):
     """Compile a saved, validated draft into an immutable runtime version."""
     if projection.get('schemaVersion') != 2:
@@ -71,12 +90,15 @@ def compile_definition(draft, references, projection):
     npcs = {row['id']: row for row in references['npcs']}
     monsters = {row['id']: row for row in references['monsters']}
     items = {row['id']: row for row in projection['items']}
-    for field, role in (('giverNpcId', 'Выдающий NPC'), ('turnInNpcId', 'NPC сдачи')):
-        if not npcs.get(draft[field], {}).get('placed'):
+    terminal = draft['objectives'][-1] if draft['objectives'] and draft['objectives'][-1].get('endsQuest') else None
+    turn_in = terminal['targetId'] if terminal else draft['turnInNpcId']
+    for ident, role in ((draft['giverNpcId'], 'Выдающий NPC'), (turn_in, 'NPC сдачи')):
+        if not npcs.get(ident, {}).get('placed'):
             raise ValueError(f'{role}: выберите NPC, который включён и размещён на карте.')
     if not draft['dialogs']['offer'].strip():
         raise ValueError('Добавьте начальную реплику NPC, чтобы игрок увидел предложение квеста.')
     objectives = []
+    exchange_v2 = bool(terminal)
     for index, row in enumerate(draft['objectives'], 1):
         kind = row['type']
         if kind not in SUPPORTED_OBJECTIVES:
@@ -98,25 +120,44 @@ def compile_definition(draft, references, projection):
                 raise ValueError(f'Этап {index}: собеседник должен быть включён и размещён на карте.')
             if row['count'] != 1 or not row.get('dialogText', '').strip():
                 raise ValueError(f'Этап {index}: укажите одну беседу и заполните реплику NPC.')
+            if row.get('endsQuest') and (row is not terminal or row['endsQuest'] is not True):
+                raise ValueError(f'Этап {index}: завершать квест может только последний диалог.')
             if 'itemActions' in row:
-                if any(row['itemActions'].values()):
-                    raise ValueError(f'Этап {index}: действия с предметами сохраняются в черновике, но ещё не работают в игре.')
+                actions = row['itemActions']
+                if actions.get('require'):
+                    raise ValueError(f'Этап {index}: удалите старое условие «Попросить». Оно не будет выполнено в игре.')
+                validated = {}
+                for key, label in (('take', 'Забрать'), ('give', 'Выдать')):
+                    if actions.get(key):
+                        _validate_exchange_rows(actions[key], items, f'Этап {index} · {label}', take=key=='take')
+                        validated[key] = actions[key]
                 row = {key: value for key, value in row.items() if key != 'itemActions'}
+                if validated:
+                    row['itemActions'] = validated
+                    exchange_v2 = True
         objectives.append(row)
     instant = draft.get('completionMode') == 'instant'
-    if instant and (draft.get('startItems') or objectives or draft['giverNpcId'] != draft['turnInNpcId']
+    if instant and (draft.get('startItems') or draft.get('startTakeItems') or objectives or draft['giverNpcId'] != turn_in
                     or any(draft['dialogs'][key].strip() for key in ('active', 'ready', 'completed'))):
         raise ValueError('Диалог с выдачей не может содержать цели, другого NPC или дополнительные реплики.')
     if not objectives and not instant:
-        raise ValueError('Добавьте хотя бы одну промежуточную цель для активации.')
+        if not (draft['rewards']['items'] or draft.get('finishTakeItems')
+                or any(draft['dialogs'][key].strip() for key in ('ready', 'completed'))):
+            raise ValueError('Опишите финал: добавьте реплику, обмен или цель.')
+        exchange_v2 = True
     if draft['rewards']['gold'] or draft['rewards']['xp']:
         raise ValueError('Уберите старые числовые награды перед активацией. Золото можно добавить как предмет; опыт пока не выдаётся.')
     rewards = draft['rewards']['items']
-    if instant and not rewards:
-        raise ValueError('Добавьте хотя бы один предмет, который NPC выдаст игроку.')
-    for row in draft.get('startItems', []) + rewards:
-        item = items.get(row['itemId'])
-        limit = item.get('maxStack') if item else None
-        if ownership(item) != 'stack' or not quantity(limit) or not quantity(row['count']):
-            raise ValueError(f'Предмет выдачи #{row["itemId"]} должна быть активным стакающимся предметом из Items.')
-    return canonical_definition({**draft, 'version': 1, 'objectives': objectives, 'rewards': {'items': rewards}})
+    if instant and not (rewards or draft.get('finishTakeItems')):
+        raise ValueError('Добавьте хотя бы один предмет, который NPC заберёт или выдаст.')
+    start_take = draft.get('startTakeItems', [])
+    finish_take = draft.get('finishTakeItems', [])
+    if terminal and (rewards or finish_take):
+        raise ValueError('Перенесите предметы отдельного финала в последний диалог. При завершении в этапе работает только его обмен.')
+    for rows, label, take in ((start_take, 'Начало · Забрать', True), (draft.get('startItems', []), 'Начало · Выдать', False),
+                              (finish_take, 'Завершение · Забрать', True), (rewards, 'Завершение · Выдать', False)):
+        exchange_v2 |= _validate_exchange_rows(rows, items, label, take=take)
+    exchange_v2 |= bool(start_take or finish_take)
+    dialogs = {**draft['dialogs'], 'ready': '', 'completed': ''} if terminal else draft['dialogs']
+    return canonical_definition({**draft, 'version': 2 if exchange_v2 else 1, 'objectives': objectives,
+                                 'turnInNpcId': turn_in, 'dialogs': dialogs, 'rewards': {'items': rewards}})

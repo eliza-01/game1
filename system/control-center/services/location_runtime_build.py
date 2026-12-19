@@ -655,6 +655,7 @@ class RuntimePlaceBuilder:
             from .item_catalog import ItemCatalog
             from .npc_shop_publication import validate_runtime as validate_npc_shop_release
             from .quest_dialog_catalog import QuestDialogCatalog
+            from . import npc_roles
             registry = ItemCatalog(self.root)
             # A still-running old Host keeps its legacy preflight. Once new
             # code is loaded, stale v1 bytes cannot pass quietly as ready.
@@ -663,7 +664,11 @@ class RuntimePlaceBuilder:
             else:
                 items = registry.verify()
             EconomyCatalog(self.root, None).verify()
-            validate_npc_shop_release(tree, QuestDialogCatalog(self.root).read(), items)
+            authored_quests = QuestDialogCatalog(self.root).read()
+            placed_npcs = npc_roles.read_placements(self.root)
+            reachability = (set(npc_roles.legacy_behaviors(authored_quests, placed_npcs).values())
+                            if placed_npcs is not None else None)
+            validate_npc_shop_release(tree, authored_quests, items, reachable_roles=reachability)
             from localization.postgres_catalog import LocalizationCatalog
             LocalizationCatalog(self.root).verify()
             from mechanics import gathering

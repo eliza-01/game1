@@ -17,11 +17,15 @@ def read(path, sources):
 
 
 def write(path, body, deps):
-    if path not in ('/api/quest-dialogs/destination', '/api/quest-dialogs/route/open', '/api/quest-dialogs/route/save', '/api/quest-dialogs/shop/save', '/api/quest-dialogs/bindings/save', '/api/quest-dialogs/draft/save', '/api/quest-dialogs/draft/delete', '/api/quest-dialogs/draft/activate'):
+    if path not in ('/api/quest-dialogs/destination', '/api/quest-dialogs/route/open', '/api/quest-dialogs/route/save', '/api/quest-dialogs/shop/save', '/api/quest-dialogs/bindings/save', '/api/quest-dialogs/draft/save', '/api/quest-dialogs/draft/delete', '/api/quest-dialogs/draft/activate', '/api/quest-dialogs/roles/save', '/api/quest-dialogs/roles/assign'):
         return None
     try:
         catalog = deps['quest_dialogs']
         payload = body()
+        if path.endswith('/roles/save'):
+            return 200, catalog.save_role(payload)
+        if path.endswith('/roles/assign'):
+            return 200, catalog.assign_role(payload)
         if path.endswith('/draft/activate'):
             return 200, catalog.activate_quest(payload)
         if path.endswith('/draft/delete'):

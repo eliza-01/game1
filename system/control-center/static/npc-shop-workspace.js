@@ -4,7 +4,7 @@
   const copy = v=>JSON.parse(JSON.stringify(v));
   const equal = (a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const caption=(id, title, dirty, duplicate)=> (title || id)+(duplicate?' · '+id:'')+(dirty?' *':'');
-  const bindings = c=>Object.entries(c.roles || {}).map(([id,r])=>({
+  const bindings = c=>Object.entries(c.roles || {}).filter(([,r])=>r.dialog && c.dialogs?.[r.dialog]).map(([id,r])=>({
     roleId:id,dialog:r.dialog,shops:actions(c.dialogs?.[r.dialog],r).filter(a=>a.type==='open_shop').map(a=>a.shopId)
   }));
   function publication(c, id, isNew) {

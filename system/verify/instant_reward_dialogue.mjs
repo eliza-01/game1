@@ -10,7 +10,7 @@ function read(p) {
 }
 const files={
  NpcDialogController:'client/npc',AuthoredQuestCard:'client/npc',NpcText:'client/npc',ShopUi:'client/npc',NpcModal:'client/npc',
- HudIcons:'client',HudIconArt:'client',ItemCatalog:'shared/items',OwnershipKind:'shared/items',ItemStackInventory:'server/inventory',
+ NpcDisplayNameFormatter:'client/combat',HudIcons:'client',HudIconArt:'client',ItemCatalog:'shared/items',OwnershipKind:'shared/items',ItemStackInventory:'server/inventory',
  NpcQuestFlow:'server/npc',NpcInteractionPresentation:'shared/npc',
 };
 const modules=Object.fromEntries(Object.entries(files).map(([m,p])=>[m,read('src/'+p+'/'+m+'.luau')]));
@@ -33,8 +33,13 @@ const fixture=fixtureId ? suitable.find(q=>q.id===fixtureId)
 const captions=snapshot?.questPresentation||(!fixtureFile?{[sample.id]:{title:'Tools for the road'}}:{});
 assert.ok(fixture,'expected a matching instant reward fixture');
 assert.deepEqual(fixture.rewards.items.map(x=>[x.itemId,x.count]),[[2,2],[3,2],[4,2],[61,2]]);
+const exchangeFile=process.env.GAME1_QUEST_EXCHANGE_MANIFEST;
+const exchangeCatalog=exchangeFile?JSON.parse(JSON.parse(readFileSync(exchangeFile,'utf8')).properties.Value):null;
+const exchangeCases=exchangeCatalog?Object.fromEntries(['fixture_terminal_jimm','fixture_start_finish','fixture_instant_trade']
+    .map(id=>[id,exchangeCatalog.questDefinitions[id]])):{};
 const bootstrap=[
- 'local itemRows='+lua(rows), 'local locale='+lua(locale), 'local contentDefinition='+lua(fixture), 'local fixtureCaptions='+lua(captions),
+ 'local itemRows='+lua(rows), 'local locale='+lua(locale), 'local contentDefinition='+lua(fixture), 'local fixtureCaptions='+lua({...captions,...exchangeCatalog?.questPresentation}),
+ 'local exchangeCases='+lua(exchangeCases),
  String.raw`
 local function signal()
     local callbacks={}
@@ -43,6 +48,11 @@ local function signal()
         Fire=function(_,...) for fn in pairs(table.clone(callbacks)) do fn(...) end end}
 end
 local function vec(x,y) return {X=x,Y=y} end
+local function vector(x,z)return {X=x,Y=0,Z=z,isTestVector=true}end
+local nativeTypeof=typeof
+local function typeof(value)
+    return if type(value)=="table" and value.isTestVector then "Vector3" else nativeTypeof(value)
+end
 local Vector2={new=vec}
 local UDim={new=function(a,b)return {Scale=a,Offset=b}end}
 local UDim2={new=function(sx,ox,sy,oy)return {X=UDim.new(sx,ox),Y=UDim.new(sy,oy)}end}
@@ -104,9 +114,11 @@ local script={Parent=node("Npc")};script.Parent.Parent=node("Client")
 local task={delay=function()end}
 local modules={}
 local current="ru-ru"
+local starts,stops={},0
 local cache={LanguageState={Changed=signal(),Current=function()return current end,Has=function(key)return locale[key]~=nil end,
     Translate=function(key)return locale[key][current] end},NpcPromptController={Start=function() end},
-    QuestDirectionGuide={Stop=function()end},Balance={Monster=function()return nil end},HudPressFeedback={}}
+    QuestDirectionGuide={Start=function(p,points,npc,legacy)table.insert(starts,{p=p,points=points,npc=npc,legacy=legacy})end,
+        Stop=function()stops+=1 end},Balance={Monster=function()return nil end},HudPressFeedback={}}
 local function require(ref)local name=ref.Name;if not cache[name] then cache[name]=assert(modules[name],name)()end;return cache[name]end
 local function mod(name)return require({Name=name})end
 `,
@@ -142,12 +154,17 @@ local longCaption=string.rep("Equipment for your next expedition. ",10).."Ready 
 fixtureCaptions.legacy={title=legacy.dialogs.offer}
 fixtureCaptions.long_caption={title=longCaption}
 fixtureCaptions.fallback={title="  "..fallback.dialogs.offer.."  "}
-local flow=mod("NpcQuestFlow").Create({[contentDefinition.id]=contentDefinition,legacy=legacy,plain=plain,blank=unsupported,fallback=fallback,long_caption=long},
+local allDefinitions={[contentDefinition.id]=contentDefinition,legacy=legacy,plain=plain,blank=unsupported,fallback=fallback,long_caption=long}
+for id,def in pairs(exchangeCases) do allDefinitions[id]=def end
+local flow=mod("NpcQuestFlow").Create(allDefinitions,
     get,function(id)return kind.IsStack(get(id))end,function(owner,give)
         local ok,_,reason=inventory.Apply({[owner]={take={},give=give}})
         if ok then grants+=1 end
         return ok,reason
-    end,nil,fixtureCaptions)
+    end,function()return 100 end,fixtureCaptions,function(owner,take,give)
+        local ok,_,reason=inventory.QuestExchange(owner,take,give)
+        return ok,reason
+    end)
 assert(not flow.HasNpc("blank_npc"))
 local correlation=0
 local token, liveNpc, liveId
@@ -155,7 +172,7 @@ local function input(npc,id,currentToken)
     local view=assert(flow.View(player,npc,id))
     return {character=player.Character,npcDefinitionId=npc,interactionId="interaction"..correlation,
         actorKey="actors.guard_02",authoredQuest=view,
-        options=if view.action then {{id=currentToken,type="authored_quest_act",questIntent=view.action}} else {}}
+        options=if view.action then {{id=currentToken,type="authored_quest_act",questIntent=view.action,questHasExchange=view.exchange~=nil}} else {}}
 end
 local function show(def)
     correlation+=1;token="token"..correlation;liveNpc,liveId=def.giverNpcId,def.id
@@ -191,7 +208,8 @@ local function countText(parent,text)
 end
 local function verifyReply(def, expected, completed)
     local card,content=surfaces()
-    assert(card:WaitForChild("NpcName").Text==locale["actors.guard_02"][current])
+    local expectedNpc=locale["actors.guard_02"][current]:gsub("%s+02$","")
+    assert(card:WaitForChild("NpcName").Text==expectedNpc)
     assert(card:WaitForChild("DialogueIcon"):WaitForChild("HudIcon"):WaitForChild("AtlasSprite").Image~="")
     local reply=content:WaitForChild("QuestInstantReply")
     if completed then
@@ -306,11 +324,122 @@ assert(content:WaitForChild("Dialogue").Text==plain.dialogs.offer)
 assert(content:WaitForChild("QuestDescription").Text==plain.description)
 assert(content:WaitForChild("QuestObjective_1").Text:find("0/2",1,true))
 assert(content:WaitForChild("QuestReward_1"):IsA("TextLabel"))
+local normalTarget=flow.View(player,plain.giverNpcId,plain.id)
+normalTarget.status="ready"
+normalTarget.turnInNpc={actorKey="actors.guard_02"}
+normalTarget.objectives={{type="talk",npc={actorKey="actors.guard_02"},current=0,count=1}}
+opened.OnClientEvent:Fire({character=player.Character,actorKey="actors.guard_02",authoredQuest=normalTarget,
+    interactionId="localized-goals",npcDefinitionId=plain.giverNpcId})
+_,content=surfaces()
+assert(content:WaitForChild("QuestPhase").Text=="Turn in to: Guard")
+assert(content:WaitForChild("QuestObjective_1").Text=="1. Talk to: Guard (0/1)")
 opened.OnClientEvent:Fire({character=player.Character,actorKey="actors.guard_02",textKey="actors.guard_02",
     options={{id="shop",type="open_shop",label="Existing shop"}}})
 _,content=surfaces()
 assert(content:WaitForChild("Dialogue").Text=="Guard 02" and not content:FindFirstChild("QuestInstantReply"))
 assert(content:WaitForChild("Options"):WaitForChild("Option_1").Text=="Existing shop")
+local old,new=vector(20,0),vector(0,20)
+local legacySent
+function selected:FireServer(value)legacySent=value end
+local function arriveLegacy(token)
+    opened.OnClientEvent:Fire({character=player.Character,npcDefinitionId="giver",targetNpcId="legacy_target",questId="older",
+        interactionId=token,options={{id=token,type="quest_continue"}}})
+    local _,content=surfaces()
+    content:WaitForChild("Options"):WaitForChild("Option_1").Activated:Fire()
+    assert(legacySent==token)
+end
+local function guide(revision, tracking, target)
+    opened.OnClientEvent:Fire({kind="authored_quest_guide",revision=revision,tracking=tracking,target=target})
+end
+arriveLegacy("late")
+guide(10,true,new)
+assert(#starts==1 and starts[1].p==new and starts[1].npc and not starts[1].legacy)
+opened.OnClientEvent:Fire({kind="quest_result",id="late",status="navigation",target=old})
+guide(9,true,old) -- stale authoritative revision
+assert(#starts==1)
+opened.OnClientEvent:Fire({kind="quest_route_reached",character=player.Character,targetNpcId="legacy_target"})
+assert(stops==0)
+player.CharacterRemoving:Fire();player.Character=obj("Model")
+assert(stops==0) -- PreRender hides/reuses the one authored arrow through respawn
+guide(11,true,nil) -- a locationless objective suppresses old guidance
+assert(stops==1)
+arriveLegacy("still_late")
+guide(12,false,nil) -- finishing a tracked quest cannot resurrect a pending legacy route
+opened.OnClientEvent:Fire({kind="quest_result",id="still_late",status="navigation",target=old})
+assert(#starts==1 and stops==2)
+arriveLegacy("fresh")
+opened.OnClientEvent:Fire({kind="quest_result",id="fresh",status="navigation",target=old})
+assert(#starts==2 and starts[2].p==old and starts[2].legacy)
+opened.OnClientEvent:Fire({kind="quest_route_reached",character=player.Character,targetNpcId="legacy_target"})
+assert(stops==3)
+if next(exchangeCases) then
+    local function prepare(def)
+        flow.Remove(player);inventory.Remove(player)
+        return show(def)
+    end
+    local function verifiedClick(buttonText)
+        local _,visible=surfaces()
+        local option=visible:WaitForChild("Options"):WaitForChild("Option_1")
+        assert(option.Text==buttonText)
+        option.Activated:Fire()
+    end
+    function selected:FireServer(value)
+        assert(value==token)
+        local view=flow.View(player,liveNpc,liveId)
+        local ok=flow.Perform(player,liveNpc,liveId,view.action,correlation+1,view.actionStageId)
+        assert(ok)
+        if view.action=="claim_instant" or view.action=="finish_talk" then
+            opened.OnClientEvent:Fire({kind="authored_quest_reply",id=value,close=true})
+        else
+            correlation+=1;token="token"..correlation
+            opened.OnClientEvent:Fire({kind="authored_quest_reply",id=value,view=input(liveNpc,liveId,token)})
+        end
+    end
+    local terminal=exchangeCases.fixture_terminal_jimm
+    prepare(terminal)
+    _,content=surfaces()
+    assert(content:WaitForChild("QuestExchangeGive").Text=="You receive")
+    verifiedClick("Accept quest")
+    _,content=surfaces()
+    assert(content:WaitForChild("Dialogue").Text==terminal.objectives[1].dialogText)
+    assert(countText(content,terminal.objectives[1].dialogText)==1)
+    assert(not content:WaitForChild("QuestObjectives").Visible and not content:WaitForChild("QuestRewards").Visible)
+    assert(content:WaitForChild("QuestExchangeTake").Text=="You give")
+    assert(content:WaitForChild("QuestExchangeGive").Text=="You receive")
+    for i,row in ipairs(terminal.objectives[1].itemActions.give) do
+        local received=content:WaitForChild("QuestExchangeGive_"..i)
+        assert(received:WaitForChild("ItemIcon"):WaitForChild("HudIcon"):FindFirstChild("AtlasSprite"))
+        local label=received:WaitForChild("RewardName")
+        assert(label.Text:find(" "..utf8.char(215)..row.count,1,true) and label.TextWrapped)
+    end
+    assert(not content:FindFirstChild("QuestExchangeGive_3"))
+    verifiedClick("Finish quest")
+    assert(not pg:FindFirstChild("Game1NpcDialog"))
+    assert(flow.View(player,terminal.turnInNpcId,terminal.id).status=="completed")
+
+    local standard=exchangeCases.fixture_start_finish
+    prepare(standard)
+    assert(inventory.Apply({[player]={take={},give={[3]=1,[4]=1}}}))
+    _,content=surfaces()
+    assert(content:WaitForChild("QuestExchangeTake").Text=="You give" and content:WaitForChild("QuestExchangeGive").Text=="You receive")
+    verifiedClick("Accept quest")
+    _,content=surfaces()
+    assert(not content:WaitForChild("QuestRewards").Visible and not content:WaitForChild("QuestObjectives").Visible)
+    assert(content:WaitForChild("QuestExchangeTake").Text=="You give" and content:WaitForChild("QuestExchangeGive").Text=="You receive")
+    verifiedClick("Finish quest")
+    assert(flow.View(player,standard.turnInNpcId,standard.id).status=="completed")
+    assert(inventory.Count(player,39)==1 and inventory.Count(player,41)==1)
+
+    local instantTrade=exchangeCases.fixture_instant_trade
+    prepare(instantTrade)
+    assert(inventory.Apply({[player]={take={},give={[3]=2}}}))
+    _,content=surfaces()
+    assert(content:WaitForChild("QuestInstantReply").Text==instantTrade.dialogs.offer)
+    assert(countText(content,instantTrade.dialogs.offer)==1)
+    assert(content:WaitForChild("QuestExchangeTake").Text=="You give" and content:WaitForChild("QuestExchangeGive").Text=="You receive")
+    verifiedClick("Confirm")
+    assert(not pg:FindFirstChild("Game1NpcDialog") and inventory.Count(player,3)==0 and inventory.Count(player,39)==1)
+end
 return true
 `;
 const vm=await LuauState.createAsync();

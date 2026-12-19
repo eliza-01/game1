@@ -44,7 +44,6 @@ class OverheadPoolM646(unittest.TestCase):
         s = s.replace(': {RBXScriptConnection}', '').replace('generation += 1', 'generation = generation + 1')
         conversions = {
             'if isMonster then Rarity.StarColor(model:GetAttribute("MonsterRarity")) else nil': 'isMonster and Rarity.StarColor(model:GetAttribute("MonsterRarity")) or nil',
-            'if hasPersonalName then displayName(model, monster) else Language.FromSource(displayName(model, monster))': 'hasPersonalName and displayName(model, monster) or Language.FromSource(displayName(model, monster))',
             'return if Language.Current() == "ru-ru" and type(russian) == "string" and russian ~= "" then russian else english': 'return (Language.Current() == "ru-ru" and type(russian) == "string" and russian ~= "") and russian or english',
             'local text = if monster then tostring': 'local text = monster and tostring',
             'else tostring(model:GetAttribute("CharacterDisplayName") or model.Name)': 'or tostring(model:GetAttribute("CharacterDisplayName") or model.Name)',

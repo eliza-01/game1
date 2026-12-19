@@ -13,9 +13,8 @@ function Prompts.Labels(prompt: ProximityPrompt): (string, string)
     local action = prompt:GetAttribute("NpcActionTextKey")
     local key = prompt:GetAttribute("NpcDisplayNameKey")
     local npc = prompt:FindFirstAncestorOfClass("Model")
-    local displayName = npc and npc:GetAttribute("NpcDisplayName")
-    local actorKey = npc and npc:GetAttribute("NpcActorNameKey")
-    return Text.Phrase(action, Text.Phrase(Presentation.TalkKey, "Talk")), Text.Name(key, actorKey, displayName)
+    local name = if npc then Text.ModelName(npc,key) else Text.Name(key,nil,nil)
+    return Text.Phrase(action, Text.Phrase(Presentation.TalkKey, "Talk")), name
 end
 
 function Prompts.Start()

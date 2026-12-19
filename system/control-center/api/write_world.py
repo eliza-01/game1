@@ -734,7 +734,7 @@ def route(path, body, deps):
         try:
             payload = body()
             session = timelines.begin_editor_session(str(payload.get("clipId") or ""))
-            studio = run_timeline_editor_bridge(session, timelines.event_catalog_for_subject(session["subjectType"], session.get("weaponSet", "")))
+            studio = run_timeline_editor_bridge(session, session["eventCatalog"])
             duration = float(studio.get("duration") or 0)
             if duration > 0:
                 timelines.update_editor_state({"sessionId": session["sessionId"], "action": "ready", "duration": duration})

@@ -25,6 +25,7 @@ export type DamageQuery = {
     facingDirection: Vector3?,
     baseDamage: number?,
     weaponType: string?,
+    finalDamageSlice: DamageService.FinalDamageSlice?,
 }
 
 function AttackDamageResolver.Apply(query: DamageQuery): (number, Model?, number)
@@ -64,7 +65,7 @@ function AttackDamageResolver.Apply(query: DamageQuery): (number, Model?, number
             local hitZone = if isHeadshot then "head" else "body"
             local damageMultiplier = if isHeadshot then Config.HeadshotDamageMultiplier else 1
             local rawDamage = (query.baseDamage or tonumber(character:GetAttribute("Damage")) or 0) * damageMultiplier
-            local finalDamage, killed, accepted = DamageService.Apply(character, model, rawDamage, isHeadshot)
+            local finalDamage, killed, accepted = DamageService.Apply(character, model, rawDamage, isHeadshot, nil, nil, query.finalDamageSlice)
             model:SetAttribute("LastHitZone", hitZone)
             model:SetAttribute("LastHeadshot", isHeadshot)
             if isHeadshot then

@@ -25,10 +25,10 @@ function element() {
 function $(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); }
 const row = {subjectType:'characters',subjectId:'human_female',clipId,
   clipName:'hands_attack_01',subjectName:'Human Female',weaponSet:'hands',
-  duration:0,events:{},configured:false,modelAssetId:'134874851448365',
+  duration:0,events:{},configured:false,eventCatalog:[{name:'HitFirst'},{name:'HitEnd'}],modelAssetId:'134874851448365',
   animationAssetId:'82219458610259'};
 const snapshot = {items:[row],subjects:{characters:[{id:'human_female',name:'Human Female'}]},
-  eventCatalogs:{characters:[{name:'HitStart'},{name:'HitEnd'}]}};
+  eventCatalogs:{characters:[{name:'HitFirst'},{name:'HitEnd'}]}};
 let saved;
 const context = vm.createContext({window:{},document:{activeElement:null},$,esc:String,
   toast(){},setInterval,clearInterval,console,
@@ -45,7 +45,7 @@ async function main() {
   $('timeline-duration-input').value='1.875';
   $('timeline-duration-input').onchange();
   assert.equal($('timeline-save').disabled, true, 'duration alone is not enough');
-  for (const [name, value] of [['HitStart','32.5'],['HitEnd','55']]) {
+  for (const [name, value] of [['HitFirst','32.5'],['HitEnd','55']]) {
     const input = $('timeline-events').querySelectorAll('[data-timeline-event]').find(e => e.dataset.timelineEvent===name);
     assert.equal(typeof input.onchange,'function');
     input.value=value;
@@ -56,7 +56,7 @@ async function main() {
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(saved.clipId,clipId);
   assert.equal(saved.duration,1.875);
-  assert.equal(saved.events.HitStart.normalizedTime,0.325);
+  assert.equal(saved.events.HitFirst.normalizedTime,0.325);
   assert.equal(saved.events.HitEnd.normalizedTime,0.55);
   console.log('M285 manual timeline authoring: OK');
 }

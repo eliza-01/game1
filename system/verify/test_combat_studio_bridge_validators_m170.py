@@ -105,8 +105,17 @@ class CoreContractsM170Tests(unittest.TestCase):
     def test_studio_bridge_source_and_result(self):
         problems, (plugin, host) = self.bridge()
         self.assertEqual(problems, [])
-        self.assertIn('BRIDGE_URL = "http://127.0.0.1:43137"', plugin)
+        self.assertIn('local LOCAL_ORIGIN = "http://localhost"', plugin)
+        self.assertIn('local BRIDGE_URL = LOCAL_ORIGIN .. ":43137"', plugin)
         self.assertIn('sync_suffix = "/sync"', host)
+
+    def test_studio_bridge_rejects_non_local_or_wrong_port(self):
+        for old, new in (("http://localhost", "http://example.test"), (":43137", ":43138")):
+            with self.subTest(changed=old), self.intercept(
+                "system/studio-plugin/Game1Bridge.server.luau", lambda s: s.replace(old, new)
+            ):
+                problems, _ = self.bridge()
+            self.assertIn("game1 Studio bridge must use localhost on isolated port 43137", problems)
 
     def test_studio_bridge_rejects_authored_basis_correction(self):
         with self.intercept("system/studio-plugin/modules/CharacterTemplate.luau", lambda s: s + "\n-- normalizeSkeletonOrientation\n"):

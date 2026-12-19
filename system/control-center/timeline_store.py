@@ -20,21 +20,25 @@ EVENT_CATALOGS = {
     ],
 }
 ALL_EVENT_NAMES = ("HitEnd", "Hit", "Release", "HitFirst")
+SPLIT_FINAL_DAMAGE_CLIPS = frozenset({
+    "human_male__weapon__hands__attack__01",
+    "human_female__weapon__hands__attack__01",
+})
 
 
 def event_catalog_for_subject(subject_type: str) -> list[dict]:
     return list(EVENT_CATALOGS.get(str(subject_type or ""), []))
 
 
-def catalog_subject(subject_type: str, weapon_set: str) -> str:
+def catalog_subject(subject_type: str, weapon_set: str, clip_id: str = "") -> str:
     if subject_type == 'characters':
         if weapon_set == 'bow': return 'bows'
-        if weapon_set == 'dualswords': return 'dualswords'
+        if weapon_set == 'dualswords' or clip_id in SPLIT_FINAL_DAMAGE_CLIPS: return 'dualswords'
     return subject_type
 
 
-def event_names_for_subject(subject_type: str, weapon_set: str = "") -> set[str]:
-    return {str(row["name"]) for row in event_catalog_for_subject(catalog_subject(subject_type, weapon_set))}
+def event_names_for_subject(subject_type: str, weapon_set: str = "", clip_id: str = "") -> set[str]:
+    return {str(row["name"]) for row in event_catalog_for_subject(catalog_subject(subject_type, weapon_set, clip_id))}
 
 
 class TimelineStore:
@@ -123,6 +127,8 @@ class TimelineStore:
                 continue
             lines.append(f"    [{self._lua_string(clip_id)}] = table.freeze({{")
             lines.append(f"        duration = {self._lua_number(duration)},")
+            if clip_id in SPLIT_FINAL_DAMAGE_CLIPS:
+                lines.append("        splitFinalDamage = true,")
             lines.append("        events = table.freeze({")
             events = row.get("events") if isinstance(row.get("events"), dict) else {}
             for event_name in ALL_EVENT_NAMES:
@@ -165,14 +171,16 @@ class TimelineStore:
                 clip_id = str(clip.get("clip_id") or "")
                 timeline = timeline_map.get(clip_id) or {}
                 preview_id, preview_mode = self._character_preview(character)
-                allowed_events = event_names_for_subject("characters", str(clip.get("weapon_set") or ""))
+                weapon_set = str(clip.get("weapon_set") or "")
+                catalog = event_catalog_for_subject(catalog_subject("characters", weapon_set, clip_id))
+                allowed_events = {row["name"] for row in catalog}
                 saved_events = timeline.get("events") if isinstance(timeline.get("events"), dict) else {}
                 required_events = {
                     name: event for name, event in saved_events.items() if name in allowed_events
                 }
                 configured = (float(timeline.get("duration") or 0) > 0
                               and all(name in required_events for name in allowed_events)
-                              and (str(clip.get('weapon_set') or '') != 'dualswords' or required_events['HitFirst']['normalizedTime'] < required_events['HitEnd']['normalizedTime'])
+                              and ('HitFirst' not in allowed_events or required_events['HitFirst']['normalizedTime'] < required_events['HitEnd']['normalizedTime'])
                               and not bool(timeline.get("reviewRequired")))
                 rows.append({
                     "subjectType": "characters",
@@ -183,9 +191,8 @@ class TimelineStore:
                     "clipId": clip_id,
                     "clipName": str(clip.get("name") or clip_id),
                     "animationAssetId": str(clip.get("asset_id") or ""),
-                    "weaponSet": str(clip.get("weapon_set") or ""),
-                    "eventCatalog": event_catalog_for_subject(
-                        catalog_subject("characters", str(clip.get("weapon_set") or ""))),
+                    "weaponSet": weapon_set,
+                    "eventCatalog": catalog,
                     "variant": int(clip.get("variant") or 0),
                     "duration": float(timeline.get("duration") or 0),
                     "events": required_events,
@@ -248,8 +255,8 @@ class TimelineStore:
         return row
 
     @staticmethod
-    def _validate_events(subject_type: str, raw_events: dict, weapon_set: str = "") -> dict:
-        allowed = event_names_for_subject(subject_type, weapon_set)
+    def _validate_events(subject_type: str, raw_events: dict, weapon_set: str = "", clip_id: str = "") -> dict:
+        allowed = event_names_for_subject(subject_type, weapon_set, clip_id)
         events = {}
         for event_name, raw in raw_events.items():
             if event_name not in allowed or not isinstance(raw, dict):
@@ -263,8 +270,8 @@ class TimelineStore:
         elif subject_type == "characters":
             if "HitEnd" not in events:
                 raise ValueError("character attack timeline requires HitEnd")
-            if weapon_set == 'dualswords' and ('HitFirst' not in events or not events['HitFirst']['normalizedTime'] < events['HitEnd']['normalizedTime']):
-                raise ValueError('dualswords requires HitFirst before HitEnd')
+            if 'HitFirst' in allowed and ('HitFirst' not in events or not events['HitFirst']['normalizedTime'] < events['HitEnd']['normalizedTime']):
+                raise ValueError('attack timeline requires HitFirst before HitEnd')
         elif subject_type == "monsters":
             if "Hit" not in events:
                 raise ValueError("monster attack timeline requires Hit")
@@ -286,6 +293,7 @@ class TimelineStore:
             "clipId": row["clipId"],
             "subjectType": row["subjectType"],
             "weaponSet": row.get("weaponSet", ""),
+            "eventCatalog": row["eventCatalog"],
             "subjectId": row["subjectId"],
             "subjectName": row["subjectName"],
             "clipName": row["clipName"],
@@ -332,7 +340,8 @@ class TimelineStore:
         elif action == "set-event":
             event_name = str(payload.get("eventName") or "")
             allowed = ({d['name'] for d in session['eventCatalog']} if session.get('mode') == 'sound'
-                       else event_names_for_subject(str(session.get("subjectType") or ""), str(session.get("weaponSet") or "")))
+                       else event_names_for_subject(str(session.get("subjectType") or ""), str(session.get("weaponSet") or ""),
+                                                    str(session.get("clipId") or "")))
             if event_name not in allowed:
                 raise ValueError(f"unsupported event for this attack type: {event_name}")
             normalized = float(payload.get("normalizedTime") or 0)
@@ -357,7 +366,8 @@ class TimelineStore:
         raw_events = payload.get("events")
         if not isinstance(raw_events, dict):
             raise ValueError("timeline events are required")
-        events = self._validate_events(str(attack.get("subjectType") or ""), raw_events, str(attack.get("weaponSet") or ""))
+        events = self._validate_events(str(attack.get("subjectType") or ""), raw_events,
+                                       str(attack.get("weaponSet") or ""), clip_id)
 
         data = self._load()
         row = {"clipId": clip_id, "duration": duration, "events": events}

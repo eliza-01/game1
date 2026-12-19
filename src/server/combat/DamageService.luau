@@ -16,7 +16,15 @@ local Balance = require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
 local CRITICAL_DAMAGE_MULTIPLIER = Balance.Rules.critMultiplier
 local Critical = require(Shared:WaitForChild("balance"):WaitForChild("CriticalStats"))
 
-function DamageService.Apply(attacker: Model?, target: Model, rawDamage: number, headshot: boolean?, periodic: boolean?, showZero: boolean?): (number, boolean, boolean)
+export type FinalDamageSlice = {
+    criticalByTarget: {[Model]: boolean},
+    index: number,
+    count: number,
+    distribute: (number, number, number) -> number,
+}
+
+function DamageService.Apply(attacker: Model?, target: Model, rawDamage: number, headshot: boolean?,
+    periodic: boolean?, showZero: boolean?, finalDamageSlice: FinalDamageSlice?): (number, boolean, boolean)
     if not Isolation.Allows(attacker, target) then return 0, false, false end
     if target:GetAttribute("Damageable") ~= true or target:GetAttribute("LifeState") ~= "Alive" then
         if AttackConfig.DebugLogs then
@@ -32,10 +40,18 @@ function DamageService.Apply(attacker: Model?, target: Model, rawDamage: number,
     local defense = if periodic then 0 else math.max(0, tonumber(target:GetAttribute("Defense")) or 0)
     local normalizedRawDamage = math.max(0, tonumber(rawDamage) or 0)
     local criticalChance = if attacker then Critical.Chance(tonumber(attacker:GetAttribute("CritChance")) or 0) else 0
-    local critical = not periodic and criticalChance > 0 and criticalRandom:NextNumber(0, 100) < criticalChance
+    local critical = if finalDamageSlice then finalDamageSlice.criticalByTarget[target] else nil
+    if critical == nil then
+        critical = not periodic and criticalChance > 0 and criticalRandom:NextNumber(0, 100) < criticalChance
+        if finalDamageSlice then finalDamageSlice.criticalByTarget[target] = critical end
+    end
     local criticalMultiplier = if attacker then Critical.Multiplier(attacker:GetAttribute("CritMultiplier")) else CRITICAL_DAMAGE_MULTIPLIER
     local damageBeforeDefense = normalizedRawDamage * (if critical then criticalMultiplier else 1)
     local finalDamage = math.max(0, math.floor(damageBeforeDefense - defense))
+    if finalDamageSlice then
+        -- Round the whole strike once; its remainder belongs to the final checkpoint.
+        finalDamage = finalDamageSlice.distribute(finalDamage, finalDamageSlice.index, finalDamageSlice.count)
+    end
     local hp = math.max(0, tonumber(target:GetAttribute("HP")) or 0)
     local newHP = math.max(0, hp - finalDamage)
 
@@ -65,7 +81,8 @@ function DamageService.Apply(attacker: Model?, target: Model, rawDamage: number,
 
     -- Only HP actually removed (not overkill) contributes to lifesteal.
     if not periodic then Healing.OnDamage(attacker, target, hp - newHP) end
-    ActorDamageSignals.Publish(attacker, target, normalizedRawDamage, finalDamage, killed)
+    local attempted = if finalDamageSlice then normalizedRawDamage / finalDamageSlice.count else normalizedRawDamage
+    ActorDamageSignals.Publish(attacker, target, attempted, finalDamage, killed)
     CombatFeedbackService.PublishDamage(attacker, target, finalDamage, critical, headshot == true, showZero)
 
     if AttackConfig.DebugLogs then

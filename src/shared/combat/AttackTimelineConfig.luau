@@ -91,6 +91,7 @@ function AttackTimelineConfig.ResolveCharacterRuntime(clipId: any, attackSpeed: 
         playbackSpeed = playbackSpeed,
         animationSpeedPercent = playbackSpeed * 100,
         attackSpeedStat = statValue,
+        splitFinalDamage = source.splitFinalDamage == true,
         events = events,
     }
 end

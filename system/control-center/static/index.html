@@ -501,11 +501,11 @@
 </div>
 <div class="panel character-card">
 <div class="section-title"><div><span>02 · events</span><h3 id="timeline-selected-title">select attack</h3></div><span id="timeline-studio-state" class="pill">studio idle</span></div>
-<small class="hint">Use the Studio pose picker to mark the single melee HitEnd (bow: Release, monster: Hit). If Roblox cannot load the preview, enter the verified clip duration and event positions manually below; do not copy timing from another weapon. Nothing changes until Save timeline.</small>
+<small class="hint">Use the Studio pose picker to mark the required contacts (melee: HitEnd or HitFirst + HitEnd; bow: Release; monster: Hit). If Roblox cannot load the preview, enter the verified clip duration and event positions manually below; do not copy timing from another weapon. Nothing changes until Save timeline.</small>
 <div id="timeline-events" class="timeline-events"><span class="muted">select an attack animation.</span></div>
 <div class="details-grid timeline-meta"><div><b>source duration</b><span id="timeline-duration">—</span><label class="hint">manual seconds (if Studio preview fails)<input id="timeline-duration-input" type="number" min="0.001" max="600" step="any" placeholder="actual clip length"></label></div><div><b>clip id</b><span id="timeline-clip-id">—</span></div></div>
 <div class="actions"><button id="timeline-open-studio" class="primary" type="button" disabled>open in studio</button><button id="timeline-save" type="button" disabled>save timeline</button></div>
-<div id="timeline-status" class="status-box"><strong>ready</strong><span>choose an attack.</span></div>
+<div id="timeline-status" class="status-box" role="status" aria-live="polite" aria-atomic="true"><strong>ready</strong><span>choose an attack.</span></div>
 </div>
 </div>
 </div>
@@ -1556,7 +1556,7 @@
 <script src="interface-icons.js?v=739"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>
-<script src="character-animation-ui.js?v=474"></script>
+<script src="character-animation-ui.js?v=475"></script>
 <script src="animation-publish-queue-core.js?v=474"></script>
 <script src="animation-publish-queue.js?v=474"></script>
 <script src="native-animation-layers.js?v=688"></script>
@@ -1575,7 +1575,7 @@
 <script src="animation-speed-catalog.js?v=1"></script>
 <script src="animation-speed-filters.js?v=1"></script>
 <script src="animation-speed.js?v=478"></script>
-<script src="timelines.js?v=360"></script>
+<script src="timelines.js?v=362"></script>
 <script src="locations.js?v=797"></script>
 <script src="shared-asset-retirement.js?v=4"></script>
 <script src="studio-sync.js?v=237"></script>

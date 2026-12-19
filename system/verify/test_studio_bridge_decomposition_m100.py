@@ -35,7 +35,7 @@ class StudioBridgeDecompositionM100(unittest.TestCase):
             'data.command == "monster-spawn"', 'handleMonsterSpawn(data)',
             'data.command == "timeline-editor"', 'handleTimelineEditor(data)',
             'data.command == "location-authoring"', 'locationCommands.handle(data)',
-            'if RunService:IsRunning() then', 'task.wait(1)',
+            'if not RunService:IsEdit() then', 'task.wait(1)',
         ):
             with self.subTest(signature=signature):
                 self.assertIn(signature, MAIN)

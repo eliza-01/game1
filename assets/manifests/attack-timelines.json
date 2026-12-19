@@ -42,6 +42,9 @@
       "clipId": "human_female__weapon__hands__attack__01",
       "duration": 1.875,
       "events": {
+        "HitFirst": {
+          "normalizedTime": 0.3111111111111111
+        },
         "HitEnd": {
           "normalizedTime": 0.6915887850467289
         }
@@ -108,6 +111,9 @@
       "clipId": "human_male__weapon__hands__attack__01",
       "duration": 1.5,
       "events": {
+        "HitFirst": {
+          "normalizedTime": 0.3111111111111111
+        },
         "HitEnd": {
           "normalizedTime": 0.69159
         }

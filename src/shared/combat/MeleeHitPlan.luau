@@ -5,7 +5,7 @@ local Plan = {}
 function Plan.Resolve(timing: any, dual: boolean): {any}?
     local last = HitEnd.Resolve(timing)
     if not last then return nil end
-    if not dual then return {{time=last.time, index=1, count=1}} end
+    if not dual and timing.splitFinalDamage ~= true then return {{time=last.time, index=1, count=1}} end
     local first = timing.events and timing.events.HitFirst
     local time = tonumber(first and first.time)
     if not time or time ~= time or time < 0 or time >= last.time then return nil end

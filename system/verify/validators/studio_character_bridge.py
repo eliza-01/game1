@@ -39,8 +39,9 @@ def check_studio_character_bridge(ROOT: Path, err: Callable[[str], None]):
     ]:
         if forbidden in template_text:
             err(f"Studio rig sync must preserve authored FBX basis; forbidden orientation correction remains: {forbidden}")
-    if 'BRIDGE_URL = "http://127.0.0.1:43137"' not in plugin_text:
-        err("game1 Studio bridge must use isolated port 43137")
+    if ('local LOCAL_ORIGIN = "http://localhost"' not in plugin_text
+        or 'local BRIDGE_URL = LOCAL_ORIGIN .. ":43137"' not in plugin_text):
+        err("game1 Studio bridge must use localhost on isolated port 43137")
     plugin_project = ROOT / "system/studio-plugin/plugin.project.json"
     plugin_project_text = plugin_project.read_text(encoding="utf-8") if plugin_project.is_file() else ""
     if '"$path": "modules/CharacterTemplate.luau"' not in plugin_project_text:

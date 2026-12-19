@@ -25,7 +25,10 @@ local StudioHousePlacementPreview = require(script.Parent.modules.StudioHousePla
 local StudioRealEstatePlacedPhysicsGuard = require(script.Parent.modules.StudioRealEstatePlacedPhysicsGuard)
 local RetiredCleanup = require(script.Parent.modules.StudioRetiredColMeshCleanup)
 
-local AGENT_BASE_URL = "http://127.0.0.1:43821"
+-- Roblox Studio documents localhost for local plugin traffic. Keep one local origin;
+-- never retry a denied request under another host name.
+local LOCAL_ORIGIN = "http://localhost"
+local AGENT_BASE_URL = LOCAL_ORIGIN .. ":43821"
 local AGENT_TOKEN = "Game1LocalControlV1"
 local toolbar = plugin:CreateToolbar("game1")
 require(script.Parent.modules.StudioPlacementAppearanceOverride).Install(toolbar, Selection, RunService, ChangeHistoryService)
@@ -56,7 +59,7 @@ local plotsVisibility = StudioPlotsVisibility.new({
     PhysicsService = game:GetService("PhysicsService"),
 })
 local AGENT_URL = AGENT_BASE_URL .. "/api/agent/info"
-local BRIDGE_URL = "http://127.0.0.1:43137"
+local BRIDGE_URL = LOCAL_ORIGIN .. ":43137"
 local BRIDGE_TOKEN = "Game1StudioBridgeV1"
 require(script.Parent.modules.StudioSocketVolumeAuthoring)({
     plugin=plugin, toolbar=toolbar, Selection=Selection, Workspace=Workspace, RunService=RunService,
@@ -128,6 +131,25 @@ require(script.Parent.modules.StudioLodPreviewBridge)({
     HttpService = HttpService, agentBaseUrl = AGENT_BASE_URL, agentToken = AGENT_TOKEN,
 })
 
+local function transportProblem(value)
+    -- Classify exception text without ever displaying response bodies, URLs or headers.
+    local text = string.lower(tostring(value))
+    if string.find(text,"request to private/reserved ip addresses is not allowed",1,true) then
+        return "loopback-ip-blocked"
+    end
+    if string.find(text,"permission",1,true) or string.find(text,"not allowed",1,true)
+        or string.find(text,"not authorized",1,true) or string.find(text,"denied",1,true)
+        or string.find(text,"not enabled",1,true) or string.find(text,"blocked",1,true) then
+        return "permission"
+    end
+    if string.find(text,"connectfail",1,true) or string.find(text,"connection refused",1,true)
+        or string.find(text,"failed to connect",1,true) or string.find(text,"cannot connect",1,true) then
+        return "no-listener"
+    end
+    if string.find(text,"timeout",1,true) or string.find(text,"timed out",1,true) then return "timeout" end
+    return "http-error"
+end
+
 local function checkAgent()
     local ok, response = pcall(HttpService.RequestAsync, HttpService, {
         Url = AGENT_URL,
@@ -135,18 +157,18 @@ local function checkAgent()
         Headers = { ["X-Control-Token"] = AGENT_TOKEN },
     })
     if not ok then
-        warn("[game1 plugin] control center agent is unavailable: " .. tostring(response))
+        warn("[game1 bridge] Host Agent unavailable: " .. transportProblem(response))
         return
     end
     if not response.Success then
-        warn(("[game1 plugin] agent http %d: %s"):format(response.StatusCode, response.Body))
+        warn(("[game1 bridge] Host Agent returned HTTP %d."):format(response.StatusCode))
         return
     end
     local decodedOk, data = pcall(HttpService.JSONDecode, HttpService, response.Body)
-    if decodedOk then
-        print(("[game1 plugin] connected · %s · %s"):format(tostring(data.project), tostring(data.build)))
+    if decodedOk and type(data)=="table" and data.project=="game1" then
+        print("[game1 bridge] Host Agent answered successfully.")
     else
-        print("[game1 plugin] connected")
+        warn("[game1 bridge] Unexpected Host Agent response.")
     end
 end
 
@@ -293,21 +315,21 @@ local handleHitboxCapture = require(script.Parent.modules.StudioHitboxAssetComma
     RunService = RunService, HttpService = HttpService, bridgeUrl = BRIDGE_URL, bridgeToken = BRIDGE_TOKEN,
 })
 local function pollBridge()
-    if RunService:IsRunning() then
-        return
-    end
+    if not RunService:IsEdit() then return "not-edit" end
     local ok, response = pcall(HttpService.RequestAsync, HttpService, {
         Url = BRIDGE_URL .. "/command",
         Method = "GET",
         Headers = { ["X-Game1-Token"] = BRIDGE_TOKEN },
     })
-    if not ok or not response.Success then
-        return
+    if not ok then return transportProblem(response) end
+    if not response.Success then
+        if response.StatusCode==409 then return "already-claimed" end
+        if response.StatusCode==403 or response.StatusCode==401 then return "bridge-auth" end
+        return "http-status", response.StatusCode
     end
+    if not RunService:IsEdit() then return "mode-changed" end
     local decodeOk, data = pcall(HttpService.JSONDecode, HttpService, response.Body)
-    if not decodeOk or type(data) ~= "table" then
-        return
-    end
+    if not decodeOk or type(data) ~= "table" then return "invalid-command" end
     if data.command == "model-load" then
         handleModelLoad(data)
     elseif data.command == "monster-spawn" then
@@ -319,6 +341,7 @@ local function pollBridge()
     elseif data.command == "mnpc-align-v1" then
         handleMnpcAlignment(data)
     elseif data.command == "timeline-editor" then
+        print("[game1 bridge] Attack Timeline command received.")
         handleTimelineEditor(data)
     elseif data.command == "quest-route-open" and questRouteOk then
         local success, problem = pcall(openQuestRoute,data)
@@ -347,14 +370,80 @@ local function pollBridge()
     elseif data.command == "house-placement-capture-v2" then
         handleHousePlacementCapture(data)
     elseif data.command == "house-placement-preview-v4" then handleHousePlacementPreview(data)
+    else return "unknown-command" end
+    return "command"
+end
+
+local closing, polling, checking = false, false, false
+local lastWarning, warnedAt = "", -math.huge
+local function warnOnce(key, message, manual)
+    local now = os.clock()
+    if manual or key~=lastWarning or now-warnedAt>=30 then
+        lastWarning, warnedAt = key, now
+        warn("[game1 bridge] "..message)
     end
 end
 
+local function runBridgePoll(manual)
+    if closing then return end
+    if polling then
+        if manual then print("[game1 bridge] A Studio bridge request is already in progress.") end
+        return
+    end
+    polling=true
+    local ok, state, detail = pcall(pollBridge)
+    polling=false
+    if closing then return end
+    if not ok then
+        warnOnce("handler-error","A command handler failed; polling will continue.",manual)
+    elseif state=="loopback-ip-blocked" then
+        warnOnce(state,"Studio rejected the localhost connection under its reserved-IP policy.",manual)
+    elseif state=="permission" then
+        warnOnce(state,"Studio did not authorize the local HTTP request.",manual)
+    elseif state=="bridge-auth" then
+        warnOnce(state,"The local bridge was reached, but did not accept the credentials.",manual)
+    elseif state=="http-status" then
+        warnOnce(state,"Local bridge returned HTTP "..tostring(tonumber(detail) or 0)..".",manual)
+    elseif state=="invalid-command" or state=="unknown-command" then
+        warnOnce(state,"The local bridge returned an unsupported reply.",manual)
+    elseif manual then
+        if state=="not-edit" or state=="mode-changed" then
+            print("[game1 bridge] Stop Play/Run; the command bridge only polls in Edit mode.")
+        elseif state=="command" then
+            print("[game1 bridge] A local Studio command was handled.")
+        elseif state=="already-claimed" then
+            print("[game1 bridge] The pending command is already claimed.")
+        elseif state=="no-listener" then
+            print("[game1 bridge] No local command is waiting. Use Open in Studio in Asset Manager.")
+        else
+            warn("[game1 bridge] The local command port did not respond ("..state..").")
+        end
+    end
+end
+
+local checkBridgeButton = toolbar:CreateButton("Check Bridge", "Check the local Host Agent and Studio command connection", "")
+checkBridgeButton.ClickableWhenViewportHidden = true
+checkBridgeButton.Click:Connect(function()
+    if closing or checking then return end
+    if not RunService:IsEdit() then
+        print("[game1 bridge] Stop Play/Run; the command bridge only polls in Edit mode.")
+        return
+    end
+    checking=true
+    task.spawn(function()
+        local ok = pcall(checkAgent)
+        checking=false
+        if not ok and not closing then warnOnce("agent-check","Host Agent check could not finish.",true) end
+    end)
+    task.spawn(runBridgePoll,true)
+end)
+plugin.Unloading:Connect(function() closing=true end)
 task.spawn(function()
-    while true do
-        pollBridge()
+    while not closing do
+        runBridgePoll(false)
         task.wait(1)
     end
 end)
 
-print("[game1 plugin] loaded · model bridge v24 · M768 rig-sync · Character Test Stand + DecoManager identity-only placement + environment bounce authoring + locations + viewport timeline pose sampler")
+print("[game1 plugin] loaded | model bridge v24 | M768 rig-sync | Character Test Stand + DecoManager identity-only placement + environment bounce authoring + locations + viewport timeline pose sampler")
+print("[game1 bridge] Localhost transport. Command polling is automatic in Edit; Check Bridge shows connection status.")

@@ -131,7 +131,8 @@ def check_attack_timelines(root: Path, report_error: Callable[[str], None], *,
         "/api/timelines/open",
         "/api/timelines/editor-state",
         "/api/timelines/save",
-        "setInterval(timelinePoll,700)",
+        "setTimeout(timelinePoll,",
+        "local.pending",
     ]:
         if required not in timeline_js_text:
             report_error(f"m35 Asset Manager timeline behavior missing {required}")

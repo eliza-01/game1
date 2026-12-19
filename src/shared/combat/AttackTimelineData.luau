@@ -26,8 +26,10 @@ local BY_CLIP = {
     }),
     ["human_female__weapon__hands__attack__01"] = table.freeze({
         duration = 1.875,
+        splitFinalDamage = true,
         events = table.freeze({
             HitEnd = table.freeze({ normalizedTime = 0.691588785 }),
+            HitFirst = table.freeze({ normalizedTime = 0.311111111 }),
         }),
     }),
     ["human_male__weapon__1hs__attack__01"] = table.freeze({
@@ -69,8 +71,10 @@ local BY_CLIP = {
     }),
     ["human_male__weapon__hands__attack__01"] = table.freeze({
         duration = 1.5,
+        splitFinalDamage = true,
         events = table.freeze({
             HitEnd = table.freeze({ normalizedTime = 0.69159 }),
+            HitFirst = table.freeze({ normalizedTime = 0.311111111 }),
         }),
     }),
     ["monster__gremlin__attack__01"] = table.freeze({

@@ -99,6 +99,8 @@ foreach($Marker in @(
     'StudioCharacterStandPlacement',
     'StudioCharacterStandWidget',
     'local function checkAgent()',
+    'Check Bridge',
+    '[game1 bridge] Localhost transport.',
     'local function handleMonsterSpawn(',
     'data.command == "monster-spawn"',
     'Game1MonsterSpawnMarker',
@@ -238,5 +240,5 @@ if (Test-Path -LiteralPath $LegacyTint) {
 Write-Host ("Game1Bridge installed with DecoManager + authoring-marker visibility + Locations + Attack Timeline: {0}" -f $Installed)
 Write-Host ("SHA256: {0}" -f $InstalledHash)
 Write-Host 'DecoManager places published Location Assets; Locations draw from Asset Manager / Locations; Attack Timeline opens from Asset Manager / Timelines.'
-Write-Host ("Studio modules: {0}; toolbar: Markers, Plots, DecoManager, Character Stand" -f $Declared.Count)
-Write-Host 'Fully close every Roblox Studio window, then reopen Studio once.'
+Write-Host ("Studio modules: {0}; toolbar: Markers, Plots, DecoManager, Character Stand, Check Bridge" -f $Declared.Count)
+Write-Host 'If Studio has not reloaded the local plugin, use Explorer > PluginDebugService > Game1Bridge > Reload Plugin (with Plugin Debugging Enabled), or reopen Studio when convenient.'

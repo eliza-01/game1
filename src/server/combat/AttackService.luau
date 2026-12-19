@@ -74,12 +74,13 @@ local function allowedAttackDescriptor(character: Model, clipId: string): any?
     return nil
 end
 
--- Server-clock checkpoints, one normally and two for dualswords. No active hit window.
+-- Authored server-clock checkpoints; no active hit window.
 -- Client-authored CFrame/Size of a weapon is never accepted or consulted.
 local triggerWeaponBounce
 
 local function applyMeleeArc(player: Player, character: Model, root: BasePart,
-    serial: number, clientAttackId: number, clipId: string, elapsed: number, baseDamage: number?): boolean
+    serial: number, clientAttackId: number, clipId: string, elapsed: number, baseDamage: number?,
+    finalDamageSlice: any?): boolean
     local session = AttackSessionStore.Get(player)
     if not session or session.serial ~= serial or session.character ~= character
         or session.clientAttackId ~= clientAttackId or session.environmentBlocked
@@ -112,6 +113,7 @@ local function applyMeleeArc(player: Player, character: Model, root: BasePart,
         aimDirection=session.lastAimDirection, attackRange=reach,
         arcAngleDegrees=arcAngle, verticalPadding=padding,
         facingDirection=facing, baseDamage=baseDamage, weaponType=session.weaponType,
+        finalDamageSlice=finalDamageSlice,
     })
     if damaged > 0 then AttackSessionStore.MarkDamage(player, character, serial) end
     -- Actor damage and gathering share the same authoritative arc but neither
@@ -133,7 +135,7 @@ local function applyMeleeArc(player: Player, character: Model, root: BasePart,
 end
 
 local function scheduleMeleeArc(player: Player, character: Model, root: BasePart,
-    serial: number, clientAttackId: number, clipId: string, hitEndEvent: any, baseDamage: number?)
+    serial: number, clientAttackId: number, clipId: string, hitEndEvent: any, baseDamage: number?, finalDamageSlice: any?)
     local started = os.clock()
     task.delay(hitEndEvent.time, function()
         local session = AttackSessionStore.Get(player)
@@ -149,7 +151,7 @@ local function scheduleMeleeArc(player: Player, character: Model, root: BasePart
         if not AttackSessionStore.MarkMeleeResolved(player, character, serial, clientAttackId, hitEndEvent.index, hitEndEvent.count) then return end
         -- One geometry sample per checkpoint, never per client message.
         local bounced = applyMeleeArc(player, character, currentRoot, serial, clientAttackId, clipId,
-            math.max(0, os.clock() - started), baseDamage)
+            math.max(0, os.clock() - started), baseDamage, finalDamageSlice)
         if not bounced and hitEndEvent.index == hitEndEvent.count then
             local completed = AttackSessionStore.Get(player)
             if completed and completed.serial == serial and not completed.damageDealt and not completed.gatheringContact then
@@ -482,9 +484,14 @@ local function attack(player: Player, payload: any)
     -- One attack session and one cooldown for the entire damage budget.
     if meleePlan then
         local totalDamage = tonumber(character:GetAttribute("Damage")) or 0
+        local criticalByTarget = if timing.splitFinalDamage then {} else nil
         for _, contact in ipairs(meleePlan) do
-            scheduleMeleeArc(player, character, root, serial, clientAttackId, clipId, contact,
-                if isDual then MeleeHitPlan.Damage(totalDamage, contact.index, contact.count) else nil)
+            local baseDamage = if criticalByTarget then totalDamage
+                elseif isDual then MeleeHitPlan.Damage(totalDamage, contact.index, contact.count) else nil
+            local finalDamageSlice = if criticalByTarget
+                then {criticalByTarget=criticalByTarget, index=contact.index, count=contact.count,
+                    distribute=MeleeHitPlan.Damage} else nil
+            scheduleMeleeArc(player, character, root, serial, clientAttackId, clipId, contact, baseDamage, finalDamageSlice)
         end
     end
     clearAttackStateLater(player, character, serial, clientAttackId, attackDuration)

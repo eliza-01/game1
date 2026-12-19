@@ -19,9 +19,10 @@ class CharacterLifecycleM484(unittest.TestCase):
         self.assertIn('self:Stage(player, "selection")', join)
         self.assertIn('self:Stage(player, "creation")', join)
         self.assertIn('"storage_unavailable"', join)
-        self.assertNotIn('task.defer(self.spawn, player, "")', join)
-        # Explicit disabled-mode test loadout is retained, not implicit gameplay spawn.
+        # No-roster mode runs the default spawn only if the independent picker is off.
         self.assertIn('if not self.enabled then', join)
+        self.assertIn('if self.startPlot.selectionEnabled == true then', join)
+        self.assertLess(join.index('self:Stage(player,"plot_selection")'), join.index('task.defer(self.spawn,player,"",nil,nil)'))
 
     def test_create_never_spawns_and_enter_requires_saved_authoritative_profile(self):
         gateway = source('src/server/character/CharacterCreationGateway.luau')
@@ -33,9 +34,11 @@ class CharacterLifecycleM484(unittest.TestCase):
         self.assertIn('self.profiles.Get(player)', enter)
         self.assertIn('self.validate(record.archetype, record.appearance, true)', enter)
         self.assertIn('self.profiles.SpawnFrame(player)', enter)
-        self.assertIn('self.spawn(player, record.archetype, checked', enter)
-        self.assertIn('self.pending[player] = nil', enter)
-        self.assertIn('CharacterCreationStatus", "world"', enter)
+        self.assertIn('self:FinishArrival(player,record.archetype,checked,self.profiles.SpawnFrame(player),nil,nil)', enter)
+        finish = gateway.split('function Gateway:FinishArrival(')[1].split('function Gateway:Bind')[0]
+        self.assertIn('pcall(self.spawn,player,archetype,appearance,spawnFrame)', finish)
+        self.assertIn('self.pending[player], self.nextRequest[player] = nil, nil', finish)
+        self.assertIn('CharacterCreationStatus","world"', finish)
         self.assertIn('self.profiles.RememberPosition(player, character)', gateway)
         self.assertIn('cannot_switch_while_fighting', gateway)
         self.assertIn('position_save_failed', gateway)

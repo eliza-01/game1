@@ -48,6 +48,7 @@ local aimFacingMaxResidualYaw = 0
 local meleeMaxResidualYaw = MeleeFacingPolicy.MaxResidualYaw(nil)
 local meleeArcConnection: RBXScriptConnection? = nil
 local movementLockUntil = 0
+local socialMovementLocked = false
 local movementMode = "Run"
 local movementDirectionMode = "Forward"
 local forcedWalk = false
@@ -94,6 +95,7 @@ local function clearCharacter()
 	aimFacingTargetDirection = nil
 	aimFacingMaxResidualYaw = 0
 	movementLockUntil = 0
+    socialMovementLocked = false
 	movementMode = "Run"
 	movementDirectionMode = "Forward"
 	forcedWalk = false
@@ -574,7 +576,7 @@ local function updateMovement(deltaTime: number)
 	-- All attacks use camera-relative travel. Lower-body facing follows the
 	-- travel vector, except the rear attack sector (135/130-degree hysteresis).
 	local liveAttackAim = aimFacingActive and aimFacingLive
-	local movementLocked = now < movementLockUntil or character:GetAttribute("SkillMoveMultiplier") == 0
+	local movementLocked = socialMovementLocked or now < movementLockUntil or character:GetAttribute("SkillMoveMultiplier") == 0
 	local moveDirection = Vector3.zero
 	if not movementLocked then
 		moveDirection = cameraRelativeDirection(axis)
@@ -677,7 +679,7 @@ function MovementController.RequestJump()
 end
 
 function MovementController.IsMoving(): boolean
-	if movementLockUntil > os.clock() then
+	if socialMovementLocked or movementLockUntil > os.clock() then
 		return false
 	end
 	return inputAxis().Magnitude > 0.001
@@ -738,6 +740,17 @@ function MovementController.LockMovement(duration: number)
 		local velocity = navigationRoot.AssemblyLinearVelocity
 		navigationRoot.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
 	end
+end
+
+function MovementController.SetSocialMovementLocked(locked: boolean)
+    socialMovementLocked = locked
+    if not locked then return end
+    jumpRequested = false
+    if controllerManager then controllerManager.MovingDirection = Vector3.zero end
+    if navigationRoot then
+        local velocity = navigationRoot.AssemblyLinearVelocity
+        navigationRoot.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+    end
 end
 
 function MovementController.UnlockMovement()

@@ -1,7 +1,6 @@
 """Transport-neutral commands for authenticated game servers."""
 
 from services.economy_inventory import Rejected
-from services.economy_purchase_quests import PurchaseQuests
 
 PREFIX = '/api/economy/runtime/'
 
@@ -15,25 +14,6 @@ def dispatch(path, payload, inventory):
             raise ValueError('invalid inventory request')
         try:
             return 200, inventory.snapshot(payload['characterId'], payload['accountId'])
-        except Rejected:
-            return 403, {'error': 'owner_mismatch'}
-    if action == 'purchase-quest-budget':
-        if set(payload) != {'owner', 'questId', 'shopId', 'targetNpcId', 'target', 'history'}:
-            raise ValueError('invalid quest budget request')
-        try:
-            return 200, PurchaseQuests(inventory).budget(_owner(payload['owner']), payload['questId'],
-                payload['shopId'], payload['targetNpcId'], _items(payload['target']), payload['history'])
-        except Rejected:
-            return 403, {'error': 'owner_mismatch'}
-    if action in ('purchase-quest-accept', 'purchase-quest-complete'):
-        accept = action.endswith('-accept')
-        expected = {'owner', 'questId', 'shopId', 'targetNpcId'} | ({'materials'} if accept else set())
-        if set(payload) != expected:
-            raise ValueError('invalid quest request')
-        try:
-            return 200, PurchaseQuests(inventory).advance(
-                _owner(payload['owner']), payload['questId'], payload['shopId'], payload['targetNpcId'],
-                _items(payload['materials']) if accept else None)
         except Rejected:
             return 403, {'error': 'owner_mismatch'}
     common = {'operationId', 'source'}

@@ -22,7 +22,10 @@ class NpcAuthoring(unittest.TestCase):
         path.parent.mkdir(parents=True)
         path.write_bytes((ROOT / path.relative_to(self.temp.name)).read_bytes())
         self.base = self.catalog.read()
-        # Stable fixture even when Jimm's binding changes in live authoring.
+        # Isolated fixtures for multi-role and route scenarios; live Ron's retired quest is not required.
+        self.base['roles']['ron'] = {'nameKey': 'quests.ron', 'dialog': 'test_ron'}
+        self.base['dialogs']['test_ron'] = {'textKey': 'quests.ron_welcome', 'actions': []}
+        self.base['quests']['greetings'] = {'titleKey': 'quests.greetings', 'objectiveKey': 'quests.visit_blacksmith'}
         for role_id in ('jimm','ron'):
             dialog = self.base['roles'][role_id]['dialog']
             self.base['dialogs'][dialog]['actions'] = [{'type':'open_shop','shopId':'village_blacksmith'}]
@@ -144,6 +147,8 @@ class NpcAuthoring(unittest.TestCase):
 
     def test_gold_on_both_sides_checks_registration_not_publication(self):
         shop = copy.deepcopy(self.base['shops']['village_blacksmith'])
+        for page in shop['pages']:
+            page['recipes'] = []
         recipes = [
             {'id': 'gold_for_ore', 'product': {'slug': 'gold', 'count': 3},
              'ingredients': [{'slug': 'iron_ore', 'count': 3}]},

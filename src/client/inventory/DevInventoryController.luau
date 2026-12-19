@@ -13,6 +13,7 @@ local SelectionConfig = require(Shared:WaitForChild("weapon"):WaitForChild("Weap
 local Access = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 local Bindings = require(assert(script.Parent:WaitForChild("HotbarBindings", 10), "missing HotbarBindings; check Rojo Sync"))
 local View = require(assert(script.Parent:WaitForChild("DevInventoryView", 10), "missing DevInventoryView; check Rojo Sync"))
+local CharacterAnimations = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("animation"):WaitForChild("CharacterAnimationController"))
 local Controller = {}
 local ACTION = "Game1DevInventoryHotbar"
 local BLOCK = "Game1InventoryInputBlocked"
@@ -23,12 +24,7 @@ local KEYS = {Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCo
 local keySlots = {}
 for i, key in ipairs(KEYS) do keySlots[key] = i end
 
-function Controller.Attach(wallet, plate, coin)
-    if not coin:IsA("Frame") then
-        wallet:SetAttribute("DevInventoryState", "invalid_coin")
-        warn("[game1][dev-inventory] wallet coin is not a Frame")
-        return
-    end
+function Controller.Attach(wallet, plate)
     local remotes = ReplicatedStorage:WaitForChild("Game1Remotes", 15)
     local get = remotes and remotes:WaitForChild("GetItemInventory", 12)
     if not get or not get:IsA("RemoteFunction") then
@@ -152,6 +148,7 @@ function Controller.Attach(wallet, plate, coin)
     local function identity(item) return item and (item.instanceId or item.itemId or item.slug) end
     local function actionFor(row)
         if not row then return nil end
+        if row.socialSlot then return "social" end
         if use then
             local equipment = if owned then row.instanceId and row.equippable else row.weaponType
             if equipment then return if identity(row)==equipped() then "unequip" else "equip" end
@@ -303,6 +300,10 @@ function Controller.Attach(wallet, plate, coin)
     local function useRow(row, allowUnequip)
         if not canUse() or watched:GetAttribute("AttackEndsAt")~=nil then return end
         local action = actionFor(row)
+        if action=="social" then
+            if not CharacterAnimations.PlaySocial(row.socialSlot) then warn("[game1][inventory] social animation unavailable: "..row.socialSlot) end
+            return
+        end
         if action=="use" then consumeRow(row); return end
         -- Unequip remains conditional on this exact committed GUID (or legacy
         -- slug); the server must not clear a replacement from a stale click.
@@ -320,11 +321,10 @@ function Controller.Attach(wallet, plate, coin)
         render()
     end
     local function rowAt(kind, index)
-        if kind=="coin" then return nil end
         if kind=="hand" then return view.HandItem(index) end
         if kind=="inventory" then return view.InventoryItem(bindings,index) end
-        local slot=bindings.Bound(index)
-        return slot and bindings.Item(slot)
+        if kind=="social" then return view.SocialRows[index] end
+        return bindings.BoundItem(index)
     end
 
     local function primaryInventoryClick(state,row,position)
@@ -361,10 +361,9 @@ function Controller.Attach(wallet, plate, coin)
     end
     local function press(kind,index,button,input)
         local device=input.UserInputType
-        if drag or not button.Visible or not canUse() or (kind~="hotbar" and kind~="coin" and not open)
+        if drag or not button.Visible or not canUse() or (kind~="hotbar" and not open)
             or (device~=Enum.UserInputType.MouseButton1 and device~=Enum.UserInputType.MouseButton2
-                and device~=Enum.UserInputType.Touch)
-            or (kind=="coin" and device==Enum.UserInputType.MouseButton2) then return end
+                and device~=Enum.UserInputType.Touch) then return end
         local position=positionOf(input)
         if view.Contains(view.PopupRoot,position) then return end
         local row=rowAt(kind,index)
@@ -374,12 +373,22 @@ function Controller.Attach(wallet, plate, coin)
             or (inspectionClick and (inspectionClick.id~=id or inspectionClick.index~=index)) then
             inspectionClick=nil
         end
-        local assignable=open and (kind=="inventory" or kind=="hotbar" or kind=="hand") and action~=nil
+        local assignable=open and (kind=="inventory" or kind=="hotbar" or kind=="hand" or kind=="social") and action~=nil
         drag={kind=kind,index=index,button=button,input=input,device=device,row=row,id=id,
             origin=position,moving=false,assignable=assignable,
             threshold=if device==Enum.UserInputType.Touch then 9 else 4}
     end
     connect(view.Toggle.Activated,function() if canUse() then setOpen(not open) end end)
+    local hotbarPage = 1
+    connect(view.PageButton.Activated,function()
+        if not canUse() then return end
+        cancelGesture()
+        view.SwitchPage(not bindings.AnyShortcuts(), function()
+            hotbarPage = if hotbarPage == 1 then 2 else 1
+            bindings.SetPage(hotbarPage)
+            render()
+        end)
+    end)
     connect(view.Close.Activated,function() setOpen(false) end)
     connect(view.PopupClose.Activated,function() inspect(nil) end)
     connect(view.PopupUse.Activated,function()
@@ -387,6 +396,9 @@ function Controller.Attach(wallet, plate, coin)
     end)
     for i, button in ipairs(view.Inventory) do
         connect(button.InputBegan,function(input) press("inventory",i,button,input) end)
+    end
+    for i, button in ipairs(view.SocialButtons) do
+        connect(button.InputBegan,function(input) press("social",i,button,input) end)
     end
     for i, button in ipairs(view.Hotbar) do
         connect(button.InputBegan,function(input) press("hotbar",i,button,input) end)
@@ -398,7 +410,6 @@ function Controller.Attach(wallet, plate, coin)
         if open and not touchLayout and canUse() then view.SetLeftSkillHover(true) end
     end)
     connect(view.Hands.left.MouseLeave,function() view.SetLeftSkillHover(false) end)
-    connect(coin.InputBegan,function(input) press("coin",nil,coin,input) end)
     connect(Input.InputChanged,function(input)
         if not drag or drag.device==Enum.UserInputType.MouseButton2 then return end
         if drag.device==Enum.UserInputType.Touch then
@@ -438,6 +449,7 @@ function Controller.Attach(wallet, plate, coin)
                 local target=view.HotbarAt(position)
                 if target then
                     if state.kind=="hotbar" then bindings.Move(state.index,target)
+                    elseif row.socialSlot then bindings.AssignSocial(target,row)
                     else bindings.Assign(target,row.slot) end
                     render()
                 end
@@ -446,13 +458,12 @@ function Controller.Attach(wallet, plate, coin)
         end
         if not view.Contains(state.button,position) or view.Contains(view.PopupRoot,position) then inspectionClick=nil; return end
         local secondary=state.device==Enum.UserInputType.MouseButton2
-        if state.kind=="coin" then
-            setOpen(not open)
-        elseif state.kind=="hotbar" then
+        if state.kind=="hotbar" then
             if secondary and open then bindings.Clear(state.index); render()
             elseif not secondary then useRow(row,true) end
         elseif open then
             if secondary then useRow(row,state.kind=="hand")
+            elseif state.kind=="social" then useRow(row,false)
             elseif state.kind=="inventory" then primaryInventoryClick(state,row,position)
             else
                 inspect(row)

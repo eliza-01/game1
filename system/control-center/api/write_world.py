@@ -682,7 +682,7 @@ def route(path, body, deps):
 
     if path == "/api/options":
         try:
-            return out(200, options_store.update(body()))
+            return out(200, options_store.authoring_options(options_store.update(body())))
         except Exception as error:
             return out(400, {"error": str(error)})
 

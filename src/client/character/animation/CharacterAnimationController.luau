@@ -20,6 +20,7 @@ local GameOptions = require(Shared:WaitForChild("GameOptions"))
 local AnimationResolver = require(script.Parent:WaitForChild("AnimationResolver"))
 local AnimationTrackCache = require(script.Parent:WaitForChild("AnimationTrackCache"))
 local SocialAnimationPlayback = require(script.Parent:WaitForChild("SocialAnimationPlayback"))
+local MovementController = require(script.Parent.Parent:WaitForChild("MovementController"))
 local AttackUpperBodyComposer = require(script.Parent:WaitForChild("AttackUpperBodyComposer"))
 local NativePlayerLower = require(script.Parent:WaitForChild("NativePlayerLowerTrack"))
 
@@ -30,6 +31,13 @@ local started = false
 local character: Model? = nil
 local animator: Animator? = nil
 local cache = nil
+local socialPlayback = nil
+local socialStoppedConnection: RBXScriptConnection? = nil
+local function stopSocial()
+    if socialStoppedConnection then socialStoppedConnection:Disconnect(); socialStoppedConnection = nil end
+    if socialPlayback then socialPlayback:Stop() end
+    MovementController.SetSocialMovementLocked(false)
+end
 local warmResult = nil
 local currentLoop = nil
 local currentLoopClipId = ""
@@ -96,6 +104,8 @@ local function clearCharacter()
 	disconnectAll()
     clearNativeContext()
     AttackUpperBodyComposer.End() -- stop cache-owned tracks before cache destruction
+    stopSocial()
+    if socialPlayback then socialPlayback:Destroy(); socialPlayback = nil end
 	if cache then
 		cache:Destroy()
 	end
@@ -547,6 +557,7 @@ local function notifyReviveAnimationFinished(boundCharacter: Model, visualReady:
 end
 
 local function playBaseLifeAction(slot: string)
+    stopSocial()
 	-- Resolve once per life transition; no asynchronous Stopped callback can
 	-- release the new character or retire a pose before its successor is ready.
 	lifeRequest = { slot = slot, deadline = os.clock() + LIFE_LOAD_SECONDS, nextProbe = 0,
@@ -699,6 +710,7 @@ local function attachAnimator(newCharacter: Model): boolean
 	animator = findAnimator(newCharacter)
 	if not animator then return false end
 	cache = AnimationTrackCache.new(animator)
+    socialPlayback = SocialAnimationPlayback.new(newCharacter, cache)
 	local boundCache = cache
 	local descriptors = AnimationResolver.ListForCharacter(newCharacter)
     locomotionCatalog = table.clone(descriptors)
@@ -784,6 +796,7 @@ end
 -- This function ACCEPTS an attack immediately from authored metadata.  Loading
 -- the animation can take many frames or fail; it has no veto over gameplay.
 function CharacterAnimationController.PlayAction(slot: string)
+    stopSocial()
     if not character or lifeTransition or character:GetAttribute("Swimming") == true then return nil end
     if character:GetAttribute("SkillStunned") == true then return nil end
     local now = os.clock()
@@ -1073,6 +1086,17 @@ end
 
 function CharacterAnimationController.Refresh()
 	refreshLoop()
+end
+
+function CharacterAnimationController.PlaySocial(slot: string): boolean
+    if not character or not cache or character:GetAttribute("LifeState") ~= "Alive"
+        or currentAction and currentAction.IsPlaying or lifeTransition then return false end
+    stopSocial()
+    local track = socialPlayback and socialPlayback:Play(slot)
+    if not track then return false end
+    MovementController.SetSocialMovementLocked(true)
+    socialStoppedConnection = track.Stopped:Connect(stopSocial)
+    return true
 end
 
 -- The creation curtain observes the existing per-character cache job.

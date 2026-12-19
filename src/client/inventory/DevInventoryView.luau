@@ -1,8 +1,10 @@
 -- Inventory, action shortcuts and committed equipment presentation.
 local View = {}
+local TweenService = game:GetService("TweenService")
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Panel = require(script.Parent:WaitForChild("InventoryPanel"))
 local KeyList = require(script.Parent:WaitForChild("InventoryKeyList"))
+local SocialList = require(script.Parent:WaitForChild("InventorySocialList"))
 local SlotVisual = require(script.Parent:WaitForChild("InventorySlotVisual"))
 local Popup = require(script.Parent:WaitForChild("InventoryItemPopup"))
 local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileLayout"))
@@ -55,7 +57,7 @@ local function createHandHint(gui, button)
     hint.TextSize = 14
     hint.Active, hint.Interactable, hint.Selectable = false, false, false
     hint:SetAttribute("WorldInputPassthrough",true)
-    hint.ZIndex = 13
+    hint.ZIndex = 43
     hint.Visible = false
     hint.Parent = gui
     local corner = Instance.new("UICorner")
@@ -127,15 +129,87 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     end
     local handHint = createHandHint(gui,hands.left)
     local grid = panel.Grid
-    panel.EmptyCategory.ZIndex = 4
+    local itemGrid = Instance.new("Frame")
+    itemGrid.Name = "ItemGrid"
+    itemGrid.Size = UDim2.fromScale(1,1)
+    itemGrid.BackgroundTransparency = 1
+    itemGrid.BorderSizePixel = 0
+    itemGrid.ZIndex = grid.ZIndex
+    itemGrid.Parent = grid
+    local pagination = Instance.new("Frame")
+    pagination.Name = "InventoryPages"
+    pagination.BackgroundTransparency = 1
+    pagination.Size = UDim2.fromOffset(150,28)
+    pagination.ZIndex = 4
+    pagination.Parent = panel.Root
+    local function pageControl(name, x, text)
+        local button = Instance.new("TextButton")
+        button.Name = name
+        button.Position = UDim2.fromOffset(x,0)
+        button.Size = UDim2.fromOffset(44,28)
+        button.BackgroundTransparency = 1
+        button.TextColor3 = Panel.ActiveTabStyle.Background
+        button.Font = Enum.Font.GothamBold
+        button.TextSize = 20
+        button.Text = text
+        button.ZIndex = 5
+        button.Parent = pagination
+        return button
+    end
+    local previousPage = pageControl("Previous",0,"‹")
+    local nextPage = pageControl("Next",106,"›")
+    local pageLabel = Instance.new("TextLabel")
+    pageLabel.BackgroundTransparency = 1
+    pageLabel.Position = UDim2.fromOffset(44,0)
+    pageLabel.Size = UDim2.fromOffset(62,28)
+    pageLabel.TextColor3 = Panel.ActiveTabStyle.Background
+    pageLabel.Font = Enum.Font.GothamBold
+    pageLabel.TextSize = 15
+    pageLabel.ZIndex = 5
+    pageLabel.Parent = pagination
     local keyList = KeyList.Create(grid)
+    local socialList = SocialList.Create(grid, Panel.SlotSize, Panel.SlotGap, config.InventoryColumns)
     local bar = frame(gui, "Hotbar", 2)
+    local pageButton = Instance.new("TextButton")
+    pageButton.Name = "HotbarPage"
+    pageButton.AnchorPoint = Vector2.new(1, 0.5)
+    pageButton.Position = UDim2.new(0, -GAP, 0.5, 0)
+    pageButton.BackgroundTransparency = 1
+    pageButton.AutoButtonColor = false
+    pageButton.Text = ""
+    pageButton.Visible = shortcutsEnabled
+    pageButton.ZIndex = 3
+    pageButton.Parent = bar
+    -- Two curved arrows form one cycle icon; segments scale with the button.
+    local function iconLine(x1, y1, x2, y2)
+        local dx, dy = x2-x1, y2-y1
+        local line = Instance.new("Frame")
+        line.AnchorPoint = Vector2.new(.5,.5)
+        line.Position = UDim2.fromScale((x1+x2)/2,(y1+y2)/2)
+        line.Size = UDim2.new(math.sqrt(dx*dx+dy*dy),0,0,1.5)
+        line.Rotation = math.deg(math.atan2(dy,dx))
+        line.BorderSizePixel = 0
+        line.BackgroundColor3 = Panel.ActiveTabStyle.Background
+        line.ZIndex = 4
+        line.Parent = pageButton
+    end
+    local paths = {
+        {{.16,.45},{.22,.30},{.36,.20},{.55,.18},{.73,.24},{.84,.35}},
+        {{.68,.34},{.84,.35},{.83,.19}},
+        {{.84,.55},{.78,.70},{.64,.80},{.45,.82},{.27,.76},{.16,.65}},
+        {{.32,.66},{.16,.65},{.17,.81}},
+    }
+    for _, path in ipairs(paths) do
+        for i = 1, #path-1 do
+            iconLine(path[i][1],path[i][2],path[i+1][1],path[i+1][2])
+        end
+    end
     bar.AnchorPoint = Vector2.new(0.5, 1)
     bar.Position = UDim2.new(0.5, 0, 1, -14)
     local inventory, hotbar = {}, {}
     local inventoryVisuals, hotbarVisuals = {}, {}
     for i = 1, config.InventorySlots do
-        local visual = SlotVisual.Create(grid, "Item" .. i, 3, SLOT_THEME, config.StubLetters)
+        local visual = SlotVisual.Create(itemGrid, "Item" .. i, 3, SLOT_THEME, config.StubLetters)
         inventory[i], inventoryVisuals[i] = visual.Button, visual
     end
     if shortcutsEnabled then
@@ -148,8 +222,18 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     local ghost = dragVisual.Button
     ghost.AnchorPoint = Vector2.new(.5,.5)
     ghost.Visible = false
+    local function raiseLayer(root, offset)
+        if root:IsA("GuiObject") then root.ZIndex += offset end
+        for _, child in ipairs(root:GetDescendants()) do
+            if child:IsA("GuiObject") then child.ZIndex += offset end
+        end
+    end
+    -- Global ZIndex also orders siblings in the same ScreenGui.
+    raiseLayer(panel.Root,30)
+    raiseLayer(popup.Root,30)
+    raiseLayer(ghost,40)
 
-    local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, Inventory = inventory, Hotbar = hotbar,
+    local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, PageButton = pageButton, SocialButtons = socialList.Buttons, SocialRows = socialList.Rows, Inventory = inventory, Hotbar = hotbar,
         Hands = hands, PopupRoot = popup.Root, PopupClose = popup.Close, PopupUse = popup.Use, RenderPopup = popup.Render,
         RenderStats = panel.RenderStats, StatAttributes = Panel.StatAttributes}
     local ownedStatus = "ready"
@@ -195,12 +279,40 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     drawStatus()
     local walletOrder = wallet.DisplayOrder
     local touchLayout, visibleCount
+    local refreshGrid
     local function resize()
         local width, height = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
         if width <= 0 or height <= 0 then return end
-        local panelScale = panel.Resize(width, height)
-        for _, visual in ipairs(inventoryVisuals) do visual.Resize(Panel.SlotSize, panelScale) end
-        for _, visual in pairs(handVisuals) do visual.Resize(Panel.SlotSize,panelScale) end
+        if touchLayout then
+            local size = MobileLayout.InventoryButtonSize
+            panel.Toggle.AnchorPoint = Vector2.new(.5,1)
+            panel.Toggle.Size = UDim2.fromOffset(size,size)
+            panel.Toggle.Position = UDim2.fromOffset(plate.AbsolutePosition.X-gui.AbsolutePosition.X+plate.AbsoluteSize.Y/2,
+                plate.AbsolutePosition.Y-gui.AbsolutePosition.Y-MobileLayout.InventoryButtonGap)
+        else
+            panel.Toggle.AnchorPoint = Vector2.new(1,1)
+            panel.Toggle.Size = UDim2.fromOffset(44,44)
+            panel.Toggle.Position = UDim2.new(1,-16,1,-14)
+        end
+        local panelScale = panel.Resize(width, height, touchLayout)
+        pagination.Position = UDim2.fromOffset(grid.Position.X.Offset+(grid.Size.X.Offset-150)/2,grid.Position.Y.Offset+grid.Size.Y.Offset+6)
+        local inventorySlotSize = if touchLayout then Panel.MobileSlotSize(panelScale) else Panel.SlotSize
+        socialList.Resize(touchLayout,panelScale,Panel.MobileColumns,Panel.GearIconSize,inventorySlotSize)
+        if refreshGrid then refreshGrid() end
+        for _, visual in ipairs(inventoryVisuals) do
+            visual.Resize(inventorySlotSize, panelScale, if touchLayout then Panel.GearIconSize else nil)
+            visual.SetMobileBorder(touchLayout,panelScale)
+        end
+        local handSize = if touchLayout then Panel.MobileSlotSize(panelScale) else Panel.SlotSize
+        for i,hand in ipairs({"left","right"}) do
+            local visual = handVisuals[hand]
+            local handGap = if touchLayout then 8+1/panelScale else 9
+            local start = if touchLayout then (panel.Hands.Size.X.Offset-(2*handSize+handGap))/2 else panel.HandX
+            visual.Button.Size = UDim2.fromOffset(handSize,handSize)
+            visual.Button.Position = UDim2.fromOffset(start+(i-1)*(handSize+handGap),0)
+            visual.Resize(handSize,panelScale)
+            visual.SetMobileBorder(touchLayout,panelScale)
+        end
         popup.Resize(width,height,panelScale,touchLayout)
         handHint.Update()
 
@@ -233,6 +345,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         local pitch = size + gap
         bar.Position = UDim2.new(0.5, centerOffset, 1, -bottom)
         bar.Size = UDim2.fromOffset(pitch * columns - gap, pitch * rows - gap)
+        pageButton.Size = UDim2.fromOffset(math.max(16, math.floor(size / 2)), math.max(16, math.floor(size / 2)))
         for i = 1, count do
             local button = hotbar[i]
             local row = math.floor((i - 1) / columns)
@@ -245,32 +358,65 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     function view.SetTouchLayout(touch)
         if touchLayout==touch then return end
         touchLayout=touch
+        if panel.Root.Visible then
+            gui.DisplayOrder = if touch then 1000 else 140
+            wallet.DisplayOrder = if touch then walletOrder else 141
+        end
+        panel.SetTouchTabs(touch)
         visibleCount=if touch then math.min(#hotbar,MobileLayout.HotbarSlots) else #hotbar
         for i,button in ipairs(hotbar) do
             button.Visible=i<=visibleCount
             hotbarVisuals[i].SetShortcutVisible(not touch)
         end
-        panel.Toggle.Visible=not touch -- touch uses the same wallet coin
         gui.ScreenInsets=if touch then Enum.ScreenInsets.CoreUISafeInsets else Enum.ScreenInsets.None
         gui.ClipToDeviceSafeArea=touch
         resize()
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
     plate:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+    plate:GetPropertyChangedSignal("AbsolutePosition"):Connect(resize)
     view.SetTouchLayout(initialTouch)
 
     function view.SetAvailable(available)
         gui.Enabled = available
-        -- The wallet owns the coin and always consumes its pointer input.
-        -- Controller.canUse gates the inventory, not the coin presentation.
+    end
+    local pageTransition = false
+    function view.SwitchPage(animate, switch)
+        if pageTransition then return end
+        if not animate then switch(); return end
+        pageTransition = true
+        local positions = {}
+        local distance = 0
+        local bottom = gui.AbsolutePosition.Y + gui.AbsoluteSize.Y
+        for _, button in ipairs(hotbar) do
+            if button.Visible then distance = math.max(distance, bottom - button.AbsolutePosition.Y + 2) end
+        end
+        local info = TweenInfo.new(.16, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+        for i, button in ipairs(hotbar) do
+            if button.Visible then
+                positions[i] = button.Position
+                TweenService:Create(button, info, {Position = button.Position + UDim2.fromOffset(0, distance)}):Play()
+            end
+        end
+        task.delay(.16, function()
+            if not gui.Parent then return end
+            switch()
+            for i, position in pairs(positions) do
+                local button = hotbar[i]
+                button.Position = position + UDim2.fromOffset(0, distance)
+                TweenService:Create(button, info, {Position = position}):Play()
+            end
+            task.delay(.16, function() pageTransition = false end)
+        end)
     end
     function view.SetOpen(open)
         panel.Root.Visible = open
         handHint.SetOpen(open)
-        gui.DisplayOrder = open and 140 or 21
-        wallet.DisplayOrder = open and 141 or walletOrder
+        gui.DisplayOrder = if open then (if touchLayout then 1000 else 140) else 21
+        wallet.DisplayOrder = if open and not touchLayout then 141 else walletOrder
     end
     local activeTab = "all"
+    local inventoryPage = 1
     local keyRows = {}
     local lastBindings, lastEquipped, lastHands
     function view.InventoryItem(bindings, index)
@@ -287,17 +433,32 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     local emptySlots = {}
     local function drawInventory(bindings)
         local position = 0
-        local pitch = Panel.SlotSize+Panel.SlotGap
-        local columns = config.InventoryColumns
+        local uiScale = panel.Root:FindFirstChildOfClass("UIScale").Scale
+        local slotSize = if touchLayout then Panel.MobileSlotSize(uiScale) else Panel.SlotSize
+        local pitch = slotSize+Panel.SlotGap+(if touchLayout then 1/uiScale else 0)
+        local columns = if touchLayout then Panel.MobileColumns else config.InventoryColumns
         local showingKeys = activeTab == "keys"
+        local showingSocial = activeTab == "social"
+        itemGrid.Visible = not showingKeys and not showingSocial
+        local pageSize = if touchLayout then Panel.MobileColumns*Panel.MobileRows else config.InventorySlots
+        local pageCount = math.max(1,math.ceil(config.InventorySlots/pageSize))
+        inventoryPage = math.clamp(inventoryPage,1,pageCount)
+        local start = (inventoryPage-1)*pageSize
+        pagination.Visible = touchLayout and not showingKeys and not showingSocial
+        pageLabel.Text = tostring(inventoryPage).." / "..tostring(pageCount)
+        previousPage.TextTransparency = if inventoryPage==1 then .6 else 0
+        nextPage.TextTransparency = if inventoryPage==pageCount then .6 else 0
+        socialList.Root.Visible = showingSocial
         table.clear(emptySlots)
         for i, itemButton in ipairs(inventory) do
-            itemButton.Visible = not showingKeys
-            if not showingKeys then
+            itemButton.Visible = false
+            if not showingKeys and not showingSocial then
                 local item = view.InventoryItem(bindings, i)
                 if item then
-                    itemButton.Size = UDim2.fromOffset(Panel.SlotSize,Panel.SlotSize)
-                    itemButton.Position = UDim2.fromOffset(position%columns*pitch,math.floor(position/columns)*pitch)
+                    local cell = position-start
+                    itemButton.Visible = cell>=0 and cell<pageSize
+                    itemButton.Size = UDim2.fromOffset(slotSize,slotSize)
+                    itemButton.Position = UDim2.fromOffset((cell%columns)*pitch,math.floor(cell/columns)*pitch)
                     inventoryVisuals[i].Draw(item)
                     position += 1
                 else
@@ -305,18 +466,25 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
                 end
             end
         end
-        local hasItems = position > 0
         for _, index in ipairs(emptySlots) do
             local itemButton = inventory[index]
-            itemButton.Size = UDim2.fromOffset(Panel.SlotSize,Panel.SlotSize)
-            itemButton.Position = UDim2.fromOffset(position%columns*pitch,math.floor(position/columns)*pitch)
+            local cell = position-start
+            itemButton.Visible = cell>=0 and cell<pageSize
+            itemButton.Size = UDim2.fromOffset(slotSize,slotSize)
+            itemButton.Position = UDim2.fromOffset((cell%columns)*pitch,math.floor(cell/columns)*pitch)
             inventoryVisuals[index].Draw(nil)
             position += 1
         end
         keyList.SetVisible(showingKeys)
         if showingKeys then keyList.Render(keyRows) end
-        panel.EmptyCategory.Visible = if showingKeys then #keyRows == 0 else not hasItems
     end
+    refreshGrid = function() if lastBindings then drawInventory(lastBindings) end end
+    previousPage.Activated:Connect(function()
+        if inventoryPage > 1 then inventoryPage -= 1; refreshGrid() end
+    end)
+    nextPage.Activated:Connect(function()
+        if inventoryPage < math.ceil(config.InventorySlots/(Panel.MobileColumns*Panel.MobileRows)) then inventoryPage += 1; refreshGrid() end
+    end)
     local handItems = {}
     function view.HandItem(hand) return handItems[hand] end
     function view.SetLeftSkillHover(value) handHint.SetHover(value) end
@@ -331,13 +499,15 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             local linked = both and dressed ~= nil and hand~=main
             handItems[hand] = if hand==main or linked then dressed else nil
             visual.Draw(if hand==main then dressed else nil, linked)
-            visual.Stroke.Color = if handItems[hand] then SELECTED else BORDER
+            visual.Stroke.Color = if touchLayout then BORDER elseif handItems[hand] then SELECTED else BORDER
         end
         handHint.Render(handItems.left==nil,panel.Root.Visible)
         drawInventory(bindings)
+        for _, visual in ipairs(inventoryVisuals) do
+            visual.Stroke.Color = if touchLayout then Panel.ActiveTabStyle.Background else BORDER
+        end
         for i, visual in ipairs(hotbarVisuals) do
-            local bound = bindings.Bound(i)
-            local item = bound and bindings.Item(bound)
+            local item = bindings.BoundItem(i)
             visual.Draw(item)
             visual.Stroke.Color = item and (item.instanceId or item.slug) == equipped and SELECTED or BORDER
         end
@@ -350,6 +520,13 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         activeTab = key
         panel.SetTab(key)
         if lastBindings then drawInventory(lastBindings) end
+    end
+    -- Input mode can change while a desktop-only category is selected.
+    local setTouchLayout = view.SetTouchLayout
+    function view.SetTouchLayout(touch)
+        setTouchLayout(touch)
+        if touch and (activeTab == "gear" or activeTab == "materials") then view.SetTab("all") end
+        if lastBindings then view.Render(lastBindings,lastEquipped,lastHands) end
     end
     view.SetTab(activeTab)
     for key, tab in panel.Tabs do

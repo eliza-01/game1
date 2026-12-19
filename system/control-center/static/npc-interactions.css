@@ -109,3 +109,111 @@ body.light .shop-item-problem { color:#813c18; }
 .npc-item-picker .npc-item-tile { display:grid; justify-items:center; align-content:start; text-align:center; gap:6px; min-height:100px; padding:8px 5px; overflow-wrap:anywhere; }
 .npc-item-picker .npc-item-tile:disabled { opacity:.58; }
 .npc-item-picker .npc-item-tile small { color:inherit; font-size:.72rem; }
+
+/* Quests have their own authoring layout; the NPC cards and shop grid stay unchanged. */
+.npc-quest-workspace,.npc-quest-layout,.npc-quest-editor,.npc-quest-group,.npc-quest-list {
+  display:grid; gap:12px; min-inline-size:0; align-content:start;
+}
+.npc-quest-toolbar,.npc-quest-actions {
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+}
+.npc-quest-toolbar { justify-content:space-between; }
+.npc-quest-intro { flex:1 1 17rem; min-inline-size:0; }
+.npc-quest-toolbar .npc-quest-actions { flex:0 1 auto; }
+.npc-quest-workspace :is(h3,h4,p) { margin:0; }
+.npc-quest-workspace :is(p,small,summary,li,legend,button) { overflow-wrap:anywhere; }
+.npc-quest-workspace :is(button,input,select,textarea) {
+  box-sizing:border-box; min-inline-size:0; max-inline-size:100%;
+}
+.npc-quest-workspace button { white-space:normal; }
+.npc-quest-layout { grid-template-columns:minmax(0,1fr); align-items:start; }
+.npc-quest-editor,.npc-quest-list { padding:clamp(10px,2vw,18px); }
+.npc-quest-list { border:1px solid var(--line); border-radius:10px; }
+.npc-quest-cards {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:8px;
+}
+.npc-quest-cards .npc-interaction-card { display:grid; gap:6px; padding:9px; align-content:start; }
+.npc-quest-cards .npc-interaction-card :is(details,button) { margin:0; }
+.npc-quest-cards .is-editing { border-color:var(--accent); }
+.npc-quest-preview { font-size:.86rem; }
+.npc-quest-preview p { margin-block-start:.35rem; }
+.npc-quest-preview ol { margin-block:.45rem; padding-inline-start:1.35rem; }
+.npc-quest-fields {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; min-inline-size:0;
+}
+.npc-quest-fields label { align-content:start; }
+.npc-quest-fields :is(input,select) { text-overflow:ellipsis; }
+.npc-quest-wide { grid-column:1/-1; }
+.npc-quest-fields textarea {
+  width:100%; min-height:4rem; resize:vertical; font:inherit;
+  color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:7px;
+}
+.npc-quest-group { gap:8px; border-block-start:1px solid var(--line); padding-block-start:9px; }
+.npc-quest-group > button { justify-self:start; }
+.npc-quest-step {
+  box-sizing:border-box; min-inline-size:0; width:100%; margin:0; padding:8px;
+  border:1px solid var(--line); border-radius:8px;
+}
+.npc-quest-step legend { max-inline-size:100%; padding-inline:4px; font-weight:600; }
+.npc-quest-step .npc-quest-actions { margin-block-start:6px; }
+.npc-quest-footer { border-block-start:1px solid var(--line); padding-block-start:10px; justify-content:flex-end; }
+@container (min-width:860px) {
+  .npc-quest-layout.has-editor { grid-template-columns:minmax(0,3fr) minmax(0,1fr); }
+}
+@container (max-width:500px) {
+  .npc-quest-fields { grid-template-columns:minmax(0,1fr); }
+}
+@container (max-width:345px) {
+  .npc-quest-toolbar .npc-quest-actions { flex:1 1 100%; }
+  :is(.npc-quest-toolbar,.npc-quest-footer) .npc-quest-actions > button,.npc-quest-footer > button { flex:1 1 100%; }
+}
+
+/* One quest route: fixed bookends, with all editable steps between. */
+.npc-quest-stage {
+  border-block-start:0; border-inline-start:3px solid var(--line); padding-inline-start:10px;
+}
+.npc-quest-stage:is([data-quest-stage=start],[data-quest-stage=finish]) { border-inline-start-color:var(--accent); }
+.npc-quest-stage[data-quest-stage=middle] { border-inline-start-style:dashed; }
+.npc-quest-stage h4,.npc-quest-stage h5 { margin:0; }
+.npc-quest-optional > label { margin-block-start:6px; }
+.npc-quest-talk,.npc-quest-talk-items,.npc-quest-preview-flow { display:grid; gap:7px; min-inline-size:0; }
+.npc-quest-talk { margin-block-start:8px; }
+.npc-quest-action-group { border-radius:6px; margin-block:0; }
+.npc-quest-action-row {
+  display:grid; grid-template-columns:minmax(0,1.8fr) minmax(0,1fr) max-content; gap:6px; align-items:end;
+}
+.npc-quest-action-row + .npc-quest-action-row { margin-block-start:6px; }
+.npc-quest-quote { white-space:pre-wrap; }
+.npc-quest-compat { border-inline-start:3px solid var(--orange,#ff9f43); padding-inline-start:8px; }
+@container (max-width:500px) {
+  .npc-quest-action-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .npc-quest-action-row > :first-child { grid-column:1/-1; }
+}
+
+/* Quest item editors: item, count, and remove always share a row. */
+.npc-quest-compact-row {
+  display:grid; grid-template-columns:minmax(0,1fr) max-content max-content;
+  align-items:center; gap:5px; min-inline-size:0;
+}
+.npc-quest-compact-row + .npc-quest-compact-row { margin-block-start:5px; }
+.npc-quest-compact-row > :is(select,input,button) { block-size:34px; margin:0; }
+.npc-quest-compact-row > select { min-inline-size:0; width:100%; text-overflow:ellipsis; }
+.npc-quest-workspace .npc-quest-number {
+  width:calc(10ch + 14px); min-width:0; padding-inline:5px; text-align:end;
+  appearance:textfield; font-variant-numeric:tabular-nums;
+}
+.npc-quest-number::-webkit-inner-spin-button,.npc-quest-number::-webkit-outer-spin-button { appearance:none; margin:0; }
+.npc-quest-workspace .npc-quest-delete-row {
+  display:grid; place-items:center; min-inline-size:32px; min-block-size:32px; padding:0;
+  font-size:1.15rem; line-height:1;
+}
+.npc-quest-preview-flow > .primary { justify-self:start; }
+@container (max-width:350px) {
+  .npc-quest-compact-row { gap:4px; }
+}
+
+/* The exact instant dialogue remains in the preview; only list headings are clamped. */
+.npc-quest-author-title {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  white-space:pre-wrap; overflow-wrap:anywhere;
+}

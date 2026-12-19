@@ -1,5 +1,5 @@
 --!strict
--- Gold projection; the existing coin Frame also opens inventory.
+-- Gold projection.
 local Players=game:GetService("Players")
 local TextService=game:GetService("TextService")
 local root=script.Parent.Parent
@@ -24,11 +24,9 @@ function View.Start()
     gui:SetAttribute("WalletRevision","M802g")
     local plate=Instance.new("Frame"); plate.Name="Gold"; plate.AnchorPoint=Vector2.new(0,1); plate.Size=UDim2.fromOffset(116,COIN_SIZE)
     plate.BackgroundTransparency=1; plate.Active=false
-    -- The wallet is HUD, not a touch movement/camera surface. In particular,
-    -- do not put a passthrough ancestor above the interactive coin.
     plate.Parent=gui
     local coin=Instance.new("Frame"); coin.Name="Coin"; coin.Size=UDim2.fromOffset(COIN_SIZE,COIN_SIZE); coin.Position=UDim2.fromOffset(0,0)
-    coin.BackgroundTransparency=1; coin.Active=true; coin.Parent=plate
+    coin.BackgroundTransparency=1; coin.Active=false; coin.Parent=plate
     Icons.Mount(coin,"Coins",nil,1)
     local valuePlate=Instance.new("Frame"); valuePlate.Name="AmountBackground"; valuePlate.Position=UDim2.fromOffset(AMOUNT_X,(COIN_SIZE-AMOUNT_HEIGHT)/2); valuePlate.Size=UDim2.new(1,-AMOUNT_X,0,AMOUNT_HEIGHT); valuePlate.Active=false; Theme.Apply(valuePlate); valuePlate.Parent=plate
     local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,8); corner.Parent=valuePlate
@@ -54,7 +52,7 @@ function View.Start()
                 local folder=root:WaitForChild("inventory",15)
                 local module=folder and folder:WaitForChild("DevInventoryController",15)
                 assert(module,"missing DevInventoryController; check Rojo Sync")
-                if gui.Parent then require(module).Attach(gui, plate, coin) end
+                if gui.Parent then require(module).Attach(gui, plate) end
             end)
             if not ok and gui.Parent then
                 gui:SetAttribute("DevInventoryState","startup_error")

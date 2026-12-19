@@ -1,5 +1,5 @@
 --!strict
--- Explicit player lifecycle: creation -> character selection -> plot selection -> gameplay.
+-- Optional character roster and optional start-plot selection share one server entry boundary.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Roster = require(script.Parent:WaitForChild("CharacterRosterGateway"))
@@ -11,8 +11,8 @@ Gateway.__index = Gateway
 
 function Gateway.new(enabled: boolean, available: (string) -> boolean,
     spawn: (Player, string, any?, CFrame?) -> Model?,
-    validate: (string, any, boolean?) -> (any?, string?), profiles: any, dismiss: (Player) -> ()): any
-    return setmetatable({enabled = enabled, available = available, spawn = spawn,
+    validate: (string, any, boolean?) -> (any?, string?), profiles: any, dismiss: (Player) -> (), startPlot: any): any
+    return setmetatable({enabled = enabled, startPlot = startPlot, available = available, spawn = spawn,
         validate = validate, profiles = profiles, dismiss = dismiss,
         busy = {} :: {[Player]: boolean}, pending = {} :: {[Player]: boolean}, nextRequest = {} :: {[Player]: number}}, Gateway)
 end
@@ -33,8 +33,33 @@ function Gateway:Request(player: Player, operation: () -> any): any
     end
     return result
 end
+function Gateway:FinishArrival(player: Player, archetype: string, appearance: any?, spawnFrame: CFrame?,
+    plotIndex: number?, houseSlug: string?, starterOnly: boolean?): any
+    if plotIndex and not Arrival.Reserve(player, plotIndex, houseSlug, starterOnly) then
+        return {ok=false,error="plot_taken",plots=Arrival.List(houseSlug, starterOnly)}
+    end
+    local ok, model = pcall(self.spawn,player,archetype,appearance,spawnFrame)
+    if not ok or not model or player.Parent ~= Players then
+        if plotIndex then Arrival.Release(player) end
+        if not ok then warn("[game1][arrival] spawn failed: " .. tostring(model)) end
+        return {ok=false,error="spawn_failed"}
+    end
+    if plotIndex then Arrival.Confirm(player,houseSlug) end
+    self.pending[player], self.nextRequest[player] = nil, nil
+    player:SetAttribute("CharacterCreationPending",false)
+    player:SetAttribute("CharacterCreationStatus","world")
+    return {ok=true}
+end
+
 function Gateway:Bind(remotes: Folder)
     Arrival.Start()
+    local studio = RunService:IsStudio()
+    local debugRequested = studio and self.startPlot.selectionEnabled == true and self.startPlot.debugEnabled == true
+    local configuredHouse = self.startPlot.debugHouseSlug
+    local debugHouse = if debugRequested and configuredHouse and Arrival.SupportsDebugHouse(configuredHouse)
+        then configuredHouse else nil
+    local debugHouseUnavailable = debugRequested and debugHouse == nil
+    local starterOnly = debugHouse ~= nil
     if self.enabled then SavedColors.Bind(remotes); Roster.Bind(self, remotes) end
     local create = remotes:FindFirstChild("CharacterCreationSelect") or Instance.new("RemoteFunction")
     assert(create:IsA("RemoteFunction"), "CharacterCreationSelect must be RemoteFunction")
@@ -106,6 +131,9 @@ function Gateway:Bind(remotes: Folder)
             local checked, problem = self.validate(record.archetype, record.appearance, true)
             if not checked then return {ok = false, error = problem or "saved_appearance_invalid"} end
             self.profiles.SetValidatedAppearance(player, checked)
+            if self.startPlot.selectionEnabled ~= true then
+                return self:FinishArrival(player,record.archetype,checked,self.profiles.SpawnFrame(player),nil,nil)
+            end
             self:Stage(player, "plot_selection")
             self.nextRequest[player] = nil
             return {ok = true}
@@ -117,49 +145,43 @@ function Gateway:Bind(remotes: Folder)
     plot.Parent = remotes
     plot.OnServerInvoke = function(player: Player, action: any, index: any)
         return self:Request(player, function()
-            if not self.enabled or not self.pending[player] or player.Parent ~= Players
+            if self.startPlot.selectionEnabled ~= true or not self.pending[player] or player.Parent ~= Players
                 or player:GetAttribute("CharacterCreationStatus") ~= "plot_selection" then
                 return {ok = false, error = "plot_selection_not_pending"}
             end
             if action == "back" then
+                if not self.enabled then return {ok=false,error="no_character_selection"} end
                 Arrival.ClearView(player)
                 self:Stage(player, "selection")
                 return {ok = true}
             end
-            local profile = self.profiles.Get(player)
+            local profile = if self.enabled then self.profiles.Get(player) else nil
             local house = profile and profile.houseSlug
-            local slug = if RunService:IsStudio() then "house_level2_01"
-                elseif type(house) == "string" and house ~= "" then house else nil
-            if action == "list" then return {ok = true, plots = Arrival.List(slug)} end
+            local slug = debugHouse or (if type(house) == "string" and house ~= "" then house else nil)
+            if action == "list" then
+                local plots = Arrival.List(slug, starterOnly)
+                local preferred = self.startPlot.debugPlotIndex
+                return {ok=true,plots=plots,preferredPlot=if studio and table.find(plots,preferred) then preferred else nil,
+                    debugHouseUnavailable=if debugHouseUnavailable then true else nil}
+            end
             if type(index) ~= "number" or index < 1 or index > 50 or index % 1 ~= 0 then
                 return {ok = false, error = "invalid_plot"}
             end
             if action == "view" then
                 if os.clock() < (self.nextRequest[player] or 0) then return {ok = false, error = "rate_limited"} end
                 self.nextRequest[player] = os.clock() + 0.15
-                local volume = Arrival.View(player, index, slug)
-                if not volume then return {ok = false, error = "plot_taken", plots = Arrival.List(slug)} end
-                return {ok = true, frame = volume.CFrame, size = volume.Size, hasHouse = slug ~= nil}
+                local volume = Arrival.View(player, index, slug, starterOnly)
+                if not volume then return {ok = false, error = "plot_taken", plots = Arrival.List(slug, starterOnly)} end
+                return {ok = true, frame = volume.CFrame, size = volume.Size, hasHouse = slug ~= nil, debugHouseSlug = debugHouse}
             end
             if action ~= "claim" then return {ok = false, error = "invalid_action"} end
+            if not self.enabled then return self:FinishArrival(player,"",nil,nil,index,slug,starterOnly) end
             if not self.profiles.Ready(player) then return {ok = false, error = "profile_reload_required"} end
             local record = self.profiles.Get(player)
             if not record or not self.available(record.archetype) then return {ok = false, error = "character_unavailable"} end
             local checked, problem = self.validate(record.archetype, record.appearance, true)
             if not checked then return {ok = false, error = problem or "saved_appearance_invalid"} end
-            local spawnFrame = self.profiles.SpawnFrame(player)
-            if not Arrival.Reserve(player, index, slug) then return {ok = false, error = "plot_taken", plots = Arrival.List(slug)} end
-            local ok, model = pcall(self.spawn, player, record.archetype, checked, spawnFrame)
-            if not ok or not model or player.Parent ~= Players then
-                Arrival.Release(player)
-                if not ok then warn("[game1][arrival] spawn failed: " .. tostring(model)) end
-                return {ok = false, error = "spawn_failed"}
-            end
-            Arrival.Confirm(player, slug)
-            self.pending[player] = nil
-            player:SetAttribute("CharacterCreationPending", false)
-            player:SetAttribute("CharacterCreationStatus", "world")
-            return {ok = true}
+            return self:FinishArrival(player,record.archetype,checked,self.profiles.SpawnFrame(player),index,slug,starterOnly)
         end)
     end
     local switch = remotes:FindFirstChild("CharacterCreationManage") or Instance.new("RemoteFunction")
@@ -194,8 +216,13 @@ function Gateway:Bind(remotes: Folder)
 end
 function Gateway:Join(player: Player)
     if not self.enabled then
-        player:SetAttribute("CharacterCreationPending", false)
-        task.defer(self.spawn, player, "", nil, nil)
+        if self.startPlot.selectionEnabled == true then
+            if player.Character then self.dismiss(player) end
+            self:Stage(player,"plot_selection")
+        else
+            player:SetAttribute("CharacterCreationPending",false)
+            task.defer(self.spawn,player,"",nil,nil)
+        end
         return
     end
     -- Fail closed even while DataStore is yielding: no avatar appears during load.

@@ -204,6 +204,21 @@
         "retaliateWhenAttacked": true,
         "attackRadiusStuds": 10
       }
+    },
+    "profile_45db55dcf56147ecaf8d239a7c6ef374": {
+      "name": "Weak Guard",
+      "stats": {
+        "MaxHP": 50,
+        "Damage": 1,
+        "Defense": 1,
+        "AttackSpeed": 1,
+        "RunSpeed": 10,
+        "CritChance": 10
+      },
+      "behavior": {
+        "retaliateWhenAttacked": true,
+        "attackRadiusStuds": 1
+      }
     }
   },
   "npcDefinitions": {
@@ -221,7 +236,7 @@
       "assetSlug": "guard_02",
       "name": "",
       "title": "",
-      "profileId": "asset_default",
+      "profileId": "profile_45db55dcf56147ecaf8d239a7c6ef374",
       "stats": {},
       "behavior": {}
     },

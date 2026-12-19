@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Router = require(script.Parent:WaitForChild("InteractionWindowRouter"))
 local Ui = require(script.Parent:WaitForChild("ShopUi"))
 local Detail = require(script.Parent:WaitForChild("ShopDetail"))
-local QuestFocus = require(script.Parent:WaitForChild("ShopQuestFocus"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local ItemCatalog = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("items"):WaitForChild("ItemCatalog"))
 
@@ -158,7 +157,6 @@ local function open(playerGui: Instance, data: any)
     gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
     Modal.Show(gui)
     gui.Parent=playerGui
-    local guide = QuestFocus.Create(gui,data.questGuide,Ui.Accent)
 
     local viewport = Ui.frame(gui, "SafeViewport")
     viewport.Size = UDim2.fromScale(1, 1)
@@ -247,23 +245,6 @@ local function open(playerGui: Instance, data: any)
     local offerButtons: {[TextButton]: any} = {}
     local sectionTilesOrder: {TextButton} = {}
 
-    local function refreshGuide(detailsOnly: boolean)
-        if not guide then return end
-        local active=guide.HasTargets()
-        for button, recipe in pairs(offerButtons) do
-            guide.Style(button, if not active or not offers.Visible then "normal"
-                elseif guide.IsGoal(recipe) then "focus" else "dim", Ui.BrightGold)
-        end
-        local target=guide.IsGoal(selected)
-        guide.Style(buy, if not active or not buy.Visible or not detailFrame.Visible then "normal"
-            elseif target then "focus" else "dim")
-        -- On a section without a remaining goal, or mobile details after a
-        -- successful purchase, Back is the visible route to the next offer.
-        guide.Style(back, if active and back.Visible and (not guide.PageHasGoal(activePage)
-            or (detailsOnly and not target)) then "focus" else "normal")
-        guide.Refresh()
-    end
-
     local function sectionName(page)
         return Text.Phrase(page.titleKey, tostring(page.title or page.id or strings.section))
     end
@@ -300,7 +281,6 @@ local function open(playerGui: Instance, data: any)
         title.Text = if detailsOnly then strings.items .. " · " .. sectionName(activePage)
             elseif hasPage then sectionName(activePage)
             else tostring(data.title or strings.exchange)
-        refreshGuide(detailsOnly)
     end
 
     local function resize()
@@ -344,16 +324,9 @@ local function open(playerGui: Instance, data: any)
             offers.CanvasPosition = Vector2.zero
             table.clear(itemLabels)
             for button in pairs(offerButtons) do
-                if guide then guide.Forget(button) end
                 button:Destroy()
             end
             table.clear(offerButtons)
-            local suggested = 1
-            if guide and guide.PageHasGoal(page) then
-                for index, recipe in ipairs(page.recipes or {}) do
-                    if guide.IsGoal(recipe) then suggested=index;break end
-                end
-            end
             for index, recipe in ipairs(page.recipes or {}) do
                 local product = recipe.product or {}
                 local slug = tostring(product.slug or "")
@@ -362,7 +335,7 @@ local function open(playerGui: Instance, data: any)
                 itemLabels[itemLabel] = recipe
                 offerButtons[button] = recipe
                 button.Activated:Connect(function() selectOffer(recipe, button, stroke, true) end)
-                if index == suggested then selectOffer(recipe, button, stroke, false) end
+                if index == 1 then selectOffer(recipe, button, stroke, false) end
             end
         end
         refresh()
@@ -403,10 +376,8 @@ local function open(playerGui: Instance, data: any)
             if sent and type(result) == "table" then
                 if type(result.nextSeq) == "number" then nextSeq = result.nextSeq end
                 notices[recipe] = if result.ok then "bought" else result.error or "invalid_offer"
-                if result.ok and guide then guide.Purchased(recipe.offerKey) end
                 if result.error == "shop_expired" then
                     expired = true
-                    if guide then guide.End() end
                 end
             else
                 notices[recipe] = "economy_unavailable"

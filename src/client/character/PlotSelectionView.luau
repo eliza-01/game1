@@ -1,5 +1,6 @@
 --!strict
 local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local PlotVolume = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
@@ -19,8 +20,9 @@ local function corner(gui: GuiObject, radius: number)
     round.Parent = gui
 end
 
-function View.Create(parent: ScreenGui, remoteFor: (string) -> RemoteFunction?, cover: (boolean) -> ())
+function View.Create(parent: ScreenGui, remoteFor: (string) -> RemoteFunction?, cover: (boolean) -> (), canBack: boolean?)
     local preview = HousePreview.Create()
+    local height = if canBack == false then 124 else 162
     local authored: {[number]: any} = {}
     local data = Shared:FindFirstChild("PlotCameraData")
     if data and data:IsA("StringValue") then
@@ -30,14 +32,14 @@ function View.Create(parent: ScreenGui, remoteFor: (string) -> RemoteFunction?, 
     panel.Name = "ArrivalPlotPicker"
     panel.AnchorPoint = Vector2.new(0.5, 1)
     panel.Position = UDim2.new(0.5, 0, 1, -24)
-    panel.Size = UDim2.new(1, -28, 0, 162)
+    panel.Size = UDim2.new(1,-28,0,height)
     panel.BackgroundColor3 = DARK
     panel.BackgroundTransparency = 0.06
     panel.Visible = false
     panel.Parent = parent
     corner(panel, 15)
     local constraint = Instance.new("UISizeConstraint")
-    constraint.MaxSize = Vector2.new(490, 162)
+    constraint.MaxSize = Vector2.new(490,height)
     constraint.Parent = panel
 
     local function label(name: string, y: number, height: number, size: number): TextLabel
@@ -75,7 +77,7 @@ function View.Create(parent: ScreenGui, remoteFor: (string) -> RemoteFunction?, 
     local prev = button("PreviousPlot", UDim2.fromOffset(12, 67), UDim2.fromOffset(49, 44), false)
     local nextPlot = button("NextPlot", UDim2.new(1, -61, 0, 67), UDim2.fromOffset(49, 44), false)
     local claim = button("ClaimPlot", UDim2.fromOffset(69, 67), UDim2.new(1, -138, 0, 44), true)
-    local back = button("BackToCharacters", UDim2.fromOffset(12, 117), UDim2.new(1, -24, 0, 34), false)
+    local back = if canBack ~= false then button("BackToCharacters",UDim2.fromOffset(12,117),UDim2.new(1,-24,0,34),false) else nil
     prev.Text, nextPlot.Text = "‹", "›"
 
     local visible, busy, framed = false, false, false
@@ -84,6 +86,7 @@ function View.Create(parent: ScreenGui, remoteFor: (string) -> RemoteFunction?, 
     local cursor = 1
     local viewed: number? = nil
     local notice: string? = nil
+    local debugHouseUnavailable = false
 
     local function enabled(item: TextButton, value: boolean)
         item.Interactable = value
@@ -96,14 +99,16 @@ function View.Create(parent: ScreenGui, remoteFor: (string) -> RemoteFunction?, 
             else Language.Translate("creation.plot_title")
         status.Text = if notice then Language.Translate(notice)
             elseif busy then Language.Translate("creation.plot_loading")
+            elseif debugHouseUnavailable then (if Language.Current() == "ru-ru"
+                then "Тестовый дом недоступен. Показаны обычные участки." else "Test house unavailable. Showing standard plots.")
             elseif viewed then string.format("%d / %d", cursor, #plots)
             else Language.Translate("creation.plot_empty")
         claim.Text = Language.Translate(if viewed then "creation.plot_claim" else "creation.retry")
-        back.Text = Language.Translate("creation.plot_back")
+        if back then back.Text = Language.Translate("creation.plot_back") end
         enabled(prev, not busy and #plots > 1)
         enabled(nextPlot, not busy and #plots > 1)
         enabled(claim, not busy)
-        enabled(back, not busy)
+        if back then enabled(back,not busy) end
     end
 
     local function run(action: string)
@@ -135,7 +140,15 @@ function View.Create(parent: ScreenGui, remoteFor: (string) -> RemoteFunction?, 
             if reply and type(reply.plots) == "table" then
                 preview.Clear()
                 setPlots(reply.plots)
-                if action ~= "list" then notice = "creation.plot_taken" end
+                if action == "list" then
+                    debugHouseUnavailable = reply.debugHouseUnavailable == true
+                    if type(reply.preferredPlot) == "number" then
+                        local preferred = table.find(plots,reply.preferredPlot)
+                        if preferred then cursor = preferred end
+                    end
+                else
+                    notice = "creation.plot_taken"
+                end
                 if plots[cursor] then
                     if action == "view" then task.wait(0.16) end
                     reply = call("view", plots[cursor])
@@ -158,14 +171,18 @@ function View.Create(parent: ScreenGui, remoteFor: (string) -> RemoteFunction?, 
                     houses = folder and folder:FindFirstChild("Houses")
                     local gui = parent.Parent
                     local source = gui and gui:FindFirstChild("Game1ArrivalHousePreview")
-                    if source and source:IsA("Model") and source:GetAttribute("Game1PlotIndex") == plots[cursor] then
+                    if reply.hasHouse and source and source:IsA("Model") and source:GetAttribute("Game1PlotIndex") == plots[cursor]
+                        and (not reply.debugHouseSlug or source:GetAttribute("Game1RealEstateSlug") == reply.debugHouseSlug) then
                         house = source
                     end
                     if (volume and houses and (not reply.hasHouse or house)) or os.clock() >= deadline then break end
                     task.wait(0.05)
                 until not current()
                 if not current() then return end
-                if Camera.ShowPlotView(reply.frame, reply.size, if framed then 0.55 else 0, authored[plots[cursor]]) then
+                if reply.debugHouseSlug and not house then
+                    preview.Clear()
+                    notice = "creation.plot_failed"
+                elseif Camera.ShowPlotView(reply.frame, reply.size, if framed then 0.55 else 0, authored[plots[cursor]]) then
                     preview.Show(houses, house)
                     viewed = plots[cursor]
                     framed = true
@@ -192,18 +209,55 @@ function View.Create(parent: ScreenGui, remoteFor: (string) -> RemoteFunction?, 
     prev.Activated:Connect(function() step(-1) end)
     nextPlot.Activated:Connect(function() step(1) end)
     claim.Activated:Connect(function() run(if viewed then "claim" else "list") end)
-    back.Activated:Connect(function() run("back") end)
-    Language.Changed:Connect(function() if visible then draw() end end)
+    if back then back.Activated:Connect(function() run("back") end) end
+    local language = Language.Changed:Connect(function() if visible then draw() end end)
+    parent.Destroying:Once(function()
+        token += 1
+        visible = false
+        preview.Clear()
+        language:Disconnect()
+    end)
     return {
         SetVisible = function(active: boolean)
             token += 1
             preview.Clear()
             panel.Visible = active
             visible, busy, framed = active, false, false
-            plots, cursor, viewed, notice = {}, 1, nil, nil
+            plots, cursor, viewed, notice, debugHouseUnavailable = {}, 1, nil, nil, false
             if active then run("list") end
         end,
     }
+end
+
+-- Guests use the same picker and camera without loading the editor or roster.
+function View.StartStandalone(gui: ScreenGui, player: Player, playerGui: Instance,
+    remoteFor: (string) -> RemoteFunction?, cover: (boolean) -> ())
+    local picker = View.Create(gui,remoteFor,cover,false)
+    local shown, finishing = false,false
+    local function sync()
+        local status = player:GetAttribute("CharacterCreationStatus")
+        if status == "plot_selection" and not shown then
+            shown = true
+            picker.SetVisible(true)
+        elseif status == "world" and not finishing then
+            finishing = true
+            picker.SetVisible(false)
+            cover(true)
+            task.spawn(function()
+                while gui.Parent and not Camera.ClearCreationView() do RunService.RenderStepped:Wait() end
+                if not gui.Parent then return end
+                cover(false)
+                task.wait(0.25)
+                if gui.Parent then gui:Destroy() end
+            end)
+        end
+    end
+    local connection = player:GetAttributeChangedSignal("CharacterCreationStatus"):Connect(sync)
+    gui.Destroying:Once(function()
+        connection:Disconnect()
+        playerGui:SetAttribute("Game1CharacterSceneInputBlocked",false)
+    end)
+    sync()
 end
 
 return table.freeze(View)

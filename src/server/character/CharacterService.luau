@@ -358,8 +358,9 @@ function CharacterService.Respawn(player: Player, archetypeId: string?, spawnOve
     end
     -- Legacy Test Loadout and other spawn callers must not bypass the
     -- create -> select -> enter-world lifecycle when Character Creation is on.
-    if GameOptions.CharacterCreationSettings().enabled == true
-        and player:GetAttribute("CharacterCreationStatus") ~= "world" then
+    if player:GetAttribute("CharacterCreationPending") == true
+        or (GameOptions.CharacterCreationSettings().enabled == true
+            and player:GetAttribute("CharacterCreationStatus") ~= "world") then
         return nil
     end
     local requested = tostring(archetypeId or "")
@@ -415,10 +416,11 @@ function CharacterService.Start()
     started = true
     Players.CharacterAutoLoads = false
     Progression.Start()
+    local creationSettings = GameOptions.CharacterCreationSettings()
     VoidRecovery.Start(function(player: Player)
         return player.Parent == Players and not spawning[player]
-            and (GameOptions.CharacterCreationSettings().enabled ~= true
-                or player:GetAttribute("CharacterCreationStatus") == "world")
+            and player:GetAttribute("CharacterCreationPending") ~= true
+            and (creationSettings.enabled ~= true or player:GetAttribute("CharacterCreationStatus") == "world")
     end, function(player: Player, fallen: Model)
         local archetype = tostring(fallen:GetAttribute("CharacterArchetype") or player:GetAttribute("SelectedCharacterArchetype") or "")
         local weapon = tostring(fallen:GetAttribute("EquippedWeaponSlug") or "")
@@ -459,7 +461,7 @@ function CharacterService.Start()
         return getAssetTemplate(asset, "component-" .. tostring(asset))
     end)
     local creation = CharacterCreationGateway.new(
-        GameOptions.CharacterCreationSettings().enabled == true,
+        creationSettings.enabled == true,
         CharacterService.IsAvailable,
         function(player: Player, archetype: string, selected: any?, location: CFrame?): Model?
             return createCharacter(player, archetype, nil, selected, location)
@@ -472,11 +474,12 @@ function CharacterService.Start()
         CharacterCreationProfileStore,
         function(player: Player)
             destroyPreviousCharacter(player)
-        end
+        end,
+        GameOptions.StartPlotSettings()
     )
-    CharacterCreationStreamingService.Start(GameOptions.CharacterCreationSettings())
+    CharacterCreationStreamingService.Start(creationSettings)
     creation:Bind(remotes)
-    if GameOptions.CharacterCreationSettings().enabled == true then
+    if creationSettings.enabled == true then
         preview:Bind(remotes)
         AssetWarmService.Bind(remotes, function(asset: number): Model?
             return getAssetTemplate(asset, "component-" .. tostring(asset))
@@ -492,7 +495,7 @@ function CharacterService.Start()
         creation:Join(player)
     end)
     Players.PlayerRemoving:Connect(function(player)
-        if player:GetAttribute("CharacterCreationStatus") == "world" then
+        if creationSettings.enabled == true and player:GetAttribute("CharacterCreationStatus") == "world" then
             CharacterCreationProfileStore.RememberPosition(player, player.Character)
         end
         creation:Leave(player)
@@ -508,7 +511,7 @@ function CharacterService.Start()
     -- This is a bounded server-owned checkpoint, not a client-supplied position.
     game:BindToClose(function()
         for _, player in ipairs(Players:GetPlayers()) do
-            if player:GetAttribute("CharacterCreationStatus") == "world" then
+            if creationSettings.enabled == true and player:GetAttribute("CharacterCreationStatus") == "world" then
                 CharacterCreationProfileStore.RememberPosition(player, player.Character)
             end
         end

@@ -9,9 +9,8 @@ local Dialog = require(script.Parent:WaitForChild("DialogService"))
 local Shop = require(script.Parent:WaitForChild("ShopService"))
 local Capabilities = require(script.Parent:WaitForChild("NpcCapabilityRegistry"))
 local Policy = require(script.Parent:WaitForChild("NpcInteractionPolicy"))
-local PurchaseQuest = require(script.Parent:WaitForChild("PurchaseQuestProgress"))
-local Tutorial = require(script.Parent:WaitForChild("PurchaseQuestTutorial"))
 local Catalog = require(script.Parent:WaitForChild("NpcCatalog"))
+local AuthoredQuest = require(script.Parent:WaitForChild("NpcQuestRuntime"))
 
 local Presentation = require(ReplicatedStorage:WaitForChild("Game1Shared")
     :WaitForChild("npc"):WaitForChild("NpcInteractionPresentation"))
@@ -24,7 +23,8 @@ for _, quest in pairs(Catalog.quests or {}) do
 end
 local remote: RemoteEvent?
 local selectRemote: RemoteEvent?
-local sessions: {[Player]: {character: Model?, npc: Model, definitionId: string, origin: Vector3, payload: any, view: any, actions: {[string]: any}, expiresAt: number}} = {}
+local sessions: {[Player]: {character: Model?, npc: Model, definitionId: string, origin: Vector3, payload: any, view: any, questRevision: number, actions: {[string]: any}, expiresAt: number}} = {}
+local present: (Player, Model, string, Vector3, any, string?, string?, string?) -> ()
 
 local function event(): RemoteEvent
     if remote then return remote end
@@ -55,13 +55,24 @@ local function selectionEvent(): RemoteEvent
         -- The client sends a per-option token, never an arbitrary capability.
         if not action or not Interaction.IsAllowed(player, session.npc) then return end
         sessions[player] = nil
+        if action.type == "authored_quest_view" or action.type == "authored_quest_act" or action.type == "authored_quest_back" then
+            local reason
+            if action.type == "authored_quest_act" then
+                local ok, failure = AuthoredQuest.Perform(player, session.definitionId, action.questId, action.intent)
+                if ok and action.intent == "claim_instant" then
+                    event():FireClient(player,{kind="authored_quest_reply",id=token,close=true})
+                    return
+                end
+                if not ok then reason = failure end
+            end
+            present(player, session.npc, session.definitionId, session.origin, session.payload,
+                action.questId, token, reason)
+            return
+        end
         if action.type == "quest_continue" then
             local payload = session.payload
-            local status, reason = PurchaseQuest.Accept(player, session.character, session.definitionId, payload.questId)
-            if player.Character ~= session.character then return end
-            Tutorial.NoteResult(player,session.character,payload.questId,status)
-            if status == "accepted" or status == "navigation" then Dialog.WithRoute(payload, session.origin) end
-            event():FireClient(player, {kind = "quest_result", id = token, status = status, failure = reason,
+            Dialog.WithRoute(payload, session.origin)
+            event():FireClient(player, {kind = "quest_result", id = token, status = "navigation",
                 path = payload.path, target = payload.target, targetNpcId = payload.targetNpcId})
             return
         end
@@ -70,18 +81,99 @@ local function selectionEvent(): RemoteEvent
     return item
 end
 
+local function authoredChoice(view: any, actionType: string): any
+    return {type=actionType,questId=view.id,label=if view.completionMode == "instant" then view.presentationTitle else view.title,
+        questStatus=view.status,questCompletionMode=view.completionMode}
+end
+
+present = function(player, npc, definitionId, origin, current, questId, replyId, reason)
+    local actions, shopTitles = {}, {}
+    for _, action in ipairs(current.actions) do
+        if type(action) == "table" and action.type == "open_shop" then
+            local title = Shop.GetTitle(action.shopId)
+            if title then table.insert(actions, action);shopTitles[action] = title end
+        else
+            table.insert(actions,action)
+        end
+    end
+    local questViews = AuthoredQuest.Options(player, definitionId)
+    if #actions > 0 then
+        for i = #questViews, 1, -1 do
+            if questViews[i].status == "completed" then table.remove(questViews,i) end
+        end
+    end
+    local quest = if questId then AuthoredQuest.View(player, definitionId, questId) else nil
+    if not replyId and not quest and #actions == 0 and #questViews == 1 then quest = questViews[1] end
+    local basics = table.clone(current)
+    basics.actions = actions
+    local decision = Policy.Resolve(basics)
+    if decision.mode == "direct" and #questViews == 0 and not replyId then
+        Capabilities.Dispatch(player, npc, decision.options[1])
+        return
+    end
+    local function send(view)
+        if replyId then
+            event():FireClient(player,{kind="authored_quest_reply",id=replyId,view=view,reason=reason})
+        else
+            event():FireClient(player,view)
+        end
+    end
+    if not quest and #questViews == 0 and decision.mode == "dialog" then
+        basics.npcDefinitionId=definitionId
+        basics.character=player.Character
+        send(Dialog.WithRoute(basics, origin))
+        return
+    end
+    local offered = {}
+    if quest then
+        if quest.action then
+            table.insert(offered,{type="authored_quest_act",questId=quest.id,intent=quest.action})
+        end
+        if #actions > 0 or #questViews > 1 then table.insert(offered,{type="authored_quest_back"}) end
+    else
+        if current.questId ~= nil then table.insert(offered,{type="quest_continue",labelKey=Presentation.ContinueKey}) end
+        for _, view in ipairs(questViews) do table.insert(offered,authoredChoice(view,"authored_quest_view")) end
+        for _, action in ipairs(decision.options) do table.insert(offered,action) end
+    end
+    local sessionToken = HttpService:GenerateGUID(false)
+    local options = {}
+    local indexed: {[string]: any} = {}
+    for index, action in ipairs(offered) do
+        local token = sessionToken .. ":" .. tostring(index)
+        indexed[token] = action
+        table.insert(options, {id=token,type=action.type,label=shopTitles[action] or action.label,
+            labelKey=if action.type ~= "open_shop" then action.labelKey else nil,
+            questIntent=action.intent,questStatus=action.questStatus,questCompletionMode=action.questCompletionMode})
+    end
+    local public = {npcDefinitionId=definitionId, interactionId=sessionToken, character=player.Character,
+        nameKey=current.nameKey, actorKey=current.actorKey, displayName=current.displayName,
+        textKey=current.textKey, questId=current.questId, targetNpcId=current.targetNpcId,
+        toolKeys=current.toolKeys, options=options, authoredQuest=quest, questFailure=reason}
+    sessions[player] = {character=player.Character, origin=origin, npc=npc, definitionId=definitionId,
+        payload=current, view=public, actions=indexed, questRevision=AuthoredQuest.Revision(player),
+        expiresAt=os.clock()+30}
+    send(public)
+end
+
 function Service.Bind(npc: Model, root: BasePart, definitionId: string): boolean
     local roleId, role = Dialog.Role(definitionId)
-    if not role or not roleId then return false end
+    if not role and not AuthoredQuest.HasNpc(definitionId) then return false end
     local slug = npc:GetAttribute("NpcSlug")
     local actorKey = if type(slug) == "string" and slug ~= "" then "actors." .. slug else nil
-    npc:SetAttribute("NpcRoleId", roleId)
-    npc:SetAttribute("NpcDisplayName", Dialog.DisplayName(roleId, actorKey))
-    npc:SetAttribute("NpcDisplayNameKey", role.nameKey)
+    local displayKey = if role then role.nameKey else actorKey or ""
+    if role and roleId then
+        npc:SetAttribute("NpcRoleId", roleId)
+        npc:SetAttribute("NpcDisplayName", Dialog.DisplayName(roleId, actorKey))
+    end
+    npc:SetAttribute("NpcDisplayNameKey", displayKey)
     npc:SetAttribute("NpcActorNameKey", actorKey)
-    Interaction.Bind(npc, root, role.nameKey, function(context)
+    Interaction.Bind(npc, root, displayKey, function(context)
         local current, currentRole = Dialog.Payload(definitionId, actorKey)
-        if not current or currentRole ~= roleId then return end
+        if currentRole ~= roleId then return end
+        if not current then
+            if #AuthoredQuest.Options(context.player, definitionId) == 0 then return end
+            current = {actorKey=actorKey, displayName=npc:GetAttribute("NpcDisplayName"), actions={}}
+        end
         local previous=sessions[context.player]
         if destinations[definitionId] then
             -- Reaching the authorized prompt ends the route even if the NPC
@@ -90,7 +182,7 @@ function Service.Bind(npc: Model, root: BasePart, definitionId: string): boolean
                 targetNpcId = definitionId, character = context.player.Character})
         end
         if previous and previous.npc==context.npc and previous.character==context.player.Character
-            and previous.expiresAt>os.clock() then
+            and previous.expiresAt>os.clock() and previous.questRevision==AuthoredQuest.Revision(context.player) then
             -- An engine re-trigger must not replace the live option tokens.
             -- After closing, a real prompt can still reopen this same offer.
             previous.origin=context.root.Position
@@ -98,75 +190,14 @@ function Service.Bind(npc: Model, root: BasePart, definitionId: string): boolean
             return
         end
         sessions[context.player]=nil
-        -- Keep only shop actions that can actually open. Labels come from the same
-        -- authored shop record used at dispatch, not from action localization.
-        local actions, shopTitles = {}, {}
-        for _, action in ipairs(current.actions) do
-            if type(action) == "table" and action.type == "open_shop" then
-                local title = Shop.GetTitle(action.shopId)
-                if title then
-                    table.insert(actions, action)
-                    shopTitles[action] = title
-                end
-            else
-                table.insert(actions, action)
-            end
-        end
-        current.actions = actions
-        local decision = Policy.Resolve(current)
-        if decision.mode == "direct" then
-            Capabilities.Dispatch(context.player, context.npc, decision.options[1])
-            return
-        end
-        local purchaseQuest = current.questId ~= nil and PurchaseQuest.Configured(current.questId)
-        if decision.mode == "choice" or purchaseQuest then
-            local rewards = if purchaseQuest then Tutorial.Rewards(context.player,context.player.Character,current.questId) else nil
-            local sessionToken = HttpService:GenerateGUID(false)
-            local options = {}
-            local indexed: {[string]: any} = {}
-            if current.questId ~= nil then
-                table.insert(decision.options, 1, {type = "quest_continue", labelKey = Presentation.ContinueKey,
-                    acceptsPurchase = rewards ~= nil and #rewards > 0 and PurchaseQuest.CanOffer(current.questId)})
-            end
-            for index, action in ipairs(decision.options) do
-                local optionToken = sessionToken .. ":" .. tostring(index)
-                indexed[optionToken] = action
-                table.insert(options, {
-                    id = optionToken,
-                    type = action.type,
-                    label = shopTitles[action],
-                    labelKey = if action.type ~= "open_shop" then action.labelKey else nil,
-                    acceptsPurchase = if action.type == "quest_continue" then action.acceptsPurchase else nil,
-                })
-            end
-            local public = {npcDefinitionId=definitionId, interactionId=sessionToken, character=context.player.Character,
-                nameKey=current.nameKey, actorKey=current.actorKey, displayName=current.displayName,
-                textKey=current.textKey, questId=current.questId, targetNpcId=current.targetNpcId,
-                toolKeys=if purchaseQuest then nil else current.toolKeys,
-                purchaseTutorial=purchaseQuest, questRewards=rewards, options=options}
-            sessions[context.player] = {
-                character = context.player.Character,
-                origin = context.root.Position,
-                npc = context.npc,
-                definitionId = definitionId,
-                payload = current,
-                view = public,
-                actions = indexed,
-                expiresAt = os.clock() + 30,
-            }
-            event():FireClient(context.player,public)
-            return
-        end
-        current.npcDefinitionId=definitionId
-        current.character=context.player.Character
-        event():FireClient(context.player, Dialog.WithRoute(current, context.root.Position))
+        present(context.player,context.npc,definitionId,context.root.Position,current,nil,nil,nil)
     end)
     return true
 end
 
 function Service.Start()
+    AuthoredQuest.Start()
     Interaction.Start()
-    PurchaseQuest.Start()
     event()
     selectionEvent()
 end

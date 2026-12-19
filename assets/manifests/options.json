@@ -491,5 +491,11 @@
     "jumpHeightMultiplier": 1.0,
     "bobAmplitude": 0.08,
     "bobPeriod": 2.0
+  },
+  "startPlot": {
+    "selectionEnabled": true,
+    "debugEnabled": true,
+    "debugPlotIndex": 31,
+    "debugHouseSlug": "house_level2_01"
   }
 }

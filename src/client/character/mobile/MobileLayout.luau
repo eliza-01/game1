@@ -1,6 +1,6 @@
 -- Pure geometry: all coordinates are relative to CoreUISafeInsets, in pixels.
 -- Both the combat HUD and context prompt use this same layout contract.
-local Layout = {HotbarSlots = 5}
+local Layout = {HotbarSlots = 5, InventoryButtonSize = 44, InventoryButtonGap = 4}
 
 -- Bottom edge of CoreUISafeInsets, centered even in portrait and notch layouts.
 function Layout.Hotbar(width)

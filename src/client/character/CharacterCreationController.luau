@@ -71,7 +71,8 @@ function Controller.Start()
     started = true
     local player = Players.LocalPlayer
     local settings = GameOptions.CharacterCreationSettings()
-    if settings.enabled ~= true then return end
+    local plotSettings = GameOptions.StartPlotSettings()
+    if settings.enabled ~= true and not plotSettings.selectionEnabled then return end
     local gui = Instance.new("ScreenGui")
     gui.Name = "Game1CharacterCreation"
     gui.DisplayOrder = 240
@@ -100,6 +101,15 @@ function Controller.Start()
             curtainTween = TweenService:Create(curtain, TweenInfo.new(0.24), {BackgroundTransparency = 1})
             curtainTween:Play()
         end
+    end
+    local function remoteFor(name: string): RemoteFunction?
+        local remotes = ReplicatedStorage:WaitForChild("Game1Remotes", 15)
+        local item = remotes and remotes:WaitForChild(name, 15)
+        return if item and item:IsA("RemoteFunction") then item else nil
+    end
+    if settings.enabled ~= true then
+        PlotSelectionView.StartStandalone(gui,player,playerGui,remoteFor,cover)
+        return
     end
     -- All presentation geometry is owned by the responsive panel module.
     local controls = Panel.Create(gui, settings, FullScreenLayer.Create(gui, "Game1CreationOverlay", 302))
@@ -139,12 +149,7 @@ function Controller.Start()
     local worldProgress: number? = nil
     local worldRecovery = false
     local recoveryBusy = false
-    local function remoteFor(name: string): RemoteFunction?
-        local remotes = ReplicatedStorage:WaitForChild("Game1Remotes", 15)
-        local item = remotes and remotes:WaitForChild(name, 15)
-        return if item and item:IsA("RemoteFunction") then item else nil
-    end
-    local plotSelection = PlotSelectionView.Create(gui, remoteFor, cover)
+    local plotSelection = if plotSettings.selectionEnabled then PlotSelectionView.Create(gui,remoteFor,cover,true) else nil
     local activeTab: string? = nil
     local submitting = false
     local male = controls.male :: TextButton
@@ -694,7 +699,7 @@ function Controller.Start()
         Panel.SetSubmitting(controls, submitting, Language.Translate("creation.entering_world"))
         cover(true)
         if currentPreview then currentPreview:Destroy(); currentPreview = nil end
-        plotSelection.SetVisible(false)
+        if plotSelection then plotSelection.SetVisible(false) end
         if active then
             playerGui:SetAttribute("Game1CharacterSceneInputBlocked", true)
             gui.Enabled = true
@@ -750,7 +755,7 @@ function Controller.Start()
             elseif stage == "selection" then
                 refresh()
                 readSelection()
-            elseif stage == "plot_selection" then
+            elseif stage == "plot_selection" and plotSelection then
                 controls.panel.Visible = false
                 plotSelection.SetVisible(true)
             else

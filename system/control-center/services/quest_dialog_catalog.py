@@ -10,6 +10,8 @@ from localization.catalog import read_catalog
 from services.mnpc_capture_bridge import request_studio
 from services.item_catalog import ICON_GROUPS, ICON_KEYS, ItemCatalog
 from services.npc_shop_publication import publication_view
+from services.quest_drafts import QuestDrafts, instant_author_title, validate_draft
+from services import quest_definitions
 
 
 class QuestDialogCatalog:
@@ -18,6 +20,7 @@ class QuestDialogCatalog:
         self.path = root / 'assets/manifests/quest-dialogs.model.json'
         self.lock = RLock()
         self.localization = localization or (lambda: read_catalog(root))
+        self.drafts = QuestDrafts(root)
 
     def read(self):
         with self.lock:
@@ -54,7 +57,13 @@ class QuestDialogCatalog:
         # Expose referenced actor translations as well as quest strings without duplicating the catalog.
         texts = {**groups.get('quests', {}), **{key: groups['actors'][key] for key in actor_keys
                                               if key in groups.get('actors', {})}}
-        return {**data, 'texts': texts, 'npcIdentityPreview': identities,
+        legacy_labels = {}
+        for ident, definition in data.get('questDefinitions', {}).items():
+            if isinstance(definition, dict) and definition.get('completionMode') == 'instant':
+                label = instant_author_title(definition)
+                if label:
+                    legacy_labels[ident] = label
+        return {**data, 'texts': texts, 'npcIdentityPreview': identities, 'instantLegacyAuthorTitles': legacy_labels,
                 'capabilities': sorted(capabilities), 'shops': shops, 'shopBindings': shop_views,
                 'shopPublication': publication, 'shopIconGroups': ICON_GROUPS}
 
@@ -105,6 +114,97 @@ class QuestDialogCatalog:
                 handle.write('\n'); handle.close(); os.replace(temporary, self.path)
             finally:
                 handle.close(); temporary.unlink(missing_ok=True)
+
+    @staticmethod
+    def _presentation_title(data, ident):
+        entries = data.get('questPresentation')
+        row = entries.get(ident) if isinstance(entries, dict) else None
+        title = row.get('title') if isinstance(row, dict) else None
+        return title if isinstance(title, str) and 1 <= len(title.strip()) <= 160 else None
+
+    @staticmethod
+    def _write_presentation(data, ident, row):
+        entries = data.setdefault('questPresentation', {})
+        if not isinstance(entries, dict):
+            raise ValueError('Некорректный каталог названий. Игровые данные не изменены.')
+        entries[ident] = row
+
+    def _presented_drafts(self, drafts, data):
+        rows = []
+        for draft in drafts['drafts']:
+            title = self._presentation_title(data, draft['id']) if draft.get('completionMode') == 'instant' else None
+            rows.append({**draft, 'authorTitle': title} if title else draft)
+        return {**drafts, 'drafts': rows, 'catalogRevision': data['revision']}
+
+    def authoring_drafts(self):
+        with self.lock, self.drafts.lock:
+            return self._presented_drafts(self.drafts.read(), self.read())
+
+    def save_quest_draft(self, payload):
+        """For an active instant quest, a title-only save commits one runtime model."""
+        if set(payload) != {'revision', 'originalId', 'draft', 'catalogRevision'}:
+            raise ValueError('Некорректный запрос сохранения квеста')
+        request = {key: value for key, value in payload.items() if key != 'catalogRevision'}
+        draft = validate_draft(payload['draft'])
+        with self.lock, self.drafts.lock:
+            data = self.read()
+            drafts = self.drafts.read()
+            previous = next((row for row in drafts['drafts'] if row['id'] == draft['id']), None)
+            active = data.get('questDefinitions', {}).get(draft['id'])
+            if not (active and active.get('completionMode') == 'instant' and previous
+                    and previous.get('completionMode') == 'instant' and draft.get('completionMode') == 'instant'
+                    and payload['originalId'] == draft['id']):
+                return self._presented_drafts(self.drafts.save(request), data)
+            if type(payload['revision']) is not int or payload['revision'] != drafts['revision']:
+                raise ValueError('Черновики изменились. Обновите список перед сохранением.')
+            same_body = quest_definitions.canonical_definition(draft) == quest_definitions.canonical_definition(previous)
+            old_title = self._presentation_title(data, draft['id'])
+            want = draft.get('authorTitle')
+            shown_title = old_title or previous.get('authorTitle')
+            if not same_body:
+                if want != shown_title:
+                    raise ValueError('Название в игре меняется отдельно. Сохраните только название или только изменения черновика.')
+                return self._presented_drafts(self.drafts.save(request), data)
+            if want == old_title:
+                return self._presented_drafts(drafts, data)
+            if type(payload['catalogRevision']) is not int or payload['catalogRevision'] != data['revision']:
+                raise ValueError('Игровой каталог изменился. Обновите страницу перед переименованием.')
+            row = quest_definitions.present_instant_title(want, active)
+            self._write_presentation(data, draft['id'], row)
+            data['revision'] += 1
+            self._persist(data)
+            return {**self._presented_drafts(drafts, data), 'updatedPresentation': {'id': draft['id'], **row}}
+
+    def activate_quest(self, payload):
+        if (not isinstance(payload, dict) or set(payload) != {'revision', 'id'}
+                or type(payload['revision']) is not int or not isinstance(payload['id'], str)):
+            raise ValueError('Некорректный запрос активации квеста')
+        with self.lock, self.drafts.lock:
+            drafts = self.drafts.read()
+            if payload['revision'] != drafts['revision']:
+                raise ValueError('Черновики изменились. Обновите список перед активацией.')
+            draft = next((row for row in drafts['drafts'] if row['id'] == payload['id']), None)
+            if draft is None:
+                raise ValueError('Сохранённый черновик не найден')
+            data = self.read()
+            if draft['id'] in data.get('quests', {}):
+                raise ValueError('Этот ID уже занят существующим квестом')
+            quest_definitions.validate_quest_mode(self.root)
+            definition = quest_definitions.compile_definition(draft, self.drafts.references(), ItemCatalog(self.root).load())
+            active = data.setdefault('questDefinitions', {})
+            previous = active.get(draft['id'])
+            if previous is not None and quest_definitions.canonical_definition(previous) != definition:
+                raise ValueError('Активная версия неизменяема. Для другого сценария создайте черновик с новым ID.')
+            if previous is None:
+                if definition.get('completionMode') == 'instant' and draft.get('authorTitle'):
+                    self._write_presentation(data, draft['id'], quest_definitions.present_instant_title(
+                        draft['authorTitle'], definition))
+                active[draft['id']] = definition
+                data['revision'] += 1
+                self._persist(data)
+            title = self._presentation_title(data, draft['id'])
+            return {'revision': data['revision'], 'definition': definition,
+                    'presentation': {'title': title} if title else None}
 
     def save_shop(self, payload):
         with self.lock:

@@ -61,6 +61,9 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
     stroke.Color = theme.Border
     stroke.Thickness = 1
     stroke.Parent = button
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0,0)
+    corner.Parent = button
     button.Parent = parent
 
     local badge
@@ -88,8 +91,8 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
         end
     end
 
-    local size, scale = 0, 1
-    local icon, currentIcon, placeholder
+    local size, scale, iconLimit = 0, 1, nil
+    local icon, currentIcon, placeholder, socialIcon
     local badgeHeight = 0
     local function layoutBadge()
         if not badge then return end
@@ -114,9 +117,14 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
     end
     local function layoutArt()
         local inset = math.ceil(ICON_INSET / scale)
+        local artSize = math.max(0, size - 2 * inset)
+        if iconLimit then artSize = math.min(size, iconLimit) end
         if icon then
-            icon.Size = UDim2.fromOffset(math.max(0, size - 2 * inset), math.max(0, size - 2 * inset))
-            icon.Visible = size > 2 * inset
+            icon.Size = UDim2.fromOffset(artSize, artSize)
+            icon.Visible = artSize > 0
+        end
+        if socialIcon then
+            socialIcon.Size = if iconLimit then UDim2.fromOffset(artSize,artSize) else UDim2.fromScale(1,1)
         end
         if placeholder then
             local bottom = if badgeHeight > 0 then badgeHeight + (if equipmentSlot then inset + 1 else 1) else inset
@@ -130,9 +138,13 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
     return table.freeze({
         Button = button,
         Stroke = stroke,
-        Resize = function(newSize, newScale)
-            if size == newSize and scale == newScale then return end
-            size, scale = newSize, newScale
+        SetMobileBorder = function(mobile, scale)
+            stroke.Thickness = if mobile then 1/scale else 1
+            corner.CornerRadius = UDim.new(0,if mobile then 2/scale else 0)
+        end,
+        Resize = function(newSize, newScale, newIconLimit)
+            if size == newSize and scale == newScale and iconLimit == newIconLimit then return end
+            size, scale, iconLimit = newSize, newScale, newIconLimit
             layoutBadge()
             layoutArt()
         end,
@@ -159,6 +171,21 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
                 key = if Icons.Has(item.slug) then item.slug else nil
             end
             local showIcon = type(key) == "string" and key ~= "" and Icons.Has(key)
+            if item and item.socialSlot then
+                if not socialIcon then
+                    socialIcon = Instance.new("ImageLabel")
+                    socialIcon.BackgroundTransparency = 1
+                    socialIcon.AnchorPoint = Vector2.new(.5,.5)
+                    socialIcon.Position = UDim2.fromScale(.5,.5)
+                    socialIcon.Size = UDim2.fromScale(1,1)
+                    socialIcon.ZIndex = button.ZIndex + 1
+                    socialIcon.Image = "rbxassetid://121423610929384"
+                    socialIcon.Parent = button
+                end
+                socialIcon.ImageRectOffset = Vector2.new(item.socialX, item.socialY)
+                socialIcon.ImageRectSize = Vector2.new(128,128)
+            end
+            if socialIcon then socialIcon.Visible = item ~= nil and item.socialSlot ~= nil end
             local resolvedKey = if showIcon then key else nil
             if currentIcon ~= resolvedKey then
                 if icon then icon:Destroy(); icon = nil end
@@ -169,7 +196,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
                     icon.BackgroundTransparency = 1
                     icon.BorderSizePixel = 0
                     icon.Active = false
-                    icon.ZIndex = z
+                    icon.ZIndex = button.ZIndex
                     icon.AnchorPoint = Vector2.new(0.5, 0.5)
                     icon.Position = UDim2.fromScale(0.5, 0.5)
                     icon.Parent = button
@@ -191,10 +218,10 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
                 placeholder.Font = Enum.Font.GothamBold
                 placeholder.TextScaled = true
                 placeholder.TextWrapped = true
-                placeholder.ZIndex = z + 1
+                placeholder.ZIndex = button.ZIndex + 1
             end
             if placeholder then placeholder.Text = fallback end
-            button.BackgroundColor3 = if registered and not showIcon then theme.Unillustrated
+            button.BackgroundColor3 = if item and item.socialSlot then theme.Empty elseif registered and not showIcon then theme.Unillustrated
                 elseif item and not registered then theme.Legacy else theme.Empty
             layoutArt()
         end,

@@ -35,6 +35,9 @@ class FakeStore:
         self.calls.append((self.name, "character_usage", (slug,)))
         return self.usage
 
+    def authoring_options(self, payload):
+        return payload
+
     def __getattr__(self, method):
         def call(*args, **kwargs):
             self.calls.append((self.name, method, args))

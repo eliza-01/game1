@@ -68,6 +68,29 @@ function GameOptions.CharacterCreationSettings(): {[string]: any}
     return Registry.characterCreation or {enabled = false}
 end
 
+local LEGACY_DEBUG_HOUSE = "house_level2_01"
+
+-- An absent section is an older projection, not an explicit OFF switch.
+function GameOptions.StartPlotSettings(): {selectionEnabled: boolean, debugEnabled: boolean, debugPlotIndex: number, debugHouseSlug: string?}
+    local source = Registry.startPlot
+    if source == nil then
+        return {selectionEnabled=GameOptions.CharacterCreationSettings().enabled == true,debugEnabled=true,debugPlotIndex=0,
+            debugHouseSlug=LEGACY_DEBUG_HOUSE}
+    end
+    if type(source) ~= "table" then source = {} end
+    local index, slug = source.debugPlotIndex, source.debugHouseSlug
+    -- Absence means legacy configuration; a malformed explicit value must not
+    -- silently choose a different test house.
+    local debugHouseSlug = if slug == nil then LEGACY_DEBUG_HOUSE
+        elseif type(slug) == "string" and #slug <= 96 and slug:match("^[a-z0-9][a-z0-9_]*$") then slug else nil
+    return {
+        debugHouseSlug = debugHouseSlug,
+        selectionEnabled = source.selectionEnabled == true,
+        debugEnabled = source.debugEnabled == true,
+        debugPlotIndex = if type(index) == "number" and index >= 1 and index <= 50 and index % 1 == 0 then index else 0,
+    }
+end
+
 function GameOptions.PlayerSwimmingSettings(): {[string]: any}
     local source = Registry.playerSwimming or {}
     return {

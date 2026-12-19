@@ -75,6 +75,7 @@ function game1OptionsRender(){
   game1SocketRuntimeRender();
   game1FloraRender();
   if(typeof game1CreationOptionsRender === "function")game1CreationOptionsRender(data.characterCreation);
+  window.game1StartPlotOptionsRender?.(data, game1OptionsState.saving);
   $('option-world-streaming-radius').value=String(data.worldStreaming?.targetRadiusStuds??150);
   $('save-combat-options').disabled=game1OptionsState.saving;
   $('option-npc-overhead-save').disabled=game1OptionsState.saving;
@@ -462,6 +463,11 @@ function game1InitOptionOrder(){
   let saved=[];
   try{const value=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(value))saved=value}catch{}
   const ordered=[...new Set([...saved,...byKey.keys()])].filter(id=>byKey.has(id));
+  // Older saved section orders had no Start Plot; first discovery is below Character Creation.
+  if(!saved.includes('start-plot') && ordered.includes('start-plot') && ordered.includes('character-creation')){
+    ordered.splice(ordered.indexOf('start-plot'),1);
+    ordered.splice(ordered.indexOf('character-creation')+1,0,'start-plot');
+  }
   for(const id of ordered)parent.appendChild(byKey.get(id));
   function save(){try{localStorage.setItem(key,JSON.stringify(getOrder().map(item=>item.dataset.optionSection)))}catch{}}
   for(const node of sections){

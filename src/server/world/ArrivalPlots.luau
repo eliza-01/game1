@@ -13,11 +13,29 @@ local assigned: {[Player]: number} = {}
 local focuses: {[Player]: BasePart} = {}
 local previews: {[Player]: Model} = {}
 
-local function available(index: number, slug: string?): BasePart?
-    if occupied[index] or not (if slug then Settlement.CanPlace(index, slug) else StarterPlots[index]) then return nil end
+local function plotVolume(index: number): (BasePart?, Instance?)
     local root = Workspace:FindFirstChild("Plots")
     local folder = root and root:FindFirstChild(string.format("%02d", index))
-    local volume = PlotVolume.Volume(folder, Workspace)
+    return PlotVolume.Volume(folder, Workspace), folder
+end
+
+local function compatible(index: number, slug: string?, starterOnly: boolean?): boolean
+    if starterOnly and not StarterPlots[index] then return false end
+    return if slug then Settlement.CanPlace(index, slug) else StarterPlots[index] == true
+end
+
+-- Availability can change without invalidating the configured house. This
+-- check deliberately ignores owners so an occupied plot never changes the house.
+function Arrival.SupportsDebugHouse(slug: string): boolean
+    for index = 1, 50 do
+        if compatible(index, slug, true) and plotVolume(index) then return true end
+    end
+    return false
+end
+
+local function available(index: number, slug: string?, starterOnly: boolean?): BasePart?
+    if occupied[index] or not compatible(index, slug, starterOnly) then return nil end
+    local volume, folder = plotVolume(index)
     if not volume or not folder then return nil end
     local houses = folder:FindFirstChild("Houses")
     if houses then
@@ -29,10 +47,10 @@ local function available(index: number, slug: string?): BasePart?
     return volume
 end
 
-function Arrival.List(slug: string?): {number}
+function Arrival.List(slug: string?, starterOnly: boolean?): {number}
     local indices = {}
     for index = 1, 50 do
-        if available(index, slug) then table.insert(indices, index) end
+        if available(index, slug, starterOnly) then table.insert(indices, index) end
     end
     table.sort(indices)
     return indices
@@ -48,8 +66,8 @@ function Arrival.ClearView(player: Player)
     end
 end
 
-function Arrival.View(player: Player, index: number, slug: string?): BasePart?
-    local volume = available(index, slug)
+function Arrival.View(player: Player, index: number, slug: string?, starterOnly: boolean?): BasePart?
+    local volume = available(index, slug, starterOnly)
     if not volume then return nil end
     if Workspace.StreamingEnabled and focuses[player] ~= volume then
         Arrival.ClearView(player)
@@ -69,8 +87,8 @@ function Arrival.View(player: Player, index: number, slug: string?): BasePart?
     return volume
 end
 
-function Arrival.Reserve(player: Player, index: number, slug: string?): boolean
-    if assigned[player] or not available(index, slug) then return false end
+function Arrival.Reserve(player: Player, index: number, slug: string?, starterOnly: boolean?): boolean
+    if assigned[player] or not available(index, slug, starterOnly) then return false end
     occupied[index] = player
     assigned[player] = index
     return true

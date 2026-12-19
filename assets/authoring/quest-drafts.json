@@ -1,0 +1,79 @@
+{
+  "revision": 5,
+  "drafts": [
+    {
+      "completionMode": "instant",
+      "authorTitle": "Построй дом!",
+      "id": "quest_1",
+      "description": "",
+      "giverNpcId": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "turnInNpcId": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "objectives": [],
+      "dialogs": {
+        "offer": "Привет салага. Держи пару монет. Купи инструменты, тебе нужно построить дом!",
+        "active": "",
+        "ready": "",
+        "completed": ""
+      },
+      "rewards": {
+        "gold": 0,
+        "xp": 0,
+        "items": [
+          {
+            "itemId": 2,
+            "count": 2
+          },
+          {
+            "itemId": 3,
+            "count": 2
+          },
+          {
+            "itemId": 4,
+            "count": 2
+          },
+          {
+            "itemId": 61,
+            "count": 2
+          }
+        ]
+      }
+    },
+    {
+      "startItems": [
+        {
+          "itemId": 61,
+          "count": 1
+        }
+      ],
+      "title": "Зачистка",
+      "id": "quest_2",
+      "description": "",
+      "giverNpcId": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "turnInNpcId": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "objectives": [
+        {
+          "id": "step_1",
+          "type": "kill",
+          "count": 3,
+          "targetId": "monster_036"
+        }
+      ],
+      "dialogs": {
+        "offer": "Корни бродят тут понимаешь. Надо вырвать их с корнем. Штуки 3. Приступай. Вот тебе аванс.",
+        "active": "",
+        "ready": "",
+        "completed": "Молодчик!"
+      },
+      "rewards": {
+        "gold": 0,
+        "xp": 0,
+        "items": [
+          {
+            "itemId": 61,
+            "count": 10
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -4,7 +4,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
-local Items = require(Shared:WaitForChild("items"):WaitForChild("ItemCatalog"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local Guide = require(script.Parent:WaitForChild("QuestDirectionGuide"))
@@ -12,25 +11,12 @@ local Prompts = require(script.Parent:WaitForChild("NpcPromptController"))
 local Modal = require(script.Parent:WaitForChild("NpcModal"))
 local Text = require(script.Parent:WaitForChild("NpcText"))
 local ShopUi = require(script.Parent:WaitForChild("ShopUi"))
-local QuestText = require(script.Parent:WaitForChild("PurchaseQuestText"))
+local QuestCard = require(script.Parent:WaitForChild("AuthoredQuestCard"))
 local Presentation = require(Shared:WaitForChild("npc"):WaitForChild("NpcInteractionPresentation"))
 local Controller = {}
 local started = false
 local INK = Color3.fromRGB(242, 235, 221)
 local GOLD = Color3.fromRGB(224, 185, 113)
-
--- Presentation only. The standalone icon binding is available before a tool
--- has a published catalog item; it is never used to resolve shop or reward data.
-local previewSlugs: {[string]: string} = {["quests.axe"] = "newbie_axe", ["quests.pickaxe"] = "newbie_pickaxe"}
-local function toolIcon(key: string): string?
-    local slug = previewSlugs[key]
-    if not slug then return nil end
-    local item = Items.GetBySlug(slug)
-    if item and not item.retired and type(item.iconKey) == "string" and Icons.Has(item.iconKey) then
-        return item.iconKey
-    end
-    return if Icons.Has(slug) then slug else nil
-end
 
 local function label(parent: GuiObject, name: string, size: number): TextLabel
     local text = Instance.new("TextLabel")
@@ -139,7 +125,11 @@ function Controller.Start()
             widget.AutomaticSize = Enum.AutomaticSize.Y
             return widget
         end
-        local body = autoText("Dialogue",16,1)
+        local quest = data.authoredQuest
+        local instant = quest and quest.completionMode == "instant"
+        -- The instant card owns a separate heading and its one authored reply.
+        local body = if not instant then autoText("Dialogue",16,1) else nil
+        local translateQuest = if quest then QuestCard.Mount(quest,autoText,content) else nil
         local function fitContent()
             limit.MaxSize = Vector2.new(540,math.max(146,stack.AbsoluteContentSize.Y+69))
         end
@@ -156,48 +146,6 @@ function Controller.Start()
         close.Parent = card
         close.Activated:Connect(function() gui:Destroy() end)
 
-        local toolLabels: {[TextLabel]: string} = {}
-        local rewardLabels: {[TextLabel]: any} = {}
-        if data.purchaseTutorial==true then
-            local rewards = if type(data.questRewards)=="table" then data.questRewards else {}
-            for i, reward in ipairs(rewards) do
-                if type(reward)~="table" or type(reward.slug)~="string" or type(reward.quantity)~="number"
-                    or reward.quantity<=0 or reward.quantity%1~=0 then continue end
-                local row = ShopUi.frame(content,"QuestReward_"..i)
-                row.LayoutOrder = 2+i
-                row.Size = UDim2.new(1,-5,0,34)
-                local icon = ShopUi.itemIcon(row,reward.slug,31)
-                icon.Position = UDim2.fromOffset(0,1)
-                local caption = label(row,"RewardCaption",15)
-                caption.Position = UDim2.fromOffset(40,0)
-                caption.Size = UDim2.new(1,-40,1,0)
-                rewardLabels[caption] = reward
-            end
-        else
-            local tools = data.toolKeys or {}
-            local toolStrip = ShopUi.frame(content,"ToolPreviews")
-            toolStrip.LayoutOrder = 2
-            toolStrip.Size = UDim2.new(1,-4,0,40)
-            for i, key in ipairs(tools) do
-                if type(key)~="string" then continue end
-                local tool = ShopUi.frame(toolStrip,"Tool_"..i)
-                local scale = math.min(.5,1/#tools)
-                tool.Position = UDim2.new((i-1)*scale,0,0,0)
-                tool.Size = UDim2.new(scale,-6,1,0)
-                local iconKey = toolIcon(key)
-                if iconKey then mount(tool,"ToolIcon",iconKey,36) end
-                local caption = label(tool,"ToolCaption",14)
-                local offset = if iconKey then 42 else 0
-                caption.Position = UDim2.fromOffset(offset,0)
-                caption.Size = UDim2.new(1,-offset,1,0)
-                toolLabels[caption] = key
-            end
-            toolStrip.Visible = next(toolLabels)~=nil
-        end
-
-        local instruction = autoText("QuestInstruction",16,900)
-        instruction.Font = Enum.Font.GothamBold
-        instruction.TextColor3 = GOLD
         local hint = autoText("QuestStatus",13,901)
         local choices = ShopUi.frame(content,"Options")
         choices.LayoutOrder = 902
@@ -211,26 +159,23 @@ function Controller.Start()
         local actions: {[TextButton]: any} = {}
         local count = 0
         local status: string?
-        local failure: string?
+        local questFailure = data.questFailure
         local routeUnavailable, waiting = false, false
         local replyId: string? = nil
         local function translate()
             title.Text = Text.Name(data.nameKey, data.actorKey, data.displayName)
-            body.Text = Text.Phrase(data.textKey)
-            for caption, key in pairs(toolLabels) do caption.Text = Text.Phrase(key) end
-            for caption, reward in pairs(rewardLabels) do
-                local item = Items.GetBySlug(reward.slug)
-                local fallback = if item and type(item.name)=="string" and item.name~="" then item.name else reward.slug
-                caption.Text = Text.Phrase("items."..reward.slug,fallback).." ×"..reward.quantity
+            if body then
+                body.Text = if quest then quest.text else Text.Phrase(data.textKey)
+                body.Visible = body.Text ~= ""
             end
-            instruction.Text = if data.purchaseTutorial==true then QuestText.Instruction(Language.Current(),data.questId) else ""
-            instruction.Visible = instruction.Text~=""
+            if translateQuest then translateQuest() end
             for button, option in pairs(actions) do
-                button.Text = option.literal or (if option.acceptsPurchase then QuestText.Accept(Language.Current())
-                    else Text.Phrase(option.key, Text.Phrase(Presentation.ContinueKey, "Continue")))
+                button.Text = if option.quest then QuestCard.Label(option.quest)
+                    else option.literal or Text.Phrase(option.key, Text.Phrase(Presentation.ContinueKey, "Continue"))
             end
-            local message = if routeUnavailable then Text.Phrase("quests.route_unavailable")
-                elseif status then QuestText.Status(Language.Current(), status, failure) else ""
+            local message = if questFailure then QuestCard.Failure(questFailure)
+                elseif routeUnavailable then Text.Phrase("quests.route_unavailable")
+                elseif status == "failed" then (if Language.Current()=="ru-ru" then "Действие недоступно" else "Action unavailable") else ""
             hint.Text, hint.Visible = message, message ~= ""
             fitContent()
         end
@@ -250,19 +195,50 @@ function Controller.Start()
             local button = Instance.new("TextButton")
             button.Name = if option then "Option_" .. count else "Continue"
             button.Size = UDim2.new(1, -6, 0, 40)
+            if option and option.type == "authored_quest_view" and option.questCompletionMode == "instant" then
+                button.TextWrapped = true
+                button.TextTruncate = Enum.TextTruncate.None
+                button.AutomaticSize = Enum.AutomaticSize.Y
+                local padding = Instance.new("UIPadding")
+                padding.PaddingTop, padding.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6)
+                padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
+                padding.Parent = button
+            end
             button.LayoutOrder = count
             button.Font = Enum.Font.GothamBold
             button.TextSize = 15
             button.TextColor3 = Color3.fromRGB(28, 25, 19)
             button.BackgroundColor3 = GOLD
             Text.Manual(button)
+            local questAction = option ~= nil and type(option.type) == "string" and option.type:match("^authored_quest_") ~= nil
             actions[button] = {key = option and option.labelKey or Presentation.ContinueKey,
-                literal = option and option.label, acceptsPurchase = option and option.acceptsPurchase == true}
+                literal = option and option.label, quest = if questAction then option else nil}
             button.Parent = choices
             button.Activated:Connect(function()
                 if waiting then return end
                 if not option then
                     if not showRoute(data.target, data.path) then gui:Destroy() end
+                    return
+                end
+                if questAction then
+                    waiting, replyId = true, option.id
+                    for action in pairs(actions) do action.Interactable = false end
+                    local request = {id=option.id,apply=function(result: any)
+                        if result.close == true then gui:Destroy();return end
+                        if type(result.view) == "table" then
+                            present(result.view)
+                            return
+                        end
+                        questFailure = result.reason or "quest_unavailable"
+                        translate()
+                    end}
+                    pending = request
+                    task.delay(6,function()
+                        if pending ~= request then return end
+                        pending = nil
+                        request.apply({reason="quest_unavailable"})
+                    end)
+                    selected:FireServer(option.id)
                     return
                 end
                 if option.type ~= "quest_continue" then
@@ -277,7 +253,7 @@ function Controller.Start()
                     id = option.id,
                     apply = function(result: any)
                         if showRoute(result.target, result.path) then return end
-                        status, failure = result.status, result.failure
+                        status = result.status
                         routeUnavailable = status == "accepted" or status == "navigation"
                         translate()
                     end,
@@ -296,7 +272,7 @@ function Controller.Start()
             if option.type == "open_shop" and (type(option.label) ~= "string" or not option.label:find("%S")) then continue end
             addAction(option)
         end
-        if count == 0 then
+        if count == 0 and not quest then
             routeUnavailable = data.questId ~= nil and typeof(data.target) ~= "Vector3"
             addAction()
         end
@@ -321,7 +297,7 @@ function Controller.Start()
             end
             return
         end
-        if data.kind == "quest_result" then
+        if data.kind == "quest_result" or data.kind == "authored_quest_reply" then
             local request = pending
             if request and request.id == data.id then
                 pending = nil

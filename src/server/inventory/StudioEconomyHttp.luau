@@ -52,25 +52,4 @@ function Http.NpcPurchase(owner: {accountId: number, characterId: string}, opera
         take = rows(take), give = rows(give)})
 end
 
-function Http.PurchaseQuest(owner: {accountId: number, characterId: string}, questId: string,
-    shopId: string, targetNpcId: string, materials: {[number]: number}?): (any?, string?)
-    if Mode.Isolated then return nil, "ownership_read_only" end
-    local payload: any = {owner = owner, questId = questId, shopId = shopId, targetNpcId = targetNpcId}
-    if materials then
-        local rows = {}
-        for id, quantity in pairs(materials) do table.insert(rows, {itemId = id, quantity = quantity}) end
-        payload.materials = rows
-    end
-    return request(if materials then "purchase-quest-accept" else "purchase-quest-complete", payload)
-end
-
-function Http.PurchaseQuestBudget(owner: {accountId: number, characterId: string}, questId: string,
-    shopId: string, targetNpcId: string, target: {[number]: number}, history: {string}): (any?, string?)
-    if Mode.Isolated then return nil, "ownership_read_only" end
-    local rows = {}
-    for id, quantity in pairs(target) do table.insert(rows, {itemId = id, quantity = quantity}) end
-    return request("purchase-quest-budget", {owner = owner, questId = questId, shopId = shopId,
-        targetNpcId = targetNpcId, target = rows, history = history})
-end
-
 return table.freeze(Http)

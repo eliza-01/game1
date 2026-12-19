@@ -21,6 +21,9 @@ local sessionCatalog = {Get = function(id)
 end}
 local inventory = StackInventory.Create(sessionCatalog, slots, if Http then function() return Http:GenerateGUID(false) end else nil, Kind)
 local Service = {}
+local Order = require(script.Parent.Parent:WaitForChild("ServerEventOrder"))
+local committed = Instance.new("BindableEvent")
+Service.Committed = committed.Event
 local Rewards = require(script.Parent:WaitForChild("RewardReceipts"))
 local Consumable = require(script.Parent:WaitForChild("ConsumableUse"))
 local Healing = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CharacterHealing"))
@@ -203,6 +206,16 @@ local function apply(changes, showCapacityNotice, existingTransfer, purchase)
             remote:FireClient(blocked, {full = true})
         end
         return false, reason, blocked
+    end
+    local committedAt = Order.Next()
+    for player, change in pairs(changes) do
+        -- A net acquisition is not a request, a transfer intent, or an inventory snapshot.
+        local acquired = {}
+        for id, quantity in pairs(change.give) do
+            local net = quantity - (change.take[id] or 0)
+            if net > 0 then acquired[id] = net end
+        end
+        if next(acquired) ~= nil then committed:Fire(player, player.Character, table.freeze(acquired), committedAt) end
     end
     for player, change in pairs(changes) do
         -- A presentation failure cannot turn a committed grant into a retryable failure.

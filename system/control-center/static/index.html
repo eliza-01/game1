@@ -31,7 +31,7 @@
 <link rel="stylesheet" href="interface-icons.css?v=739">
 <link rel="stylesheet" href="sounds.css?v=814">
 <link rel="stylesheet" href="items.css?v=npc-ux2">
-<link rel="stylesheet" href="npc-interactions.css?v=compact-shop-1">
+<link rel="stylesheet" href="npc-interactions.css?v=instant-author-title-1">
 </head>
 <body>
 <header>
@@ -732,6 +732,26 @@
   </details>
   <div class="actions"><button id="option-creation-save" type="button" class="primary">Сохранить Character Creation</button></div>
 </div>
+</details>
+<details class="game1-option-section" data-option-section="start-plot" id="option-start-plot">
+  <summary><span class="game1-section-icon" aria-hidden="true">▦</span><span><strong>Start Plot</strong><small>Выбор участка при входе и предпросмотр в Studio</small></span></summary>
+  <div class="panel character-card">
+    <div class="section-title"><div><span>Game Runtime · arrival</span><h3>Стартовый участок</h3></div></div>
+    <div class="character-grid">
+      <label><input id="option-start-plot-enabled" type="checkbox"> Показать выбор участка при входе</label>
+      <label><input id="option-start-plot-debug" type="checkbox"> Использовать тестовый дом в Studio</label>
+      <label for="option-start-plot-house">Тестовый дом в Studio
+        <select id="option-start-plot-house" aria-describedby="option-start-plot-house-help" disabled></select>
+      </label>
+      <label for="option-start-plot-preferred">Предпочтительный участок в Studio
+        <select id="option-start-plot-preferred" aria-describedby="option-start-plot-preferred-help" disabled></select>
+      </label>
+    </div>
+    <p id="option-start-plot-house-help" class="hint" aria-live="polite"></p>
+    <p id="option-start-plot-preferred-help" class="hint" aria-live="polite"></p>
+    <p id="option-start-plot-state" class="hint" aria-live="polite"></p>
+    <div class="actions"><button id="option-start-plot-save" type="button" class="primary" disabled>Сохранить Start Plot</button></div>
+  </div>
 </details>
 <details class="game1-option-section" data-option-section="flora"><summary><span class="game1-section-icon" aria-hidden="true">🍃</span><span><strong>Flora</strong><small>Контакт с деревьями/кустами · листья · resident assets</small></span></summary>
 <div class="panel character-card">
@@ -1551,7 +1571,7 @@
 <script src="npc-shop-picker.js?v=registered-2"></script>
 <script src="npc-shop-editor.js?v=compact-shop-1"></script>
 <script src="npc-shop-workspace.js?v=compact-shop-1"></script>
-<script src="quest-dialogs.js?v=registered-2"></script>
+<script src="quest-dialogs.js?v=instant-runtime-title-1"></script>
 <script src="character-assets.js?v=npc-title-2"></script>
 <script src="interface-icons.js?v=739"></script>
 <script src="plot-cameras.js"></script>
@@ -1602,9 +1622,10 @@
 <script src="skill-editor.js?v=733"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=817j"></script>
-<script src="options.js?v=808"></script>
+<script src="options.js?v=808-start-plot-1"></script>
 <script src="socket-volumes.js?v=817t"></script>
 <script src="character-creation-options.js?v=505"></script>
+<script src="start-plot-options.js?v=2"></script>
 <script src="languages-options.js?v=npc-locale-1"></script>
 <script src="weapon-atlas-picker.js?v=309"></script>
 <script src="weapon-assets.js?v=item-types-2"></script>

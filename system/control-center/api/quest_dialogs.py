@@ -1,24 +1,38 @@
 """Read roles and set authored guide destinations."""
 
+from services.quest_drafts import AUTHORING_CAPABILITIES
+
 
 def read(path, sources):
-    if path != '/api/quest-dialogs':
+    if path not in ('/api/quest-dialogs', '/api/quest-dialogs/drafts'):
         return None
     try:
+        if path.endswith('/drafts'):
+            drafts = sources['quest_dialogs'].drafts
+            return 200, {**sources['quest_dialogs'].authoring_drafts(), 'references': drafts.references(),
+                         'authoringCapabilities': AUTHORING_CAPABILITIES.copy()}
         return 200, sources['quest_dialogs'].snapshot()
     except (OSError, ValueError, KeyError, TypeError) as error:
         return 500, {'error': str(error)}
 
 
 def write(path, body, deps):
-    if path not in ('/api/quest-dialogs/destination', '/api/quest-dialogs/route/open', '/api/quest-dialogs/route/save', '/api/quest-dialogs/shop/save', '/api/quest-dialogs/bindings/save'):
+    if path not in ('/api/quest-dialogs/destination', '/api/quest-dialogs/route/open', '/api/quest-dialogs/route/save', '/api/quest-dialogs/shop/save', '/api/quest-dialogs/bindings/save', '/api/quest-dialogs/draft/save', '/api/quest-dialogs/draft/delete', '/api/quest-dialogs/draft/activate'):
         return None
     try:
         catalog = deps['quest_dialogs']
         payload = body()
+        if path.endswith('/draft/activate'):
+            return 200, catalog.activate_quest(payload)
+        if path.endswith('/draft/delete'):
+            return 200, catalog.drafts.delete(payload)
         if path.endswith('/open'):
             return 200, catalog.open_route(payload['quest'])
         if path.endswith('/save'):
+            if path.endswith('/draft/save'):
+                if isinstance(payload, dict) and 'catalogRevision' in payload:
+                    return 200, catalog.save_quest_draft(payload)
+                return 200, catalog.drafts.save(payload)
             if path.endswith('/shop/save'):
                 return 200, catalog.save_shop(payload)
             if path.endswith('/bindings/save'):

@@ -32,6 +32,8 @@ local function applyMonsterAttributes(model: Model, definition: any, record: any
     model:SetAttribute("MonsterEffectiveLevel", if combatStats then combatStats.effectiveLevel else nil)
     model:SetAttribute("MonsterSkillCaster", if balance and balance.skills and record.testOwner then true else nil)
     model:SetAttribute("MonsterBalanceId", if balance then balance.id else "")
+    -- Quest identity follows the placed actor, never the substituted render rig.
+    model:SetAttribute("MonsterQuestTargetId", if record.balanceId then record.balanceId else record.monsterSlug)
     model:SetAttribute("MonsterNameEn", if balance and not balance.skills then balance.nameEn else nil)
     model:SetAttribute("MonsterNameRu", if balance and not balance.skills then balance.nameRu else nil)
     model:SetAttribute("RewardXP", if combatStats then combatStats.xp else 0)

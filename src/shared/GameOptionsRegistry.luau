@@ -266,6 +266,12 @@ return table.freeze({
 			}),
 		}),
 	}),
+	startPlot = table.freeze({
+		selectionEnabled = true,
+		debugEnabled = true,
+		debugPlotIndex = 31,
+		debugHouseSlug = "house_level2_01",
+	}),
 	npcOverhead = table.freeze({
 		desktop = table.freeze({
 			nameRadiusStuds = 70,

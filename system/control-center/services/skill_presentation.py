@@ -3,6 +3,8 @@ import json
 import re
 from pathlib import Path
 
+from animation_core.common import skill_animation_asset_published, skill_cast_id
+
 VFX = {'cast-aura': 'Cast aura (existing preset)'}
 SOUND_EVENTS = {'cast', 'release', 'equip', 'unequip', 'hit', 'step', 'waterenter', 'waterexit'}
 SLOT = re.compile(r'[a-z][a-z0-9_]{0,47}')
@@ -11,8 +13,9 @@ SOUND_KEY = re.compile(r'[a-z][a-z0-9_]{0,31}\|[a-z0-9_:.-]{1,120}')
 
 def animation_key(value):
     if (not isinstance(value, dict) or set(value) != {'scope', 'slot', 'variant'}
-            or value['scope'] not in ('base', 'social', 'emotions')
-            or not isinstance(value['slot'], str) or not SLOT.fullmatch(value['slot'])
+            or value['scope'] not in ('base', 'social', 'emotions', 'skill')
+            or not isinstance(value['slot'], str)
+            or not (skill_cast_id(value['slot']) if value['scope'] == 'skill' else SLOT.fullmatch(value['slot']))
             or (value['scope'] == 'base' and value['slot'] != 'cast')
             or value['slot'] in {'atk', 'attack', 'death', 'damage', 'hit'}
             or type(value['variant']) is not int or not 1 <= value['variant'] <= 999):
@@ -61,6 +64,9 @@ def animation_options(root):
 
     def eligible(binding):
         clip = clips.get(binding.get('clipId'), {})
+        if binding.get('scope') == 'skill':
+            return binding.get('looped') is False and skill_animation_asset_published(
+                clip.get('assetId'), False, clip.get('moderationState'), clip.get('status'))
         return (binding.get('looped') is False and clip.get('status') == 'PUBLISHED'
                 and str(clip.get('moderationState', '')).lower() in {'approved', 'moderationstateapproved'}
                 and _asset_id(clip.get('assetId')))
@@ -81,7 +87,13 @@ def animation_options(root):
     allowed = []
     for scope,slot,variant in sorted(keys):
         key = scope,slot,variant
-        if all(all(own[(rig,key)]) if (rig,key) in own else shared.get((rig.split('_',1)[0],key),False) for rig in rigs):
+        def available(rig):
+            common = shared.get((rig.split('_', 1)[0], key), False)
+            if scope == 'skill':
+                return any(own.get((rig, key), ())) or common
+            return all(own[(rig, key)]) if (rig, key) in own else common
+
+        if all(available(rig) for rig in rigs):
             allowed.append(dict(scope=scope,slot=slot,variant=variant,label=f'{slot.replace("_"," ").title()} · {scope} · {variant:02d}'))
     return allowed
 

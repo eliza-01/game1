@@ -1093,10 +1093,11 @@ end
 
 -- A cast pose uses the same server-created Animator and cache, but does not
 -- acquire social movement lock or become an authoritative attack/life action.
-function CharacterAnimationController.PlaySkillCast(model: Model, row, serial: number): (() -> ())?
+function CharacterAnimationController.PlaySkillCast(model: Model, row, serial: number, skillId: string): (() -> ())?
     if character ~= model or not cache or lifeTransition or model:GetAttribute("LifeState") ~= "Alive"
         or type(row) ~= "table" or type(row.slot) ~= "string" or nonCastSlots[row.slot]
-        or not ((row.scope == "base" and row.slot == "cast") or row.scope == "social" or row.scope == "emotions")
+        or not ((row.scope == "base" and row.slot == "cast") or row.scope == "social" or row.scope == "emotions"
+            or (row.scope == "skill" and type(skillId) == "string" and row.slot == skillId .. "_cast"))
         or type(row.variant) ~= "number" or row.variant < 1 or row.variant % 1 ~= 0 then return nil end
     local descriptor = AnimationResolver.Resolve(model, row.scope, nil, row.slot, row.variant)
     if not descriptor or descriptor.looped or not tostring(descriptor.animationId or ""):match("^rbxassetid://[1-9]%d*$") then return nil end

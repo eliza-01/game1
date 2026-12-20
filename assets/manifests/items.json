@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "revision": 52,
+  "revision": 54,
   "items": [
     {
       "id": 1,
@@ -151,7 +151,7 @@
     {
       "id": 8,
       "slug": "weapon_stub_004",
-      "name": "Оружие_004",
+      "name": "Newbie Bow",
       "description": "",
       "kind": "weapon",
       "subtype": "equipment",

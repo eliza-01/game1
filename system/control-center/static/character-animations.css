@@ -115,3 +115,17 @@
 #animations-view .animation-common-disabled>button{pointer-events:none}
 #animations-view .animation-common-disabled:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 #animations-view .animation-common-reason{position:fixed;inset:auto;margin:0;max-width:min(240px,calc(100vw - 16px));padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);font-size:12px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;box-shadow:0 6px 16px #0005;pointer-events:none}
+
+#animations-view .animation-column-tools{display:flex;justify-content:flex-end;margin-bottom:4px}
+#animations-view .animation-column-tools button{font-size:11px;padding:4px 8px;min-height:28px}
+#animation-main-table{table-layout:fixed}
+#animation-main-table th{position:relative;padding-inline-end:18px}
+#animation-main-table .animation-sort-button{display:inline;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-transform:inherit}
+#animation-main-table .animation-sort-button:hover{transform:none;color:var(--mint)}
+#animation-main-table .animation-column-handle{position:absolute;inset:0 0 0 auto;width:17px;cursor:col-resize;touch-action:none;user-select:none;outline-offset:-2px}
+#animation-main-table .animation-column-handle::after{content:"";position:absolute;top:7px;bottom:7px;right:5px;border-right:2px solid var(--line);border-radius:1px}
+#animation-main-table .animation-column-handle:hover::after,#animation-main-table .animation-column-handle:focus-visible::after,#animation-main-table .animation-column-handle.is-resizing::after{border-color:var(--mint)}
+#animation-main-table .animation-column-handle:focus-visible{outline:2px solid var(--mint)}
+#animations-view #animation-main-table .animation-clip-cell{width:auto}
+#animations-view #animation-main-table .animation-clip-name,#animations-view #animation-main-table .animation-source-path{width:100%;max-width:100%}
+#animation-main-table td{overflow-wrap:anywhere}

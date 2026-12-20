@@ -267,8 +267,8 @@ class AnimationStorageMixin:
             relative = Path("characters") / race / gender / character_id / "animations" / "base" / f"{stem}{suffix}"
         elif scope == 'emotions':
             relative = Path('characters') / race / gender / character_id / 'animations' / 'emotions' / f'{stem}{suffix}'
-        elif scope == 'social':
-            relative = Path('characters') / race / gender / character_id / 'animations' / 'social' / f'{stem}{suffix}'
+        elif scope in {'social', 'skill'}:
+            relative = Path('characters') / race / gender / character_id / 'animations' / scope / f'{stem}{suffix}'
         else:
             relative = Path("characters") / race / gender / character_id / "animations" / "weapons" / weapon_set / f"{stem}{suffix}"
         canonical = self.root / "assets/source" / relative
@@ -277,6 +277,8 @@ class AnimationStorageMixin:
     def _register_source(self, connection, character: dict, source: Path, binding: dict, now: float) -> tuple[str, dict]:
         procedural=source.name.endswith('.animation.json')
         document=read_document(source,None if procedural else self._sha256(source))
+        if binding['scope'] == 'skill' and (procedural or (document and document['mode'] == 'procedural')):
+            raise ValueError('skill cast requires a skeletal animation')
         if procedural and (not document or document['mode']!='procedural'):
             raise ValueError('standalone animation document must be procedural')
         doc_sha=document_digest(source) if document else ''

@@ -38,7 +38,7 @@ function Presentation.Create(player, clock, schedule, lookup, effects)
         for _, name in ipairs({"vfx", "animation", "sound"}) do
             local choice = cfg[name]
             if choice ~= nil then
-                local ok, cleanup = pcall(effects[name], actor, choice, packet.serial)
+                local ok, cleanup = pcall(effects[name], actor, choice, packet.serial, packet.skillId)
                 if ok then
                     if type(cleanup) == "function" then
                         if current == session then table.insert(session.cleanups,cleanup) else pcall(cleanup) end
@@ -98,8 +98,8 @@ function Presentation.Start(player, remotes, animations)
             vfx=function(actor, preset)
                 if preset == "cast-aura" then return visuals.Play(actor, Color3.fromRGB(185,150,255)) end
             end,
-            animation=function(actor, row, serial)
-                return animations.PlaySkillCast(actor, row, serial)
+            animation=function(actor, row, serial, skillId)
+                return animations.PlaySkillCast(actor, row, serial, skillId)
             end,
             sound=function(actor, key)
                 local cue = type(key) == "string" and playable[key]

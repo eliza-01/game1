@@ -9,6 +9,20 @@ PROJECT = "game1"
 MAX_SCAN_FILES = 5000
 ANIMATION_EXTENSIONS = {".rbxm", ".rbxmx"}
 WEAPON_SETS = ("hands", "1hs", "2hs", "bow", "dualswords")
+SKILL_ID_PATTERN = r"[a-z][a-z0-9_]{0,63}"
+_SKILL_CAST_SLOT = re.compile(rf"({SKILL_ID_PATTERN})_cast")
+_SKILL_CAST_FILENAME = re.compile(rf"(human_(?:male|female|common))_skill_({SKILL_ID_PATTERN})_cast_([0-9]{{2,3}})")
+
+
+def skill_cast_id(slot: str) -> str | None:
+    match = _SKILL_CAST_SLOT.fullmatch(slot)
+    return match[1] if match else None
+
+
+def skill_animation_asset_published(asset_id, looped: bool, moderation, status: str) -> bool:
+    return (not looped and status == "PUBLISHED" and str(moderation).lower() == "approved"
+            and isinstance(asset_id, str) and 1 <= len(asset_id) <= 24
+            and asset_id.isascii() and asset_id.isdecimal() and asset_id[0] != "0")
 
 BASE_SLOT_CATALOG = [
     {"group": "locomotion", "slot": "idle", "label": "idle", "looped": True, "priority": "Idle"},
@@ -144,6 +158,11 @@ def filename_rule_catalog(character_id: str = "") -> list[dict]:
             "canonicalFilename": filename_prefix + _canonical_file_stem("social", "", slot, 1) + ".rbxm",
         })
 
+    if archetype in {"", "human_male", "human_female", "human_common"}:
+        rows.append(dict(scope="skill", context="skill", group="cast", state="sweet_home_cast",
+                         label="Skill ID + cast", variants=True, variantPattern="01..n", hintOnly=True,
+                         canonicalFilename=(archetype or "human_common") + "_skill_sweet_home_cast_01.rbxm"))
+
     for weapon_set in WEAPON_SETS:
         for definition in _catalog_for_weapon(weapon_set).values():
             slot = definition["slot"]
@@ -179,8 +198,8 @@ def _canonical_file_stem(scope: str, weapon_set: str, slot: str, variant: int) -
         return f"base_{slot_token}{suffix}"
     if scope == "emotions":
         return f"emotions_{slot_token}{suffix}"
-    if scope == "social":
-        return f"social_{slot_token}{suffix}"
+    if scope in {"social", "skill"}:
+        return f"{scope}_{slot_token}{suffix}"
     return f"{weapon_set}_{slot_token}{suffix}"
 
 
@@ -225,6 +244,17 @@ def _strip_character_prefix(stem: str, character_id: str | None) -> str:
 def normalize_manual_binding(scope: str, weapon_set: str, slot: str, variant: int | str = 1) -> dict:
     scope = _safe_token(str(scope or ""))
     weapon_set = _safe_token(str(weapon_set or ""))
+    if scope == "skill":
+        cast_slot = str(slot or "")
+        if weapon_set or not skill_cast_id(cast_slot):
+            raise ValueError("invalid skill animation slot")
+        if type(variant) is not int and not (isinstance(variant, str) and re.fullmatch(r"[0-9]{1,3}", variant)):
+            raise ValueError("invalid skill animation variant")
+        number = int(variant)
+        if not 1 <= number <= 999:
+            raise ValueError("invalid skill animation variant")
+        return dict(scope="skill", weaponSet="", slot=cast_slot, variant=number,
+                    group="cast", label=cast_slot, looped=False, priority="Action", variants=True)
     slot = _safe_token(str(slot or "")).replace("seated_enter", "seated.enter").replace("seated_loop", "seated.loop").replace("seated_exit", "seated.exit")
     try:
         variant_number = max(1, int(variant or 1))
@@ -245,7 +275,7 @@ def normalize_manual_binding(scope: str, weapon_set: str, slot: str, variant: in
             raise ValueError(f"unknown social animation slot: {slot}")
         return {"scope": "social", "weaponSet": "", "slot": slot, "variant": variant_number, **SLOT_BY_SOCIAL[slot]}
     if scope != "weapon":
-        raise ValueError("animation scope must be base, weapon, social or emotions")
+        raise ValueError("animation scope must be base, weapon, social, emotions or skill")
     if weapon_set not in WEAPON_SETS:
         raise ValueError(f"unknown weapon animation set: {weapon_set}")
     catalog = _catalog_for_weapon(weapon_set)
@@ -258,6 +288,14 @@ def normalize_manual_binding(scope: str, weapon_set: str, slot: str, variant: in
 
 def classify_animation(path: Path, character_id: str | None = None) -> dict | None:
     """Map explicit _01/_02/... filenames to one semantic slot per version."""
+    match = _SKILL_CAST_FILENAME.fullmatch(path.stem)
+    if match:
+        owner, skill_id, raw_variant = match.groups()
+        variant = int(raw_variant)
+        if (path.suffix.lower() not in ANIMATION_EXTENSIONS or not variant
+                or raw_variant != f"{variant:02d}" or (character_id is not None and owner != character_id)):
+            return None
+        return normalize_manual_binding("skill", "", skill_id + "_cast", variant)
     stem = _strip_character_prefix(_normalize_stem(path), character_id)
     if not stem:
         return None

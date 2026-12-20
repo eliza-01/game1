@@ -12,8 +12,8 @@
     if(api.state().animationCommon)return commonRows(data);
     if(!showMissing)return items.concat(data.inherited||[]);
     const present=items.concat(data.inherited||[]);
-    const missing=catalog.filter(def=>def.context!=='common'&&!present.some(row=>row.scope===def.scope&&context(row)===def.context&&row.slot===def.state&&Number(row.variant||0)===1)).map(def=>({
-      scope:def.scope,weapon_set:(['base','emotions','social'].includes(def.context))?'':def.context,slot:def.state,variant:1,
+    const missing=catalog.filter(def=>!def.hintOnly&&def.context!=='common'&&!present.some(row=>row.scope===def.scope&&context(row)===def.context&&row.slot===def.state&&Number(row.variant||0)===1)).map(def=>({
+      scope:def.scope,weapon_set:def.scope==='weapon'?def.context:'',slot:def.state,variant:1,
       name:def.canonicalFilename,source_path:'',status:'MISSING',missing:true,weight:0,binding_id:null,asset_id:''}));
     return present.concat(missing);
   }
@@ -121,7 +121,7 @@
       tr.dataset.context=context(row);tr.dataset.slot=row.slot;host.append(tr);
     }
     if(!host.children.length)host.innerHTML='<tr><td colspan="7" class="muted">'+(nameQuery?'Ничего не найдено. Измени запрос или сбрось поиск.':'Нет анимаций в этом разделе.')+'</td></tr>';
-    for(const th of document.querySelectorAll('[data-animation-sort]')){const active=th.dataset.animationSort===sortKey;th.setAttribute('aria-sort',active?(sortDir===1?'ascending':'descending'):'none');th.classList.toggle('animation-sort-active',active);th.textContent=th.dataset.animationSort+(active?(sortDir===1?' ↑':' ↓'):' ↕')}
+    for(const th of document.querySelectorAll('[data-animation-sort]')){const active=th.dataset.animationSort===sortKey;(th.closest?.('th')||th).setAttribute('aria-sort',active?(sortDir===1?'ascending':'descending'):'none');th.classList.toggle('animation-sort-active',active);th.textContent=th.dataset.animationSort+(active?(sortDir===1?' ↑':' ↓'):' ↕')}
   }
   async function refreshAttackTimelines(){
     if(!api)return;
@@ -134,7 +134,7 @@
     renderRows();
   }
   function renderRules(){const host=$('animation-filename-rules'), data=api.state().animations||{}, rules=data.filenameRules||[];
-    const sets=['base','emotions','social',...(data.weaponSets||[])];host.innerHTML=sets.map(context=>{const rows=rules.filter(r=>r.context===context);if(!rows.length)return '';return `<section class="filename-rule-group"><div class="filename-rule-context">${safe(context)}</div><div class="filename-rule-table"><div class="filename-rule-head"><span>state</span><span>canonical filename</span><span>variant</span></div>${rows.map(r=>`<button class="filename-rule-row animation-rule-link" data-context="${safe(context)}" data-slot="${safe(r.state)}" type="button"><code>${safe(r.state)}</code><code>${safe(r.canonicalFilename)}</code><span>${r.variants?safe(r.variantPattern||'01..n'):'—'}</span></button>`).join('')}</div></section>`}).join('');
+    const sets=['base','emotions','social','skill',...(data.weaponSets||[])];host.innerHTML=sets.map(context=>{const rows=rules.filter(r=>r.context===context);if(!rows.length)return '';return `<section class="filename-rule-group"><div class="filename-rule-context">${safe(context)}</div><div class="filename-rule-table"><div class="filename-rule-head"><span>state</span><span>canonical filename</span><span>variant</span></div>${rows.map(r=>r.hintOnly?`<div class="filename-rule-row"><code>skill ID + cast</code><code>${safe(r.canonicalFilename)}</code><span>01..999 · .rbxm / .rbxmx</span></div>`:`<button class="filename-rule-row animation-rule-link" data-context="${safe(context)}" data-slot="${safe(r.state)}" type="button"><code>${safe(r.state)}</code><code>${safe(r.canonicalFilename)}</code><span>${r.variants?safe(r.variantPattern||'01..n'):'—'}</span></button>`).join('')}</div>${context==='skill'?'<p class="muted"><code>human_&lt;male|female|common&gt;_skill_&lt;skill_id&gt;_cast_&lt;NN&gt;</code>. Publish here, then select in Skills → Animation. Common requires matching rigs.</p>':''}</section>`}).join('');
     host.querySelectorAll('.animation-rule-link').forEach(b=>b.addEventListener('click',()=>jump(b.dataset.context,b.dataset.slot)));
   }
   function jump(context,slot){nameQuery='';variantsOnly=false;$('animation-name-search').value='';const s=api.state();s.animationCommon=false;s.animationFilter=(['base','emotions','social'].includes(context))?context:'weapon:'+context;showMissing=true;$('animation-show-missing').checked=true;try{localStorage.setItem(missingKey,'1')}catch{}api.render();const row=[...$('animation-rows').querySelectorAll('tr')].find(r=>r.dataset.context===context&&r.dataset.slot===slot);if(row){row.classList.add('animation-jump-focus');row.scrollIntoView({behavior:'smooth',block:'center'});row.querySelector('[data-open]')?.click()}else $('animation-profile-panel').scrollIntoView({behavior:'smooth',block:'start'});}
@@ -224,7 +224,74 @@
     }catch(e){status.textContent='Animation export failed: '+e.message;api.toast(e.message,true);}
   }
   async function checkReplacement(){if(!replacing||busy)return;busy=true;try{const result=await api.request('/api/animations/'+encodeURIComponent(replacing.clip_id)+'/check-replacement',{method:'POST'});await api.load();replacing=(api.state().animations?.items||[]).find(r=>r.clip_id===replacing.clip_id)||replacing;renderReplacement();$('animation-replace-result').textContent=result.confirmed?'Done! Roblox подтвердил новую Approved-версию; Asset ID сохранён.':result.pending?'Ожидание: новой одобренной версии Roblox пока нет.':'Проверка: '+(result.details?.[0]?.message||'нет ожидающей замены.')}catch(e){api.toast(e.message,true)}finally{busy=false;$('animation-replace-confirm').disabled=!replacementPath;$('animation-replace-check').disabled=replacing?.status!=='CHANGED'}}
-  function init(callbacks){api=callbacks;
+  function initColumnWidths(){
+    const table=$('animation-main-table');
+    if(!table?.querySelectorAll)return;
+    const defaults={slot:116,variant:68,clip:252,asset:118,status:132,weight:74,actions:256};
+    const mins={slot:76,variant:62,clip:130,asset:90,status:92,weight:64,actions:252};
+    const handles=[...table.querySelectorAll('[data-animation-column]')];
+    const cols=[...table.querySelectorAll('[data-animation-width]')];
+    if(handles.length!==Object.keys(defaults).length||cols.length!==handles.length)return;
+    const key='game1.animations.columnWidths';
+    let widths={...defaults};
+    const clamp=(name,value)=>Math.min(800,Math.max(mins[name],Math.round(value)));
+    try{
+      const saved=JSON.parse(localStorage.getItem(key)||'null');
+      for(const name of Object.keys(defaults))if(Number.isFinite(saved?.[name]))widths[name]=clamp(name,saved[name]);
+    }catch{}
+    const persist=()=>{try{localStorage.setItem(key,JSON.stringify(widths))}catch{}};
+    const apply=()=>{
+      for(const col of cols)col.style.width=widths[col.dataset.animationWidth]+'px';
+      table.style.width=Object.values(widths).reduce((sum,width)=>sum+width,0)+'px';
+      for(const h of handles){
+        const name=h.dataset.animationColumn;
+        h.setAttribute('aria-valuemin',mins[name]);
+        h.setAttribute('aria-valuemax','800');
+        h.setAttribute('aria-valuenow',widths[name]);
+      }
+    };
+    for(const handle of handles){
+      const name=handle.dataset.animationColumn;
+      let drag;
+      handle.addEventListener('pointerdown',event=>{
+        if(event.button!==0||drag)return;
+        event.preventDefault();
+        handle.focus({preventScroll:true});
+        handle.setPointerCapture(event.pointerId);
+        drag={id:event.pointerId,x:event.clientX,width:widths[name]};
+        handle.classList.add('is-resizing');
+      });
+      handle.addEventListener('pointermove',event=>{
+        if(drag?.id!==event.pointerId)return;
+        widths[name]=clamp(name,drag.width+event.clientX-drag.x);
+        apply();
+      });
+      const stop=event=>{
+        if(drag?.id!==event.pointerId)return;
+        if(event.type==='pointercancel')widths[name]=drag.width;
+        drag=null;
+        handle.classList.remove('is-resizing');
+        apply();persist();
+      };
+      for(const event of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(event,stop);
+      handle.addEventListener('keydown',event=>{
+        if(!['ArrowLeft','ArrowRight','Home','Escape'].includes(event.key))return;
+        if(event.key==='Escape'){
+          if(!drag)return;
+          event.preventDefault();widths[name]=drag.width;
+          const id=drag.id;drag=null;handle.classList.remove('is-resizing');
+          if(handle.hasPointerCapture(id))handle.releasePointerCapture(id);
+        }else{
+          event.preventDefault();
+          widths[name]=event.key==='Home'?defaults[name]:clamp(name,widths[name]+(event.key==='ArrowRight'?1:-1)*(event.shiftKey?32:8));
+        }
+        apply();persist();
+      });
+    }
+    $('animation-column-reset')?.addEventListener('click',()=>{widths={...defaults};apply();persist()});
+    apply();
+  }
+  function init(callbacks){api=callbacks;initColumnWidths();
     document.querySelectorAll('[data-animation-gender]').forEach(button=>button.addEventListener('click',()=>{
       const selected=(api.state().animations?.characters||[]).find(row=>row.gender===button.dataset.animationGender);
       if(!selected){api.toast('Сначала зарегистрируй персонажа этого пола',true);return;}
@@ -247,7 +314,7 @@
     search.addEventListener('input',()=>{nameQuery=search.value.trim().toLocaleLowerCase();renderRows()});
     search.addEventListener('keydown',e=>{if(e.key==='Escape'){search.value='';nameQuery='';renderRows();}});
     $('animation-show-missing').checked=showMissing;$('animation-show-missing').addEventListener('change',e=>{showMissing=e.target.checked;try{localStorage.setItem(missingKey,showMissing?'1':'0')}catch{}api.render()});
-    document.querySelectorAll('[data-animation-sort]').forEach(th=>{const action=()=>{const key=th.dataset.animationSort;sortDir=sortKey===key?-sortDir:1;sortKey=key;api.render()};th.addEventListener('click',action);th.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();action()}})});
+    document.querySelectorAll('[data-animation-sort]').forEach(th=>{const action=()=>{const key=th.dataset.animationSort;sortDir=sortKey===key?-sortDir:1;sortKey=key;api.render()};th.addEventListener('click',action)});
     document.querySelectorAll('[data-animation-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));$('animation-register-selected').onclick=registerSelected;$('animation-scan-review').addEventListener('change',syncScanPublishButton);$('animation-replace-choose').onclick=chooseReplacement;$('animation-replace-confirm').onclick=stageReplacement;$('animation-replace-check').onclick=checkReplacement;$('animation-replace-manual').onclick=confirmReplacementManually;$('animation-prepare-sync').onclick=prepareStudioSync;
   }
   window.game1AnimationUI={init,renderRows,renderRules,scanFolder,refreshAttackTimelines,matchesSection,commonRows};

@@ -8,9 +8,9 @@
     "male",
     "female"
   ],
-  "activeArchetypeId": "human_male",
-  "defaultArchetypeId": "human_male",
-  "studioAdminArchetypeId": "human_male",
+  "activeArchetypeId": "human_female",
+  "defaultArchetypeId": "human_female",
+  "studioAdminArchetypeId": "human_female",
   "archetypes": [
     {
       "id": "human_female",
@@ -24,8 +24,8 @@
         "schema_version": 2,
         "rig": {
           "id": "human_female",
-          "asset_id": "101730982429113",
-          "revision": 2,
+          "asset_id": "138727396406278",
+          "revision": 4,
           "bone_names": [
             "back_mount",
             "cape_clasp_l",
@@ -343,7 +343,7 @@
         },
         "ready": true,
         "missing": [],
-        "fingerprint": "9adde6fbde8b4f1dfe76b53f"
+        "fingerprint": "20484e18d018e45e158e09e0"
       },
       "model": {
         "sourcePath": "",

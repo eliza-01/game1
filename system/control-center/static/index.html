@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="database-history.css?v=779">
 <link rel="stylesheet" href="atlas-library.css?v=817j">
 <link rel="stylesheet" href="asset-section-order.css?v=1">
-<link rel="stylesheet" href="character-animations.css?v=8334">
+<link rel="stylesheet" href="character-animations.css?v=8336">
 <link rel="stylesheet" href="location-assets.css?v=2">
 <link rel="stylesheet" href="location-instance-manager.css?v=353">
 <link rel="stylesheet" href="place-registry.css?v=676">
@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=739">
-<link rel="stylesheet" href="sounds.css?v=soundux1">
+<link rel="stylesheet" href="sounds.css?v=8337">
 <link rel="stylesheet" href="items.css?v=npc-ux2">
 <link rel="stylesheet" href="npc-interactions.css?v=role-editor-1">
 </head>
@@ -266,8 +266,9 @@
   </div>
   <ol id="animation-publish-queue-items" class="animation-publish-queue-items"></ol>
 </div>
-<div class="animation-context-filters" role="group" aria-label="Animation filters"><button type="button" data-animation-section="all" aria-pressed="true">All</button><button type="button" data-animation-section="base" aria-pressed="false">Base</button><button type="button" data-animation-section="weapon" aria-pressed="false">Weapon</button><button type="button" data-animation-section="emotions" aria-pressed="false">Emotions</button><button type="button" data-animation-section="social" aria-pressed="false">Social</button><button type="button" id="animation-variants-only" aria-pressed="false" title="Only additional variants (#02 and above)">Variants</button></div>
-<div class="table-wrap animation-table-wrap"><table><thead><tr><th data-animation-sort="slot" role="button" tabindex="0">slot ↕</th><th data-animation-sort="variant" role="button" tabindex="0">variant ↕</th><th>clip</th><th>asset</th><th data-animation-sort="status" role="button" tabindex="0">status ↕</th><th>weight</th><th>actions</th></tr></thead><tbody id="animation-rows"></tbody></table></div>
+<div class="animation-context-filters" role="group" aria-label="Animation filters"><button type="button" data-animation-section="all" aria-pressed="true">All</button><button type="button" data-animation-section="base" aria-pressed="false">Base</button><button type="button" data-animation-section="weapon" aria-pressed="false">Weapon</button><button type="button" data-animation-section="emotions" aria-pressed="false">Emotions</button><button type="button" data-animation-section="social" aria-pressed="false">Social</button><button type="button" data-animation-section="skill" aria-pressed="false">Skill</button><button type="button" id="animation-variants-only" aria-pressed="false" title="Only additional variants (#02 and above)">Variants</button></div>
+<div class="animation-column-tools"><button id="animation-column-reset" type="button">Сбросить ширину</button></div>
+<div class="table-wrap animation-table-wrap"><table id="animation-main-table"><colgroup><col data-animation-width="slot"><col data-animation-width="variant"><col data-animation-width="clip"><col data-animation-width="asset"><col data-animation-width="status"><col data-animation-width="weight"><col data-animation-width="actions"></colgroup><thead><tr><th scope="col"><button class="animation-sort-button" type="button" data-animation-sort="slot">slot</button><span class="animation-column-handle" data-animation-column="slot" role="separator" aria-orientation="vertical" aria-label="Ширина столбца slot" aria-controls="animation-main-table" tabindex="0"></span></th><th scope="col"><button class="animation-sort-button" type="button" data-animation-sort="variant">variant</button><span class="animation-column-handle" data-animation-column="variant" role="separator" aria-orientation="vertical" aria-label="Ширина столбца variant" aria-controls="animation-main-table" tabindex="0"></span></th><th scope="col">clip<span class="animation-column-handle" data-animation-column="clip" role="separator" aria-orientation="vertical" aria-label="Ширина столбца clip" aria-controls="animation-main-table" tabindex="0"></span></th><th scope="col">asset<span class="animation-column-handle" data-animation-column="asset" role="separator" aria-orientation="vertical" aria-label="Ширина столбца asset" aria-controls="animation-main-table" tabindex="0"></span></th><th scope="col"><button class="animation-sort-button" type="button" data-animation-sort="status">status</button><span class="animation-column-handle" data-animation-column="status" role="separator" aria-orientation="vertical" aria-label="Ширина столбца status" aria-controls="animation-main-table" tabindex="0"></span></th><th scope="col">weight<span class="animation-column-handle" data-animation-column="weight" role="separator" aria-orientation="vertical" aria-label="Ширина столбца weight" aria-controls="animation-main-table" tabindex="0"></span></th><th scope="col">actions<span class="animation-column-handle" data-animation-column="actions" role="separator" aria-orientation="vertical" aria-label="Ширина столбца actions" aria-controls="animation-main-table" tabindex="0"></span></th></tr></thead><tbody id="animation-rows"></tbody></table></div>
 <div id="animation-details" class="details"><span class="muted">select a clip.</span></div>
 </div>
 <div class="animation-workflow">
@@ -465,7 +466,15 @@
 <section class="panel" id="sound-timeline-panel" hidden>
 <div class="section-title"><h3 id="sound-timeline-heading">Sound Timeline</h3><button id="sound-timeline-refresh" type="button">Refresh bindings</button></div>
 <div id="sound-timeline-content" hidden><div id="sound-timeline-editor">
-<div class="character-grid"><label>Animation<select id="sound-timeline-clip"></select></label><label>Duration · seconds<input id="sound-timeline-duration" type="number" min="0" max="600" step="0.001"></label></div>
+<div id="sound-timeline-filters" class="sound-timeline-filters" hidden>
+<label class="sound-field">Category<select id="sound-timeline-category"></select></label>
+<label class="sound-field" id="sound-timeline-weapon-field" hidden>Weapon<select id="sound-timeline-weapon"></select></label>
+<label class="sound-field">Search animations<input id="sound-timeline-search" type="search" placeholder="Name, slot or weapon"></label>
+<button id="sound-timeline-clear-filters" type="button">Reset filters</button>
+<small id="sound-timeline-filter-status" class="sound-hint" role="status"></small>
+</div>
+<div class="sound-timeline-clip-fields"><label class="sound-field">Animation<select id="sound-timeline-clip"></select></label><label class="sound-field">Duration (seconds)<input id="sound-timeline-duration" type="number" min="0" max="600" step="0.001"></label></div>
+<p id="sound-timeline-selection" class="sound-hint"></p>
 <div id="sound-timeline-track" class="sound-cue-track"></div><small id="sound-timeline-combat" class="hint"></small>
 <div id="sound-timeline-markers"></div>
 <div class="actions"><button id="sound-timeline-add" type="button">+ Sound marker</button><button id="sound-timeline-open" type="button">Open Studio preview</button><button id="sound-timeline-save" type="button" class="primary">Save sound timeline</button></div>
@@ -1610,21 +1619,21 @@
 <div id="app-busy-overlay" class="app-busy-overlay" hidden><div class="app-busy-card"><div class="app-busy-spinner" aria-hidden="true"></div><div id="app-busy-text">Processing…</div></div></div>
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
-<script src="sound-timelines.js?v=814"></script>
+<script src="sound-timelines.js?v=8337"></script>
 <script src="sounds.js?v=814"></script>
 <script src="items.js?v=registered-2"></script>
-<script src="skills.js?v=presentation-1"></script>
+<script src="skills.js?v=presentation-skill-1"></script>
 <script src="npc-ui.js?v=npc-ux2"></script>
 <script src="npc-shop-picker.js?v=registered-2"></script>
 <script src="npc-shop-editor.js?v=compact-shop-1"></script>
 <script src="npc-shop-workspace.js?v=role-editor-1"></script>
 <script src="npc-roles.js?v=1"></script>
 <script src="quest-dialogs.js?v=quest-active-version-1"></script>
-<script src="character-assets.js?v=8334"></script>
+<script src="character-assets.js?v=8334-skill-1"></script>
 <script src="interface-icons.js?v=739"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>
-<script src="character-animation-ui.js?v=8334"></script>
+<script src="character-animation-ui.js?v=8336-skill-1"></script>
 <script src="animation-publish-queue-core.js?v=474"></script>
 <script src="animation-publish-queue.js?v=474"></script>
 <script src="native-animation-layers.js?v=688"></script>

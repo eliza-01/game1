@@ -9,7 +9,7 @@ may use compatible locomotion skeletons with differing unused face/grip sockets.
 from __future__ import annotations
 import json
 import sqlite3
-from .common import _now
+from .common import _now, skill_animation_asset_published
 
 NON_BODY_BONES = frozenset({'face_mouth', 'face_mustache', 'weapon_grip_l'})
 # Social gestures are body poses. Weapon-display gestures must retain grip validation.
@@ -92,12 +92,15 @@ class AnimationSharedMixin:
 
     def _require_shareable(self, row: dict, rigs: dict[str, list[dict]]) -> str:
         """Identical validation for picker and mutation; no optimistic UI approvals."""
-        if row['scope'] not in ('base', 'social', 'emotions', 'weapon'):
+        if row['scope'] not in ('base', 'social', 'emotions', 'weapon', 'skill'):
             raise ValueError('unsupported shared animation scope')
         if (not str(row.get('asset_id') or '').isdigit()
                 or self._status(row) != 'PUBLISHED'
                 or str(row.get('moderation_state') or '').lower() != 'approved'):
             raise ValueError('share requires a currently published animation')
+        if row['scope'] == 'skill' and not skill_animation_asset_published(
+                row.get('asset_id'), bool(row['looped']), row.get('moderation_state'), self._status(row)):
+            raise ValueError('share requires a currently published one-shot skill cast')
         source_id = row['character_id']
         if source_id not in rigs and source_id != str(row.get('race') or '') + '_common':
             raise ValueError('source rig metadata unavailable: ' + source_id)

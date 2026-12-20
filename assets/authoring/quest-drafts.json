@@ -1,5 +1,5 @@
 {
-  "revision": 12,
+  "revision": 13,
   "drafts": [
     {
       "startItems": [
@@ -39,24 +39,6 @@
       }
     },
     {
-      "startItems": [
-        {
-          "itemId": 2,
-          "count": 2
-        },
-        {
-          "itemId": 3,
-          "count": 2
-        },
-        {
-          "itemId": 4,
-          "count": 2
-        },
-        {
-          "itemId": 61,
-          "count": 2
-        }
-      ],
       "title": "Построй дом!",
       "id": "quest_3",
       "description": "",
@@ -70,24 +52,6 @@
           "targetId": "npc_6de4624d878b4e7b9e7a4d77406b071b",
           "dialogText": "Твои инструменты! ",
           "itemActions": {
-            "take": [
-              {
-                "itemId": 2,
-                "count": 2
-              },
-              {
-                "itemId": 3,
-                "count": 2
-              },
-              {
-                "itemId": 4,
-                "count": 2
-              },
-              {
-                "itemId": 61,
-                "count": 2
-              }
-            ],
             "give": [
               {
                 "itemId": 39,
@@ -103,7 +67,7 @@
         }
       ],
       "dialogs": {
-        "offer": "Джимм сделает тебе инструменты.\nДержи пару монет.",
+        "offer": "Джимм сделает тебе инструменты.",
         "active": "",
         "ready": "",
         "completed": "Построй лачугу!"

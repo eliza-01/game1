@@ -141,3 +141,13 @@
 #sounds-view .sound-filters{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
 #sounds-view .sound-library-panel .section-title{align-items:flex-start}
 @media(max-width:520px){#sounds-view .sound-nav{grid-template-columns:minmax(0,1fr)}#sounds-view .sound-nav-group{width:auto}#sounds-view .sound-filters{grid-template-columns:minmax(0,1fr)}}
+
+#sounds-view .sound-timeline-filters,#sounds-view .sound-timeline-clip-fields{display:grid;min-width:0;gap:8px;align-items:end}
+#sounds-view .sound-timeline-filters{grid-template-columns:repeat(3,minmax(0,1fr)) auto;padding:10px;border:1px solid var(--line,#394650);border-radius:8px;margin-bottom:12px}
+#sounds-view #sound-timeline-filter-status{grid-column:1/-1}
+#sounds-view .sound-timeline-clip-fields{grid-template-columns:minmax(0,1fr) minmax(100px,160px)}
+#sounds-view #sound-timeline-selection{margin:8px 0 0;overflow-wrap:anywhere}
+#sounds-view #sound-timeline-track{margin-inline:20px}
+#sounds-view #sound-timeline-editor>.actions{margin-top:12px}
+@media(max-width:760px){#sounds-view .sound-timeline-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#sounds-view :is(.sound-timeline-filters,.sound-timeline-clip-fields){grid-template-columns:minmax(0,1fr)}}

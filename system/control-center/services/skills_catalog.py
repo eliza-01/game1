@@ -3,6 +3,8 @@ import re
 from pathlib import Path
 from threading import RLock
 
+from animation_core.common import SKILL_ID_PATTERN
+
 from .economy_postgres import EconomyDatabase
 from .sound_timelines import atomic_text
 from .gameplay_icon_library import DEFAULTS as ICON_KEYS
@@ -12,7 +14,7 @@ from . import skill_presentation
 def validate(row):
     if not isinstance(row, dict) or set(row) - {'presentation'} != {'id', 'kind', 'rank', 'castMs', 'cooldownMs', 'iconKey', 'name', 'description', 'effect'}:
         raise ValueError('Invalid skill definition fields')
-    if not isinstance(row['id'], str) or not re.fullmatch(r'[a-z][a-z0-9_]{0,63}', row['id']):
+    if not isinstance(row['id'], str) or not re.fullmatch(SKILL_ID_PATTERN, row['id']):
         raise ValueError('Invalid skill ID')
     if row['kind'] not in ('spell', 'physical'):
         raise ValueError('Invalid skill kind')
@@ -33,6 +35,9 @@ def validate(row):
         raise ValueError('Unsupported skill effect')
     if "presentation" in row:
         skill_presentation.validate_shape(row["presentation"])
+        animation = row["presentation"].get("animation")
+        if animation and animation["scope"] == "skill" and animation["slot"] != row["id"] + "_cast":
+            raise ValueError("Skill cast animation must match this skill ID")
         if not row["presentation"]:
             row = {key: value for key, value in row.items() if key != "presentation"}
     return row

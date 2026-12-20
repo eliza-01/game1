@@ -35,8 +35,9 @@
     const choices=snapshot.presentationOptions||{}, current=row.presentation||{};
     drawPresentationField(form.elements.castVfx,current.vfx,choices.vfx||[],soundKey,'skills-vfx-help',
       'Visual preset during casting.','No cast VFX presets available.');
-    drawPresentationField(form.elements.castAnimation,animationKey(current.animation),choices.animation||[],animationKey,'skills-animation-help',
-      'Published one-shot animation compatible with playable rigs.','No compatible cast animations are published.');
+    const castAnimations=(choices.animation||[]).filter(choice=>choice.scope!=='skill'||choice.slot===`${row.id}_cast`);
+    drawPresentationField(form.elements.castAnimation,animationKey(current.animation),castAnimations,animationKey,'skills-animation-help',
+      'Published one-shot animation compatible with playable rigs.','Publish a matching cast in Animations → Skill, then select it here.');
     drawPresentationField(form.elements.castSound,current.sound,choices.sound||[],soundKey,'skills-sound-help',
       'Approved one-shot cue from the existing Sound catalog.','No approved one-shot sound cues are available.');
   }

@@ -29,6 +29,7 @@ const state = {animationFilter:'all',animations:{items:[],filenameRules:[
   {scope:'social',context:'social',state:'clap',canonicalFilename:'human_male_social_clap.rbxm'},
   {scope:'social',context:'social',state:'sad',canonicalFilename:'human_male_social_sad.rbxm'},
   {scope:'base',context:'base',state:'idle',canonicalFilename:'human_male_base_idle.rbxm'},
+  {scope:'skill',context:'skill',state:'sweet_home_cast',canonicalFilename:'human_male_skill_sweet_home_cast_01.rbxm',hintOnly:true},
 ]}};
 window.game1AnimationUI.init({state:()=>state,render:()=>window.game1AnimationUI.renderRows()});
 const rows=()=>get('animation-rows').children;
@@ -50,4 +51,21 @@ assert.equal(rows()[0].dataset.slot,'sad');
 get('animation-name-search').keydown({key:'Escape'});
 assert.equal(get('animation-name-search').value,'');
 assert.equal(rows().length,2);
-console.log('m465 animation search: ok');
+assert.match(html, /data-animation-section="skill"/);
+state.animationFilter='skill';
+window.game1AnimationUI.renderRules();
+assert.match(get('animation-filename-rules').innerHTML, /human_male_skill_sweet_home_cast_01/);
+window.game1AnimationUI.renderRows();
+assert.equal(rows().length,0,'guide must not manufacture a missing Skill row');
+state.animationCommon=true;
+state.animations.shared=[
+  {scope:'skill',slot:'sweet_home_cast',variant:1,source_character:'human_common',status:'PUBLISHED',name:'skill_sweet_home_cast_01'},
+  {scope:'social',slot:'clap',variant:1,source_character:'human_common',status:'PUBLISHED',name:'social_clap_01'},
+];
+window.game1AnimationUI.renderRows();
+assert.equal(rows().length,1);
+assert.equal(rows()[0].dataset.slot,'sweet_home_cast');
+get('animation-name-search').value='missing search';
+get('animation-name-search').input();
+assert.equal(rows().length,0);
+console.log('m465 animation search and Skill guide/filter: ok');

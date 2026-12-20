@@ -3,115 +3,6 @@
   "jobs": [
     {
       "schema_version": 1,
-      "id": "dd9da8ec-1277-481f-8f46-0eed7cc290d8",
-      "status": "completed",
-      "started_at": 1793392048.952679,
-      "finished_at": 1793392144.5604298,
-      "items": [
-        {
-          "kind": "rig",
-          "id": "human",
-          "revision": 1,
-          "status": "succeeded",
-          "step": "Published",
-          "error": "",
-          "warning": "",
-          "asset_id": "72991204751635"
-        },
-        {
-          "kind": "part",
-          "id": "eyes_01",
-          "revision": 1,
-          "status": "succeeded",
-          "step": "Published",
-          "error": "",
-          "warning": "",
-          "asset_id": "89729530332422"
-        },
-        {
-          "kind": "part",
-          "id": "eyes_01_spiral",
-          "revision": 1,
-          "status": "succeeded",
-          "step": "Published",
-          "error": "",
-          "warning": "",
-          "asset_id": "116007128921217"
-        },
-        {
-          "kind": "part",
-          "id": "hair_01_common",
-          "revision": 1,
-          "status": "succeeded",
-          "step": "Published",
-          "error": "",
-          "warning": "",
-          "asset_id": "103448998519786"
-        },
-        {
-          "kind": "part",
-          "id": "hair_02_common",
-          "revision": 1,
-          "status": "succeeded",
-          "step": "Published",
-          "error": "",
-          "warning": "",
-          "asset_id": "130975136673384"
-        },
-        {
-          "kind": "part",
-          "id": "head_01_male",
-          "revision": 1,
-          "status": "succeeded",
-          "step": "Published",
-          "error": "",
-          "warning": "",
-          "asset_id": "96269914472557"
-        },
-        {
-          "kind": "part",
-          "id": "newborn_boots",
-          "revision": 1,
-          "status": "succeeded",
-          "step": "Published",
-          "error": "",
-          "warning": "",
-          "asset_id": "131320421035892"
-        },
-        {
-          "kind": "part",
-          "id": "newborn_gloves",
-          "revision": 1,
-          "status": "succeeded",
-          "step": "Published",
-          "error": "",
-          "warning": "",
-          "asset_id": "115795849731571"
-        },
-        {
-          "kind": "part",
-          "id": "newborn_lower",
-          "revision": 1,
-          "status": "succeeded",
-          "step": "Published",
-          "error": "",
-          "warning": "",
-          "asset_id": "112020397345330"
-        },
-        {
-          "kind": "part",
-          "id": "newborn_upper",
-          "revision": 1,
-          "status": "succeeded",
-          "step": "Published",
-          "error": "",
-          "warning": "",
-          "asset_id": "73567696582696"
-        }
-      ]
-    },
-    {
-      "schema_version": 1,
       "id": "4183d908-779d-4e12-a144-9b2ffd9d62c3",
       "status": "completed",
       "started_at": 1793408201.2668474,
@@ -620,6 +511,63 @@
           "error": "",
           "warning": "",
           "asset_id": "88385664023269"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "acbeab14-3826-443d-a5e8-4ad7a5ea3376",
+      "status": "completed_with_errors",
+      "started_at": 1797788538.3217614,
+      "finished_at": 1797788544.7728689,
+      "items": [
+        {
+          "kind": "rig",
+          "id": "human_female",
+          "revision": 3,
+          "status": "failed",
+          "step": "Failed",
+          "error": "database is locked",
+          "warning": "",
+          "asset_id": ""
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "24b9b9aa-3530-4f35-9715-375722a27299",
+      "status": "completed",
+      "started_at": 1797788575.6186166,
+      "finished_at": 1797788590.0771723,
+      "items": [
+        {
+          "kind": "rig",
+          "id": "human_female",
+          "revision": 3,
+          "status": "succeeded",
+          "step": "Published",
+          "error": "",
+          "warning": "",
+          "asset_id": "126055633370929"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "dd670369-2794-4be2-a08d-928fb6e4827a",
+      "status": "completed",
+      "started_at": 1797789199.2951152,
+      "finished_at": 1797789206.9703593,
+      "items": [
+        {
+          "kind": "rig",
+          "id": "human_female",
+          "revision": 4,
+          "status": "succeeded",
+          "step": "Published",
+          "error": "",
+          "warning": "",
+          "asset_id": "138727396406278"
         }
       ]
     }

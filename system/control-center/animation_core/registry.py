@@ -5,7 +5,7 @@ from services.projection_io import atomic_text
 import json
 import re
 
-from .common import PROJECT, SCHEMA_VERSION, WEAPON_SETS
+from .common import PROJECT, SCHEMA_VERSION, WEAPON_SETS, skill_animation_asset_published
 from .documents import get_document
 
 def lua_data(value):
@@ -103,6 +103,9 @@ class AnimationRegistryMixin:
             clip = clips_by_id.get(str(binding["clip_id"]))
             if clip is None:
                 continue
+            if binding["scope"] == "skill" and not skill_animation_asset_published(
+                    clip["asset_id"], bool(binding["looped"]), clip["moderation_state"], clip["status"]):
+                continue
             character_id = str(binding["character_id"])
             if character_id.endswith("_common"):
                 continue  # published into registry.shared, never into a player rig
@@ -124,8 +127,8 @@ class AnimationRegistryMixin:
                 profile["base"].setdefault(str(binding["slot"]), []).append(descriptor)
             elif str(binding['scope']) == 'emotions':
                 profile['emotions'].setdefault(str(binding['slot']), []).append(descriptor)
-            elif str(binding['scope']) == 'social':
-                profile['social'].setdefault(str(binding['slot']), []).append(descriptor)
+            elif binding['scope'] in {'social', 'skill'}:
+                profile.setdefault(binding['scope'], {}).setdefault(str(binding['slot']), []).append(descriptor)
             else:
                 weapon = profile["weapons"].setdefault(str(binding["weapon_set"]), {})
                 weapon.setdefault(str(binding["slot"]), []).append(descriptor)
@@ -135,8 +138,9 @@ class AnimationRegistryMixin:
                 rows.sort(key=lambda row: row["variant"])
             for rows in profile['emotions'].values():
                 rows.sort(key=lambda row: row['variant'])
-            for rows in profile['social'].values():
-                rows.sort(key=lambda row: row['variant'])
+            for scope in ('social', 'skill'):
+                for rows in profile.get(scope, {}).values():
+                    rows.sort(key=lambda row: row['variant'])
             for weapon in profile["weapons"].values():
                 for rows in weapon.values():
                     rows.sort(key=lambda row: row["variant"])
@@ -144,6 +148,9 @@ class AnimationRegistryMixin:
         shared_runtime = {}
         for row in shared:
             if row['status'] != 'PUBLISHED':
+                continue
+            if row['scope'] == 'skill' and not skill_animation_asset_published(
+                    row['asset_id'], row['looped'], row['moderation_state'], row['status']):
                 continue
             family_data = shared_runtime.setdefault(row['family'], {'base':{},'social':{},'emotions':{},'weapons':{}})
             with self.connect() as documents:
@@ -155,7 +162,7 @@ class AnimationRegistryMixin:
             if row['scope']=='weapon':
                 family_data['weapons'].setdefault(row['weapon_set'],{}).setdefault(row['slot'],[]).append(descriptor)
             else:
-                family_data[row['scope'] if row['scope']!='base' else 'base'].setdefault(row['slot'],[]).append(descriptor)
+                family_data.setdefault(row['scope'], {}).setdefault(row['slot'],[]).append(descriptor)
 
         def lua_string(value: str) -> str:
             return json.dumps(str(value), ensure_ascii=False)
@@ -205,7 +212,16 @@ class AnimationRegistryMixin:
                 lines.append(f"\t\t\t\t[{lua_string(slot)}] = table.freeze({{")
                 for row in profile['social'][slot]: lines.extend(emit_descriptor(row, "\t\t\t\t\t"))
                 lines.append("\t\t\t\t}),")
-            lines += ["\t\t\t}),", "\t\t\tweapons = table.freeze({"]
+            lines.append("\t\t\t}),")
+            if profile.get('skill'):
+                lines.append("\t\t\tskill = table.freeze({")
+                for slot, rows in sorted(profile['skill'].items()):
+                    lines.append(f"\t\t\t\t[{lua_string(slot)}] = table.freeze({{")
+                    for row in rows:
+                        lines.extend(emit_descriptor(row, "\t\t\t\t\t"))
+                    lines.append("\t\t\t\t}),")
+                lines.append("\t\t\t}),")
+            lines.append("\t\t\tweapons = table.freeze({")
             for weapon_set in sorted(profile["weapons"]):
                 lines.append(f"\t\t\t\t[{lua_string(weapon_set)}] = table.freeze({{")
                 for slot in sorted(profile["weapons"][weapon_set]):

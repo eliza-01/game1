@@ -53,6 +53,16 @@ class SkillAnimationImport(unittest.TestCase):
         self.assertEqual(skill_presentation.animation_key(
             dict(scope='skill', slot=row['slot'], variant=999)), ('skill', row['slot'], 999))
 
+    def test_shared_slots_are_common_only(self):
+        for version in (1, 2, 999):
+            row = classify_animation(Path(f'human_common_skill_cast_{version:02d}.rbxmx'), 'human_common')
+            self.assertEqual((row['scope'], row['slot'], row['variant'], row['looped']),
+                             ('skill', 'cast', version, False))
+        for name in ('human_male_skill_cast_01.rbxm', 'human_female_skill_cast_01.rbxm',
+                     'human_common_skill_cast_00.rbxm', 'human_common_skill_cast_001.rbxm',
+                     'human_common_skill_cast_knee_sword_01.rbxm', 'human_common_skill_cast_01.animation.json'):
+            self.assertIsNone(classify_animation(Path(name)), name)
+
     def test_common_cast_requires_full_bind(self):
         matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
         first = [{'name':'face_mouth', 'parent':'head', 'matrix':matrix}]
@@ -61,6 +71,48 @@ class SkillAnimationImport(unittest.TestCase):
         self.assertEqual(compatible_rigs(first, second, scope='social', slot='clap'), 'body-core')
         with self.assertRaisesRegex(ValueError, 'incompatible bind pose for face_mouth'):
             compatible_rigs(first, second, scope='skill', slot='sweet_home_cast')
+
+    def test_common_unshare_preserves_source_and_replace_workflow(self):
+        from urllib.parse import urlparse
+        from api import read_catalog, write_animations
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = setup(root)
+            clip = self.register(store, root, 'human_common_skill_cast_01.rbxm')
+            self.publish(store, clip, '777010')
+            binding = 'binding__' + clip['id']
+            read = lambda: read_catalog.route(urlparse('/api/animations?character=human_male'),
+                                               {'animations': store}, lambda: {})[1]
+            deps = dict(animations=store, monster_animations=None, npc_animations=None,
+                        animation_speed_scaling=None, publication_credentials=None)
+            post = lambda path, body: write_animations.route(path, lambda: body, deps)
+            path = '/api/animations/shared'
+            active = read()
+            self.assertEqual(active['shared'][0]['source_binding_id'], binding)
+            self.assertEqual(active['commonSources'][0]['binding_id'], binding)
+            status, state = post(path, {'bindingId': binding, 'enabled': False})
+            self.assertEqual(status, 200)
+            self.assertEqual(state['commonSources'][0]['asset_id'], '777010')
+            state = read()
+            self.assertEqual(state['shared'], [])
+            self.assertEqual(state['inherited'], [])
+            self.assertEqual(state['items'], [])
+            self.assertEqual(state['commonSources'][0]['status'], 'PUBLISHED')
+            self.assertTrue(next(x for x in state['sharedCandidates'] if x['bindingId'] == binding)['ready'])
+            self.assertEqual(skill_presentation.animation_options(root), [])
+            target = root / 'src/shared/character/CharacterAnimationRegistry.luau'
+            self.assertNotIn('rbxassetid://777010', target.read_text('utf8'))
+            self.assertEqual(post(path, {'bindingId': binding, 'enabled': True})[0], 200)
+            self.assertEqual(read()['shared'][0]['asset_id'], '777010')
+            source = root / 'updated.rbxm'
+            source.write_bytes(b'changed source fixture')
+            status, staged = post('/api/animations/' + clip['id'] + '/stage-replacement', {'sourcePath': str(source)})
+            self.assertEqual((status, staged['status'], staged['assetId']), (200, 'CHANGED', '777010'))
+            state = read()
+            self.assertEqual(state['shared'][0]['status'], 'UNAVAILABLE')
+            self.assertEqual(state['commonSources'][0]['status'], 'CHANGED')
+            self.assertNotEqual(state['commonSources'][0]['sha256'], clip['sha256'])
+            self.assertEqual(skill_presentation.animation_options(root), [])
 
     def test_scanner_publish_selector_and_runtime(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -96,9 +148,23 @@ class SkillAnimationImport(unittest.TestCase):
             skill_presentation.validate_references(skills_catalog.validate(row)['presentation'], choices)
             with self.assertRaisesRegex(ValueError, 'match this skill ID'):
                 skills_catalog.validate(dict(row, id='other'))
+            generic = self.register(store, root, 'human_common_skill_cast_01.rbxmx')
+            self.assertIn('/animations/skill/skill_cast_01.rbxmx', generic['source_path'])
+            self.assertNotIn('cast', {x['slot'] for x in skill_presentation.animation_options(root)})
+            self.publish(store, generic, '777007')
+            generic_pending = self.register(store, root, 'human_common_skill_cast_02.rbxm')
+            self.publish(store, generic_pending, '777008', moderation='Pending')
+            choices = skill_presentation.options(root)
+            self.assertEqual([x['variant'] for x in choices['animation'] if x['slot'] == 'cast'], [1])
+            generic_ref = {'animation': {'scope':'skill', 'slot':'cast', 'variant':1}}
+            for spell in ('sweet_home', 'second_spell'):
+                candidate = skills_catalog.validate(dict(row, id=spell, presentation=generic_ref))
+                skill_presentation.validate_references(candidate['presentation'], choices)
+            with self.assertRaisesRegex(ValueError, 'only for spells'):
+                skills_catalog.validate(dict(row, kind='physical', presentation=generic_ref))
             target = root / 'src/shared/character/CharacterAnimationRegistry.luau'
             lua = target.read_text('utf8')
-            for invalid in ('777004', '777005', '777006'):
+            for invalid in ('777004', '777005', '777006', '777008'):
                 self.assertNotIn('rbxassetid://' + invalid, lua)
             if shutil.which('node') and (ROOT / 'node_modules/luau-web').is_dir():
                 subprocess.run(['node', str(ROOT/'system/verify/skill_presentation.mjs'), str(target)],

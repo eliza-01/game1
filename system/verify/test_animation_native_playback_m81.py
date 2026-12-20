@@ -34,7 +34,10 @@ class NativeAnimationPlaybackTests(unittest.TestCase):
         self.assertIn('loadTrack(self, descriptor, "primary", "")', cache)
         self.assertIn("table.insert(tracks, track)", cache)
         self.assertIn("nextTrack:Play(0.15, 1, playbackScale)", controller)
-        self.assertIn("RunService.PreAnimation:Connect(maintainDeathPose)", controller)
+        pre_animation = controller.split("RunService.PreAnimation:Connect(", 1)[1]
+        self.assertEqual(controller.count("RunService.PreAnimation:Connect("), 1)
+        self.assertLess(pre_animation.index("maintainDeathPose(deltaTimeSim)"),
+                        pre_animation.index("session.playback.Step(deltaTimeSim)"))
         self.assertIn("maintainDeathTerminalPose(deltaTimeSim)", controller)
 
 

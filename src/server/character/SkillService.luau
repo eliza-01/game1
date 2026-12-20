@@ -86,6 +86,15 @@ function Service.Start()
     if started then return end
     started=true
     local folder=RS:WaitForChild("Game1Remotes")
+    local spec = lookup("sweet_home")
+    if spec and type(spec.presentation) == "table" and spec.presentation.castProp ~= nil then
+        local ok, err = pcall(function()
+            local visualConfig = require(skillsFolder:WaitForChild("SkillPresentationConfig"))
+            local prop = visualConfig.CastProp(spec.presentation)
+            if prop then require(script.Parent:WaitForChild("SkillCastVisualSource")).Publish(RS, prop.weaponSlug) end
+        end)
+        if not ok then warn("[game1][skills] cast visual source: " .. tostring(err)) end
+    end
     local request=Instance.new("RemoteEvent");request.Name="SkillRequest";request.Parent=folder
     local state=Instance.new("RemoteEvent");state.Name="SkillState";state.Parent=folder
     local snapshot=Instance.new("RemoteFunction");snapshot.Name="SkillSnapshot";snapshot.Parent=folder

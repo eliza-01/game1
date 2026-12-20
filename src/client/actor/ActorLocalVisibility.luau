@@ -19,6 +19,17 @@ function Visibility.Set(part, owner, hidden)
         end
     end
 end
+-- Read the modifier another cosmetic view should inherit, ignoring its own
+-- temporary substitution reason without releasing or changing the source.
+function Visibility.Without(part, owner)
+    local state = states[part]
+    if not state then return part.LocalTransparencyModifier end
+    for other in pairs(state.owners) do
+        if other~=owner then return 1 end
+    end
+    return state.original
+end
+
 function Visibility.Full(model)
     local stage = model:GetAttribute("Game1MnpcLocalLod")
     return stage == nil or stage == "FULL"

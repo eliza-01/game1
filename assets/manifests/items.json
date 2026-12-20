@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "revision": 54,
+  "revision": 56,
   "items": [
     {
       "id": 1,
@@ -85,11 +85,11 @@
     {
       "id": 5,
       "slug": "weapon_stub_001",
-      "name": "Оружие_001",
+      "name": "Newbie Sword",
       "description": "",
       "kind": "weapon",
       "subtype": "equipment",
-      "iconKey": "",
+      "iconKey": "newbie_shovel",
       "weightGrams": 0,
       "referencePrice": 0,
       "maxStack": 1,
@@ -100,7 +100,7 @@
         "sellable": false,
         "depositable": false
       },
-      "modelSlug": "",
+      "modelSlug": "newbie_sword_01",
       "balanceId": "weapon_001",
       "sku": "WPN-000001"
     },

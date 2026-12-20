@@ -547,4 +547,15 @@ details.socket-record>summary .socket-row-identity::before{content:'›';color:v
 }
 #skills-view .skills-presentation-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:12px}
 #skills-view .skills-presentation-fields small{overflow-wrap:anywhere}
+#skills-view #skills-sigil-tuning:not([hidden]){display:grid;min-width:0;gap:12px;padding:12px;border:1px solid var(--line);border-radius:8px}
+#skills-view #skills-sigil-tuning input[type=color]{height:38px;padding:4px;cursor:pointer}
+#skills-view #skills-sigil-reset{justify-self:start}
+#skills-view .skills-grip{display:grid;gap:4px;min-width:0}
+#skills-view .skills-grip-toggle{display:flex;align-items:center;gap:8px;margin:0}
+#skills-view .skills-grip-toggle input{width:auto;margin:0;flex:none}
+#skills-view :is(#skills-grip-angles,#skills-cast-prop-angles)[hidden]{display:none}
+#skills-view #skills-grip-angles{margin-top:4px;padding-inline-start:24px;min-width:0}
+#skills-view :is(#skills-grip-angles,#skills-cast-prop-angles) input{max-width:140px}
+#skills-view input[name=propLingerMs]{max-width:160px}
+#skills-view .skills-grip-angles-note{grid-column:1/-1;color:var(--muted)}
 @media(max-width:700px){#skills-view .skills-presentation-fields{grid-template-columns:minmax(0,1fr)}}

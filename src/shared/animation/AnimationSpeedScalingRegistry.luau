@@ -127,6 +127,10 @@ return table.freeze({
 		}),
 	}),
 	catalog = table.freeze({
+		["73897461851448"] = table.freeze({
+			label = "character / human_common / skill_cast_01",
+			channel = "cast",
+		}),
 		["106354028305823"] = table.freeze({
 			label = "character / human_common / social_clap_01",
 			channel = "clap",

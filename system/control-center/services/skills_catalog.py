@@ -1,4 +1,5 @@
 """PostgreSQL skill authoring and deterministic server-readable projection."""
+import math
 import re
 from pathlib import Path
 from threading import RLock
@@ -34,12 +35,23 @@ def validate(row):
     if not isinstance(effect, dict) or set(effect) != {'type', 'destinations'} or effect['type'] != 'teleport' or effect['destinations'] != ['square', 'plot']:
         raise ValueError('Unsupported skill effect')
     if "presentation" in row:
-        skill_presentation.validate_shape(row["presentation"])
-        animation = row["presentation"].get("animation")
-        if animation and animation["scope"] == "skill" and animation["slot"] != row["id"] + "_cast":
-            raise ValueError("Skill cast animation must match this skill ID")
-        if not row["presentation"]:
-            row = {key: value for key, value in row.items() if key != "presentation"}
+        presentation = skill_presentation.validate_shape(row["presentation"])
+        if ('castProp' in presentation or 'arrival' in presentation) and (
+            row['id'] != 'sweet_home' or effect['type'] != 'teleport'
+        ):
+            raise ValueError('Cast prop and arrival are available only for Sweet Home teleport')
+        animation = presentation.get("animation")
+        if animation and animation["scope"] == "skill":
+            if animation["slot"] == "cast":
+                if row["kind"] != "spell":
+                    raise ValueError("Shared cast animations are available only for spells")
+            elif animation["slot"] != row["id"] + "_cast":
+                raise ValueError("Skill cast animation must match this skill ID")
+        row = dict(row)
+        if presentation:
+            row["presentation"] = presentation
+        else:
+            del row["presentation"]
     return row
 
 
@@ -47,8 +59,10 @@ def _luau(value):
     if isinstance(value, str):
         return '"' + ''.join(('\\%03d' % ord(ch)) if ord(ch) < 32 or ord(ch) == 127
                              else '\\' + ch if ch in ('"', '\\') else ch for ch in value) + '"'
-    if isinstance(value, int):
-        return str(value)
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    if isinstance(value, int) or (isinstance(value, float) and math.isfinite(value)):
+        return repr(value)
     if isinstance(value, list):
         return '{' + ','.join(_luau(item) for item in value) + '}'
     if isinstance(value, dict):
@@ -85,7 +99,7 @@ class SkillsCatalog:
         try:
             return dict(data, presentationOptions=self.presentation_options())
         except (ValueError, OSError, TypeError, KeyError) as error:
-            return dict(data, presentationOptions={'vfx': [], 'animation': [], 'sound': []},
+            return dict(data, presentationOptions={'vfx': [], 'animation': [], 'sound': [], 'castProp': []},
                         presentationOptionsError=str(error))
 
     def _validate_presentation(self, rows):

@@ -11,12 +11,11 @@ ANIMATION_EXTENSIONS = {".rbxm", ".rbxmx"}
 WEAPON_SETS = ("hands", "1hs", "2hs", "bow", "dualswords")
 SKILL_ID_PATTERN = r"[a-z][a-z0-9_]{0,63}"
 _SKILL_CAST_SLOT = re.compile(rf"({SKILL_ID_PATTERN})_cast")
-_SKILL_CAST_FILENAME = re.compile(rf"(human_(?:male|female|common))_skill_({SKILL_ID_PATTERN})_cast_([0-9]{{2,3}})")
+_SKILL_CAST_FILENAME = re.compile(rf"(human_(?:male|female|common))_skill_(?:({SKILL_ID_PATTERN})_)?cast_([0-9]{{2,3}})")
 
 
-def skill_cast_id(slot: str) -> str | None:
-    match = _SKILL_CAST_SLOT.fullmatch(slot)
-    return match[1] if match else None
+def is_skill_cast_slot(slot: str) -> bool:
+    return slot == "cast" or _SKILL_CAST_SLOT.fullmatch(slot) is not None
 
 
 def skill_animation_asset_published(asset_id, looped: bool, moderation, status: str) -> bool:
@@ -159,6 +158,9 @@ def filename_rule_catalog(character_id: str = "") -> list[dict]:
         })
 
     if archetype in {"", "human_male", "human_female", "human_common"}:
+        rows.append(dict(scope="skill", context="skill", group="cast", state="cast",
+                         label="Shared spell cast", variants=True, variantPattern="01..n", hintOnly=True,
+                         canonicalFilename="human_common_skill_cast_01.rbxm"))
         rows.append(dict(scope="skill", context="skill", group="cast", state="sweet_home_cast",
                          label="Skill ID + cast", variants=True, variantPattern="01..n", hintOnly=True,
                          canonicalFilename=(archetype or "human_common") + "_skill_sweet_home_cast_01.rbxm"))
@@ -246,7 +248,7 @@ def normalize_manual_binding(scope: str, weapon_set: str, slot: str, variant: in
     weapon_set = _safe_token(str(weapon_set or ""))
     if scope == "skill":
         cast_slot = str(slot or "")
-        if weapon_set or not skill_cast_id(cast_slot):
+        if weapon_set or not is_skill_cast_slot(cast_slot):
             raise ValueError("invalid skill animation slot")
         if type(variant) is not int and not (isinstance(variant, str) and re.fullmatch(r"[0-9]{1,3}", variant)):
             raise ValueError("invalid skill animation variant")
@@ -293,9 +295,10 @@ def classify_animation(path: Path, character_id: str | None = None) -> dict | No
         owner, skill_id, raw_variant = match.groups()
         variant = int(raw_variant)
         if (path.suffix.lower() not in ANIMATION_EXTENSIONS or not variant
-                or raw_variant != f"{variant:02d}" or (character_id is not None and owner != character_id)):
+                or raw_variant != f"{variant:02d}" or (not skill_id and owner != "human_common")
+                or (character_id is not None and owner != character_id)):
             return None
-        return normalize_manual_binding("skill", "", skill_id + "_cast", variant)
+        return normalize_manual_binding("skill", "", skill_id + "_cast" if skill_id else "cast", variant)
     stem = _strip_character_prefix(_normalize_stem(path), character_id)
     if not stem:
         return None

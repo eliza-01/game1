@@ -9,25 +9,49 @@ try {
   for (const file of [
     'src/client/init.client.luau',
     'src/client/character/animation/CharacterAnimationController.luau',
+    'src/client/character/animation/SkillCastPlayback.luau',
+    'src/client/character/SweetHomeSwordVisual.luau',
+    'src/server/character/SkillCastVisualSource.luau',
+    'src/shared/rig/RigidEquipmentMount.luau',
+    'src/server/weapon/WeaponEquipService.luau',
     'src/client/character/animation/AnimationResolver.luau',
     'src/shared/character/CharacterStandAnimationCatalog.luau',
     'src/client/combat/BuffCastVisuals.luau',
   ]) vm.loadstring(read(file), file, true);
   const module = read('src/client/character/SkillPresentation.luau');
+  const style = read('src/shared/skills/SkillPresentationConfig.luau');
   const spec = String.raw`
-local P = loadPresentation()
+local Config, module = loadStyle(), loadPresentation()
+local P = {Create=function(player, clock, schedule, lookup, effects)
+    return module.Create(player, clock, schedule, lookup, effects, Config)
+end}
+local p1=Config.CastProp({castProp={weaponSlug="newbie_sword_01",rotationXDeg=180,rotationYDeg=-27.5}})
+assert(p1.rotationXDeg==180 and p1.rotationYDeg==-27.5 and p1.rotationZDeg==0)
+assert(Config.CastProp({castProp={weaponSlug="rbxassetid://777"}})==nil)
+assert(Config.CastProp({castProp={weaponSlug="sword",rotationZDeg=181}})==nil)
+assert(Config.CastProp({castProp={weaponSlug="sword",rotationYDeg=0/0}})==nil)
+local reverse,linger=Config.Arrival({arrival={reverseAnimation=true,propLingerMs=5000}})
+assert(reverse and linger==5)
+reverse,linger=Config.Arrival({arrival={reverseAnimation="true",propLingerMs=5000.01}})
+assert(not reverse and linger==0)
 local first, second = {Parent=true}, {Parent=true}
 local player, now = {Character=first}, 100
 local opened, closed, timers = {}, {}, {}
 local function adapter(kind)
-    return function(actor, selection, serial, skillId)
-        assert(skillId=="sweet_home")
-        if kind=="animation" then assert(selection.scope=="skill" and selection.slot==skillId.."_cast") end
+    return function(actor, selection, serial, skillId, remaining, options)
+        assert(skillId=="sweet_home" and remaining==3)
+        if kind=="animation" then
+            assert(selection.scope=="skill" and selection.slot==skillId.."_cast")
+            assert(options.pitch==90 and options.yaw==-36.5 and options.roll==17)
+        end
+        if kind=="vfx" then assert(options.forwardStuds==1.5 and options.rightStuds==-2 and options.glowColor=="#42F0AB") end
+        if kind=="sound" then assert(options==nil) end
         table.insert(opened, kind..":"..tostring(serial))
         return function() table.insert(closed, kind..":"..tostring(serial)) end
     end
 end
-local selected = {vfx="cast-aura",animation={scope="skill",slot="sweet_home_cast",variant=1},sound="approved"}
+local selected = {vfx="cast-aura",animation={scope="skill",slot="sweet_home_cast",variant=1},sound="approved",
+    animatedWeaponGrip=true,animatedWeaponGripPitchDeg=90,animatedWeaponGripYawDeg=-36.5,animatedWeaponGripRollDeg=17,vfxTuning={forwardStuds=1.5,rightStuds=-2,glowColor="#42F0AB"}}
 local s = P.Create(player, function() return now end, function(_,fn) table.insert(timers,fn) end,
     function(id) return if id=="sweet_home" then {presentation=selected} else nil end,
     {vfx=adapter("vfx"),animation=adapter("animation"),sound=adapter("sound")})
@@ -60,6 +84,17 @@ assert(#closed==9)
 s.OnState(frame("started",5,second,103,"unconfigured"))
 assert(#opened==9)
 s.Reset()
+local poseOn,poseOff=0,0
+local poseOnly=P.Create(player,function()return now end,function()end,
+    function()return {presentation={animation=selected.animation,animatedWeaponGrip="true",animatedWeaponGripPitchDeg=90,animatedWeaponGripYawDeg=-36.5,animatedWeaponGripRollDeg=17}} end,
+    {animation=function(actor,_row,serial,_id,remaining,grip)
+        assert(actor==second and serial==6 and remaining==3 and grip==nil)
+        poseOn+=1;return function()poseOff+=1 end
+    end})
+poseOnly.OnState(frame("started",6,second,103))
+assert(poseOn==1 and poseOff==0)
+poseOnly.OnState(frame("failed",6,second))
+assert(poseOff==1)
 
 local durations, barCloses, effectCloses, effectTimers = {}, 0, 0, {}
 local p = P.Create(player, function() return now end, function(_,fn) table.insert(effectTimers,fn) end,
@@ -96,9 +131,83 @@ assert(#durations==2)
 cast("started",13,second,100,103)
 p.RemoveCharacter(second)
 assert(#durations==3 and barCloses==3)
+
+-- The prop is independent from loading a pose and from the reverse duration.
+local callbacks, swords, cleared, poses, posesOff, reversed = {}, 0, 0, 0, 0, 0
+local propCfg={weaponSlug="newbie_sword_01",rotationXDeg=180}
+local activeSpec={presentation={castProp=propCfg,arrival={propLingerMs=500}}}
+now=100
+local arrival=P.Create(player,function()return now end,function(delay, fn)
+    table.insert(callbacks,{at=now+delay,fn=fn})
+end,function(id) if id=="sweet_home" then return activeSpec end end,{
+    weapon=function(actor, prop, tuning)
+        assert(actor==player.Character and prop.weaponSlug==propCfg.weaponSlug and prop.rotationXDeg==180)
+        if activeSpec.presentation.vfxTuning then assert(tuning.glowColor=="#42F0AB") else assert(tuning==nil) end
+        swords+=1;return function() cleared+=1 end
+    end,
+    animation=function(_,_,_,_,_,grip,grace)
+        assert(grip==nil) -- don't layer the old equipment pose-copy over the prop
+        local expectsReverse = activeSpec.presentation.arrival and activeSpec.presentation.arrival.reverseAnimation
+        assert(grace == (if expectsReverse then 2 else nil))
+        poses+=1
+        return function() posesOff+=1 end,function() reversed+=1;return 1.2 end
+    end,
+})
+local function advance(t)
+    now=t
+    for _, timer in ipairs(table.clone(callbacks)) do
+        if not timer.ran and timer.at<=now then timer.ran=true;timer.fn() end
+    end
+end
+arrival.OnState(frame("started",1,second,103))
+assert(swords==1 and poses==0 and cleared==0) -- no animation needed
+advance(103)
+assert(cleared==0) -- the nominal deadline must not reveal original gear
+advance(103.2)
+arrival.OnState(frame("resolved",1,second))
+arrival.OnState(frame("resolved",1,second)) -- replay must not restart 0.5s
+advance(103.69);assert(cleared==0)
+advance(103.71);assert(cleared==1 and reversed==0)
+
+activeSpec={presentation={
+    animation=selected.animation, animatedWeaponGrip=true, vfxTuning=selected.vfxTuning,
+    castProp=propCfg, arrival={reverseAnimation=true, propLingerMs=500},
+}}
+arrival.OnState(frame("started",2,second,106))
+assert(swords==2 and poses==1)
+advance(106.05)
+arrival.OnState(frame("resolved",1,second))
+assert(reversed==0 and posesOff==0 and cleared==1)
+arrival.OnState(frame("resolved",2,second))
+assert(reversed==1)
+advance(106.56);assert(cleared==2 and posesOff==0)
+advance(107.26);assert(posesOff==1 and reversed==1)
+
+arrival.OnState(frame("started",3,second,110))
+arrival.OnState(frame("failed",3,second))
+assert(cleared==3 and posesOff==2 and reversed==1)
+arrival.OnState(frame("started",4,second,110))
+arrival.RemoveCharacter(second)
+assert(cleared==4 and posesOff==3)
+arrival.OnState(frame("started",5,second,110))
+advance(112.01)
+assert(cleared==5 and posesOff==4 and reversed==1) -- no terminal
+activeSpec={presentation={animation=selected.animation}}
+arrival.OnState(frame("started",6,second,115))
+arrival.OnState(frame("resolved",6,second))
+assert(swords==5 and poses==5 and posesOff==5 and reversed==1) -- no prop/reverse configured
+activeSpec={presentation={castProp=propCfg, arrival={propLingerMs=0}}}
+arrival.OnState(frame("started",7,second,115))
+arrival.OnState(frame("resolved",7,second))
+assert(swords==6 and cleared==6 and reversed==1) -- immediate by explicit zero
+activeSpec={presentation={castProp=propCfg, arrival={propLingerMs=125}}}
+arrival.OnState(frame("started",8,second,115))
+arrival.OnState(frame("resolved",8,second))
+advance(112.13);assert(cleared==6)
+advance(112.14);assert(cleared==7)
 return true
 `;
-  assert.deepEqual(await vm.loadstring(`local function loadPresentation()\n${module}\nend\n${spec}`,'skill-presentation',true)(),[true]);
+  assert.deepEqual(await vm.loadstring(`local function loadStyle()\n${style}\nend\nlocal function loadPresentation()\n${module}\nend\n${spec}`,'skill-presentation',true)(),[true]);
   console.log('PASS: skill presentation start, stale/refused casts, terminal, respawn, fallback');
 
   const progress = read('src/client/character/CastProgressView.luau');
@@ -215,10 +324,14 @@ for gender, solo in pairs(soloV2) do
     assert(common.animationId=="rbxassetid://777001" and not common.looped)
     assert(R.Resolve(actor,"skill",nil,"sweet_home_cast",2).animationId==solo)
     assert(R.Resolve(actor,"skill",nil,"sweet_home_cast",3)==nil)
+    local sharedCast=R.Resolve(actor,"skill",nil,"cast",1)
+    assert(sharedCast.animationId=="rbxassetid://777007" and not sharedCast.looped)
+    assert(R.Resolve(actor,"skill",nil,"cast",2)==nil)
     assert(R.Resolve(actor,"base",nil,"sweet_home_cast",1)==nil)
     assert(#R.ListForCharacter(actor)==0)
     local candidates=S.List(registry,gender)
-    assert(#candidates==2 and candidates[1].animationId==common.animationId and candidates[2].animationId==solo)
+    assert(#candidates==3 and candidates[1].animationId==sharedCast.animationId
+        and candidates[2].animationId==common.animationId and candidates[3].animationId==solo)
 end
 return true
 `;

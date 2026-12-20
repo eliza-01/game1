@@ -34,16 +34,25 @@
     return items.sort((a,b)=>{const av=key(a),bv=key(b);const compare=typeof av==='number'?av-bv:String(av).localeCompare(String(bv),'ru',{numeric:true});return sortDir*compare||context(a).localeCompare(context(b))||String(a.slot).localeCompare(String(b.slot))||Number(a.variant||0)-Number(b.variant||0)});
   }
   function commonRows(data){
-    return (data.shared||[]).map(row=>({...row,commonBinding:true,inherited:true,
+    const sources=new Map((data.commonSources||[]).map(row=>[row.binding_id,row]));
+    const shared=data.shared||[];
+    const assignedIds=new Set(shared.map(row=>row.source_binding_id));
+    const assigned=shared.map(row=>({...row,commonBinding:true,inherited:true,
       sourceCharacter:row.source_character,name:row.sourceFilename||row.name,
+      replacementSource:sources.get(row.source_binding_id),
       status:row.status==='PUBLISHED'?'COMMON':row.status}));
+    const unassigned=[...sources.values()].filter(row=>!assignedIds.has(row.binding_id)&&row.status!=='LOCAL_ONLY')
+      .map(row=>({...row,commonBinding:true,commonUnassigned:true,inherited:true,replacementSource:row,
+        sourceCharacter:row.character_id,name:`${row.character_id}_${row.name}`}));
+    return assigned.concat(unassigned);
   }
   function renderProfileModes(){
     const state=api.state(), data=state.animations||{}, pending=data.commonPending||[];
     const panel=$('animation-common-pending'), host=$('animation-common-pending-rows');
     if(panel&&host){
-      panel.hidden=!pending.length;
-      host.innerHTML=pending.map(row=>`<div class="animation-scan-item"><span><b>human_common · ${safe(row.name)}</b><small>${safe(row.status)} · ${safe(row.clip_id)}</small></span>${row.status==='LOCAL_ONLY'?`<button type="button" data-common-publish="${safe(row.clip_id)}" ${state.animationPublishing?'disabled':''}>publish</button>`:'<small>Replace через исходный профиль</small>'}</div>`).join('');
+      const drafts=pending.filter(row=>row.status==='LOCAL_ONLY');
+      panel.hidden=!drafts.length;
+      host.innerHTML=drafts.map(row=>`<div class="animation-scan-item"><span><b>human_common · ${safe(row.name)}</b><small>${safe(row.status)} · ${safe(row.clip_id)}</small></span><button type="button" data-common-publish="${safe(row.clip_id)}" ${state.animationPublishing?'disabled':''}>publish</button></div>`).join('');
       host.querySelectorAll('[data-common-publish]').forEach(btn=>btn.onclick=()=>api.publish(btn.dataset.commonPublish));
     }
     const char=(data.characters||[]).find(c=>c.id===state.animationCharacter);
@@ -109,13 +118,19 @@
       const shareLabel=share?.replacesSource&&!share.selected?'Заменить Common':'Назначить Common';
       const shareButton=`<button data-share type="button" ${shareReason?'disabled':''}>${shareLabel}</button>`;
       const shareControl=shareReason?`<span class="animation-common-disabled" role="button" tabindex="0" aria-label="${shareLabel}" aria-describedby="${reasonId}" aria-haspopup="true">${shareButton}</span><div class="animation-common-reason" role="tooltip" id="${reasonId}" popover>${safe(shareReason)}</div>`:shareButton;
+      const commonSource=row.replacementSource;
+      const commonReplace=commonSource?.asset_id&&!commonSource.document_only?`<button data-common-replace type="button">${commonSource.status==='CHANGED'?'Проверить / Replace':'Replace'}</button>`:'';
+      const commonTools=`<div class="row-actions">${commonReplace}${row.commonUnassigned?shareControl:`<button type="button" data-shared-remove="${safe(row.source_binding_id)}">Снять Common</button>${!commonSource?'<button type="button" data-common-source>К источнику</button>':''}`}</div>`;
       const attack= !row.commonBinding && !row.missing && row.slot==='attack' && !!row.asset_id && !row.document_only;
       const timing=attack&&timelineByClip?.get(row.clip_id);
       const required=timing?.eventCatalog?.map(definition=>definition.name).join(' / ')||'HitEnd';
       const timingLabel=timelineByClip===null?'таймлайн: не проверен':timing?.configured?'таймлайн: готов':'таймлайн: нужен '+required;
       const tr=document.createElement('tr');tr.className=(row.binding_id&&row.binding_id===s.animationSelected?'active ':'')+(row.missing?'animation-empty-row':'');
-      tr.innerHTML=`<td><b>${safe(row.slot)}_${String(row.variant||1).padStart(2,'0')}</b></td><td>${row.variant?String(row.variant).padStart(2,'0'):'—'}</td><td class="animation-clip-cell"><span class="animation-clip-name" title="${safe(row.name||'-')}">${safe(row.name||'-')}</span>${row.source_path?`<small class="animation-source-path" title="${safe(row.source_path)}">${safe(row.source_path)}</small>`:''}${row.commonBinding?`<small class="animation-common-source">${safe(row.sourceCharacter)}</small>`:''}</td><td>${safe(row.asset_id||'—')}</td><td><span class="tag ${safe(String(row.status).toLowerCase())}">${safe(row.status)}</span>${row.overriddenByCommon?'<span class="animation-common-badge" role="img" aria-label="В этом профиле используется общая анимация. Личная версия сохранена." title="В этом профиле используется общая анимация. Личная версия сохранена.">Выбрана общая</span>':''}${row.user_attested?'<small class="animation-timeline-status required">Replaced · user attested, not verified</small>':''}${attack?`<small class="animation-timeline-status ${timing?.configured?'ready':'required'}">${safe(timingLabel)}</small>`:''}</td><td>${row.missing||row.inherited?'—':`<input data-weight class="weight-input" type="number" min="1" max="10000" value="${safe(row.weight||100)}">`}</td><td class="animation-row-tools">${row.missing?'Требуется файл':row.commonBinding?`<button type="button" data-shared-remove="${safe(row.source_binding_id)}">Снять Common</button>`:row.inherited?`common · ${safe(row.sourceCharacter)} · read only`:`<div class="row-actions"><button data-open>детали</button>${row.document_only?'программное состояние':row.asset_id?`<button data-replace>${row.status==='CHANGED'?'проверить / replace':'replace'}</button>`:`<button data-publish ${row.status==='LOCAL_ONLY'&&!api.state().animationPublishing?'':'disabled'}>publish</button>`}${attack?'<button data-timeline type="button">Timeline</button>':''}<details class="animation-row-more"><summary>More</summary><div class="animation-secondary-actions">${shareControl}<button data-delete class="danger" type="button">удалить</button></div></details></div>`}</td>`;
+      tr.innerHTML=`<td><b>${safe(row.slot)}_${String(row.variant||1).padStart(2,'0')}</b></td><td>${row.variant?String(row.variant).padStart(2,'0'):'—'}</td><td class="animation-clip-cell"><span class="animation-clip-name" title="${safe(row.name||'-')}">${safe(row.name||'-')}</span>${row.source_path?`<small class="animation-source-path" title="${safe(row.source_path)}">${safe(row.source_path)}</small>`:''}${row.commonBinding?`<small class="animation-common-source">${safe(row.sourceCharacter)}</small>`:''}</td><td>${safe(row.asset_id||'—')}</td><td><span class="tag ${safe(row.commonUnassigned?'unavailable':String(row.status).toLowerCase())}">${row.commonUnassigned?'Не назначена':safe(row.status)}</span>${row.overriddenByCommon?'<span class="animation-common-badge" role="img" aria-label="В этом профиле используется общая анимация. Личная версия сохранена." title="В этом профиле используется общая анимация. Личная версия сохранена.">Выбрана общая</span>':''}${row.user_attested?'<small class="animation-timeline-status required">Replaced · user attested, not verified</small>':''}${attack?`<small class="animation-timeline-status ${timing?.configured?'ready':'required'}">${safe(timingLabel)}</small>`:''}</td><td>${row.missing||row.inherited?'—':`<input data-weight class="weight-input" type="number" min="1" max="10000" value="${safe(row.weight||100)}">`}</td><td class="animation-row-tools">${row.missing?'Требуется файл':row.commonBinding?commonTools:row.inherited?`common · ${safe(row.sourceCharacter)} · read only`:`<div class="row-actions"><button data-open>детали</button>${row.document_only?'программное состояние':row.asset_id?`<button data-replace>${row.status==='CHANGED'?'проверить / replace':'replace'}</button>`:`<button data-publish ${row.status==='LOCAL_ONLY'&&!api.state().animationPublishing?'':'disabled'}>publish</button>`}${attack?'<button data-timeline type="button">Timeline</button>':''}<details class="animation-row-more"><summary>More</summary><div class="animation-secondary-actions">${shareControl}<button data-delete class="danger" type="button">удалить</button></div></details></div>`}</td>`;
       if(!row.missing&&!row.inherited){tr.querySelector('[data-open]').onclick=()=>{s.animationSelected=row.binding_id;api.render()};tr.querySelector('[data-weight]').onchange=e=>api.weight(row.binding_id,e.target.value);tr.querySelector('[data-publish]')?.addEventListener('click',()=>api.publish(row.clip_id));tr.querySelector('[data-replace]')?.addEventListener('click',()=>openReplacement(row));tr.querySelector('[data-timeline]')?.addEventListener('click',()=>api.openTimeline(row.clip_id));tr.querySelector('[data-share]')?.addEventListener('click',()=>setCommon(row.binding_id,true));tr.querySelector('[data-delete]').onclick=()=>api.remove(row.binding_id)}
+      if(row.commonUnassigned)tr.querySelector?.('[data-share]')?.addEventListener('click',()=>setCommon(row.binding_id,true));
+      tr.querySelector?.('[data-common-replace]')?.addEventListener('click',()=>openReplacement(commonSource));
+      tr.querySelector?.('[data-common-source]')?.addEventListener('click',()=>openCommonSource(row));
       bindCommonReason(tr.querySelector?.('.animation-common-disabled'),tr.querySelector?.('.animation-common-reason'));
       tr.querySelector?.('[data-shared-remove]')?.addEventListener('click',()=>setCommon(row.source_binding_id,false));
       tr.dataset.context=context(row);tr.dataset.slot=row.slot;host.append(tr);
@@ -134,7 +149,7 @@
     renderRows();
   }
   function renderRules(){const host=$('animation-filename-rules'), data=api.state().animations||{}, rules=data.filenameRules||[];
-    const sets=['base','emotions','social','skill',...(data.weaponSets||[])];host.innerHTML=sets.map(context=>{const rows=rules.filter(r=>r.context===context);if(!rows.length)return '';return `<section class="filename-rule-group"><div class="filename-rule-context">${safe(context)}</div><div class="filename-rule-table"><div class="filename-rule-head"><span>state</span><span>canonical filename</span><span>variant</span></div>${rows.map(r=>r.hintOnly?`<div class="filename-rule-row"><code>skill ID + cast</code><code>${safe(r.canonicalFilename)}</code><span>01..999 · .rbxm / .rbxmx</span></div>`:`<button class="filename-rule-row animation-rule-link" data-context="${safe(context)}" data-slot="${safe(r.state)}" type="button"><code>${safe(r.state)}</code><code>${safe(r.canonicalFilename)}</code><span>${r.variants?safe(r.variantPattern||'01..n'):'—'}</span></button>`).join('')}</div>${context==='skill'?'<p class="muted"><code>human_&lt;male|female|common&gt;_skill_&lt;skill_id&gt;_cast_&lt;NN&gt;</code>. Publish here, then select in Skills → Animation. Common requires matching rigs.</p>':''}</section>`}).join('');
+    const sets=['base','emotions','social','skill',...(data.weaponSets||[])];host.innerHTML=sets.map(context=>{const rows=rules.filter(r=>r.context===context);if(!rows.length)return '';return `<section class="filename-rule-group"><div class="filename-rule-context">${safe(context)}</div><div class="filename-rule-table"><div class="filename-rule-head"><span>state</span><span>canonical filename</span><span>variant</span></div>${rows.map(r=>r.hintOnly?`<div class="filename-rule-row"><code>${safe(r.label)}</code><code>${safe(r.canonicalFilename)}</code><span>01..999 · .rbxm / .rbxmx</span></div>`:`<button class="filename-rule-row animation-rule-link" data-context="${safe(context)}" data-slot="${safe(r.state)}" type="button"><code>${safe(r.state)}</code><code>${safe(r.canonicalFilename)}</code><span>${r.variants?safe(r.variantPattern||'01..n'):'—'}</span></button>`).join('')}</div>${context==='skill'?'<p class="muted"><code>human_common_skill_cast_&lt;NN&gt;</code> is reusable across spells. <code>human_&lt;male|female|common&gt;_skill_&lt;skill_id&gt;_cast_&lt;NN&gt;</code> is for one skill. Publish here, then select in Skills → Animation. Common requires matching rigs.</p>':''}</section>`}).join('');
     host.querySelectorAll('.animation-rule-link').forEach(b=>b.addEventListener('click',()=>jump(b.dataset.context,b.dataset.slot)));
   }
   function jump(context,slot){nameQuery='';variantsOnly=false;$('animation-name-search').value='';const s=api.state();s.animationCommon=false;s.animationFilter=(['base','emotions','social'].includes(context))?context:'weapon:'+context;showMissing=true;$('animation-show-missing').checked=true;try{localStorage.setItem(missingKey,'1')}catch{}api.render();const row=[...$('animation-rows').querySelectorAll('tr')].find(r=>r.dataset.context===context&&r.dataset.slot===slot);if(row){row.classList.add('animation-jump-focus');row.scrollIntoView({behavior:'smooth',block:'center'});row.querySelector('[data-open]')?.click()}else $('animation-profile-panel').scrollIntoView({behavior:'smooth',block:'start'});}
@@ -196,9 +211,18 @@
     const confirm=el.querySelector('[data-animation-manual-checked]');if(confirm)confirm.onchange=()=>{manualConfirmChecked=confirm.checked;syncManualConfirm();};
     syncManualConfirm();
   }
+  function openCommonSource(row){
+    const s=api.state();s.animationCommon=false;s.animationCharacter=row.sourceCharacter;
+    s.animationSelected=row.source_binding_id;s.animationFilter=row.scope==='weapon'?'weapon:'+row.weapon_set:row.scope;
+    nameQuery='';variantsOnly=false;$('animation-name-search').value='';api.load();
+  }
+  function replacementRow(clipId){
+    const data=api.state().animations||{};
+    return (data.items||[]).find(row=>row.clip_id===clipId)||(data.commonSources||[]).find(row=>row.clip_id===clipId);
+  }
   function openReplacement(row){replacing=row;replacementPath='';manualConfirmAsset='';manualConfirmChecked=false;renderReplacement();open('animation-replace-dialog')}
   async function chooseReplacement(){try{const result=await api.request('/api/files/choose-character-animation-file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initialPath:api.state().animationFolder})});if(result.path){replacementPath=result.path;renderReplacement()}}catch(e){api.toast(e.message,true)}}
-  async function stageReplacement(){if(!replacing||!replacementPath||busy)return;busy=true;const before=replacing.asset_id;try{const result=await api.request('/api/animations/'+encodeURIComponent(replacing.clip_id)+'/stage-replacement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourcePath:replacementPath})});if(result.assetId!==before)throw Error('Asset ID changed unexpectedly');await api.load();replacing=(api.state().animations?.items||[]).find(r=>r.clip_id===replacing.clip_id)||replacing;renderReplacement();$('animation-replace-result').textContent=result.status==='CHANGED'?'Файл подготовлен. Выполни ручной реимпорт в Studio и затем проверь Roblox.':'Файл не изменился; реимпорт не требуется.'}catch(e){api.toast(e.message,true)}finally{busy=false;$('animation-replace-confirm').disabled=!replacementPath;$('animation-replace-check').disabled=replacing?.status!=='CHANGED'}}
+  async function stageReplacement(){if(!replacing||!replacementPath||busy)return;busy=true;const before=replacing.asset_id;try{const result=await api.request('/api/animations/'+encodeURIComponent(replacing.clip_id)+'/stage-replacement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourcePath:replacementPath})});if(result.assetId!==before)throw Error('Asset ID changed unexpectedly');await api.load();replacing=replacementRow(replacing.clip_id)||replacing;renderReplacement();$('animation-replace-result').textContent=result.status==='CHANGED'?'Файл подготовлен. Выполни ручной реимпорт в Studio и затем проверь Roblox.':'Файл не изменился; реимпорт не требуется.'}catch(e){api.toast(e.message,true)}finally{busy=false;$('animation-replace-confirm').disabled=!replacementPath;$('animation-replace-check').disabled=replacing?.status!=='CHANGED'}}
   async function confirmReplacementManually(){
     if(!replacing||busy||replacing.status!=='CHANGED'||!manualConfirmChecked||manualConfirmAsset!==String(replacing.asset_id))return;
     const row=replacing;
@@ -209,7 +233,7 @@
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({assetId:row.asset_id,sha256:row.sha256,attested:true})});
       await api.load();
-      replacing=(api.state().animations?.items||[]).find(r=>r.clip_id===row.clip_id)||row;
+      replacing=replacementRow(row.clip_id)||row;
       renderReplacement();
       $('animation-replace-result').textContent='Marked USER_ATTESTED (not Cloud verified). Asset ID preserved. Prepare Studio Sync and connect Rojo before Play.';
       api.toast('User attestation recorded · not Roblox-verified');
@@ -223,7 +247,7 @@
       api.toast('Animation Registry exported. Sync Rojo to Studio; then restart Play.');
     }catch(e){status.textContent='Animation export failed: '+e.message;api.toast(e.message,true);}
   }
-  async function checkReplacement(){if(!replacing||busy)return;busy=true;try{const result=await api.request('/api/animations/'+encodeURIComponent(replacing.clip_id)+'/check-replacement',{method:'POST'});await api.load();replacing=(api.state().animations?.items||[]).find(r=>r.clip_id===replacing.clip_id)||replacing;renderReplacement();$('animation-replace-result').textContent=result.confirmed?'Done! Roblox подтвердил новую Approved-версию; Asset ID сохранён.':result.pending?'Ожидание: новой одобренной версии Roblox пока нет.':'Проверка: '+(result.details?.[0]?.message||'нет ожидающей замены.')}catch(e){api.toast(e.message,true)}finally{busy=false;$('animation-replace-confirm').disabled=!replacementPath;$('animation-replace-check').disabled=replacing?.status!=='CHANGED'}}
+  async function checkReplacement(){if(!replacing||busy)return;busy=true;try{const result=await api.request('/api/animations/'+encodeURIComponent(replacing.clip_id)+'/check-replacement',{method:'POST'});await api.load();replacing=replacementRow(replacing.clip_id)||replacing;renderReplacement();$('animation-replace-result').textContent=result.confirmed?'Done! Roblox подтвердил новую Approved-версию; Asset ID сохранён.':result.pending?'Ожидание: новой одобренной версии Roblox пока нет.':'Проверка: '+(result.details?.[0]?.message||'нет ожидающей замены.')}catch(e){api.toast(e.message,true)}finally{busy=false;$('animation-replace-confirm').disabled=!replacementPath;$('animation-replace-check').disabled=replacing?.status!=='CHANGED'}}
   function initColumnWidths(){
     const table=$('animation-main-table');
     if(!table?.querySelectorAll)return;

@@ -20,6 +20,7 @@ local GameOptions = require(Shared:WaitForChild("GameOptions"))
 local AnimationResolver = require(script.Parent:WaitForChild("AnimationResolver"))
 local AnimationTrackCache = require(script.Parent:WaitForChild("AnimationTrackCache"))
 local SocialAnimationPlayback = require(script.Parent:WaitForChild("SocialAnimationPlayback"))
+local SkillCastPlayback = require(script.Parent:WaitForChild("SkillCastPlayback"))
 local MovementController = require(script.Parent.Parent:WaitForChild("MovementController"))
 local AttackUpperBodyComposer = require(script.Parent:WaitForChild("AttackUpperBodyComposer"))
 local NativePlayerLower = require(script.Parent:WaitForChild("NativePlayerLowerTrack"))
@@ -33,6 +34,11 @@ local animator: Animator? = nil
 local cache = nil
 local socialPlayback = nil
 local skillCastTrack = nil
+local function stopSkillCast(fade: number)
+    local session = skillCastTrack
+    skillCastTrack = nil
+    if session then session.playback.Stop(fade) end
+end
 local socialStoppedConnection: RBXScriptConnection? = nil
 local nonCastSlots = {atk=true,attack=true,death=true,damage=true,hit=true}
 local function stopSocial()
@@ -108,7 +114,7 @@ local function clearCharacter()
     AttackUpperBodyComposer.End() -- stop cache-owned tracks before cache destruction
     stopSocial()
     if socialPlayback then socialPlayback:Destroy(); socialPlayback = nil end
-    skillCastTrack = nil
+    stopSkillCast(0)
 	if cache then
 		cache:Destroy()
 	end
@@ -1093,25 +1099,33 @@ end
 
 -- A cast pose uses the same server-created Animator and cache, but does not
 -- acquire social movement lock or become an authoritative attack/life action.
-function CharacterAnimationController.PlaySkillCast(model: Model, row, serial: number, skillId: string): (() -> ())?
-    if character ~= model or not cache or lifeTransition or model:GetAttribute("LifeState") ~= "Alive"
+type CastVisualStart = () -> (() -> ())?
+function CharacterAnimationController.PlaySkillCast(model: Model, row, serial: number, skillId: string,
+    remaining: number, onStarted: CastVisualStart?, terminalGrace: number?): ((() -> ())?, (() -> number?)?)
+    if character ~= model or not cache or lifeTransition or skillCastTrack or model:GetAttribute("LifeState") ~= "Alive"
         or type(row) ~= "table" or type(row.slot) ~= "string" or nonCastSlots[row.slot]
         or not ((row.scope == "base" and row.slot == "cast") or row.scope == "social" or row.scope == "emotions"
-            or (row.scope == "skill" and type(skillId) == "string" and row.slot == skillId .. "_cast"))
+            or (row.scope == "skill" and type(skillId) == "string" and (row.slot == "cast" or row.slot == skillId .. "_cast")))
         or type(row.variant) ~= "number" or row.variant < 1 or row.variant % 1 ~= 0 then return nil end
     local descriptor = AnimationResolver.Resolve(model, row.scope, nil, row.slot, row.variant)
     if not descriptor or descriptor.looped or not tostring(descriptor.animationId or ""):match("^rbxassetid://[1-9]%d*$") then return nil end
     local track = cache:Get(descriptor)
     if not track or track.IsPlaying then return nil end
-    local session = {actor=model, serial=serial, track=track}
+    local playback = SkillCastPlayback.Create(track, animationPlaybackScale(row.slot, descriptor.animationId),
+        remaining, os.clock, onStarted, terminalGrace)
+    if not playback then return nil end
+    local session = {actor=model, serial=serial, playback=playback}
     skillCastTrack = session
-    track.Looped = false
-    track:Play(0.06, 1, animationPlaybackScale(row.slot, descriptor.animationId))
-    return function()
-        if skillCastTrack ~= session then return end
-        skillCastTrack = nil
-        if track.IsPlaying then track:Stop(0.06) end
+    if not playback.Step(0) then stopSkillCast(0); return nil end
+    local function stop()
+        if skillCastTrack == session then stopSkillCast(.06) end
     end
+    local function reverse()
+        if skillCastTrack ~= session or character ~= model or lifeTransition
+            or model:GetAttribute("LifeState") ~= "Alive" then return nil end
+        return playback.Reverse()
+    end
+    return stop, if terminalGrace then reverse else nil
 end
 
 function CharacterAnimationController.PlaySocial(slot: string): boolean
@@ -1163,7 +1177,13 @@ function CharacterAnimationController.Start()
 		task.spawn(bindCharacter, localPlayer.Character)
 	end
 	maintainDeathPose = PerformanceProbe.Wrap("Animation.CharacterLife", maintainDeathPose)
-	RunService.PreAnimation:Connect(maintainDeathPose)
+	RunService.PreAnimation:Connect(function(deltaTimeSim)
+		maintainDeathPose(deltaTimeSim)
+        -- Keep the cast pose in the same animator phase, after the life owner.
+        local session = skillCastTrack
+        if session and (session.actor~=character or lifeTransition or session.actor:GetAttribute("LifeState")~="Alive"
+            or not session.playback.Step(deltaTimeSim)) then stopSkillCast(.06) end
+	end)
 end
 
 return CharacterAnimationController

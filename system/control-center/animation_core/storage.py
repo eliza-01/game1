@@ -283,6 +283,8 @@ class AnimationStorageMixin:
             raise ValueError('standalone animation document must be procedural')
         doc_sha=document_digest(source) if document else ''
         character_id = str(character.get("id") or "")
+        if binding["scope"] == "skill" and binding["slot"] == "cast" and character_id != "human_common":
+            raise ValueError("shared spell casts must be registered under human_common")
         if binding["scope"] == "social":
             allowed = {row["slot"] for row in social_slots_for(gender=str(character.get("gender") or ""))}
             if binding["slot"] not in allowed:
@@ -507,6 +509,8 @@ class AnimationStorageMixin:
         items = self.list_for_character(selected) if selected else []
         selected_row = next((row for row in characters if row['id']==selected), None)
         family = str((selected_row or {}).get('race') or '')
+        if not family and selected.endswith('_common'):
+            family = next((row['race'] for row in characters if selected == row['race'] + '_common'), '')
         shared = self.shared_rows(family) if family else []
         # Common clips which failed Cloud publication must remain reachable
         # even though they are intentionally absent from Runtime/inherited.
@@ -514,9 +518,13 @@ class AnimationStorageMixin:
             pending_common_exists = bool(family and connection.execute(
                 'SELECT 1 FROM animation_bindings WHERE character_id=? LIMIT 1',
                 (family + '_common',)).fetchone())
-        pending_common = ([row for row in self.list_for_character(family + '_common')
-                           if row['status'] in ('LOCAL_ONLY', 'CHANGED')]
-                          if pending_common_exists else [])
+        # Virtual Common sources have no personal rig tab. An unshare must
+        # remove inheritance, not visibility of the still-registered asset.
+        common_sources = []
+        if pending_common_exists:
+            common_id = family + '_common'
+            common_sources = items if selected == common_id else self.list_for_character(common_id)
+        pending_common = [row for row in common_sources if row['status'] in ('LOCAL_ONLY', 'CHANGED')]
         active_common = {(r['scope'], r['weapon_set'], r['slot'], r['variant'])
                          for r in shared if r['status'] == 'PUBLISHED'
                          and str(r['source_character']).endswith('_common')}
@@ -554,6 +562,7 @@ class AnimationStorageMixin:
             "items": items,
             "shared": shared,
             "commonPending": pending_common,
+            "commonSources": common_sources,
             "sharedCandidates": self.shared_candidates(family),
             "inherited": inherited,
             "summary": {

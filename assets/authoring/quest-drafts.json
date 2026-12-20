@@ -1,5 +1,5 @@
 {
-  "revision": 13,
+  "revision": 15,
   "drafts": [
     {
       "startItems": [
@@ -60,6 +60,10 @@
               {
                 "itemId": 41,
                 "count": 1
+              },
+              {
+                "itemId": 61,
+                "count": 100
               }
             ]
           },
@@ -76,6 +80,31 @@
         "gold": 0,
         "xp": 0,
         "items": []
+      }
+    },
+    {
+      "completionMode": "instant",
+      "authorTitle": "Получить меч",
+      "id": "quest_4",
+      "description": "",
+      "giverNpcId": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "turnInNpcId": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "objectives": [],
+      "dialogs": {
+        "offer": "Ржавый. Надеюсь поможет.",
+        "active": "",
+        "ready": "",
+        "completed": ""
+      },
+      "rewards": {
+        "gold": 0,
+        "xp": 0,
+        "items": [
+          {
+            "itemId": 5,
+            "count": 1
+          }
+        ]
       }
     }
   ]

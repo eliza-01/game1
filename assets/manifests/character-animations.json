@@ -24,6 +24,20 @@
   ],
   "clips": [
     {
+      "id": "human_common__skill__cast__01",
+      "characterId": "human_common",
+      "name": "skill_cast_01",
+      "sourcePath": "assets/source/characters/human/common/human_common/animations/skill/skill_cast_01.rbxm",
+      "preparedPath": "assets/source/characters/human/common/human_common/animations/skill/skill_cast_01.rbxm",
+      "sha256": "28b6e610e18bf6ad1709f2be644da2875439a7d3cee3527bd1fce90e68a4b349",
+      "sourceSha256": "28b6e610e18bf6ad1709f2be644da2875439a7d3cee3527bd1fce90e68a4b349",
+      "assetId": "73897461851448",
+      "publishedSha256": "28b6e610e18bf6ad1709f2be644da2875439a7d3cee3527bd1fce90e68a4b349",
+      "moderationState": "Approved",
+      "revision": 2,
+      "status": "PUBLISHED"
+    },
+    {
       "id": "human_common__social__clap__01",
       "characterId": "human_common",
       "name": "social_clap_01",
@@ -978,6 +992,18 @@
   ],
   "bindings": [
     {
+      "id": "binding__human_common__skill__cast__01",
+      "characterId": "human_common",
+      "scope": "skill",
+      "weaponSet": "",
+      "slot": "cast",
+      "variant": 1,
+      "clipId": "human_common__skill__cast__01",
+      "weight": 100,
+      "looped": false,
+      "priority": "Action"
+    },
+    {
       "id": "binding__human_common__social__clap__01",
       "characterId": "human_common",
       "scope": "social",
@@ -1815,6 +1841,17 @@
       "sourceBindingId": "binding__human_female__base__jump_start__01",
       "sourceCharacter": "human_female",
       "assetId": "124331685465753",
+      "status": "PUBLISHED"
+    },
+    {
+      "family": "human",
+      "scope": "skill",
+      "weaponSet": "",
+      "slot": "cast",
+      "variant": 1,
+      "sourceBindingId": "binding__human_common__skill__cast__01",
+      "sourceCharacter": "human_common",
+      "assetId": "73897461851448",
       "status": "PUBLISHED"
     },
     {

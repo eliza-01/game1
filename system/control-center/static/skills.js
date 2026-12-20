@@ -2,7 +2,49 @@
   const form=document.getElementById('skills-form'), select=document.getElementById('skills-select');
   const status=document.getElementById('skills-status'), metadata=document.getElementById('skills-metadata');
   const saveButton=document.getElementById('skills-save'), refreshButton=document.getElementById('skills-refresh');
+  const sigilPanel=document.getElementById('skills-sigil-tuning'), sigilReset=document.getElementById('skills-sigil-reset');
+  const gripAngles=document.getElementById('skills-grip-angles');
+  const teleportPanel=document.getElementById('skills-teleport-cast');
+  const propAngles=document.getElementById('skills-cast-prop-angles');
+  const propAngleFields=['rotationXDeg','rotationYDeg','rotationZDeg'];
+  const gripAngleFields=['animatedWeaponGripPitchDeg','animatedWeaponGripYawDeg','animatedWeaponGripRollDeg'];
+  const sigilPreset='sweet-home-golden-sigil', defaultGlow='#FFF7CC', defaultColumnTransparency=81;
+  const fields=form.elements;
   let snapshot=null, busy=false;
+  function resetSigil() {
+    fields.sigilForward.value=fields.sigilRight.value='0';
+    fields.sigilGlow.value=defaultGlow;
+    fields.sigilColumnTransparency.value=defaultColumnTransparency;
+  }
+  function updateSigil() {
+    const active=fields.castVfx.value===sigilPreset;
+    sigilPanel.hidden=!active;
+    fields.sigilForward.disabled=fields.sigilRight.disabled=fields.sigilGlow.disabled=
+      fields.sigilColumnTransparency.disabled=sigilReset.disabled=!active;
+    if(!active)resetSigil();
+  }
+  function updateGrip() {
+    const active=Boolean(fields.castAnimation.value);
+    fields.animatedWeaponGrip.disabled=!active;
+    if(!active)fields.animatedWeaponGrip.checked=false;
+    const enabled=active&&fields.animatedWeaponGrip.checked;
+    gripAngles.hidden=!enabled;
+    for(const key of gripAngleFields) {
+      fields[key].disabled=!enabled;
+      if(!enabled)fields[key].value='0';
+    }
+  }
+  const isSweetHome=row=>row?.id==='sweet_home'&&row.effect.type==='teleport';
+  function updateTeleport() {
+    const active=isSweetHome(snapshot?.skills.find(item=>item.id===select.value));
+    const withProp=active&&Boolean(fields.castPropModel.value);
+    teleportPanel.hidden=!active;
+    fields.castPropModel.disabled=!active||fields.castPropModel.options.length<2;
+    propAngles.hidden=!withProp;
+    for(const key of propAngleFields)fields[key].disabled=!withProp;
+    fields.propLingerMs.disabled=!withProp;
+    fields.reverseArrivalAnimation.disabled=!active||!fields.castAnimation.value;
+  }
   async function request(options) {
     const response=await fetch('/api/skills',options);
     let data={}; try { data=await response.json(); } catch (_) {}
@@ -35,11 +77,24 @@
     const choices=snapshot.presentationOptions||{}, current=row.presentation||{};
     drawPresentationField(form.elements.castVfx,current.vfx,choices.vfx||[],soundKey,'skills-vfx-help',
       'Visual preset during casting.','No cast VFX presets available.');
-    const castAnimations=(choices.animation||[]).filter(choice=>choice.scope!=='skill'||choice.slot===`${row.id}_cast`);
+    const castAnimations=(choices.animation||[]).filter(choice=>choice.scope!=='skill'||
+      choice.slot===`${row.id}_cast`||(choice.slot==='cast'&&row.kind==='spell'));
     drawPresentationField(form.elements.castAnimation,animationKey(current.animation),castAnimations,animationKey,'skills-animation-help',
       'Published one-shot animation compatible with playable rigs.','Publish a matching cast in Animations → Skill, then select it here.');
     drawPresentationField(form.elements.castSound,current.sound,choices.sound||[],soundKey,'skills-sound-help',
       'Approved one-shot cue from the existing Sound catalog.','No approved one-shot sound cues are available.');
+    fields.sigilForward.value=current.vfxTuning?.forwardStuds??0;
+    fields.sigilRight.value=current.vfxTuning?.rightStuds??0;
+    fields.sigilGlow.value=current.vfxTuning?.glowColor??defaultGlow;
+    fields.sigilColumnTransparency.value=current.vfxTuning?.columnTransparencyPct??defaultColumnTransparency;
+    fields.animatedWeaponGrip.checked=current.animatedWeaponGrip===true;
+    for(const key of gripAngleFields)fields[key].value=current[key]??0;
+    drawPresentationField(fields.castPropModel,current.castProp?.weaponSlug,choices.castProp||[],soundKey,'skills-cast-prop-help',
+      'Uses the synced model and sigil glow color. If the model is not synced, the held weapon stays visible.','No approved published weapon models are available.');
+    for(const key of propAngleFields)fields[key].value=current.castProp?.[key]??0;
+    fields.reverseArrivalAnimation.checked=current.arrival?.reverseAnimation===true;
+    fields.propLingerMs.value=current.arrival?.propLingerMs??0;
+    updateSigil();updateGrip();updateTeleport();
   }
   function draw() {
     const row=snapshot?.skills.find(item=>item.id===select.value);
@@ -78,6 +133,11 @@
   }
   select.addEventListener('change',draw);
   refreshButton.addEventListener('click',load);
+  fields.castVfx.addEventListener('change',updateSigil);
+  fields.castAnimation.addEventListener('change',()=>{updateGrip();updateTeleport();});
+  fields.castPropModel.addEventListener('change',updateTeleport);
+  fields.animatedWeaponGrip.addEventListener('change',updateGrip);
+  sigilReset.addEventListener('click',resetSigil);
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     if(busy||!snapshot)return;
@@ -91,12 +151,44 @@
     row.castMs=Number(form.elements.castMs.value);
     row.cooldownMs=Number(form.elements.cooldownMs.value);
     const presentation={};
-    if(form.elements.castVfx.value)presentation.vfx=form.elements.castVfx.value;
+    if(fields.castVfx.value)presentation.vfx=fields.castVfx.value;
+    if(presentation.vfx===sigilPreset) {
+      const forwardStuds=Number(fields.sigilForward.value), rightStuds=Number(fields.sigilRight.value);
+      const glowColor=fields.sigilGlow.value.toUpperCase(), tuning={};
+      const columnTransparencyPct=fields.sigilColumnTransparency.valueAsNumber;
+      if(forwardStuds)tuning.forwardStuds=forwardStuds;
+      if(rightStuds)tuning.rightStuds=rightStuds;
+      if(glowColor!==defaultGlow)tuning.glowColor=glowColor;
+      if(columnTransparencyPct!==defaultColumnTransparency)tuning.columnTransparencyPct=columnTransparencyPct;
+      if(Object.keys(tuning).length)presentation.vfxTuning=tuning;
+    }
     if(form.elements.castAnimation.value) {
       const [scope,slot,variant]=form.elements.castAnimation.value.split('|');
       presentation.animation={scope,slot,variant:Number(variant)};
+      if(fields.animatedWeaponGrip.checked) {
+        presentation.animatedWeaponGrip=true;
+        for(const key of gripAngleFields) {
+          const angle=Number(fields[key].value);
+          if(angle)presentation[key]=angle;
+        }
+      }
     }
     if(form.elements.castSound.value)presentation.sound=form.elements.castSound.value;
+    if(isSweetHome(row)) {
+      const arrival={};
+      if(fields.castPropModel.value) {
+        const prop={weaponSlug:fields.castPropModel.value};
+        for(const key of propAngleFields) {
+          const angle=Number(fields[key].value);
+          if(angle)prop[key]=angle;
+        }
+        presentation.castProp=prop;
+        const linger=Number(fields.propLingerMs.value);
+        if(linger)arrival.propLingerMs=linger;
+      }
+      if(presentation.animation&&fields.reverseArrivalAnimation.checked)arrival.reverseAnimation=true;
+      if(Object.keys(arrival).length)presentation.arrival=arrival;
+    }
     if(Object.keys(presentation).length)row.presentation=presentation;
     else delete row.presentation;
     busy=true;updateButtons();setStatus('Saving…');

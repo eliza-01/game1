@@ -59,11 +59,13 @@ local function findHairBone(character: Model, name: string): Bone?
     return if bone and bone:IsA("Bone") then bone else nil
 end
 
-function Mount.SocketFrame(target: Bone, kind: string): CFrame
+function Mount.SocketFrame(target: Bone, kind: string, followSocketRotation: boolean?): CFrame
     local parent = target.Parent
     local frame = if parent and parent:IsA("Bone")
         then parent.TransformedWorldCFrame * target.CFrame
         else target.WorldCFrame
+    -- Cosmetics can follow authored pose rotation while keeping native grip contact.
+    if followSocketRotation then frame *= target.Transform.Rotation end
     return frame * correction(kind)
 end
 

@@ -358,6 +358,17 @@ function WeaponEquipService.EquipVisual(actor: Model, slugValue: any, hand: stri
     return weapon, row, nil
 end
 
+-- A trusted, unattached visual. Does not read or write actor equipment.
+function WeaponEquipService.CloneCanonicalVisual(slug: string): (Model?, Attachment?)
+    local _, template = WeaponEquipService.ResolveVisual(slug)
+    if not template then return nil, nil end
+    local copy = template:Clone()
+    if not copy then return nil, nil end
+    local grip = ensureCanonicalRuntimeGrip(copy)
+    if not grip then copy:Destroy(); return nil, nil end
+    return copy, grip
+end
+
 function WeaponEquipService.GetAvailable(slugValue: any): any?
     local slug = string.lower(tostring(slugValue or ""))
     if slug == "" then

@@ -6,7 +6,7 @@
 <link rel="icon" href="data:,">
 <title>Characters</title>
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
-<link rel="stylesheet" href="asset-manager.css?v=skill-presentation-1">
+<link rel="stylesheet" href="asset-manager.css?v=skill-presentation-grip-axes-1">
 <link rel="stylesheet" href="monster-tint-profiles.css?v=790">
 <link rel="stylesheet" href="m337-options.css?v=658">
 <link rel="stylesheet" href="database-history.css?v=779">
@@ -1529,7 +1529,54 @@
           <label class="skills-field"><span>Animation</span><select name="castAnimation" aria-describedby="skills-animation-help"></select><small id="skills-animation-help"></small></label>
           <label class="skills-field"><span>Sound</span><select name="castSound" aria-describedby="skills-sound-help"></select><small id="skills-sound-help"></small></label>
         </div>
+        <div id="skills-sigil-tuning" hidden>
+          <div class="skills-presentation-fields">
+            <label class="skills-field"><span>Forward shift (studs)</span><input name="sigilForward" type="number" min="-10" max="10" step="any" placeholder="0" aria-describedby="skills-sigil-forward-help" disabled><small id="skills-sigil-forward-help">Positive = ahead of the character.</small></label>
+            <label class="skills-field"><span>Side shift (studs)</span><input name="sigilRight" type="number" min="-10" max="10" step="any" placeholder="0" aria-describedby="skills-sigil-right-help" disabled><small id="skills-sigil-right-help">Positive = to the character's right.</small></label>
+            <label class="skills-field"><span>Glow color</span><input name="sigilGlow" type="color" disabled></label>
+            <label class="skills-field"><span>Column transparency (%)</span><input name="sigilColumnTransparency" type="number" min="0" max="100" step="any" required aria-describedby="skills-sigil-column-help" disabled><small id="skills-sigil-column-help">0 = opaque; 100 = invisible. Default: 81%.</small></label>
+          </div>
+          <button id="skills-sigil-reset" type="button" disabled>Reset VFX tuning</button>
+        </div>
+        <div class="skills-grip">
+          <label class="skills-grip-toggle"><input name="animatedWeaponGrip" type="checkbox" aria-describedby="skills-grip-help" disabled> Weapon follows animated grip</label>
+          <small id="skills-grip-help">Applies to normal equipment while the cast animation plays, only when no glowing prop is shown. For the prop, use its local X/Y/Z rotations.</small>
+          <div id="skills-grip-angles" class="skills-presentation-fields" role="group" aria-label="Animated grip angles relative to the character" hidden>
+            <label id="skills-grip-tilt" class="skills-field">
+              <span>Grip tilt (°)</span>
+              <input name="animatedWeaponGripPitchDeg" type="number" min="-180" max="180" step="any" placeholder="0" aria-describedby="skills-grip-tilt-help" disabled>
+              <small id="skills-grip-tilt-help">Positive tilts the top toward the character's back.</small>
+            </label>
+            <label class="skills-field">
+              <span>Grip turn (°)</span>
+              <input name="animatedWeaponGripYawDeg" type="number" min="-180" max="180" step="any" placeholder="0" aria-describedby="skills-grip-turn-help" disabled>
+              <small id="skills-grip-turn-help">Rotates around the character's vertical axis.</small>
+            </label>
+            <label class="skills-field">
+              <span>Grip twist (°)</span>
+              <input name="animatedWeaponGripRollDeg" type="number" min="-180" max="180" step="any" placeholder="0" aria-describedby="skills-grip-twist-help" disabled>
+              <small id="skills-grip-twist-help">Rotates around the character's forward axis.</small>
+            </label>
+            <small class="skills-grip-angles-note">These angles follow the character, not the camera. 0 adds no rotation on that axis.</small>
+          </div>
+        </div>
       </fieldset>
+      <div id="skills-teleport-cast" hidden>
+        <fieldset class="skills-group">
+          <legend>Sweet Home: cast prop and arrival</legend>
+          <label class="skills-field"><span>Glowing prop model</span><select name="castPropModel" aria-describedby="skills-cast-prop-help" disabled></select><small id="skills-cast-prop-help"></small></label>
+          <div id="skills-cast-prop-angles" class="skills-presentation-fields" role="group" aria-label="Prop rotation on local model axes" hidden>
+            <label class="skills-field"><span>Local X rotation (&deg;)</span><input name="rotationXDeg" type="number" min="-180" max="180" step="any" placeholder="0" disabled></label>
+            <label class="skills-field"><span>Local Y rotation (&deg;)</span><input name="rotationYDeg" type="number" min="-180" max="180" step="any" placeholder="0" disabled></label>
+            <label class="skills-field"><span>Local Z rotation (&deg;)</span><input name="rotationZDeg" type="number" min="-180" max="180" step="any" placeholder="0" disabled></label>
+          </div>
+          <div class="skills-grip">
+            <label class="skills-grip-toggle"><input name="reverseArrivalAnimation" type="checkbox" aria-describedby="skills-arrival-reverse-help" disabled> Play cast animation in reverse on arrival</label>
+            <small id="skills-arrival-reverse-help">Available when a cast animation is selected.</small>
+          </div>
+          <label class="skills-field"><span>Keep prop after arrival (ms)</span><input name="propLingerMs" type="number" min="0" max="5000" step="1" placeholder="0" aria-describedby="skills-prop-linger-help" disabled><small id="skills-prop-linger-help">0 removes the prop immediately. Requires a prop model.</small></label>
+        </fieldset>
+      </div>
     </form>
     <div class="skills-actions">
       <button id="skills-save" type="submit" form="skills-form" disabled>Save</button>
@@ -1622,7 +1669,7 @@
 <script src="sound-timelines.js?v=8337"></script>
 <script src="sounds.js?v=814"></script>
 <script src="items.js?v=registered-2"></script>
-<script src="skills.js?v=presentation-skill-1"></script>
+<script src="skills.js?v=cast-prop-arrival-1"></script>
 <script src="npc-ui.js?v=npc-ux2"></script>
 <script src="npc-shop-picker.js?v=registered-2"></script>
 <script src="npc-shop-editor.js?v=compact-shop-1"></script>
@@ -1633,7 +1680,7 @@
 <script src="interface-icons.js?v=739"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>
-<script src="character-animation-ui.js?v=8336-skill-1"></script>
+<script src="character-animation-ui.js?v=8336-common-retained"></script>
 <script src="animation-publish-queue-core.js?v=474"></script>
 <script src="animation-publish-queue.js?v=474"></script>
 <script src="native-animation-layers.js?v=688"></script>

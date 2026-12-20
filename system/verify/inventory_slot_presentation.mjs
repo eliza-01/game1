@@ -5,7 +5,7 @@ const {LuauState}=await import(process.env.LUAU_WEB_MODULE||'luau-web');
 const root=new URL('../../',import.meta.url), read=p=>readFileSync(new URL(p,root),'utf8');
 const modules={WindowHeaderDrag:'src/client/WindowHeaderDrag.luau',InventorySocialList:'src/client/inventory/InventorySocialList.luau',UiInputMode:'src/client/UiInputMode.luau',WalletHud:'src/client/combat/WalletHud.luau',MobileLayout:'src/client/character/mobile/MobileLayout.luau',MobileControlsView:'src/client/character/mobile/MobileControlsView.luau',
  InventoryItemPopup:'src/client/inventory/InventoryItemPopup.luau',HudIcons:'src/client/HudIcons.luau',DevInventoryConfig:'src/shared/inventory/DevInventoryConfig.luau',
- InventorySlotVisual:'src/client/inventory/InventorySlotVisual.luau',InventoryPanel:'src/client/inventory/InventoryPanel.luau',
+ InventorySlotVisual:'src/client/inventory/InventorySlotVisual.luau',SkillCooldownOverlay:'src/client/inventory/SkillCooldownOverlay.luau',SkillClient:'src/client/inventory/SkillClient.luau',InventoryPanel:'src/client/inventory/InventoryPanel.luau',
  InventoryKeyList:'src/client/inventory/InventoryKeyList.luau',DevInventoryView:'src/client/inventory/DevInventoryView.luau',
  HotbarBindings:'src/client/inventory/HotbarBindings.luau',DevInventoryController:'src/client/inventory/DevInventoryController.luau'};
 const vm=await LuauState.createAsync();
@@ -25,6 +25,8 @@ UDim2.fromScale=function(x,y)return UDim2.new(x,0,y,0)end
 UDim2.fromOffset=function(x,y)return UDim2.new(0,x,0,y)end
 local function color(r,g,b)return string.format("%02x%02x%02x",r,g,b)end
 local Color3={fromRGB=color,new=color}
+local NumberSequence={new=function(points)return points end}
+local NumberSequenceKeypoint={new=function(time,value)return {Time=time,Value=value} end}
 local codes={};for i,name in ipairs({"One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Zero"})do
  codes[name]={Name=name,Value=48+(i%10)}
 end
@@ -75,8 +77,14 @@ local function object(kind)
  end})
 end
 local Instance={new=object}
-local workspace={GetServerTimeNow=function()return 0 end}
-local function node(name)return {Name=name,WaitForChild=function(_,key)return node(key) end,FindFirstChild=function()return nil end}end
+local workspace={}
+local function node(name)
+ return {Name=name,WaitForChild=function(_,key)return node(key) end,FindFirstChild=function(_,key)
+  if name=="Game1Shared" and key=="skills" then return node(key) end
+  if name=="skills" and key=="SkillCatalog" then return {Name=key,IsA=function(_,kind)return kind=="ModuleScript"end} end
+  return nil
+ end}
+end
 local ui=object("PlayerGui");local headerHits={}
 function ui:GetGuiObjectsAtPosition()return headerHits end
 local wallet=object("ScreenGui");wallet.DisplayOrder=20;wallet.Parent=ui
@@ -150,11 +158,25 @@ function consume:InvokeServer(id,seen,avatar)
  return {ok=true}
 end
 local remotes=object("Folder");get.Parent=remotes;use.Parent=remotes;consume.Parent=remotes;changes.Parent=remotes
+remotes.ChildAdded,remotes.ChildRemoved=sig(),sig()
+local skillEvent=object("RemoteEvent");skillEvent.Name="SkillState";skillEvent.OnClientEvent=sig();skillEvent.Parent=remotes
+local skillRequest=object("RemoteEvent");skillRequest.Name="SkillRequest";skillRequest.Parent=remotes
+function skillRequest:FireServer(id,destination)self.last={id,destination} end
+local skillSnapshot=object("RemoteFunction");skillSnapshot.Name="SkillSnapshot";skillSnapshot.Parent=remotes
+local skillDeadlines={}
+function skillSnapshot:InvokeServer()return {ready=true,skills={"sweet_home","second"},cooldowns=table.clone(skillDeadlines)} end
+local function skillPacket(status,id,serial,fields)
+ local packet={status=status,skillId=id,serial=serial}
+ for key,value in pairs(fields or {})do packet[key]=value end
+ if packet.cooldownEndsAt then skillDeadlines[id]=packet.cooldownEndsAt end
+ skillEvent.OnClientEvent:Fire(packet)
+end
 local ReplicatedStorage={WaitForChild=function(_,key)return if key=="Game1Remotes" then remotes else node(key)end}
 local ContentProvider={PreloadAsync=function()end,GetAssetFetchStatus=function()return "Success"end}
 local game={GetService=function(_,key)return ({Players=Players,UserInputService=Input,ContextActionService=Actions,
- GuiService=GuiService,TextService=TextService,ReplicatedStorage=ReplicatedStorage,ContentProvider=ContentProvider})[key]end}
+ GuiService=GuiService,TextService=TextService,ReplicatedStorage=ReplicatedStorage,ContentProvider=ContentProvider,Workspace=workspace})[key]end}
 local time,timers=0,{}
+workspace.GetServerTimeNow=function()return time end
 local os={clock=function()return time end}
 local task={spawn=function(fn)fn()end,delay=function(seconds,fn)timers[#timers+1]={at=time+seconds,run=fn}end}
 local function advance(dt)
@@ -169,7 +191,10 @@ local sprites={};for _,name in {"InventoryToggle","Coins","GearHead","GearShould
 local rects={};for _,name in pairs(sprites)do rects[name]={0,0,20,20} end
 local locale="ru-ru"
 local journalOpens=0
-local cache={SkillClient={Create=function(_,changed) local state={ready=false,skills={},cooldowns={}};changed(state);return {State=function()return state end,Refresh=function()end,Destroy=function()end,Cast=function()return false end} end},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function()return true end},HudButtonTheme={Apply=function()end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health"} else nil end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else key end,
+local cache={SkillCatalog={skills={
+ {id="sweet_home",iconKey="sample_art",name={["en-us"]="Sweet Home"},cooldownMs=30000},
+ {id="second",iconKey="sample_art",name={["en-us"]="Test Second"},cooldownMs=8000},
+}},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function()return true end},HudButtonTheme={Apply=function()end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health"} else nil end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else key end,
  Has=function(key)return key=="items.blank_tool"end,Current=function()return locale end,Changed=sig()},
  HudIconArt={DefaultSprites=sprites,Bindings={sample_art={Image="rbxassetid://777",Rect={4,2,60,30}}},Atlas={Image="rbxassetid://777",Sprites=rects}},
  HudPressFeedback={Bind=function()end},WeaponSelectionConfig={Enabled=true,HotbarCooldownSeconds=0},PublishedDebugAccess={ClientAllowed=function()return true end}}
@@ -539,6 +564,70 @@ assert(not item(1).Visible and not item(5).Visible and not item(13).Visible)
 all.Activated:Fire()
 assert(item(1).Visible and item(13).Visible)
 commit("");setRows(oldRows)
+
+do
+ local function checkDesktopCooldowns()
+  -- Actual skill remote -> inventory controller -> hotbar and Skills-tab masks.
+  local function skillMask(button)return button:FindFirstChild("SkillCooldown") end
+  local function shown(button)
+   local overlay=skillMask(button)
+   return overlay and overlay.Visible or false
+  end
+  local function textOf(button)return assert(skillMask(button):FindFirstChild("RemainingSeconds")) end
+  local function darkAt(overlay,x,y)
+   local half=overlay:FindFirstChild(if x>0 then "RightHalf" else "LeftHalf")
+   if not half.Visible then return false end
+   local dim=half:FindFirstChild("Dim")
+   local gradient=dim:FindFirstChildOfClass("UIGradient")
+   local angle=math.rad(gradient.Rotation)
+   return x*math.cos(angle)+y*math.sin(angle)>0
+  end
+  if not panel.Visible then desktopBag.Activated:Fire() end
+  local skillTab=assert(panel:FindFirstChild("Tab_skills"))
+  skillTab.Activated:Fire()
+  local skills=assert(panel:FindFirstChild("Inventory"):FindFirstChild("SkillGrid"))
+  local skill1,skill2=assert(skills:FindFirstChild("Skill1")),assert(skills:FindFirstChild("Skill2"))
+  place(skill1,320,290);place(skill2,390,290)
+  local hot4=assert(bar:FindFirstChild("Shortcut4"))
+  drop(skill1,hot3,M1);drop(skill2,hot4,M1)
+  assert(bindings.BoundItem(3).skillId=="sweet_home" and bindings.BoundItem(4).skillId=="second")
+  click(hot3,M1)
+  assert(skillRequest.last[1]=="sweet_home" and not skillMask(hot3))
+  skillPacket("started","sweet_home",100,{endsAt=time+3})
+  assert(not skillMask(hot3) and not skillMask(skill1))
+  advance(3)
+  skillPacket("resolved","sweet_home",100,{cooldownEndsAt=time+30})
+  skillPacket("resolved","second",101,{cooldownEndsAt=time+8})
+  local mask=assert(skillMask(hot3))
+  local feedback=bar:FindFirstChild("SkillFeedback")
+  assert(mask.Visible and not mask.Active and not mask.Interactable and textOf(hot3).Text=="30")
+  assert(mask.Size.X.Offset==art(hot3).Size.X.Offset and textOf(hot3).ZIndex<key(3).ZIndex)
+  assert(textOf(hot4).Text=="8" and textOf(skill1).Text=="30" and textOf(skill2).Text=="8")
+  assert(not feedback.Visible and not skillMask(hot1) and not skillMask(item(2)))
+  for _,v in {{.25,-.25},{.25,.25},{-.25,.25},{-.25,-.25}}do assert(darkAt(mask,v[1],v[2])) end
+  advance(7.5)
+  assert(skillMask(hot3)==mask and textOf(hot3).Text=="23" and textOf(hot4).Text=="1")
+  assert(not darkAt(mask,.25,-.25) and darkAt(mask,.25,.25) and darkAt(mask,-.25,.25) and darkAt(mask,-.25,-.25))
+  advance(7.5)
+  assert(not shown(hot4) and not shown(skill2) and textOf(hot3).Text=="15")
+  assert(not darkAt(mask,.25,-.25) and not darkAt(mask,.25,.25) and darkAt(mask,-.25,.25) and darkAt(mask,-.25,-.25))
+  advance(7.5)
+  assert(textOf(hot3).Text=="8" and not darkAt(mask,-.25,.25) and darkAt(mask,-.25,-.25))
+  drop(hot3,hot10,M1)
+  assert(not shown(hot3) and shown(hot10) and textOf(hot10).Text=="8")
+  local page=bar:FindFirstChild("HotbarPage")
+  page.Activated:Fire();assert(not shown(hot10))
+  page.Activated:Fire();assert(shown(hot10) and textOf(hot10).Text=="8")
+  skillPacket("failed","sweet_home",0,{reason="destination_blocked"})
+  assert(feedback.Visible and not string.find(feedback.Text,"8",1,true))
+  panel:FindFirstChild("Close").Activated:Fire()
+  assert(not shown(skill1) and shown(hot10) and not skillMask(bar:FindFirstChild("SkillDestination")))
+  advance(7.5)
+  assert(not shown(hot10) and not feedback.Visible)
+ end
+ checkDesktopCooldowns()
+end
+all.Activated:Fire()
 wallet:Destroy()
 -- Real WalletHud entry point with Studio phone emulation: keyboard and mouse
 -- are available, even when synthetic keyboard controls alter PreferredInput.
@@ -764,11 +853,39 @@ assert(hint.Visible and hint:FindFirstChild("ItemName").Text=="Test Axe")
 hint:FindFirstChild("Dismiss").Activated:Fire()
 drop(packedTool,offhand,TOUCH)
 assert(character:GetAttribute("EquippedItemInstanceId")=="modern-axe" and art(mobileRight) and not art(packedTool))
+do
+ local function checkTouchCooldowns()
+  local function skillMask(button)return button:FindFirstChild("SkillCooldown") end
+  local function shown(button)
+   local overlay=skillMask(button)
+   return overlay and overlay.Visible or false
+  end
+  local function textOf(button)return assert(skillMask(button):FindFirstChild("RemainingSeconds")) end
+  phoneBag:FindFirstChild("Tab_skills").Activated:Fire()
+  local phoneSkill=assert(phoneBag:FindFirstChild("Inventory"):FindFirstChild("SkillGrid"):FindFirstChild("Skill1"))
+  local phoneShort1=assert(touchBar:FindFirstChild("Shortcut1"))
+  place(phoneSkill,245,225);place(phoneShort1,180,650)
+  drop(phoneSkill,phoneShort1,TOUCH)
+  assert(bindings.BoundItem(1).skillId=="sweet_home")
+  skillPacket("resolved","sweet_home",102,{cooldownEndsAt=time+30})
+  assert(shown(phoneShort1) and shown(phoneSkill) and textOf(phoneShort1).Text=="30")
+  assert(not touchKey.Visible and touchKey.Text=="" and skillMask(phoneShort1).Size.X.Offset==art(phoneShort1).Size.X.Offset)
+  bindings.AssignSkill(7,{skillId="sweet_home",slug="sweet_home",iconKey="sample_art"})
+  changes.OnClientEvent:Fire({items=rows,revision=revision})
+  assert(not touchBar:FindFirstChild("Shortcut7").Visible and not skillMask(touchBar:FindFirstChild("Shortcut7")))
+  phoneBag:FindFirstChild("Close").Activated:Fire()
+  assert(shown(phoneShort1) and not shown(phoneSkill))
+  advance(30)
+  assert(not shown(phoneShort1))
+ end
+ checkTouchCooldowns()
+end
 return true
 `;
 try {
  for (const [name,path] of Object.entries(modules)) vm.loadstring(read(path),name,true);
  const source=[pre,...Object.entries(modules).map(([name,path])=>'defs.'+name+'=function()\n'+read(path)+'\nend'),post].join('\n');
  try {assert.deepEqual(await vm.loadstring(source,'inventory-slot-attach',true)(),[true]);} catch(e) {const i=Number(String(e).match(/:([0-9]+):/)?.[1]); if(i) console.error(source.split(String.fromCharCode(10)).slice(i-3,i+2).join(String.fromCharCode(10))); throw e;}
+ console.log('PASS: server-confirmed skill icon cooldown, clockwise quarters, active countdown, expiry, failure notices, rebind, page and touch');
  console.log('PASS: Controller.Attach pointer/keyboard/touch; inventory item information and consumption; confirmed hotbar toggles, same-GUID double click, GUID drop to either hand, native bow, two-handed and pair layouts, hover and touch skill hint, linked-hand icon drag, stale/cancel guards, transparent corner numbers, 5 touch/10 desktop, stable preferred-input alternation, portrait/landscape safe-area footer and no overlap with the actual stick/dock.');
 } finally {vm.destroy();}

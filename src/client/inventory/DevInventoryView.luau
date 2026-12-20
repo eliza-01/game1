@@ -277,39 +277,67 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         Hands = hands, PopupRoot = popup.Root, PopupClose = popup.Close, PopupUse = popup.Use, RenderPopup = popup.Render,
         RenderStats = panel.RenderStats, StatAttributes = Panel.StatAttributes}
     local ownedStatus = "ready"
+    local skillCooldowns, skillDurations = {}, {}
+    local hotbarSkills, bookSkills = {}, {}
+    local cooldownTickPending = false
+
+    local function trackSkill(slots, visual, row)
+        local id = if visual.Button.Visible and row then row.skillId else nil
+        if id ~= slots[visual] then
+            if slots[visual] then visual.SetCooldown(0, 0) end
+            slots[visual] = id
+        end
+    end
+
+    local function paintCooldowns(slots, now)
+        local active = false
+        for visual, id in pairs(slots) do
+            local deadline, duration = skillCooldowns[id], skillDurations[id]
+            local remaining = if now and type(deadline) == "number" and deadline < math.huge
+                then deadline - now else 0
+            if remaining > 0 and duration then
+                visual.SetCooldown(remaining, duration)
+                active = true
+            else
+                visual.SetCooldown(0, 0)
+            end
+        end
+        return active
+    end
+
+    local function drawCooldowns()
+        if not gui.Parent then return end
+        local now = if gui.Enabled and next(skillCooldowns) then workspace:GetServerTimeNow() else nil
+        local activeHotbar = paintCooldowns(hotbarSkills, now)
+        local activeBook = paintCooldowns(bookSkills, if panel.Root.Visible and skillGrid.Visible then now else nil)
+        if (activeHotbar or activeBook) and not cooldownTickPending then
+            cooldownTickPending = true
+            task.delay(1/30, function()
+                cooldownTickPending = false
+                drawCooldowns()
+            end)
+        end
+    end
+
     local skillFeedbackGeneration = 0
     function view.SetSkillState(state)
         skillFeedbackGeneration += 1
         local generation = skillFeedbackGeneration
-        local function draw()
-            if generation~=skillFeedbackGeneration or not gui.Parent then return end
-            local now=workspace:GetServerTimeNow()
-            local active=state.active
-            local ends=active and active.endsAt
-            local cooldown=0
-            for _,deadline in pairs(state.cooldowns or {}) do
-                if type(deadline)=="number" then cooldown=math.max(cooldown,deadline) end
-            end
+        skillCooldowns = state.cooldowns or {}
+        drawCooldowns()
+        if state.reason then
             local russian=Language.Current()=="ru-ru"
-            local remaining=if type(ends)=="number" then math.max(0,ends-now) else 0
-            local left=if type(cooldown)=="number" then math.max(0,cooldown-now) else 0
-            if remaining>0 then
-                skillFeedback.Text=(if russian then "Подготовка: " else "Casting: ")..string.format("%.1f",remaining)
-            elseif left>0 then
-                skillFeedback.Text=(if russian then "Откат: " else "Cooldown: ")..string.format("%.1f",left)
-            elseif state.reason then
-                local reasons={casting={"Already casting","Уже идёт подготовка"},cooldown={"Skill is recharging","Умение восстанавливается"},
+            local reasons={casting={"Already casting","Уже идёт подготовка"},cooldown={"Skill is recharging","Умение восстанавливается"},
                     character_unavailable={"Character unavailable","Персонаж недоступен"},skill_unavailable={"Skill unavailable","Умение недоступно"},
                     destination_unavailable={"Destination unavailable","Точка недоступна"},destination_ambiguous={"Destination is ambiguous","Неоднозначная точка"},
                     destination_blocked={"Destination is blocked","Точка занята"},stunned={"Interrupted by stun","Оглушение прервало заклинание"},busy={"Wait a moment","Подожди немного"}}
-                local message=reasons[state.reason] or {"Skill unavailable","Умение недоступно"}
-                skillFeedback.Text=message[if russian then 2 else 1]
-            else skillFeedback.Visible=false;return end
+            local message=reasons[state.reason] or {"Skill unavailable","Умение недоступно"}
+            skillFeedback.Text=message[if russian then 2 else 1]
             skillFeedback.Visible=true
-            if remaining>0 or left>0 then task.delay(.2,draw)
-            else task.delay(3,function() if generation==skillFeedbackGeneration then skillFeedback.Visible=false end end) end
+            task.delay(3,function() if generation==skillFeedbackGeneration and gui.Parent then skillFeedback.Visible=false end end)
+        else
+            skillFeedback.Visible=false
         end
-        draw()
     end
     local statuses = {
         ready = {"Studio · PostgreSQL", "Studio · PostgreSQL"},
@@ -454,6 +482,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
 
     function view.SetAvailable(available)
         gui.Enabled = available
+        drawCooldowns()
     end
     local pageTransition = false
     function view.SwitchPage(animate, switch)
@@ -489,6 +518,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         handHint.SetOpen(open)
         gui.DisplayOrder = if open then (if touchLayout then 1000 else 140) else 21
         wallet.DisplayOrder = if open and not touchLayout then 141 else walletOrder
+        drawCooldowns()
     end
     local activeTab = "all"
     local inventoryPage = 1
@@ -560,6 +590,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             visual.Resize(slotSize,uiScale,if touchLayout then Panel.GearIconSize else nil)
             visual.SetMobileBorder(touchLayout,uiScale)
             visual.Draw(skillRows[i])
+            trackSkill(bookSkills, visual, skillRows[i])
         end
         keyList.SetVisible(showingKeys)
         if showingKeys then keyList.Render(keyRows) end
@@ -595,8 +626,10 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         for i, visual in ipairs(hotbarVisuals) do
             local item = bindings.BoundItem(i)
             visual.Draw(item)
+            trackSkill(hotbarSkills, visual, item)
             visual.Stroke.Color = item and (item.instanceId or item.slug) == equipped and SELECTED or BORDER
         end
+        drawCooldowns()
     end
     function view.RenderKeys(rows)
         keyRows = rows
@@ -604,7 +637,13 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     end
     function view.RenderSkills(rows, ready)
         table.clear(skillRows)
-        for i,row in ipairs(rows) do if i<=#skillButtons then skillRows[i]=row end end
+        table.clear(skillDurations)
+        for i,row in ipairs(rows) do
+            if i<=#skillButtons then skillRows[i]=row end
+            if type(row.cooldownMs)=="number" and row.cooldownMs>0 and row.cooldownMs<=86400000 then
+                skillDurations[row.skillId]=row.cooldownMs/1000
+            end
+        end
         skillStatus.Visible = not ready
         skillStatus.Text = if Language.Current()=="ru-ru" then "Умения недоступны" else "Skills unavailable"
         if lastBindings then drawInventory(lastBindings) end
@@ -613,6 +652,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         activeTab = key
         panel.SetTab(key)
         if lastBindings then drawInventory(lastBindings) end
+        drawCooldowns()
     end
     -- Input mode can change while a desktop-only category is selected.
     local setTouchLayout = view.SetTouchLayout

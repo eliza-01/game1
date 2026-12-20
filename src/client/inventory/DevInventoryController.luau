@@ -100,7 +100,7 @@ function Controller.Attach(wallet, plate)
             for _,skill in ipairs(catalog.skills) do
                 if type(skill)=="table" and allowed[skill.id] and type(skill.name)=="table" then
                     table.insert(rows,{slug=skill.id,skillId=skill.id,iconKey=skill.iconKey,
-                        name=skill.name[Language.Current()] or skill.name["en-us"] or skill.id})
+                        name=skill.name[Language.Current()] or skill.name["en-us"] or skill.id,cooldownMs=skill.cooldownMs})
                 end
             end
         end

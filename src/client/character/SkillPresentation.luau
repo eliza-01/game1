@@ -5,14 +5,22 @@ function Presentation.Create(player, clock, schedule, lookup, effects)
     local current = nil
     local latestSerial = 0
 
+    local function cleanup(fn)
+        local ok, err = pcall(fn)
+        if not ok then warn("[game1][skills] presentation cleanup: " .. tostring(err)) end
+    end
+
+    local function clearEffects(session)
+        for _, fn in ipairs(session.cleanups) do cleanup(fn) end
+        table.clear(session.cleanups)
+    end
+
     local function clear()
         local session = current
         current = nil
         if session then
-            for _, cleanup in ipairs(session.cleanups) do
-                local ok, err = pcall(cleanup)
-                if not ok then warn("[game1][skills] presentation cleanup: " .. tostring(err)) end
-            end
+            if session.stopProgress then cleanup(session.stopProgress) end
+            clearEffects(session)
         end
     end
 
@@ -28,13 +36,26 @@ function Presentation.Create(player, clock, schedule, lookup, effects)
         if not actor or actor ~= player.Character or not actor.Parent then return end
         latestSerial = packet.serial
         clear()
+        local session = {actor=actor, serial=packet.serial, cleanups={}}
+        current = session
+        -- Both stamps come from the same accepted packet; their difference is
+        -- the server's cast duration, not a local/server clock comparison.
+        if effects.progress and type(packet.serverTime) == "number" then
+            local durationMs = (packet.endsAt - packet.serverTime) * 1000
+            if durationMs > 0 and durationMs <= 3600000 then
+                local ok, stop = pcall(effects.progress, actor, durationMs)
+                if ok then
+                    if type(stop) == "function" then session.stopProgress = stop end
+                else
+                    warn("[game1][skills] progress presentation: " .. tostring(stop))
+                end
+            end
+        end
         local remaining = packet.endsAt - clock()
         if remaining <= 0 or remaining ~= remaining or remaining > 3600 then return end
         local spec = lookup(packet.skillId)
         local cfg = spec and spec.presentation
         if type(cfg) ~= "table" then return end
-        local session = {actor=actor, serial=packet.serial, cleanups={}}
-        current = session
         for _, name in ipairs({"vfx", "animation", "sound"}) do
             local choice = cfg[name]
             if choice ~= nil then
@@ -49,7 +70,7 @@ function Presentation.Create(player, clock, schedule, lookup, effects)
             end
         end
         schedule(remaining, function()
-            if current == session then clear() end
+            if current == session then clearEffects(session) end
         end)
     end
 
@@ -66,6 +87,7 @@ function Presentation.Start(player, remotes, animations)
     local shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
     local workspace = game:GetService("Workspace")
     local owner = script.Parent.Parent
+    local progress = require(script.Parent:WaitForChild("CastProgressView"))
     local visuals = require(owner:WaitForChild("combat"):WaitForChild("BuffCastVisuals"))
     local audio = require(owner:WaitForChild("audio"):WaitForChild("SoundEngine"))
     local cueData = require(shared:WaitForChild("audio"):WaitForChild("SoundEnvironmentData"))
@@ -95,6 +117,7 @@ function Presentation.Start(player, remotes, animations)
     if #warm > 0 then audio.WarmCues(warm,audio.Priority.Character) end
     local state = Presentation.Create(player, function() return workspace:GetServerTimeNow() end, task.delay,
         function(id) return byId[id] end, {
+            progress=function(actor, durationMs) return progress.Play(player, actor, durationMs) end,
             vfx=function(actor, preset)
                 if preset == "cast-aura" then return visuals.Play(actor, Color3.fromRGB(185,150,255)) end
             end,

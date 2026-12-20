@@ -267,10 +267,10 @@ return table.freeze({
 		}),
 	}),
 	startPlot = table.freeze({
-		selectionEnabled = false,
+		selectionEnabled = true,
 		debugEnabled = true,
 		debugPlotIndex = 31,
-		debugHouseSlug = "house_level2_01",
+		debugHouseSlug = "house_level1_01",
 	}),
 	npcOverhead = table.freeze({
 		desktop = table.freeze({

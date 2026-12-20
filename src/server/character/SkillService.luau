@@ -55,6 +55,8 @@ local function destination(player, actor, mode)
         end
         if target then
             frame = Orientation.Upright(if target:IsA("Bone") then target.TransformedWorldCFrame else target.WorldCFrame,target:IsA("Bone"),Config.RootAnchorOffset)
+            if not frame then return nil,"destination_unavailable" end
+            return Clearance.ResolveLand(actor,frame)
         else
             -- A plot with a house but without its required socket must fail closed.
             local hasHouse=false

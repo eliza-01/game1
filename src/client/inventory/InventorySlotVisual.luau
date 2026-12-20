@@ -1,5 +1,6 @@
 -- A shared visual slot. Hotbar key overlays never read inventory quantities.
 local TextService = game:GetService("TextService")
+local CooldownOverlay = require(script.Parent:WaitForChild("SkillCooldownOverlay"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Visual = {}
@@ -72,7 +73,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
         badge.Font = BADGE_FONT
         badge.Text = shortcutKey or ""
         badge.Visible = false
-        badge.ZIndex = z + 3
+        badge.ZIndex = z + (if isShortcut then 5 else 3)
         badge.AnchorPoint = Vector2.new(1, 1)
         if equipmentSlot then
             badge.BackgroundColor3 = theme.Badge.Background
@@ -93,6 +94,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
 
     local size, scale, iconLimit = 0, 1, nil
     local icon, currentIcon, placeholder, socialIcon
+    local cooldownView, iconSize = nil, 0
     local badgeHeight = 0
     local function layoutBadge()
         if not badge then return end
@@ -119,6 +121,8 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
         local inset = math.ceil(ICON_INSET / scale)
         local artSize = math.max(0, size - 2 * inset)
         if iconLimit then artSize = math.min(size, iconLimit) end
+        iconSize = artSize
+        if cooldownView then cooldownView.Resize(artSize) end
         if icon then
             icon.Size = UDim2.fromOffset(artSize, artSize)
             icon.Visible = artSize > 0
@@ -154,6 +158,13 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
             badge.Text=if visible then shortcutKey else ""
             layoutBadge()
             layoutArt()
+        end,
+        SetCooldown = function(remaining, duration)
+            if remaining > 0 and not cooldownView then
+                cooldownView = CooldownOverlay.Create(button)
+                cooldownView.Resize(iconSize)
+            end
+            if cooldownView then cooldownView.Draw(remaining, duration) end
         end,
         Draw = function(item, linked)
             local badgeValue = if isShortcut then (if showShortcut then shortcutKey else "")

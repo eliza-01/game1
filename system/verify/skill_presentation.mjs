@@ -60,10 +60,121 @@ assert(#closed==9)
 s.OnState(frame("started",5,second,103,"unconfigured"))
 assert(#opened==9)
 s.Reset()
+
+local durations, barCloses, effectCloses, effectTimers = {}, 0, 0, {}
+local p = P.Create(player, function() return now end, function(_,fn) table.insert(effectTimers,fn) end,
+    function(id) return if id=="sweet_home" then {presentation={vfx="cast-aura"}} else nil end,
+    {progress=function(actor, milliseconds)
+        assert(actor==player.Character)
+        table.insert(durations,milliseconds)
+        return function() barCloses+=1 end
+    end, vfx=function() return function() effectCloses+=1 end end})
+local function cast(status, serial, actor, start, finish, id)
+    local packet = frame(status,serial,actor,finish,id)
+    packet.serverTime = start
+    p.OnState(packet)
+end
+now=101.5 -- a delayed start still gets the full local duration
+cast("started",10,second,100,103)
+cast("started",10,second,100,103)
+cast("started",11,first,100,103) -- not the owner, does not consume serial
+assert(#durations==1 and durations[1]==3000 and #effectTimers==1)
+effectTimers[1]() -- existing VFX timer must not truncate the local bar
+assert(effectCloses==1 and barCloses==0)
+cast("resolved",9,second)
+cast("failed",10,first)
+assert(barCloses==0)
+cast("resolved",10,second)
+assert(effectCloses==1 and barCloses==1)
+now=999 -- synchronised clock not needed for the timer, even without VFX config
+cast("started",11,second,100,102,"no_presentation")
+assert(durations[2]==2000)
+cast("failed",11,second)
+assert(barCloses==2)
+cast("started",12,second,100,100) -- instant cast
+assert(#durations==2)
+cast("started",13,second,100,103)
+p.RemoveCharacter(second)
+assert(#durations==3 and barCloses==3)
 return true
 `;
   assert.deepEqual(await vm.loadstring(`local function loadPresentation()\n${module}\nend\n${spec}`,'skill-presentation',true)(),[true]);
   console.log('PASS: skill presentation start, stale/refused casts, terminal, respawn, fallback');
+
+  const progress = read('src/client/character/CastProgressView.luau');
+  const viewSpec = String.raw`
+local instances={}
+local function object(class)
+    local self={ClassName=class}
+    function self:IsA(kind) return class==kind end
+    function self:SetAttribute(key,val) self[key]=val end
+    function self:Destroy() self.destroyed=true;self.Parent=nil end
+    table.insert(instances,self)
+    return self
+end
+local TweenService={}
+local tween
+function TweenService:Create(fill,info,goal)
+    local done
+    tween={fill=fill,info=info,goal=goal}
+    tween.Completed={Once=function(_,fn)
+        done=fn
+        return {Disconnect=function()done=nil end}
+    end}
+    function tween:Play() self.played=true end
+    function tween:Cancel() self.cancels=(self.cancels or 0)+1 end
+    function tween:Complete() self.fill.Size=self.goal.Size;if done then done() end end
+    return tween
+end
+local modulePath={}
+function modulePath:WaitForChild() return self end
+local game={GetService=function(_,key) if key=="TweenService" then return TweenService end return modulePath end}
+local function require()
+    return {IsCustom=function(player)return player.custom end,Get=function(player)return player.root end}
+end
+local function vec(x,y,z) return {X=x,Y=y,Z=z} end
+local UDim2={fromOffset=vec,fromScale=vec}
+local Vector3={new=vec}
+local Vector2={zero=vec(0,0)}
+local Color3={fromRGB=vec}
+local TweenInfo={new=function(time,style)return {time=time,style=style} end}
+local Enum={EasingStyle={Linear="Linear"}}
+local Instance={new=object}
+local function loadView()
+__MODULE__
+end
+local V=loadView()
+local gui=object("PlayerGui")
+local head=object("BasePart");head.Size=vec(1,2,1)
+local actor={FindFirstChild=function(_,key)if key=="Head" then return head end end}
+local player={Character=actor,FindFirstChildOfClass=function(_,key)if key=="PlayerGui" then return gui end end}
+assert(V.Play(player,{},3000)==nil and #instances==2) -- never allocate for another character
+local stop=assert(V.Play(player,actor,3000))
+local bar=instances[3]
+assert(bar.ClassName=="BillboardGui" and bar.Parent==gui and bar.Adornee==head)
+assert(bar.Active==false and bar.WorldInputPassthrough==true and bar.Size.Y==5)
+assert(tween.played and tween.info.time==3 and tween.info.style=="Linear")
+assert(tween.fill.AnchorPoint.X==0 and tween.fill.Position.X==0 and tween.fill.Size.X==1 and tween.goal.Size.X==0)
+tween:Complete()
+assert(tween.fill.Size.X==0 and bar.destroyed and bar.Parent==nil)
+stop();assert(tween.cancels==1) -- terminal after natural completion is harmless
+local bone=object("Bone")
+local carrier={FindFirstChild=function(_,key)if key=="head" then return bone end end}
+local custom={FindFirstChild=function(_,key)if key=="rig_carrier" then return carrier end end}
+player.Character=custom;player.custom=true
+stop=assert(V.Play(player,custom,500))
+local bar2=tween.fill.Parent.Parent
+assert(bar2.Adornee==bone and tween.info.time==0.5)
+stop();assert(bar2.destroyed and tween.cancels==1)
+local root=object("BasePart");root.Size=vec(1,4,1)
+local fallback={FindFirstChild=function() return nil end}
+player.Character=fallback;player.root=root
+stop=assert(V.Play(player,fallback,1000));assert(tween.fill.Parent.Parent.Adornee==root)
+stop()
+return true
+`;
+  assert.deepEqual(await vm.loadstring(viewSpec.replace('__MODULE__', () => progress), 'cast-progress-view', true)(), [true]);
+  console.log('PASS: local overhead cast progress, left-anchor linear tween, completion/cancel, heads and root fallback');
   if (process.argv[2]) {
     const registry = readFileSync(process.argv[2], 'utf8');
     const merge = read('src/shared/character/CharacterAnimationVariantMerge.luau');

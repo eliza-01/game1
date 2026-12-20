@@ -89,8 +89,11 @@ local function execute(player, session, offer, operation)
         return result.ok == true, result.error, false
     end
     if SessionInventory then
-        local transact = if Mode.SessionOwned then SessionInventory.Purchase else SessionInventory.Convert
-        local ok, reason = transact(player, offer.take, offer.give)
+        if Mode.SessionOwned then
+            local ok, reason = SessionInventory.Purchase(player, offer.take, offer.give)
+            return ok, reason, false
+        end
+        local ok, reason = SessionInventory.Convert(player, offer.take, offer.give, "purchase")
         return ok, reason, false
     end
     return false, "ownership_read_only", false
@@ -129,7 +132,7 @@ local function purchase(player, token, key, seq)
     -- Session inventory already reported its net gain. Only the durable path
     -- needs an explicit receipt here, once the replay record is set.
     if ok and Durable then
-        Rewards.Items(player, Rewards.Deltas(offer.take, offer.give), s.character)
+        Rewards.Items(player, Rewards.Deltas(offer.take, offer.give), s.character, "purchase")
     end
     return result
 end

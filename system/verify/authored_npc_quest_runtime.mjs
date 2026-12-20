@@ -20,6 +20,7 @@ for (const [name, dir] of Object.entries({
 }
 vm.loadstring(read('src/client/npc/NpcDialogController.luau'),'dialog-client',true);
 modules.AuthoredQuestCard = read('src/client/npc/AuthoredQuestCard.luau');
+modules.QuestJournalCopy = read('src/client/npc/QuestJournalCopy.luau');
 vm.loadstring(modules.AuthoredQuestCard,'quest-card',true);
 vm.loadstring(read('src/server/monster/MonsterInitialAttributes.luau'),'placed-monster',true);
 const bootstrap=`
@@ -28,7 +29,7 @@ local function signal()
     return {Connect=function(_,f)table.insert(calls,f)end,
         Fire=function(_,...) for _,f in ipairs(calls) do f(...) end end}
 end
-local remotes, bound, history, guidance={}, {}, {}, {}
+local remotes, bound, history, guidance, journalSignals={}, {}, {}, {}, {}
 local world={NPCs={},Monsters={}}
 local workspace={FindFirstChild=function(_,key) if world[key] then return {GetChildren=function()return world[key]end} end end}
 local mt={}
@@ -73,6 +74,7 @@ local Instance={new=function(class)
     end
     local obj={OnServerEvent=signal(),FireClient=function(_,who,view)
         if view.kind=="authored_quest_guide" then table.insert(guidance,{owner=who,view=view})
+        elseif view.kind=="authored_quest_journal" then table.insert(journalSignals,{owner=who,view=view})
         else table.insert(history,{owner=who,view=view}) end
     end}
     return setmetatable(obj,{__newindex=function(v,k,value)
@@ -190,6 +192,10 @@ local function view()
     local w=history[#history].view
     return w.view or w
 end
+local function journal(action,id,who,trackingRevision)
+    time+=.25
+    return remotes.NpcQuestJournal.OnServerInvoke(who or p,action,id,trackingRevision)
+end
 local function prompt(n,who)
     time+=1
     bound[n].callback({player=who or p,npc=n,root=bound[n].root})
@@ -213,6 +219,7 @@ loaded.LanguageState={Current=function() return "en-us" end}
 loaded.NpcText={Phrase=function(_,alt)return alt end,Name=function(_,_,alt)return alt or "NPC" end}
 loaded.ShopUi={frame=function(parent,name)local o={};parent[name]=o;return o end,itemIcon=function()return {}end,text=function(parent)local o={};parent.nameLabel=o;return o end}
 local card=require("AuthoredQuestCard")
+local copy=require("QuestJournalCopy")
 local function cardTexts(quest)
     local widgets={}
     card.Mount(quest,function(name)local widget={};widgets[name]=widget;return widget end,widgets)()
@@ -227,12 +234,18 @@ local function monster(id)
     return actor({Game1MonsterRuntime=true,MonsterQuestTargetId=id,MonsterSlug="visual_placeholder"})
 end
 
--- A giver preview is not AddQuest. No ender offer before Accept; normal shop direct entry remains.
+-- A giver preview is not AddQuest. Journal never projects an unopened definition or creates a guide.
+local blank=journal("snapshot")
+assert(blank.ready and blank.revision==0 and blank.activeTotal==0 and blank.completedTotal==0 and #blank.quests==0)
+assert(not journal("detail","test").quest and not journal("track","test").ok and #journalSignals==0)
+assert(journal("detail","test",other).error=="quest_unavailable")
 prompt(shop);assert(shopCount==1)
 killed(p,monster("monster_001"));assert(grant(p,{[1]=2}))
 prompt(giver)
 assert(view().authoredQuest.status=="offer" and view().authoredQuest.objectives[1].current==0)
 assert(view().authoredQuest.rewards[2].itemId==61 and inventory.Count(p,61)==0)
+assert(view().authoredQuest.finalRewards[2].itemId==61
+    and #view().authoredQuest.actionPayout==0 and not view().authoredQuest.actionPayoutIsFinal)
 local accept=intent("accept")
 local preAccept=require("ServerEventOrder").Next()
 local messages=#history
@@ -240,15 +253,34 @@ click(accept,other); assert(#history==messages)
 allow=false;click(accept);assert(#history==messages);allow=true
 click(accept)
 assert(view().authoredQuest.status=="active" and view().authoredQuest.objectives[1].current==0)
+assert(view().authoredQuest.actionPayout==nil and view().authoredQuest.finalRewards[2].itemId==61)
+local startedJournal=journal("snapshot")
+assert(startedJournal.trackedQuestId=="test" and startedJournal.activeTotal==1 and startedJournal.completedTotal==0)
+assert(startedJournal.quests[1].id=="test" and startedJournal.quests[1].status=="active")
+assert(startedJournal.quests[1].objectiveIndex==1 and startedJournal.quests[1].objectiveTotal==3)
+assert(startedJournal.quests[1].currentCount==0 and startedJournal.quests[1].currentGoal==2)
+local nextKill=startedJournal.quests[1].currentObjective
+assert(nextKill.type=="kill" and nextKill.targetId=="monster_001" and nextKill.current==0 and nextKill.count==2)
+assert(not startedJournal.quests[1].objectives and #journal("snapshot",nil,other).quests==0)
+local firstDetail=journal("detail","test")
+assert(firstDetail.revision==startedJournal.revision and firstDetail.quest.objectives[1].targetId=="monster_001")
+assert(firstDetail.quest.objectives[3].status=="pending" and firstDetail.quest.objectives[3].text==nil)
+assert(journalSignals[#journalSignals].owner==p and journalSignals[#journalSignals].view.revision==startedJournal.revision)
 local cardAfterAccept=cardTexts(view().authoredQuest)
-assert(cardAfterAccept.QuestPhase.Text=="Current objective: 1/3")
-assert(cardAfterAccept.QuestObjective_1.Text:find("Ash beast (0/2)",1,true))
-assert(cardAfterAccept.QuestReward_2.Text:find("Gold",1,true))
+assert(cardAfterAccept.QuestPhase.Text=="") -- active-step ordinal is not gameplay progress
+assert(cardAfterAccept.QuestNextObjective.Text:find("Do: Defeat: Ash beast",1,true)
+    and cardAfterAccept.QuestNextObjective.Text:find("0/2",1,true))
+assert(cardAfterAccept.QuestReward_2.nameLabel.Text:find("Gold",1,true)
+    and cardAfterAccept.QuestExchangeGive==nil)
 click(accept);assert(view().authoredQuest.status=="active")
 killed(other,monster("monster_001"));killed(p,monster("monster_003"));killed(p,monster("visual_placeholder"))
 killed(p,monster("monster_001"),0)
 local repeated=monster("monster_001")
 killed(p,repeated);killed(p,repeated)
+local progressedJournal=journal("snapshot")
+assert(progressedJournal.revision==startedJournal.revision+1 and progressedJournal.quests[1].currentCount==1)
+assert(journal("detail","test").quest.objectives[1].current==1)
+assert(journalSignals[#journalSignals].view.revision==progressedJournal.revision)
 prompt(giver)
 assert(view().authoredQuest.objectives[1].current==1)
 assert(view().authoredQuest.objectives[2].current==0)
@@ -260,11 +292,22 @@ prompt(giver)
 assert(view().authoredQuest.objectives[1].current==2 and view().authoredQuest.objectives[2].current==2)
 prompt(talker);click(intent("talk"))
 assert(view().authoredQuest.status=="ready") -- last Talk confirmation stays in the same card
-assert(cardTexts(view().authoredQuest).QuestPhase.Text=="Turn in to: Smith")
+local readyJournal=journal("detail","test")
+assert(readyJournal.quest.status=="ready" and readyJournal.quest.turnInNpc.actorKey=="actors.warsmith")
+local readySummary=journal("snapshot")
+assert(readySummary.quests[1].turnInNpcId=="shop" and readySummary.quests[1].turnInNpc.actorKey=="actors.warsmith")
+assert(not readySummary.quests[1].currentObjective)
+assert(readyJournal.quest.objectives[3].status=="completed" and readyJournal.quest.rewards[2].itemId==61)
+assert(journal("track","test").revision==readyJournal.revision) -- reselecting does not duplicate guide/events
+assert(cardTexts(view().authoredQuest).QuestNextObjective.Text=="Do: Turn in to: Smith")
 prompt(giver);assert(view().authoredQuest.status=="ready" and view().authoredQuest.turnInNpc.actorKey=="actors.warsmith") -- giver not ender
 for _,btn in ipairs(view().options) do assert(btn.questIntent~="claim") end
 prompt(shop);viewQuest()
 assert(view().authoredQuest.status=="ready")
+local claimView=view().authoredQuest
+local claimCard=cardTexts(claimView)
+assert(claimView.actionPayoutIsFinal and claimView.actionPayout[2].itemId==61
+    and claimCard.QuestRewards==nil and claimCard.QuestExchangeGive.Text=="You'll receive now")
 local claim=intent("claim")
 click(claim)
 assert(view().authoredQuest.status=="ready") -- 2 distinct rewards cannot fit one free slot
@@ -273,6 +316,9 @@ assert(inventory.Apply({[p]={take={[1]=4},give={}}}))
 claim=intent("claim")
 click(claim)
 assert(view().authoredQuest.status=="completed")
+local completedJournal=journal("track","test")
+assert(not completedJournal.ok and completedJournal.activeTotal==0 and completedJournal.completedTotal==1)
+assert(not completedJournal.trackedQuestId and completedJournal.quests[1].status=="completed")
 assert(cardTexts(view().authoredQuest).QuestPhase.Text=="Quest completed")
 click(claim);assert(inventory.Count(p,2)==2 and inventory.Count(p,61)==1)
 local back
@@ -301,10 +347,14 @@ assert(grant(p,{[1]=5,[2]=2}))
 prompt(direct)
 local offer=view()
 assert(offer.authoredQuest.status=="offer" and #offer.authoredQuest.objectives==0 and #offer.options==1)
+assert(offer.authoredQuest.actionPayoutIsFinal and offer.authoredQuest.finalRewards[1].itemId==1
+    and offer.authoredQuest.actionPayout[2].itemId==61 and offer.authoredQuest.exchange==nil)
 assert(card.Label(offer.options[1])=="Take" and cardTexts(offer.authoredQuest).QuestObjectives==nil)
 assert(offer.authoredQuest.title==nil and offer.authoredQuest.presentationTitle==nil)
-assert(cardTexts(offer.authoredQuest).QuestInstantReply.Text=="Offer")
-assert(cardTexts(offer.authoredQuest).QuestTitle.Text=="Reward dialogue")
+assert(offer.authoredQuest.text=="Offer" and copy.Title(offer.authoredQuest)=="Reward dialogue")
+local instantCard=cardTexts(offer.authoredQuest)
+assert(instantCard.QuestTitle==nil and instantCard.QuestRewards==nil
+    and instantCard.QuestExchangeGive_2.nameLabel.Text:find("Gold",1,true))
 assert(inventory.Count(p,61)==0)
 local token=intent("claim_instant")
 local seen=#history
@@ -333,7 +383,7 @@ assert(second.label==nil and second.questCompletionMode=="instant" and card.Labe
 click(first.id)
 assert(view().authoredQuest.id=="menu_named" and view().authoredQuest.text=="The rewards are in this bag.")
 assert(view().authoredQuest.title==nil and view().authoredQuest.presentationTitle=="Starter Supplies")
-assert(cardTexts(view().authoredQuest).QuestTitle.Text=="Starter Supplies")
+assert(copy.Title(view().authoredQuest)=="Starter Supplies" and cardTexts(view().authoredQuest).QuestTitle==nil)
 assert(inventory.Count(p,61)==1) -- previewing another offer doesn't grant
 local backToken
 for _,option in ipairs(view().options) do if option.type=="authored_quest_back" then backToken=option.id end end
@@ -357,8 +407,13 @@ itemsCommitted:Fire(p,p.Character,{[1]=2147483647},require("ServerEventOrder").N
 prompt(multi)
 local group=view().authoredQuest.objectives[1]
 assert(group.active and group.items[1].current==2 and group.items[2].current==0)
-local text=cardTexts(view().authoredQuest).QuestObjective_1.Text
-assert(text:find("Wood (2/2)",1,true) and text:find("Planks (0/2)",1,true))
+local groupedJournal=journal("snapshot")
+assert(groupedJournal.quests[1].currentCount==1 and groupedJournal.quests[1].currentGoal==2)
+local nextGroup=groupedJournal.quests[1].currentObjective
+assert(nextGroup.type=="obtain" and nextGroup.grouped and nextGroup.current==1 and nextGroup.count==2)
+assert(journal("detail","multi").quest.objectives[1].items[2].current==0)
+local text=cardTexts(view().authoredQuest).QuestNextObjective.Text
+assert(text:find("Wood 2/2",1,true) and text:find("Planks 0/2",1,true))
 itemsCommitted:Fire(p,p.Character,{[2]=1},require("ServerEventOrder").Next())
 prompt(multi);assert(view().authoredQuest.objectives[1].items[2].current==1)
 itemsCommitted:Fire(p,p.Character,{[1]=3,[2]=1},require("ServerEventOrder").Next())
@@ -374,7 +429,9 @@ assert(validStarter)
 assert(grant(p,{[1]=5,[2]=2}))
 prompt(starter)
 local startOffer=view().authoredQuest
-assert(cardTexts(startOffer).QuestStartItem_1.Text:find("Wood",1,true))
+assert(not startOffer.actionPayoutIsFinal and #startOffer.finalRewards==0
+    and #startOffer.actionPayout==2 and startOffer.actionPayout[2].itemId==61 and startOffer.exchange==nil)
+assert(cardTexts(startOffer).QuestExchangeGive_1.nameLabel.Text:find("Wood",1,true))
 token=intent("accept")
 assert(inventory.Count(p,61)==0)
 click(token)
@@ -392,6 +449,56 @@ prompt(starter)
 assert(view().authoredQuest.objectives[1].current==0 and inventory.Count(p,61)==1)
 assert(grant(p,{[1]=1}))
 prompt(starter);assert(view().authoredQuest.status=="ready")
+prompt(giver);click(intent("accept"))
+local competing=journal("snapshot")
+assert(competing.trackedQuestId=="test" and competing.activeTotal==2)
+local navBefore=#guidance
+local picked=journal("track","starter")
+assert(picked.ok and picked.revision==competing.revision+1 and picked.trackedQuestId=="starter" and picked.quests[1].status=="ready")
+assert(#guidance==navBefore+1 and guidance[#guidance].owner==p and guidance[#guidance].view.revision==picked.revision)
+assert(not journal("track","starter",other).ok and not journal("detail","starter",other).quest)
+assert(#guidance==navBefore+1 and journal("track","starter").revision==picked.revision)
+local onTest=journal("track","test")
+assert(onTest.trackedQuestId=="test" and #guidance==navBefore+2)
+assert(not journal("untrack","starter",nil,picked.trackingRevision).ok)
+assert(not journal("untrack","test",other,onTest.trackingRevision).ok)
+assert(journal("untrack","test").error=="journal_request_invalid" and #guidance==navBefore+2)
+local off=journal("untrack","test",nil,onTest.trackingRevision)
+assert(off.ok and off.trackingMuted and not off.trackedQuestId and off.activeTotal==2)
+assert(off.trackingRevision==onTest.trackingRevision+1 and off.revision==onTest.revision+1)
+local stop=guidance[#guidance].view
+assert(#guidance==navBefore+3 and stop.muted and not stop.tracking and not stop.target and stop.revision==off.revision)
+local retry=journal("untrack","test",nil,onTest.trackingRevision)
+assert(retry.ok and retry.revision==off.revision and #guidance==navBefore+3)
+killed(p,monster("monster_001"))
+assert(journal("detail","test").quest.objectives[1].current==1 and #guidance==navBefore+3)
+prompt(starter);click(intent("claim"))
+assert(journal("detail","starter").quest.status=="completed")
+local during=journal("snapshot")
+assert(during.trackingMuted and during.trackingRevision==off.trackingRevision and #guidance==navBefore+3)
+assert(not journal("track","starter").ok and not journal("untrack","starter",nil,off.trackingRevision).ok)
+local resumed=journal("track","test")
+assert(resumed.ok and resumed.trackedQuestId=="test" and not resumed.trackingMuted)
+assert(#guidance==navBefore+4 and guidance[#guidance].view.tracking and not guidance[#guidance].view.muted)
+assert(not journal("untrack","test",nil,onTest.trackingRevision).ok)
+assert(journal("snapshot").trackedQuestId=="test" and #guidance==navBefore+4)
+Players.PlayerRemoving:Fire(p)
+local rejoin=journal("snapshot")
+assert(rejoin.revision==0 and rejoin.trackingRevision==0 and not rejoin.trackingMuted and #rejoin.quests==0)
+-- The display cap is history-only and explicit, with no manufactured completion.
+local defs={}
+for i=1,23 do
+    local key="history_"..tostring(i)
+    local row=def(key,"giver",nil,{},{{itemId=2,count=1}})
+    row.completionMode="instant"
+    defs[key]=row
+end
+local past=require("NpcQuestFlow").Create(defs,function()return true end,function()return true end,
+    function()return true end,function()return 1 end)
+for i=1,23 do assert(past.Perform(other,"giver","history_"..tostring(i),"claim_instant",i)) end
+local historySummary=past.Journal(other)
+assert(historySummary.completedTotal==23 and historySummary.activeTotal==0 and #historySummary.quests==20)
+assert(historySummary.quests[1].id=="history_23" and historySummary.quests[20].id=="history_4")
 return true
 `;
 
@@ -451,10 +558,14 @@ function activationTest() {
     'end',
     'local live='+lua(chooseMonster)+';local actual=monster(killId);actual:SetAttribute("LifeState","Alive");actual:SetAttribute("SpawnId",live.spawnId);actual.PrimaryPart=part(live.position);table.insert(world.Monsters,actual)',
     'click(intent("accept"));assert(view().authoredQuest.status=="active" and view().authoredQuest.objectives[1].current==0)',
+    'local jd=journal("detail","quest_2");assert(jd.quest.description==catalog.questDefinitions.quest_2.description and jd.quest.objectives[1].targetId==killId)',
+    'assert(jd.quest.objectives[3].status=="pending" and jd.quest.objectives[3].text==nil and not journal("detail","quest_2",other).quest)',
     'guided(1,live.position,true);killed(other,monster(killId));killed(p,monster("wrong_visual_slug"));guided(1,live.position,true)',
     'for _=1,'+kill.count+' do killed(p,monster(killId)) end',
     'guided(2,nil,true)', 
     'assert(grant(p,{[obtainId]=obtainCount}))',
+    'local j2=journal("detail","quest_2");assert(j2.revision>jd.revision and j2.quest.objectives[2].current==obtainCount and j2.quest.objectives[3].status=="active")',
+    'assert(j2.quest.objectives[3].npc.actorKey and j2.quest.objectives[3].text=='+lua(talk.dialogText)+')',
     'guided(3,'+lua(authoredTalk.position)+',true)',
     'prompt(talker);assert(view().authoredQuest.text=='+lua(talk.dialogText)+');guided(3,'+lua(authoredTalk.position)+',true)',
     'click(intent("talk"));assert(view().authoredQuest.status=="ready");guided(4,'+lua(authoredTurnIn.position)+',true)',
@@ -521,7 +632,7 @@ function quickTest() {
     'for id,n in pairs(directReward) do assert(inventory.Count(p,id)==n) end',
     'assert(inventory.Apply({[p]={take=directReward,give={}}}))',
     'choose(starter)',
-    'assert(cardTexts(view().authoredQuest).QuestStartingItems.Text=="Given on acceptance")',
+    "assert(cardTexts(view().authoredQuest).QuestExchangeGive.Text==\"You'll receive now\")",
     'local source='+countSpec(starter.startItems),
     'for id in pairs(source) do assert(inventory.Count(p,id)==0) end',
     'holdNextReceipt=true;token=intent("accept");click(token)',
@@ -659,14 +770,35 @@ function exchangeRuntime(declarations) {
  menuSelect(terminalId)
  assert(view().authoredQuest.status=="offer" and #guidance==0)
  quartet(0);panel(view().authoredQuest.exchange,0,4)
+ local terminalOffer=view().authoredQuest
+ assert(not terminalOffer.actionPayoutIsFinal and #terminalOffer.actionPayout==4 and #terminalOffer.finalRewards==2)
+ for index,id in ipairs({2,3,4,61}) do
+     assert(terminalOffer.actionPayout[index].itemId==id and terminalOffer.actionPayout[index].count==2)
+ end
+ assert(terminalOffer.finalRewards[1].itemId==39 and terminalOffer.finalRewards[2].itemId==41)
  click(intent("accept"));quartet(2)
+ assert(#rewardPackets==1 and rewardPackets[1].view.source=="quest")
  assert(guidance[#guidance].view.tracking)
  local active=view().authoredQuest
  assert(active.status=="active" and active.action=="finish_talk" and active.text==catalog.questDefinitions[terminalId].objectives[1].dialogText)
- assert(card.Label(view().options[1])=="Finish quest")
+ assert(card.Label(view().options[1])=="Exchange and finish")
  panel(active.exchange,4,2)
+ assert(active.actionPayoutIsFinal and #active.actionPayout==2 and #active.finalRewards==2)
+ for index,id in ipairs({39,41}) do
+     assert(active.actionPayout[index].itemId==id and active.actionPayout[index].count==1
+         and active.finalRewards[index].itemId==id and active.finalRewards[index].count==1)
+ end
+  local jj=journal("detail",terminalId)
+  assert(jj.quest.objectives[1].endsQuest and jj.quest.turnInText==active.text)
+   assert(active.objectives[1].endsQuest and active.objectives[1].hasExchange)
+   assert(jj.quest.currentObjective.endsQuest and jj.quest.currentObjective.hasExchange
+       and jj.quest.currentObjective.targetId==active.turnInNpcId)
+  panel(jj.quest.objectives[1].exchange,4,2);panel(jj.quest.finishExchange,4,2)
+  assert(jj.quest.rewards[1].itemId==39 and jj.quest.rewards[2].itemId==41)
+  assert(not journal("detail",terminalId,other).quest)
  local texts=cardTexts(active)
- assert(texts.QuestExchangeTake.Text=="You give" and texts.QuestExchangeGive.Text=="You receive")
+ assert(texts.QuestExchangeTake.Text=="You'll hand over" and texts.QuestExchangeGive.Text=="You'll receive now"
+     and texts.QuestRewards==nil and texts.QuestNextObjective.Text=="Do: Exchange items")
  assert(texts.QuestExchangeGive_1.nameLabel.Text:find(templates[39].name,1,true))
  local wrong=intent("finish_talk")
  local hist=#history
@@ -685,20 +817,23 @@ function exchangeRuntime(declarations) {
  click(intent("finish_talk"));assert(view().questFailure=="inventory_full")
  quartet(3);amount(39,0);amount(41,0);assert(bag.Revision(p)==crowded and #rewardPackets==receipts)
  assert(view().authoredQuest.status=="active" and view().authoredQuest.text==active.text)
+ assert(view().authoredQuest.actionPayoutIsFinal and #view().authoredQuest.actionPayout==2)
  assert(bag.Take(p,{[2]=1,[3]=1,[4]=1,[61]=1}))
  assert(#bag.Snapshot(p)==30) -- the valid exchange itself frees the equipment slots
  local success=intent("finish_talk");local before=bag.Revision(p)
  click(success);assert(view().close==true and bag.Revision(p)==before+1 and #rewardPackets==receipts+1)
- assert(#rewardPackets[#rewardPackets].view.items==2)
+ assert(#rewardPackets[#rewardPackets].view.items==2 and rewardPackets[#rewardPackets].view.source=="quest")
  click(success);assert(bag.Revision(p)==before+1 and #rewardPackets==receipts+1)
  checkTools();quartet(0)
  assert(decoded(terminalId).status=="completed" and decoded(terminalId).action==nil and not guidance[#guidance].view.tracking)
+ assert(decoded(terminalId).actionPayout==nil and not decoded(terminalId).actionPayoutIsFinal)
  assert(not bag.QuestExchange(p,{[39]=1},{[61]=1}));checkTools()
 
  reset()
  menuSelect("quest_3");click(intent("accept"));quartet(2)
  local standard=view().authoredQuest
  panel(standard.exchange,4,2)
+ assert(not standard.actionPayoutIsFinal and #standard.actionPayout==2 and #standard.finalRewards==0)
  click(intent("talk"));checkTools();quartet(0)
  assert(view().authoredQuest.status=="ready")
  assert(view().authoredQuest.text==catalog.questDefinitions.quest_3.dialogs.ready)
@@ -708,10 +843,18 @@ function exchangeRuntime(declarations) {
 
  reset()
  menuSelect("fixture_start_finish");panel(view().authoredQuest.exchange,1,1)
+ local startTrade=view().authoredQuest
+ assert(not startTrade.actionPayoutIsFinal and startTrade.actionPayout[1].itemId==39 and startTrade.finalRewards[1].itemId==41)
+ local startCard=cardTexts(startTrade)
+ assert(startCard.QuestRewards.Text=="Reward" and startCard.QuestReward_1.nameLabel.Text:find(templates[41].name,1,true))
+ assert(startCard.QuestExchangeGive.Text=="You'll receive now"
+     and startCard.QuestExchangeGive_1.nameLabel.Text:find(templates[39].name,1,true))
  click(intent("accept"));assert(view().authoredQuest.status=="offer" and view().questFailure=="insufficient_items")
  amount(39,0);assert(grant(p,{[3]=1}))
  click(intent("accept"));assert(view().authoredQuest.status=="ready" and #view().authoredQuest.objectives==0)
  amount(3,0);amount(39,1);panel(view().authoredQuest.exchange,1,1)
+ local finishTrade=view().authoredQuest
+ assert(finishTrade.actionPayoutIsFinal and finishTrade.actionPayout[1].itemId==41 and finishTrade.finalRewards[1].itemId==41)
  click(intent("claim"));assert(view().questFailure=="insufficient_items" and view().authoredQuest.status=="ready")
  assert(grant(p,{[4]=1}));local claim=intent("claim")
  click(claim);click(claim)
@@ -720,10 +863,16 @@ function exchangeRuntime(declarations) {
 
  reset()
  menuSelect("fixture_instant_trade");panel(view().authoredQuest.exchange,1,1)
+ local instantTrade=view().authoredQuest
+ assert(instantTrade.actionPayoutIsFinal and instantTrade.actionPayout[1].itemId==39 and instantTrade.finalRewards[1].itemId==39)
  assert(#guidance==0 and card.Label(view().options[1])=="Confirm")
  click(intent("claim_instant"));assert(view().questFailure=="insufficient_items" and view().authoredQuest.status=="offer")
  assert(grant(p,{[3]=2}));local direct=intent("claim_instant")
  click(direct);assert(view().close==true and decoded("fixture_instant_trade").status=="completed")
+ local instantJournal=journal("detail","fixture_instant_trade")
+ assert(instantJournal.quest.status=="completed" and instantJournal.quest.completionMode=="instant")
+ assert(instantJournal.quest.title==nil and instantJournal.quest.presentationTitle==catalog.questPresentation.fixture_instant_trade.title)
+ assert(journal("track","fixture_instant_trade").ok==false)
  click(direct);amount(3,0);amount(39,1);assert(#guidance==0)
 
  reset()
@@ -734,7 +883,11 @@ function exchangeRuntime(declarations) {
  assert(heldOwnedEvent and heldOwnedEvent.args[3][3]==1)
  heldOwnedEvent.signal:Fire(table.unpack(heldOwnedEvent.args))
  assert(decoded("test_causal").objectives[2].current==0)
- assert(grant(p,{[3]=1}))
+ holdOwnedEvent=false
+ assert(grant(p,{[1]=1}))
+ local purchaseReceipts=#rewardPackets
+ assert(bag.Purchase(p,{[1]=1},{[3]=1}))
+ assert(#rewardPackets==purchaseReceipts+1 and rewardPackets[#rewardPackets].view.source=="purchase")
  assert(decoded("test_causal").status=="ready")
  return true
  `;

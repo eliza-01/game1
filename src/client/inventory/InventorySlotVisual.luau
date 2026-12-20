@@ -163,7 +163,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
                 badge.Text = badgeValue
                 layoutBadge()
             end
-            local registered = item and item.itemId ~= nil
+            local registered = item and (item.itemId ~= nil or item.skillId ~= nil)
             local key = registered and item.iconKey
             if dragPreview and item and not registered then
                 -- An authored atlas slice for this exact legacy model may
@@ -206,7 +206,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
             local fallback = ""
             if registered and not showIcon then
                 local textKey = "items." .. item.slug
-                fallback = if Language.Has(textKey) then Language.Translate(textKey)
+                fallback = if not item.skillId and Language.Has(textKey) then Language.Translate(textKey)
                     elseif type(item.name) == "string" and item.name ~= "" then item.name else item.slug
             elseif item and not registered and not showIcon then
                 fallback = stubLetters[item.weaponType] or ""

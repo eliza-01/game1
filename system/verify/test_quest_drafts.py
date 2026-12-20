@@ -110,7 +110,7 @@ class QuestDraftTests(unittest.TestCase):
         context['quest_dialogs'].drafts = QuestDrafts(self.root)
         code, reloaded = quest_dialogs.read('/api/quest-dialogs/drafts', context)
         self.assertEqual(reloaded['authoringCapabilities'], {'middleDialogText': True, 'middleItemActions': True, 'emptyObjectives': True,
-                          'obtainObjective': True, 'questActivation': True, 'instantRewardDialogue': True, 'multipleObtainItems': True, 'startItems': True, 'instantReplicaTitle': True, 'instantAuthorTitle': True, 'runtimeInstantTitle': True, 'questItemExchanges': True, 'terminalTalk': True})
+                          'obtainObjective': True, 'questActivation': True, 'instantRewardDialogue': True, 'multipleObtainItems': True, 'startItems': True, 'instantReplicaTitle': True, 'instantAuthorTitle': True, 'runtimeInstantTitle': True, 'questItemExchanges': True, 'terminalTalk': True, 'questCatalogArchive': True, 'questVersionApply': True})
         self.assertEqual((code, reloaded['drafts']), (200, [self.draft]))
         self.assertFalse((self.root / 'assets/manifests/quest-dialogs.model.json').exists())
 

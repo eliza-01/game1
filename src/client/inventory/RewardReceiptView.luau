@@ -1,5 +1,5 @@
 --!strict
--- One input-transparent, screen-centred receipt, above all in-game windows.
+-- One confirmed receipt stream: announcements and small bag toasts.
 local TextService = game:GetService("TextService")
 local client = script.Parent.Parent
 local Icons = require(client:WaitForChild("HudIcons"))
@@ -7,28 +7,92 @@ local Language = require(client:WaitForChild("localization"):WaitForChild("Langu
 local View = {}
 
 local SHOW_SECONDS = 0.95
-local MAX_WAITING = 12
-local DISPLAY_ORDER = 1000
+local DISPLAY_ORDER = 1100 -- Mobile inventory reaches 1000.
 local FONT = Enum.Font.GothamBold
+local INK = Color3.fromRGB(242, 246, 249)
+local GAIN = Color3.fromRGB(169, 240, 199)
 local CAPTIONS = table.freeze({
     ["ru-ru"] = "Получено", ["en-us"] = "Received", ["de-de"] = "Erhalten",
     ["zh-cn"] = "已获得", ["it-it"] = "Ricevuto", ["es-es"] = "Recibido",
-    ["fr-fr"] = "Reçu", ["pt-br"] = "Recebido", ["ja-jp"] = "獲得", ["ko-kr"] = "획득",
+    ["fr-fr"] = "Reçu", ["pt-br"] = "Recebido", ["ja-jp"] = "入手", ["ko-kr"] = "획득",
 })
-type Receipt = {key: string, icon: string, amount: number}
+type Receipt = {key: string, icon: string, amount: number, missingLabel: string?}
+
+local function passive(object: GuiObject)
+    object.Active = false
+    object.Interactable = false
+    object.Selectable = false
+end
 
 local function label(name: string, parent: Instance, color: Color3): TextLabel
     local text = Instance.new("TextLabel")
     text.Name = name
     text.BackgroundTransparency = 1
-    text.Active = false
-    text.Selectable = false
+    passive(text)
     text.AutoLocalize = false
     text:SetAttribute("Game1ManualLocale", true)
     text.Font = FONT
     text.TextColor3 = color
     text.Parent = parent
     return text
+end
+
+local function frame(name: string, parent: Instance): Frame
+    local value = Instance.new("Frame")
+    value.Name = name
+    value.BackgroundTransparency = 1
+    value.BorderSizePixel = 0
+    passive(value)
+    value.Parent = parent
+    return value
+end
+
+local function queue(gui: ScreenGui, maxWaiting: number, render: (Receipt?) -> ())
+    local active: Receipt? = nil
+    local waiting: {Receipt} = {}
+    local queued: {[string]: Receipt} = {}
+    local generation = 0
+    local function advance()
+        active = table.remove(waiting, 1)
+        local entry = active
+        render(entry)
+        if not entry then return end
+        queued[entry.key] = nil
+        local tick = generation
+        task.delay(SHOW_SECONDS, function()
+            if generation == tick and gui.Parent then advance() end
+        end)
+    end
+    return {
+        Push = function(value: Receipt)
+            local current = active
+            if current and current.key == value.key then
+                current.amount += value.amount
+                render(current)
+                return
+            end
+            local pending = queued[value.key]
+            if pending then pending.amount += value.amount; return end
+            if #waiting >= maxWaiting then
+                local stale = table.remove(waiting, 1)
+                if stale then queued[stale.key] = nil end
+            end
+            table.insert(waiting, value)
+            queued[value.key] = value
+            if not active then advance() end
+        end,
+        Clear = function()
+            generation += 1
+            active = nil
+            table.clear(waiting)
+            table.clear(queued)
+            render(nil)
+        end,
+    }
+end
+
+local function measure(value: string, fontSize: number, height: number): number
+    return math.ceil(TextService:GetTextSize(value, fontSize, FONT, Vector2.new(10000, height)).X)
 end
 
 function View.Create(playerGui: PlayerGui)
@@ -41,48 +105,41 @@ function View.Create(playerGui: PlayerGui)
     gui:SetAttribute("WorldInputPassthrough", true)
     gui.Parent = playerGui
 
-    local box = Instance.new("Frame")
-    box.Name = "Receipt"
+    local box = frame("Receipt", gui)
     box.AnchorPoint = Vector2.new(.5, .5)
     box.Position = UDim2.fromScale(.5, .5)
-    box.Active = false
-    box.Selectable = false
     box.BackgroundColor3 = Color3.fromRGB(21, 29, 38)
     box.BackgroundTransparency = 0.12
-    box.BorderSizePixel = 0
-    box.Parent = gui
+    box.Visible = false
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0, 9)
     corner.Parent = box
+    local caption = label("Received", box, INK)
+    local amount = label("Quantity", box, GAIN)
+    local icon = frame("RewardIcon", box)
 
-    local caption = label("Received", box, Color3.fromRGB(242, 246, 249))
-    local amount = label("Quantity", box, Color3.fromRGB(169, 240, 199))
-    local icon = Instance.new("Frame")
-    icon.Name = "RewardIcon"
-    icon.BackgroundTransparency = 1
-    icon.Active = false
-    icon.Selectable = false
-    icon.Parent = box
+    local compact = frame("InventoryReceipt", gui)
+    compact.Visible = false
+    local smallIcon = frame("AcquiredIcon", compact)
+    local smallAmount = label("AcquiredQuantity", compact, GAIN)
+    smallAmount.TextStrokeTransparency = .45
+    smallAmount.TextSize = 14
 
-    local active: Receipt? = nil
-    local waiting: {Receipt} = {}
-    local queued: {[string]: Receipt} = {}
-    local mounted: string? = nil
-    local generation = 0
+    local largeEntry: Receipt? = nil
+    local smallEntry: Receipt? = nil
+    local mountedLarge: string? = nil
+    local mountedSmall: string? = nil
 
-    local function layout()
-        local entry = active
+    local function layoutLarge()
+        local entry = largeEntry
         if not entry then return end
         local maxWidth = math.max(100, gui.AbsoluteSize.X - 24)
         local fontSize, size, gap, pad, height = 20, 32, 8, 14, 48
         if maxWidth < 320 then fontSize, size, gap, pad, height = 17, 26, 6, 10, 42 end
         caption.Text = CAPTIONS[Language.Current()] or CAPTIONS["en-us"]
         amount.Text = "x" .. string.format("%.0f", entry.amount)
-        local function measure(text: string): number
-            return math.ceil(TextService:GetTextSize(text, fontSize, FONT, Vector2.new(10000, height)).X)
-        end
-        local countWidth = math.min(measure(amount.Text) + 2, math.floor(maxWidth * 0.49))
-        local labelWidth = math.min(measure(caption.Text) + 2, math.max(8, maxWidth - countWidth - pad*2 - gap*2 - size))
+        local countWidth = math.min(measure(amount.Text,fontSize,height) + 2, math.floor(maxWidth * 0.49))
+        local labelWidth = math.min(measure(caption.Text,fontSize,height) + 2, math.max(8, maxWidth-countWidth-pad*2-gap*2-size))
         box.Size = UDim2.fromOffset(pad*2 + labelWidth + gap*2 + size + countWidth, height)
         caption.Position = UDim2.fromOffset(pad, 0)
         caption.Size = UDim2.fromOffset(labelWidth, height)
@@ -92,53 +149,140 @@ function View.Create(playerGui: PlayerGui)
         amount.Position = UDim2.fromOffset(pad + labelWidth + gap*2 + size, 0)
         amount.Size = UDim2.fromOffset(countWidth, height)
         amount.TextScaled = true
-        if mounted ~= entry.icon then
-            mounted = entry.icon
-            Icons.Mount(icon, entry.icon)
+        local key = if entry.icon ~= "" then entry.icon else "InventoryToggle"
+        if mountedLarge ~= key then
+            mountedLarge = key
+            Icons.Mount(icon, key)
         end
     end
 
-    local function advance()
-        active = table.remove(waiting, 1)
-        local entry = active
-        gui.Enabled = entry ~= nil
+    local bag: ScreenGui? = nil
+    local toggle: GuiObject? = nil
+    local journal: GuiObject? = nil
+    local function layoutSmall()
+        local entry = smallEntry
         if not entry then return end
-        queued[entry.key] = nil
-        layout()
-        local tick = generation
-        task.delay(SHOW_SECONDS, function()
-            if generation == tick and gui.Parent then advance() end
-        end)
+        local size = gui.AbsoluteSize
+        local compactIconSize = if entry.icon ~= "" then 16 else 0
+        local glyphWidth, height = if compactIconSize > 0 then 20 else 0, 20
+        local count = "x" .. string.format("%.0f", entry.amount)
+        if compactIconSize == 0 and entry.missingLabel then
+            local slug = entry.key:match("^item:(.+)$")
+            local localeKey = if slug then "items." .. slug else ""
+            local name = if slug and Language.Has(localeKey) then Language.Translate(localeKey) else entry.missingLabel
+            count = name .. " " .. count
+        end
+        smallAmount.Text = count
+        local measured = measure(count,14,height) + 2
+        local width = math.min(glyphWidth + measured, math.max(1,math.min(180,size.X-16)))
+        local available = math.max(1,width-glyphWidth)
+        smallAmount.TextScaled = measured > available
+        smallAmount.Position = UDim2.fromOffset(glyphWidth,0)
+        smallAmount.Size = UDim2.fromOffset(available,height)
+        smallIcon.Size = UDim2.fromOffset(compactIconSize,compactIconSize)
+        smallIcon.Position = UDim2.fromOffset(0,2)
+        smallIcon.Visible = compactIconSize > 0
+        if compactIconSize > 0 and mountedSmall ~= entry.icon then
+            mountedSmall = entry.icon
+            Icons.Mount(smallIcon,entry.icon)
+        end
+        compact.Size = UDim2.fromOffset(width,height)
+        local x,y = size.X-width-16,size.Y-height-67 -- Bag unavailable during startup/respawn.
+        if bag and bag.Enabled and toggle and toggle.Visible and toggle.AbsoluteSize.X > 0 then
+            local abs, origin = toggle.AbsolutePosition, gui.AbsolutePosition
+            x = abs.X-origin.X+(toggle.AbsoluteSize.X-width)/2
+            y = abs.Y-origin.Y-height-5
+            if y < 8 then y = abs.Y-origin.Y+toggle.AbsoluteSize.Y+5 end
+            if journal and journal.Visible then
+                local left=abs.X-origin.X-width-6
+                if left>=8 then
+                    x,y=left,abs.Y-origin.Y+(toggle.AbsoluteSize.Y-height)/2
+                else
+                    y=journal.AbsolutePosition.Y-origin.Y-height-5
+                end
+            end
+        end
+        compact.Position = UDim2.fromOffset(math.clamp(x,8,math.max(8,size.X-width-8)),
+            math.clamp(y,8,math.max(8,size.Y-height-8)))
     end
 
+    local bagLinks: {RBXScriptConnection} = {}
+    local toggleLinks: {RBXScriptConnection} = {}
+    local function release(links: {RBXScriptConnection})
+        for _, connection in ipairs(links) do connection:Disconnect() end
+        table.clear(links)
+    end
+    local function findToggle()
+        release(toggleLinks)
+        local candidate = if bag then bag:FindFirstChild("InventoryToggle") else nil
+        toggle = if candidate and candidate:IsA("GuiObject") then candidate else nil
+        local questCandidate = if bag then bag:FindFirstChild("QuestToggle") else nil
+        journal = if questCandidate and questCandidate:IsA("GuiObject") then questCandidate else nil
+        local function watchAnchor(widget: GuiObject?)
+            if not widget then return end
+            for _, property in ipairs({"AbsolutePosition", "AbsoluteSize", "Visible"}) do
+                table.insert(toggleLinks,widget:GetPropertyChangedSignal(property):Connect(layoutSmall))
+            end
+        end
+        watchAnchor(toggle)
+        watchAnchor(journal)
+        layoutSmall()
+    end
+    local function findBag()
+        release(bagLinks)
+        local candidate = playerGui:FindFirstChild("Game1DevInventory")
+        bag = if candidate and candidate:IsA("ScreenGui") then candidate else nil
+        if bag then
+            table.insert(bagLinks,bag:GetPropertyChangedSignal("Enabled"):Connect(layoutSmall))
+            local function toggleChanged(child: Instance)
+                if child.Name == "InventoryToggle" or child.Name == "QuestToggle" then findToggle() end
+            end
+            table.insert(bagLinks,bag.ChildAdded:Connect(toggleChanged))
+            table.insert(bagLinks,bag.ChildRemoved:Connect(toggleChanged))
+        end
+        findToggle()
+    end
+    local function bagChanged(child: Instance)
+        if child.Name == "Game1DevInventory" then findBag() end
+    end
+    local added, removed = playerGui.ChildAdded:Connect(bagChanged), playerGui.ChildRemoved:Connect(bagChanged)
+    findBag()
+    local function layout()
+        layoutLarge()
+        layoutSmall()
+    end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+    gui:GetPropertyChangedSignal("AbsolutePosition"):Connect(layoutSmall)
     local locale = Language.Changed:Connect(layout)
-    gui.Destroying:Once(function() locale:Disconnect() end)
+    gui.Destroying:Once(function()
+        added:Disconnect()
+        removed:Disconnect()
+        locale:Disconnect()
+        release(bagLinks)
+        release(toggleLinks)
+    end)
+    local function visibility()
+        box.Visible,compact.Visible=largeEntry~=nil,smallEntry~=nil
+        gui.Enabled=box.Visible or compact.Visible
+    end
+    local announced = queue(gui, 12, function(entry)
+        largeEntry=entry
+        visibility()
+        layoutLarge()
+    end)
+    local acquired = queue(gui, 6, function(entry)
+        smallEntry=entry
+        visibility()
+        layoutSmall()
+    end)
     return {
-        Push = function(key: string, iconKey: string, count: number)
-            local current = active
-            if current and current.key == key then
-                current.amount += count
-                layout()
-                return
-            end
-            local pending = queued[key]
-            if pending then pending.amount += count; return end
-            if #waiting >= MAX_WAITING then
-                local stale = table.remove(waiting, 1)
-                if stale then queued[stale.key] = nil end
-            end
-            local value: Receipt = {key = key, icon = if Icons.Has(iconKey) then iconKey else "InventoryToggle", amount = count}
-            table.insert(waiting, value)
-            queued[key] = value
-            if not active then advance() end
+        Push = function(key: string, iconKey: string, count: number, large: boolean, missingLabel: string?)
+            local route = if large then announced else acquired
+            route.Push({key=key, icon=if Icons.Has(iconKey) then iconKey else "", amount=count, missingLabel=missingLabel})
         end,
         Clear = function()
-            generation += 1
-            active = nil
-            table.clear(waiting)
-            table.clear(queued)
-            gui.Enabled = false
+            announced.Clear()
+            acquired.Clear()
         end,
     }
 end

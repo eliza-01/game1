@@ -24,7 +24,7 @@ DEFAULTS = {
     'WeaponMenu': 'badge.sword', 'AppearanceLockClosed': 'badge.lock_closed', 'AppearanceLockOpen': 'badge.lock_open',
     'Fire': None, 'ShutterOpen': None, 'ChestOpen': None, 'Cooking': None,
     'Dialogue': None, 'WaterBucket': None, 'Pickup': None, 'WateringCan': None,
-    'InventoryToggle': 'button.inventory',
+    'InventoryToggle': 'button.inventory', 'QuestToggle': 'button.quests',
     'GearHead': 'slot.hair_accessory', 'GearShoulders': 'slot.shoulders',
     'GearUpper': 'slot.torso', 'GearGloves': 'slot.gloves',
     'GearLower': 'slot.pants', 'GearBoots': 'slot.boots',

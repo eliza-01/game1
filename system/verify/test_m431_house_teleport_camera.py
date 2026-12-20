@@ -16,13 +16,15 @@ def read(path):
 class HouseTeleportCameraM431(unittest.TestCase):
     def test_authoritative_destination_not_source_or_client(self):
         elevator = read('src/server/world/HouseElevatorService.luau')
+        transfer = read('src/server/character/CharacterWorldTransfer.luau')
         debug = read('src/server/world/HouseSocketService.luau').split('function Service.TeleportDebug', 1)[1].split('function Service.Start', 1)[0]
-        for move in (elevator, debug):
+        self.assertLess(elevator.index('if not targetFrame then'), elevator.index('Transfer.Apply(player, character, root, targetFrame)'))
+        for move in (transfer, debug):
             self.assertEqual(move.count('CameraSync.Align(player, character, targetFrame)'), 1)
-            self.assertLess(move.index('if not targetFrame then'), move.index('character:PivotTo(targetFrame)'))
             self.assertLess(move.index('character:PivotTo(targetFrame)'), move.index('CameraSync.Align'))
             self.assertLess(move.index('controller.FacingDirection = targetFrame.LookVector'), move.index('CameraSync.Align'))
             self.assertLess(move.index('root.AssemblyAngularVelocity = Vector3.zero'), move.index('CameraSync.Align'))
+        self.assertLess(debug.index('if not targetFrame then'), debug.index('character:PivotTo(targetFrame)'))
         self.assertIn('Policy.DestinationSocket(floor, option.destination)', elevator)
 
     def test_server_client_version_and_lifecycle(self):

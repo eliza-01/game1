@@ -161,7 +161,7 @@ function Service.Snapshot(player)
     end
     return rows
 end
-function Service.Notify(player, change)
+function Service.Notify(player, change, receiptSource)
     local character = player.Character
     if sessionGoldId and character and character:GetAttribute("Game1SessionGoldMirror") == true
         and ((change.take and change.take[sessionGoldId]) or (change.give and change.give[sessionGoldId])) then
@@ -171,7 +171,7 @@ function Service.Notify(player, change)
     local deltas = Rewards.Deltas(change.take, change.give)
     remote:FireClient(player, {items = if sessionOwned then materials else nil,
         materials = if not sessionOwned then materials else nil, deltas = deltas, revision = inventory.Revision(player)})
-    Rewards.Items(player, deltas)
+    Rewards.Items(player, deltas, character, receiptSource)
     local quantity = 0
     for _, row in ipairs(materials) do
         if row.slug == "wood" then quantity = quantity + row.quantity end
@@ -180,7 +180,7 @@ function Service.Notify(player, change)
     if not updated then warn("[game1][wood-carry] " .. tostring(err)) end
 end
 
-local function apply(changes, showCapacityNotice, existingTransfer, ownedExchange)
+local function apply(changes, showCapacityNotice, existingTransfer, ownedExchange, receiptSource)
     if not remote then return false, "inventory_unavailable" end
     if next(changes) == nil then return false, "invalid_items" end
     for player in pairs(changes) do
@@ -223,23 +223,24 @@ local function apply(changes, showCapacityNotice, existingTransfer, ownedExchang
     end
     for player, change in pairs(changes) do
         -- A presentation failure cannot turn a committed grant into a retryable failure.
-        local notified, failure = pcall(Service.Notify, player, change)
+        local notified, failure = pcall(Service.Notify, player, change,
+            ownedExchange or receiptSource)
         if not notified then warn("[game1][item-inventory] notify failed: " .. tostring(failure)) end
     end
     return true
 end
 
 -- Trusted server callers validate entitlement and consume their own event receipt.
-function Service.Grant(player, items, showCapacityNotice)
-    return apply({[player] = {take = {}, give = items}}, showCapacityNotice == true)
+function Service.Grant(player, items, showCapacityNotice, receiptSource)
+    return apply({[player] = {take = {}, give = items}}, showCapacityNotice == true, nil, nil, receiptSource)
 end
 
 function Service.Take(player, items)
     return apply({[player] = {take = items, give = {}}})
 end
 
-function Service.Convert(player, cost, reward)
-    return apply({[player] = {take = cost, give = reward}})
+function Service.Convert(player, cost, reward, receiptSource)
+    return apply({[player] = {take = cost, give = reward}}, nil, nil, nil, receiptSource)
 end
 
 -- Trusted NPC multisell only. Ordinary grants/transfers never mint or move unique equipment.

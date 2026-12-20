@@ -664,6 +664,8 @@ class RuntimePlaceBuilder:
             else:
                 items = registry.verify()
             EconomyCatalog(self.root, None).verify()
+            from .skills_catalog import SkillsCatalog
+            SkillsCatalog(self.root).verify()
             authored_quests = QuestDialogCatalog(self.root).read()
             placed_npcs = npc_roles.read_placements(self.root)
             reachability = (set(npc_roles.legacy_behaviors(authored_quests, placed_npcs).values())

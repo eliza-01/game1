@@ -83,15 +83,18 @@ class CommonAnimationPickerM469(unittest.TestCase):
             with store.connect() as db:
                 self.assertEqual(db.execute('SELECT count(*) FROM animation_clips').fetchone()[0],6)
 
-    def test_interface_exposes_manual_list_without_new_publication_route(self):
+    def test_interface_uses_common_tab_and_row_actions(self):
         root=Path(__file__).resolve().parents[2]
         html=(root/'system/control-center/static/index.html').read_text(encoding='utf-8')
         js=(root/'system/control-center/static/character-animation-ui.js').read_text(encoding='utf-8')
-        for element in ('animation-common-search','animation-common-select','animation-common-assign','animation-common-details'):
-            self.assertIn(element,html)
-        self.assertIn('data.sharedCandidates',js)
-        self.assertIn('option.disabled=!row.ready',js)
-        self.assertIn('setCommon(commonSelection,true)',js)
+        self.assertIn('id="animation-common-tab"',html)
+        for element in ('animation-common-search','animation-common-select','animation-common-assign'):
+            self.assertNotIn(element,html)
+        self.assertIn('data.shared||[]',js)
+        self.assertIn('commonAssignmentReason(share)',js)
+        self.assertIn('button data-share type=',js)
+        self.assertIn('setCommon(row.binding_id,true)',js)
+        self.assertIn('setCommon(row.source_binding_id,false)',js)
         self.assertIn("'/api/animations/shared'",js)
 
 

@@ -6,21 +6,21 @@
   const picker=get('role'), flow=get('flow'), status=get('status'), assignment=get('assignment');
   const tabs=[...root.querySelectorAll('[data-npc-tab]')];
   let catalog=null, active='roles', busy=false;
-  let questDrafts=null, questEdit=null, questDirty=false, questOriginal=null, questEditRevision=null;
+  let questDrafts=null, questEdit=null, questDirty=false, questOriginal=null, questEditRevision=null, questArchiveOpen=false;
   const standardByInstant=new WeakMap();
   let questEditCatalogRevision=null;
   const text=key=>ui.text(catalog,key);
   const tell=(message,tone='')=>{status.dataset.tone=tone;status.textContent=message;};
   const setBusy=value=>{
     busy=value; get('content').inert=value; root.querySelector('[role=tablist]').inert=value;
-    get('reload').disabled=value; get('content').setAttribute('aria-busy',String(value));
+    get('reload').disabled=value; get('content').setAttribute('aria-busy',String(value));syncApplyAvailability();
   };
   const roleEditor=ui.rolesWorkspace({catalog:()=>catalog,render,tell,setBusy,dirtyChanged:()=>syncDirty(),
     complete:(data,id,message)=>{accept(data);if(data.roles?.[id])picker.value=id;previousRole=picker.value;render();tell(message);}});
   let previousRole='';
   const shop=ui.shopWorkspace({catalog:()=>catalog,accept,render,tell,setBusy,refresh,
     dirtyChanged:()=>syncDirty()});
-  function syncDirty(){get('dirty').hidden=!(shop.dirty() || questDirty || roleEditor.dirty());}
+  function syncDirty(){get('dirty').hidden=!(shop.dirty() || questDirty || roleEditor.dirty());syncApplyAvailability();}
   function accept(data){
     catalog=data;shop.update(data);
     const previous=picker.value;
@@ -142,8 +142,10 @@
   const terminalTalk=record=>record.objectives?.at(-1)?.endsQuest === true ? record.objectives.at(-1) : null;
   const questTalkDrafts=new WeakMap(), questObtainDrafts=new WeakMap();
   const questBadId='[a-z0-9][a-z0-9_]{0,63}';
-  function focusQuest(key){
-    [...flow.querySelectorAll('[data-quest-focus]')].find(node=>node.dataset.questFocus===key)?.focus();
+  function focusQuest(key,fallback){
+    const choices=[...flow.querySelectorAll('[data-quest-focus]')];
+    (choices.find(node=>node.dataset.questFocus===key&&!node.disabled)
+      || choices.find(node=>node.dataset.questFocus===fallback&&!node.disabled))?.focus();
   }
   async function loadDrafts(focus=false){
     if(busy)return;
@@ -156,6 +158,19 @@
     catch(error){tell('Не удалось загрузить черновики: '+error.message,'error');}
     finally{setBusy(false);if(focus)focusQuest('refresh');}
   }
+    function syncApplyAvailability(){
+      for(const node of flow.querySelectorAll('[data-apply-quest]')){
+        const id=node.dataset.applyQuest;
+        const state=questDrafts.questApplyStatus?.[id];
+        const unsaved=questDirty && questOriginal===id;
+        const action=node.querySelector('button');
+        const hint=node.querySelector('small');
+        action.disabled=busy||unsaved||state?.state!=='different';
+        hint.textContent=unsaved?'Сначала сохраните изменения черновика.':state?.state==='different'?
+          'Сохранённый черновик отличается от игровой версии.':state?.state==='same'?
+          'Черновик совпадает с игровой версией.':state?.reason||'Обновите список черновиков.';
+      }
+    }
   function drawDrafts(){
     const tag=(node,key)=>{node.dataset.questFocus=key;return node;};
     const toolbar=el('div',undefined,'npc-quest-toolbar');
@@ -167,7 +182,8 @@
     const begin=mode=>{
       if(!questDrafts || (mode==='instant' && !support.instantRewardDialogue))return;
       if(questDirty && !confirm('Отменить несохранённые изменения?'))return;
-      questEdit={id:ui.nextId([...questDrafts.drafts,...Object.values(catalog.questDefinitions || {})],'quest_'),description:'',giverNpcId:'',turnInNpcId:'',objectives:[],
+      const archivedIds=Object.keys(catalog.inactiveQuestDefinitions || {}).map(id=>({id}));
+      questEdit={id:ui.nextId([...questDrafts.drafts,...Object.values(catalog.questDefinitions || {}),...archivedIds],'quest_'),description:'',giverNpcId:'',turnInNpcId:'',objectives:[],
         dialogs:{offer:'',active:'',ready:'',completed:''},rewards:{gold:0,xp:0,items:[]}};
       if(mode==='instant'){questEdit.completionMode='instant';questEdit.authorTitle='';}else questEdit.title='';
       questOriginal=null;questEditRevision=questDrafts.revision;questEditCatalogRevision=catalog.revision;questDirty=false;
@@ -252,21 +268,135 @@
     list.setAttribute('aria-labelledby',listTitle.id);list.append(listTitle);
     const cards=el('div',undefined,'npc-quest-cards');list.append(cards);
     if(!questDrafts.drafts.length)cards.append(el('p','Черновиков пока нет. Выберите «Диалог с выдачей» или «Квест с целями».','muted'));
-    const definitions=catalog.questDefinitions || {};
+    const definitions=catalog.questDefinitions || {}, archive=catalog.inactiveQuestDefinitions || {};
+    const savedIds=new Set(questDrafts.drafts.map(draft=>draft.id));
+    const displayVersion=(definition,presentation)=>instantMode(definition)?
+      {...definition,authorTitle:presentation?.title || 'Диалог с выдачей'}:definition;
+    const changedNpcAssignments=(prior,next)=>{
+      const end=row=>terminalTalk(row)?.targetId || row.turnInNpcId || row.giverNpcId;
+      const label=id=>labels.npcs.get(id) || id || '—';
+      const changes=[];
+      const note=(caption,from,to)=>{if((from||'')!==(to||''))changes.push(caption+': '+label(from)+' → '+label(to));};
+      note('Кто выдаёт',prior.giverNpcId,next.giverNpcId);
+      note('Кому сдавать',end(prior),end(next));
+      const talks=row=>new Map((row.objectives||[]).filter(step=>step.type==='talk'&&!step.endsQuest)
+        .map(step=>[step.id,step.targetId]));
+      const before=talks(prior),after=talks(next);
+      for(const id of new Set([...before.keys(),...after.keys()]))note('NPC цели '+id,before.get(id),after.get(id));
+      return changes;
+    };
+    async function updateVersion(definition,draft,kind,focus){
+      const id=definition.id, applying=kind==='apply';
+      if(busy || (applying && (!draft || (questDirty && questOriginal===id))))return;
+      const previous=catalog.questPreviousVersions?.[id];
+      const next=applying?draft:previous?.definition;
+      if(!next)return;
+      const title=questDisplayName(displayVersion(definition,catalog.questPresentation?.[id]));
+      const caption=applying?'Применить черновик к активному квесту':'Вернуть предыдущую версию';
+      const info=applying
+        ?'Сохранённый черновик заменит игровой сценарий; ID квеста останется прежним. Текущая версия останется доступна для возврата.'
+        :'В игру вернётся предыдущая версия. Черновик останется без изменений.';
+      const changes=changedNpcAssignments(definition,next);
+      if(!confirm(caption+' «'+title+'»?\n\n'+info+(changes.length?'\n\nИзменения NPC:\n'+changes.join('\n'):'')))return;
+      const expected=catalog.revision;
+      setBusy(true);
+      try{
+        const result=await post(applying?'draft/apply':'catalog/rollback',{id,catalogRevision:expected,
+          ...(applying?{revision:questDrafts.revision}:{})});
+        if(result?.id!==id || result?.definition?.id!==id || !Number.isInteger(result.revision) ||
+            result.revision<expected || result.revision>expected+1 || !Array.isArray(result.drafts?.drafts))
+          throw Error('Host Agent не подтвердил игровую версию. Обновите каталог.');
+        const presentations={...catalog.questPresentation};
+        if(result.presentation)presentations[id]=result.presentation;else delete presentations[id];
+        const preceding={...catalog.questPreviousVersions};
+        if(result.previous)preceding[id]=result.previous;else delete preceding[id];
+        accept({...catalog,revision:result.revision,questDefinitions:{...definitions,[id]:result.definition},
+          questPresentation:presentations,questPreviousVersions:preceding});
+        questDrafts={...questDrafts,...result.drafts};
+        if(questOriginal===id && !questDirty)questEditCatalogRevision=result.revision;
+        render();syncDirty();
+        tell(result.changed? (applying?'Черновик применён к активному квесту. ':'Предыдущая версия возвращена. ')+
+          'В Studio выполните Sync и запустите новую игру.':'Игровая версия уже соответствует черновику.');
+      }catch(error){tell('Игровую версию не удалось обновить: '+error.message,'error');}
+      finally{setBusy(false);focusQuest(focus, 'restore-version-'+id);}
+    }
+    function applyControl(parent,definition,draft,context){
+      if(!support.questVersionApply || !draft)return;
+      const id=definition.id,key='apply-'+context+'-'+id;
+      const wrap=el('div',undefined,'npc-quest-actions');
+      wrap.dataset.applyQuest=id;
+      const action=tag(button('Применить черновик к активному квесту',()=>updateVersion(definition,draft,'apply',key),'primary'),key);
+      wrap.append(el('small','','muted'),action);
+      parent.append(wrap);
+    }
+    async function setAvailable(definition,display,available){
+      if(busy)return;
+      const id=definition.id, title=questDisplayName(display);
+      const action=available?'Вернуть в игровой каталог':'Удалить из игрового каталога';
+      const detail=available?'Точная сохранённая версия вернётся в игру, черновик не изменится.':
+        (savedIds.has(id)?'Черновик останется. Игровую версию можно вернуть из архива.':
+          'Черновика нет. Точная игровая версия сохранится в архиве, откуда её можно вернуть.');
+      if(!confirm(action+' «'+title+'»? '+detail))return;
+      setBusy(true);let changed=false;
+      try{
+        const result=await post('catalog/'+(available?'restore':'remove'),{id,catalogRevision:catalog.revision});
+        if(!Number.isInteger(result?.revision) || result.revision!==catalog.revision+1 ||
+            Boolean(result.questDefinitions?.[id])!==available || Boolean(result.inactiveQuestDefinitions?.[id])===available)
+          throw Error('Host Agent не подтвердил изменение. Нажмите «Обновить», чтобы сверить каталог.');
+        questArchiveOpen=true;
+        const {drafts,...snapshot}=result;
+        if(drafts?.drafts)questDrafts={...questDrafts,...drafts};
+        accept({...catalog,...snapshot});render();syncDirty();changed=true;
+        tell((available?'Квест возвращён в игровой каталог.':'Квест удалён из игрового каталога и сохранён в архиве.')+
+          ' Для проверки в Studio выполните Sync и запустите новый Play.');
+      }catch(error){tell('Каталог не изменён: '+error.message,'error');}
+      finally{setBusy(false);focusQuest(((changed?!available:available)?'restore-':'remove-')+id);}
+    }
     const activeQuests=el('section',undefined,'npc-quest-list');
     const activeTitle=el('h3','В игровом каталоге');
     activeTitle.id='npc-quest-active-title';activeQuests.setAttribute('aria-labelledby',activeTitle.id);
     activeQuests.append(activeTitle);
     for(const definition of Object.values(definitions)){
       const giver=labels.npcs.get(definition.giverNpcId) || definition.giverNpcId;
-      const display=instantMode(definition)?{...definition,authorTitle:
-        catalog.questPresentation?.[definition.id]?.title||'Диалог с выдачей'}:definition;
-      activeQuests.append(questCard(display,'NPC: '+giver+' · '+
-        (instantMode(definition)?'Диалог с выдачей':'Целей: '+definition.objectives.length),definition.id+' · v'+definition.version));
+      const display=displayVersion(definition,catalog.questPresentation?.[definition.id]);
+      const row=questCard(display,'NPC: '+giver+' · '+
+        (instantMode(definition)?'Диалог с выдачей':'Целей: '+definition.objectives.length),definition.id+' · v'+definition.version);
+      if(support.questCatalogArchive){
+        const actions=el('div',undefined,'npc-quest-actions');
+        const draft=questDrafts.drafts.find(candidate=>candidate.id===definition.id);
+        const versions=el('div',undefined,'npc-quest-actions');
+        applyControl(versions,definition,draft,'active');
+        if(support.questVersionApply&&catalog.questPreviousVersions?.[definition.id]){
+          const key='restore-version-'+definition.id;
+          versions.append(tag(button('Вернуть предыдущую версию',()=>updateVersion(definition,null,'rollback',key)),key));
+        }
+        if(versions.childElementCount)row.append(versions);
+        actions.append(tag(button('Удалить из игрового каталога',()=>setAvailable(definition,display,false),'quiet-danger'),'remove-'+definition.id));
+        row.append(actions);
+      }
+      activeQuests.append(row);
     }
     if(!Object.keys(definitions).length){
       activeQuests.append(el('p',support.questActivation?'В игровом каталоге пока нет новых квестов.':
         'Этот Host Agent пока умеет только сохранять черновики.','muted'));
+    }
+    const inactive=Object.values(archive);
+    let archivedQuests;
+    if(support.questCatalogArchive && inactive.length){
+      const drawer=el('details',undefined,'npc-quest-preview');drawer.open=questArchiveOpen;
+      drawer.append(el('summary','Снятые с игры · '+inactive.length));
+      drawer.ontoggle=()=>{questArchiveOpen=drawer.open;};
+      for(const saved of inactive){
+        const definition=saved.definition, display=displayVersion(definition,saved.presentation);
+        const row=questCard(display,'Сохранена прежняя игровая версия',definition.id+' · v'+definition.version);
+        const actions=el('div',undefined,'npc-quest-actions');
+        actions.append(tag(button('Вернуть в игровой каталог',()=>setAvailable(definition,display,true)),'restore-'+definition.id));
+        row.append(actions);drawer.append(row);
+      }
+      archivedQuests=el('section',undefined,'npc-quest-list');
+      const archiveTitle=el('h3','Архив игровых квестов');archiveTitle.id='npc-quest-archive-title';
+      archivedQuests.setAttribute('aria-labelledby',archiveTitle.id);
+      archivedQuests.append(archiveTitle,drawer);
     }
     for(const draft of questDrafts.drafts){
       const row=questCard(draft,instantMode(draft)?'Диалог с выдачей':'Целей: '+draft.objectives.length,draft.id);
@@ -279,7 +409,7 @@
         questEditCatalogRevision=catalog.revision;questDirty=false;
         render();syncDirty();focusQuest(draft.completionMode==='instant'?'instant-title':'title');
       }),'edit-'+draft.id));
-      actions.append(tag(button('Удалить',async()=>{
+      actions.append(tag(button('Удалить черновик',async()=>{
         if(busy || !confirm('Удалить черновик «'+questDisplayName(draft)+'»?'))return;
         if(questDirty && questOriginal===draft.id && !confirm('Несохранённые изменения этого черновика будут потеряны. Продолжить?'))return;
         setBusy(true);let removed=false;
@@ -292,17 +422,22 @@
         finally{setBusy(false);focusQuest(removed?'create':'delete-'+draft.id);}
       },'quiet-danger'),'delete-'+draft.id));
       if(definitions[draft.id]){
-        row.append(el('p','В игре закреплена v'+definitions[draft.id].version+
-          (instantMode(definitions[draft.id])?
-            '. Название можно сохранить отдельно. Реплика и награды активной версии не меняются.':
-            '. Изменения этого черновика не меняют её. Для нового варианта создайте квест с другим ID.'),'muted'));
+        const prefix='В игре активна версия этого квеста. ';
+        row.append(el('p',prefix+(support.questVersionApply?
+          'Сохранение черновика не меняет игровой сценарий.':
+          'Чтобы заменить сценарий, нужен обновлённый Host Agent.'),'muted'));
+        if(instantMode(definitions[draft.id]))row.append(el('p','Одно название диалога можно обновить отдельным сохранением.','muted'));
+        applyControl(actions,definitions[draft.id],draft,'draft');
+      }else if(archive[draft.id]){
+        row.append(el('p','Прежняя игровая версия в архиве. Её можно вернуть без изменений. Для нового сценария создайте черновик с другим ID.','muted'));
       }else if(support.questActivation){
         const launch=tag(button('Активировать в игровом каталоге',async()=>{
           if(busy || (questDirty && questOriginal===draft.id))return;
-          if(!confirm('Активировать сохранённый квест «'+questDisplayName(draft)+'»? Эта версия останется неизменной.'))return;
+          if(!confirm('Активировать сохранённый квест «'+questDisplayName(draft)+'»? Позже её можно заменить сохранённым черновиком.'))return;
           setBusy(true);let activated=false;
           try{
-            const result=await post('draft/activate',{revision:questDrafts.revision,id:draft.id});
+            const result=await post('draft/activate',{revision:questDrafts.revision,id:draft.id,
+              ...(support.questCatalogArchive?{catalogRevision:catalog.revision}:{})});
             if(result?.definition?.id!==draft.id || !Number.isInteger(result.revision))
               throw Error('Host Agent не подтвердил активацию. Обновите страницу для проверки.');
             catalog={...catalog,revision:result.revision,questDefinitions:{...catalog.questDefinitions,[draft.id]:result.definition},
@@ -368,7 +503,7 @@
       row.append(preview,actions);cards.append(row);
     }
     flow.append(layout);
-    if(!questEdit){layout.append(list);if(Object.keys(definitions).length || !support.questActivation)flow.append(activeQuests);return;}
+    if(!questEdit){layout.append(list);if(Object.keys(definitions).length || inactive.length || !support.questActivation)flow.append(activeQuests);if(archivedQuests)flow.append(archivedQuests);syncApplyAvailability();return;}
     const form=el('form',undefined,'npc-interaction-card npc-quest-editor');
     const instant=questEdit.completionMode==='instant';
     const terminal=terminalTalk(questEdit);
@@ -703,7 +838,7 @@
       render();syncDirty();focusQuest(previous?'edit-'+previous:'create');
     }));
     const save=tag(el('button','Сохранить черновик','primary'),'save');save.type='submit';footer.append(save);
-    form.append(footer);layout.append(form,list);
+    form.append(footer);layout.append(form,list);syncApplyAvailability();
     form.onsubmit=async event=>{
       event.preventDefault();
       if(busy)return;

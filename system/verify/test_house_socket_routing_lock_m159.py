@@ -23,7 +23,8 @@ class HouseSocketM159(unittest.TestCase):
         self.assertIn('Orientation.Upright(if target:IsA("Bone")', mover)
         self.assertIn('Policy.SpawnClearance = 3', policy)
         self.assertIn('target:IsA("Bone"), Policy.SpawnClearance)', mover)
-        self.assertIn('root.AssemblyAngularVelocity = Vector3.zero', mover)
+        self.assertIn('Transfer.Apply(player, character, root, targetFrame)', mover)
+        self.assertIn('root.AssemblyAngularVelocity = Vector3.zero', src('src/server/character/CharacterWorldTransfer.luau'))
 
     def test_one_door_offers_current_state_actions(self):
         server = src('src/server/world/HouseSocketService.luau')

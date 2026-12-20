@@ -13,7 +13,8 @@ _ITEM_ACTION_KEYS = ('require', 'take', 'give')
 AUTHORING_CAPABILITIES = {'middleDialogText': True, 'middleItemActions': True, 'emptyObjectives': True,
                           'obtainObjective': True, 'questActivation': True, 'instantRewardDialogue': True, 'multipleObtainItems': True, 'startItems': True,
                           'instantReplicaTitle': True, 'instantAuthorTitle': True, 'runtimeInstantTitle': True,
-                          'questItemExchanges': True, 'terminalTalk': True}
+                          'questItemExchanges': True, 'terminalTalk': True, 'questCatalogArchive': True,
+                          'questVersionApply': True}
 
 
 def _id(value, field):

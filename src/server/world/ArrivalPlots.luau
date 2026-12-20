@@ -13,6 +13,12 @@ local assigned: {[Player]: number} = {}
 local focuses: {[Player]: BasePart} = {}
 local previews: {[Player]: Model} = {}
 
+function Arrival.OwnedIndex(player: Player): number?
+    local index = assigned[player]
+    if index and occupied[index] == player and player:GetAttribute("Game1OwnedPlotIndex") == index then return index end
+    return nil
+end
+
 local function plotVolume(index: number): (BasePart?, Instance?)
     local root = Workspace:FindFirstChild("Plots")
     local folder = root and root:FindFirstChild(string.format("%02d", index))

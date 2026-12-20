@@ -36,7 +36,7 @@ function Rewards.Deltas(take: {[number]: number}, give: {[number]: number}): {De
     return deltas
 end
 
-function Rewards.Items(player: Player, deltas: {Delta}, expectedCharacter: Model?)
+function Rewards.Items(player: Player, deltas: {Delta}, expectedCharacter: Model?, source: string?)
     local character = player.Character
     local event = remote
     if not event or not character or player.Parent ~= Players
@@ -46,15 +46,18 @@ function Rewards.Items(player: Player, deltas: {Delta}, expectedCharacter: Model
     for _, delta in ipairs(deltas) do
         if delta.amount > 0 then table.insert(gains, delta) end
     end
-    if #gains > 0 then event:FireClient(player, {character = character, items = gains}) end
+    if #gains > 0 then
+        event:FireClient(player, {character = character, items = gains,
+            source = if source == "quest" or source == "purchase" then source else nil})
+    end
 end
 
-function Rewards.Gold(character: Model, amount: number)
+function Rewards.Gold(character: Model, amount: number, source: string?)
     local event = remote
     if not event or amount <= 0 then return end
     local player = Players:GetPlayerFromCharacter(character)
     if not player or player.Character ~= character or player.Parent ~= Players then return end
-    event:FireClient(player, {character = character, gold = amount})
+    event:FireClient(player, {character = character, gold = amount, source = if source == "quest" then "quest" else nil})
 end
 
 return table.freeze(Rewards)

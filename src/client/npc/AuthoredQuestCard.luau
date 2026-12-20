@@ -2,10 +2,10 @@
 local replicated = game:GetService("ReplicatedStorage")
 local shared = replicated:WaitForChild("Game1Shared")
 local Items = require(shared:WaitForChild("items"):WaitForChild("ItemCatalog"))
-local Balance = require(shared:WaitForChild("balance"):WaitForChild("Balance"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Text = require(script.Parent:WaitForChild("NpcText"))
 local Ui = require(script.Parent:WaitForChild("ShopUi"))
+local Copy = require(script.Parent:WaitForChild("QuestJournalCopy"))
 local Card = {}
 local function ru() return Language.Current() == "ru-ru" end
 local function phrase(a, b) return if ru() then a else b end
@@ -18,14 +18,12 @@ local function instantTitle(title)
     if type(title) == "string" and title:find("%S") then return title end
     return phrase("Диалог с выдачей", "Reward dialogue")
 end
-local function targetName(id, kind)
-    local monster = if kind == "kill" then Balance.Monster(id) else nil
-    if monster then return phrase(monster.nameRu or monster.nameEn, monster.nameEn) or id end
-    return Text.Phrase("actors." .. id, id)
-end
 function Card.Label(option)
     if option.type == "authored_quest_back" then return phrase("Назад", "Back") end
     if option.questIntent == "accept" then return phrase("Принять задание", "Accept quest") end
+    if option.questIntent == "finish_talk" and option.questHasExchange then
+        return phrase("Обменять и завершить", "Exchange and finish")
+    end
     if option.questIntent == "finish_talk" or (option.questIntent == "claim" and option.questHasExchange) then
         return phrase("Завершить квест", "Finish quest")
     end
@@ -73,124 +71,85 @@ local function mountItemRows(items, name, order, parent)
     end
 end
 
-local function mountExchange(exchange, order, makeText, parent)
-    local takeHeading,takeItems,giveHeading,giveItems
-    if #exchange.take > 0 then
-        takeHeading = makeText("QuestExchangeTake",16,order)
-        takeItems = mountItemRows(exchange.take,"QuestExchangeTake",order,parent)
-        order += #exchange.take + 1
-    end
-    if #exchange.give > 0 then
-        giveHeading = makeText("QuestExchangeGive",16,order)
-        giveItems = mountItemRows(exchange.give,"QuestExchangeGive",order,parent)
-        order += #exchange.give + 1
-    end
-    return order,function()
-        if takeHeading then takeHeading.Text = phrase("Ты отдаёшь","You give");takeItems() end
-        if giveHeading then giveHeading.Text = phrase("Ты получаешь","You receive");giveItems() end
-    end
+local function hasRows(rows)
+    return type(rows)=="table" and #rows>0
 end
 
-local function mountInstant(quest, makeText, parent)
-    local title = makeText("QuestTitle",20,2)
-    title.Font = Enum.Font.GothamBold
-    title.TextTruncate = Enum.TextTruncate.None
-    local reply = makeText("QuestInstantReply",18,3)
-    reply.TextTruncate = Enum.TextTruncate.None
-    local status, heading, refresh
-    if quest.status == "completed" then
-        status = makeText("QuestPhase",15,4)
-    elseif quest.exchange then
-        local _, translate = mountExchange(quest.exchange,4,makeText,parent)
-        refresh = translate
-    elseif #quest.rewards > 0 then
-        heading = makeText("QuestRewards",16,4)
-        refresh = mountItemRows(quest.rewards,"QuestReward",4,parent)
+local function payouts(quest,accepted)
+    if quest.status=="completed" then return nil,nil,nil end
+    local action=if accepted then nil else quest.action
+    local final=quest.finalRewards or quest.rewards
+    if not action then return final,nil,nil end
+    local exchange=quest.exchange
+    local last=quest.actionPayoutIsFinal==true or action=="finish_talk" or action=="claim" or action=="claim_instant"
+    local present=quest.actionPayout
+    if present==nil then
+        -- Compatible with old, already-synced snapshots; never infer a grant without a live action.
+        if exchange then present=exchange.give
+        elseif action=="accept" then present=quest.startItems
+        elseif last then present=final end
     end
-    return function()
-        title.Text = instantTitle(quest.presentationTitle)
-        reply.Text = quest.text or ""
-        reply.Visible = reply.Text ~= ""
-        if status then status.Text = phrase("Задание завершено", "Quest completed") end
-        if heading then heading.Text = phrase("Награда", "Reward") end
-        if refresh then refresh() end
-    end
+    if last and hasRows(present) then final=nil end
+    return final,exchange and exchange.take,present
 end
 
-function Card.Mount(quest, makeText, parent)
-    if quest.completionMode == "instant" then return mountInstant(quest,makeText,parent) end
-    local heading = makeText("QuestTitle", 20, 2)
-    local phase = makeText("QuestPhase", 15, 3)
+local function goalText(quest,accepted)
+    if quest.completionMode=="instant" or quest.status=="completed" then return "" end
+    local action=if accepted then nil else quest.action
+    local exchange=quest.exchange
+    if (action=="talk" or action=="finish_talk") and exchange then
+        local takes,gives=hasRows(exchange.take),hasRows(exchange.give)
+        if takes and gives then return Copy.Get("exchangeItems") end
+        if takes then return Copy.Get("handOverItems") end
+        if gives then return Copy.Get("takeItems") end
+    end
+    if quest.status=="ready" then
+        if action=="claim" then
+            if hasRows(exchange and exchange.take) then return Copy.Get("handOverItems") end
+            return Copy.Get(if hasRows(quest.actionPayout or quest.finalRewards or quest.rewards) then "claimGoal" else "finishGoal")
+        end
+        return Copy.Next(quest)
+    end
+    if quest.status=="offer" then
+        local first=quest.objectives and quest.objectives[1]
+        return if first then Copy.Describe(first,true) else ""
+    end
+    return Copy.Next(quest)
+end
+
+function Card.Mount(quest, makeText, parent, accepted)
+    local phase = makeText(if accepted then "QuestAccepted" else "QuestPhase", 15, 2)
+    if accepted then phase.TextColor3=Ui.Accent end
+    local goal = makeText("QuestNextObjective", 17, 3)
+    goal.Font,goal.TextColor3=Enum.Font.GothamBold,Ui.Accent
     local description = makeText("QuestDescription", 15, 4)
-    local start, startLabels = nil, {}
-    local order = 5
-    local refreshExchange
-    if quest.exchange then order,refreshExchange = mountExchange(quest.exchange,order,makeText,parent) end
-    local focus = quest.action == "finish_talk" or (quest.action == "talk" and quest.exchange ~= nil)
-    for i in ipairs(if quest.exchange then {} else quest.startItems or {}) do
-        if start == nil then start = makeText("QuestStartingItems",16,order);order += 1 end
-        startLabels[i] = makeText("QuestStartItem_"..i,14,order)
-        order += 1
+    local final,takes,now=payouts(quest,accepted)
+    local order=5
+    local refresh={}
+    local function section(items,name,rowName,key)
+        if not hasRows(items) then return end
+        local header=makeText(name,16,order)
+        header.Font=Enum.Font.GothamBold
+        local paint=mountItemRows(items,rowName,order,parent)
+        order+=#items+1
+        table.insert(refresh,function() header.Text=Copy.Get(key);paint() end)
     end
-    local objectives = makeText("QuestObjectives",16,order)
-    local objectiveLabels = {}
-    local shownObjectives = if focus then {} else quest.objectives
-    for i, step in ipairs(shownObjectives) do
-        objectiveLabels[i] = makeText("QuestObjective_"..i,if step.active then 16 else 14,order+i)
-    end
-    order += #shownObjectives + 1
-    local rewardHeading = makeText("QuestRewards",16,order)
-    local rewards = {}
-    local shownRewards = if quest.exchange and quest.action ~= "accept" then {} else quest.rewards
-    for i in ipairs(shownRewards) do rewards[i] = makeText("QuestReward_"..i,14,order+i) end
+    section(final,"QuestRewards","QuestReward","finalReward")
+    section(takes,"QuestExchangeTake","QuestExchangeTake","takenItems")
+    section(now,"QuestExchangeGive","QuestExchangeGive","receivedNow")
     return function()
-        heading.Text = quest.title
-        description.Text, description.Visible = quest.description, not focus and quest.description ~= ""
-        if refreshExchange then refreshExchange() end
-        local currentIndex
-        for i, step in ipairs(quest.objectives) do if step.active then currentIndex = i; break end end
-        local ender = quest.turnInNpc or {}
-        local enderName = Text.Name(ender.nameKey,ender.actorKey,ender.fallback)
-        phase.Text = if quest.status == "completed" then phrase("Задание завершено", "Quest completed")
-            elseif quest.status == "ready" then (
-                if quest.action == "claim" then phrase("Можно получить награду", "Ready to claim")
-                else phrase("Сдай задание: ", "Turn in to: ") .. enderName)
-            elseif currentIndex then phrase("Текущая цель: ", "Current objective: ") .. currentIndex .. "/" .. #quest.objectives
-            else ""
-        phase.Visible = not focus and phase.Text ~= ""
-        if start then
-            start.Text = phrase("Выдаётся при принятии", "Given on acceptance")
-            for i, row in ipairs(quest.startItems) do
-                startLabels[i].Text = itemName(row.itemId) .. " ×" .. tostring(row.count)
-            end
-        end
-        objectives.Text = phrase("Цели", "Objectives")
-        objectives.Visible = #shownObjectives > 0
-        for i, step in ipairs(shownObjectives) do
-            local action = if step.type == "kill" then phrase("Убить", "Kill")
-                elseif step.type == "obtain" then phrase("Получить", "Obtain") else phrase("Поговорить", "Talk to")
-            local name = if step.items then ""
-                elseif step.itemId then itemName(step.itemId)
-                elseif step.npc then Text.Name(step.npc.nameKey,step.npc.actorKey,step.npc.fallback)
-                else targetName(step.targetId,step.type)
-            if step.items then
-                -- One wrapped, scrolling label per stage, not a row of tiny mobile inputs.
-                local lines = {string.format("%d. %s:",i,action)}
-                for _, row in ipairs(step.items) do
-                    table.insert(lines,string.format("  %s (%d/%d)",itemName(row.itemId),row.current,row.count))
-                end
-                objectiveLabels[i].Text = table.concat(lines,"\n")
-            else
-                objectiveLabels[i].Text = string.format("%d. %s: %s (%d/%d)",i,action,name,step.current,step.count)
-            end
-        end
-        rewardHeading.Text = phrase("Награда", "Reward")
-        local showReward = #shownRewards > 0 and not focus
-        rewardHeading.Visible = showReward
-        for i, row in ipairs(shownRewards) do
-            rewards[i].Text = itemName(row.itemId) .. " ×" .. tostring(row.count)
-            rewards[i].Visible = showReward
-        end
+        phase.Text = if accepted then Copy.Get("accepted")
+            elseif quest.status=="completed" then phrase("Задание завершено","Quest completed") else ""
+        phase.Visible=phase.Text~=""
+        local goalValue=goalText(quest,accepted)
+        goal.Text=if goalValue~="" then Copy.Get("doGoal",goalValue) else ""
+        goal.Visible=goalValue~=""
+        local desc=quest.description or ""
+        description.Text=desc
+        description.Visible=not accepted and quest.completionMode~="instant"
+            and quest.status~="completed" and quest.action~="finish_talk"
+            and desc:find("%S")~=nil and desc~=quest.text
+        for _, paint in ipairs(refresh) do paint() end
     end
 end
 return table.freeze(Card)

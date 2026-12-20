@@ -1,4 +1,4 @@
--- Only confirmed acquisitions reach the centre overlay. Loss/full feedback stays put.
+-- Confirmed quest grants and purchases use the centre overlay.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Shared = RS:WaitForChild("Game1Shared")
@@ -33,12 +33,14 @@ function Controller.Start()
     reward.OnClientEvent:Connect(function(payload)
         if type(payload) ~= "table" or not payload.character or payload.character == leaving
             or payload.character ~= player.Character then return end
-        if positive(payload.gold) then view.Push("currency:gold", "Coins", payload.gold) end
+        local large = payload.source == "quest" or payload.source == "purchase"
+        if positive(payload.gold) then view.Push("currency:gold", "Coins", payload.gold, large) end
         if type(payload.items) ~= "table" then return end
         for _, delta in ipairs(payload.items) do
             if type(delta) ~= "table" or not positive(delta.itemId) or not positive(delta.amount) then continue end
             local item = Catalog.Get(delta.itemId)
-            if item then view.Push("item:" .. item.slug, item.iconKey, delta.amount) end
+            if item then view.Push("item:" .. item.slug, item.iconKey, delta.amount, large,
+                if type(item.name) == "string" and item.name ~= "" then item.name else item.slug) end
         end
     end)
 

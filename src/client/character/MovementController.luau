@@ -531,6 +531,12 @@ local function updateSwimming(direction: Vector3, deltaTime: number): boolean
     return true
 end
 
+local function isMovementLocked(now: number): boolean
+    return socialMovementLocked or now < movementLockUntil
+        or (character ~= nil and (character:GetAttribute("SkillMoveMultiplier") == 0
+            or character:GetAttribute("SkillCastMovementSerial") ~= nil))
+end
+
 local function updateMovement(deltaTime: number)
 	if not character or not character.Parent then
 		clearCharacter()
@@ -576,7 +582,7 @@ local function updateMovement(deltaTime: number)
 	-- All attacks use camera-relative travel. Lower-body facing follows the
 	-- travel vector, except the rear attack sector (135/130-degree hysteresis).
 	local liveAttackAim = aimFacingActive and aimFacingLive
-	local movementLocked = socialMovementLocked or now < movementLockUntil or character:GetAttribute("SkillMoveMultiplier") == 0
+	local movementLocked = isMovementLocked(now)
 	local moveDirection = Vector3.zero
 	if not movementLocked then
 		moveDirection = cameraRelativeDirection(axis)
@@ -679,7 +685,7 @@ function MovementController.RequestJump()
 end
 
 function MovementController.IsMoving(): boolean
-	if socialMovementLocked or movementLockUntil > os.clock() then
+	if isMovementLocked(os.clock()) then
 		return false
 	end
 	return inputAxis().Magnitude > 0.001

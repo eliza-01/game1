@@ -70,7 +70,7 @@ function Service.AwardQuestGold(player: Player, character: Model, profileId: str
             receipts = receipts or {}
             receipts[questId] = false -- reserve the local receipt before post-commit presentation
             sessionGoldReceipts[player] = receipts
-            local ran, ok, reason = pcall(Items.Grant, player, {[itemGoldId] = amount})
+            local ran, ok, reason = pcall(Items.Grant, player, {[itemGoldId] = amount}, false, "quest")
             if not ran or not ok then
                 receipts[questId] = nil
                 return false, if ran and reason == "inventory_full" then "quest_gold_unavailable" else "economy_unavailable"
@@ -95,7 +95,7 @@ function Service.AwardQuestGold(player: Player, character: Model, profileId: str
         local xp, gold = values(player)
         local ok, err = pcall(function()
             publish(player, character, xp, gold)
-            Rewards.Gold(character, gained)
+            Rewards.Gold(character, gained, "quest")
         end)
         if not ok then warn("[game1][quest-reward] " .. tostring(err)) end
     end

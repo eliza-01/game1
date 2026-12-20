@@ -17,7 +17,7 @@ def read(path, sources):
 
 
 def write(path, body, deps):
-    if path not in ('/api/quest-dialogs/destination', '/api/quest-dialogs/route/open', '/api/quest-dialogs/route/save', '/api/quest-dialogs/shop/save', '/api/quest-dialogs/bindings/save', '/api/quest-dialogs/draft/save', '/api/quest-dialogs/draft/delete', '/api/quest-dialogs/draft/activate', '/api/quest-dialogs/roles/save', '/api/quest-dialogs/roles/assign'):
+    if path not in ('/api/quest-dialogs/destination', '/api/quest-dialogs/route/open', '/api/quest-dialogs/route/save', '/api/quest-dialogs/shop/save', '/api/quest-dialogs/bindings/save', '/api/quest-dialogs/draft/save', '/api/quest-dialogs/draft/delete', '/api/quest-dialogs/draft/activate', '/api/quest-dialogs/draft/apply', '/api/quest-dialogs/catalog/rollback', '/api/quest-dialogs/catalog/remove', '/api/quest-dialogs/catalog/restore', '/api/quest-dialogs/roles/save', '/api/quest-dialogs/roles/assign'):
         return None
     try:
         catalog = deps['quest_dialogs']
@@ -26,6 +26,14 @@ def write(path, body, deps):
             return 200, catalog.save_role(payload)
         if path.endswith('/roles/assign'):
             return 200, catalog.assign_role(payload)
+        if path.endswith('/catalog/remove'):
+            return 200, catalog.set_quest_available(payload, available=False)
+        if path.endswith('/catalog/restore'):
+            return 200, catalog.set_quest_available(payload, available=True)
+        if path.endswith('/catalog/rollback'):
+            return 200, catalog.restore_previous_quest(payload)
+        if path.endswith('/draft/apply'):
+            return 200, catalog.apply_quest_draft(payload)
         if path.endswith('/draft/activate'):
             return 200, catalog.activate_quest(payload)
         if path.endswith('/draft/delete'):

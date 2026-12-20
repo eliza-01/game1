@@ -46,6 +46,182 @@ class QuestDefinitionTest(unittest.TestCase):
     def activate(self, revision=1):
         return self.write('activate', {'revision': revision, 'id': self.draft['id']})
 
+    def set_available(self, id, revision, available=False):
+        action='restore' if available else 'remove'
+        return quest_dialogs.write('/api/quest-dialogs/catalog/' + action,
+                                   lambda: {'catalogRevision':revision,'id':id}, self.ctx)
+
+    def apply_edit(self, draft_rev, catalog_rev, ident=None):
+        return self.write('apply', {'id': ident or self.draft['id'], 'revision': draft_rev, 'catalogRevision': catalog_rev})
+
+    def rollback_edit(self, ident, revision):
+        return quest_dialogs.write('/api/quest-dialogs/catalog/rollback',
+                                   lambda: {'id': ident, 'catalogRevision': revision}, self.ctx)
+
+    def test_explicit_apply_stable_id_and_exact_repeat(self):
+        self.save()
+        self.assertEqual(self.activate()[0], 200)
+        before = self.store.read()
+        ident = self.draft['id']
+        old = before['questDefinitions'][ident]
+        self.assertEqual(self.apply_edit(1, before['revision'])[1]['changed'], False)
+        self.draft['dialogs']['offer'] = 'New text for existing NPC.'
+        self.draft['objectives'][0]['count'] = 5
+        self.save(1, ident)
+        raw_drafts = self.store.drafts.path.read_bytes()
+        self.assertEqual(self.store.read(), before)
+        self.assertEqual(self.store.authoring_drafts()['questApplyStatus'][ident], {'state':'different'})
+        self.assertEqual(self.apply_edit(1, before['revision'])[0], 400)
+        self.assertEqual(self.apply_edit(2, before['revision']-1)[0], 400)
+        self.assertEqual(self.apply_edit(2, before['revision'], 'wrong_id')[0], 400)
+        code, result = self.apply_edit(2, before['revision'])
+        self.assertEqual(code, 200, result)
+        self.assertTrue(result['changed'])
+        self.assertEqual(result['definition']['id'],ident)
+        self.assertEqual(result['definition']['version'],old['version'])
+        self.assertEqual(result['definition']['objectives'][0]['count'],5)
+        self.assertEqual(result['previous']['definition'],old)
+        self.assertEqual(result['drafts']['questApplyStatus'][ident], {'state':'same'})
+        after = self.store.read()
+        self.assertEqual({k:v for k,v in after['questDefinitions'].items() if k != ident},
+                         {k:v for k,v in before['questDefinitions'].items() if k != ident})
+        for key in ('roles','assignments','shops','inactiveQuestDefinitions'):
+            self.assertEqual(after.get(key),before.get(key))
+        again = self.apply_edit(2, before['revision'])[1]
+        self.assertFalse(again['changed'])
+        self.assertEqual(again['revision'],after['revision'])
+        self.assertEqual(self.store.read(),after)
+        self.assertEqual(self.store.drafts.path.read_bytes(),raw_drafts)
+
+    def test_swap_previous_keeps_saved_draft_and_archive_guard(self):
+        self.save()
+        self.assertEqual(self.activate()[0], 200)
+        origin = self.store.read()
+        ident = self.draft['id']
+        self.draft['giverNpcId'] = next(row['id'] for row in self.store.drafts.references()['npcs']
+                                      if row['placed'] and row['id'] != self.npc)
+        self.draft['turnInNpcId'] = self.draft['giverNpcId']
+        self.draft['dialogs']['offer'] = 'Different NPC, same ID.'
+        self.save(1,ident)
+        saved = self.store.drafts.path.read_bytes()
+        actual = self.apply_edit(2,origin['revision'])[1]
+        self.assertEqual(actual['definition']['giverNpcId'],self.draft['giverNpcId'])
+        self.assertEqual(self.rollback_edit(ident,origin['revision'])[0],400)
+        archived = self.set_available(ident,actual['revision'])[1]
+        self.assertEqual(self.rollback_edit(ident,archived['revision'])[0],400)
+        self.assertEqual(self.apply_edit(2,archived['revision'])[0],400)
+        restored = self.set_available(ident,archived['revision'],True)[1]
+        self.assertEqual(restored['questDefinitions'][ident],actual['definition'])
+        code, result = self.rollback_edit(ident,restored['revision'])
+        self.assertEqual(code,200,result)
+        self.assertEqual(result['definition'],origin['questDefinitions'][ident])
+        self.assertEqual(result['previous']['definition'],actual['definition'])
+        self.assertEqual(result['drafts']['questApplyStatus'][ident],{'state':'different'})
+        self.assertEqual(self.store.drafts.path.read_bytes(),saved)
+        self.assertEqual(self.rollback_edit(ident,restored['revision'])[0],400)
+
+    def test_apply_concurrent_post_is_replayed_without_second_write(self):
+        from concurrent.futures import ThreadPoolExecutor
+        self.save()
+        self.assertEqual(self.activate()[0], 200)
+        rev=self.store.read()['revision']
+        self.draft['objectives'][0]['count']=12
+        self.save(1,self.draft['id'])
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            result=list(pool.map(lambda _:self.apply_edit(2,rev),range(2)))
+        self.assertEqual([code for code,_ in result],[200,200])
+        self.assertEqual(sorted(row['changed'] for _,row in result),[False,True])
+        self.assertEqual(self.store.read()['revision'],rev+1)
+
+    def test_recovery_rechecks_placed_dependencies(self):
+        self.save()
+        self.assertEqual(self.activate()[0], 200)
+        origin = self.store.read()
+        ident = self.draft['id']
+        other = next(row['id'] for row in self.store.drafts.references()['npcs'] if row['placed'] and row['id']!=self.npc)
+        self.draft['giverNpcId']=other
+        self.draft['turnInNpcId']=other
+        self.save(1,ident)
+        _,result=self.apply_edit(2,origin['revision'])
+        spawn=self.root/'assets/manifests/npc-spawns.json'
+        fixture=json.loads(spawn.read_text(encoding='utf-8'))
+        for row in fixture['records'].values():
+            if row.get('npcDefinitionId')==self.npc:
+                row['enabled']=False
+        spawn.write_text(json.dumps(fixture),encoding='utf-8')
+        before=self.store.path.read_bytes()
+        self.assertEqual(self.rollback_edit(ident,result['revision'])[0],400)
+        self.assertEqual(self.store.path.read_bytes(),before)
+
+    def test_archive_atomically_moves_one_quest_and_reserves_id(self):
+        self.save()
+        self.assertEqual(self.activate()[0],200)
+        before=self.store.read()
+        raw=self.store.drafts.path.read_bytes()
+        ident=self.draft['id']
+        code,result=self.set_available(ident,before['revision'])
+        self.assertEqual(code,200,result)
+        self.assertEqual(result['questDefinitions'],{k:v for k,v in before['questDefinitions'].items() if k!=ident})
+        self.assertEqual(result['inactiveQuestDefinitions'][ident],{'definition':before['questDefinitions'][ident]})
+        expected={**before,'revision':before['revision']+1,'questDefinitions':result['questDefinitions'],
+                  'inactiveQuestDefinitions':result['inactiveQuestDefinitions']}
+        self.assertEqual(self.store.read(),expected)
+        self.assertEqual(self.store.drafts.path.read_bytes(),raw)
+        changed=self.store.path.read_bytes()
+        self.assertEqual(self.set_available(ident,before['revision'])[0],400)
+        self.assertEqual(self.set_available(ident,result['revision'])[0],400)
+        self.assertEqual(self.activate()[0],400)
+        self.assertEqual(self.store.path.read_bytes(),changed)
+        self.draft['dialogs']['completed']='Черновик теперь другой'
+        self.save(1,ident)
+        self.assertEqual(self.activate(2)[0],400)
+        edited_draft=self.store.drafts.path.read_bytes()
+        code,restored=self.set_available(ident,result['revision'],True)
+        self.assertEqual(code,200,restored)
+        self.assertEqual(self.store.read(),{**before,'revision':before['revision']+2})
+        self.assertEqual(self.store.drafts.path.read_bytes(),edited_draft)
+        self.assertEqual(self.set_available(ident,result['revision'],True)[0],400)
+
+    def test_archive_active_only_instant_keeps_explicit_presentation_and_legacy(self):
+        raw=self.store.read()
+        raw['quests']['legacy_test']={'route':{'points':[[0,0,0],[1,1,1]]}}
+        self.store._persist(raw)
+        self.draft={'id':'instant_archive','completionMode':'instant','giverNpcId':self.npc,
+                    'objectives':[],'authorTitle':'Название награды','dialogs':{'offer':'Одна реплика'},
+                    'rewards':{'items':[{'itemId':self.gold,'count':2}],'gold':0,'xp':0}}
+        self.save()
+        self.assertEqual(self.activate()[0],200)
+        before=self.store.read()
+        ident=self.draft['id']
+        self.store.drafts.delete({'revision':1,'id':ident})
+        drafts=self.store.drafts.path.read_bytes()
+        self.assertEqual(self.set_available('legacy_test',before['revision'])[0],400)
+        code,removed=self.set_available(ident,before['revision'])
+        self.assertEqual(code,200,removed)
+        self.assertNotIn(ident,removed['questPresentation'])
+        self.assertEqual(removed['inactiveQuestDefinitions'][ident]['presentation'],{'title':'Название награды'})
+        self.assertEqual(self.store.read()['quests'],before['quests'])
+        code,result=self.set_available(ident,removed['revision'],True)
+        self.assertEqual(code,200,result)
+        self.assertEqual(self.store.read(),{**before,'revision':before['revision']+2})
+        self.assertEqual(self.store.drafts.path.read_bytes(),drafts)
+
+    def test_restore_fails_closed_when_current_npc_unplaced(self):
+        self.save()
+        self.assertEqual(self.activate()[0],200)
+        ident=self.draft['id']
+        code,result=self.set_available(ident,self.store.read()['revision'])
+        self.assertEqual(code,200,result)
+        path=self.store.path.parent/'npc-spawns.json'
+        data=json.loads(path.read_text(encoding='utf-8'))
+        for row in data['records'].values():
+            if row.get('npcDefinitionId')==self.npc:
+                row['enabled']=False
+        path.write_text(json.dumps(data),encoding='utf-8')
+        before=self.store.path.read_bytes()
+        self.assertEqual(self.set_available(ident,result['revision'],True)[0],400)
+        self.assertEqual(self.store.path.read_bytes(),before)
+
     def test_exact_authoritative_record_and_idempotent_activation(self):
         original = self.store.read()
         self.save()

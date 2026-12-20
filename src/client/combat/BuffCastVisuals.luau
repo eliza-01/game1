@@ -24,11 +24,19 @@ local function playAura(root: BasePart, character: Model?, color: Color3, offset
     sparks.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.18),NumberSequenceKeypoint.new(.3,.3),NumberSequenceKeypoint.new(1,0)})
     sparks.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.1),NumberSequenceKeypoint.new(.5,.25),NumberSequenceKeypoint.new(1,1)})
     sparks.LockedToPart=true; sparks.Parent=attachment; sparks:Emit(32); Debris:AddItem(attachment,1.2)
-    local start=os.clock(); local connection: RBXScriptConnection
+    local start=os.clock(); local connection: RBXScriptConnection? = nil
+    local stopped = false
+    local function stop()
+        if stopped then return end
+        stopped = true
+        if connection then connection:Disconnect(); connection = nil end
+        folder:Destroy()
+        attachment:Destroy()
+    end
     connection=RunService.RenderStepped:Connect(function()
         local t=(os.clock()-start)/1.05
         if t>=1 or not root.Parent or not folder.Parent or (character and character:GetAttribute("LifeState")~="Alive") then
-            connection:Disconnect(); folder:Destroy(); attachment:Destroy(); return
+            stop(); return
         end
         local rise=math.clamp(t/.45,0,1)
         local radius=baseRadius+1.1*rise; local height=math.max(.1,maxHeight*rise)
@@ -40,11 +48,12 @@ local function playAura(root: BasePart, character: Model?, color: Color3, offset
             p.CFrame=CFrame.lookAt(center+dir*radius,center); p.Transparency=.63+.37*fade
         end
     end)
+    return stop
 end
-function Visuals.Play(character: Model, color: Color3)
+function Visuals.Play(character: Model, color: Color3): (() -> ())?
     local root=character:FindFirstChild("RootCollider")
     if not root or not root:IsA("BasePart") then return end
-    playAura(root,character,color,CharacterConfig.RootAnchorOffset,5.2,1.7,false)
+    return playAura(root,character,color,CharacterConfig.RootAnchorOffset,5.2,1.7,false)
 end
 -- Fixed world-space aura: departure never follows the recalled monster.
 function Visuals.PlayAt(foot: Vector3, color: Color3, height: number, radius: number)

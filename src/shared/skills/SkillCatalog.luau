@@ -1,0 +1,2 @@
+-- Generated from PostgreSQL skill catalog; do not edit.
+return {["revision"]=1,["skills"]={{["castMs"]=3000,["cooldownMs"]=30000,["description"]={["en-us"]="Return to the square or your plot.",["ru-ru"]="Возвращение на площадь или свой участок."},["effect"]={["destinations"]={"square","plot"},["type"]="teleport"},["iconKey"]="DoorOpen",["id"]="sweet_home",["kind"]="spell",["name"]={["en-us"]="Sweet Home",["ru-ru"]="Домой"},["rank"]=1}}}

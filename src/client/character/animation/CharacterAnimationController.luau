@@ -32,7 +32,9 @@ local character: Model? = nil
 local animator: Animator? = nil
 local cache = nil
 local socialPlayback = nil
+local skillCastTrack = nil
 local socialStoppedConnection: RBXScriptConnection? = nil
+local nonCastSlots = {atk=true,attack=true,death=true,damage=true,hit=true}
 local function stopSocial()
     if socialStoppedConnection then socialStoppedConnection:Disconnect(); socialStoppedConnection = nil end
     if socialPlayback then socialPlayback:Stop() end
@@ -106,6 +108,7 @@ local function clearCharacter()
     AttackUpperBodyComposer.End() -- stop cache-owned tracks before cache destruction
     stopSocial()
     if socialPlayback then socialPlayback:Destroy(); socialPlayback = nil end
+    skillCastTrack = nil
 	if cache then
 		cache:Destroy()
 	end
@@ -1086,6 +1089,28 @@ end
 
 function CharacterAnimationController.Refresh()
 	refreshLoop()
+end
+
+-- A cast pose uses the same server-created Animator and cache, but does not
+-- acquire social movement lock or become an authoritative attack/life action.
+function CharacterAnimationController.PlaySkillCast(model: Model, row, serial: number): (() -> ())?
+    if character ~= model or not cache or lifeTransition or model:GetAttribute("LifeState") ~= "Alive"
+        or type(row) ~= "table" or type(row.slot) ~= "string" or nonCastSlots[row.slot]
+        or not ((row.scope == "base" and row.slot == "cast") or row.scope == "social" or row.scope == "emotions")
+        or type(row.variant) ~= "number" or row.variant < 1 or row.variant % 1 ~= 0 then return nil end
+    local descriptor = AnimationResolver.Resolve(model, row.scope, nil, row.slot, row.variant)
+    if not descriptor or descriptor.looped or not tostring(descriptor.animationId or ""):match("^rbxassetid://[1-9]%d*$") then return nil end
+    local track = cache:Get(descriptor)
+    if not track or track.IsPlaying then return nil end
+    local session = {actor=model, serial=serial, track=track}
+    skillCastTrack = session
+    track.Looped = false
+    track:Play(0.06, 1, animationPlaybackScale(row.slot, descriptor.animationId))
+    return function()
+        if skillCastTrack ~= session then return end
+        skillCastTrack = nil
+        if track.IsPlaying then track:Stop(0.06) end
+    end
 end
 
 function CharacterAnimationController.PlaySocial(slot: string): boolean

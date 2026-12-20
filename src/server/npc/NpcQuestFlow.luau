@@ -1,6 +1,7 @@
 -- Authoritative session quest flow; ownership and engine events are injected by the adapter.
 local QuestFlow = {}
 local MAX_ACTIVE = 20
+local JOURNAL_HISTORY = 20
 
 local function id(value)
     return type(value) == "string" and #value <= 64
@@ -39,6 +40,11 @@ end
 
 local function hasItems(plan)
     return next(plan.take) ~= nil or next(plan.give) ~= nil
+end
+
+local function finalExchange(def)
+    if def.terminal then return def.objectives[#def.objectives].plan end
+    return def.finishPlan
 end
 
 local function compile(ident, row, item, stack)
@@ -148,7 +154,11 @@ end
 
 function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentation, exchange)
     local states, active, activeCounts, revisions, byNpc, catalog, claims = {}, {}, {}, {}, {}, {}, {}
-    local instantTitles, tracked = {}, {}
+    local instantTitles, tracking = {}, {}
+    local function trackedQuest(preference)
+        if preference and not preference.mutedId then return preference.order[#preference.order] end
+        return nil
+    end
     local captions = if type(presentation) == "table" then presentation else {}
     local function changed(owner) revisions[owner] = (revisions[owner] or 0) + 1 end
     local function register(npcId, def)
@@ -196,8 +206,9 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
     -- The newest accepted unfinished quest owns the one guide. Looking at an
     -- offer never changes it. An obtain step can have no geographic target.
     function runtime.Navigation(owner)
-        local order = tracked[owner]
-        local ident = order and order[#order]
+        local preference = tracking[owner]
+        if preference and preference.mutedId then return nil,nil,nil,nil,true end
+        local ident = trackedQuest(preference)
         local progress = ident and lookup(owner,ident)
         if not progress then return nil end
         if progress.status == "ready" then
@@ -209,16 +220,7 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
         return ident,progress.stage,nil,nil
     end
 
-    function runtime.View(owner, npcId, ident)
-        local def = catalog[ident]
-        if not def then return nil end
-        local progress = lookup(owner, ident)
-        if not progress and def.giverNpcId ~= npcId then return nil end
-        if progress and progress.definition ~= def then return nil end -- never reinterpret an accepted revision
-        local action = role(npcId, def, progress)
-        if not action and npcId ~= def.giverNpcId and npcId ~= def.turnInNpcId
-            and (not progress or progress.lastTalkNpcId ~= npcId) then return nil end
-        local status = if progress then progress.status else "offer"
+    local function objectiveRows(def, progress, details)
         local stage = if progress then progress.stage else 0
         local objectives = {}
         for idx, step in ipairs(def.objectives) do
@@ -232,28 +234,169 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
                     table.insert(itemRows,{itemId=requirement.itemId,count=requirement.count,current=amount})
                 end
             end
-            table.insert(objectives, {type=step.type, targetId=step.targetId, itemId=step.itemId, items=itemRows,
-                count=step.count, current=current, active=idx == stage})
+            local row = {type=step.type,targetId=step.targetId,itemId=step.itemId,items=itemRows,
+                count=step.count,current=current,active=idx == stage,endsQuest=step.endsQuest,hasExchange=step.plan ~= nil}
+            if details then
+                row.id, row.status = step.id, if idx < stage then "completed" elseif idx == stage then "active" else "pending"
+                -- Reveal actual authored exchange text on this owner's reached step, not future dialogue.
+                if idx <= stage then
+                    row.text = step.dialogText
+                    row.exchange = if step.plan then step.plan.preview else nil
+                end
+            end
+            table.insert(objectives,row)
         end
+        return objectives
+    end
+
+    local function journalRow(progress)
+        local def = progress.definition
+        local index = if progress.status == "active" then progress.stage else nil
+        local step = if index then def.objectives[index] else nil
+        local current, goal
+        if step then
+            if step.items then
+                current,goal=0,#step.items
+                local counts=progress.itemCounts or {}
+                for _, requirement in ipairs(step.items) do
+                    if (counts[requirement.itemId] or 0) >= requirement.count then current += 1 end
+                end
+            else
+                current,goal=progress.count,step.count
+            end
+        end
+        local nextObjective = if step then {type=step.type,targetId=step.targetId,itemId=step.itemId,
+            grouped=step.items ~= nil,count=goal,current=current,endsQuest=step.endsQuest,hasExchange=step.plan ~= nil} else nil
+        return {id=def.id,title=def.title,presentationTitle=instantTitles[def.id],
+            completionMode=if def.instant then "instant" else nil,status=progress.status,
+            objectiveIndex=index,objectiveTotal=#def.objectives,currentCount=current,currentGoal=goal,
+            currentObjective=nextObjective,turnInNpcId=if progress.status=="ready" then def.turnInNpcId else nil}
+    end
+
+    function runtime.Journal(owner)
+        local running, history = {}, {}
+        for _, progress in pairs(states[owner] or {}) do
+            table.insert(if progress.status == "completed" then history else running, progress)
+        end
+        local preference=tracking[owner]
+        local top=trackedQuest(preference)
+        local function newest(a,b)
+            if a.journalOrder == b.journalOrder then return a.definition.id < b.definition.id end
+            return a.journalOrder > b.journalOrder
+        end
+        table.sort(running,function(a,b)
+            if a.definition.id == top then return b.definition.id ~= top end
+            if b.definition.id == top then return false end
+            if a.status ~= b.status then return a.status == "ready" end
+            return newest(a,b)
+        end)
+        table.sort(history,newest)
+        local quests={}
+        for _, progress in ipairs(running) do table.insert(quests,journalRow(progress)) end
+        for index=1,math.min(#history,JOURNAL_HISTORY) do table.insert(quests,journalRow(history[index])) end
+        return {ready=true,revision=runtime.Revision(owner),trackedQuestId=top,quests=quests,
+            trackingRevision=if preference then preference.revision else 0,
+            trackingMuted=preference ~= nil and preference.mutedId ~= nil,
+            activeTotal=#running,completedTotal=#history}
+    end
+
+    function runtime.JournalDetail(owner, ident)
+        if not id(ident) then return nil end
+        local progress = lookup(owner,ident)
+        if not progress then return nil end
+        local def = progress.definition
+        local row = journalRow(progress)
+        row.description = def.description
+        row.objectives = objectiveRows(def,progress,true)
+        row.turnInNpcId = def.turnInNpcId
+        row.startItems = def.startView
+        local terminal = if def.terminal then def.objectives[#def.objectives] else nil
+        local finalPlan = finalExchange(def)
+        row.rewards = if finalPlan then finalPlan.preview.give else {}
+        if finalPlan and hasItems(finalPlan) then row.finishExchange = finalPlan.preview end
+        if terminal then row.turnInText = if progress.stage >= #def.objectives then terminal.dialogText else nil
+        elseif def.instant then row.turnInText = def.dialogs.offer
+        elseif progress.status == "completed" and def.dialogs.completed:find("%S") then row.turnInText = def.dialogs.completed
+        else row.turnInText = def.dialogs.ready end
+        return row
+    end
+
+    function runtime.Track(owner, ident)
+        if not id(ident) then return false,"quest_unavailable" end
+        local progress=lookup(owner,ident)
+        local preference=tracking[owner]
+        if not progress or progress.status == "completed" or not preference then return false,"quest_unavailable" end
+        local order=preference.order
+        local index=table.find(order,ident)
+        if not index then return false,"quest_unavailable" end
+        if preference.mutedId or index ~= #order then
+            if index ~= #order then
+                table.remove(order,index)
+                table.insert(order,ident)
+            end
+            preference.mutedId = nil
+            preference.revision += 1
+            changed(owner)
+        end
+        return true
+    end
+
+    function runtime.Untrack(owner, ident, expected)
+        if not id(ident) or not integer(expected,1) then return false,"quest_unavailable" end
+        local progress=lookup(owner,ident)
+        local preference=tracking[owner]
+        if not progress or progress.status == "completed" or not preference then return false,"quest_unavailable" end
+        -- Only an exact replay of the current close is idempotent. A prior
+        -- click cannot mute the same quest again after a later explicit Track.
+        if preference.mutedId == ident and preference.revision == expected + 1 then return true end
+        if preference.revision ~= expected or trackedQuest(preference) ~= ident then return false,"quest_state_changed" end
+        preference.mutedId = ident
+        preference.revision += 1
+        changed(owner)
+        return true
+    end
+
+    function runtime.View(owner, npcId, ident)
+        local def = catalog[ident]
+        if not def then return nil end
+        local progress = lookup(owner, ident)
+        if not progress and def.giverNpcId ~= npcId then return nil end
+        if progress and progress.definition ~= def then return nil end -- never reinterpret an accepted revision
+        local action = role(npcId, def, progress)
+        if not action and npcId ~= def.giverNpcId and npcId ~= def.turnInNpcId
+            and (not progress or progress.lastTalkNpcId ~= npcId) then return nil end
+        local status = if progress then progress.status else "offer"
+        local stage = if progress then progress.stage else 0
+        local objectives = objectiveRows(def,progress,false)
         local text = def.dialogs[status]
         if status == "completed" and def.terminal then text = "" end
-        local interaction, stageId
+        local interaction, stageId, actionPlan
         if action == "talk" or action == "finish_talk" then
             local step = def.objectives[stage]
-            text,stageId = step.dialogText or text,step.id
+            text,stageId,actionPlan = step.dialogText or text,step.id,step.plan
             if step.plan then interaction = step.plan.preview end
-        elseif action == "accept" and def.version == 2 and hasItems(def.startPlan) then
-            interaction = def.startPlan.preview
-        elseif action == "claim" and def.version == 2 and hasItems(def.finishPlan) then
-            interaction = def.finishPlan.preview
-        elseif action == "claim_instant" and next(def.finishPlan.take) ~= nil then
-            interaction = def.finishPlan.preview
+        elseif action == "accept" then
+            actionPlan = def.startPlan
+            if def.version == 2 and hasItems(actionPlan) then interaction = actionPlan.preview end
+        elseif action == "claim" or action == "claim_instant" then
+            actionPlan = def.finishPlan
+            if (action == "claim" and def.version == 2 and hasItems(actionPlan))
+                or (action == "claim_instant" and next(actionPlan.take) ~= nil) then
+                interaction = actionPlan.preview
+            end
         end
+        -- These are previews from sealed server plans, not proof of receipt.
+        -- One final CTA may already be showing the same payout as the final reward.
+        local finalPlan = finalExchange(def)
+        local payoutIsFinal = action == "finish_talk" or action == "claim" or action == "claim_instant"
         return {id=def.id,title=def.title,presentationTitle=instantTitles[def.id],
             description=def.description,status=status,text=text,turnInNpcId=def.turnInNpcId,
             action=action,actionStageId=stageId,exchange=interaction,
             completionMode=if def.instant then "instant" else nil,objectives=objectives,
-            rewards=def.rewardView,startItems=if status == "offer" then def.startView else nil}
+            rewards=def.rewardView,startItems=if status == "offer" then def.startView else nil,
+            finalRewards=if finalPlan then finalPlan.preview.give else def.rewardView,
+            actionPayout=if actionPlan then actionPlan.preview.give else nil,
+            actionPayoutIsFinal=payoutIsFinal}
     end
 
     function runtime.Options(owner, npcId)
@@ -318,14 +461,17 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
         return true
     end
 
-    local function complete(owner, ident, progress)
-        progress.status = "completed"
+    local function complete(owner, ident, progress, at)
+        progress.status,progress.journalOrder = "completed",at
         active[owner][ident] = nil
         activeCounts[owner] = (activeCounts[owner] or 1) - 1
-        local order = tracked[owner]
-        local index = order and table.find(order,ident)
-        if index then table.remove(order,index) end
-        if order and #order == 0 then tracked[owner] = nil end
+        local preference = tracking[owner]
+        if preference then
+            local prior = trackedQuest(preference)
+            local index = table.find(preference.order,ident)
+            if index then table.remove(preference.order,index) end
+            if prior ~= trackedQuest(preference) then preference.revision += 1 end
+        end
     end
 
     function runtime.Perform(owner, npcId, ident, expected, at, expectedStage)
@@ -348,13 +494,14 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
             end
             local entries, running = states[owner] or {}, active[owner] or {}
             local progress = {definition=def, status=if #def.objectives == 0 then "ready" else "active",
-                stage=1, count=0, startedAt=startedAt}
+                stage=1, count=0, startedAt=startedAt,journalOrder=at}
             entries[ident] = progress
             if progress.status == "active" then running[ident] = progress end
             states[owner], active[owner], activeCounts[owner] = entries, running, (activeCounts[owner] or 0) + 1
-            local order = tracked[owner] or {}
-            table.insert(order,ident)
-            tracked[owner] = order
+            local preference = tracking[owner] or {order={},revision=0}
+            table.insert(preference.order,ident)
+            if not preference.mutedId then preference.revision += 1 end
+            tracking[owner] = preference
             changed(owner)
             return true
         elseif expected == "talk" or expected == "finish_talk" then
@@ -370,7 +517,7 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
             end
             progress.lastTalkNpcId = npcId
             advance(progress,1,at)
-            if step.endsQuest then complete(owner,ident,progress)
+            if step.endsQuest then complete(owner,ident,progress,at)
             elseif progress.status == "ready" then active[owner][ident] = nil end
             changed(owner)
             return true
@@ -378,11 +525,11 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
             local ok,reason = commitOnce(owner,def,progress,def.finishPlan,"claim")
             if not ok then return false,reason end
             if progress then
-                complete(owner,ident,progress)
+                complete(owner,ident,progress,at)
             else
                 -- An instant offer has no quest log entry before a successful grant.
                 local entries = states[owner] or {}
-                entries[ident] = {definition=def,status="completed",stage=1}
+                entries[ident] = {definition=def,status="completed",stage=1,journalOrder=at}
                 states[owner] = entries
             end
             changed(owner)
@@ -414,7 +561,7 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
     end
 
     function runtime.Remove(owner)
-        states[owner], active[owner], activeCounts[owner], revisions[owner], claims[owner], tracked[owner] = nil, nil, nil, nil, nil, nil
+        states[owner], active[owner], activeCounts[owner], revisions[owner], claims[owner], tracking[owner] = nil, nil, nil, nil, nil, nil
     end
 
     return table.freeze(runtime)

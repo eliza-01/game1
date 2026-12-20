@@ -6,13 +6,13 @@
 <link rel="icon" href="data:,">
 <title>Characters</title>
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
-<link rel="stylesheet" href="asset-manager.css?v=817t">
+<link rel="stylesheet" href="asset-manager.css?v=skill-presentation-1">
 <link rel="stylesheet" href="monster-tint-profiles.css?v=790">
 <link rel="stylesheet" href="m337-options.css?v=658">
 <link rel="stylesheet" href="database-history.css?v=779">
 <link rel="stylesheet" href="atlas-library.css?v=817j">
 <link rel="stylesheet" href="asset-section-order.css?v=1">
-<link rel="stylesheet" href="character-animations.css?v=469">
+<link rel="stylesheet" href="character-animations.css?v=8334">
 <link rel="stylesheet" href="location-assets.css?v=2">
 <link rel="stylesheet" href="location-instance-manager.css?v=353">
 <link rel="stylesheet" href="place-registry.css?v=676">
@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=739">
-<link rel="stylesheet" href="sounds.css?v=814">
+<link rel="stylesheet" href="sounds.css?v=soundux1">
 <link rel="stylesheet" href="items.css?v=npc-ux2">
 <link rel="stylesheet" href="npc-interactions.css?v=role-editor-1">
 </head>
@@ -47,6 +47,7 @@
 <button id="nav-animation-speed" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⏱️</span><span class="asset-section-label"><b>animation speed</b><small>stat → playback scaling</small></span></button>
 <button id="nav-weapons" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⚔️</span><span class="asset-section-label"><b>weapons &amp; tools</b><small>models · textures</small></span></button>
 <button id="nav-items" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">📦</span><span class="asset-section-label"><b>Items</b><small>catalog · publication</small></span></button>
+<button id="nav-skills" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">✦</span><span class="asset-section-label"><b>Skills</b><small>catalog</small></span></button>
 <button id="nav-quest-dialogs" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">✦</span><span class="asset-section-label"><b>NPC Interactions</b><small>роли · диалоги · квесты · магазины</small></span></button>
 <button id="nav-npcs" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">👥</span><span class="asset-section-label"><b>NPCs</b><small>1hs rigs · animations · spawns</small></span></button>
 <button id="nav-monsters" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">👹</span><span class="asset-section-label"><b>monsters</b><small>rigs · stats · animations</small></span></button>
@@ -226,24 +227,21 @@
 <div id="animation-studio-sync-status" class="game1-asset-publication-state" role="status" aria-live="polite">Published animations are exported to the Rojo registry. Studio must be connected to Rojo before testing new clips.</div>
 <div class="panel character-card animation-profile-panel" id="animation-profile-panel">
 <div class="animation-gender-tabs" role="group" aria-label="Анимации персонажа по полу">
-    <button type="button" data-animation-gender="male">male</button>
-    <button type="button" data-animation-gender="female">female</button>
+    <button type="button" data-animation-gender="male" aria-pressed="false">male</button>
+    <button type="button" data-animation-gender="female" aria-pressed="false">female</button>
+    <button type="button" id="animation-common-tab" aria-pressed="false">Common</button>
     <span class="muted">human_common — приоритет для обоих полов; ручной common — запасной вариант</span>
 </div>
-<details class="naming-guide" id="animation-shared-panel"><summary>common · общие анимации</summary>
-<div class="animation-common-picker">
-  <p class="muted">Выбери опубликованный клип из списка либо загрузи human_common_* из папки. Автоматический human_common имеет приоритет для Male/Female; вручную назначенный Common остаётся запасным вариантом.</p>
-  <label>Поиск по названию, слоту или id<input id="animation-common-search" type="search" autocomplete="off" placeholder="например jump, idle, social" /></label>
-  <label>Опубликованные анимации<select id="animation-common-select" size="6" aria-label="Выбор общей анимации"></select></label>
-  <p id="animation-common-details" class="muted" aria-live="polite"></p>
-  <div class="animation-common-actions"><button id="animation-common-assign" type="button" disabled>назначить common</button><span class="muted">уже назначенные анимации</span></div>
-  <div id="animation-shared-rows"></div>
-</div></details>
-<div class="section-title"><div><span>Animation Profile</span><h3 id="animation-table-title">Зарегистрированные анимации</h3></div><div class="animation-profile-actions"><label class="animation-name-search">Поиск <input id="animation-name-search" type="search" autocomplete="off" spellcheck="false" placeholder="название или slot" aria-label="Поиск анимаций по названию"></label><label class="animation-show-missing"><input id="animation-show-missing" type="checkbox"> Show missing</label><span id="animation-filter-label" class="pill">all</span><button id="animation-prepare-sync" type="button">Prepare Studio Sync</button></div></div>
+<div class="section-title"><div><span>Animation Profile</span><h3 id="animation-table-title">Зарегистрированные анимации</h3></div><div class="animation-profile-actions"><label class="animation-name-search">Поиск <input id="animation-name-search" type="search" autocomplete="off" spellcheck="false" placeholder="название или slot" aria-label="Поиск анимаций по названию"></label><label class="animation-show-missing"><input id="animation-show-missing" type="checkbox"> Show missing</label><span id="animation-filter-label" class="pill" role="status">all</span><button id="animation-prepare-sync" type="button">Prepare Studio Sync</button></div></div>
+<details class="animation-advanced"><summary>Публикация и Native Layers</summary>
 <div class="animation-publish-controls">
   <button id="animation-publish-all" class="primary" type="button">Publish All · Male / Female / Common</button>
   <small>Только зарегистрированные LOCAL_ONLY. CHANGED и опубликованные ID не перепубликуются.</small>
 </div>
+<details id="animation-common-pending" class="animation-publish-queue" hidden>
+  <summary>Common · ожидают публикации</summary>
+  <div id="animation-common-pending-rows"></div>
+</details>
 <details id="native-layer-panel" class="animation-publish-queue">
   <summary><b>Native Layers</b> <span id="native-layer-summary" class="muted">· loading</span></summary>
   <div class="animation-publish-queue-actions">
@@ -253,6 +251,7 @@
   </div>
   <p id="native-layer-message" role="status" aria-live="polite"></p>
   <ol id="native-layer-items" class="animation-publish-queue-items"></ol>
+</details>
 </details>
 <div id="animation-publish-queue" class="animation-publish-queue" hidden aria-label="Очередь публикации анимаций">
   <div class="animation-publish-queue-head">
@@ -267,15 +266,15 @@
   </div>
   <ol id="animation-publish-queue-items" class="animation-publish-queue-items"></ol>
 </div>
-<div class="animation-legend"><span><b>base</b> базовые движения</span><span><b>weapon</b> оружейные состояния</span><span><b>emotions</b> лицо и эмоции</span><span><b>variant</b> варианты анимации</span></div>
-<div class="table-wrap animation-table-wrap"><table><thead><tr><th data-animation-sort="context" role="button" tabindex="0">context ↕</th><th data-animation-sort="slot" role="button" tabindex="0">slot ↕</th><th data-animation-sort="variant" role="button" tabindex="0">variant ↕</th><th>clip</th><th>asset</th><th data-animation-sort="status" role="button" tabindex="0">status ↕</th><th>weight</th><th>actions</th></tr></thead><tbody id="animation-rows"></tbody></table></div>
+<div class="animation-context-filters" role="group" aria-label="Animation filters"><button type="button" data-animation-section="all" aria-pressed="true">All</button><button type="button" data-animation-section="base" aria-pressed="false">Base</button><button type="button" data-animation-section="weapon" aria-pressed="false">Weapon</button><button type="button" data-animation-section="emotions" aria-pressed="false">Emotions</button><button type="button" data-animation-section="social" aria-pressed="false">Social</button><button type="button" id="animation-variants-only" aria-pressed="false" title="Only additional variants (#02 and above)">Variants</button></div>
+<div class="table-wrap animation-table-wrap"><table><thead><tr><th data-animation-sort="slot" role="button" tabindex="0">slot ↕</th><th data-animation-sort="variant" role="button" tabindex="0">variant ↕</th><th>clip</th><th>asset</th><th data-animation-sort="status" role="button" tabindex="0">status ↕</th><th>weight</th><th>actions</th></tr></thead><tbody id="animation-rows"></tbody></table></div>
 <div id="animation-details" class="details"><span class="muted">select a clip.</span></div>
 </div>
 <div class="animation-workflow">
 <div class="panel character-card">
 <span class="eyebrow">Регистрация</span><h3>Папка анимаций</h3>
 <p class="animation-scan-help">Сканирование только проверяет файлы. Регистрация и публикация — после подтверждения.</p>
-<details id="animation-filename-guide" class="naming-guide" open>
+<details id="animation-filename-guide" class="naming-guide">
 <summary>filename rules · all registered states</summary>
 <div id="animation-filename-rules" class="filename-rules"><span class="muted">loading animation state catalog…</span></div>
 <small class="hint">Имя файла начинается с ID персонажа и использует одинарные _. Двойные __ используются только во внутренних Clip ID; не нужно копировать их в имя файла. Старые файлы без префикса по-прежнему распознаются.</small>
@@ -1483,6 +1482,53 @@
     </div>
   </section>
 </div>
+<div id="skills-view" hidden>
+  <div class="panel hero"><div><span class="eyebrow">gameplay</span><h2>Skills</h2></div></div>
+  <section class="panel skills-editor" aria-label="Skill catalog editor">
+    <div class="skills-overview">
+      <label class="skills-field"><span>Skill</span><select id="skills-select" disabled></select></label>
+      <dl id="skills-metadata" class="skills-metadata" hidden>
+        <div><dt>Type</dt><dd id="skills-kind"></dd></div>
+        <div><dt>Rank</dt><dd id="skills-rank"></dd></div>
+        <div><dt>Effect</dt><dd id="skills-effect"></dd></div>
+      </dl>
+    </div>
+    <form id="skills-form" hidden>
+      <div class="skills-languages">
+        <fieldset class="skills-group">
+          <legend>English</legend>
+          <label class="skills-field"><span>Name</span><input name="nameEn" required maxlength="1024"></label>
+          <label class="skills-field"><span>Description</span><textarea name="descriptionEn" rows="3" required maxlength="1024"></textarea></label>
+        </fieldset>
+        <fieldset class="skills-group">
+          <legend>Русский</legend>
+          <label class="skills-field"><span>Название</span><input name="nameRu" maxlength="1024"></label>
+          <label class="skills-field"><span>Описание</span><textarea name="descriptionRu" rows="3" maxlength="1024"></textarea></label>
+        </fieldset>
+      </div>
+      <fieldset class="skills-group skills-timing">
+        <legend>Timing</legend>
+        <div class="skills-timing-fields">
+          <label class="skills-field"><span>Cast time (ms)</span><input name="castMs" type="number" min="0" max="3600000" step="1" required></label>
+          <label class="skills-field"><span>Cooldown (ms)</span><input name="cooldownMs" type="number" min="0" max="86400000" step="1" required></label>
+        </div>
+      </fieldset>
+      <fieldset class="skills-group">
+        <legend>Cast presentation</legend>
+        <div class="skills-presentation-fields">
+          <label class="skills-field"><span>VFX</span><select name="castVfx" aria-describedby="skills-vfx-help"></select><small id="skills-vfx-help"></small></label>
+          <label class="skills-field"><span>Animation</span><select name="castAnimation" aria-describedby="skills-animation-help"></select><small id="skills-animation-help"></small></label>
+          <label class="skills-field"><span>Sound</span><select name="castSound" aria-describedby="skills-sound-help"></select><small id="skills-sound-help"></small></label>
+        </div>
+      </fieldset>
+    </form>
+    <div class="skills-actions">
+      <button id="skills-save" type="submit" form="skills-form" disabled>Save</button>
+      <button id="skills-refresh" type="button">Refresh</button>
+      <p id="skills-status" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+</div>
 <div id="items-view" hidden>
 <div class="panel hero"><div><span class="eyebrow">gameplay · canonical templates</span><h2>Items</h2></div><div class="metrics"><div><b id="items-count">0</b><span>registered</span></div></div></div>
 <div class="panel items-panel">
@@ -1567,17 +1613,18 @@
 <script src="sound-timelines.js?v=814"></script>
 <script src="sounds.js?v=814"></script>
 <script src="items.js?v=registered-2"></script>
+<script src="skills.js?v=presentation-1"></script>
 <script src="npc-ui.js?v=npc-ux2"></script>
 <script src="npc-shop-picker.js?v=registered-2"></script>
 <script src="npc-shop-editor.js?v=compact-shop-1"></script>
 <script src="npc-shop-workspace.js?v=role-editor-1"></script>
 <script src="npc-roles.js?v=1"></script>
-<script src="quest-dialogs.js?v=quest-exchanges-1"></script>
-<script src="character-assets.js?v=npc-title-2"></script>
+<script src="quest-dialogs.js?v=quest-active-version-1"></script>
+<script src="character-assets.js?v=8334"></script>
 <script src="interface-icons.js?v=739"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>
-<script src="character-animation-ui.js?v=475"></script>
+<script src="character-animation-ui.js?v=8334"></script>
 <script src="animation-publish-queue-core.js?v=474"></script>
 <script src="animation-publish-queue.js?v=474"></script>
 <script src="native-animation-layers.js?v=688"></script>

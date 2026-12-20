@@ -3,12 +3,13 @@
   const $=id=>document.getElementById(id);
   const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const missingKey='game1.animations.showMissing';
-  let api, sortKey='context', sortDir=1, showMissing=false, nameQuery='', scan=null, replacing=null, replacementPath='', busy=false;
-  let manualConfirmAsset="",manualConfirmChecked=false, commonQuery='', commonSelection='';
+  let api, sortKey='slot', sortDir=1, showMissing=false, nameQuery='', scan=null, replacing=null, replacementPath='', busy=false;
+  let manualConfirmAsset="",manualConfirmChecked=false, variantsOnly=false;
   let timelineByClip=null; // null means the separate timeline registry has not been checked
   try{showMissing=localStorage.getItem(missingKey)==='1'}catch{}
   function pendingRows(){
     const data=api.state().animations||{}, items=data.items||[], catalog=data.filenameRules||[];
+    if(api.state().animationCommon)return commonRows(data);
     if(!showMissing)return items.concat(data.inherited||[]);
     const present=items.concat(data.inherited||[]);
     const missing=catalog.filter(def=>def.context!=='common'&&!present.some(row=>row.scope===def.scope&&context(row)===def.context&&row.slot===def.state&&Number(row.variant||0)===1)).map(def=>({
@@ -22,74 +23,104 @@
     const haystack=[row.name,row.slot,row.source_path,row.scope,context(row)].join(' ').toLocaleLowerCase();
     return haystack.includes(nameQuery);
   }
-  function sortedRows(){const s=api.state(), items=pendingRows().filter(row=>(s.animationFilter==='all'||((['base','emotions','social'].includes(s.animationFilter))?row.scope===s.animationFilter:row.scope==='weapon'&&row.weapon_set===s.animationFilter.replace('weapon:','')))&&searchMatch(row));
+  function matchesSection(row,section){
+    if(section==='all')return true;
+    if(section.startsWith('weapon:'))return row.scope==='weapon'&&context(row)===section.slice(7);
+    return row.scope===section;
+  }
+  function contextGroup(section){return section.startsWith('weapon:')?'weapon':section}
+  function sortedRows(){const s=api.state(), items=pendingRows().filter(row=>matchesSection(row,s.animationFilter)&&(!variantsOnly||(!row.missing&&Number(row.variant)>1))&&searchMatch(row));
     const key=row=>sortKey==='context'?context(row):sortKey==='variant'?Number(row.variant||0):String(row[sortKey]||'').toLowerCase();
     return items.sort((a,b)=>{const av=key(a),bv=key(b);const compare=typeof av==='number'?av-bv:String(av).localeCompare(String(bv),'ru',{numeric:true});return sortDir*compare||context(a).localeCompare(context(b))||String(a.slot).localeCompare(String(b.slot))||Number(a.variant||0)-Number(b.variant||0)});
   }
-  function renderCommonPicker(){
-    const data=api.state().animations||{};
-    const select=$('animation-common-select'), button=$('animation-common-assign');
-    if(!select||!button)return;
-    const candidates=data.sharedCandidates||[];
-    const filtered=candidates.filter(row=>!commonQuery||
-      [row.name,row.scope,row.slot,row.weaponSet,row.sourceCharacter,row.sourceGender,row.assetId]
-        .join(' ').toLocaleLowerCase().includes(commonQuery));
-    select.replaceChildren();
-    for(const row of filtered){
-      const option=document.createElement('option');
-      option.value=row.bindingId;
-      option.disabled=!row.ready;
-      option.title=row.reason||row.name;
-      option.textContent=`${row.selected?'✓ ':''}${row.scope}${row.scope==='weapon'?'/'+row.weaponSet:''} · ${row.slot}${row.variant?' #'+row.variant:''} · ${row.sourceGender} · ${row.assetId}${row.ready?'':' · '+row.reason}`;
-      select.append(option);
-    }
-    if(filtered.some(row=>row.bindingId===commonSelection))select.value=commonSelection;
-    else{
-      commonSelection='';
-      select.selectedIndex=-1;
-    }
-    const selected=candidates.find(row=>row.bindingId===commonSelection);
-    button.disabled=busy||api.state().animationPublishing||!selected||!selected.ready||selected.selected;
-    button.textContent=selected?.replacesSource&&!selected?.selected?'заменить источник common':'назначить common';
-    $('animation-common-details').textContent=selected
-      ?`${selected.sourceCharacter} · ${selected.name} · ${selected.assetId} · ${selected.ready?selected.compatibility:'недоступно: '+selected.reason}${selected.selected?' · уже common':''}`
-      :`${filtered.length} опубликованных анимаций · несовместимые варианты недоступны для выбора`;
+  function commonRows(data){
+    return (data.shared||[]).map(row=>({...row,commonBinding:true,inherited:true,
+      sourceCharacter:row.source_character,name:row.sourceFilename||row.name,
+      status:row.status==='PUBLISHED'?'COMMON':row.status}));
   }
-  function renderShared(){
-    const data=api.state().animations||{}, host=$('animation-shared-rows');
-    if(!host)return;
-    const sharedRows=(data.shared||[]).map(row=>`<div class="animation-scan-item"><span><b>${safe(row.scope)} · ${safe(row.slot)}_${String(row.variant||1).padStart(2,'0')}</b><small>${safe(row.sourceFilename||row.source_character)} · ${safe(row.asset_id||'—')} · ${safe(row.status)}${row.sourceFilename?' · общий клип имеет приоритет':''}</small></span><button type="button" data-shared-remove="${safe(row.source_binding_id)}">отменить common</button></div>`).join('');
-    const pendingRows=(data.commonPending||[]).map(row=>`<div class="animation-scan-item"><span><b>human_common · ${safe(row.name)}</b><small>${safe(row.status)} · ${safe(row.clip_id)} · публикация требуется</small></span>${row.status==='LOCAL_ONLY'?`<button type="button" data-common-publish="${safe(row.clip_id)}" ${api.state().animationPublishing?'disabled':''}>publish</button>`:'<small>Replace из исходного профиля</small>'}</div>`).join('');
-    host.innerHTML=sharedRows+pendingRows||'<p class="muted">Общих анимаций пока нет.</p>';
-    host.querySelectorAll('[data-shared-remove]').forEach(btn=>btn.onclick=()=>setCommon(btn.dataset.sharedRemove,false));
-    host.querySelectorAll('[data-common-publish]').forEach(btn=>btn.onclick=()=>api.publish(btn.dataset.commonPublish));
-    renderCommonPicker();
-    document.querySelectorAll('[data-animation-gender]').forEach(btn=>{
-      const char=(data.characters||[]).find(c=>c.id===api.state().animationCharacter);
-      btn.classList.toggle('active',char?.gender===btn.dataset.animationGender);
+  function renderProfileModes(){
+    const state=api.state(), data=state.animations||{}, pending=data.commonPending||[];
+    const panel=$('animation-common-pending'), host=$('animation-common-pending-rows');
+    if(panel&&host){
+      panel.hidden=!pending.length;
+      host.innerHTML=pending.map(row=>`<div class="animation-scan-item"><span><b>human_common · ${safe(row.name)}</b><small>${safe(row.status)} · ${safe(row.clip_id)}</small></span>${row.status==='LOCAL_ONLY'?`<button type="button" data-common-publish="${safe(row.clip_id)}" ${state.animationPublishing?'disabled':''}>publish</button>`:'<small>Replace через исходный профиль</small>'}</div>`).join('');
+      host.querySelectorAll('[data-common-publish]').forEach(btn=>btn.onclick=()=>api.publish(btn.dataset.commonPublish));
+    }
+    const char=(data.characters||[]).find(c=>c.id===state.animationCharacter);
+    document.querySelectorAll('[data-animation-gender]').forEach(button=>{
+      const active=!state.animationCommon&&char?.gender===button.dataset.animationGender;
+      button.classList.toggle('active',active);
+      button.setAttribute('aria-pressed',String(active));
     });
+    const common=$('animation-common-tab');
+    common?.setAttribute?.('aria-pressed',String(Boolean(state.animationCommon)));
   }
   async function setCommon(bindingId,enabled){
     if(busy)return;
-    busy=true;renderCommonPicker();
+    busy=true;
     try{
       await api.request('/api/animations/shared',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bindingId,enabled})});
       await api.load();
-    }catch(e){api.toast(e.message,true);}finally{busy=false;renderCommonPicker();}
+    }catch(e){api.toast(e.message,true);}finally{busy=false;}
   }
-  function renderRows(){const s=api.state(), host=$('animation-rows');host.replaceChildren();$('animation-filter-label').textContent=s.animationFilter.replace('weapon:','');
-    renderShared();
-    for(const row of sortedRows()){
-      const attack= !row.missing && row.slot==='attack' && !!row.asset_id && !row.document_only;
+  function commonAssignmentReason(source){
+    if(source?.selected)return 'Уже назначена';
+    if(!source)return 'Нужна одобренная публикация';
+    if(source.ready)return '';
+    const bind=/^shared animation: incompatible bind pose for (.+)$/.exec(source.reason||'');
+    if(bind)return 'Разная исходная поза: '+bind[1];
+    if(/bone inventory/.test(source.reason||''))return 'Разный набор костей';
+    if(/hierarchy/.test(source.reason||''))return 'Разная иерархия костей';
+    return 'Недоступна для Common';
+  }
+  function bindCommonReason(trigger,popup){
+    if(!trigger||!popup)return;
+    const show=()=>{
+      if(!popup.matches(':popover-open'))popup.showPopover();
+      const bounds=trigger.getBoundingClientRect(), box=popup.getBoundingClientRect(), pad=8;
+      popup.style.left=Math.max(pad,Math.min(bounds.left,window.innerWidth-box.width-pad))+'px';
+      popup.style.top=(bounds.bottom+box.height+pad<=window.innerHeight
+        ? bounds.bottom+4 : Math.max(pad,bounds.top-box.height-4))+'px';
+    };
+    let pinned=false;
+    const hide=()=>{if(!pinned&&popup.matches(':popover-open'))popup.hidePopover()};
+    trigger.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')show()});
+    trigger.addEventListener('pointerleave',hide);
+    trigger.addEventListener('focus',()=>requestAnimationFrame(()=>{if(document.activeElement===trigger)show()}));
+    trigger.addEventListener('blur',hide);
+    trigger.addEventListener('click',()=>{pinned=true;show()});
+    trigger.addEventListener('keydown',event=>{
+      if(event.key==='Enter'||event.key===' '){event.preventDefault();pinned=true;show()}
+    });
+    popup.addEventListener('toggle',event=>{if(event.newState==='closed')pinned=false});
+  }
+  function renderRows(){const s=api.state(), host=$('animation-rows');host.replaceChildren();
+    const rows=sortedRows();
+    $('animation-filter-label').textContent=s.animationFilter.replace('weapon:','')+' · '+rows.length;
+    document.querySelectorAll('[data-animation-section]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.animationSection===contextGroup(s.animationFilter))));
+    $('animation-variants-only')?.setAttribute?.('aria-pressed',String(variantsOnly));
+    renderProfileModes();
+    const candidates=new Map((s.animations?.sharedCandidates||[]).map(source=>[source.bindingId,source]));
+    let reasonIndex=0;
+    for(const row of rows){
+      const share=candidates.get(row.binding_id);
+      const shareReason=commonAssignmentReason(share);
+      const reasonId='animation-common-reason-'+(++reasonIndex);
+      const shareLabel=share?.replacesSource&&!share.selected?'Заменить Common':'Назначить Common';
+      const shareButton=`<button data-share type="button" ${shareReason?'disabled':''}>${shareLabel}</button>`;
+      const shareControl=shareReason?`<span class="animation-common-disabled" role="button" tabindex="0" aria-label="${shareLabel}" aria-describedby="${reasonId}" aria-haspopup="true">${shareButton}</span><div class="animation-common-reason" role="tooltip" id="${reasonId}" popover>${safe(shareReason)}</div>`:shareButton;
+      const attack= !row.commonBinding && !row.missing && row.slot==='attack' && !!row.asset_id && !row.document_only;
       const timing=attack&&timelineByClip?.get(row.clip_id);
       const required=timing?.eventCatalog?.map(definition=>definition.name).join(' / ')||'HitEnd';
       const timingLabel=timelineByClip===null?'таймлайн: не проверен':timing?.configured?'таймлайн: готов':'таймлайн: нужен '+required;
       const tr=document.createElement('tr');tr.className=(row.binding_id&&row.binding_id===s.animationSelected?'active ':'')+(row.missing?'animation-empty-row':'');
-      tr.innerHTML=`<td><span class="context-chip ${safe(row.scope)}">${safe(context(row))}</span></td><td><b>${safe(row.slot)}_${String(row.variant||1).padStart(2,'0')}</b></td><td>${row.variant?String(row.variant).padStart(2,'0'):'—'}</td><td>${safe(row.name||'—')}${row.source_path?`<br><small class="animation-source-path" title="${safe(row.source_path)}">${safe(row.source_path)}</small>`:''}</td><td>${safe(row.asset_id||'—')}</td><td><span class="tag ${safe(String(row.status).toLowerCase())}">${safe(row.status)}</span>${row.overriddenByCommon?'<small>common активен · эта личная анимация сохранена</small>':''}${row.user_attested?'<small class="animation-timeline-status required">Replaced · user attested, not verified</small>':''}${attack?`<small class="animation-timeline-status ${timing?.configured?'ready':'required'}">${safe(timingLabel)}</small>`:''}</td><td>${row.missing||row.inherited?'—':`<input data-weight class="weight-input" type="number" min="1" max="10000" value="${safe(row.weight||100)}">`}</td><td>${row.missing?'Требуется файл':row.inherited?`common · ${safe(row.sourceCharacter)} · read only`:`<div class="row-actions"><button data-open>детали</button>${row.document_only?'программное состояние':row.asset_id?`<button data-replace>${row.status==='CHANGED'?'проверить / replace':'replace'}</button>`:`<button data-publish ${row.status==='LOCAL_ONLY'&&!api.state().animationPublishing?'':'disabled'}>publish</button>`}${row.asset_id?`<button data-share type="button">common</button>`:''}${attack?'<button data-timeline type="button">таймлайн удара</button>':''}<button data-delete class="danger">удалить</button></div>`}</td>`;
+      tr.innerHTML=`<td><b>${safe(row.slot)}_${String(row.variant||1).padStart(2,'0')}</b></td><td>${row.variant?String(row.variant).padStart(2,'0'):'—'}</td><td class="animation-clip-cell"><span class="animation-clip-name" title="${safe(row.name||'-')}">${safe(row.name||'-')}</span>${row.source_path?`<small class="animation-source-path" title="${safe(row.source_path)}">${safe(row.source_path)}</small>`:''}${row.commonBinding?`<small class="animation-common-source">${safe(row.sourceCharacter)}</small>`:''}</td><td>${safe(row.asset_id||'—')}</td><td><span class="tag ${safe(String(row.status).toLowerCase())}">${safe(row.status)}</span>${row.overriddenByCommon?'<span class="animation-common-badge" role="img" aria-label="В этом профиле используется общая анимация. Личная версия сохранена." title="В этом профиле используется общая анимация. Личная версия сохранена.">Выбрана общая</span>':''}${row.user_attested?'<small class="animation-timeline-status required">Replaced · user attested, not verified</small>':''}${attack?`<small class="animation-timeline-status ${timing?.configured?'ready':'required'}">${safe(timingLabel)}</small>`:''}</td><td>${row.missing||row.inherited?'—':`<input data-weight class="weight-input" type="number" min="1" max="10000" value="${safe(row.weight||100)}">`}</td><td class="animation-row-tools">${row.missing?'Требуется файл':row.commonBinding?`<button type="button" data-shared-remove="${safe(row.source_binding_id)}">Снять Common</button>`:row.inherited?`common · ${safe(row.sourceCharacter)} · read only`:`<div class="row-actions"><button data-open>детали</button>${row.document_only?'программное состояние':row.asset_id?`<button data-replace>${row.status==='CHANGED'?'проверить / replace':'replace'}</button>`:`<button data-publish ${row.status==='LOCAL_ONLY'&&!api.state().animationPublishing?'':'disabled'}>publish</button>`}${attack?'<button data-timeline type="button">Timeline</button>':''}<details class="animation-row-more"><summary>More</summary><div class="animation-secondary-actions">${shareControl}<button data-delete class="danger" type="button">удалить</button></div></details></div>`}</td>`;
       if(!row.missing&&!row.inherited){tr.querySelector('[data-open]').onclick=()=>{s.animationSelected=row.binding_id;api.render()};tr.querySelector('[data-weight]').onchange=e=>api.weight(row.binding_id,e.target.value);tr.querySelector('[data-publish]')?.addEventListener('click',()=>api.publish(row.clip_id));tr.querySelector('[data-replace]')?.addEventListener('click',()=>openReplacement(row));tr.querySelector('[data-timeline]')?.addEventListener('click',()=>api.openTimeline(row.clip_id));tr.querySelector('[data-share]')?.addEventListener('click',()=>setCommon(row.binding_id,true));tr.querySelector('[data-delete]').onclick=()=>api.remove(row.binding_id)}
+      bindCommonReason(tr.querySelector?.('.animation-common-disabled'),tr.querySelector?.('.animation-common-reason'));
+      tr.querySelector?.('[data-shared-remove]')?.addEventListener('click',()=>setCommon(row.source_binding_id,false));
       tr.dataset.context=context(row);tr.dataset.slot=row.slot;host.append(tr);
     }
-    if(!host.children.length)host.innerHTML='<tr><td colspan="8" class="muted">'+(nameQuery?'Ничего не найдено. Измени запрос или сбрось поиск.':'Нет анимаций в этом разделе.')+'</td></tr>';
+    if(!host.children.length)host.innerHTML='<tr><td colspan="7" class="muted">'+(nameQuery?'Ничего не найдено. Измени запрос или сбрось поиск.':'Нет анимаций в этом разделе.')+'</td></tr>';
     for(const th of document.querySelectorAll('[data-animation-sort]')){const active=th.dataset.animationSort===sortKey;th.setAttribute('aria-sort',active?(sortDir===1?'ascending':'descending'):'none');th.classList.toggle('animation-sort-active',active);th.textContent=th.dataset.animationSort+(active?(sortDir===1?' ↑':' ↓'):' ↕')}
   }
   async function refreshAttackTimelines(){
@@ -106,7 +137,7 @@
     const sets=['base','emotions','social',...(data.weaponSets||[])];host.innerHTML=sets.map(context=>{const rows=rules.filter(r=>r.context===context);if(!rows.length)return '';return `<section class="filename-rule-group"><div class="filename-rule-context">${safe(context)}</div><div class="filename-rule-table"><div class="filename-rule-head"><span>state</span><span>canonical filename</span><span>variant</span></div>${rows.map(r=>`<button class="filename-rule-row animation-rule-link" data-context="${safe(context)}" data-slot="${safe(r.state)}" type="button"><code>${safe(r.state)}</code><code>${safe(r.canonicalFilename)}</code><span>${r.variants?safe(r.variantPattern||'01..n'):'—'}</span></button>`).join('')}</div></section>`}).join('');
     host.querySelectorAll('.animation-rule-link').forEach(b=>b.addEventListener('click',()=>jump(b.dataset.context,b.dataset.slot)));
   }
-  function jump(context,slot){nameQuery='';$('animation-name-search').value='';const s=api.state();s.animationFilter=(['base','emotions','social'].includes(context))?context:'weapon:'+context;showMissing=true;$('animation-show-missing').checked=true;try{localStorage.setItem(missingKey,'1')}catch{}api.render();const row=[...$('animation-rows').querySelectorAll('tr')].find(r=>r.dataset.context===context&&r.dataset.slot===slot);if(row){row.classList.add('animation-jump-focus');row.scrollIntoView({behavior:'smooth',block:'center'});row.querySelector('[data-open]')?.click()}else $('animation-profile-panel').scrollIntoView({behavior:'smooth',block:'start'});}
+  function jump(context,slot){nameQuery='';variantsOnly=false;$('animation-name-search').value='';const s=api.state();s.animationCommon=false;s.animationFilter=(['base','emotions','social'].includes(context))?context:'weapon:'+context;showMissing=true;$('animation-show-missing').checked=true;try{localStorage.setItem(missingKey,'1')}catch{}api.render();const row=[...$('animation-rows').querySelectorAll('tr')].find(r=>r.dataset.context===context&&r.dataset.slot===slot);if(row){row.classList.add('animation-jump-focus');row.scrollIntoView({behavior:'smooth',block:'center'});row.querySelector('[data-open]')?.click()}else $('animation-profile-panel').scrollIntoView({behavior:'smooth',block:'start'});}
   const open=id=>{const d=$(id);if(!d.open)d.showModal()};
   function syncScanPublishButton(){
     const selected=scan&&scan.characterId===api.state().animationCharacter&&
@@ -197,19 +228,21 @@
     document.querySelectorAll('[data-animation-gender]').forEach(button=>button.addEventListener('click',()=>{
       const selected=(api.state().animations?.characters||[]).find(row=>row.gender===button.dataset.animationGender);
       if(!selected){api.toast('Сначала зарегистрируй персонажа этого пола',true);return;}
+      api.state().animationCommon=false;
       api.state().animationCharacter=selected.id;
       api.state().animationSelected=null;
       api.load();
     }));
-    $('animation-common-search').addEventListener('input',event=>{
-      commonQuery=event.target.value.trim().toLocaleLowerCase();renderCommonPicker();
+    $('animation-common-tab')?.addEventListener('click',()=>{
+      api.state().animationCommon=true;
+      api.state().animationSelected=null;
+      api.render();
     });
-    $('animation-common-select').addEventListener('change',event=>{
-      commonSelection=event.target.value;renderCommonPicker();
-    });
-    $('animation-common-assign').addEventListener('click',()=>{
-      if(commonSelection)setCommon(commonSelection,true);
-    });
+    document.querySelectorAll('[data-animation-section]').forEach(button=>button.addEventListener('click',()=>{
+      api.state().animationFilter=button.dataset.animationSection;
+      api.render();
+    }));
+    $('animation-variants-only')?.addEventListener('click',()=>{variantsOnly=!variantsOnly;renderRows()});
     const search=$('animation-name-search');
     search.addEventListener('input',()=>{nameQuery=search.value.trim().toLocaleLowerCase();renderRows()});
     search.addEventListener('keydown',e=>{if(e.key==='Escape'){search.value='';nameQuery='';renderRows();}});
@@ -217,5 +250,5 @@
     document.querySelectorAll('[data-animation-sort]').forEach(th=>{const action=()=>{const key=th.dataset.animationSort;sortDir=sortKey===key?-sortDir:1;sortKey=key;api.render()};th.addEventListener('click',action);th.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();action()}})});
     document.querySelectorAll('[data-animation-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));$('animation-register-selected').onclick=registerSelected;$('animation-scan-review').addEventListener('change',syncScanPublishButton);$('animation-replace-choose').onclick=chooseReplacement;$('animation-replace-confirm').onclick=stageReplacement;$('animation-replace-check').onclick=checkReplacement;$('animation-replace-manual').onclick=confirmReplacementManually;$('animation-prepare-sync').onclick=prepareStudioSync;
   }
-  window.game1AnimationUI={init,renderRows,renderRules,scanFolder,refreshAttackTimelines};
+  window.game1AnimationUI={init,renderRows,renderRules,scanFolder,refreshAttackTimelines,matchesSection,commonRows};
 })();

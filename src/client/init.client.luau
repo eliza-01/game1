@@ -64,6 +64,16 @@ print(("[game1][client] %s v%s · runtime %s")
 
 MovementController.Start()
 CharacterAnimationController.Start()
+task.spawn(function()
+    local ok, err = pcall(function()
+        local remotes = ReplicatedStorage:WaitForChild("Game1Remotes", 20)
+        if remotes then
+            require(CharacterRoot:WaitForChild("SkillPresentation")).Start(
+                game:GetService("Players").LocalPlayer, remotes, CharacterAnimationController)
+        end
+    end)
+    if not ok then warn("[game1][skills] presentation startup: " .. tostring(err)) end
+end)
 require(AnimationRoot:WaitForChild("RemotePlayerAttackController")).Start()
 require(AnimationRoot:WaitForChild("FaceAnimationController")).Start()
 WeaponSelectionController.Start()

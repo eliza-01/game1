@@ -1,6 +1,7 @@
 -- Desktop inventory layout and character projections.
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
+local HeaderDrag = require(script.Parent.Parent:WaitForChild("WindowHeaderDrag"))
 local Panel = {}
 local INK = Color3.fromRGB(239,234,223)
 local MUTED = Color3.fromRGB(158,174,183)
@@ -8,6 +9,7 @@ local GOLD = Color3.fromRGB(221,187,115)
 local DARK = Color3.fromRGB(22,31,38)
 local TILE = Color3.fromRGB(35,47,55)
 local WIDTH, HEIGHT = 720, 486
+local CORNER_X, CORNER_Y, CLOSE_WIDTH = 18, 15, 34
 Panel.SlotSize = 66
 Panel.GearIconSize = 67*.60
 Panel.SlotGap = 7
@@ -81,12 +83,24 @@ function Panel.Create(gui, config)
     toggle.AnchorPoint = Vector2.new(1,1)
     toggle.Position = UDim2.new(1,-16,1,-14)
     Icons.Apply(toggle,"InventoryToggle",nil,1)
-    local close = button(root,"Close",668,15,34,32)
+    local journal = place(Instance.new("TextButton"),gui,"QuestToggle",0,0,44,44,4)
+    journal.AnchorPoint = toggle.AnchorPoint
+    Icons.Apply(journal,"QuestToggle",nil,1)
+    local mobileJournal = place(Instance.new("TextButton"),root,"QuestToggleMobile",0,0,44,44,4)
+    mobileJournal.AnchorPoint = Vector2.new(0,1)
+    mobileJournal.Position = UDim2.new(0,CORNER_X,1,-CORNER_Y)
+    mobileJournal.Visible = false
+    Icons.Apply(mobileJournal,"QuestToggle",nil,1)
+    local close = button(root,"Close",WIDTH-CORNER_X-CLOSE_WIDTH,CORNER_Y,CLOSE_WIDTH,32)
     close.Text = "×"
     close.TextSize = 23
     local title = label(root,"Title",20,13,340,36,23,INK,true)
     local status = label(root,"InventoryStatus",380,14,277,32,12,MUTED,false)
     status.TextXAlignment = Enum.TextXAlignment.Right
+    local header = place(Instance.new("Frame"),root,"InventoryDragHeader",0,0,0,56,5)
+    header.Size = UDim2.new(1,-57,0,56) -- Excludes the close button and everything below the header.
+    header.BackgroundTransparency = 1
+    local setDragBase = HeaderDrag.Bind(header,root,gui,root.Position)
     local equipment = label(root,"EquipmentHeading",20,65,240,26,15,GOLD,true)
     local gearIcons = {"GearHead","GearShoulders","GearUpper","GearGloves","GearLower","GearBoots"}
     local gearSlots = {}
@@ -117,8 +131,8 @@ function Panel.Create(gui, config)
     local divider = place(Instance.new("Frame"),root,"Divider",250,64,1,400,3)
     divider.BackgroundColor3 = Color3.fromRGB(57,68,71)
     local tabs = {}
-    for i,key in ipairs({"all","gear","materials","keys","social"}) do
-        tabs[key] = button(root,"Tab_"..key,267+(i-1)*88,64,84,32)
+    for i,key in ipairs({"all","gear","materials","keys","social","skills"}) do
+        tabs[key] = button(root,"Tab_"..key,267+(i-1)*73,64,70,32)
     end
     local function translate()
         local function name(key) return Language.Translate("hud.inventory_"..key) end
@@ -130,7 +144,7 @@ function Panel.Create(gui, config)
         statsHeading.Text = name("stats")
         for key,stat in stats do stat.label.Text = name(key) end
         for key,item in tabs do
-            item.Text = if key == "social" then (if russian then "Эмоции" else "Emotes") else name(key)
+            item.Text = if key == "social" then (if russian then "Эмоции" else "Emotes") elseif key == "skills" then (if russian then "Умения" else "Skills") else name(key)
         end
     end
     translate()
@@ -138,6 +152,7 @@ function Panel.Create(gui, config)
     gui.Destroying:Connect(function() locale:Disconnect() end)
     return {
         Root=root, Grid=grid, Hands=hands, HandX=handX, Toggle=toggle, Close=close, Status=status, Tabs=tabs,
+        QuestButtons={journal,mobileJournal},
         Resize=function(width,height,touch)
             local panelWidth, panelHeight = if touch then 760 else WIDTH, if touch then 390 else HEIGHT
             local gearX = 185
@@ -156,16 +171,24 @@ function Panel.Create(gui, config)
                 end
             end
             root.Size = UDim2.fromOffset(panelWidth,panelHeight)
-            root.Position = if touch then UDim2.new(.5,0,.5,-45) else UDim2.fromScale(.5,.46)
             scale.Scale = if touch then math.max(.02,math.min(1,(width-24)/panelWidth,(height-24)/panelHeight))
                 else math.max(.2,math.min(1,(width-24)/panelWidth,(height-100)/panelHeight))
+            setDragBase(if touch then UDim2.new(.5,0,.5,-45) else UDim2.fromScale(.5,.46),touch)
             local smallSize = Panel.MobileSlotSize(scale.Scale)
             grid.Position = UDim2.fromOffset(if touch then gridX else 267,106)
             grid.Size = UDim2.fromOffset(if touch then Panel.MobileColumns*smallSize+(Panel.MobileColumns-1)*mobileGap else pitch*config.InventoryColumns-Panel.SlotGap,
                 if touch then Panel.MobileRows*smallSize+(Panel.MobileRows-1)*mobileGap else pitch*config.InventoryRows-Panel.SlotGap)
             divider.Position = UDim2.fromOffset(if touch then gridX-10 else 250,64)
             divider.Size = UDim2.fromOffset(1,if touch then panelHeight-84 else 400)
-            close.Position = UDim2.fromOffset(panelWidth-52,15)
+            close.Position = UDim2.fromOffset(panelWidth-CORNER_X-CLOSE_WIDTH,CORNER_Y)
+            journal.Visible,mobileJournal.Visible = not touch,touch==true
+            if touch then
+                local edge=math.clamp(40/scale.Scale,44,72)
+                mobileJournal.Size=UDim2.fromOffset(edge,edge)
+            else
+                journal.Position=UDim2.new(toggle.Position.X.Scale,toggle.Position.X.Offset,
+                    toggle.Position.Y.Scale,toggle.Position.Y.Offset-toggle.Size.Y.Offset-7)
+            end
             status.Visible = not touch
             equipment.Position = UDim2.fromOffset(if touch then gearX else 20,65)
             equipment.Size = UDim2.fromOffset(if touch then gridX-gearX-12 else 240,26)
@@ -198,9 +221,13 @@ function Panel.Create(gui, config)
                 handLabels[hand].Position = UDim2.fromOffset(start+(i-1)*(size+handGap),size+1)
                 handLabels[hand].Size = UDim2.fromOffset(size,16)
             end
+            local tabWidth = if touch then math.max(1,(grid.Size.X.Offset-9)/4) else 70
+            for _,tab in pairs(tabs) do tab.Size=UDim2.fromOffset(tabWidth,32) end
+            local tabPitch = tabWidth+3
             tabs.all.Position = UDim2.fromOffset(if touch then gridX else 267,64)
-            tabs.keys.Position = UDim2.fromOffset(if touch then gridX+88 else 531,64)
-            tabs.social.Position = UDim2.fromOffset(if touch then gridX+176 else 619,64)
+            tabs.keys.Position = UDim2.fromOffset(if touch then gridX+tabPitch else 486,64)
+            tabs.social.Position = UDim2.fromOffset(if touch then gridX+2*tabPitch else 559,64)
+            tabs.skills.Position = UDim2.fromOffset(if touch then gridX+3*tabPitch else 632,64)
             return scale.Scale
         end,
         RenderStats=function(character)

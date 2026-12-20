@@ -169,7 +169,47 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     pageLabel.Parent = pagination
     local keyList = KeyList.Create(grid)
     local socialList = SocialList.Create(grid, Panel.SlotSize, Panel.SlotGap, config.InventoryColumns)
+    local skillGrid = frame(grid, "SkillGrid", 3)
+    skillGrid.Size = UDim2.fromScale(1,1)
+    skillGrid.Visible = false
+    local skillStatus = Instance.new("TextLabel")
+    skillStatus.Name = "SkillStatus"
+    skillStatus.BackgroundTransparency = 1
+    skillStatus.Size = UDim2.new(1,0,0,32)
+    skillStatus.TextColor3 = WHITE
+    skillStatus.TextSize = 14
+    skillStatus.ZIndex = 5
+    skillStatus.Parent = skillGrid
+    local skillButtons, skillVisuals, skillRows = {}, {}, {}
+    for i = 1, config.InventorySlots do
+        local visual = SlotVisual.Create(skillGrid, "Skill"..i, 4, SLOT_THEME, config.StubLetters)
+        skillButtons[i], skillVisuals[i] = visual.Button, visual
+    end
     local bar = frame(gui, "Hotbar", 2)
+    local skillMode = Instance.new("TextButton")
+    skillMode.Name = "SkillDestination"
+    skillMode.AnchorPoint = Vector2.new(.5,1)
+    skillMode.Position = UDim2.new(.5,0,0,-6)
+    skillMode.Size = UDim2.fromOffset(150,30)
+    skillMode.BackgroundColor3 = Color3.fromRGB(35,47,55)
+    skillMode.TextColor3 = WHITE
+    skillMode.Font = Enum.Font.GothamBold
+    skillMode.TextSize = 14
+    skillMode.Visible = false
+    skillMode.ZIndex = 5
+    skillMode.Parent = bar
+    local skillFeedback = Instance.new("TextLabel")
+    skillFeedback.Name = "SkillFeedback"
+    skillFeedback.AnchorPoint = Vector2.new(.5,1)
+    skillFeedback.Position = UDim2.new(.5,0,0,-38)
+    skillFeedback.Size = UDim2.fromOffset(220,28)
+    skillFeedback.BackgroundColor3 = Color3.fromRGB(35,47,55)
+    skillFeedback.TextColor3 = WHITE
+    skillFeedback.Font = Enum.Font.GothamBold
+    skillFeedback.TextSize = 14
+    skillFeedback.Visible = false
+    skillFeedback.ZIndex = 5
+    skillFeedback.Parent = bar
     local pageButton = Instance.new("TextButton")
     pageButton.Name = "HotbarPage"
     pageButton.AnchorPoint = Vector2.new(1, 0.5)
@@ -233,10 +273,44 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     raiseLayer(popup.Root,30)
     raiseLayer(ghost,40)
 
-    local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, PageButton = pageButton, SocialButtons = socialList.Buttons, SocialRows = socialList.Rows, Inventory = inventory, Hotbar = hotbar,
+    local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, QuestButtons = panel.QuestButtons, PageButton = pageButton, SkillMode = skillMode, SkillTab = panel.Tabs.skills, SocialButtons = socialList.Buttons, SocialRows = socialList.Rows, SkillButtons = skillButtons, SkillRows = skillRows, Inventory = inventory, Hotbar = hotbar,
         Hands = hands, PopupRoot = popup.Root, PopupClose = popup.Close, PopupUse = popup.Use, RenderPopup = popup.Render,
         RenderStats = panel.RenderStats, StatAttributes = Panel.StatAttributes}
     local ownedStatus = "ready"
+    local skillFeedbackGeneration = 0
+    function view.SetSkillState(state)
+        skillFeedbackGeneration += 1
+        local generation = skillFeedbackGeneration
+        local function draw()
+            if generation~=skillFeedbackGeneration or not gui.Parent then return end
+            local now=workspace:GetServerTimeNow()
+            local active=state.active
+            local ends=active and active.endsAt
+            local cooldown=0
+            for _,deadline in pairs(state.cooldowns or {}) do
+                if type(deadline)=="number" then cooldown=math.max(cooldown,deadline) end
+            end
+            local russian=Language.Current()=="ru-ru"
+            local remaining=if type(ends)=="number" then math.max(0,ends-now) else 0
+            local left=if type(cooldown)=="number" then math.max(0,cooldown-now) else 0
+            if remaining>0 then
+                skillFeedback.Text=(if russian then "Подготовка: " else "Casting: ")..string.format("%.1f",remaining)
+            elseif left>0 then
+                skillFeedback.Text=(if russian then "Откат: " else "Cooldown: ")..string.format("%.1f",left)
+            elseif state.reason then
+                local reasons={casting={"Already casting","Уже идёт подготовка"},cooldown={"Skill is recharging","Умение восстанавливается"},
+                    character_unavailable={"Character unavailable","Персонаж недоступен"},skill_unavailable={"Skill unavailable","Умение недоступно"},
+                    destination_unavailable={"Destination unavailable","Точка недоступна"},destination_ambiguous={"Destination is ambiguous","Неоднозначная точка"},
+                    destination_blocked={"Destination is blocked","Точка занята"},stunned={"Interrupted by stun","Оглушение прервало заклинание"},busy={"Wait a moment","Подожди немного"}}
+                local message=reasons[state.reason] or {"Skill unavailable","Умение недоступно"}
+                skillFeedback.Text=message[if russian then 2 else 1]
+            else skillFeedback.Visible=false;return end
+            skillFeedback.Visible=true
+            if remaining>0 or left>0 then task.delay(.2,draw)
+            else task.delay(3,function() if generation==skillFeedbackGeneration then skillFeedback.Visible=false end end) end
+        end
+        draw()
+    end
     local statuses = {
         ready = {"Studio · PostgreSQL", "Studio · PostgreSQL"},
         persistent_profile_required = {"Persistent character required", "Нужен сохранённый персонаж"},
@@ -369,7 +443,8 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             hotbarVisuals[i].SetShortcutVisible(not touch)
         end
         gui.ScreenInsets=if touch then Enum.ScreenInsets.CoreUISafeInsets else Enum.ScreenInsets.None
-        gui.ClipToDeviceSafeArea=touch
+        -- Keep HUD anchors in the safe area, but let a dragged window extend past it.
+        gui.ClipToDeviceSafeArea=false
         resize()
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
@@ -439,12 +514,14 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         local columns = if touchLayout then Panel.MobileColumns else config.InventoryColumns
         local showingKeys = activeTab == "keys"
         local showingSocial = activeTab == "social"
-        itemGrid.Visible = not showingKeys and not showingSocial
+        local showingSkills = activeTab == "skills"
+        itemGrid.Visible = not showingKeys and not showingSocial and not showingSkills
+        skillGrid.Visible = showingSkills
         local pageSize = if touchLayout then Panel.MobileColumns*Panel.MobileRows else config.InventorySlots
         local pageCount = math.max(1,math.ceil(config.InventorySlots/pageSize))
         inventoryPage = math.clamp(inventoryPage,1,pageCount)
         local start = (inventoryPage-1)*pageSize
-        pagination.Visible = touchLayout and not showingKeys and not showingSocial
+        pagination.Visible = touchLayout and not showingKeys and not showingSocial and not showingSkills
         pageLabel.Text = tostring(inventoryPage).." / "..tostring(pageCount)
         previousPage.TextTransparency = if inventoryPage==1 then .6 else 0
         nextPage.TextTransparency = if inventoryPage==pageCount then .6 else 0
@@ -452,7 +529,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         table.clear(emptySlots)
         for i, itemButton in ipairs(inventory) do
             itemButton.Visible = false
-            if not showingKeys and not showingSocial then
+            if not showingKeys and not showingSocial and not showingSkills then
                 local item = view.InventoryItem(bindings, i)
                 if item then
                     local cell = position-start
@@ -474,6 +551,15 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             itemButton.Position = UDim2.fromOffset((cell%columns)*pitch,math.floor(cell/columns)*pitch)
             inventoryVisuals[index].Draw(nil)
             position += 1
+        end
+        for i, visual in ipairs(skillVisuals) do
+            local cell=i-1
+            visual.Button.Visible=showingSkills and skillRows[i] ~= nil and (not touchLayout or cell < pageSize)
+            visual.Button.Size=UDim2.fromOffset(slotSize,slotSize)
+            visual.Button.Position=UDim2.fromOffset((cell%columns)*pitch,math.floor(cell/columns)*pitch)
+            visual.Resize(slotSize,uiScale,if touchLayout then Panel.GearIconSize else nil)
+            visual.SetMobileBorder(touchLayout,uiScale)
+            visual.Draw(skillRows[i])
         end
         keyList.SetVisible(showingKeys)
         if showingKeys then keyList.Render(keyRows) end
@@ -515,6 +601,13 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     function view.RenderKeys(rows)
         keyRows = rows
         if activeTab == "keys" and lastBindings then drawInventory(lastBindings) end
+    end
+    function view.RenderSkills(rows, ready)
+        table.clear(skillRows)
+        for i,row in ipairs(rows) do if i<=#skillButtons then skillRows[i]=row end end
+        skillStatus.Visible = not ready
+        skillStatus.Text = if Language.Current()=="ru-ru" then "Умения недоступны" else "Skills unavailable"
+        if lastBindings then drawInventory(lastBindings) end
     end
     function view.SetTab(key)
         activeTab = key

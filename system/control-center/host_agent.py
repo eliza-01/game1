@@ -34,6 +34,7 @@ from character_core.publication_queue import CharacterPublicationQueue
 from animation_store import AnimationStore
 from weapon_store import WeaponStore
 from services.economy_catalog import EconomyCatalog
+from services.skills_catalog import SkillsCatalog
 from localization.postgres_catalog import LocalizationCatalog
 from services.economy_inventory import EconomyInventory
 from api import economy_runtime
@@ -134,11 +135,20 @@ from services.actor_range_migration import apply as migrate_actor_range
 migrate_actor_range(monsters, npcs)
 animation_speed_scaling = AnimationSpeedScalingStore(ROOT)
 items = EconomyCatalog(ROOT, weapons)
+skills = SkillsCatalog(ROOT)
 economy_inventory = EconomyInventory(items.database, capacity=30)
 try:
     items.initialize()
 except (OSError, ValueError, TypeError, RuntimeError) as error:
     print(f'[game1][items] Catalog export failed; repair Items before Runtime Build: {error}', flush=True)
+try:
+    skills.database.migrate()
+    skills.export()
+    skills.verify()
+except Exception as error:
+    import traceback
+    print(f'[game1][skills] Catalog initialization failed; repair Skills before Runtime Build: {error}', flush=True)
+    traceback.print_exc()
 options_store = OptionsStore(ROOT)
 timelines = TimelineStore(ROOT, store, animations, monsters, monster_animations)
 locations = LocationStore(ROOT, run_location_authoring_bridge)
@@ -265,6 +275,7 @@ READ_SOURCES = MappingProxyType({
     "localization": localization,
     "quest_dialogs": quest_dialogs,
     "items": items,
+    "skills": skills,
     "sounds": sounds,
     "sound_timelines": sound_timelines,
     "characters": store, "animations": animations, "character_components": character_components, "armor": armor, "character_assemblies": character_assemblies, "character_publications": character_publications,
@@ -292,6 +303,7 @@ READ_SOURCES = MappingProxyType({
 WRITE_SOURCES = MappingProxyType({
     "quest_dialogs": quest_dialogs,
     "items": items,
+    "skills": skills,
     "animation_speed_scaling": animation_speed_scaling,
     "kanban": kanban_store,
     "socket_volumes": socket_volumes,

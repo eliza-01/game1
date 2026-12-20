@@ -1,14 +1,14 @@
 const $ = id => document.getElementById(id);
 const state = {
   view:'characters', data:null, selected:null, sourcePath:'', autoDisplayName:true,
-  animations:null, animationCharacter:'', animationFolder:'', animationFilter:'all', animationSelected:null, lastScan:null, animationPublishing:false,
+  animations:null, animationCharacter:'', animationFolder:'', animationFilter:'all', animationCommon:false, animationSelected:null, lastScan:null, animationPublishing:false,
 };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const FILENAME_GUIDE_OPEN_KEY='game1.animation.filenameRules.open';
 const ANIMATION_FOLDER_KEY='game1.animation.folder';
 const ASSET_MANAGER_VIEW_KEY='game1.assetManager.activeSection';
-const ASSET_MANAGER_VIEWS=new Set(['characters','animations','animation-speed','weapons','monsters','npcs','locations','location-assets','place-registry','lod-manager','database','atlas','real-estate','mechanics','timelines','sockets','options','kanban','test','interface','sounds','items','quest-dialogs']);
-const ASSET_MANAGER_TITLES={characters:'Characters',animations:'Animations','animation-speed':'Animation Speed',weapons:'Weapons',monsters:'Monsters',npcs:'NPCs',locations:'Zones','location-assets':'Location Assets','place-registry':'Place Registry','lod-manager':'LOD Manager',database:'Database',atlas:'Atlas','real-estate':'Real Estate',mechanics:'Mechanics',timelines:'Timelines',options:'Options',sockets:'Sockets',kanban:'Kanban',test:'Test',interface:'Interface',sounds:'Sounds',items:'Items','quest-dialogs':'NPC Interactions'};
+const ASSET_MANAGER_VIEWS=new Set(['characters','animations','animation-speed','weapons','monsters','npcs','locations','location-assets','place-registry','lod-manager','database','atlas','real-estate','mechanics','timelines','sockets','options','kanban','test','interface','sounds','items','quest-dialogs','skills']);
+const ASSET_MANAGER_TITLES={characters:'Characters',animations:'Animations','animation-speed':'Animation Speed',weapons:'Weapons',monsters:'Monsters',npcs:'NPCs',locations:'Zones','location-assets':'Location Assets','place-registry':'Place Registry','lod-manager':'LOD Manager',database:'Database',atlas:'Atlas','real-estate':'Real Estate',mechanics:'Mechanics',timelines:'Timelines',options:'Options',sockets:'Sockets',kanban:'Kanban',test:'Test',interface:'Interface',sounds:'Sounds',items:'Items','quest-dialogs':'NPC Interactions',skills:'Skills'};
 
 function normalizeAnimationFolderPath(value){
   let path=String(value??'').trim();
@@ -75,6 +75,9 @@ function setView(view,databaseSection='main'){
   if(!ASSET_MANAGER_VIEWS.has(view))view='characters';
   if(view!=='sounds')window.game1SoundsStop?.();
   state.view=view;
+  $('skills-view').hidden=view!=='skills';
+  $('nav-skills').classList.toggle('active',view==='skills');
+  if(view==='skills')window.game1SkillsLoad?.();
   $('quest-dialogs-view').hidden=view!=='quest-dialogs';
   $('nav-quest-dialogs').classList.toggle('active',view==='quest-dialogs');
   if(view==='quest-dialogs')window.game1QuestDialogsLoad?.();
@@ -92,6 +95,7 @@ function setView(view,databaseSection='main'){
   if(view==='animations')loadAnimations();if(view==='animation-speed'&&window.game1AnimationSpeedLoad)window.game1AnimationSpeedLoad();if(view==='weapons'&&window.game1WeaponsLoad)window.game1WeaponsLoad();if(view==='monsters'&&window.game1MonstersLoad)window.game1MonstersLoad();if(view==='npcs'&&window.game1NpcsLoad)window.game1NpcsLoad();if(view==='locations'&&window.game1LocationsLoad)window.game1LocationsLoad();if(view==='location-assets'&&window.game1LocationAssetsLoad)window.game1LocationAssetsLoad();if(view==='place-registry'&&window.game1PlaceRegistryLoad)window.game1PlaceRegistryLoad();if(view==='lod-manager'&&window.game1LodManagerLoad)window.game1LodManagerLoad();if(view==='database'&&window.game1BalanceOpen)window.game1BalanceOpen(databaseSection);if(view==='real-estate'&&window.game1RealEstateLoad)window.game1RealEstateLoad();if(view==='mechanics'&&window.game1MechanicsLoad)window.game1MechanicsLoad();if(view==='timelines'&&window.game1TimelinesLoad)window.game1TimelinesLoad();if(view==='sockets'&&window.game1SocketsLoad)window.game1SocketsLoad();if(view==='options'&&window.game1OptionsLoad)window.game1OptionsLoad();if(view==='kanban'&&window.game1KanbanLoad)window.game1KanbanLoad();if(view==='test'&&window.game1GameplayTestLoad)window.game1GameplayTestLoad();
 }
 
+$('nav-skills').onclick=()=>setView('skills');
 function setForm(row){state.selected=row?.id||null;state.sourcePath='';state.autoDisplayName=!row;if(row){$('race').value=row.race||'human';$('gender').value=row.gender||'female';$('character-id').value=row.id;$('display-name').value=row.display_name||'';$('picked-model').textContent='current model stays active until a replacement is published';}else{$('race').value=state.data?.options?.races?.[0]||'human';$('gender').value=state.data?.options?.genders?.[0]||'female';$('display-name').value='';$('picked-model').textContent='fbx not selected';syncIdentity()}game1SyncPublicationDescription("publication-description", "Character Model", row?.display_name || "");renderCharacters()}
 
 function renderRuntime(){const r=state.data.runtime;const host=$('runtime-state');if(r.mode==='assembled'){host.className='runtime-state registered';host.innerHTML=`<strong>assembled · ${esc(r.activeArchetypeId)}</strong><span>${esc(r.race)} / ${esc(r.gender)} · registered component recipe</span>`}else if(r.mode==='registered'){host.className='runtime-state registered';host.innerHTML=`<strong>registered · ${esc(r.activeArchetypeId)}</strong><span>${esc(r.race)} / ${esc(r.gender)} · model asset ${esc(r.modelAssetId)}</span>`}else{host.className='runtime-state bootstrap';host.innerHTML=`<strong>bootstrap placeholder</strong><span>${esc(r.reason)}${r.activeArchetypeId?' · selected '+esc(r.activeArchetypeId):''}</span>`}const pub=state.data.publication||{};$('publication-state').className=pub.configured?'publication-ready':'publication-missing';$('publication-state').textContent=pub.configured?`open cloud: ${pub.creatorType} ${pub.creatorId}`:'open cloud: not configured'}
@@ -138,12 +142,11 @@ function populateAnimationCharacters(){
   state.animationCharacter=select.value||'';
 }
 function animationContext(row){return row.scope==='weapon'?`${row.weapon_set}`:row.scope}
-function animationFilterMatch(row){if(state.animationFilter==='all')return true;if(['base','emotions','social'].includes(state.animationFilter))return row.scope===state.animationFilter;return row.scope==='weapon'&&row.weapon_set===state.animationFilter.replace('weapon:','')}
 function renderAnimationTree(){
-  const host=$('animation-tree');host.innerHTML='';const data=state.animations||{};const items=(data.items||[]).concat(data.inherited||[]);const catalog=data.slotCatalog||{};
-  const defs=[['all','all clips'],['base','base'],['emotions','emotions'],['social','social'],...(data.weaponSets||[]).map(weapon=>[`weapon:${weapon}`,weapon])];
+  const host=$('animation-tree');host.innerHTML='';const data=state.animations||{};const items=state.animationCommon?(window.game1AnimationUI?.commonRows(data)||[]):(data.items||[]).concat(data.inherited||[]);const catalog=data.slotCatalog||{};
+  const defs=[['all','all clips'],['base','base'],['weapon','weapon'],['emotions','emotions'],['social','social'],...(data.weaponSets||[]).map(weapon=>[`weapon:${weapon}`,weapon])];
   if(!defs.some(([id])=>id===state.animationFilter))state.animationFilter='all';
-  for(const [id,label] of defs){const rows=id==='all'?items:items.filter(row=>(['base','emotions','social'].includes(id))?row.scope===id:row.scope==='weapon'&&row.weapon_set===id.split(':')[1]);let meta=`${rows.length} clips`;if(id!=='all'){const expected=(['base','emotions','social'].includes(id))?(catalog[id]||[]):((catalog.weapon||{})[id.split(':')[1]]||[]);const filled=new Set(rows.map(row=>row.slot)).size;meta=`${filled}/${expected.length} slots · ${rows.length} clips`;}const b=document.createElement('button');b.className=id===state.animationFilter?'active':'';b.innerHTML=`<span>${esc(label)}</span><small>${esc(meta)}</small>`;b.onclick=()=>{state.animationFilter=id;renderAnimations()};host.appendChild(b)}
+  for(const [id,label] of defs){const rows=id==='all'?items:items.filter(row=>window.game1AnimationUI?.matchesSection(row,id));let meta=`${rows.length} clips`;if(id!=='all'&&id!=='weapon'){const expected=(['base','emotions','social'].includes(id))?(catalog[id]||[]):((catalog.weapon||{})[id.split(':')[1]]||[]);const filled=new Set(rows.map(row=>row.slot)).size;meta=`${filled}/${expected.length} slots · ${rows.length} clips`;}const b=document.createElement('button');b.className=id===state.animationFilter?'active':'';b.innerHTML=`<span>${esc(label)}</span><small>${esc(meta)}</small>`;b.onclick=()=>{state.animationFilter=id;renderAnimations()};host.appendChild(b)}
 }
 function renderAnimationProfile(){
   const data=state.animations;if(!data)return;const profile=data.profile||{};const char=(data.characters||[]).find(x=>x.id===data.characterId);$('animation-rail-title').textContent=char?`${char.race} / ${char.gender}`:'character';
@@ -157,7 +160,7 @@ function renderFilenameRules(){window.game1AnimationUI?.renderRules()}
 function renderAnimations(){
   renderAnimationFolderControls();if(!state.animations)return;
   renderAnimationProfile();renderFilenameRules();renderAnimationTree();renderAnimationRows();renderAnimationDetails();
-  $('animation-table-title').textContent=`${state.animationCharacter||'character'} · animation profile`;
+  $('animation-table-title').textContent=state.animationCommon?'Common · общие анимации':`${state.animationCharacter||'character'} · animation profile`;
   renderAnimationFolderControls();
 }
 async function loadAnimations(){try{populateAnimationCharacters();const character=state.animationCharacter||$('animation-character').value||'';state.animations=await request('/api/animations?character='+encodeURIComponent(character));state.animationCharacter=state.animations.characterId||character;if($('animation-character').value!==state.animationCharacter)$('animation-character').value=state.animationCharacter;const profileRoot=normalizeAnimationFolderPath(state.animations.profile?.scan_root||'');if(!state.animationFolder&&profileRoot)setAnimationFolder(profileRoot,true);renderAnimations();window.game1AnimationUI?.refreshAttackTimelines()}catch(error){toast(error.message,true)}}
@@ -178,7 +181,7 @@ function restoreAssetManagerView(){let saved='characters';try{saved=localStorage
 window.addEventListener('load',restoreAssetManagerView);
 
 $('display-name').oninput=()=>{if(!state.selected)state.autoDisplayName=false;window.game1CharacterWorkflow?.updateButtons(selectedRow())};$('character-id').oninput=()=>window.game1CharacterWorkflow?.updateButtons(selectedRow());$('nav-characters').onclick=()=>setView('characters');$('nav-animations').onclick=()=>setView('animations');$('nav-animation-speed').onclick=()=>setView('animation-speed');$('nav-weapons').onclick=()=>setView('weapons');$('nav-items').onclick=()=>setView('items');$('nav-quest-dialogs').onclick=()=>setView('quest-dialogs');$('nav-monsters').onclick=()=>setView('monsters');$('nav-npcs').onclick=()=>setView('npcs');$('nav-locations').onclick=()=>setView('locations');$('nav-location-assets').onclick=()=>setView('location-assets');$('nav-place-registry').onclick=()=>setView('place-registry');$('nav-lod-manager').onclick=()=>setView('lod-manager');$('nav-database').onclick=()=>setView('database');$('nav-atlas').onclick=()=>setView('atlas');$('nav-asset-audit').onclick=()=>setView('database','history');$('nav-balance').onclick=()=>setView('database');$('nav-balance-logs').onclick=()=>setView('database','logs');$('nav-real-estate').onclick=()=>setView('real-estate');$('nav-mechanics').onclick=()=>setView('mechanics');$('nav-sounds').onclick=()=>setView('sounds');$('nav-timelines').onclick=()=>setView('timelines');$('nav-interface').onclick=()=>setView('interface');$('nav-sockets').onclick=()=>setView('sockets');$('nav-options').onclick=()=>setView('options');$('nav-kanban').onclick=()=>setView('kanban');$('nav-test').onclick=()=>setView('test');$('race').onchange=()=>{syncIdentity();window.game1CharacterWorkflow?.updateButtons(selectedRow())};$('gender').onchange=()=>{syncIdentity();window.game1CharacterWorkflow?.updateButtons(selectedRow())};$('save-archetype').onclick=saveArchetype;$('register-character').onclick=registerCharacter;$('new-legacy-character').onclick=()=>openLegacyCharacter(null);$('clear-form').onclick=()=>window.game1CharacterWorkflow?.reset();$('refresh').onclick=loadCharacters;$('validate-view').onclick=loadCharacters;$('theme').onclick=()=>document.body.classList.toggle('light');
-$('animation-character').onchange=()=>{state.animationCharacter=$('animation-character').value;state.animationSelected=null;state.lastScan=null;loadAnimations()};$('choose-animation-folder').onclick=chooseAnimationFolder;$('scan-animations').onclick=scanAnimations;
+$('animation-character').onchange=()=>{state.animationCommon=false;state.animationCharacter=$('animation-character').value;state.animationSelected=null;state.lastScan=null;loadAnimations()};$('choose-animation-folder').onclick=chooseAnimationFolder;$('scan-animations').onclick=scanAnimations;
 initAnimationFolderExplorer();
 initFilenameRulesDisclosure();
 loadCharacters();

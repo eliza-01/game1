@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const {LuauState}=await import(process.env.LUAU_WEB_MODULE||'luau-web');
 const root=new URL('../../',import.meta.url), read=p=>readFileSync(new URL(p,root),'utf8');
-const modules={UiInputMode:'src/client/UiInputMode.luau',WalletHud:'src/client/combat/WalletHud.luau',MobileLayout:'src/client/character/mobile/MobileLayout.luau',MobileControlsView:'src/client/character/mobile/MobileControlsView.luau',
+const modules={WindowHeaderDrag:'src/client/WindowHeaderDrag.luau',InventorySocialList:'src/client/inventory/InventorySocialList.luau',UiInputMode:'src/client/UiInputMode.luau',WalletHud:'src/client/combat/WalletHud.luau',MobileLayout:'src/client/character/mobile/MobileLayout.luau',MobileControlsView:'src/client/character/mobile/MobileControlsView.luau',
  InventoryItemPopup:'src/client/inventory/InventoryItemPopup.luau',HudIcons:'src/client/HudIcons.luau',DevInventoryConfig:'src/shared/inventory/DevInventoryConfig.luau',
  InventorySlotVisual:'src/client/inventory/InventorySlotVisual.luau',InventoryPanel:'src/client/inventory/InventoryPanel.luau',
  InventoryKeyList:'src/client/inventory/InventoryKeyList.luau',DevInventoryView:'src/client/inventory/DevInventoryView.luau',
@@ -32,7 +32,7 @@ local function enum()return setmetatable({},{__index=function(_,k)return k end})
 local Enum=setmetatable({KeyCode=codes,ContextActionPriority={High={Value=3000}}},{__index=function(_,k)local e=enum();return e end})
 local width,height=1280,900
 local function object(kind)
- local props={ClassName=kind,Enabled=true,Visible=true,ZIndex=1,IsLoaded=true,InputBegan=sig(),MouseEnter=sig(),MouseLeave=sig(),Activated=sig(),Destroying=sig()}
+ local props={ClassName=kind,Enabled=true,Visible=true,AbsolutePosition=Vector2.zero,ZIndex=1,IsLoaded=true,InputBegan=sig(),MouseEnter=sig(),MouseLeave=sig(),Activated=sig(),Destroying=sig()}
  local children,attributes,signals={},{},{}
  local o={}
  local function signal(key)
@@ -42,9 +42,19 @@ local function object(kind)
  function o:FindFirstChild(name) for _,v in children do if v.Name==name then return v end end end
  function o:WaitForChild(name) return self:FindFirstChild(name) end
  function o:GetChildren()return table.clone(children)end
+ function o:GetDescendants()
+  local all={}
+  local function visit(root)
+   for _,child in ipairs(root:GetChildren())do table.insert(all,child);visit(child)end
+  end
+  visit(self);return all
+ end
  function o:GetAttribute(name)return attributes[name]end
  function o:SetAttribute(name,value)if attributes[name]~=value then attributes[name]=value;signal('attribute:'..name):Fire()end end
- function o:IsA(k)return kind==k end
+ function o:IsA(k)
+  local button=kind=="TextButton" or kind=="ImageButton"
+  return kind==k or k=="GuiButton" and button or k=="GuiObject" and (button or kind=="Frame" or kind=="TextLabel" or kind=="ImageLabel" or kind=="ScrollingFrame")
+ end
  function o:FindFirstChildOfClass(k)for _,child in ipairs(children)do if child:IsA(k) then return child end end end
  function o:GetPropertyChangedSignal(key)return signal(key)end
  function o:GetAttributeChangedSignal(key)return signal('attribute:'..key)end
@@ -65,8 +75,11 @@ local function object(kind)
  end})
 end
 local Instance={new=object}
-local function node(name)return {Name=name,WaitForChild=function(_,key)return node(key) end}end
-local ui=object("PlayerGui");local wallet=object("ScreenGui");wallet.DisplayOrder=20;wallet.Parent=ui
+local workspace={GetServerTimeNow=function()return 0 end}
+local function node(name)return {Name=name,WaitForChild=function(_,key)return node(key) end,FindFirstChild=function()return nil end}end
+local ui=object("PlayerGui");local headerHits={}
+function ui:GetGuiObjectsAtPosition()return headerHits end
+local wallet=object("ScreenGui");wallet.DisplayOrder=20;wallet.Parent=ui
 local plate=object("Frame");plate.AbsoluteSize=Vector2.new(150,56);plate.Parent=wallet
 local coin=object("Frame");coin.Parent=plate
 local character=object("Model");character:SetAttribute("LifeState","Alive");character:SetAttribute("Level",1)
@@ -85,6 +98,11 @@ function Actions:BindActionAtPriority(name,callback,createTouch,priority,...)
 end
 function Actions:UnbindAction()end
 local GuiService={MenuIsOpen=false,ViewportDisplaySize=Enum.DisplaySize.Medium}
+local testSafe
+function GuiService:GetInsetArea(requested)
+ assert(requested==Enum.ScreenInsets.CoreUISafeInsets)
+ return testSafe or {Min=Vector2.zero,Max=Vector2.new(width,height)}
+end
 local guiSignals={}
 function GuiService:GetPropertyChangedSignal(key)
  if not guiSignals[key] then guiSignals[key]=sig() end
@@ -147,10 +165,11 @@ end
 local function warn(_)end
 local script={Parent=node("Inventory")};script.Parent.Parent=node("Client");script.Parent.Parent.Parent=node("ClientRoot")
 local defs={}
-local sprites={};for _,name in {"InventoryToggle","Coins","GearHead","GearShoulders","GearUpper","GearGloves","GearLower","GearBoots","Attack","Aim","Jump"}do sprites[name]=name end
+local sprites={};for _,name in {"InventoryToggle","Coins","GearHead","GearShoulders","GearUpper","GearGloves","GearLower","GearBoots","Attack","Aim","Jump","QuestToggle"}do sprites[name]=name end
 local rects={};for _,name in pairs(sprites)do rects[name]={0,0,20,20} end
 local locale="ru-ru"
-local cache={HudButtonTheme={Apply=function()end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health"} else nil end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else key end,
+local journalOpens=0
+local cache={SkillClient={Create=function(_,changed) local state={ready=false,skills={},cooldowns={}};changed(state);return {State=function()return state end,Refresh=function()end,Destroy=function()end,Cast=function()return false end} end},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function()return true end},HudButtonTheme={Apply=function()end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health"} else nil end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else key end,
  Has=function(key)return key=="items.blank_tool"end,Current=function()return locale end,Changed=sig()},
  HudIconArt={DefaultSprites=sprites,Bindings={sample_art={Image="rbxassetid://777",Rect={4,2,60,30}}},Atlas={Image="rbxassetid://777",Sprites=rects}},
  HudPressFeedback={Bind=function()end},WeaponSelectionConfig={Enabled=true,HotbarCooldownSeconds=0},PublishedDebugAccess={ClientAllowed=function()return true end}}
@@ -168,9 +187,19 @@ cache.HotbarBindings={Create=function(config)bindings=realBindings.Create(config
 mod("DevInventoryController").Attach(wallet,plate,coin)
 assert(wallet:GetAttribute("DevInventoryState")=="ready" and #Actions.keys==10 and Actions.keys[1]==codes.One and Actions.keys[10]==codes.Zero)
 assert(bindings.Assign(1,1) and bindings.Assign(2,3) and not bindings.Assign(3,2))
+local skillRow={slug="sweet_home",skillId="sweet_home",iconKey="DoorOpen"}
+assert(bindings.AssignSkill(3,skillRow) and bindings.BoundItem(3)==skillRow)
+assert(bindings.Move(3,4) and bindings.BoundItem(4)==skillRow)
+bindings.Clear(4);assert(bindings.BoundItem(4)==nil)
 revision=2;changes.OnClientEvent:Fire({items=rows,revision=revision})
 local gui=assert(ui:FindFirstChild("Game1DevInventory"));local panel=assert(gui:FindFirstChild("InventoryPanel"))
-local bag=assert(panel:FindFirstChild("Inventory"));local bar=assert(gui:FindFirstChild("Hotbar"));local all=assert(panel:FindFirstChild("Tab_all"))
+local desktopQuest=assert(gui:FindFirstChild("QuestToggle"))
+local desktopBag=assert(gui:FindFirstChild("InventoryToggle"))
+assert(desktopQuest.Visible and not panel:FindFirstChild("QuestToggleMobile").Visible)
+assert(desktopQuest.Position.X.Offset==desktopBag.Position.X.Offset
+ and desktopQuest.Position.Y.Offset+desktopQuest.Size.Y.Offset < desktopBag.Position.Y.Offset)
+desktopQuest.Activated:Fire();assert(journalOpens==1)
+local bag=assert(panel:FindFirstChild("Inventory"):FindFirstChild("ItemGrid"));local bar=assert(gui:FindFirstChild("Hotbar"));local all=assert(panel:FindFirstChild("Tab_all"))
 local function item(i)return assert(bag:FindFirstChild("Item"..i))end
 local function key(i)return assert(assert(bar:FindFirstChild("Shortcut"..i)):FindFirstChild("ShortcutKey"))end
 local function amount(i)return assert(item(i):FindFirstChild("ItemCount"))end
@@ -235,6 +264,24 @@ local function point(kind,x,y)
  return {UserInputType=kind,Position=Vector2.new(x,y),UserInputState=Enum.UserInputState.End}
 end
 local M1,M2,TOUCH,MOVE=Enum.UserInputType.MouseButton1,Enum.UserInputType.MouseButton2,Enum.UserInputType.Touch,Enum.UserInputType.MouseMovement
+local header=assert(panel:FindFirstChild("InventoryDragHeader"))
+assert(header.Size.X.Offset==-57 and header.Size.Y.Offset==56)
+headerHits={panel:FindFirstChild("Close"),header}
+header.InputBegan:Fire(point(M1,440,220));Input.InputChanged:Fire(point(MOVE,580,270))
+assert(panel.Position.X.Offset==0) -- Overlaying close does not begin a drag.
+headerHits={header}
+header.InputBegan:Fire(point(M1,440,220));Input.InputChanged:Fire(point(MOVE,547,267))
+assert(panel.Position.X.Offset==107 and panel.Position.Y.Offset==47)
+Input.InputChanged:Fire(point(MOVE,8500,8500))
+local rightEdge=width*panel.Position.X.Scale+panel.Position.X.Offset+panel.AbsoluteSize.X/2
+assert(rightEdge==width-8)
+Input.InputChanged:Fire(point(MOVE,8490,8495))
+assert(width*panel.Position.X.Scale+panel.Position.X.Offset+panel.AbsoluteSize.X/2==rightEdge-10)
+Input.WindowFocusReleased:Fire()
+local saved=panel.Position
+Input.InputChanged:Fire(point(MOVE,9500,8500));assert(panel.Position==saved)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+assert(panel.Position==saved)
 local function click(button,kind)
  local p=button.AbsolutePosition
  local i=point(kind,p.X+2,p.Y+2)
@@ -478,9 +525,9 @@ for _,hand in ipairs({left,right}) do
 end
 local mats=panel:FindFirstChild("Tab_materials")
 mats.Activated:Fire()
-assert(bag:FindFirstChild("EmptyCategory").Visible and not art(item(5)))
+assert(not art(item(5)))
 setRows({ax5,tool1,gold13})
-location(item(13),0,0);assert(not bag:FindFirstChild("EmptyCategory").Visible)
+location(item(13),0,0);assert(art(item(13)))
 panel:FindFirstChild("Tab_gear").Activated:Fire()
 location(item(1),0,0);location(item(5),pitch,0);assert(not art(item(13)))
 all.Activated:Fire();location(item(13),2*pitch,0)
@@ -503,7 +550,7 @@ mod("WalletHud").Start()
 wallet=assert(ui:FindFirstChild("Game1Wallet"));plate=assert(wallet:FindFirstChild("Gold"))
 coin=assert(plate:FindFirstChild("Coin"));place(coin,12,240)
 local phone=assert(ui:FindFirstChild("Game1DevInventory"))
-assert(not phone:FindFirstChild("InventoryToggle").Visible)
+local mobileToggle=assert(phone:FindFirstChild("InventoryToggle"));assert(mobileToggle.Visible)
 local touchBar=phone:FindFirstChild("Hotbar")
 local touchKey=touchBar:FindFirstChild("Shortcut1"):FindFirstChild("ShortcutKey")
 assert(not touchKey.Visible and touchKey.Text=="")
@@ -512,7 +559,7 @@ for i=1,10 do if touchBar:FindFirstChild("Shortcut"..i).Visible then visible+=1 
 assert(visible==5 and touchBar:FindFirstChild("Shortcut5").Position.Y.Offset==0)
 local controls=mod("MobileControlsView").Create(ui)
 assert(phone.ScreenInsets==Enum.ScreenInsets.CoreUISafeInsets and controls.gui.ScreenInsets==phone.ScreenInsets)
-assert(phone.ClipToDeviceSafeArea and controls.gui.ClipToDeviceSafeArea)
+assert(not phone.ClipToDeviceSafeArea and controls.gui.ClipToDeviceSafeArea)
 local function rectangle(widget,origin)
  local a=widget.AnchorPoint or Vector2.zero
  local dimensions,position=widget.Size,widget.Position
@@ -571,12 +618,98 @@ GuiService:GetPropertyChangedSignal("ViewportDisplaySize"):Fire()
 assert(touchBar:FindFirstChild("Shortcut5").Visible and not touchBar:FindFirstChild("Shortcut6").Visible)
 phone:GetPropertyChangedSignal("AbsoluteSize"):Fire()
 
-local mobileBag=phone:FindFirstChild("InventoryPanel"):FindFirstChild("Inventory")
+local mobileBag=phone:FindFirstChild("InventoryPanel"):FindFirstChild("Inventory"):FindFirstChild("ItemGrid")
 local mobileStack=mobileBag:FindFirstChild("Item2")
 cornerBadge(mobileStack:FindFirstChild("ItemCount"),mobileStack)
 local phoneBag=phone:FindFirstChild("InventoryPanel")
-click(coin,TOUCH);assert(phoneBag.Visible)
-local fish=phoneBag:FindFirstChild("Inventory"):FindFirstChild("Item2");place(fish,230,200)
+mobileToggle.Activated:Fire();assert(phoneBag.Visible)
+local mt=assert(phoneBag:FindFirstChild("QuestToggleMobile"))
+local close=assert(phoneBag:FindFirstChild("Close"))
+assert(mt.Visible and mt.Parent==phoneBag and not phone:FindFirstChild("QuestToggle").Visible)
+assert(mt.Position.X.Offset==phoneBag.Size.X.Offset-close.Position.X.Offset-close.Size.X.Offset)
+assert(mt.Position.Y.Scale==1 and mt.Position.Y.Offset==-close.Position.Y.Offset)
+mt.Activated:Fire();assert(journalOpens==2)
+local mh=assert(phoneBag:FindFirstChild("InventoryDragHeader"))
+phoneBag.AbsoluteSize=Vector2.new(350,160) -- Actual already scaled bounds returned by the engine.
+phoneBag:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+local baseY=phoneBag.Position.Y.Offset
+headerHits={mh}
+local dragTouch=point(TOUCH,210,270);mh.InputBegan:Fire(dragTouch)
+Input.InputChanged:Fire(point(TOUCH,390,400))
+assert(phoneBag.Position.Y.Offset==baseY)
+dragTouch.Position=Vector2.new(210,308);Input.InputChanged:Fire(dragTouch)
+assert(phoneBag.Position.Y.Offset==baseY+38 and mt.Parent==phoneBag)
+local bodyPress=point(TOUCH,229,199)
+Input.InputEnded:Fire(bodyPress)
+dragTouch.Position=Vector2.new(210,313);Input.InputChanged:Fire(dragTouch)
+assert(phoneBag.Position.Y.Offset==baseY+43)
+phoneBag:FindFirstChild("Close").Activated:Fire()
+phoneBag:GetPropertyChangedSignal("Visible"):Fire()
+dragTouch.Position=Vector2.new(210,390);Input.InputChanged:Fire(dragTouch)
+assert(phoneBag.Position.Y.Offset==baseY+43)
+mobileToggle.Activated:Fire();assert(phoneBag.Visible)
+-- Exercise the installed window/handle at both orientations with nonzero insets.
+local function edgeDrag(handle,mouse,dx,dy)
+ local p=point(if mouse then M1 else TOUCH,115,180)
+ headerHits={handle};handle.InputBegan:Fire(p)
+ p.Position=Vector2.new(115+dx,180+dy)
+ Input.InputChanged:Fire(if mouse then point(MOVE,p.Position.X,p.Position.Y) else p)
+ Input.InputEnded:Fire(p)
+end
+local function shape(w,h,ww,hh,offX,offY)
+ width,height=w,h
+ phone.AbsolutePosition=Vector2.new(offX,offY)
+ testSafe={Min=Vector2.new(offX,offY),Max=Vector2.new(offX+w,offY+h)}
+ phoneBag.AbsolutePosition=Vector2.new(100,120)
+ phoneBag.AbsoluteSize=Vector2.new(ww,hh)
+ mh.AbsoluteSize=Vector2.new(ww-30,28)
+ local close=phoneBag:FindFirstChild("Close")
+ close.AbsolutePosition=Vector2.new(100+ww-24,125)
+ close.AbsoluteSize=Vector2.new(20,19)
+ phone:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+end
+local function windowRect()
+ local x=width*phoneBag.Position.X.Scale+phoneBag.Position.X.Offset-phoneBag.AbsoluteSize.X/2
+ local y=height*phoneBag.Position.Y.Scale+phoneBag.Position.Y.Offset-phoneBag.AbsoluteSize.Y/2
+ return x,y,x+phoneBag.AbsoluteSize.X,y+phoneBag.AbsoluteSize.Y
+end
+local function grab()
+ local edge=phone:FindFirstChild("WindowEdgeGrip")
+ if not edge or not edge.Visible then return mh end
+ local x,y,w,h=edge.Position.X.Offset,edge.Position.Y.Offset,edge.Size.X.Offset,edge.Size.Y.Offset
+ assert(x>=0 and y>=0 and x+w<=width and y+h<=height and w==44 and h==24)
+ local l,t=windowRect()
+ local c=phoneBag:FindFirstChild("Close")
+ local cx,cy=l+c.AbsolutePosition.X-phoneBag.AbsolutePosition.X,t+c.AbsolutePosition.Y-phoneBag.AbsolutePosition.Y
+ assert(x+w<=cx or x>=cx+c.AbsoluteSize.X or y+h<=cy or y>=cy+c.AbsoluteSize.Y)
+ return edge
+end
+for _, dims in ipairs({{390,740,350,160,12,65},{844,390,610,320,58,65}}) do
+ shape(table.unpack(dims))
+ for _, d in ipairs({{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{1,-1},{-1,1},{1,1}}) do
+  edgeDrag(grab(),width>500,d[1]*2000,d[2]*2000)
+  local l,t,r,b=windowRect()
+  if d[1]<0 then assert(l< -60 and r==50) elseif d[1]>0 then assert(r>width+60 and l==width-50) end
+  if d[2]<0 then assert(t< -65 and b==30 and grab()~=mh) elseif d[2]>0 then assert(b>height+60 and t==height-30) end
+  local h=grab()
+  edgeDrag(h,width>500,-d[1]*75,-d[2]*75)
+  local newL,newT=windowRect()
+  if d[1]~=0 then assert(newL==l-d[1]*75) end
+  if d[2]~=0 then assert(newT==t-d[2]*75) end
+ end
+end
+edgeDrag(grab(),true,-2000,-2000)
+shape(390,740,350,160,12,65)
+local l,t,r,b=windowRect()
+assert(l<0 and t<0 and r>=50 and b>=30) -- Orientation clamps for recovery, not to centre.
+edgeDrag(grab(),false,180,185)
+l,t=windowRect()
+assert(l>-200 and t>0)
+phoneBag:FindFirstChild("Close").Activated:Fire()
+phoneBag:GetPropertyChangedSignal("Visible"):Fire()
+assert(not phone:FindFirstChild("WindowEdgeGrip").Visible)
+mobileToggle.Activated:Fire();assert(phoneBag.Visible)
+local fish=mobileBag:FindFirstChild("Item2");place(fish,230,200)
 click(fish,TOUCH);assert(phone:FindFirstChild("InventoryItemInfo").Visible)
 phone:FindFirstChild("InventoryItemInfo"):FindFirstChild("Dismiss").Activated:Fire()
 commit("pair")
@@ -615,13 +748,15 @@ assert(not phoneHint.Visible)
 -- Packing is the same view in phone mode; touch at the packed position
 -- opens the item with its original slot and GUID, not the underlying gap.
 commit("")
-click(coin,TOUCH);assert(phoneBag.Visible)
+mobileToggle.Activated:Fire();assert(phoneBag.Visible)
 setRows({ax5,tool1,gold13})
-local pocket=phoneBag:FindFirstChild("Inventory")
+local pocket=mobileBag
 local packedTool=pocket:FindFirstChild("Item5")
 location(pocket:FindFirstChild("Item1"),0,0)
-location(packedTool,pitch,0)
-location(pocket:FindFirstChild("Item13"),2*pitch,0)
+local mobileScale=phoneBag:FindFirstChildOfClass("UIScale").Scale
+local mobilePitch=packedTool.Size.X.Offset+mod("InventoryPanel").SlotGap+1/mobileScale
+location(packedTool,mobilePitch,0)
+location(pocket:FindFirstChild("Item13"),2*mobilePitch,0)
 place(packedTool,235,195)
 click(packedTool,TOUCH)
 local hint=phone:FindFirstChild("InventoryItemInfo")
@@ -634,6 +769,6 @@ return true
 try {
  for (const [name,path] of Object.entries(modules)) vm.loadstring(read(path),name,true);
  const source=[pre,...Object.entries(modules).map(([name,path])=>'defs.'+name+'=function()\n'+read(path)+'\nend'),post].join('\n');
- assert.deepEqual(await vm.loadstring(source,'inventory-slot-attach',true)(),[true]);
+ try {assert.deepEqual(await vm.loadstring(source,'inventory-slot-attach',true)(),[true]);} catch(e) {const i=Number(String(e).match(/:([0-9]+):/)?.[1]); if(i) console.error(source.split(String.fromCharCode(10)).slice(i-3,i+2).join(String.fromCharCode(10))); throw e;}
  console.log('PASS: Controller.Attach pointer/keyboard/touch; inventory item information and consumption; confirmed hotbar toggles, same-GUID double click, GUID drop to either hand, native bow, two-handed and pair layouts, hover and touch skill hint, linked-hand icon drag, stale/cancel guards, transparent corner numbers, 5 touch/10 desktop, stable preferred-input alternation, portrait/landscape safe-area footer and no overlap with the actual stick/dock.');
 } finally {vm.destroy();}

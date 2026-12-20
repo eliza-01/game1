@@ -2,6 +2,7 @@
 -- A single dialogue card for speech and its options. Quest replies update the
 -- active card or start navigation; they never replay the NPC's opening line.
 local Players = game:GetService("Players")
+local TextService = game:GetService("TextService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
@@ -11,8 +12,12 @@ local Prompts = require(script.Parent:WaitForChild("NpcPromptController"))
 local Modal = require(script.Parent:WaitForChild("NpcModal"))
 local Text = require(script.Parent:WaitForChild("NpcText"))
 local ShopUi = require(script.Parent:WaitForChild("ShopUi"))
+local InputMode = require(script.Parent.Parent:WaitForChild("UiInputMode"))
+local HeaderDrag = require(script.Parent.Parent:WaitForChild("WindowHeaderDrag"))
 local QuestCard = require(script.Parent:WaitForChild("AuthoredQuestCard"))
 local Presentation = require(Shared:WaitForChild("npc"):WaitForChild("NpcInteractionPresentation"))
+local Footer = require(script.Parent:WaitForChild("QuestDialogueFooter"))
+local Copy = require(script.Parent:WaitForChild("QuestJournalCopy"))
 local Controller = {}
 local started = false
 local INK = Color3.fromRGB(242, 235, 221)
@@ -55,17 +60,18 @@ function Controller.Start()
 
     local pending: {id: string, apply: (any) -> ()}? = nil
     local activeTarget: string? = nil
-    local authoredTracking, authoredRevision = false, 0
+    local authoredTracking, authoredRevision, navigationMuted = false, 0, false
     local activeDialog: ScreenGui? = nil
     local activeNpc: string? = nil
     local activeInteraction: string? = nil
+    local questPosition = {} -- One local position for quest pages, never the NPC shop.
     local arrivals: {[string]: number} = {}
     player.CharacterRemoving:Connect(function()
         pending, activeTarget = nil, nil
         table.clear(arrivals)
         if not authoredTracking then Guide.Stop() end
     end)
-    local function present(data: any)
+    local function present(data: any, accepted: boolean?)
         if data.character and data.character~=player.Character then return end
         local npcId=if type(data.npcDefinitionId)=="string" then data.npcDefinitionId else nil
         local interactionId=if type(data.interactionId)=="string" then data.interactionId else nil
@@ -128,14 +134,74 @@ function Controller.Start()
             return widget
         end
         local quest = data.authoredQuest
+        local questTitle: TextLabel? = nil
+        local subtitleTop = 42
+        if quest then
+            local caption = label(card,"QuestTitle",14)
+            caption.Position = UDim2.fromOffset(58,subtitleTop)
+            caption.Size = UDim2.new(1,-108,0,20)
+            caption.TextColor3 = Color3.fromRGB(205,199,184)
+            caption.TextYAlignment = Enum.TextYAlignment.Top
+            caption.TextTruncate = Enum.TextTruncate.None
+            caption.RichText = false
+            local fontLimit = Instance.new("UITextSizeConstraint")
+            fontLimit.MinTextSize,fontLimit.MaxTextSize=8,14
+            fontLimit.Parent=caption
+            questTitle=caption
+        end
+        local options = if type(data.options) == "table" then data.options else {}
+        local activeQuestChoice = false
+        for _, option in ipairs(options) do
+            if type(option)=="table" and option.type=="authored_quest_view"
+                and (option.questStatus=="active" or option.questStatus=="ready") then
+                activeQuestChoice=true
+                break
+            end
+        end
+        local questChoices = #options > 0
+        for _, option in ipairs(options) do
+            if type(option) ~= "table" or option.type ~= "authored_quest_view" then
+                questChoices = false
+                break
+            end
+        end
+        local header: Frame? = nil
+        if quest or data.questId ~= nil or questChoices then
+            header = Instance.new("Frame")
+            header.Name = "QuestDragHeader"
+            header.Position = UDim2.fromOffset(0,0)
+            header.Size = UDim2.new(1,-50,0,48)
+            header.ZIndex = 2
+            header.BackgroundTransparency = 1
+            header.Parent = card
+        end
         local instant = quest and quest.completionMode == "instant"
-        -- The instant card owns a separate heading and its one authored reply.
-        local body = if not instant then autoText("Dialogue",16,1) else nil
-        local translateQuest = if quest then QuestCard.Mount(quest,autoText,content) else nil
+        local body = autoText(if instant then "QuestInstantReply" else "Dialogue",if instant then 18 else 16,1)
+        body.TextTruncate=Enum.TextTruncate.None
+        body.RichText=false
+        local translateQuest = if quest then QuestCard.Mount(quest,autoText,content,accepted) else nil
+        local footer: any = nil
         local function fitContent()
-            limit.MaxSize = Vector2.new(540,math.max(146,stack.AbsoluteContentSize.Y+69))
+            local added = if footer then footer.Height() else 0
+            local bodyTop = 49
+            if questTitle then
+                local screen = gui.AbsoluteSize
+                local width = math.max(20,math.min(540,screen.X-28)-108)
+                local ideal = math.ceil(TextService:GetTextSize(questTitle.Text,14,questTitle.Font,Vector2.new(width,10000)).Y)+3
+                local maxHeight = math.clamp(math.floor(screen.Y*.30),29,112)
+                local height = math.clamp(ideal,19,maxHeight)
+                questTitle.TextScaled=ideal>maxHeight
+                if questTitle.Size.Y.Offset~=height then questTitle.Size=UDim2.new(1,-108,0,height) end
+                bodyTop=subtitleTop+height+7
+                if header and header.Size.Y.Offset~=bodyTop-1 then header.Size=UDim2.new(1,-50,0,bodyTop-1) end
+            end
+            local contentHeight = bodyTop + 10 + added
+            if content.Position.Y.Offset~=bodyTop then content.Position=UDim2.fromOffset(18,bodyTop) end
+            if content.Size.Y.Offset ~= -contentHeight then content.Size = UDim2.new(1,-36,1,-contentHeight) end
+            limit.MaxSize = Vector2.new(540,math.max(146,stack.AbsoluteContentSize.Y+contentHeight+10))
         end
         stack:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitContent)
+        if questTitle then gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitContent) end
 
         local close = Instance.new("TextButton")
         close.Name = "Close"
@@ -147,8 +213,21 @@ function Controller.Start()
         close.TextColor3 = INK
         close.Parent = card
         close.Activated:Connect(function() gui:Destroy() end)
+        if header then
+            local home = card.Position
+            local touch = InputMode.IsTouchLayout()
+            gui.ClipToDeviceSafeArea = not touch
+            local refitDrag = HeaderDrag.Bind(header,card,gui,home,questPosition,touch)
+            local watch = InputMode.WatchLayout(function()
+                local now = InputMode.IsTouchLayout()
+                gui.ClipToDeviceSafeArea = not now
+                refitDrag(home,now)
+            end)
+            gui.Destroying:Once(function() watch:Disconnect() end)
+        end
 
-        local hint = autoText("QuestStatus",13,901)
+        if quest or data.questId ~= nil then footer = Footer.Create(card,content,stack,fitContent) end
+        local hint = if not footer then autoText("QuestStatus",13,901) else nil
         local choices = ShopUi.frame(content,"Options")
         choices.LayoutOrder = 902
         choices.Size = UDim2.new(1,-5,0,0)
@@ -166,19 +245,19 @@ function Controller.Start()
         local replyId: string? = nil
         local function translate()
             title.Text = Text.Name(data.nameKey, data.actorKey, data.displayName)
-            if body then
-                body.Text = if quest then quest.text else Text.Phrase(data.textKey)
-                body.Visible = body.Text ~= ""
-            end
+            if questTitle then questTitle.Text=Copy.Get("assignment",Copy.Title(quest)) end
+            body.Text = if quest then quest.text or "" else Text.Phrase(data.textKey)
+            body.Visible = body.Text:find("%S")~=nil
             if translateQuest then translateQuest() end
             for button, option in pairs(actions) do
-                button.Text = if option.quest then QuestCard.Label(option.quest)
+                button.Text = if option.localOkay then Copy.Get("ok") elseif option.quest then QuestCard.Label(option.quest)
                     else option.literal or Text.Phrase(option.key, Text.Phrase(Presentation.ContinueKey, "Continue"))
             end
             local message = if questFailure then QuestCard.Failure(questFailure)
                 elseif routeUnavailable then Text.Phrase("quests.route_unavailable")
                 elseif status == "failed" then (if Language.Current()=="ru-ru" then "Действие недоступно" else "Action unavailable") else ""
-            hint.Text, hint.Visible = message, message ~= ""
+            if footer then footer.SetStatus(message)
+            elseif hint then hint.Text, hint.Visible = message, message ~= "" end
             fitContent()
         end
         local function showRoute(target: any, path: any): boolean
@@ -186,19 +265,19 @@ function Controller.Start()
             gui:Destroy()
             -- A prompt reached while this card or its reply was pending must
             -- not relight the same guide when the older route arrives.
-            if authoredTracking or authoredRevision ~= revisionAtOpen
+            if navigationMuted or authoredTracking or authoredRevision ~= revisionAtOpen
                 or (destination and (arrivals[destination] or 0) > arrivalAtOpen) then return true end
             activeTarget = destination
             Guide.Start(target, path, destination ~= nil, true)
             return true
         end
 
-        local function addAction(option: any?)
+        local function addAction(option: any?, localOkay: boolean?)
             count += 1
             local button = Instance.new("TextButton")
-            button.Name = if option then "Option_" .. count else "Continue"
+            button.Name = if localOkay then "QuestOkay" elseif option then "Option_" .. count else "Continue"
             button.Size = UDim2.new(1, -6, 0, 40)
-            if option and option.type == "authored_quest_view" and option.questCompletionMode == "instant" then
+            if option and option.type == "authored_quest_view" then
                 button.TextWrapped = true
                 button.TextTruncate = Enum.TextTruncate.None
                 button.AutomaticSize = Enum.AutomaticSize.Y
@@ -212,13 +291,22 @@ function Controller.Start()
             button.TextSize = 15
             button.TextColor3 = Color3.fromRGB(28, 25, 19)
             button.BackgroundColor3 = GOLD
+            if activeQuestChoice and option and option.type=="open_shop" then
+                button.BackgroundColor3,button.TextColor3=ShopUi.Raised,ShopUi.Ink
+            end
             Text.Manual(button)
             local questAction = option ~= nil and type(option.type) == "string" and option.type:match("^authored_quest_") ~= nil
             actions[button] = {key = option and option.labelKey or Presentation.ContinueKey,
-                literal = option and option.label, quest = if questAction then option else nil}
-            button.Parent = choices
+                literal = option and option.label, quest = if questAction then option else nil,localOkay=localOkay}
+            local back = option ~= nil and option.type == "authored_quest_back"
+            if footer and (localOkay or not option or back or option.type=="authored_quest_act" or option.type=="quest_continue") then
+                footer.Add(button,back)
+            else
+                button.Parent = choices
+            end
             button.Activated:Connect(function()
                 if waiting then return end
+                if localOkay then gui:Destroy();return end
                 if not option then
                     if not showRoute(data.target, data.path) then gui:Destroy() end
                     return
@@ -229,7 +317,11 @@ function Controller.Start()
                     local request = {id=option.id,apply=function(result: any)
                         if result.close == true then gui:Destroy();return end
                         if type(result.view) == "table" then
-                            present(result.view)
+                            local nextQuest = result.view.authoredQuest
+                            local confirmed = option.questIntent=="accept" and quest~=nil and type(nextQuest)=="table"
+                                and nextQuest.id==quest.id and (nextQuest.status=="active" or nextQuest.status=="ready")
+                                and result.reason==nil and result.view.questFailure==nil
+                            present(result.view,confirmed)
                             return
                         end
                         questFailure = result.reason or "quest_unavailable"
@@ -270,10 +362,14 @@ function Controller.Start()
                 selected:FireServer(option.id)
             end)
         end
-        for _, option in ipairs(data.options or {}) do
-            if type(option) ~= "table" or type(option.id) ~= "string" then continue end
-            if option.type == "open_shop" and (type(option.label) ~= "string" or not option.label:find("%S")) then continue end
-            addAction(option)
+        if accepted then
+            addAction(nil,true)
+        else
+            for _, option in ipairs(data.options or {}) do
+                if type(option) ~= "table" or type(option.id) ~= "string" then continue end
+                if option.type == "open_shop" and (type(option.label) ~= "string" or not option.label:find("%S")) then continue end
+                addAction(option)
+            end
         end
         if count == 0 and not quest then
             routeUnavailable = data.questId ~= nil and typeof(data.target) ~= "Vector3"
@@ -289,14 +385,15 @@ function Controller.Start()
     end
     opened.OnClientEvent:Connect(function(data)
         if type(data) ~= "table" then return end
+        if data.kind == "authored_quest_journal" then return end
         if data.kind == "authored_quest_guide" then
             local revision = data.revision
             if type(revision) ~= "number" or revision % 1 ~= 0 or revision <= authoredRevision then return end
             -- Authored progress is scoped to the player session, not a respawn.
             -- One visual follows the new root; legacy dialog replies cannot recapture it.
-            authoredRevision, authoredTracking = revision, data.tracking == true
+            authoredRevision, authoredTracking, navigationMuted = revision, data.tracking == true, data.muted == true
             activeTarget = nil
-            if authoredTracking and typeof(data.target) == "Vector3" then Guide.Start(data.target,nil,true)
+            if not navigationMuted and authoredTracking and typeof(data.target) == "Vector3" then Guide.Start(data.target,nil,true)
             else Guide.Stop() end
             return
         end

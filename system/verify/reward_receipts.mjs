@@ -33,13 +33,15 @@ local function signal()
 end
 local all, timers, remotes, packets = {}, {}, {}, {}
 local Players = {}
-local playerGui = {}
+local bagChild
+local playerGui = {ChildAdded=signal(),ChildRemoved=signal()}
+function playerGui:FindFirstChild(name) if name=="Game1DevInventory" then return bagChild end end
 local function model()
     local attr={}
-    return {GetAttribute=function(_,n) return attr[n] end, SetAttribute=function(_,n,v) attr[n]=v end}
+    return {Parent={},GetAttribute=function(_,n) return attr[n] end, SetAttribute=function(_,n,v) attr[n]=v end}
 end
-local character = model()
-local player = {Character=character, Parent=Players, CharacterRemoving=signal(),
+local character = model();character:SetAttribute("LifeState","Alive")
+local player = {Character=character, Parent=Players, CharacterRemoving=signal(), GetAttribute=function() return nil end,
     WaitForChild=function() return playerGui end, IsA=function(_,kind) return kind=="Player" end}
 Players.LocalPlayer=player
 Players.PlayerRemoving=signal()
@@ -64,9 +66,16 @@ local UDim,UDim2,Vector2,Color3={new=function(a,b)return {a,b}end},{fromScale=fu
 local Enum={Font={GothamBold="bold"},ScreenInsets={DeviceSafeInsets="safe"}}
 local Instance={}
 function Instance.new(class)
-    local object={ClassName=class,Destroying=signal(),Changed=signal(),OnClientEvent=signal(),AbsoluteSize={X=1366,Y=768},
-        IsA=function(_,check) return check==class end, SetAttribute=function(self,k,v) self[k]=v end,
-        GetPropertyChangedSignal=function(self) return self.Changed end}
+    local propertySignals={}
+    local object={ClassName=class,Destroying=signal(),Changed=signal(),OnClientEvent=signal(),Event=signal(),
+        ChildAdded=signal(),ChildRemoved=signal(),AbsoluteSize={X=1366,Y=768},AbsolutePosition={X=8,Y=20},
+        IsA=function(_,check) return check==class or check=="GuiObject" and (class=="TextButton" or class=="Frame") end,
+        SetAttribute=function(self,k,v) self[k]=v end,
+        GetPropertyChangedSignal=function(self,key)
+            if not propertySignals[key] then propertySignals[key]=signal() end
+            return propertySignals[key]
+        end}
+    function object:Fire(...)self.Event:Fire(...)end
     function object:FireClient(owner,payload)
         assert(owner==player)
         if self.Name=="RewardReceipt" then table.insert(packets,payload) end
@@ -82,7 +91,21 @@ end
 local function named(name) for _,object in all do if object.Name==name then return object end end end
 local locale = "ru-ru"
 local mounted = {}
-local language={Current=function() return locale end,Changed=signal()}
+local toggle, desktopQuest
+local function spawnInventoryToggle()
+    local bag=Instance.new("ScreenGui");bag.Name="Game1DevInventory";bag.Enabled=true
+    function bag:FindFirstChild(name) if name=="InventoryToggle" then return toggle elseif name=="QuestToggle" then return desktopQuest end end
+    bagChild=bag;playerGui.ChildAdded:Fire(bag)
+    toggle=Instance.new("TextButton");toggle.Name="InventoryToggle";toggle.Visible=true
+    toggle.AbsolutePosition={X=1290,Y=699};toggle.AbsoluteSize={X=44,Y=44}
+    bag.ChildAdded:Fire(toggle)
+    desktopQuest=Instance.new("TextButton");desktopQuest.Name="QuestToggle";desktopQuest.Visible=false
+    desktopQuest.AbsolutePosition={X=1290,Y=648};desktopQuest.AbsoluteSize={X=44,Y=44}
+    bag.ChildAdded:Fire(desktopQuest)
+    return bag
+end
+local language={Current=function() return locale end,Changed=signal(),
+ Has=function(key) return key=="items.planks" end,Translate=function()return if locale=="ru-ru" then "Boards RU" else "Boards" end}
 local modules = {
     HudIcons={Has=function(key) return key=="wood" or key=="Coins" or key=="axe" end,
         Mount=function(_,icon) table.insert(mounted,icon) end},
@@ -95,7 +118,7 @@ local modules = {
     Balance={LevelForXP=function()return 1 end,Threshold=function()return 0 end, Level=function()return {xpNext=60} end},
     DevInventoryConfig={InventorySlots=3,StarterTypes={1}}, StudioEconomyMode={Enabled=false},
     ConsumableUse={Resolve=function() return nil end}, WoodCarryService={Start=function()end,SetCount=function()end},
-    HouseKeys={Snapshot=function() return {} end},
+    ServerEventOrder={Next=function()return 1 end}, HouseKeys={Snapshot=function() return {} end},
     CombatFeedbackService={}, CharacterHealing={}, CharacterStatsService={SetProgressionLevel=function(c,l)c:SetAttribute("Level",l)end},
 }
 local losses, full = 0, 0
@@ -113,9 +136,13 @@ local inventory=mods.Inventory();inventory.Start()
 local previous=remotes.ItemInventoryChanged
 local controller=mods.Feedback();controller.Start();controller.Start()
 local screen,box,caption,count=named("Game1RewardReceipt"),named("Receipt"),named("Received"),named("Quantity")
-assert(screen.DisplayOrder==${layer} and screen.ScreenInsets=="safe" and screen.WorldInputPassthrough)
+local small,tiny=named("InventoryReceipt"),named("AcquiredQuantity")
+local function runTimer() local run=table.remove(timers,1);assert(run);run() end
+local function changed(object,key)object:GetPropertyChangedSignal(key):Fire()end
+assert(screen.DisplayOrder==${layer} and screen.DisplayOrder>1000 and screen.ScreenInsets=="safe" and screen.WorldInputPassthrough)
 assert(box.AnchorPoint.x==.5 and box.AnchorPoint.y==.5 and box.Position.x==.5 and box.Position.y==.5)
 assert(not screen.Enabled and not box.Active and not box.Selectable and not caption.AutoLocalize)
+assert(small.BackgroundTransparency==1 and not small.Active and not tiny.Interactable and tiny.TextSize==14)
 local progression=mods.Progress()
 progression.Publish(character,10,25,false)
 assert(not screen.Enabled and #packets==0)
@@ -128,38 +155,72 @@ local deltas=rewards.Deltas({[1]=2,[39]=1},{[1]=5,[39]=1})
 assert(#deltas==1 and deltas[1].amount==3)
 assert(inventory.GrantBatch(1,{[player]=3}))
 assert(inventory.Snapshot(player)[1].quantity==3)
-assert(screen.Enabled and caption.Text=="Получено" and count.Text=="x3" and mounted[1]=="wood")
+assert(screen.Enabled and small.Visible and not box.Visible and tiny.Text=="x3" and mounted[1]=="wood")
+assert(packets[1].source==nil)
+local fallbackX=small.Position.x
+local bag=spawnInventoryToggle() -- A late HUD anchor replaces the safe fallback while the toast is visible.
+assert(small.Position.x~=fallbackX and small.Position.y==699-20-20-5)
+local function nearToggle()
+  local ideal=toggle.AbsolutePosition.X-screen.AbsolutePosition.X+(toggle.AbsoluteSize.X-small.Size.x)/2
+  assert(math.abs(small.Position.x-ideal)<1 and small.Position.y==toggle.AbsolutePosition.Y-screen.AbsolutePosition.Y-25)
+end
+nearToggle()
+desktopQuest.Visible=true;changed(desktopQuest,"Visible")
+assert(small.Position.x+small.Size.x==toggle.AbsolutePosition.X-screen.AbsolutePosition.X-6)
+assert(small.Position.y==toggle.AbsolutePosition.Y-screen.AbsolutePosition.Y+12)
+desktopQuest.Visible=false;changed(desktopQuest,"Visible");nearToggle()
 rewards.Items(player,{{itemId=1,amount=4}})
-assert(count.Text=="x7" and #timers==1 and #mounted==1)
-screen.AbsoluteSize.X=300; screen.Changed:Fire()
-assert(box.Size.x<=276)
-assert(not inventory.GrantBatch(1,{[player]=99}))
-assert(full==1 and #packets==2)
+assert(tiny.Text=="x7" and #timers==1 and #mounted==1)
+-- Real viewport and two absolute origins differ when mobile uses core insets.
+screen.AbsoluteSize={X=320,Y=500};screen.AbsolutePosition={X=14,Y=24}
+toggle.AbsolutePosition={X=36,Y=430};toggle.AbsoluteSize={X=34,Y=34}
+changed(screen,"AbsoluteSize");changed(toggle,"AbsolutePosition")
+nearToggle()
+toggle.AbsolutePosition={X=16,Y=42};changed(toggle,"AbsolutePosition")
+assert(small.Position.x>=8 and small.Position.y==42-24+34+5)
+bag.Enabled=false;changed(bag,"Enabled");assert(small.Position.y==500-20-67)
+bag.Enabled=true;changed(bag,"Enabled")
+assert(not inventory.GrantBatch(1,{[player]=16}))
+assert(full==2 and #packets==2)
+-- Same material in both routes is not merged across provenance.
+assert(inventory.Grant(player,{[1]=1},false,"quest"))
+assert(box.Visible and small.Visible and count.Text=="x1" and tiny.Text=="x7" and packets[3].source=="quest")
 locale="en-us";language.Changed:Fire()
-assert(caption.Text=="Received" and count.Text=="x7")
+assert(caption.Text=="Received" and box.Size.x<=296)
 progression.Publish(character,15,28,true)
 progression.Publish(character,20,30,true)
 progression.Publish(character,20,29,false)
 rewards.Items(player,{{itemId=39,amount=1},{itemId=1,amount=-2}})
-assert(#packets==5 and #timers==1)
-table.remove(timers,1)();assert(count.Text=="x5" and mounted[2]=="Coins")
-table.remove(timers,1)();assert(count.Text=="x1" and mounted[3]=="axe")
-table.remove(timers,1)();assert(not screen.Enabled and #timers==0)
+rewards.Gold(character,2,"quest")
+assert(#packets==7 and packets[4].source==nil and packets[5].source==nil and packets[7].source=="quest")
+runTimer();assert(tiny.Text=="x5")
+runTimer();assert(count.Text=="x2" and caption.Text=="Received" and box.Visible)
+runTimer();assert(tiny.Text=="x1" and small.Visible)
+runTimer();assert(not box.Visible and small.Visible and screen.Enabled)
+runTimer();assert(not screen.Enabled and #timers==0)
 assert(inventory.Convert(player,{[1]=1},{[2]=2}))
-assert(screen.Enabled and count.Text=="x2" and mounted[4]=="InventoryToggle")
-table.remove(timers,1)();assert(not screen.Enabled and #timers==0)
+assert(screen.Enabled and small.Visible and not box.Visible and tiny.Text=="Boards x2" and not named("AcquiredIcon").Visible)
+runTimer();assert(not screen.Enabled and #timers==0)
 assert(inventory.Take(player,{[2]=1}) and not screen.Enabled)
+local beforePurchase=#packets
+assert(not inventory.Convert(player,{[1]=7},{[2]=1},"purchase"))
+assert(#packets==beforePurchase and not screen.Enabled)
+assert(inventory.Convert(player,{[1]=1},{[2]=1},"purchase"))
+assert(#packets==beforePurchase+1 and packets[#packets].source=="purchase")
+assert(screen.Enabled and box.Visible and not small.Visible and count.Text=="x1")
+runTimer();assert(not screen.Enabled and #timers==0)
 rewards.Items(player,{{itemId=39,amount=1}})
-player.CharacterRemoving:Fire();assert(not screen.Enabled)
+rewards.Items(player,{{itemId=1,amount=1}},nil,"quest")
+player.CharacterRemoving:Fire(character);assert(not screen.Enabled)
 player.Character=model()
-table.remove(timers,1)()
+runTimer();runTimer()
 rewards.Items(player,{{itemId=1,amount=1}},character)
-remotes.RewardReceipt.OnClientEvent:Fire({character=character, gold=200})
+remotes.RewardReceipt.OnClientEvent:Fire({character=character, gold=200, source="quest"})
 assert(not screen.Enabled and #timers==0)
 return true
 `;
 const vm = await LuauState.createAsync();
 try {
-  assert.deepEqual(await vm.loadstring(code,'rewards-integration',true)(), [true]);
-  console.log('PASS: actual server/client receipts; earned coins, item net gains, locale, narrow layout, all known modal orders, bounded sequential queue, no snapshots/spends/errors and respawn cleanup');
+  try {assert.deepEqual(await vm.loadstring(code,'rewards-integration',true)(), [true]);} catch(e) {const i=Number(String(e).match(/:([0-9]+):/)?.[1]); if(i) console.error(code.split(String.fromCharCode(10)).slice(i-3,i+2).join(String.fromCharCode(10))); throw e;}
+  console.log('PASS: confirmed quest/purchase announcements, compact farm/earned gold gains, late bag/desktop/touch anchors, independent queues, passthrough, capacity and respawn guards');
 } finally { vm.destroy() }

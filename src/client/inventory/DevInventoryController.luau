@@ -14,6 +14,8 @@ local Access = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAc
 local Bindings = require(assert(script.Parent:WaitForChild("HotbarBindings", 10), "missing HotbarBindings; check Rojo Sync"))
 local View = require(assert(script.Parent:WaitForChild("DevInventoryView", 10), "missing DevInventoryView; check Rojo Sync"))
 local CharacterAnimations = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("animation"):WaitForChild("CharacterAnimationController"))
+local SkillClient = require(script.Parent:WaitForChild("SkillClient"))
+local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Controller = {}
 local ACTION = "Game1DevInventoryHotbar"
 local BLOCK = "Game1InventoryInputBlocked"
@@ -84,6 +86,28 @@ function Controller.Attach(wallet, plate)
     local watched, drag, inspectionClick = nil, nil, nil
     local characterConnections, connections = {}, {}
     local disposed = false
+    local skillDestination = "square"
+    local skillClient
+    local function skillRows(state)
+        local folder = Shared:FindFirstChild("skills")
+        local module = folder and folder:FindFirstChild("SkillCatalog")
+        local ok, catalog = false, nil
+        if module and module:IsA("ModuleScript") then ok,catalog=pcall(require,module) end
+        local allowed = {}
+        for _,id in ipairs(state.skills or {}) do allowed[id]=true end
+        local rows = {}
+        if state.ready and ok and type(catalog)=="table" and type(catalog.skills)=="table" then
+            for _,skill in ipairs(catalog.skills) do
+                if type(skill)=="table" and allowed[skill.id] and type(skill.name)=="table" then
+                    table.insert(rows,{slug=skill.id,skillId=skill.id,iconKey=skill.iconKey,
+                        name=skill.name[Language.Current()] or skill.name["en-us"] or skill.id})
+                end
+            end
+        end
+        view.RenderSkills(rows,state.ready and ok and type(catalog)=="table" and type(catalog.skills)=="table")
+        view.SetSkillState(state)
+    end
+    skillClient = SkillClient.Create(remotes,skillRows)
     view.RenderKeys(if type(snapshot.keys) == "table" then snapshot.keys else {})
     local lastRequest = -math.huge
     local pending, scheduled = nil, false
@@ -95,10 +119,15 @@ function Controller.Attach(wallet, plate)
         requestGeneration = requestGeneration + 1
     end
 
+    local render
     local function connect(signal, callback)
         local connection = signal:Connect(callback)
         table.insert(connections, connection)
     end
+    connect(Language.Changed,function()
+        skillRows(skillClient.State())
+        if render then render() end
+    end)
     local function clearDrag()
         drag = nil
         view.EndDrag()
@@ -108,7 +137,6 @@ function Controller.Attach(wallet, plate)
         clearDrag()
         view.ClearLeftSkillHint()
     end
-    local render
     local viewGeneration, materialVersion = 0, 0
     local function setOpen(value)
         open = value and available
@@ -120,6 +148,7 @@ function Controller.Attach(wallet, plate)
             view.SetActionStatus(nil)
         end
         playerGui:SetAttribute(BLOCK, open and true or nil)
+        if render then render() end
         viewGeneration = viewGeneration + 1
         if open then
             local character, generation, version = watched, viewGeneration, materialVersion
@@ -148,6 +177,7 @@ function Controller.Attach(wallet, plate)
     local function identity(item) return item and (item.instanceId or item.itemId or item.slug) end
     local function actionFor(row)
         if not row then return nil end
+        if row.skillId then return "skill" end
         if row.socialSlot then return "social" end
         if use then
             local equipment = if owned then row.instanceId and row.equippable else row.weaponType
@@ -158,6 +188,14 @@ function Controller.Attach(wallet, plate)
     render = function()
         local layout = watched and watched:GetAttribute("EquippedWeaponHands")
         view.Render(bindings, equipped(), layout)
+        local hasSkill=false
+        for i=1,Config.HotbarSlots do
+            local row=bindings.BoundItem(i)
+            if row and row.skillId then hasSkill=true;break end
+        end
+        view.SkillMode.Visible=hasSkill and not open
+        view.SkillMode.Text=if Language.Current()=="ru-ru" then (if skillDestination=="square" then "Площадь ⇄" else "Участок ⇄")
+            else (if skillDestination=="square" then "Square ⇄" else "Plot ⇄")
         view.RenderStats(watched)
         local row = selected and bindings.Find(selected,selectedSlot)
         if not row then selected,selectedSlot=nil,nil end
@@ -200,6 +238,7 @@ function Controller.Attach(wallet, plate)
     end
     local function canUse()
         return available and not disposed and not GuiService.MenuIsOpen and Input:GetFocusedTextBox() == nil
+            and playerGui:GetAttribute("Game1QuestJournalOpen") ~= true
             and player.Character == watched and watched ~= nil and watched:GetAttribute("LifeState") == "Alive"
     end
     local function refresh()
@@ -300,6 +339,10 @@ function Controller.Attach(wallet, plate)
     local function useRow(row, allowUnequip)
         if not canUse() or watched:GetAttribute("AttackEndsAt")~=nil then return end
         local action = actionFor(row)
+        if action=="skill" then
+            if not skillClient.Cast(row.skillId,skillDestination) then view.SetActionStatus("skill_unavailable") end
+            return
+        end
         if action=="social" then
             if not CharacterAnimations.PlaySocial(row.socialSlot) then warn("[game1][inventory] social animation unavailable: "..row.socialSlot) end
             return
@@ -324,6 +367,7 @@ function Controller.Attach(wallet, plate)
         if kind=="hand" then return view.HandItem(index) end
         if kind=="inventory" then return view.InventoryItem(bindings,index) end
         if kind=="social" then return view.SocialRows[index] end
+        if kind=="skill" then return view.SkillRows[index] end
         return bindings.BoundItem(index)
     end
 
@@ -373,12 +417,25 @@ function Controller.Attach(wallet, plate)
             or (inspectionClick and (inspectionClick.id~=id or inspectionClick.index~=index)) then
             inspectionClick=nil
         end
-        local assignable=open and (kind=="inventory" or kind=="hotbar" or kind=="hand" or kind=="social") and action~=nil
+        local assignable=open and (kind=="inventory" or kind=="hotbar" or kind=="hand" or kind=="social" or kind=="skill") and action~=nil
         drag={kind=kind,index=index,button=button,input=input,device=device,row=row,id=id,
             origin=position,moving=false,assignable=assignable,
             threshold=if device==Enum.UserInputType.Touch then 9 else 4}
     end
     connect(view.Toggle.Activated,function() if canUse() then setOpen(not open) end end)
+    connect(view.SkillTab.Activated,function() skillClient.Refresh() end)
+    connect(view.SkillMode.Activated,function()
+        if not canUse() then return end
+        skillDestination=if skillDestination=="square" then "plot" else "square"
+        render()
+    end)
+    for _, button in ipairs(view.QuestButtons) do
+        connect(button.Activated,function()
+            if not canUse() then return end
+            cancelGesture()
+            require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("QuestJournalController")).Open()
+        end)
+    end
     local hotbarPage = 1
     connect(view.PageButton.Activated,function()
         if not canUse() then return end
@@ -399,6 +456,9 @@ function Controller.Attach(wallet, plate)
     end
     for i, button in ipairs(view.SocialButtons) do
         connect(button.InputBegan,function(input) press("social",i,button,input) end)
+    end
+    for i, button in ipairs(view.SkillButtons) do
+        connect(button.InputBegan,function(input) press("skill",i,button,input) end)
     end
     for i, button in ipairs(view.Hotbar) do
         connect(button.InputBegan,function(input) press("hotbar",i,button,input) end)
@@ -450,6 +510,7 @@ function Controller.Attach(wallet, plate)
                 if target then
                     if state.kind=="hotbar" then bindings.Move(state.index,target)
                     elseif row.socialSlot then bindings.AssignSocial(target,row)
+                    elseif row.skillId then bindings.AssignSkill(target,row)
                     else bindings.Assign(target,row.slot) end
                     render()
                 end
@@ -460,10 +521,11 @@ function Controller.Attach(wallet, plate)
         local secondary=state.device==Enum.UserInputType.MouseButton2
         if state.kind=="hotbar" then
             if secondary and open then bindings.Clear(state.index); render()
+            elseif secondary and row and row.skillId then skillDestination=if skillDestination=="square" then "plot" else "square";render()
             elseif not secondary then useRow(row,true) end
         elseif open then
             if secondary then useRow(row,state.kind=="hand")
-            elseif state.kind=="social" then useRow(row,false)
+            elseif state.kind=="social" or state.kind=="skill" then useRow(row,false)
             elseif state.kind=="inventory" then primaryInventoryClick(state,row,position)
             else
                 inspect(row)
@@ -502,6 +564,7 @@ function Controller.Attach(wallet, plate)
         cancelPending()
         setOpen(false)
         watched = character
+        if character then skillClient.Refresh() end
         if persistent and character~=initialCharacter then
             bindings.SetItems({})
             view.SetOwnedStatus("persistent_profile_required")
@@ -528,6 +591,7 @@ function Controller.Attach(wallet, plate)
     connect(GuiService:GetPropertyChangedSignal("MenuIsOpen"), refresh)
     connect(wallet.Destroying, function()
         disposed = true
+        skillClient.Destroy()
         cancelPending()
         cancelGesture()
         playerGui:SetAttribute(BLOCK, nil)

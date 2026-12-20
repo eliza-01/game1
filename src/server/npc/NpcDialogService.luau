@@ -24,6 +24,7 @@ for _, quest in pairs(Catalog.quests or {}) do
 end
 local remote: RemoteEvent?
 local selectRemote: RemoteEvent?
+local journalRemote: RemoteFunction?
 local sessions: {[Player]: {character: Model?, npc: Model, definitionId: string, origin: Vector3, payload: any, view: any, questRevision: number, actions: {[string]: any}, expiresAt: number}} = {}
 local present: (Player, Model, string, Vector3, any, string?, string?, string?) -> ()
 
@@ -203,11 +204,26 @@ function Service.Bind(npc: Model, root: BasePart, definitionId: string?, record:
     return true
 end
 
+local function startJournal()
+    if journalRemote then return end
+    local folder = ReplicatedStorage:WaitForChild("Game1Remotes")
+    local remote = Instance.new("RemoteFunction")
+    remote.Name = "NpcQuestJournal"
+    remote.OnServerInvoke = function(player, action, ident, expectedTracking)
+        return AuthoredQuest.JournalRequest(player, action, ident, expectedTracking)
+    end
+    remote.Parent = folder
+    journalRemote = remote
+end
+
 function Service.Start()
     local opened = event()
-    AuthoredQuest.Start(function(player: Player, revision: number, tracking: boolean, target: Vector3?)
-        opened:FireClient(player,{kind="authored_quest_guide",revision=revision,tracking=tracking,target=target})
+    AuthoredQuest.Start(function(player: Player, revision: number, tracking: boolean, target: Vector3?, muted: boolean)
+        opened:FireClient(player,{kind="authored_quest_guide",revision=revision,tracking=tracking,target=target,muted=muted})
+    end,function(player: Player,revision: number)
+        opened:FireClient(player,{kind="authored_quest_journal",revision=revision})
     end)
+    startJournal()
     Interaction.Start()
     selectionEvent()
 end

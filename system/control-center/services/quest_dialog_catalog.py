@@ -11,7 +11,7 @@ from services.mnpc_capture_bridge import request_studio
 from services.item_catalog import ICON_GROUPS, ICON_KEYS, ItemCatalog
 from services.npc_shop_publication import publication_view
 from services.quest_drafts import QuestDrafts, instant_author_title, validate_draft
-from services import quest_definitions, npc_roles
+from services import quest_definitions, quest_revision_updates, npc_roles
 
 
 class QuestDialogCatalog:
@@ -178,7 +178,8 @@ class QuestDialogCatalog:
         for draft in drafts['drafts']:
             title = self._presentation_title(data, draft['id']) if draft.get('completionMode') == 'instant' else None
             rows.append({**draft, 'authorTitle': title} if title else draft)
-        return {**drafts, 'drafts': rows, 'catalogRevision': data['revision']}
+        return {**drafts, 'drafts': rows, 'catalogRevision': data['revision'],
+                'questApplyStatus': quest_revision_updates.describe_drafts(self.root, rows, data)}
 
     def authoring_drafts(self):
         with self.lock, self.drafts.lock:
@@ -220,7 +221,7 @@ class QuestDialogCatalog:
             return {**self._presented_drafts(drafts, data), 'updatedPresentation': {'id': draft['id'], **row}}
 
     def activate_quest(self, payload):
-        if (not isinstance(payload, dict) or set(payload) != {'revision', 'id'}
+        if (not isinstance(payload, dict) or set(payload) not in ({'revision', 'id'}, {'revision', 'id', 'catalogRevision'})
                 or type(payload['revision']) is not int or not isinstance(payload['id'], str)):
             raise ValueError('Некорректный запрос активации квеста')
         with self.lock, self.drafts.lock:
@@ -231,8 +232,12 @@ class QuestDialogCatalog:
             if draft is None:
                 raise ValueError('Сохранённый черновик не найден')
             data = self.read()
+            if 'catalogRevision' in payload:
+                self._quest_catalog_revision(data, payload['catalogRevision'])
             if draft['id'] in data.get('quests', {}):
                 raise ValueError('Этот ID уже занят существующим квестом')
+            if draft['id'] in data.get('inactiveQuestDefinitions', {}):
+                raise ValueError('Этот ID сохранён в архиве. Верните точную игровую версию из архива или возьмите другой ID.')
             quest_definitions.validate_quest_mode(self.root)
             definition = quest_definitions.compile_definition(draft, self.drafts.references(), ItemCatalog(self.root).load())
             active = data.setdefault('questDefinitions', {})
@@ -249,6 +254,139 @@ class QuestDialogCatalog:
             title = self._presentation_title(data, draft['id'])
             return {'revision': data['revision'], 'definition': definition,
                     'presentation': {'title': title} if title else None}
+
+    @staticmethod
+    def _quest_catalog_revision(data, expected):
+        if type(expected) is not int or expected != data['revision']:
+            raise ValueError('Игровой каталог изменился. Нажмите «Обновить» перед повтором.')
+
+    @staticmethod
+    def _active_quest(data, ident):
+        active = data.get('questDefinitions', {})
+        row = active.get(ident)
+        if (not isinstance(row, dict) or row.get('id') != ident or ident in data.get('quests', {})
+                or ident in data.get('inactiveQuestDefinitions', {})):
+            raise ValueError('Этого квеста нет среди активных авторских квестов. Обновите каталог.')
+        return row
+
+    @staticmethod
+    def _replace_quest(data, ident, definition, presentation, previous):
+        titles = data.setdefault('questPresentation', {})
+        if presentation is None:
+            titles.pop(ident, None)
+        else:
+            titles[ident] = presentation
+        data['questDefinitions'][ident] = definition
+        data.setdefault('questPreviousVersions', {})[ident] = previous
+        data['revision'] += 1
+
+    def _quest_update_result(self, data, drafts, ident, *, changed):
+        return {'id': ident, 'revision': data['revision'], 'changed': changed,
+                'definition': data['questDefinitions'][ident],
+                'presentation': data.get('questPresentation', {}).get(ident),
+                'previous': data.get('questPreviousVersions', {}).get(ident),
+                'drafts': self._presented_drafts(drafts, data)}
+
+    def apply_quest_draft(self, payload):
+        if (not isinstance(payload, dict) or set(payload) != {'id', 'revision', 'catalogRevision'}
+                or not isinstance(payload['id'], str) or type(payload['revision']) is not int
+                or type(payload['catalogRevision']) is not int):
+            raise ValueError('Некорректный запрос применения черновика.')
+        ident, expected = payload['id'], payload['catalogRevision']
+        with self.lock, self.drafts.lock:
+            data, drafts = self.read(), self.drafts.read()
+            if payload['revision'] != drafts['revision']:
+                raise ValueError('Черновики изменились. Обновите список перед применением.')
+            draft = next((row for row in drafts['drafts'] if row['id'] == ident), None)
+            old = self._active_quest(data, ident)
+            if draft is None:
+                raise ValueError('Нет сохранённого черновика этого квеста.')
+            previous = data.get('questPreviousVersions', {}).get(ident, {})
+            is_retry = (data['revision'] == expected + 1 and previous.get('appliedFrom') ==
+                        {'catalogRevision': expected, 'draftRevision': drafts['revision']})
+            if not is_retry:
+                self._quest_catalog_revision(data, expected)
+            refs, items = quest_revision_updates.context(self.root)
+            title = data.get('questPresentation', {}).get(ident)
+            candidate, next_title = quest_revision_updates.compile_replacement(draft, old, title, refs, items)
+            if quest_revision_updates.equivalent(old, title, candidate, next_title):
+                return self._quest_update_result(data, drafts, ident, changed=False)
+            if is_retry:
+                self._quest_catalog_revision(data, expected)
+            record = {'definition': old, 'appliedFrom': {'catalogRevision': expected, 'draftRevision': drafts['revision']}}
+            if title is not None:
+                record['presentation'] = title
+            self._replace_quest(data, ident, candidate, next_title, record)
+            self._persist(data)
+            return self._quest_update_result(data, drafts, ident, changed=True)
+
+    def restore_previous_quest(self, payload):
+        if (not isinstance(payload, dict) or set(payload) != {'id', 'catalogRevision'}
+                or not isinstance(payload['id'], str) or type(payload['catalogRevision']) is not int):
+            raise ValueError('Некорректный запрос возврата предыдущей версии.')
+        ident, expected = payload['id'], payload['catalogRevision']
+        with self.lock, self.drafts.lock:
+            data, drafts = self.read(), self.drafts.read()
+            self._quest_catalog_revision(data, expected)
+            active = self._active_quest(data, ident)
+            previous = data.get('questPreviousVersions', {}).get(ident)
+            if (not isinstance(previous, dict) or not isinstance(previous.get('definition'), dict)
+                    or previous['definition'].get('id') != ident):
+                raise ValueError('Нет сохранённой предыдущей версии этого квеста.')
+            definition = previous['definition']
+            refs, items = quest_revision_updates.context(self.root)
+            quest_revision_updates.validate_recovery(definition, self.root, refs, items)
+            title = data.get('questPresentation', {}).get(ident)
+            record = {'definition': active}
+            if title is not None:
+                record['presentation'] = title
+            self._replace_quest(data, ident, definition, previous.get('presentation'), record)
+            self._persist(data)
+            return self._quest_update_result(data, drafts, ident, changed=True)
+
+    def set_quest_available(self, payload, *, available):
+        if (not isinstance(payload, dict) or set(payload) != {'catalogRevision', 'id'}
+                or not isinstance(payload['id'], str) or not re.fullmatch(r'[a-z0-9][a-z0-9_]{0,63}', payload['id'])):
+            raise ValueError('Некорректный запрос изменения игрового каталога.')
+        ident = payload['id']
+        with self.lock:
+            data = self.read()
+            self._quest_catalog_revision(data, payload['catalogRevision'])
+            if ident in data.get('quests', {}):
+                raise ValueError('Старые сюжетные маршруты нельзя менять из каталога авторских квестов.')
+            active = data.setdefault('questDefinitions', {})
+            archive = data.setdefault('inactiveQuestDefinitions', {})
+            titles = data.get('questPresentation', {})
+            if any(not isinstance(mapping, dict) for mapping in (active, archive, titles)):
+                raise ValueError('Некорректный каталог квестов. Изменения не сохранены.')
+            if available:
+                record = archive.get(ident)
+                if (ident in active or not isinstance(record, dict) or not isinstance(record.get('definition'), dict)
+                        or record['definition'].get('id') != ident or ident in titles):
+                    raise ValueError('Эта версия недоступна для возврата. Обновите список.')
+                definition = record['definition']
+                refs, items = quest_revision_updates.context(self.root)
+                quest_revision_updates.validate_recovery(definition, self.root, refs, items)
+                active[ident] = definition
+                if 'presentation' in record:
+                    self._write_presentation(data, ident, record['presentation'])
+                del archive[ident]
+                if not archive:
+                    del data['inactiveQuestDefinitions']
+            else:
+                definition = active.get(ident)
+                if not isinstance(definition, dict) or definition.get('id') != ident or ident in archive:
+                    raise ValueError('Этот авторский квест больше не в игровом каталоге. Обновите список.')
+                record = {'definition': active.pop(ident)}
+                if ident in titles:
+                    record['presentation'] = titles.pop(ident)
+                archive[ident] = record
+            data['revision'] += 1
+            self._persist(data)
+            return {'revision': data['revision'], 'questDefinitions': active,
+                    'questPresentation': data.get('questPresentation', {}),
+                    'inactiveQuestDefinitions': archive,
+                    'drafts': self._presented_drafts(self.drafts.read(), data)}
 
     def save_shop(self, payload):
         with self.lock:

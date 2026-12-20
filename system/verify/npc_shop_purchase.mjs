@@ -46,12 +46,12 @@ try {
 'local pending={}; local lastOp; local wanted={}',
 'local mode={Enabled=false,Isolated=false,Owner=function(c) assert(c==actor); return {characterId="preview",accountId=23} end}',
 'local modules={ItemCatalog=ItemCatalog,NpcCatalog=source,NpcInteractionService=interaction,NpcCapabilityRegistry={Register=function() end}, StudioEconomyMode=mode}',
-'modules.RewardReceipts={Deltas=function(take,give) assert(take[2]==1 and give[39]==1);return {{itemId=39,amount=1}} end, Items=function(p,rows,c) assert(p==player and c==actor and #rows==1 and rows[1].itemId==39 and rows[1].amount==1);receipts+=1 end}',
+'modules.RewardReceipts={Deltas=function(take,give) assert(take[2]==1 and give[39]==1);return {{itemId=39,amount=1}} end, Items=function(p,rows,c,origin) assert(origin=="purchase" and p==player and c==actor and #rows==1 and rows[1].itemId==39 and rows[1].amount==1);receipts+=1 end}',
 'local function require(n) return assert(modules[n.Name],n.Name) end',
 'local script={Parent=node("npc")}; script.Parent.Parent=node("server")',
 'modules.OwnershipKind=(function()',read('src/shared/items/OwnershipKind.luau'),'end)()',
 'local stack=(function()', read('src/server/inventory/ItemStackInventory.luau'), 'end)().Create(ItemCatalog,3,nil,modules.OwnershipKind)',
-'modules.ItemInventoryService={Convert=function(p,take,give) converted+=1; local ok,_,why=stack.Apply({[p]={take=take,give=give}});return ok,why end}',
+'modules.ItemInventoryService={Convert=function(p,take,give,origin) assert(origin=="purchase"); converted+=1; local ok,_,why=stack.Apply({[p]={take=take,give=give}});return ok,why end}',
 'modules.StudioEconomyHttp={NpcPurchase=function(owner,id,take,give) durableCalls+=1; assert(owner.accountId==23 and give[39]==1 and take[2]==1 and take[3]==1 and take[4]==1); if durableCalls==1 then lastOp=id; return nil,"economy_unavailable" end; assert(id==lastOp); return {ok=true} end}',
 'modules.WeaponEquipService={ResolveItem=function(item) assert(item.modelSlug=="newbie_axe" and item.balanceId=="weapon_035");return {status="PUBLISHED",modelAssetId="42",balanceId="weapon_035"} end}',
 'modules.PurchaseQuestTutorial={Open=function()return nil end}',
@@ -81,5 +81,5 @@ try {
 'assert(window.pages[1].recipes[1].unavailable=="unpublished_offer")',
  ].join('\n');
   await vm.loadstring(code,'npc-buy',true)();
-  console.log('PASS: actual steel and axe recipes, shortfall/no debit, range check, replay, session stack, same durable operation ID, exactly one receipt on durable success, read-only isolated mode');
+  console.log('PASS: actual steel and axe recipes, shortfall/no debit, range check, replay, session stack, same durable operation ID, exactly one announced purchase receipt on durable success, read-only isolated mode');
 } finally { vm.destroy() }

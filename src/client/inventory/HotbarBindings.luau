@@ -51,6 +51,11 @@ function Bindings.Create(config)
         shortcuts[absolute(index)] = row
         return true
     end
+    function self.AssignSkill(index, row)
+        if not valid(index, config.HotbarSlots) or type(row) ~= "table" or type(row.skillId) ~= "string" then return false end
+        shortcuts[absolute(index)] = row
+        return true
+    end
     function self.AnyShortcuts() return next(shortcuts) ~= nil end
     function self.Assign(index, slot)
         local item = items[slot]

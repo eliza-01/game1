@@ -25,9 +25,10 @@ class HouseSocketCustomCharacterM150(unittest.TestCase):
         self.assertIn('local root = SpatialRoot.Get(player)', body)
         self.assertIn('local pos = rootPosition(player)', body)
         self.assertIn('Volumes.Allows(house,name,pos,origin,direction)', body)
-        self.assertIn('character:PivotTo(targetFrame)', text('src/server/world/HouseElevatorService.luau'))
-        self.assertIn('root.AssemblyLinearVelocity = Vector3.zero', text('src/server/world/HouseElevatorService.luau'))
-        self.assertIn('root.AssemblyAngularVelocity = Vector3.zero', text('src/server/world/HouseElevatorService.luau'))
+        self.assertIn('Transfer.Apply(player, character, root, targetFrame)', text('src/server/world/HouseElevatorService.luau'))
+        self.assertIn('character:PivotTo(targetFrame)', text('src/server/character/CharacterWorldTransfer.luau'))
+        self.assertIn('root.AssemblyLinearVelocity = Vector3.zero', text('src/server/character/CharacterWorldTransfer.luau'))
+        self.assertIn('root.AssemblyAngularVelocity = Vector3.zero', text('src/server/character/CharacterWorldTransfer.luau'))
         self.assertNotIn('not humanoid or humanoid.Health', body)
 
     def test_custom_f_remote_still_has_server_authority(self):

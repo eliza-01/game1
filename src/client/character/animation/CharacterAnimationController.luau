@@ -1105,7 +1105,8 @@ function CharacterAnimationController.PlaySkillCast(model: Model, row, serial: n
     if character ~= model or not cache or lifeTransition or skillCastTrack or model:GetAttribute("LifeState") ~= "Alive"
         or type(row) ~= "table" or type(row.slot) ~= "string" or nonCastSlots[row.slot]
         or not ((row.scope == "base" and row.slot == "cast") or row.scope == "social" or row.scope == "emotions"
-            or (row.scope == "skill" and type(skillId) == "string" and (row.slot == "cast" or row.slot == skillId .. "_cast")))
+            or (row.scope == "skill" and type(skillId) == "string" and (row.slot == "cast" or row.slot == skillId .. "_cast"
+                or (row.slot == "sweet_home_cast" and (skillId == "house_teleport" or skillId == "town_teleport")))))
         or type(row.variant) ~= "number" or row.variant < 1 or row.variant % 1 ~= 0 then return nil end
     local descriptor = AnimationResolver.Resolve(model, row.scope, nil, row.slot, row.variant)
     if not descriptor or descriptor.looped or not tostring(descriptor.animationId or ""):match("^rbxassetid://[1-9]%d*$") then return nil end

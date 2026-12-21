@@ -195,6 +195,12 @@ def route(parsed, sources, info):
         except (ValueError, OSError) as error:
             return 400, {"error": str(error)}
 
+    if path == "/api/options/hud-controls":
+        try:
+            return 200, sources["options"].hud_controls_snapshot()
+        except (ValueError, OSError) as error:
+            return 400, {"error": str(error)}
+
     if path == "/api/options":
         try:
             return 200, sources["options"].snapshot_with_debug()

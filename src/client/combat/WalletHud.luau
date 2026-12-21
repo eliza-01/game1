@@ -8,13 +8,12 @@ local characterRoot=assert(root:WaitForChild("character",10),"character folder m
 local mobileRoot=assert(characterRoot:WaitForChild("mobile",10),"mobile layout folder missing")
 local Layout=require(assert(mobileRoot:WaitForChild("MobileLayout",10),"MobileLayout missing"))
 local Theme=require(assert(root:WaitForChild("HudButtonTheme",10),"HudButtonTheme missing"))
-local Icons=require(assert(root:WaitForChild("HudIcons",10),"HudIcons missing"))
+local Controls=require(assert(root:WaitForChild("HudControlView",10),"HudControlView missing"))
 local View={}
 local COIN_SIZE=56
 local AMOUNT_HEIGHT=32
 local GAP=2
 local AMOUNT_PADDING=12
-local AMOUNT_X=COIN_SIZE+GAP
 function View.Start()
     local player=Players.LocalPlayer
     local playerGui=player:WaitForChild("PlayerGui")
@@ -27,13 +26,36 @@ function View.Start()
     plate.Parent=gui
     local coin=Instance.new("Frame"); coin.Name="Coin"; coin.Size=UDim2.fromOffset(COIN_SIZE,COIN_SIZE); coin.Position=UDim2.fromOffset(0,0)
     coin.BackgroundTransparency=1; coin.Active=false; coin.Parent=plate
-    Icons.Mount(coin,"Coins",nil,1)
-    local valuePlate=Instance.new("Frame"); valuePlate.Name="AmountBackground"; valuePlate.Position=UDim2.fromOffset(AMOUNT_X,(COIN_SIZE-AMOUNT_HEIGHT)/2); valuePlate.Size=UDim2.new(1,-AMOUNT_X,0,AMOUNT_HEIGHT); valuePlate.Active=false; Theme.Apply(valuePlate); valuePlate.Parent=plate
+    Controls.MountBadge(coin,"Coins",{frame=true,iconScale=.61})
+    local valuePlate=Instance.new("Frame"); valuePlate.Name="AmountBackground"; valuePlate.Active=false; Theme.Apply(valuePlate); valuePlate.Parent=plate
     local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,8); corner.Parent=valuePlate
-    local number=Instance.new("TextLabel"); number.Name="Amount"; number.BackgroundTransparency=1; number.Position=UDim2.fromOffset(6,0); number.Size=UDim2.new(1,-12,1,0); number.Font=Enum.Font.GothamBold; number.TextSize=17; number.TextXAlignment=Enum.TextXAlignment.Left; number.TextColor3=Color3.fromRGB(255,222,135); number.TextTruncate=Enum.TextTruncate.AtEnd; number.Parent=valuePlate
+    local number=Instance.new("TextLabel"); number.Name="Amount"; number.Text="—"; number.BackgroundTransparency=1; number.Position=UDim2.fromOffset(6,0); number.Size=UDim2.new(1,-12,1,0); number.Font=Enum.Font.GothamBold; number.TextSize=17; number.TextXAlignment=Enum.TextXAlignment.Left; number.TextColor3=Color3.fromRGB(255,222,135); number.TextTruncate=Enum.TextTruncate.AtEnd; number.Parent=valuePlate
+    local heightPx,amountX=COIN_SIZE,COIN_SIZE+GAP
+    local measuredWidth=0
+    local function resizeAmountPlate()
+        plate.Size=UDim2.fromOffset(amountX+AMOUNT_PADDING+measuredWidth,heightPx)
+    end
+    local function drawAmount(text: string)
+        if measuredWidth>0 and number.Text==text then return end
+        number.Text=text
+        local content=TextService:GetTextSize(text,number.TextSize,number.Font,Vector2.new(10000,AMOUNT_HEIGHT))
+        measuredWidth=math.ceil(content.X)
+        resizeAmountPlate()
+    end
     local function resize()
         local mobile=InputMode.IsTouchLayout()
-        local bounds=Layout.Resolve(gui.AbsoluteSize.X,gui.AbsoluteSize.Y,mobile)
+        local width,height=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
+        local bounds=Layout.Resolve(width,height,mobile)
+        local requested=Controls.FramePx("Coins",mobile)
+        local limit=if width>0 and height>0 then math.max(16,math.floor(math.min(
+            if mobile then 84 else 100,width*.23,height*.20))) else COIN_SIZE
+        local coinSize=if requested>0 then math.min(requested,limit) else COIN_SIZE
+        heightPx,amountX=math.max(coinSize,AMOUNT_HEIGHT),coinSize+GAP
+        coin.Size=UDim2.fromOffset(coinSize,coinSize)
+        coin.Position=UDim2.fromOffset(0,(heightPx-coinSize)/2)
+        valuePlate.Position=UDim2.fromOffset(amountX,(heightPx-AMOUNT_HEIGHT)/2)
+        valuePlate.Size=UDim2.new(1,-amountX,0,AMOUNT_HEIGHT)
+        resizeAmountPlate()
         plate.Position=UDim2.new(0,bounds.margin,1,-(if mobile then bounds.stickBottom+bounds.stick+bounds.gap else bounds.margin))
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
@@ -67,10 +89,8 @@ function View.Start()
             -- Gold may replicate after LifeState. Never hide the money icon or
             -- fabricate a balance while the server projection is arriving.
             gui.Enabled=character~=nil and character:GetAttribute("LifeState")=="Alive"
-            number.Text=gold ~= nil and string.format("%d",gold) or "—"
+            drawAmount(if gold ~= nil then string.format("%d",gold) else "—")
             gui:SetAttribute("WalletState", not gui.Enabled and "waiting_character" or (gold == nil and "waiting_gold" or "ready"))
-            local content=TextService:GetTextSize(number.Text,number.TextSize,number.Font,Vector2.new(10000,AMOUNT_HEIGHT))
-            plate.Size=UDim2.fromOffset(AMOUNT_X+AMOUNT_PADDING+math.ceil(content.X),COIN_SIZE)
             if gui.Enabled then startInventory() end
         end
         if character then

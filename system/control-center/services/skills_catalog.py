@@ -12,6 +12,9 @@ from .gameplay_icon_library import DEFAULTS as ICON_KEYS
 from . import skill_presentation
 
 
+STARTER_DESTINATIONS = {"town_teleport": "square", "house_teleport": "plot"}
+
+
 def validate(row):
     if not isinstance(row, dict) or set(row) - {'presentation'} != {'id', 'kind', 'rank', 'castMs', 'cooldownMs', 'iconKey', 'name', 'description', 'effect'}:
         raise ValueError('Invalid skill definition fields')
@@ -32,20 +35,19 @@ def validate(row):
         ):
             raise ValueError('Invalid localized ' + key)
     effect = row['effect']
-    if not isinstance(effect, dict) or set(effect) != {'type', 'destinations'} or effect['type'] != 'teleport' or effect['destinations'] != ['square', 'plot']:
+    if (row['id'] == 'sweet_home' or not isinstance(effect, dict) or set(effect) != {'type', 'destination'}
+        or effect['type'] != 'teleport' or effect['destination'] not in ('square', 'plot')
+        or (row['id'] in STARTER_DESTINATIONS and effect['destination'] != STARTER_DESTINATIONS[row['id']])):
         raise ValueError('Unsupported skill effect')
     if "presentation" in row:
         presentation = skill_presentation.validate_shape(row["presentation"])
-        if ('castProp' in presentation or 'arrival' in presentation) and (
-            row['id'] != 'sweet_home' or effect['type'] != 'teleport'
-        ):
-            raise ValueError('Cast prop and arrival are available only for Sweet Home teleport')
         animation = presentation.get("animation")
         if animation and animation["scope"] == "skill":
             if animation["slot"] == "cast":
                 if row["kind"] != "spell":
                     raise ValueError("Shared cast animations are available only for spells")
-            elif animation["slot"] != row["id"] + "_cast":
+            elif (animation["slot"] != row["id"] + "_cast"
+                  and not (animation["slot"] == "sweet_home_cast" and row["id"] in STARTER_DESTINATIONS)):
                 raise ValueError("Skill cast animation must match this skill ID")
         row = dict(row)
         if presentation:

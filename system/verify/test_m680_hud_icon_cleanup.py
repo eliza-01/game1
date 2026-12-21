@@ -58,17 +58,18 @@ print('M680 actual layout cases: '..n)
         self.assertIn('button.TextStrokeTransparency = 1',icons)
         self.assertIn('local pending = {}',icons)
 
-    def test_wallet_only_amount_has_plate(self):
+    def test_wallet_uses_separate_coin_badge_and_amount_plate(self):
         wallet=read('src/client/combat/WalletHud.luau')
         self.assertIn('plate.BackgroundTransparency=1',wallet)
         self.assertIn('Theme.Apply(valuePlate)',wallet)
         self.assertIn('number.Parent=valuePlate',wallet)
         self.assertIn('coin.Parent=plate',wallet)
+        self.assertIn('Controls.MountBadge(coin,"Coins"',wallet)
         self.assertNotIn('Theme.Apply(plate)',wallet)
         self.assertIn('local COIN_SIZE=56',wallet)
         self.assertIn('local AMOUNT_HEIGHT=32',wallet)
         self.assertIn('UDim2.fromOffset(COIN_SIZE,COIN_SIZE)',wallet)
-        self.assertIn('UDim2.fromOffset(AMOUNT_X,(COIN_SIZE-AMOUNT_HEIGHT)/2)',wallet)
+        self.assertIn('UDim2.fromOffset(amountX,(heightPx-AMOUNT_HEIGHT)/2)',wallet)
         self.assertIn('number.TextSize=17',wallet)
 
     def test_icon_prompt_uses_one_horizontal_dock_and_text_prompts_keep_layout(self):

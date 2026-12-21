@@ -109,6 +109,89 @@ class M739(unittest.TestCase):
         self.assertEqual(runtime_image_id(self.root),'12345')
         self.assertEqual(self.get()['assignments']['Attack']['sprite'],'badge.bow')
 
+    def test_adventure_atlas_source_pixels_and_publish_assign_roundtrip(self):
+        name='interface_adventure_01_768x512_atlas'
+        for ext in ('.png','.json'):
+            shutil.copyfile(ROOT/'assets/authoring/ui'/(name+ext),self.folder/(name+ext))
+        source=self.get()
+        atlas=next(a for a in source['atlases'] if a['name']==name)
+        self.assertIsNone(atlas['publication'])
+        data=atlas['atlas']
+        self.assertEqual((data['width'],data['height'],data['cell']),(768,512,128))
+        self.assertEqual(len(data['sprites']),22)
+        refs={k:{'atlas':name,'sprite':v} for k,v in data['recommendedBindings'].items()}
+        self.assertEqual(refs['skill.house_teleport']['sprite'],'skill.house_teleport')
+        self.assertNotEqual(refs['skill.town_teleport'],refs['skill.house_teleport'])
+        self.assertNotIn('Attack',refs)  # Only the existing automatic button changes.
+        self.assertEqual(refs['WeaponShop']['sprite'],'shop.weapons')
+        self.assertEqual(self.save(refs)[0],400)
+        packed_map=lib.read_map(self.root,name)
+        self.assertEqual(packed_map['sprites']['item.gold'],{'offset':[0,0],'size':[128,128]})
+        expected_crop={'offset':[27,30],'size':[73,73]}
+        self.assertEqual(data['sprites'],{**packed_map['sprites'],'item.gold':expected_crop})
+        png_path=self.folder/(name+'.png')
+        png_before=png_path.read_bytes()
+        with Image.open(png_path) as packed:
+            for sprite,rect in packed_map['sprites'].items():
+                x,y=rect['offset'];w,h=rect['size']
+                with Image.open(ROOT/'assets/icons/atlas4'/(sprite+'_01.png')) as icon:
+                    self.assertEqual(packed.crop((x,y,x+w,y+h)).tobytes(),icon.tobytes(),sprite)
+            alpha=packed.getchannel('A').crop((0,0,128,128))
+            crop_alpha=alpha.crop((27,30,100,103))
+            self.assertEqual(sum(alpha.histogram()[2:]),sum(crop_alpha.histogram()[2:]))
+            self.assertEqual(crop_alpha.point(lambda v: 255 if v>5 else 0).getbbox(),(3,2,70,71))
+        status,result=read(urlsplit('/api/interface-icons/gameplay?atlas='+name),self.deps,None)
+        self.assertEqual(status,200,result)
+        self.assertEqual(result['atlas']['sprites']['item.gold'],expected_crop)
+        plan=result['review']
+        with patch('services.texture_atlas_registry.create_image_asset',return_value='operations/example'), patch('services.texture_atlas_registry.wait_for_operation',return_value=UploadResult('operations/example','98765','1','Approved')):
+            status,result=write('/api/texture-atlases/publish-reviewed',lambda:dict(sourcePath=plan['sourcePath'],sha256=plan['sha256'],expectedVariantId=0,expectedPublishedId='',approveReplacement=False),self.deps)
+            self.assertEqual(status,200,result)
+        with patch('services.texture_atlas_registry.create_image_asset') as upload:
+            self.assertEqual(self.save(refs)[0],200)
+            upload.assert_not_called()
+        text=self.target.read_text('utf-8')
+        for key in refs:
+            self.assertIn(f'["{key}"] = table.freeze({{Image = "rbxassetid://98765"',text)
+        self.assertIn('["Coins"] = table.freeze({Image = "rbxassetid://98765", Rect = table.freeze({27, 30, 73, 73})})',text)
+        self.assertEqual(png_path.read_bytes(),png_before)
+        self.assertEqual(self.registry.binding('interface','gameplay:'+name)['published_id'],'98765')
+        self.assertEqual(runtime_image_id(self.root),'12345')
+
+    def test_display_crop_is_validated_relative_to_its_own_cell(self):
+        self.assertEqual(self.upload()[0],200)
+        file=self.folder/(NAME+'.json')
+        source=json.loads(file.read_text())
+        # A non-origin cell proves runtime extraction adds the packed offset.
+        source['sprites']['sample']={'offset':[64,0],'size':[64,64]}
+        source['presentationCrops']={'sample':{'offset':[4,6],'size':[54,54]}}
+        file.write_text(json.dumps(source))
+        self.assertEqual(lib.read_map(self.root,NAME)['sprites']['sample']['offset'],[64,0])
+        self.assertEqual(lib.read_map(self.root,NAME,presentation=True)['sprites']['sample'],
+                         {'offset':[68,6],'size':[54,54]})
+        for crops in (
+            {'missing':{'offset':[0,0],'size':[20,20]}},
+            {'sample':{'offset':[-1,0],'size':[20,20]}},
+            {'sample':{'offset':[50,0],'size':[20,20]}},
+            {'sample':{'offset':[0,0],'size':[20,21]}},
+            {'sample':{'offset':[0,0],'size':[0,0]}},
+            {'sample':{'offset':['0',0],'size':[20,20]}},
+        ):
+            source['presentationCrops']=crops
+            file.write_text(json.dumps(source))
+            with self.assertRaises(ValueError,msg=str(crops)):
+                lib.read_map(self.root,NAME,presentation=True)
+
+    def test_local_white_settings_mask_keeps_exact_alpha_of_current_atlas_art(self):
+        atlas=ROOT/'assets/authoring/ui/interface_adventure_01_768x512_atlas.png'
+        rect=json.loads(atlas.with_suffix('.json').read_text('utf-8'))['sprites']['button.settings']
+        x,y=rect['offset'];w,h=rect['size']
+        with Image.open(atlas) as image, Image.open(ROOT/'assets/icons/atlas4/button.settings_white_01.png') as mask:
+            sprite=image.crop((x,y,x+w,y+h))
+            self.assertEqual((mask.format,mask.mode,mask.size),('PNG','RGBA',(128,128)))
+            self.assertEqual(mask.getchannel('A').tobytes(),sprite.getchannel('A').tobytes())
+            self.assertEqual(mask.getextrema()[:3],((255,255),(255,255),(255,255)))
+
     def test_browser_editor(self):
         import shutil as sh
         chromium=sh.which('chromium') or sh.which('chromium-browser') or sh.which('google-chrome')

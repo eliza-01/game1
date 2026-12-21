@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const {LuauState}=await import(process.env.LUAU_WEB_MODULE||'luau-web');
 const root=new URL('../../',import.meta.url), read=p=>readFileSync(new URL(p,root),'utf8');
-const modules={WindowHeaderDrag:'src/client/WindowHeaderDrag.luau',InventorySocialList:'src/client/inventory/InventorySocialList.luau',UiInputMode:'src/client/UiInputMode.luau',WalletHud:'src/client/combat/WalletHud.luau',MobileLayout:'src/client/character/mobile/MobileLayout.luau',MobileControlsView:'src/client/character/mobile/MobileControlsView.luau',
+const modules={WindowHeaderDrag:'src/client/WindowHeaderDrag.luau',InventorySocialList:'src/client/inventory/InventorySocialList.luau',UiInputMode:'src/client/UiInputMode.luau',UiInputGuard:'src/client/UiInputGuard.luau',WalletHud:'src/client/combat/WalletHud.luau',HudButtonTheme:'src/client/HudButtonTheme.luau',GameOptions:'src/shared/GameOptions.luau',HudControlView:'src/client/HudControlView.luau',HudCornerLayout:'src/client/HudCornerLayout.luau',MobileHudLayout:'src/client/character/mobile/MobileHudLayout.luau',SettingsLauncherView:'src/client/localization/SettingsLauncherView.luau',MobileLayout:'src/client/character/mobile/MobileLayout.luau',MobileControlsView:'src/client/character/mobile/MobileControlsView.luau',
  InventoryItemPopup:'src/client/inventory/InventoryItemPopup.luau',HudIcons:'src/client/HudIcons.luau',DevInventoryConfig:'src/shared/inventory/DevInventoryConfig.luau',
  InventorySlotVisual:'src/client/inventory/InventorySlotVisual.luau',SkillCooldownOverlay:'src/client/inventory/SkillCooldownOverlay.luau',SkillClient:'src/client/inventory/SkillClient.luau',InventoryPanel:'src/client/inventory/InventoryPanel.luau',
  InventoryKeyList:'src/client/inventory/InventoryKeyList.luau',DevInventoryView:'src/client/inventory/DevInventoryView.luau',
@@ -33,8 +33,9 @@ end
 local function enum()return setmetatable({},{__index=function(_,k)return k end})end
 local Enum=setmetatable({KeyCode=codes,ContextActionPriority={High={Value=3000}}},{__index=function(_,k)local e=enum();return e end})
 local width,height=1280,900
+local imageLoaded=true
 local function object(kind)
- local props={ClassName=kind,Enabled=true,Visible=true,AbsolutePosition=Vector2.zero,ZIndex=1,IsLoaded=true,InputBegan=sig(),MouseEnter=sig(),MouseLeave=sig(),Activated=sig(),Destroying=sig()}
+ local props={ClassName=kind,Enabled=true,Visible=true,AbsolutePosition=Vector2.zero,ZIndex=1,IsLoaded=imageLoaded,InputBegan=sig(),MouseEnter=sig(),MouseLeave=sig(),Activated=sig(),Destroying=sig()}
  local children,attributes,signals={},{},{}
  local o={}
  local function signal(key)
@@ -67,7 +68,9 @@ local function object(kind)
  function o:_Delete(child)local i=table.find(children,child);if i then table.remove(children,i) end end
  return setmetatable(o,{__index=function(_,k)
   if k=="AbsoluteSize" and kind=="ScreenGui" then return Vector2.new(width,height) end
-  if k=="AbsoluteSize" and props[k]==nil and props.Size then return Vector2.new(props.Size.X.Offset,props.Size.Y.Offset) end
+  if k=="AbsoluteSize" and props[k]==nil then
+   return if props.Size then Vector2.new(props.Size.X.Offset,props.Size.Y.Offset) else Vector2.zero
+  end
   return props[k]
  end,__newindex=function(_,k,v)
   if k=="Parent" then
@@ -105,7 +108,7 @@ function Actions:BindActionAtPriority(name,callback,createTouch,priority,...)
  self.callback=callback;self.keys={...};assert(createTouch==false and priority==3001)
 end
 function Actions:UnbindAction()end
-local GuiService={MenuIsOpen=false,ViewportDisplaySize=Enum.DisplaySize.Medium}
+local GuiService={MenuIsOpen=false,ViewportDisplaySize=Enum.DisplaySize.Medium,TopbarInset={Height=58}}
 local testSafe
 function GuiService:GetInsetArea(requested)
  assert(requested==Enum.ScreenInsets.CoreUISafeInsets)
@@ -122,7 +125,7 @@ end}
 local revision=1
 local rows={
  {slot=1,itemId=200,slug="sample_axe",name="Test Axe",iconKey="sample_art",quantity=1,kind="tool",weaponType="axe",instanceId="modern-axe",equippable=true},
- {slot=2,itemId=61,slug="gold",name="Gold",iconKey="sample_art",quantity=1000000,kind="currency"},
+ {slot=2,itemId=61,slug="gold",name="Gold",iconKey="Coins",quantity=1000000,kind="currency"},
  {slot=3,itemId=201,slug="blank_tool",name="Missing design",iconKey="",quantity=1,kind="tool",weaponType="sword",instanceId="blank-tool",equippable=true},
  {slot=4,itemId=202,slug="test_bow",name="Bow",iconKey="sample_art",quantity=1,kind="weapon",weaponType="bow",instanceId="bow",equippable=true},
  {slot=5,itemId=203,slug="test_pair",name="Pair",iconKey="sample_art",quantity=1,kind="weapon",weaponType="dualswords",instanceId="pair",equippable=true},
@@ -161,10 +164,10 @@ local remotes=object("Folder");get.Parent=remotes;use.Parent=remotes;consume.Par
 remotes.ChildAdded,remotes.ChildRemoved=sig(),sig()
 local skillEvent=object("RemoteEvent");skillEvent.Name="SkillState";skillEvent.OnClientEvent=sig();skillEvent.Parent=remotes
 local skillRequest=object("RemoteEvent");skillRequest.Name="SkillRequest";skillRequest.Parent=remotes
-function skillRequest:FireServer(id,destination)self.last={id,destination} end
+function skillRequest:FireServer(...)self.last=table.pack(...) end
 local skillSnapshot=object("RemoteFunction");skillSnapshot.Name="SkillSnapshot";skillSnapshot.Parent=remotes
 local skillDeadlines={}
-function skillSnapshot:InvokeServer()return {ready=true,skills={"sweet_home","second"},cooldowns=table.clone(skillDeadlines)} end
+function skillSnapshot:InvokeServer()return {ready=true,skills={"town_teleport","house_teleport"},cooldowns=table.clone(skillDeadlines)} end
 local function skillPacket(status,id,serial,fields)
  local packet={status=status,skillId=id,serial=serial}
  for key,value in pairs(fields or {})do packet[key]=value end
@@ -187,16 +190,22 @@ end
 local function warn(_)end
 local script={Parent=node("Inventory")};script.Parent.Parent=node("Client");script.Parent.Parent.Parent=node("ClientRoot")
 local defs={}
-local sprites={};for _,name in {"InventoryToggle","Coins","GearHead","GearShoulders","GearUpper","GearGloves","GearLower","GearBoots","Attack","Aim","Jump","QuestToggle"}do sprites[name]=name end
+local sprites={};for _,name in {"InventoryToggle","Coins","GearHead","GearShoulders","GearUpper","GearGloves","GearLower","GearBoots","Attack","Aim","Jump","QuestToggle","SkillsToggle","Settings"}do sprites[name]=name end
 local rects={};for _,name in pairs(sprites)do rects[name]={0,0,20,20} end
+rects["frame.badge"]={768,256,128,128}
 local locale="ru-ru"
 local journalOpens=0
-local cache={SkillCatalog={skills={
- {id="sweet_home",iconKey="sample_art",name={["en-us"]="Sweet Home"},cooldownMs=30000},
- {id="second",iconKey="sample_art",name={["en-us"]="Test Second"},cooldownMs=8000},
-}},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function()return true end},HudButtonTheme={Apply=function()end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health"} else nil end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else key end,
+local profiles={desktop={},mobile={}}
+local cache={GameOptionsRegistry={hudControls=profiles},HealthUiSettings={
+ Current=function() return {screen={enabled=true,width=214}} end, Changed=function() return {Disconnect=function() end} end},SkillCatalog={skills={
+ {id="town_teleport",iconKey="skill.town_teleport",name={["en-us"]="Town Teleport"},cooldownMs=30000},
+ {id="house_teleport",iconKey="skill.house_teleport",name={["en-us"]="House Teleport"},cooldownMs=8000},
+}},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function()return true end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health"} else nil end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else key end,
  Has=function(key)return key=="items.blank_tool"end,Current=function()return locale end,Changed=sig()},
- HudIconArt={DefaultSprites=sprites,Bindings={sample_art={Image="rbxassetid://777",Rect={4,2,60,30}}},Atlas={Image="rbxassetid://777",Sprites=rects}},
+ HudIconArt={DefaultSprites=sprites,Bindings={sample_art={Image="rbxassetid://777",Rect={4,2,60,30}},
+ Coins={Image="rbxassetid://779",Rect={28,21,60,30}},Aim={Image="rbxassetid://779",Rect={192,256,128,128}},
+   Settings={Image="rbxassetid://101433200748201",Rect={384,256,128,128}},
+ ["skill.town_teleport"]={Image="rbxassetid://778",Rect={4,8,32,32}},["skill.house_teleport"]={Image="rbxassetid://778",Rect={40,8,32,32}}},Atlas={Image="rbxassetid://777",Sprites=rects}},
  HudPressFeedback={Bind=function()end},WeaponSelectionConfig={Enabled=true,HotbarCooldownSeconds=0},PublishedDebugAccess={ClientAllowed=function()return true end}}
 local function require(ref)
  local name=ref.Name
@@ -212,7 +221,7 @@ cache.HotbarBindings={Create=function(config)bindings=realBindings.Create(config
 mod("DevInventoryController").Attach(wallet,plate,coin)
 assert(wallet:GetAttribute("DevInventoryState")=="ready" and #Actions.keys==10 and Actions.keys[1]==codes.One and Actions.keys[10]==codes.Zero)
 assert(bindings.Assign(1,1) and bindings.Assign(2,3) and not bindings.Assign(3,2))
-local skillRow={slug="sweet_home",skillId="sweet_home",iconKey="DoorOpen"}
+local skillRow={slug="town_teleport",skillId="town_teleport",iconKey="skill.town_teleport"}
 assert(bindings.AssignSkill(3,skillRow) and bindings.BoundItem(3)==skillRow)
 assert(bindings.Move(3,4) and bindings.BoundItem(4)==skillRow)
 bindings.Clear(4);assert(bindings.BoundItem(4)==nil)
@@ -253,7 +262,10 @@ local function picture(button,viewScale)
  assert(sprite.ScaleType==Enum.ScaleType.Fit and sprite.ImageRectSize.X==60 and sprite.ImageRectSize.Y==30)
  return icon
 end
-local stableIcon=picture(hot1,1); picture(item(2),1)
+local stableIcon=picture(hot1,1)
+local plainCoin=picture(item(2),1):FindFirstChild("HudIcon")
+assert(plainCoin:FindFirstChild("AtlasSprite").Image=="rbxassetid://779")
+assert(not plainCoin:FindFirstChild("BadgeBackground") and not plainCoin:FindFirstChild("BadgeRim"))
 assert(hot2:FindFirstChild("ItemPlaceholder").Text=="Имя предмета" and item(3):FindFirstChild("ItemPlaceholder").Text=="Имя предмета")
 assert(hot2.BackgroundColor3=="000000" and item(3).BackgroundColor3=="000000")
 deferCommit=true
@@ -584,20 +596,32 @@ do
   end
   if not panel.Visible then desktopBag.Activated:Fire() end
   local skillTab=assert(panel:FindFirstChild("Tab_skills"))
+  local tabArt=assert(skillTab:FindFirstChild("HudIcon"));local tabImage=assert(tabArt:FindFirstChild("AtlasSprite"))
+  tabImage.IsLoaded=false;tabImage:GetPropertyChangedSignal("IsLoaded"):Fire()
+  assert(skillTab.Text~="" and skillTab.TextTransparency==0 and not tabArt.Visible)
+  tabImage.IsLoaded=true;tabImage:GetPropertyChangedSignal("IsLoaded"):Fire()
+  assert(skillTab.Text~="" and skillTab.TextTransparency==1 and tabArt.Visible)
   skillTab.Activated:Fire()
   local skills=assert(panel:FindFirstChild("Inventory"):FindFirstChild("SkillGrid"))
   local skill1,skill2=assert(skills:FindFirstChild("Skill1")),assert(skills:FindFirstChild("Skill2"))
+  assert(skill1.Visible and skill2.Visible and not skills:FindFirstChild("Skill3").Visible)
+  local function artOffset(btn)return art(btn):FindFirstChild("HudIcon"):FindFirstChild("AtlasSprite").ImageRectOffset.X end
+  assert(artOffset(skill1)==4 and artOffset(skill2)==40)
   place(skill1,320,290);place(skill2,390,290)
   local hot4=assert(bar:FindFirstChild("Shortcut4"))
   drop(skill1,hot3,M1);drop(skill2,hot4,M1)
-  assert(bindings.BoundItem(3).skillId=="sweet_home" and bindings.BoundItem(4).skillId=="second")
+  assert(bindings.BoundItem(3).skillId=="town_teleport" and bindings.BoundItem(4).skillId=="house_teleport")
   click(hot3,M1)
-  assert(skillRequest.last[1]=="sweet_home" and not skillMask(hot3))
-  skillPacket("started","sweet_home",100,{endsAt=time+3})
+  assert(skillRequest.last.n==1 and skillRequest.last[1]=="town_teleport" and not skillMask(hot3))
+  assert(artOffset(hot3)==4 and artOffset(hot4)==40)
+  keyPress(codes.Four)
+  assert(skillRequest.last.n==1 and skillRequest.last[1]=="house_teleport")
+  skillPacket("started","town_teleport",100,{endsAt=time+3})
   assert(not skillMask(hot3) and not skillMask(skill1))
   advance(3)
-  skillPacket("resolved","sweet_home",100,{cooldownEndsAt=time+30})
-  skillPacket("resolved","second",101,{cooldownEndsAt=time+8})
+  skillPacket("resolved","town_teleport",100,{cooldownEndsAt=time+30})
+  assert(shown(hot3) and not shown(hot4) and not shown(skill2))
+  skillPacket("resolved","house_teleport",101,{cooldownEndsAt=time+8})
   local mask=assert(skillMask(hot3))
   local feedback=bar:FindFirstChild("SkillFeedback")
   assert(mask.Visible and not mask.Active and not mask.Interactable and textOf(hot3).Text=="30")
@@ -618,10 +642,15 @@ do
   local page=bar:FindFirstChild("HotbarPage")
   page.Activated:Fire();assert(not shown(hot10))
   page.Activated:Fire();assert(shown(hot10) and textOf(hot10).Text=="8")
-  skillPacket("failed","sweet_home",0,{reason="destination_blocked"})
+  skillPacket("failed","town_teleport",0,{reason="destination_blocked"})
   assert(feedback.Visible and not string.find(feedback.Text,"8",1,true))
   panel:FindFirstChild("Close").Activated:Fire()
-  assert(not shown(skill1) and shown(hot10) and not skillMask(bar:FindFirstChild("SkillDestination")))
+  assert(not shown(skill1) and shown(hot10) and not bar:FindFirstChild("SkillDestination"))
+  local lastRequest=skillRequest.last
+  click(hot4,M2);assert(skillRequest.last==lastRequest and bindings.BoundItem(4).skillId=="house_teleport")
+  click(hot4,M1);assert(skillRequest.last.n==1 and skillRequest.last[1]=="house_teleport")
+  desktopBag.Activated:Fire();click(hot4,M2);assert(bindings.BoundItem(4)==nil)
+  panel:FindFirstChild("Close").Activated:Fire()
   advance(7.5)
   assert(not shown(hot10) and not feedback.Visible)
  end
@@ -647,6 +676,36 @@ local visible=0
 for i=1,10 do if touchBar:FindFirstChild("Shortcut"..i).Visible then visible+=1 end end
 assert(visible==5 and touchBar:FindFirstChild("Shortcut5").Position.Y.Offset==0)
 local controls=mod("MobileControlsView").Create(ui)
+local function checkHudBadge(object, offsetX)
+ local badge=assert(object:FindFirstChild("HudIcon"))
+ local back=assert(badge:FindFirstChild("BadgeBackground"))
+ local round=assert(back:FindFirstChildOfClass("UICorner"))
+ local rim=assert(badge:FindFirstChild("BadgeRim"))
+ local glyph=assert(badge:FindFirstChild("HudIcon"))
+ local sprite=assert(glyph:FindFirstChild("AtlasSprite"))
+ assert(not badge.Active and not back.Active and not rim.Active and not glyph.Active)
+ assert(round.CornerRadius.Scale==.5 and round.CornerRadius.Offset==0)
+ assert(back.Size.X.Scale==.73 and back.Size.Y.Scale==.73 and back.BackgroundTransparency==.18)
+ assert(glyph.Size.X.Scale==.61 and glyph.Size.Y.Scale==.61)
+ assert(back.ZIndex<rim.ZIndex and rim.ZIndex<glyph.ZIndex and rim.ZIndex<sprite.ZIndex)
+ assert(back.Parent==rim.Parent and rim.Parent==glyph.Parent and sprite.Parent==glyph)
+ assert(rim.Image=="rbxassetid://777" and rim.ImageRectOffset.X==768 and rim.ImageRectOffset.Y==256)
+ assert(sprite.Image=="rbxassetid://779" and sprite.ImageRectOffset.X==offsetX)
+end
+checkHudBadge(coin,28)
+checkHudBadge(controls.aim,192)
+assert(not coin.Active and controls.aim.Active and controls.aim.BackgroundTransparency==1 and not controls.aim.AutoButtonColor)
+assert(not controls.attack:FindFirstChild("HudIcon"):FindFirstChild("BadgeRim"))
+local aimOutline=assert(controls.aim:FindFirstChildOfClass("UIStroke"))
+local attackOutline=assert(controls.attack:FindFirstChildOfClass("UIStroke"))
+local size,position=controls.aim.Size,controls.aim.Position
+assert(aimOutline.Transparency==.65 and attackOutline.Transparency==1)
+controls.SetAim(character);controls.SetAutomatic(true)
+assert(aimOutline.Transparency==0 and attackOutline.Transparency==0)
+controls.SetAim(nil);controls.SetAutomatic(false)
+assert(aimOutline.Transparency==.65 and attackOutline.Transparency==1)
+assert(controls.aim.Size==size and controls.aim.Position==position)
+print("PASS: gold HUD and mobile autoattack share the published rim and circular material; inventory gold and ordinary attack remain unframed.")
 assert(phone.ScreenInsets==Enum.ScreenInsets.CoreUISafeInsets and controls.gui.ScreenInsets==phone.ScreenInsets)
 assert(not phone.ClipToDeviceSafeArea and controls.gui.ClipToDeviceSafeArea)
 local function rectangle(widget,origin)
@@ -861,16 +920,26 @@ do
    return overlay and overlay.Visible or false
   end
   local function textOf(button)return assert(skillMask(button):FindFirstChild("RemainingSeconds")) end
-  phoneBag:FindFirstChild("Tab_skills").Activated:Fire()
+  local skillsTab=phoneBag:FindFirstChild("Tab_skills")
+  assert(skillsTab:FindFirstChild("HudIcon").Visible and skillsTab.Text~="")
+  skillsTab.Activated:Fire()
   local phoneSkill=assert(phoneBag:FindFirstChild("Inventory"):FindFirstChild("SkillGrid"):FindFirstChild("Skill1"))
   local phoneShort1=assert(touchBar:FindFirstChild("Shortcut1"))
   place(phoneSkill,245,225);place(phoneShort1,180,650)
   drop(phoneSkill,phoneShort1,TOUCH)
-  assert(bindings.BoundItem(1).skillId=="sweet_home")
-  skillPacket("resolved","sweet_home",102,{cooldownEndsAt=time+30})
+  assert(bindings.BoundItem(1).skillId=="town_teleport")
+  local phoneHouse=phoneSkill.Parent:FindFirstChild("Skill2")
+  local phoneShort2=touchBar:FindFirstChild("Shortcut2")
+  assert(phoneHouse.Visible and not touchBar:FindFirstChild("SkillDestination"))
+  place(phoneHouse,305,225);place(phoneShort2,245,650)
+  drop(phoneHouse,phoneShort2,TOUCH)
+  assert(bindings.BoundItem(2).skillId=="house_teleport")
+  click(phoneShort2,TOUCH);assert(skillRequest.last.n==1 and skillRequest.last[1]=="house_teleport")
+  click(phoneShort1,TOUCH);assert(skillRequest.last.n==1 and skillRequest.last[1]=="town_teleport")
+  skillPacket("resolved","town_teleport",102,{cooldownEndsAt=time+30})
   assert(shown(phoneShort1) and shown(phoneSkill) and textOf(phoneShort1).Text=="30")
   assert(not touchKey.Visible and touchKey.Text=="" and skillMask(phoneShort1).Size.X.Offset==art(phoneShort1).Size.X.Offset)
-  bindings.AssignSkill(7,{skillId="sweet_home",slug="sweet_home",iconKey="sample_art"})
+  bindings.AssignSkill(7,{skillId="town_teleport",slug="town_teleport",iconKey="skill.town_teleport"})
   changes.OnClientEvent:Fire({items=rows,revision=revision})
   assert(not touchBar:FindFirstChild("Shortcut7").Visible and not skillMask(touchBar:FindFirstChild("Shortcut7")))
   phoneBag:FindFirstChild("Close").Activated:Fire()
@@ -880,12 +949,198 @@ do
  end
  checkTouchCooldowns()
 end
+local function checkHudProfiles()
+ -- Stored values flow through the real GameOptions getter to the real HUD mounts.
+ profiles.mobile.Coins={framePx=84,iconPct=74,frameEnabled=false}
+ profiles.mobile.Aim={framePx=54,iconPct=50,frameEnabled=false}
+ profiles.mobile.Attack={framePx=72,iconPct=80}
+ profiles.mobile.Jump={framePx=34,iconPct=150}
+ profiles.mobile.QuestToggle={framePx=54,iconPct=50,frameEnabled=true}
+ profiles.mobile.InventoryToggle={framePx=72,iconPct=60,frameEnabled=true}
+ profiles.mobile.Settings={framePx=84,iconPct=125,frameEnabled=true,robloxStyle=false}
+ profiles.desktop.InventoryToggle={framePx=84,iconPct=77,frameEnabled=false}
+ profiles.desktop.QuestToggle={framePx=68}
+ profiles.desktop.Coins={framePx=76,iconPct=83,frameEnabled=true}
+ profiles.desktop.Settings={framePx=26,iconPct=90,frameEnabled=false,robloxStyle=false}
+ local function artwork(control) return assert(control:FindFirstChild("HudIcon")) end
+ local function frac(n,m) return math.abs(n-m)<1e-6 end
+ local function framed(control)
+  local rim=artwork(control):FindFirstChild("BadgeRim")
+  return rim~=nil and rim.Visible
+ end
+ local function glyph(control)
+  return assert(artwork(control):FindFirstChild("HudIcon"))
+ end
+ width,height=390,740
+ wallet:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+ assert(coin.Size.X.Offset==84 and plate.Size.Y.Offset==84)
+ local amountPlate=assert(plate:FindFirstChild("AmountBackground"))
+ assert(amountPlate.Position.X.Offset==86 and amountPlate.Position.Y.Offset==26)
+ assert(framed(coin)) -- Baseline render still has its original frame until switching form factor.
+ cache.MobileHudLayout=nil;cache.MobileControlsView=nil -- Simulate fresh Play with a new authored projection.
+ local configured=mod("MobileControlsView").Create(ui)
+ local bounds=mod("MobileHudLayout").Resolve(width,height,true)
+ assert(configured.aim.Size.X.Offset==54 and bounds.aim.size==54)
+ assert(configured.attack.Size.X.Offset==72 and configured.jump.Size.X.Offset==34)
+ assert(artwork(configured.aim).Size.X.Scale==1)
+ assert(glyph(configured.aim).Size.X.Scale==1 and not framed(configured.aim))
+ assert(profiles.mobile.Aim.iconPct==50)
+ assert(configured.aim:FindFirstChildOfClass("UIStroke").Transparency==1)
+ configured.SetAim(character);assert(configured.aim:FindFirstChildOfClass("UIStroke").Transparency==0)
+ assert(frac(artwork(configured.attack).Size.X.Scale,.8))
+ assert(frac(artwork(configured.jump).Size.X.Scale,1.5))
+ profiles.mobile.Aim.frameEnabled=true
+ local withFrame=mod("MobileControlsView").Create(ui)
+ assert(withFrame.aim.Size.X.Offset==54 and framed(withFrame.aim) and glyph(withFrame.aim).Size.X.Scale==.5)
+ withFrame.gui:Destroy()
+ profiles.mobile.Aim.iconPct=151
+ local invalid=mod("MobileControlsView").Create(ui)
+ assert(framed(invalid.aim) and glyph(invalid.aim).Size.X.Scale==.61) -- Invalid authoring data falls back.
+ invalid.gui:Destroy()
+ assert(configured.aim:FindFirstChildOfClass("UIStroke").Transparency==0)
+ assert(not framed(configured.attack) and not framed(configured.jump))
+ local quest=assert(phoneBag:FindFirstChild("QuestToggleMobile"))
+ Input:GetPropertyChangedSignal("TouchEnabled"):Fire()
+ plate.AbsolutePosition=Vector2.new(12,510)
+ plate:GetPropertyChangedSignal("AbsolutePosition"):Fire()
+ assert(mobileToggle.Size.X.Offset==72 and mobileToggle.Position.Y.Offset==506)
+ local panelScale=phoneBag:FindFirstChildOfClass("UIScale").Scale
+ assert(math.abs(quest.Size.X.Offset*panelScale-54)<1,quest.Size.X.Offset*panelScale)
+ assert(artwork(mobileToggle).Size.X.Scale==1 and glyph(mobileToggle).Size.X.Scale==.6 and framed(mobileToggle))
+ local freshPanel=mod("InventoryPanel").Create(ui,mod("DevInventoryConfig"))
+ local freshQuest=freshPanel.QuestButtons[2]
+ local freshScale=freshPanel.Resize(width,height,true)
+ assert(math.abs(freshQuest.Size.X.Offset*freshScale-54)<1)
+ assert(artwork(freshQuest).Size.X.Scale==1 and glyph(freshQuest).Size.X.Scale==.5 and framed(freshQuest))
+ local settings=Instance.new("TextButton");settings.Size=UDim2.fromOffset(44,44)
+ settings.ClipsDescendants=true
+ settings.Parent=ui
+ local settingsView=mod("SettingsLauncherView")
+ settingsView.Decorate(settings)
+ settingsView.Resize(settings,width,height)
+ local edge,debugLeft=settingsView.Resolve(width,height)
+ assert(framed(settings) and glyph(settings).Size.X.Scale==1.25 and glyph(settings).Size.Y.Scale==1.25)
+ assert(artwork(settings).Size.X.Scale==1 and settings.Size.X.Offset==72 and not settings.ClipsDescendants)
+ assert(edge==settings.Size.X.Offset and debugLeft==12+edge+4)
+ assert(not artwork(settings).ClipsDescendants and artwork(settings):GetAttribute("WorldInputPassthrough"))
+ do
+  local hits=headerHits
+  local guard=mod("UiInputGuard")
+  local pressed=point(TOUCH,120,125)
+  -- Outside the original hitbox only the enlarged decorative subtree is returned.
+  headerHits={glyph(settings):FindFirstChild("AtlasSprite")}
+  assert(not guard.IsPointerOverUi(pressed))
+  -- Inside, the original button still blocks world input.
+  headerHits={headerHits[1],settings}
+  assert(guard.IsPointerOverUi(pressed))
+  headerHits=hits
+ end
+ do
+  local probe=Instance.new("Frame");probe.Parent=ui
+  local icons=mod("HudIcons")
+  cache.HudIconArt.GlyphProbe={{2,2,20,20}}
+  local _, badge, icon=icons.MountBadge(probe,"GlyphProbe",nil,1.25)
+  local vector=assert(icon:FindFirstChildOfClass("Frame"))
+  assert(vector.ZIndex>badge:FindFirstChild("BadgeRim").ZIndex)
+  imageLoaded=false
+  local _, pendingBadge, pendingIcon=icons.MountBadge(probe,"Coins")
+  imageLoaded=true
+  local waiting=assert(pendingIcon:FindFirstChild("AtlasUnavailable"))
+  assert(waiting.ZIndex>pendingBadge:FindFirstChild("BadgeRim").ZIndex)
+  probe:Destroy()
+ end
+ -- PreferredInput alone does not switch profiles; the established form-factor signal does.
+ Input.PreferredInput=Enum.PreferredInput.KeyboardAndMouse;Input:GetPropertyChangedSignal("PreferredInput"):Fire()
+ assert(framed(settings) and glyph(settings).Size.X.Scale==1.25)
+ Input.TouchEnabled=false;Input:GetPropertyChangedSignal("TouchEnabled"):Fire()
+ width,height=1280,900
+ phone:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+ settingsView.Resize(settings,width,height)
+ assert(not framed(settings) and glyph(settings).Size.X.Scale==1 and settings.Size.X.Offset==26)
+ assert(profiles.desktop.Settings.iconPct==90)
+ assert(settings.ClipsDescendants) -- Ordinary-size device profile restores its original clipping.
+ assert(framed(coin) and glyph(coin).Size.X.Scale==.83 and coin.Size.X.Offset==76)
+ local desktopJournal=phone:FindFirstChild("QuestToggle")
+ assert(mobileToggle.Size.X.Offset==84 and desktopJournal.Size.X.Offset==68)
+ assert(desktopJournal.Position.Y.Offset==mobileToggle.Position.Y.Offset-84-7)
+ assert(not framed(mobileToggle) and artwork(mobileToggle).Size.X.Scale==1)
+ assert(glyph(mobileToggle).Size.X.Scale==1 and profiles.desktop.InventoryToggle.iconPct==77)
+ Input.TouchEnabled=true;Input:GetPropertyChangedSignal("TouchEnabled"):Fire()
+ assert(not framed(coin) and glyph(coin).Size.X.Scale==1 and coin.Size.X.Offset==84)
+ assert(profiles.mobile.Coins.iconPct==74)
+ local before=plate.Size.X.Offset
+ local where=plate.Position
+ character:SetAttribute("Gold",12345678)
+ assert(plate.Size.X.Offset>before and plate.Position==where and coin.Size.X.Offset==84)
+ assert(amountPlate:FindFirstChild("Amount").Text=="12345678")
+ width,height=250,220
+ wallet:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+ coin.AbsoluteSize=Vector2.new(coin.Size.X.Offset,coin.Size.Y.Offset) -- Native layout updates absolute size.
+ plate:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+ assert(coin.Size.X.Offset==44 and plate.Size.Y.Offset==44 and amountPlate.Position.X.Offset==46)
+ assert(mobileToggle.Size.X.Offset==57 and not mobileToggle:FindFirstChild("HudIcon"):FindFirstChild("BadgeBackground").Active)
+ assert(mobileToggle.Position.X.Offset==plate.AbsolutePosition.X-phone.AbsolutePosition.X+coin.AbsoluteSize.X/2)
+ settingsView.Resize(settings,width,height)
+ assert(framed(settings) and artwork(settings).Size.X.Scale==1 and settings.Size.X.Offset==44 and not settings.ClipsDescendants)
+ configured.gui:Destroy()
+ do -- A fresh Settings mount exercises the native style separately from legacy.
+ Input.TouchEnabled=true
+ GuiService.ViewportDisplaySize=Enum.DisplaySize.Small
+ profiles.mobile.Settings={}
+ profiles.desktop.Settings={robloxStyle=false,frameEnabled=true,framePx=60,iconPct=79}
+ local settingsView=mod("SettingsLauncherView")
+ local button=Instance.new("TextButton")
+ button.Parent=ui
+ settingsView.Decorate(button)
+ local function reflow() settingsView.Resize(button,390,740) end
+ reflow()
+ local connection=settingsView.WatchGeometry(reflow)
+ local function icon() return assert(button:FindFirstChild("HudIcon")) end
+ assert(button.Position.X.Offset==0 and button.Position.Y.Offset==0 and button.Size.X.Offset==46)
+ assert(button.BackgroundColor3=="000000" and button.BackgroundTransparency==0 and button.Active and button.Text=="")
+ assert(button:FindFirstChildOfClass("UICorner").CornerRadius.Scale==.5)
+ local function assertSettingsSprite(canvas)
+  local art=assert(canvas:FindFirstChild("AtlasSprite"))
+  assert(art.Image=="rbxassetid://101433200748201")
+  assert(art.ImageRectOffset.X==384 and art.ImageRectOffset.Y==256)
+  assert(art.ImageRectSize.X==128 and art.ImageRectSize.Y==128 and art.ImageColor3==nil)
+ end
+ assert(icon().Size.X.Scale==.61 and not icon():FindFirstChildOfClass("Frame") and not icon():FindFirstChild("BadgeRim"))
+ assertSettingsSprite(icon())
+ GuiService.TopbarInset={Height=72};GuiService:GetPropertyChangedSignal("TopbarInset"):Fire()
+ assert(button.Size.X.Offset==60)
+ GuiService.TopbarInset={Height=0};GuiService:GetPropertyChangedSignal("TopbarInset"):Fire()
+ assert(button.Size.X.Offset==44)
+ GuiService.TopbarInset={Height=36};GuiService:GetPropertyChangedSignal("TopbarInset"):Fire()
+ assert(button.Size.X.Offset==32)
+ Input.TouchEnabled=false;Input:GetPropertyChangedSignal("TouchEnabled"):Fire();reflow()
+ local classicEdge,debugLeft,x,y=settingsView.Resolve(390,740)
+ assert(x==12 and y==8 and debugLeft==76 and classicEdge==60 and button.Size.X.Offset==60)
+ assert(button.Position.X.Offset==12 and button.Position.Y.Offset==8)
+ local rim=assert(icon():FindFirstChild("BadgeRim"));assert(rim.Visible)
+ local oldGlyph=assert(icon():FindFirstChild("HudIcon"))
+ assert(oldGlyph.Size.X.Scale==.79)
+ assertSettingsSprite(oldGlyph)
+ profiles.mobile.Settings={framePx=82,iconPct=120,frameEnabled=false}
+ Input.TouchEnabled=true;Input:GetPropertyChangedSignal("TouchEnabled"):Fire();reflow()
+ local edge,left=settingsView.Resolve(390,740)
+ assert(button.BackgroundTransparency==1 and button.Size.X.Offset==82 and edge==82 and left==86)
+ assert(button.Position.X.Offset==0 and button.Position.Y.Offset==0 and icon().Size.X.Scale==1)
+ assertSettingsSprite(icon())
+ assert(not icon():FindFirstChild("BadgeRim") and profiles.mobile.Settings.iconPct==120)
+ connection:Disconnect()
+ button:Destroy()
+ end
+end
+checkHudProfiles()
+print("PASS: Roblox and classic Settings share the same untinted atlas sprite; black circle, Core-safe position, and style-specific sizing remain distinct.")
+print("PASS: frameless HUD glyphs fill fitted button sizes; framed percentages are restored and baked controls retain their settings; hitboxes and input unchanged.")
 return true
 `;
 try {
  for (const [name,path] of Object.entries(modules)) vm.loadstring(read(path),name,true);
  const source=[pre,...Object.entries(modules).map(([name,path])=>'defs.'+name+'=function()\n'+read(path)+'\nend'),post].join('\n');
  try {assert.deepEqual(await vm.loadstring(source,'inventory-slot-attach',true)(),[true]);} catch(e) {const i=Number(String(e).match(/:([0-9]+):/)?.[1]); if(i) console.error(source.split(String.fromCharCode(10)).slice(i-3,i+2).join(String.fromCharCode(10))); throw e;}
- console.log('PASS: server-confirmed skill icon cooldown, clockwise quarters, active countdown, expiry, failure notices, rebind, page and touch');
+ console.log('PASS: distinct town/house art and ID-only intents on desktop and touch, no destination toggle, Skills tab localized fallback, independent server-confirmed skill icon cooldown, clockwise quarters, active countdown, expiry, failure notices, rebind, page and touch');
  console.log('PASS: Controller.Attach pointer/keyboard/touch; inventory item information and consumption; confirmed hotbar toggles, same-GUID double click, GUID drop to either hand, native bow, two-handed and pair layouts, hover and touch skill hint, linked-hand icon drag, stale/cancel guards, transparent corner numbers, 5 touch/10 desktop, stable preferred-input alternation, portrait/landscape safe-area footer and no overlap with the actual stick/dock.');
 } finally {vm.destroy();}

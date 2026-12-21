@@ -181,6 +181,8 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
                 -- exist even when the starter slot has no registered item ID.
                 key = if Icons.Has(item.slug) then item.slug else nil
             end
+            -- A hand silhouette is a placeholder for an empty equipment slot, not the item's own art.
+            if not item and not linked and type(equipmentSlot) == "string" then key = equipmentSlot end
             local showIcon = type(key) == "string" and key ~= "" and Icons.Has(key)
             if item and item.socialSlot then
                 if not socialIcon then
@@ -211,7 +213,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
                     icon.AnchorPoint = Vector2.new(0.5, 0.5)
                     icon.Position = UDim2.fromScale(0.5, 0.5)
                     icon.Parent = button
-                    Icons.Mount(icon, resolvedKey, nil, 1)
+                    Icons.Mount(icon, resolvedKey, nil, 1, nil, if not item and equipmentSlot then .42 else nil)
                 end
             end
             local fallback = ""

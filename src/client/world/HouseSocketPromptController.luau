@@ -12,7 +12,7 @@ local GuiService = game:GetService("GuiService")
 local UiInputGuard = require(script.Parent.Parent:WaitForChild("UiInputGuard"))
 local CameraController = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CameraController"))
 
-local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileLayout"))
+local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileHudLayout"))
 local UiSettings = require(script.Parent:WaitForChild("UiPresentationSettings"))
 local ResourceFeedback = require(script.Parent:WaitForChild("FloatingResourceFeedback"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))

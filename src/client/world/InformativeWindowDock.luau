@@ -4,7 +4,7 @@
 -- The same neutral chevron controls are reusable for other informational views.
 local Players = game:GetService("Players")
 local UiSettings = require(script.Parent:WaitForChild("UiPresentationSettings"))
-local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileLayout"))
+local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileHudLayout"))
 
 local Dock = {}
 local singleton: any = nil

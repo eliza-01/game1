@@ -1,4 +1,8 @@
 {
+  "Aim": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "button.auto_attack"
+  },
   "ChestKey": {
     "atlas": "interface_items_01_768x640_atlas",
     "sprite": "item.chest_key"
@@ -6,6 +10,10 @@
   "ChestOpen": {
     "atlas": "interface_actions_01_1024x512_atlas",
     "sprite": "badge.chest_open"
+  },
+  "Coins": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "item.gold"
   },
   "Cooking": {
     "atlas": "interface_actions_01_1024x512_atlas",
@@ -19,6 +27,18 @@
     "atlas": "interface_actions_01_1024x512_atlas",
     "sprite": "badge.fire"
   },
+  "Forge": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "shop.forge"
+  },
+  "GearLeftHand": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "slot.weapon_left"
+  },
+  "GearRightHand": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "slot.weapon_right"
+  },
   "HouseKey": {
     "atlas": "interface_items_01_768x640_atlas",
     "sprite": "item.house_key"
@@ -27,9 +47,21 @@
     "atlas": "interface_actions_01_1024x512_atlas",
     "sprite": "badge.raise"
   },
+  "Settings": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "button.settings"
+  },
   "ShutterOpen": {
     "atlas": "interface_actions_01_1024x512_atlas",
     "sprite": "badge.window_open"
+  },
+  "SickleAndHammer": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "shop.sickle_and_hammer"
+  },
+  "SkillsToggle": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "button.skills"
   },
   "WaterBucket": {
     "atlas": "interface_actions_01_1024x512_atlas",
@@ -38,6 +70,18 @@
   "WateringCan": {
     "atlas": "interface_actions_01_1024x512_atlas",
     "sprite": "badge.water_can"
+  },
+  "WeaponShop": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "shop.weapons"
+  },
+  "Woodworking": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "shop.woodworking"
+  },
+  "arrow_quiver": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "item.arrow_quiver"
   },
   "blueberry": {
     "atlas": "interface_items_01_768x640_atlas",
@@ -107,6 +151,10 @@
     "atlas": "interface_items_01_768x640_atlas",
     "sprite": "item.planks"
   },
+  "potion": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "item.potion"
+  },
   "pumpkin": {
     "atlas": "interface_items_01_768x640_atlas",
     "sprite": "item.pumpkin"
@@ -114,6 +162,42 @@
   "radish": {
     "atlas": "interface_items_01_768x640_atlas",
     "sprite": "item.radish"
+  },
+  "rusty_bow": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "item.rusty_bow"
+  },
+  "rusty_club": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "item.rusty_club"
+  },
+  "rusty_dagger": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "item.rusty_dagger"
+  },
+  "rusty_fist_blade": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "item.rusty_fist_blade"
+  },
+  "rusty_greatsword": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "item.rusty_greatsword"
+  },
+  "rusty_sabre": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "item.rusty_sabre"
+  },
+  "rusty_sword": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "item.rusty_sword"
+  },
+  "skill.house_teleport": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "skill.house_teleport"
+  },
+  "skill.town_teleport": {
+    "atlas": "interface_adventure_01_768x512_atlas",
+    "sprite": "skill.town_teleport"
   },
   "soup": {
     "atlas": "interface_items_01_768x640_atlas",

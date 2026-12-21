@@ -146,6 +146,31 @@ return table.freeze({
 			}),
 		}),
 	}),
+	hudControls = table.freeze({
+		desktop = table.freeze({
+			Coins = table.freeze({
+				frameEnabled = false,
+			}),
+		}),
+		mobile = table.freeze({
+			Coins = table.freeze({
+				framePx = 42,
+				iconPct = 70,
+				frameEnabled = false,
+			}),
+			Settings = table.freeze({
+				framePx = 42,
+				iconPct = 70,
+			}),
+			InventoryToggle = table.freeze({
+				framePx = 42,
+				iconPct = 70,
+			}),
+			Aim = table.freeze({
+				iconPct = 70,
+			}),
+		}),
+	}),
 	socketRuntime = table.freeze({
 		enabled = true,
 	}),

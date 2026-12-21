@@ -19,15 +19,16 @@ function Cast.Create(clock, schedule, definition, character, destination, transf
         if interruption then return interruption(actor) end
         return false, 0
     end
-    function service.Request(owner, id, mode)
-        if type(id) ~= "string" or #id > 64 or type(mode) ~= "string" or #mode > 16 then return false, "invalid_request" end
+    function service.Request(owner, id, ...)
+        if type(id) ~= "string" or #id > 64 or select("#", ...) ~= 0 then return false, "invalid_request" end
         local spec = definition(id)
         if not spec or spec.kind ~= "spell" or not spec.effect or spec.effect.type ~= "teleport"
-            or type(spec.effect.destinations) ~= "table" or not table.find(spec.effect.destinations, mode)
+            or (spec.effect.destination ~= "square" and spec.effect.destination ~= "plot")
             or type(spec.castMs) ~= "number" or spec.castMs ~= spec.castMs or spec.castMs < 0 or spec.castMs > 3600000
             or type(spec.cooldownMs) ~= "number" or spec.cooldownMs ~= spec.cooldownMs or spec.cooldownMs < 0 or spec.cooldownMs > 86400000 then
             return false, "skill_unavailable"
         end
+        local mode = spec.effect.destination -- Only the server catalog chooses the destination.
         local actor = character(owner)
         if not actor then return false, "character_unavailable" end
         if active[owner] then return false, "casting" end

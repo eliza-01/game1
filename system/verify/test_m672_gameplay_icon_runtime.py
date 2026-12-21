@@ -46,5 +46,5 @@ class M672(unittest.TestCase):
             self.assertNotRegex(art.split('art.DefaultSprites')[0],rf'\b{name}\s*=')
         for token in ('ImageRectOffset','ImageRectSize','image.Image = id','image.Active = false'):
             self.assertIn(token,renderer)
-        self.assertIn('Icons.Mount(coin,"Coins"', (ROOT/'src/client/combat/WalletHud.luau').read_text())
+        self.assertIn('Controls.MountBadge(coin,"Coins"', (ROOT/'src/client/combat/WalletHud.luau').read_text())
         self.assertNotIn('HudIcons',(ROOT/'src/client/dev/StudioDebugIcons.luau').read_text())

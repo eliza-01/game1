@@ -83,9 +83,9 @@ function Client.Create(remotes, changed)
     return {
         State=function() return state end,
         Refresh=refresh,
-        Cast=function(id,destination)
+        Cast=function(id)
             if not state.ready or not request or not request:IsA("RemoteEvent") then return false end
-            request:FireServer(id,destination)
+            request:FireServer(id)
             return true
         end,
         Remaining=function(id) return math.max(0,(state.cooldowns[id] or 0)-Workspace:GetServerTimeNow()) end,

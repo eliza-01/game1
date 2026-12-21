@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "revision": 56,
+  "revision": 57,
   "items": [
     {
       "id": 1,
@@ -85,11 +85,11 @@
     {
       "id": 5,
       "slug": "weapon_stub_001",
-      "name": "Newbie Sword",
+      "name": "Rusty Sword",
       "description": "",
       "kind": "weapon",
       "subtype": "equipment",
-      "iconKey": "newbie_shovel",
+      "iconKey": "rusty_sword",
       "weightGrams": 0,
       "referencePrice": 0,
       "maxStack": 1,
@@ -107,11 +107,11 @@
     {
       "id": 6,
       "slug": "weapon_stub_002",
-      "name": "Оружие_002",
+      "name": "Rusty Dagger",
       "description": "",
       "kind": "weapon",
       "subtype": "equipment",
-      "iconKey": "",
+      "iconKey": "rusty_dagger",
       "weightGrams": 0,
       "referencePrice": 0,
       "maxStack": 1,
@@ -129,11 +129,11 @@
     {
       "id": 7,
       "slug": "weapon_stub_003",
-      "name": "Оружие_003",
+      "name": "Rusty Greatsword",
       "description": "",
       "kind": "weapon",
       "subtype": "equipment",
-      "iconKey": "",
+      "iconKey": "rusty_greatsword",
       "weightGrams": 0,
       "referencePrice": 0,
       "maxStack": 1,
@@ -151,11 +151,11 @@
     {
       "id": 8,
       "slug": "weapon_stub_004",
-      "name": "Newbie Bow",
+      "name": "Rusty Bow",
       "description": "",
       "kind": "weapon",
       "subtype": "equipment",
-      "iconKey": "",
+      "iconKey": "rusty_bow",
       "weightGrams": 0,
       "referencePrice": 0,
       "maxStack": 1,

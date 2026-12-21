@@ -89,11 +89,11 @@ local function authoredChoice(view: any, actionType: string): any
 end
 
 present = function(player, npc, definitionId, origin, current, questId, replyId, reason)
-    local actions, shopTitles = {}, {}
+    local actions, shopTitles, shopIcons = {}, {}, {}
     for _, action in ipairs(current.actions) do
         if type(action) == "table" and action.type == "open_shop" then
-            local title = Shop.GetTitle(action.shopId)
-            if title then table.insert(actions, action);shopTitles[action] = title end
+            local title, iconKey = Shop.GetTitle(action.shopId)
+            if title then table.insert(actions, action);shopTitles[action] = title;shopIcons[action] = iconKey end
         else
             table.insert(actions,action)
         end
@@ -144,7 +144,7 @@ present = function(player, npc, definitionId, origin, current, questId, replyId,
     for index, action in ipairs(offered) do
         local token = sessionToken .. ":" .. tostring(index)
         indexed[token] = action
-        table.insert(options, {id=token,type=action.type,label=shopTitles[action] or action.label,
+        table.insert(options, {id=token,type=action.type,iconKey=shopIcons[action],label=shopTitles[action] or action.label,
             labelKey=if action.type ~= "open_shop" then action.labelKey else nil,
             questIntent=action.intent,questStatus=action.questStatus,questCompletionMode=action.questCompletionMode,
             questHasExchange=action.hasExchange})

@@ -11,11 +11,11 @@ const dir = mkdtempSync(join(tmpdir(),'game1-column-chrome-'));
 const chrome = process.env.CHROMIUM || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const sigil = 'sweet-home-golden-sigil';
 let revision=1;
-let skill={id:'sweet_home',kind:'spell',rank:1,iconKey:'DoorOpen',name:{'en-us':'Sweet Home'},
-  description:{'en-us':'Return home'},castMs:5000,cooldownMs:1000,effect:{type:'teleport',destinations:['square','plot']},
+let skill={id:'town_teleport',kind:'spell',rank:1,iconKey:'DoorOpen',name:{'en-us':'Town Teleport'},
+  description:{'en-us':'Return home'},castMs:5000,cooldownMs:1000,effect:{type:'teleport',destination:'square'},
   presentation:{vfx:sigil,vfxTuning:{forwardStuds:1.5,glowColor:'#3FE4D0'}}};
 const writes=[];
-const second={...skill,id:'other_spell',name:{'en-us':'Other spell'},presentation:{}};
+let second={...skill,id:'house_teleport',name:{'en-us':'House Teleport'},effect:{type:'teleport',destination:'plot'},presentation:{}};
 const state=()=>({revision,skills:[skill,second],presentationOptions:{
   vfx:[{id:sigil,label:'Golden sigil'},{id:'cast-aura',label:'Cast aura'}],
   animation:[{scope:'social',slot:'clap',variant:1,label:'Clap'}],sound:[],
@@ -29,7 +29,7 @@ const web=createServer(async (req,res)=>{
       const body=JSON.parse(raw);
       writes.push(body);
       if(body.revision!==revision){res.writeHead(409,{'content-type':'application/json'}).end('{}');return;}
-      skill=body.skill;revision+=1;
+      if(body.skill.id===skill.id)skill=body.skill;else if(body.skill.id===second.id)second=body.skill;else throw Error('unknown skill');revision+=1;
     }
     res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify(state()));return;
   }
@@ -123,7 +123,12 @@ try {
   await changed('castAnimation','');
   await save(8);
   assert.deepEqual(writes[7].skill.presentation,{vfx:'cast-aura'});
-  await run('(()=>{const s=document.querySelector("#skills-select");s.value="other_spell";s.dispatchEvent(new Event("change"))})()');
-  assert.equal(await run('document.querySelector("#skills-teleport-cast").hidden && '+named('castPropModel')+'.disabled'),true);
-  console.log('PASS: Chrome Skills column limits/reset and Sweet Home prop model, 3 axes, reverse and linger lifecycle, Sweet Home scope.');
+  await run('(()=>{const s=document.querySelector("#skills-select");s.value="house_teleport";s.dispatchEvent(new Event("change"))})()');
+  assert.equal(await run('!document.querySelector("#skills-teleport-cast").hidden && !'+named('castPropModel')+'.disabled'),true);
+  assert.equal(await run('document.querySelector("#skills-effect").textContent'),'Teleport to own plot');
+  await changed('castMs','1234');await changed('cooldownMs','4321');
+  await changed('castPropModel','newbie_sword_01');await changed('rotationYDeg','18');
+  await save(9);assert.equal(skill.castMs,5000);assert.equal(second.castMs,1234);assert.equal(second.cooldownMs,4321);
+  assert.equal(second.presentation.castProp.rotationYDeg,18);assert.deepEqual(skill.presentation,{vfx:'cast-aura'});
+  console.log('PASS: Chrome Skills column limits/reset and Sweet Home prop model, 3 axes, reverse and linger lifecycle, independent Town/House settings.');
 } finally { socket?.close();exe.kill();web.close(); }

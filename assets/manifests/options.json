@@ -497,5 +497,30 @@
     "debugEnabled": true,
     "debugPlotIndex": 31,
     "debugHouseSlug": "house_level1_01"
+  },
+  "hudControls": {
+    "desktop": {
+      "Coins": {
+        "frameEnabled": false
+      }
+    },
+    "mobile": {
+      "Coins": {
+        "framePx": 42,
+        "iconPct": 70,
+        "frameEnabled": false
+      },
+      "Settings": {
+        "framePx": 42,
+        "iconPct": 70
+      },
+      "InventoryToggle": {
+        "framePx": 42,
+        "iconPct": 70
+      },
+      "Aim": {
+        "iconPct": 70
+      }
+    }
   }
 }

@@ -4,6 +4,8 @@ local Workspace = game:GetService("Workspace")
 local Input = game:GetService("UserInputService")
 local Theme = require(script.Parent.Parent:WaitForChild("HudButtonTheme"))
 local HudCornerLayout = require(script.Parent.Parent:WaitForChild("HudCornerLayout"))
+local SettingsLauncher = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("SettingsLauncherView"))
+local UiInputMode = require(script.Parent.Parent:WaitForChild("UiInputMode"))
 local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileLayout"))
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
@@ -14,7 +16,6 @@ local Icons = require(script.Parent:WaitForChild("StudioDebugIcons"))
 
 local BUTTON_SIZE = 44
 local BUTTON_GAP = 8
-local LEFT = HudCornerLayout.DebugLeft
 local TOP = 8 + BUTTON_SIZE -- reserve one launcher height for Roblox Performance Stats
 local WINDOW_TOP = TOP + BUTTON_SIZE + BUTTON_GAP
 local function profile()
@@ -32,6 +33,12 @@ local function availableWidth(): number
     local camera = Workspace.CurrentCamera
     return if camera then camera.ViewportSize.X else 0
 end
+local function debugLeft(width: number, height: number?): number
+    local camera=Workspace.CurrentCamera
+    local _,left=SettingsLauncher.Resolve(width,height or (camera and camera.ViewportSize.Y) or width)
+    return left
+end
+
 local function columns(width: number, height: number?, slotCount: number): number
     if width <= 0 then return slotCount end
     local right = 8
@@ -40,14 +47,15 @@ local function columns(width: number, height: number?, slotCount: number): numbe
         local weapon = MobileLayout.Resolve(width, height or (camera and camera.ViewportSize.Y) or width).weapon
         right = math.max(right, weapon.margin + 2*weapon.size + weapon.gap + BUTTON_GAP)
     end
-    return HudCornerLayout.DebugColumns(width, right, BUTTON_SIZE, BUTTON_GAP, slotCount)
+    return HudCornerLayout.DebugColumns(width, right, BUTTON_SIZE, BUTTON_GAP, slotCount,debugLeft(width,height))
 end
 
 function StudioDebugDock.ButtonPosition(id: string, width: number?, height: number?): UDim2
     local active = profile()
     local slot = assert(active.slots[id], "inactive debug panel: " .. id) + 1
-    local count = columns(width or availableWidth(), height, active.count + 1)
-    return UDim2.fromOffset(LEFT + (slot % count) * STEP, TOP + math.floor(slot / count) * STEP)
+    local viewport=width or availableWidth()
+    local count = columns(viewport, height, active.count + 1)
+    return UDim2.fromOffset(debugLeft(viewport,height) + (slot % count) * STEP, TOP + math.floor(slot / count) * STEP)
 end
 
 function StudioDebugDock.WindowPosition(id: string, width: number, viewportWidth: number?, viewportHeight: number?): UDim2
@@ -71,7 +79,14 @@ function StudioDebugDock.Start()
     local master=Instance.new("TextButton")
     master.Name="DebugDockToggle"
     master.Size=UDim2.fromOffset(BUTTON_SIZE,BUTTON_SIZE)
-    master.Position=UDim2.fromOffset(LEFT,TOP)
+    local function layout()
+        master.Position=UDim2.fromOffset(debugLeft(gui.AbsoluteSize.X,gui.AbsoluteSize.Y),TOP)
+    end
+    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+    local layoutMode=UiInputMode.WatchLayout(layout)
+    local adjacentLayout=SettingsLauncher.WatchGeometry(layout)
+    gui.Destroying:Once(function() layoutMode:Disconnect();adjacentLayout:Disconnect() end)
+    layout()
     master.TextColor3=TEXT
     master.Font=Enum.Font.GothamBold
     master.TextSize=13
@@ -136,6 +151,9 @@ function StudioDebugDock.Bind(id: string, launcher: TextButton, panel: GuiObject
         paintIcon(if open then ACCENT else TEXT)
     end
     screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+    local layoutMode=UiInputMode.WatchLayout(layout)
+    local adjacentLayout=SettingsLauncher.WatchGeometry(layout)
+    launcher.Destroying:Once(function() layoutMode:Disconnect();adjacentLayout:Disconnect() end)
     screen:GetPropertyChangedSignal("Enabled"):Connect(paint)
     panel:GetPropertyChangedSignal("Visible"):Connect(paint)
     layout(); paint()

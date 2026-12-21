@@ -1,0 +1,264 @@
+{
+  "cell": 128,
+  "height": 512,
+  "image": "interface_adventure_01_768x512_atlas.png",
+  "padding": 2,
+  "presentationCrops": {
+    "item.gold": {
+      "offset": [
+        27,
+        30
+      ],
+      "size": [
+        73,
+        73
+      ]
+    }
+  },
+  "recommendedBindings": {
+    "Aim": "button.auto_attack",
+    "Coins": "item.gold",
+    "Forge": "shop.forge",
+    "GearLeftHand": "slot.weapon_left",
+    "GearRightHand": "slot.weapon_right",
+    "Settings": "button.settings",
+    "SickleAndHammer": "shop.sickle_and_hammer",
+    "SkillsToggle": "button.skills",
+    "WeaponShop": "shop.weapons",
+    "Woodworking": "shop.woodworking",
+    "arrow_quiver": "item.arrow_quiver",
+    "potion": "item.potion",
+    "rusty_bow": "item.rusty_bow",
+    "rusty_club": "item.rusty_club",
+    "rusty_dagger": "item.rusty_dagger",
+    "rusty_fist_blade": "item.rusty_fist_blade",
+    "rusty_greatsword": "item.rusty_greatsword",
+    "rusty_sabre": "item.rusty_sabre",
+    "rusty_sword": "item.rusty_sword",
+    "skill.house_teleport": "skill.house_teleport",
+    "skill.town_teleport": "skill.town_teleport"
+  },
+  "sprites": {
+    "button.auto_attack": {
+      "offset": [
+        512,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "button.auto_attack_slashes": {
+      "offset": [
+        640,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "button.settings": {
+      "offset": [
+        384,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "button.skills": {
+      "offset": [
+        256,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.arrow_quiver": {
+      "offset": [
+        256,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.gold": {
+      "offset": [
+        0,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.potion": {
+      "offset": [
+        384,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_bow": {
+      "offset": [
+        512,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_club": {
+      "offset": [
+        0,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_dagger": {
+      "offset": [
+        256,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_fist_blade": {
+      "offset": [
+        128,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_greatsword": {
+      "offset": [
+        384,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_sabre": {
+      "offset": [
+        640,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_sword": {
+      "offset": [
+        128,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "shop.forge": {
+      "offset": [
+        640,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "shop.sickle_and_hammer": {
+      "offset": [
+        0,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "shop.weapons": {
+      "offset": [
+        512,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "shop.woodworking": {
+      "offset": [
+        128,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.house_teleport": {
+      "offset": [
+        256,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.town_teleport": {
+      "offset": [
+        384,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.weapon_left": {
+      "offset": [
+        0,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.weapon_right": {
+      "offset": [
+        128,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    }
+  },
+  "width": 768
+}

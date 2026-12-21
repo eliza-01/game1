@@ -3,6 +3,7 @@
 local Art = require(script.Parent:WaitForChild("HudIconArt"))
 local ContentProvider = game:GetService("ContentProvider")
 local PressFeedback = require(script.Parent:WaitForChild("HudPressFeedback"))
+local Theme = require(script.Parent:WaitForChild("HudButtonTheme"))
 local Registry = Art.Atlas
 local warnedRegistry = false
 local timeoutLogged = {}
@@ -84,23 +85,26 @@ local function scheduleCheck(delaySeconds)
     end)
 end
 
-local function bindSprite(image, sprite, state, color, binding, transparency)
-    local label = Instance.new("TextLabel")
-    label.Name = "AtlasUnavailable"
-    label.Active = false
-    label.BackgroundTransparency = 1
-    label.Size = UDim2.fromScale(1,1)
-    label.ZIndex = image.ZIndex + 1
-    label.Font = Enum.Font.GothamBold
-    label.TextScaled = true
-    label.TextWrapped = true
-    label.TextColor3 = color
-    label.Text = state
-    label.Visible = false
-    label.Parent = image.Parent
+local function bindSprite(image, sprite, state, color, binding, transparency, decorative)
+    local label
+    if not decorative then
+        label = Instance.new("TextLabel")
+        label.Name = "AtlasUnavailable"
+        label.Active = false
+        label.BackgroundTransparency = 1
+        label.Size = UDim2.fromScale(1,1)
+        label.ZIndex = image.ZIndex + 1
+        label.Font = Enum.Font.GothamBold
+        label.TextScaled = true
+        label.TextWrapped = true
+        label.TextColor3 = color
+        label.Text = state
+        label.Visible = false
+        label.Parent = image.Parent
+    end
     local function fallback()
         image.ImageTransparency = 1
-        label.Visible = true
+        if label then label.Visible = true end
     end
     local id = binding and binding.Image or (type(Registry) == "table" and Registry.Image)
     if type(id) ~= "string" or not string.match(id, "^rbxassetid://[1-9]%d*$") then
@@ -125,7 +129,7 @@ local function bindSprite(image, sprite, state, color, binding, transparency)
         if not image.Parent or not image.IsLoaded then return false end
         pending[image] = nil
         if connection then connection:Disconnect(); connection = nil end
-        if label.Parent then label:Destroy() end
+        if label and label.Parent then label:Destroy() end
         image.ImageTransparency = transparency
         if not readyLogged[id] then
             readyLogged[id] = true
@@ -137,7 +141,7 @@ local function bindSprite(image, sprite, state, color, binding, transparency)
     image.Destroying:Once(function()
         pending[image] = nil
         if connection then connection:Disconnect(); connection = nil end
-        if label.Parent then label:Destroy() end
+        if label and label.Parent then label:Destroy() end
     end)
     image.Image = id
     if not loaded() then
@@ -150,10 +154,8 @@ local Sprites = Art.DefaultSprites
 local Bindings = Art.Bindings or {}
 local Icons = {}
 local INK = Color3.fromRGB(244,246,249)
-function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: number?, position: UDim2?, transparency: number?)
-    local binding = Bindings[state]
-    local sprite = Sprites[state] or (binding and state)
-    local paths = if sprite then nil else assert(Art[state], "Unknown HUD icon: " .. state)
+local BADGE_RIM_LAYER, BADGE_GLYPH_LAYER = 1, 2
+local function newCanvas(parent: GuiObject, size: number, position: UDim2?, layer: number?)
     local old = parent:FindFirstChild("HudIcon")
     if old then old:Destroy() end
     local canvas = Instance.new("Frame")
@@ -162,25 +164,37 @@ function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: nu
     canvas.BackgroundTransparency = 1
     canvas.AnchorPoint = Vector2.new(.5,.5)
     canvas.Position = position or UDim2.fromScale(.5,.5)
-    local size = scale or (if sprite then 1 else .70)
     canvas.Size = UDim2.fromScale(size,size)
-    canvas.ZIndex = parent.ZIndex + 1
+    canvas.ZIndex = parent.ZIndex + (layer or 1)
     local aspect = Instance.new("UIAspectRatioConstraint")
     aspect.AspectRatio = 1
     aspect.AspectType = Enum.AspectType.FitWithinMaxSize
     aspect.Parent = canvas
     canvas.Parent = parent
+    return canvas
+end
+
+local function newSprite(canvas: Frame, transparency: number?)
+    local image = Instance.new("ImageLabel")
+    image.Name = "AtlasSprite"
+    image.Active = false
+    image.BackgroundTransparency = 1
+    image.ImageTransparency = transparency or 0
+    image.Size = UDim2.fromScale(1,1)
+    image.ZIndex = canvas.ZIndex
+    image.Image = ""
+    image.ScaleType = Enum.ScaleType.Fit
+    image.Parent = canvas
+    return image
+end
+
+local function mount(parent: GuiObject, state: string, color: Color3?, scale: number?, position: UDim2?, transparency: number?, layer: number?)
+    local binding = Bindings[state]
+    local sprite = Sprites[state] or (binding and state)
+    local paths = if sprite then nil else assert(Art[state], "Unknown HUD icon: " .. state)
+    local canvas = newCanvas(parent, scale or (if sprite then 1 else .70), position, layer)
     if sprite then
-        local image = Instance.new("ImageLabel")
-        image.Name = "AtlasSprite"
-        image.Active = false
-        image.BackgroundTransparency = 1
-        image.ImageTransparency = transparency or 0
-        image.Size = UDim2.fromScale(1,1)
-        image.ZIndex = canvas.ZIndex
-        image.Image = ""
-        image.ScaleType = Enum.ScaleType.Fit
-        image.Parent = canvas
+        local image = newSprite(canvas, transparency)
         bindSprite(image, sprite, state, color or INK, binding, transparency or 0)
         return function(newColor: Color3)
             local label = canvas:FindFirstChild("AtlasUnavailable")
@@ -210,10 +224,61 @@ function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: nu
         for _, line in ipairs(pieces) do line.BackgroundColor3=newColor end
     end, canvas
 end
-function Icons.Apply(button: TextButton, state: string, color: Color3?, scale: number?)
+function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: number?, position: UDim2?, transparency: number?)
+    return mount(parent,state,color,scale,position,transparency)
+end
+
+-- HUD-only decoration. The backing and rim are independent of the item sprite.
+function Icons.SetBadgeEnabled(canvas: Frame, enabled: boolean)
+    local background = canvas:FindFirstChild("BadgeBackground")
+    local rim = canvas:FindFirstChild("BadgeRim")
+    if enabled and not background then
+        local plate = Instance.new("Frame")
+        plate.Name = "BadgeBackground"
+        plate.Active = false
+        plate.AnchorPoint = Vector2.new(.5,.5)
+        plate.Position = UDim2.fromScale(.5,.5)
+        plate.Size = UDim2.fromScale(.73,.73)
+        plate.ZIndex = canvas.ZIndex
+        Theme.Apply(plate)
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(.5,0)
+        corner.Parent = plate
+        plate.Parent = canvas
+        background = plate
+        if Registry and Registry.Sprites and Registry.Sprites["frame.badge"] then
+            local frame = newSprite(canvas)
+            frame.Name = "BadgeRim"
+            frame.ZIndex = canvas.ZIndex + BADGE_RIM_LAYER
+            bindSprite(frame,"frame.badge",nil,nil,nil,0,true)
+            rim = frame
+        end
+    end
+    if background then background.Visible = enabled end
+    if rim then rim.Visible = enabled end
+end
+
+function Icons.NativeScale(state: string): number
+    return if Sprites[state] or Bindings[state] then 1 else .70
+end
+
+function Icons.MountBadge(parent: GuiObject, state: string, color: Color3?, iconScale: number?, enabled: boolean?)
+    local canvas = newCanvas(parent, 1)
+    -- The glyph canvas is a sibling of the rim. Set its layer before mounting the
+    -- sprite, fallback or vector strokes so both ZIndex behaviors composite correctly.
+    local recolor, glyph = mount(canvas,state,color,iconScale or .61,nil,nil,BADGE_GLYPH_LAYER)
+    Icons.SetBadgeEnabled(canvas, enabled ~= false)
+    return recolor, canvas, glyph
+end
+
+local function clearButtonText(button: TextButton)
     button.Text=""
     button.TextTransparency = 1
     button.TextStrokeTransparency = 1
+end
+
+function Icons.Apply(button: TextButton, state: string, color: Color3?, scale: number?)
+    clearButtonText(button)
     if Sprites[state] or Bindings[state] then
         button.BackgroundTransparency = 1
         button.AutoButtonColor = false
@@ -222,6 +287,16 @@ function Icons.Apply(button: TextButton, state: string, color: Color3?, scale: n
     PressFeedback.Bind(button, canvas)
     return recolor, canvas
 end
+function Icons.ApplyBadge(button: TextButton, state: string, color: Color3?, iconScale: number?, enabled: boolean?)
+    clearButtonText(button)
+    -- The visual badge has its own dark fill; keep the existing hit area unchanged.
+    button.BackgroundTransparency = 1
+    button.AutoButtonColor = false
+    local recolor, canvas, glyph = Icons.MountBadge(button,state,color,iconScale,enabled)
+    PressFeedback.Bind(button, canvas)
+    return recolor, canvas, glyph
+end
+
 function Icons.AtlasStatus()
     local id = type(Registry) == "table" and Registry.Image or ""
     local ok, status = pcall(function() return ContentProvider:GetAssetFetchStatus(id) end)

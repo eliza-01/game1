@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Router = require(script.Parent:WaitForChild("InteractionWindowRouter"))
 local Ui = require(script.Parent:WaitForChild("ShopUi"))
+local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local Detail = require(script.Parent:WaitForChild("ShopDetail"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local ItemCatalog = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("items"):WaitForChild("ItemCatalog"))
@@ -178,6 +179,12 @@ local function open(playerGui: Instance, data: any)
     back.TextSize = 24
     local title = Ui.text(header, "", 18, Ui.Ink, true)
     title.Name = "ShopTitle"
+    local shopIcon
+    if type(data.iconKey) == "string" and Icons.Has(data.iconKey) then
+        shopIcon = Ui.icon(header,data.iconKey,34,1)
+        shopIcon.BackgroundTransparency = 1
+        shopIcon.Position = UDim2.fromOffset(8,7)
+    end
     local body = Ui.frame(card, "Body")
     body.Position = UDim2.fromOffset(10, 58)
     body.Size = UDim2.new(1, -20, 1, -68)
@@ -274,6 +281,7 @@ local function open(playerGui: Instance, data: any)
         empty.Visible = isEmpty
         empty.Text = if hasPage then strings.empty else strings.noSections
         back.Visible = hasPage
+        if shopIcon then shopIcon.Visible = not hasPage end
         title.TextXAlignment = if hasPage then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
         title.TextWrapped = not hasPage
         title.Position = UDim2.fromOffset(if hasPage then 56 else 48, 0)

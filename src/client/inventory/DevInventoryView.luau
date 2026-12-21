@@ -8,6 +8,7 @@ local SocialList = require(script.Parent:WaitForChild("InventorySocialList"))
 local SlotVisual = require(script.Parent:WaitForChild("InventorySlotVisual"))
 local Popup = require(script.Parent:WaitForChild("InventoryItemPopup"))
 local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileLayout"))
+local Controls = require(script.Parent.Parent:WaitForChild("HudControlView"))
 local GAP = 4
 local MIN_HOTBAR_SLOT = 24
 local MAX_HOTBAR_SLOT = 48
@@ -42,7 +43,7 @@ local function createHandHint(gui, button)
     mark.TextSize = 34
     mark.Font = Enum.Font.GothamBold
     mark.Active, mark.Interactable, mark.Selectable = false, false, false
-    mark.ZIndex = button.ZIndex + 1
+    mark.ZIndex = button.ZIndex + 3
     mark.Parent = button
 
     -- Screen-space lettering stays legible when the inventory UIScale shrinks.
@@ -122,7 +123,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     local popup = Popup.Create(gui,Panel.ActiveTabStyle)
     local hands, handVisuals = {}, {}
     for i, hand in ipairs({"left", "right"}) do
-        local visual = SlotVisual.Create(panel.Hands, "Weapon_"..hand, 3, SLOT_THEME, config.StubLetters, nil, true)
+        local visual = SlotVisual.Create(panel.Hands, "Weapon_"..hand, 3, SLOT_THEME, config.StubLetters, nil, if hand == "left" then "GearLeftHand" else "GearRightHand")
         hands[hand], handVisuals[hand] = visual.Button, visual
         visual.Button.Size = UDim2.fromOffset(Panel.SlotSize,Panel.SlotSize)
         visual.Button.Position = UDim2.fromOffset(panel.HandX+(i-1)*(Panel.SlotSize+9),0)
@@ -186,22 +187,10 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         skillButtons[i], skillVisuals[i] = visual.Button, visual
     end
     local bar = frame(gui, "Hotbar", 2)
-    local skillMode = Instance.new("TextButton")
-    skillMode.Name = "SkillDestination"
-    skillMode.AnchorPoint = Vector2.new(.5,1)
-    skillMode.Position = UDim2.new(.5,0,0,-6)
-    skillMode.Size = UDim2.fromOffset(150,30)
-    skillMode.BackgroundColor3 = Color3.fromRGB(35,47,55)
-    skillMode.TextColor3 = WHITE
-    skillMode.Font = Enum.Font.GothamBold
-    skillMode.TextSize = 14
-    skillMode.Visible = false
-    skillMode.ZIndex = 5
-    skillMode.Parent = bar
     local skillFeedback = Instance.new("TextLabel")
     skillFeedback.Name = "SkillFeedback"
     skillFeedback.AnchorPoint = Vector2.new(.5,1)
-    skillFeedback.Position = UDim2.new(.5,0,0,-38)
+    skillFeedback.Position = UDim2.new(.5,0,0,-6)
     skillFeedback.Size = UDim2.fromOffset(220,28)
     skillFeedback.BackgroundColor3 = Color3.fromRGB(35,47,55)
     skillFeedback.TextColor3 = WHITE
@@ -273,7 +262,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     raiseLayer(popup.Root,30)
     raiseLayer(ghost,40)
 
-    local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, QuestButtons = panel.QuestButtons, PageButton = pageButton, SkillMode = skillMode, SkillTab = panel.Tabs.skills, SocialButtons = socialList.Buttons, SocialRows = socialList.Rows, SkillButtons = skillButtons, SkillRows = skillRows, Inventory = inventory, Hotbar = hotbar,
+    local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, QuestButtons = panel.QuestButtons, PageButton = pageButton, SkillTab = panel.Tabs.skills, SocialButtons = socialList.Buttons, SocialRows = socialList.Rows, SkillButtons = skillButtons, SkillRows = skillRows, Inventory = inventory, Hotbar = hotbar,
         Hands = hands, PopupRoot = popup.Root, PopupClose = popup.Close, PopupUse = popup.Use, RenderPopup = popup.Render,
         RenderStats = panel.RenderStats, StatAttributes = Panel.StatAttributes}
     local ownedStatus = "ready"
@@ -385,15 +374,24 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     local function resize()
         local width, height = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
         if width <= 0 or height <= 0 then return end
+        local desired = Controls.FramePx("InventoryToggle",touchLayout)
         if touchLayout then
-            local size = MobileLayout.InventoryButtonSize
+            local gap = MobileLayout.InventoryButtonGap
+            local bottom=plate.AbsolutePosition.Y-gui.AbsolutePosition.Y-gap
+            local limit=math.max(1,math.min(84,math.floor(width*.23),math.floor(height*.31),
+                if bottom>gap then bottom-gap else 84))
+            local size=if desired>0 then math.min(desired,limit) else MobileLayout.InventoryButtonSize
+            local walletCoin=plate:FindFirstChild("Coin")
+            local coinWidth=if walletCoin and walletCoin.AbsoluteSize.X>0 then walletCoin.AbsoluteSize.X else plate.AbsoluteSize.Y
+            local center=plate.AbsolutePosition.X-gui.AbsolutePosition.X+coinWidth/2
+            if desired>0 then center=math.clamp(center, size/2+gap,math.max(size/2+gap,width-size/2-gap)) end
             panel.Toggle.AnchorPoint = Vector2.new(.5,1)
             panel.Toggle.Size = UDim2.fromOffset(size,size)
-            panel.Toggle.Position = UDim2.fromOffset(plate.AbsolutePosition.X-gui.AbsolutePosition.X+plate.AbsoluteSize.Y/2,
-                plate.AbsolutePosition.Y-gui.AbsolutePosition.Y-MobileLayout.InventoryButtonGap)
+            panel.Toggle.Position = UDim2.fromOffset(center,bottom)
         else
+            local size=if desired>0 then math.max(1,math.min(desired,math.floor(width*.26),math.floor(height*.25))) else 44
             panel.Toggle.AnchorPoint = Vector2.new(1,1)
-            panel.Toggle.Size = UDim2.fromOffset(44,44)
+            panel.Toggle.Size = UDim2.fromOffset(size,size)
             panel.Toggle.Position = UDim2.new(1,-16,1,-14)
         end
         local panelScale = panel.Resize(width, height, touchLayout)
@@ -426,7 +424,8 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             columns,size,bottom,centerOffset,gap=count,footer.size,footer.bottom,0,footer.gap
         else
             -- Preserve the desktop layout next to the wallet.
-            local left,right=plate.AbsoluteSize.X+24,68
+            local rightDock=math.max(panel.Toggle.Size.X.Offset,panel.QuestButtons[1].Size.X.Offset)
+            local left,right=plate.AbsoluteSize.X+24,rightDock+24
             local side=math.max(right,left)
             size=math.floor((width-2*side-GAP*(count-1))/count)
             columns,bottom,centerOffset,gap=count,14,0,GAP

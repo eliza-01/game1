@@ -1878,6 +1878,39 @@
       ]
     },
     {
+      "atlasKey": "interface_adventure_01",
+      "baseKey": "interface_adventure",
+      "version": "01",
+      "variants": [
+        {
+          "id": 93,
+          "family_id": 68,
+          "width": 768,
+          "height": 512,
+          "filename": "interface_adventure_01_768x512_atlas.png",
+          "original_filename": "interface_adventure_01_768x512_atlas.png",
+          "source_path": "assets/source/texture-atlases/interface_adventure_01/768x512/interface_adventure_01_768x512_atlas.png",
+          "source_sha256": "63e706d518d2c041ebf0a247745740b7dcfe4f3eaffe44626b5f114b4fed4e7d",
+          "uses_alpha": true,
+          "published_id": "101433200748201",
+          "published_sha256": "63e706d518d2c041ebf0a247745740b7dcfe4f3eaffe44626b5f114b4fed4e7d",
+          "moderation_state": "Approved",
+          "published_at": 1797855490.3470912,
+          "created_at": 1797855486.5177698,
+          "retired_at": null,
+          "atlas_key": "interface_adventure_01",
+          "replacement_sha256": null,
+          "favorite": false,
+          "retired": false,
+          "current": true,
+          "replacementPending": false,
+          "resolution": "768x512",
+          "baseKey": "interface_adventure",
+          "version": "01"
+        }
+      ]
+    },
+    {
       "atlasKey": "interface_items_01",
       "baseKey": "interface_items",
       "version": "01",

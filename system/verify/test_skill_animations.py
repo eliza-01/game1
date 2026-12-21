@@ -141,9 +141,9 @@ class SkillAnimationImport(unittest.TestCase):
             store.export()
             choices = skill_presentation.options(root)
             self.assertEqual([x['variant'] for x in choices['animation']], [1, 2])
-            row = dict(id='sweet_home', kind='spell', rank=1, castMs=3000, cooldownMs=30000,
+            row = dict(id='town_teleport', kind='spell', rank=1, castMs=3000, cooldownMs=30000,
                        iconKey='DoorOpen', name={'en-us':'Sweet Home'}, description={'en-us':'Return'},
-                       effect={'type':'teleport', 'destinations':['square', 'plot']},
+                       effect={'type':'teleport', 'destination':'square'},
                        presentation={'animation': {'scope':'skill', 'slot':'sweet_home_cast', 'variant':1}})
             skill_presentation.validate_references(skills_catalog.validate(row)['presentation'], choices)
             with self.assertRaisesRegex(ValueError, 'match this skill ID'):
@@ -157,7 +157,7 @@ class SkillAnimationImport(unittest.TestCase):
             choices = skill_presentation.options(root)
             self.assertEqual([x['variant'] for x in choices['animation'] if x['slot'] == 'cast'], [1])
             generic_ref = {'animation': {'scope':'skill', 'slot':'cast', 'variant':1}}
-            for spell in ('sweet_home', 'second_spell'):
+            for spell in ('town_teleport', 'second_spell'):
                 candidate = skills_catalog.validate(dict(row, id=spell, presentation=generic_ref))
                 skill_presentation.validate_references(candidate['presentation'], choices)
             with self.assertRaisesRegex(ValueError, 'only for spells'):

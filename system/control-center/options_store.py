@@ -11,6 +11,7 @@ from services.camera_settings import DEFAULT_CAMERA, normalize_camera
 from services.flora_effect_settings import DEFAULTS as FLORA_DEFAULTS, normalize_flora, validate_residents
 from services.character_creation_settings import DEFAULTS as CREATION_DEFAULTS, normalize_character_creation
 from services.start_plot_settings import effective_start_plot, start_plot_choices, update_start_plot
+from services import hud_control_settings
 from copy import deepcopy
 from pathlib import Path
 
@@ -499,6 +500,7 @@ class OptionsStore:
         self.manifest_path = self.root / "assets/manifests/options.json"
         self.registry_path = self.root / "src/shared/GameOptionsRegistry.luau"
         self._debug_lock = threading.Lock()
+        self._options_lock = threading.Lock()
         self._camera_draft = None  # transient Studio debug preview; never auto-saved
         self._camera_draft_at = 0
         self._health_draft = None
@@ -533,6 +535,7 @@ class OptionsStore:
             normalize_camera(row.get('settings') or {})
         normalize_health_ui(payload.get('healthUi', HEALTH_UI_DEFAULTS))
         normalize_ui_presentation(payload.get('uiPresentation', UI_PROFILE_DEFAULTS))
+        hud_control_settings.normalize_hud_controls(payload.get('hudControls', {}))
         normalize_socket_runtime(payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))
         normalize_rotations(payload.get('rotations', ROTATION_DEFAULTS))
         normalize_asset_mechanics(payload.get('assetMechanics', ASSET_MECHANICS_DEFAULTS))
@@ -557,6 +560,7 @@ class OptionsStore:
     def _write_registry(self, payload: dict):
         combat = payload["combat"]
         animations = payload["characterAnimations"]
+        hud_controls = hud_control_settings.normalize_hud_controls(payload.get('hudControls', {}))
         camera = normalize_camera(payload.get("camera") or {})
         plot = effective_start_plot(payload) if 'startPlot' in payload else None
         if plot is not None and 'debugHouseSlug' not in payload['startPlot']:
@@ -577,6 +581,7 @@ class OptionsStore:
             "\t}),",
             "\thealthUi = " + lua_literal(normalize_health_ui(payload.get('healthUi', HEALTH_UI_DEFAULTS))) + ",",
             "\tuiPresentation = " + lua_literal(normalize_ui_presentation(payload.get('uiPresentation', UI_PROFILE_DEFAULTS))) + ",",
+            *(["\thudControls = " + lua_literal(hud_controls) + ","] if hud_controls else []),
             "\tsocketRuntime = " + lua_literal(normalize_socket_runtime(payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))) + ",",
             "\trotations = " + lua_literal(normalize_rotations(payload.get('rotations', ROTATION_DEFAULTS))) + ",",
             "\tassetMechanics = " + lua_literal(normalize_asset_mechanics(payload.get('assetMechanics', ASSET_MECHANICS_DEFAULTS))) + ",",
@@ -755,7 +760,41 @@ class OptionsStore:
             payload['uiPresentationDebugDraftAt'] = self._ui_draft_at
         return self.authoring_options(payload)
 
+    def hud_controls_snapshot(self) -> dict:
+        with self._options_lock:
+            return hud_control_settings.authoring_view(
+                hud_control_settings.normalize_hud_controls(self._read().get('hudControls', {})))
+
+    def update_hud_controls(self, request: dict) -> dict:
+        if not isinstance(request, dict) or request.keys() != {'device', 'expected', 'settings'}:
+            raise ValueError('HUD save requires device, expected settings, and new settings')
+        device = request['device']
+        expected = hud_control_settings.normalize_device(device, request['expected'])
+        settings = hud_control_settings.normalize_device(device, request['settings'])
+        with self._options_lock:
+            payload = self._read()
+            profiles = hud_control_settings.normalize_hud_controls(payload.get('hudControls', {}))
+            if profiles.get(device, {}) != expected:
+                raise hud_control_settings.HudControlsConflict('This device profile changed. Reload saved settings and try again.')
+            if settings:
+                profiles[device] = settings
+            else:
+                profiles.pop(device, None)
+            profiles = hud_control_settings.normalize_hud_controls(profiles)
+            if profiles:
+                payload['hudControls'] = profiles
+            else:
+                payload.pop('hudControls', None)
+            self._write(payload)
+            return hud_control_settings.authoring_view(profiles)
+
     def update(self, request: dict) -> dict:
+        with self._options_lock:
+            return self._update(request)
+
+    def _update(self, request: dict) -> dict:
+        if 'hudControls' in request:
+            raise ValueError('Save HUD settings per device in Interface / HUD Controls')
         payload = self._read()
         combat = request.get("combat")
         if isinstance(combat, dict):

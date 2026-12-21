@@ -21,7 +21,7 @@ class M455Localization(unittest.TestCase):
         cls.entries = {key: row for group in cls.catalog['groups'].values() for key, row in group.items()}
         cls.source_map = {row['source']: key for key, row in cls.entries.items()}
 
-    def test_all_10_languages_have_complete_manual_translations(self):
+    def test_10_supported_locales_and_authored_labels_use_english_fallback(self):
         self.assertEqual(len(LOCALES), 10)
         self.assertEqual(set(self.catalog['locales']), set(LOCALES))
         self.assertGreaterEqual(len(self.entries), 115)
@@ -30,6 +30,9 @@ class M455Localization(unittest.TestCase):
                 self.assertIn('en-us', row['translations'], key)
                 self.assertLessEqual(set(row['translations']), set(LOCALES), key)
                 self.assertEqual(row['source'], '@' + key)
+            elif key.startswith('items.'):
+                self.assertIn('en-us', row['translations'], key)
+                self.assertLessEqual(set(row['translations']), set(LOCALES), key)
             else:
                 self.assertEqual(set(row['translations']), set(LOCALES), key)
             self.assertTrue(all(v.strip() for v in row['translations'].values()), key)

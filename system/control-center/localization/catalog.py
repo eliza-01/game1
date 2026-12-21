@@ -60,8 +60,12 @@ def validate_catalog(data):
             source_values.add(row['source'])
             role_source = npc_role_source(key)
             locales = set(row['translations'])
-            if ((role_source and (row['source'] != role_source or 'en-us' not in locales or locales.difference(LOCALES)))
-                    or (not role_source and locales != set(LOCALES))):
+            # Authored item labels and NPC roles may be bilingual. The shared
+            # LanguageContract resolves missing locales to English, without filler rows.
+            sparse = bool(role_source) or category == 'items'
+            if ((role_source and row['source'] != role_source)
+                    or (sparse and ('en-us' not in locales or locales.difference(LOCALES)))
+                    or (not sparse and locales != set(LOCALES))):
                 raise ValueError(f'{key}: missing or unknown locale')
             placeholders = set(re.findall(r'{([a-z_][a-z0-9_]*)}', row['source']))
             for locale, value in row['translations'].items():
@@ -110,7 +114,7 @@ def main():
     store = LocalizationCatalog(root)
     if args.check:
         store.verify()
-        print('Game localization: all languages complete; Luau export current')
+        print('Game localization: locale fallback validated; Luau export current')
     else:
         store.export()
         print('Game localization Runtime catalog regenerated')

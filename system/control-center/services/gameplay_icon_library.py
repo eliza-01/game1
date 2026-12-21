@@ -24,6 +24,8 @@ DEFAULTS = {
     'WeaponMenu': 'badge.sword', 'AppearanceLockClosed': 'badge.lock_closed', 'AppearanceLockOpen': 'badge.lock_open',
     'Fire': None, 'ShutterOpen': None, 'ChestOpen': None, 'Cooking': None,
     'Dialogue': None, 'WaterBucket': None, 'Pickup': None, 'WateringCan': None,
+    **dict.fromkeys(('SkillsToggle','GearLeftHand','GearRightHand','WeaponShop','Forge',
+                     'SickleAndHammer','Woodworking','skill.house_teleport','skill.town_teleport')),
     'InventoryToggle': 'button.inventory', 'QuestToggle': 'button.quests',
     'GearHead': 'slot.hair_accessory', 'GearShoulders': 'slot.shoulders',
     'GearUpper': 'slot.torso', 'GearGloves': 'slot.gloves',
@@ -59,7 +61,12 @@ def names(root):
                                      if p.stem != GAMEPLAY_ATLAS and NAME.fullmatch(p.stem))
 
 
-def read_map(root, name):
+def read_map(root, name, *, presentation=False):
+    """Validate packed cells and optional cell-relative square display crops.
+
+    Review and publication still use the original entire PNG. Both client
+    exports and UI previews use the same validated display rectangles.
+    """
     if name not in names(root):
         raise ValueError('Unknown gameplay atlas')
     data = json.loads((folder(root) / (name + '.json')).read_text(encoding='utf-8'))
@@ -70,6 +77,27 @@ def read_map(root, name):
         x,y = rect['offset']; w,h = rect['size']
         if not re.fullmatch(r'[a-zA-Z0-9_.-]+',key) or any(type(v) is not int for v in (x,y,w,h)) or min(x,y)<0 or min(w,h)<=0 or x+w>data['width'] or y+h>data['height']:
             raise ValueError(f'Invalid icon rectangle: {key}')
+    crops = data.get('presentationCrops', {})
+    if not isinstance(crops, dict) or set(crops) - data['sprites'].keys():
+        raise ValueError('Presentation crops must reference existing atlas sprites')
+    projected = dict(data['sprites']) if presentation and crops else None
+    for key, crop in crops.items():
+        cell = data['sprites'][key]
+        if (not isinstance(crop, dict) or set(crop) != {'offset', 'size'}
+                or not isinstance(crop['offset'], list) or len(crop['offset']) != 2
+                or not isinstance(crop['size'], list) or len(crop['size']) != 2):
+            raise ValueError(f'Invalid presentation crop: {key}')
+        x,y = crop['offset']; w,h = crop['size']
+        if (any(type(v) is not int for v in (x,y,w,h)) or min(x,y)<0 or w<=0 or h!=w
+                or x+w>cell['size'][0] or y+h>cell['size'][1]):
+            raise ValueError(f'Presentation crop must be square and inside its atlas cell: {key}')
+        if projected is not None:
+            ox,oy = cell['offset']
+            projected[key] = {'offset':[ox+x,oy+y], 'size':[w,h]}
+    if presentation:
+        data.pop('presentationCrops', None)
+        if projected is not None:
+            data['sprites'] = projected
     return data
 
 
@@ -129,7 +157,7 @@ def overview(registry):
         current = assignments(registry.root)
         rows = []
         for name in names(registry.root):
-            data = read_map(registry.root,name)
+            data = read_map(registry.root,name,presentation=True)
             row = {'name':name,'atlas':data}
             try:
                 variant = published(registry,name)

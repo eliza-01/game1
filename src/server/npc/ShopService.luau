@@ -41,7 +41,8 @@ end
 
 function Service.GetTitle(shopId)
     local shop = resolve(shopId)
-    return if shop then shop.title else nil
+    if shop then return shop.title, shop.iconKey end
+    return nil, nil
 end
 
 local function permitted(player, session)
@@ -73,7 +74,7 @@ function Service.Open(player, shopId, npc)
     end
     Interaction.OpenWindow(player, npc, "blacksmith", {
         shopId = shopId, revision = catalog.revision, npcName = npc:GetAttribute("NpcDisplayName"),
-        title = shop.title, pages = book.pages, session = current.token, nextSeq = current.seq,
+        title = shop.title, iconKey = shop.iconKey, pages = book.pages, session = current.token, nextSeq = current.seq,
     })
 end
 

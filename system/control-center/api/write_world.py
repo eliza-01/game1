@@ -148,6 +148,15 @@ def route(path, body, deps):
         except (ValueError, OSError, RuntimeError, KeyError) as error:
             return 400, {'error': str(error)}
 
+    if path == '/api/options/hud-controls':
+        from services.hud_control_settings import HudControlsConflict
+        try:
+            return 200, deps['options_store'].update_hud_controls(body())
+        except HudControlsConflict as error:
+            return 409, {'error': str(error)}
+        except (ValueError, OSError, TypeError) as error:
+            return 400, {'error': str(error)}
+
     if not path.startswith(('/api/interface-icons/', '/api/texture-atlases', '/api/location-assets', '/api/npc-spawns', '/api/monster-spawns', '/api/options', '/api/locations', '/api/timelines',)):
         return None
 

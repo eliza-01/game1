@@ -34,9 +34,9 @@
       if(!enabled)fields[key].value='0';
     }
   }
-  const isSweetHome=row=>row?.id==='sweet_home'&&row.effect.type==='teleport';
+  const isTeleport=row=>row?.effect?.type==='teleport';
   function updateTeleport() {
-    const active=isSweetHome(snapshot?.skills.find(item=>item.id===select.value));
+    const active=isTeleport(snapshot?.skills.find(item=>item.id===select.value));
     const withProp=active&&Boolean(fields.castPropModel.value);
     teleportPanel.hidden=!active;
     fields.castPropModel.disabled=!active||fields.castPropModel.options.length<2;
@@ -78,7 +78,8 @@
     drawPresentationField(form.elements.castVfx,current.vfx,choices.vfx||[],soundKey,'skills-vfx-help',
       'Visual preset during casting.','No cast VFX presets available.');
     const castAnimations=(choices.animation||[]).filter(choice=>choice.scope!=='skill'||
-      choice.slot===`${row.id}_cast`||(choice.slot==='cast'&&row.kind==='spell'));
+      choice.slot===`${row.id}_cast`||(choice.slot==='cast'&&row.kind==='spell')||
+      (choice.slot==='sweet_home_cast'&&['town_teleport','house_teleport'].includes(row.id)));
     drawPresentationField(form.elements.castAnimation,animationKey(current.animation),castAnimations,animationKey,'skills-animation-help',
       'Published one-shot animation compatible with playable rigs.','Publish a matching cast in Animations → Skill, then select it here.');
     drawPresentationField(form.elements.castSound,current.sound,choices.sound||[],soundKey,'skills-sound-help',
@@ -104,7 +105,7 @@
     if(!row)return;
     document.getElementById('skills-kind').textContent=row.kind==='spell'?'Spell':'Physical';
     document.getElementById('skills-rank').textContent=row.rank;
-    document.getElementById('skills-effect').textContent=row.effect.type;
+    document.getElementById('skills-effect').textContent=isTeleport(row) ? (row.effect.destination==='square'?'Teleport to town square':'Teleport to own plot') : row.effect.type;
     form.elements.nameEn.value=row.name['en-us']||'';
     form.elements.nameRu.value=row.name['ru-ru']||'';
     form.elements.descriptionEn.value=row.description['en-us']||'';
@@ -174,7 +175,7 @@
       }
     }
     if(form.elements.castSound.value)presentation.sound=form.elements.castSound.value;
-    if(isSweetHome(row)) {
+    if(isTeleport(row)) {
       const arrival={};
       if(fields.castPropModel.value) {
         const prop={weaponSlug:fields.castPropModel.value};

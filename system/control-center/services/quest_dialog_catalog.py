@@ -14,6 +14,10 @@ from services.quest_drafts import QuestDrafts, instant_author_title, validate_dr
 from services import quest_definitions, quest_revision_updates, npc_roles
 
 
+SHOP_ICON_GROUPS = {**ICON_GROUPS, 'Shops': ('WeaponShop','Forge','Woodworking','SickleAndHammer')}
+SHOP_ICON_KEYS = frozenset(ICON_KEYS) | frozenset(SHOP_ICON_GROUPS['Shops'])
+
+
 class QuestDialogCatalog:
     def __init__(self, root: Path, localization=None, *, role_localization=None, npc_spawns=None):
         self.root = root
@@ -75,7 +79,7 @@ class QuestDialogCatalog:
                     legacy_labels[ident] = label
         return {**data, 'texts': texts, 'npcIdentityPreview': identities, 'instantLegacyAuthorTitles': legacy_labels,
                 'capabilities': sorted(capabilities), 'shops': shops, 'shopBindings': shop_views,
-                'shopPublication': publication, 'shopIconGroups': ICON_GROUPS,
+                'shopPublication': publication, 'shopIconGroups': SHOP_ICON_GROUPS,
                 'roleEditor': self.role_localization is not None and self.npc_spawns is not None,
                 'rolePlacements': role_placements, 'presentationByDefinition': effective}
 
@@ -402,6 +406,9 @@ class QuestDialogCatalog:
             if not title.strip():
                 raise ValueError('Shop title must not be blank')
             previous = data['shops'].get(shop_id, {})
+            shop_icon = shop.get('iconKey', previous.get('iconKey',''))
+            if shop_icon not in SHOP_ICON_KEYS:
+                raise ValueError('Shop icon is not registered')
             old_pages = {page['id']:page for page in previous.get('pages', [])}
             pages = shop.get('pages')
             if not isinstance(pages, list) or not pages:
@@ -416,7 +423,7 @@ class QuestDialogCatalog:
                 page_ids.add(page_id)
                 page_title = self._item_ref(page.get('title'), f'page {page_index} title')
                 page_icon = page.get('iconKey', '')
-                if page_icon not in ICON_KEYS:
+                if page_icon not in SHOP_ICON_KEYS:
                     raise ValueError(f'page {page_index} icon is not registered')
                 recipes = page.get('recipes')
                 if not isinstance(recipes, list) or len(recipes) > 20:
@@ -450,6 +457,8 @@ class QuestDialogCatalog:
                                                'ingredients': normalized_ingredients})
                 normalized_pages.append({'id': page_id, 'title': page_title, 'iconKey': page_icon, 'recipes': normalized_recipes})
             updated = {'id': shop_id, 'title': title, 'pages': normalized_pages}
+            if shop_icon:
+                updated['iconKey'] = shop_icon
             if data['shops'].get(shop_id) == updated:
                 return self.snapshot()
             data['shops'][shop_id] = updated

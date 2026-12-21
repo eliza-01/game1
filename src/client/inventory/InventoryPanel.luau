@@ -1,6 +1,7 @@
 -- Desktop inventory layout and character projections.
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
+local Controls = require(script.Parent.Parent:WaitForChild("HudControlView"))
 local HeaderDrag = require(script.Parent.Parent:WaitForChild("WindowHeaderDrag"))
 local Panel = {}
 local INK = Color3.fromRGB(239,234,223)
@@ -82,15 +83,15 @@ function Panel.Create(gui, config)
     local toggle = place(Instance.new("TextButton"),gui,"InventoryToggle",0,0,44,44,4)
     toggle.AnchorPoint = Vector2.new(1,1)
     toggle.Position = UDim2.new(1,-16,1,-14)
-    Icons.Apply(toggle,"InventoryToggle",nil,1)
+    Controls.Apply(toggle,"InventoryToggle",{frame=false,iconScale=1})
     local journal = place(Instance.new("TextButton"),gui,"QuestToggle",0,0,44,44,4)
     journal.AnchorPoint = toggle.AnchorPoint
-    Icons.Apply(journal,"QuestToggle",nil,1)
+    Controls.Apply(journal,"QuestToggle",{frame=false,iconScale=1})
     local mobileJournal = place(Instance.new("TextButton"),root,"QuestToggleMobile",0,0,44,44,4)
     mobileJournal.AnchorPoint = Vector2.new(0,1)
     mobileJournal.Position = UDim2.new(0,CORNER_X,1,-CORNER_Y)
     mobileJournal.Visible = false
-    Icons.Apply(mobileJournal,"QuestToggle",nil,1)
+    Controls.Apply(mobileJournal,"QuestToggle",{frame=false,iconScale=1,touchOnly=true})
     local close = button(root,"Close",WIDTH-CORNER_X-CLOSE_WIDTH,CORNER_Y,CLOSE_WIDTH,32)
     close.Text = "×"
     close.TextSize = 23
@@ -133,6 +134,20 @@ function Panel.Create(gui, config)
     local tabs = {}
     for i,key in ipairs({"all","gear","materials","keys","social","skills"}) do
         tabs[key] = button(root,"Tab_"..key,267+(i-1)*73,64,70,32)
+    end
+    -- Keep the real localized tab as the input/focus target and loading fallback.
+    -- The optional atlas sprite must never turn it into a blank button.
+    if Icons.Has("SkillsToggle") then
+        local tab = tabs.skills
+        local _, canvas = Icons.Mount(tab, "SkillsToggle", nil, .88)
+        local image = canvas:FindFirstChild("AtlasSprite")
+        local function updateSkillTabArt()
+            local loaded = image ~= nil and image.Image ~= "" and image.IsLoaded
+            canvas.Visible = loaded
+            tab.TextTransparency = if loaded then 1 else 0
+        end
+        if image then image:GetPropertyChangedSignal("IsLoaded"):Connect(updateSkillTabArt) end
+        updateSkillTabArt()
     end
     local function translate()
         local function name(key) return Language.Translate("hud.inventory_"..key) end
@@ -182,10 +197,16 @@ function Panel.Create(gui, config)
             divider.Size = UDim2.fromOffset(1,if touch then panelHeight-84 else 400)
             close.Position = UDim2.fromOffset(panelWidth-CORNER_X-CLOSE_WIDTH,CORNER_Y)
             journal.Visible,mobileJournal.Visible = not touch,touch==true
+            local questSize=Controls.FramePx("QuestToggle",touch)
             if touch then
-                local edge=math.clamp(40/scale.Scale,44,72)
+                local freeHeight=panelHeight-CORNER_Y-(98+3*23+21)-5
+                local freeWidth=gearX-CORNER_X-8
+                local edge=if questSize>0 then math.max(1,math.min(questSize/scale.Scale,freeWidth,freeHeight))
+                    else math.clamp(40/scale.Scale,44,72)
                 mobileJournal.Size=UDim2.fromOffset(edge,edge)
             else
+                local edge=if questSize>0 then math.max(1,math.min(questSize,math.floor(width*.26),math.floor(height*.25))) else 44
+                journal.Size=UDim2.fromOffset(edge,edge)
                 journal.Position=UDim2.new(toggle.Position.X.Scale,toggle.Position.X.Offset,
                     toggle.Position.Y.Scale,toggle.Position.Y.Offset-toggle.Size.Y.Offset-7)
             end

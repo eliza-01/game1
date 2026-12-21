@@ -12,6 +12,8 @@ local PublishedDebugAccess = require(Shared:WaitForChild("dev"):WaitForChild("Pu
 
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
+local SettingsLauncher = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("SettingsLauncherView"))
+local UiInputMode = require(script.Parent.Parent:WaitForChild("UiInputMode"))
 local Controller = {}
 local started = false
 local DARK = Color3.fromRGB(18, 22, 29)
@@ -264,6 +266,10 @@ function Controller.Start()
         end
         local function resize()
             local viewport = gui.AbsoluteSize
+            local settingsEdge,_,_,settingsTop=SettingsLauncher.Resolve(viewport.X,viewport.Y)
+            local buttonTop=settingsTop+settingsEdge+6
+            launcher.Position=UDim2.fromOffset(14,buttonTop)
+            panel.Position=UDim2.fromOffset(14,buttonTop+50)
             local camera = workspace.CurrentCamera
             local desktop = if camera then camera.ViewportSize else viewport
             panel.Size = UDim2.fromOffset(math.min(294, math.max(220, desktop.X - 28)), math.min(365, math.max(218, desktop.Y - 158)))
@@ -277,6 +283,9 @@ function Controller.Start()
         end)
         close.Activated:Connect(function() panel.Visible = false end)
         gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+        local layoutMode=UiInputMode.WatchLayout(resize)
+        local adjacentLayout=SettingsLauncher.WatchGeometry(resize)
+        gui.Destroying:Once(function() layoutMode:Disconnect();adjacentLayout:Disconnect() end)
         player.CharacterAdded:Connect(function() if panel.Visible then refresh() end end)
     end)
 end

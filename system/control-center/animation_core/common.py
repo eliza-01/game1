@@ -161,9 +161,9 @@ def filename_rule_catalog(character_id: str = "") -> list[dict]:
         rows.append(dict(scope="skill", context="skill", group="cast", state="cast",
                          label="Shared spell cast", variants=True, variantPattern="01..n", hintOnly=True,
                          canonicalFilename="human_common_skill_cast_01.rbxm"))
-        rows.append(dict(scope="skill", context="skill", group="cast", state="sweet_home_cast",
+        rows.append(dict(scope="skill", context="skill", group="cast", state="town_teleport_cast",
                          label="Skill ID + cast", variants=True, variantPattern="01..n", hintOnly=True,
-                         canonicalFilename=(archetype or "human_common") + "_skill_sweet_home_cast_01.rbxm"))
+                         canonicalFilename=(archetype or "human_common") + "_skill_town_teleport_cast_01.rbxm"))
 
     for weapon_set in WEAPON_SETS:
         for definition in _catalog_for_weapon(weapon_set).values():

@@ -286,6 +286,16 @@ function Controller.Start()
                 padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
                 padding.Parent = button
             end
+            if option and option.type == "open_shop" and type(option.iconKey) == "string" and Icons.Has(option.iconKey) then
+                -- Keep equal gutters around the centered title, including at mobile widths.
+                local pad = Instance.new("UIPadding")
+                pad.PaddingLeft, pad.PaddingRight = UDim.new(0,36), UDim.new(0,36)
+                pad.Parent = button
+                local shopIcon = mount(button,"ShopIcon",option.iconKey,26)
+                shopIcon.AnchorPoint = Vector2.new(0,.5)
+                shopIcon.Position = UDim2.new(0,-31,.5,0)
+                button.TextTruncate = Enum.TextTruncate.AtEnd
+            end
             button.LayoutOrder = count
             button.Font = Enum.Font.GothamBold
             button.TextSize = 15

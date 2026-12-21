@@ -9,7 +9,7 @@ function Layout.Hotbar(width)
     return {size=size, gap=gap, bottom=bottom, width=Layout.HotbarSlots*(size+gap)-gap}
 end
 
-function Layout.Resolve(width, height, reserveHotbar)
+local function nativeLayout(width, height, reserveHotbar)
     -- One scale for the whole cluster: preserve the reference proportions.
     -- The width cap keeps the floating stick and action cluster independent.
     local short = math.max(1, math.min(width, height))
@@ -88,13 +88,115 @@ function Layout.Resolve(width, height, reserveHotbar)
     }
 end
 
+-- Each authored square is a real action hitbox. Keep the four reserved skill
+-- slots on an arc above the resized combat row, then fit the whole cluster
+-- against the safe viewport without reserving or moving the movement stick.
+function Layout.Resolve(width, height, reserveHotbar, request)
+    local base = nativeLayout(width,height,reserveHotbar)
+    if not request then return base end
+    local function desired(value, default, maxSize)
+        return if type(value) == "number" and value > 0 then math.clamp(value,1,maxSize) else default
+    end
+    local attackWanted=desired(request.Attack,base.attack.size,144)
+    local jumpWanted=desired(request.Jump,base.jump.size,88)
+    local aimWanted=desired(request.Aim,base.aim.size,88)
+    if attackWanted==base.attack.size and jumpWanted==base.jump.size and aimWanted==base.aim.size then
+        return base
+    end
+    if width<24 or height<24 then return base end
+    local gap=base.gap
+    local right=2
+    local floorY=math.floor(base.stick*.07/1.06)
+    local gutter=base.margin+base.stick+gap
+    local footer=if reserveHotbar then Layout.Hotbar(width) else nil
+    local function fitAxis(wanted,native,factor)
+        return math.floor(if wanted>native then native+(wanted-native)*factor else wanted)
+    end
+    for step=0,12 do
+        local factor=1-step/12
+        local attackSize=fitAxis(attackWanted,base.attack.size,factor)
+        local jumpSize=fitAxis(jumpWanted,base.jump.size,factor)
+        local aimSize=fitAxis(aimWanted,base.aim.size,factor)
+        local skillSize=math.max(1,math.floor(math.min(base.skills[1].size,attackSize*.46)))
+        local attack={size=attackSize,x=right,y=floorY}
+        local jump={size=jumpSize,x=attack.x+attack.size+gap,y=floorY}
+        local aim={size=aimSize,x=jump.x+jump.size+gap,y=floorY}
+        local rowTop=floorY+math.max(attackSize,jumpSize,aimSize)
+        local cx,cy=right+attackSize/2,floorY+attackSize/2
+        local radius=attackSize*1.28
+        local first,last=math.rad(10),math.acos((skillSize-attackSize)/(2*radius))
+        local skills={}
+        local minBottom=math.huge
+        for i=1,4 do
+            local angle=first+(last-first)*(i-1)/3
+            local x=if i==4 then right else math.floor(cx+radius*math.cos(angle)-skillSize/2+.5)
+            local y=math.floor(cy+radius*math.sin(angle)-skillSize/2+.5)
+            skills[i]={size=skillSize,x=x,y=y}
+            minBottom=math.min(minBottom,y)
+        end
+        local liftArc=math.max(0,rowTop+gap-minBottom)
+        for _,box in ipairs(skills) do box.y+=liftArc end
+        local boxes={attack,jump,aim,table.unpack(skills)}
+        local footLeft, footRight=if footer then (width-footer.width)/2 else 0, if footer then (width+footer.width)/2 else 0
+        local footLift=0
+        local maxLeft,maxTop=0,0
+        for _,box in ipairs(boxes) do
+            local left=width-box.x-box.size
+            if footer and left<footRight+gap and left+box.size>footLeft-gap
+                and box.y<footer.bottom+footer.size+gap and box.y+box.size>footer.bottom-gap then
+                footLift=math.max(footLift,footer.bottom+footer.size+gap-box.y)
+            end
+            maxLeft,maxTop=math.max(maxLeft,box.x+box.size),math.max(maxTop,box.y+box.size)
+        end
+        if maxLeft<=width-gutter and maxTop+footLift+gap<=height then
+            if footLift>0 then
+                for _,box in ipairs(boxes) do box.y+=footLift end
+            end
+            base.attack,base.jump,base.aim,base.skills=attack,jump,aim,skills
+            base.clusterWidth=maxLeft-base.margin
+            base.contextBottom=maxTop+footLift+gap
+            return base
+        end
+    end
+    return base
+end
+
+-- Search the usual lane above combat, then the narrow lane left of the
+-- reflowed cluster. The latter must also clear the stick and centered footer.
+local function contextLanes(width,height,bounds,preferredWidth)
+    local gap=math.max(1,bounds.gap)
+    local footer=Layout.Hotbar(width)
+    local footLeft,footRight=(width-footer.width)/2,(width+footer.width)/2
+    local function lane(x,y,ceiling)
+        local right=width-x
+        local w=math.max(0,math.min(preferredWidth,right-bounds.margin))
+        local left=right-w
+        if w>0 and left<footRight+gap and right>footLeft-gap then
+            y=math.max(y,footer.bottom+footer.size+gap)
+        end
+        if w>0 and left<bounds.margin+bounds.stick+gap and right>bounds.margin-gap then
+            y=math.max(y,bounds.stickBottom+bounds.stick+gap)
+        end
+        return {x=x,y=y,width=w,height=math.max(0,ceiling-y)}
+    end
+    return lane(bounds.margin,bounds.contextBottom,height-bounds.weapon.height-gap),
+        lane(bounds.margin+bounds.clusterWidth+gap,bounds.margin,height-bounds.margin)
+end
+
 -- Keep the context dock independent of the combat hit targets even on very
 -- short landscape views. In compact mode it sits to the left of the cluster.
-function Layout.Context(width, height, panelHeight, preferredWidth)
-    local bounds = Layout.Resolve(width, height, true)
+function Layout.Context(width, height, panelHeight, preferredWidth, request)
+    local bounds = Layout.Resolve(width, height, true, request)
     local right = bounds.margin
     local bottom = bounds.contextBottom
     local desiredWidth = math.min(preferredWidth or bounds.contextWidth, width - 2*bounds.margin)
+    if request then
+        local main, side=contextLanes(width,height,bounds,desiredWidth)
+        if main.height>=panelHeight then return main end
+        if side.height>=panelHeight and side.width>=math.min(82,desiredWidth) then return side end
+        local best=if side.width*side.height>main.width*main.height then side else main
+        if best.width>0 and best.height>0 then return best end
+    end
     local panelWidth = desiredWidth
     if bottom + panelHeight > height - bounds.weapon.height then
         right = bounds.margin + bounds.clusterWidth + bounds.gap
@@ -114,11 +216,23 @@ end
 
 -- One horizontal row above the skill arc. Reserve both slots so the lock
 -- stays on the left and the door on the right as actions appear/disappear.
-function Layout.InteractionIcons(width, height, preferredSize)
-    local bounds = Layout.Resolve(width, height, true)
+function Layout.InteractionIcons(width, height, preferredSize, request)
+    local bounds = Layout.Resolve(width, height, true, request)
     local gap = bounds.gap
     local right = bounds.margin
     local bottom = bounds.contextBottom
+    if request then
+        local main,side=contextLanes(width,height,bounds,2*preferredSize+gap)
+        local function fit(lane)
+            return math.min(preferredSize,math.floor(lane.height),math.floor((lane.width-gap)/2))
+        end
+        local size=fit(main)
+        local chosen=main
+        if size<preferredSize and fit(side)>size then chosen=side;size=fit(side) end
+        if size>0 then
+            return {size=size,gap=gap,x=chosen.x,y=chosen.y,width=2*size+gap}
+        end
+    end
     local available = height - bounds.weapon.height - gap - bottom
     if available < preferredSize then
         -- Stay above skills; move left of weapon slots on short displays.

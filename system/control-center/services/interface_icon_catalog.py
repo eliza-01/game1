@@ -1,6 +1,5 @@
 """Read-only authored UI atlas projection. Publication belongs to AtlasRegistry."""
 import base64
-import json
 import hashlib
 
 from services.atlas_source_review import AtlasSourceReview
@@ -20,22 +19,14 @@ def refresh_gameplay_moderation(registry, *, api_key, name=GAMEPLAY_ATLAS):
 
 
 def gameplay_catalog(registry, name=GAMEPLAY_ATLAS):
-    from services.gameplay_icon_library import names
-    if name not in names(registry.root):
-        raise ValueError("Unknown gameplay atlas")
-    folder = registry.root / 'assets/authoring/ui'
-    image = folder / (name + '.png')
-    data = json.loads((folder / (name + '.json')).read_text(encoding='utf-8'))
+    from services.gameplay_icon_library import read_map
+    data = read_map(registry.root, name, presentation=True)
+    image = registry.root / 'assets/authoring/ui' / data['image']
     review = AtlasSourceReview(registry).inspect(str(image))
     if data['image'] != image.name or (data['width'], data['height']) != (review['width'], review['height']):
         raise ValueError('Gameplay atlas image and rectangle map do not match')
     if review['filename'] != image.name:
         raise ValueError('Gameplay atlas filename is not canonical')
-    for name, rect in data['sprites'].items():
-        x, y = rect['offset']
-        w, h = rect['size']
-        if any(type(v) is not int for v in (x, y, w, h)) or min(x, y) < 0 or min(w, h) <= 0 or x+w > data['width'] or y+h > data['height']:
-            raise ValueError(f'Invalid gameplay atlas rectangle: {name}')
     png = image.read_bytes()
     # Do not send two downscaled copies along with the original preview.
     review.pop('oldPreview', None)

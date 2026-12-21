@@ -13,8 +13,7 @@ local Catalog = require(ReplicatedStorage:WaitForChild("Game1Shared")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local Options = require(Shared:WaitForChild("GameOptions"))
 local Access = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
-local HudCornerLayout = require(script.Parent.Parent:WaitForChild("HudCornerLayout"))
-local Theme = require(script.Parent.Parent:WaitForChild("HudButtonTheme"))
+local UiInputMode = require(script.Parent.Parent:WaitForChild("UiInputMode"))
 local LauncherView = require(script.Parent:WaitForChild("SettingsLauncherView"))
 local ActionRegistry = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileActionRegistry"))
 local Controller = {}
@@ -52,23 +51,15 @@ function Controller.Start()
     gui.Name = "Game1LanguageMenu"
     gui.DisplayOrder = 301
     gui.ResetOnSpawn = false
-    gui.IgnoreGuiInset = false
+    gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
     gui.Parent = player:WaitForChild("PlayerGui")
 
     local launcher = Instance.new("TextButton")
     launcher.Name = "ChangeLanguage"
     launcher.AnchorPoint = Vector2.zero
-    launcher.Position = UDim2.fromOffset(HudCornerLayout.SettingsLeft, HudCornerLayout.SettingsTop)
-    launcher.Size = UDim2.fromOffset(HudCornerLayout.SettingsSize, HudCornerLayout.SettingsSize)
-    launcher.Font = Enum.Font.GothamBold
-    launcher.TextSize = 27
-    launcher.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    launcher.TextColor3 = Color3.fromRGB(0, 0, 0)
-    launcher.BorderSizePixel = 0
+    LauncherView.Decorate(launcher)
+    LauncherView.Resize(launcher,gui.AbsoluteSize.X,gui.AbsoluteSize.Y)
     launcher.Parent = gui
-    corner(launcher, HudCornerLayout.SettingsSize / 2)
-    if UserInputService.TouchEnabled then Theme.Apply(launcher) end
-    LauncherView.Decorate(launcher, UserInputService.TouchEnabled)
 
     local shade = Instance.new("Frame")
     shade.Name = "ModalBackdrop"
@@ -325,6 +316,7 @@ function Controller.Start()
     State.Changed:Connect(paint)
     paint()
     local function resize()
+        LauncherView.Resize(launcher,gui.AbsoluteSize.X,gui.AbsoluteSize.Y)
         local width = math.max(1, math.min(460, gui.AbsoluteSize.X - 24))
         local height = math.max(1, math.min(456, gui.AbsoluteSize.Y - 24))
         local compact = height < 360
@@ -356,6 +348,9 @@ function Controller.Start()
         settingsAction.TextSize = if compact then 12 else 15
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+    local layoutMode=UiInputMode.WatchLayout(resize)
+    local adjacentLayout=LauncherView.WatchGeometry(resize)
+    gui.Destroying:Once(function() layoutMode:Disconnect();adjacentLayout:Disconnect() end)
     for _, item in pairs(settingsTabs) do item.Activated:Connect(function() task.defer(resize) end) end
     shade:GetPropertyChangedSignal("Visible"):Connect(resize)
     resize()

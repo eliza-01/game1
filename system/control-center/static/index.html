@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="kanban.css?v=539">
 <link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
-<link rel="stylesheet" href="interface-icons.css?v=739">
+<link rel="stylesheet" href="interface-icons.css?v=hud-controls-3">
 <link rel="stylesheet" href="sounds.css?v=8337">
 <link rel="stylesheet" href="items.css?v=npc-ux2">
 <link rel="stylesheet" href="npc-interactions.css?v=role-editor-1">
@@ -523,6 +523,7 @@
 <button id="interface-nav-gameplay" type="button" class="primary" aria-pressed="true">Icons / Gameplay</button>
 <button id="interface-nav-monsters" type="button" aria-pressed="false">Icons / Monsters</button>
 <button id="interface-nav-buffs" type="button" aria-pressed="false">Skills / Buffs</button>
+<button id="interface-nav-hud-controls" type="button" aria-pressed="false">HUD Controls</button>
 </div>
 <section id="interface-gameplay-panel" class="panel character-card">
 <div class="section-title"><div><span>Interface / Icons</span><h3>Gameplay icon assignments</h3></div><span id="gameplay-atlas-state" class="pill">Loading…</span></div>
@@ -532,7 +533,7 @@
   <div class="icon-editor-column"><h4>01 · Buttons &amp; HUD</h4><label>Search controls<input id="gameplay-atlas-control-search" type="search" placeholder="Attack, weapon, door…"></label><div id="gameplay-atlas-controls" class="icon-editor-controls" role="group" aria-label="Select a control"></div></div>
   <div class="icon-editor-column"><h4>02 · Atlas library</h4><div id="gameplay-atlas-selection" class="icon-editor-selection" aria-live="polite"></div>
   <label>Atlas<select id="gameplay-atlas-library"></select></label>
-  <div class="actions"><button id="gameplay-atlas-publish" class="primary" type="button" disabled>Publish atlas</button><button id="gameplay-atlas-moderation-check" type="button" disabled>Check moderation</button><button id="gameplay-atlas-reset" type="button" disabled>Use default icon</button></div>
+  <div class="actions"><button id="gameplay-atlas-publish" class="primary" type="button" disabled>Publish atlas</button><button id="gameplay-atlas-moderation-check" type="button" disabled>Check moderation</button><button id="gameplay-atlas-presets" type="button" hidden disabled>Use suggested bindings</button><button id="gameplay-atlas-reset" type="button" disabled>Use default icon</button></div>
   <p id="gameplay-atlas-meta" class="muted"></p><p id="gameplay-atlas-moderation" class="muted"></p>
   <label>Find icon<input id="gameplay-atlas-sprite-search" type="search" placeholder="Icon name or cell…"></label>
   <div id="gameplay-atlas-tiles" class="icon-editor-tiles" role="group" aria-label="Choose an icon"></div>
@@ -551,7 +552,28 @@
 <span class="eyebrow">Interface / Skills</span><h3>Buffs</h3>
 <p class="muted">Player buff icons · runtime HUD preview</p>
 <div id="buff-icon-preview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px"></div>
-</section></div>
+</section>
+<section id="interface-hud-controls-panel" class="panel character-card" hidden>
+  <div class="section-title"><div><span>Interface / HUD</span><h3>Button sizes &amp; frames</h3></div></div>
+  <p class="muted">Desktop and mobile are saved separately. Clear a size or enter 0 to use Auto. Button size changes both the frame and clickable area; the usable screen space may limit the actual size.</p>
+  <p class="muted">Icon size is a percentage of the frame. Above 100%, art can extend past the frame without adding a clickable area. Attack and Jump have a built-in rim that scales with their artwork.</p>
+  <div class="actions" role="group" aria-label="HUD device">
+    <button type="button" class="primary" data-hud-device="desktop" data-label="Desktop" aria-pressed="true" disabled>Desktop</button>
+    <button type="button" data-hud-device="mobile" data-label="Mobile" aria-pressed="false" disabled>Mobile</button>
+  </div>
+  <p id="hud-controls-status" role="status" aria-live="polite"></p>
+  <form id="hud-controls-form" novalidate hidden>
+    <p id="hud-controls-reference" class="muted" hidden></p>
+    <div id="hud-controls-rows"></div>
+  </form>
+  <div class="actions">
+    <button id="hud-controls-save" form="hud-controls-form" class="primary" type="submit" aria-describedby="hud-controls-save-help" disabled>Save this device</button>
+    <button id="hud-controls-reset" type="button" disabled>Reset this device to defaults</button>
+    <button id="hud-controls-reload" type="button">Reload saved settings</button>
+    <small id="hud-controls-save-help" class="muted" aria-live="polite"></small>
+  </div>
+</section>
+</div>
 <div id="sockets-view" hidden>
 <div class="panel socket-toolbar"><div class="socket-page-title"><span class="eyebrow">world interaction</span><h2>Sockets</h2></div>
 <div class="socket-nav" role="group" aria-label="Socket sections"><button id="socket-nav-real_estate" type="button">Real Estate</button><button id="socket-nav-location_assets" type="button">Location Assets</button><button id="socket-nav-settings" type="button">Settings</button></div><button id="socket-refresh" type="button">Refresh</button></div>
@@ -1563,7 +1585,7 @@
       </fieldset>
       <div id="skills-teleport-cast" hidden>
         <fieldset class="skills-group">
-          <legend>Sweet Home: cast prop and arrival</legend>
+          <legend>Teleport: cast prop and arrival</legend>
           <label class="skills-field"><span>Glowing prop model</span><select name="castPropModel" aria-describedby="skills-cast-prop-help" disabled></select><small id="skills-cast-prop-help"></small></label>
           <div id="skills-cast-prop-angles" class="skills-presentation-fields" role="group" aria-label="Prop rotation on local model axes" hidden>
             <label class="skills-field"><span>Local X rotation (&deg;)</span><input name="rotationXDeg" type="number" min="-180" max="180" step="any" placeholder="0" disabled></label>
@@ -1677,7 +1699,8 @@
 <script src="npc-roles.js?v=1"></script>
 <script src="quest-dialogs.js?v=quest-active-version-1"></script>
 <script src="character-assets.js?v=8334-skill-1"></script>
-<script src="interface-icons.js?v=739"></script>
+<script src="hud-controls.js?v=7"></script>
+<script src="interface-icons.js?v=hud-controls-1"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>
 <script src="character-animation-ui.js?v=8336-common-retained"></script>

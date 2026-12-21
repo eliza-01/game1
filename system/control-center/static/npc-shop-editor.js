@@ -89,7 +89,17 @@
     });
     const focus = key => editor.querySelector('[data-field="'+key+'"]')?.focus();
     const name=field('Название магазина',shop.title,'title',v=>{shop.title=v;});
+    function iconField(caption,value){
+      const icon = el('select'); icon.setAttribute('aria-label',caption); icon.append(new Option('Без иконки',''));
+      for (const [group,keys] of Object.entries(catalog.shopIconGroups || {})) {
+        const opt = el('optgroup'); opt.label=group; keys.forEach(v=>opt.append(new Option(v,v))); icon.append(opt);
+      }
+      if (value.iconKey && ![...icon.options].some(o=>o.value===value.iconKey)) icon.append(new Option(value.iconKey+' (неизвестная иконка)',value.iconKey));
+      icon.value=value.iconKey || ''; icon.onchange=()=>{value.iconKey=icon.value;edit();};
+      return label(caption,icon);
+    }
     name.className='shop-name-field';nameSlot(name);
+    nameSlot(iconField('Иконка магазина',shop));
     editor.append(layout);
     const compactAction=(glyph,name,run,danger=false)=>{
       const control=button(glyph,run,'shop-icon-action'+(danger?' quiet-danger':''));
@@ -116,13 +126,7 @@
       const pageTitle = field('Название раздела',page.title,'page-title',v=>{
         page.title=v; pageBar.querySelector('[aria-pressed="true"] b').textContent=v || 'Без названия';
       });
-      const icon = el('select'); icon.setAttribute('aria-label','Иконка раздела'); icon.append(new Option('Без иконки',''));
-      for (const [group,keys] of Object.entries(catalog.shopIconGroups || {})) {
-        const opt = el('optgroup'); opt.label=group; keys.forEach(v=>opt.append(new Option(v,v))); icon.append(opt);
-      }
-      if (page.iconKey && ![...icon.options].some(o=>o.value===page.iconKey)) icon.append(new Option(page.iconKey+' (неизвестная иконка)',page.iconKey));
-      icon.value=page.iconKey || ''; icon.onchange=()=>{page.iconKey=icon.value;edit();};
-      const settings = el('div',undefined,'shop-page-settings'); settings.append(pageTitle,label('Иконка раздела',icon));
+      const settings = el('div',undefined,'shop-page-settings'); settings.append(pageTitle,iconField('Иконка раздела',page));
       const pageActions=el('div',undefined,'npc-page-actions');
       for (const [direction,title,glyph] of [[-1,'выше','↑'],[1,'ниже','↓']]) {
         const to=entry.page+direction;

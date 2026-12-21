@@ -1,8 +1,9 @@
 -- Presentation only: combat buttons, reserved skill cells, and passive floating stick.
-local Layout = require(script.Parent:WaitForChild("MobileLayout"))
+local Layout = require(script.Parent:WaitForChild("MobileHudLayout"))
 local InputMode = require(script.Parent.Parent.Parent:WaitForChild("UiInputMode"))
 local Theme = require(script.Parent.Parent.Parent:WaitForChild("HudButtonTheme"))
 local Icons = require(script.Parent.Parent.Parent:WaitForChild("HudIcons"))
+local Controls = require(script.Parent.Parent.Parent:WaitForChild("HudControlView"))
 local View = {}
 local function resolve(gui)
     local size = gui.AbsoluteSize
@@ -60,7 +61,7 @@ local ACTION_COLORS = {
     Aim = Color3.fromRGB(27, 183, 83),
     Skill = Color3.fromRGB(255, 133, 37),
 }
-local function makeAction(gui: ScreenGui, name: string): TextButton
+local function makeAction(gui: ScreenGui, name: string, onFrame: ((boolean) -> ())?): TextButton
     local button = Instance.new("TextButton")
     button.Name = name
     button.AnchorPoint = Vector2.new(1, 1)
@@ -78,8 +79,10 @@ local function makeAction(gui: ScreenGui, name: string): TextButton
     if isSkill then
         stroke(button, ACTION_COLORS.Skill, 0.32, 2)
         if Icons.Has(name) then Icons.Apply(button, name) end
+    elseif name == "Aim" then
+        Controls.Apply(button,name,{touchOnly=true,frame=true,iconScale=.61,onFrame=onFrame})
     else
-        Icons.Apply(button, name)
+        Controls.Apply(button,name,{touchOnly=true})
     end
     return button
 end
@@ -99,7 +102,8 @@ function View.Create(playerGui: PlayerGui)
     local left = makeStick(gui, "MoveStick")
     local jump = makeAction(gui, "Jump")
     local attack = makeAction(gui, "Attack")
-    local aim = makeAction(gui, "Aim")
+    local aimFrame = true
+    local aim = makeAction(gui,"Aim",function(enabled) aimFrame = enabled end)
     local skills = {}
     for i = 1, 4 do skills[i] = makeAction(gui, "Skill" .. i) end
     local result = {gui = gui, left = left, jump = jump, attack = attack, aim = aim, skills = skills, radius = 50}
@@ -111,7 +115,7 @@ function View.Create(playerGui: PlayerGui)
         local aimOutline = aim:FindFirstChildOfClass("UIStroke")
         local attackOutline = attack:FindFirstChildOfClass("UIStroke")
         if aimOutline then
-            aimOutline.Transparency = if target then 0 else 0.65
+            aimOutline.Transparency = if target then 0 elseif aimFrame then 0.65 else 1
             aimOutline.Thickness = if target then 3 else 2
             aimOutline.Color = if target then Color3.fromRGB(255,255,255) else ACTION_COLORS.Aim
         end

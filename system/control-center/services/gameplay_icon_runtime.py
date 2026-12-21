@@ -44,7 +44,7 @@ def runtime_image_id(root):
 def render(root, asset_id, *, variants=None):
     """One client data module: authored glyphs + published atlas projection."""
     folder = root / 'assets/authoring/ui'
-    data = library.read_map(root, GAMEPLAY_ATLAS)
+    data = library.read_map(root, GAMEPLAY_ATLAS, presentation=True)
     source = (folder / 'hud_icon_glyphs.luau').read_text(encoding='utf-8')
     footer = 'return table.freeze(art)'
     if not source.rstrip().endswith(footer):
@@ -69,7 +69,7 @@ def render(root, asset_id, *, variants=None):
         if variants is None:
             from services.texture_atlas_registry import AtlasRegistry
             variants = library.resolved(AtlasRegistry(root), values)
-        maps = {name:library.read_map(root,name) for name in variants}
+        maps = {name:library.read_map(root,name,presentation=True) for name in variants}
         lines.append('art.Bindings = table.freeze({')
         for state, ref in sorted(values.items()):
             name = ref['atlas']

@@ -16,7 +16,8 @@ class ShopWindowContract(unittest.TestCase):
         window = source("src/client/npc/ShopWindow.luau")
         self.assertIn('OpenWindow(player, npc, "blacksmith", {', server)
         self.assertIn('Router.Register("blacksmith"', window)
-        self.assertIn("pages = shop.pages or {}", server)
+        self.assertIn("Offers.Build(shop, Items, backend)", server)
+        self.assertIn("title = shop.title, iconKey = shop.iconKey, pages = book.pages", server)
         self.assertIn('WaitForChild("ShopWindow")).Start()', source("src/client/init.client.luau"))
         project = json.loads(source("default.project.json"))
         self.assertEqual(
@@ -38,12 +39,17 @@ class ShopWindowContract(unittest.TestCase):
                     self.assertTrue(ingredient["slug"])
                     self.assertGreater(ingredient["count"], 0)
 
-    def test_presentation_does_not_add_a_transaction(self):
+    def test_presentation_does_not_add_a_second_transaction(self):
         for name in ("ShopWindow", "ShopUi", "ShopDetail"):
             with self.subTest(name=name):
                 code = source(f"src/client/npc/{name}.luau")
-                for term in ("FireServer", "InvokeServer", "MarketplaceService", "Heartbeat", "RenderStepped"):
+                for term in ("FireServer", "MarketplaceService", "Heartbeat", "RenderStepped"):
                     self.assertNotIn(term, code)
+                # Exactly one existing authoritative purchase request. Presentation
+                # (including the new shop icon) cannot submit or perform trades.
+                self.assertEqual(code.count("InvokeServer"), int(name == "ShopWindow"))
+                if name == "ShopWindow":
+                    self.assertIn("pcall(rpc.InvokeServer, rpc, data.session, recipe.offerKey, seq)",code)
         self.assertIn("HudIcons", source("src/client/npc/ShopUi.luau"))
 
     def test_selecting_an_offer_does_not_rebuild_the_catalog(self):

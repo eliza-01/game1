@@ -1,5 +1,5 @@
 (() => {
-  const panels = ['gameplay', 'monsters', 'buffs'];
+  const panels = ['gameplay', 'monsters', 'buffs', 'hud-controls'];
   const key = 'game1.interface.section.v1';
   const loaded = new Set();
   const cardFor = (name, icon) => {
@@ -37,7 +37,7 @@
   };
   const node = id => document.getElementById(`gameplay-atlas-${id}`);
   let gameplayBusy = false, gameplayData = null, library = null, draft = {}, selected = 'Attack', atlasName = '';
-  const labels = {Attack:'Attack · mobile',Jump:'Jump · mobile',Aim:'Auto aim · mobile',WeaponMenu:'Weapon menu · desktop',dagger:'Weapon slot · dagger',sword:'Weapon slot · sword',bigsword:'Weapon slot · greatsword',bow:'Weapon slot · bow',DoorClosed:'Door · closed',DoorOpen:'Door · open',LockClosed:'Door lock · closed',LockOpen:'Door lock · open',AppearanceLockClosed:'Appearance · locked',AppearanceLockOpen:'Appearance · unlocked',Settings:'Settings',Save:'Appearance · save',Coins:'Wallet · coins',wood:'Resource · wood',carrot:'Resource · carrot',onion:'Resource · onion',potato:'Resource · potato',meal:'Resource · meal',Skill1:'Skill slot 1',Skill2:'Skill slot 2',Skill3:'Skill slot 3',Skill4:'Skill slot 4'};
+  const labels = {Attack:'Attack · mobile',Jump:'Jump · mobile',Aim:'Auto attack · mobile',WeaponMenu:'Weapon menu · desktop',dagger:'Weapon slot · dagger',sword:'Weapon slot · sword',bigsword:'Weapon slot · greatsword',bow:'Weapon slot · bow',DoorClosed:'Door · closed',DoorOpen:'Door · open',LockClosed:'Door lock · closed',LockOpen:'Door lock · open',AppearanceLockClosed:'Appearance · locked',AppearanceLockOpen:'Appearance · unlocked',Settings:'Settings',Save:'Appearance · save',Coins:'Gold · coins',wood:'Resource · wood',carrot:'Resource · carrot',onion:'Resource · onion',potato:'Resource · potato',meal:'Resource · meal',Skill1:'Skill slot 1',Skill2:'Skill slot 2',Skill3:'Skill slot 3',Skill4:'Skill slot 4'};
   const post = (url, body) => request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const clone = obj => JSON.parse(JSON.stringify(obj));
   const equal = (a,b) => JSON.stringify(a??null)===JSON.stringify(b??null);
@@ -60,6 +60,10 @@
   };
   const controls = () => {
     const a=atlasFor(atlasName),dirty=changes();
+    const presets=a?.atlas?.recommendedBindings||{};
+    node('presets').hidden=!Object.keys(presets).length;
+    node('presets').disabled=gameplayBusy||!canAssign(a)||!Object.entries(presets).some(([k,sprite])=>
+      Object.hasOwn(library.defaults,k)&&a.atlas.sprites[sprite]&&!equal(currentRef(k),{atlas:a.name,sprite}));
     node('publish').disabled=gameplayBusy||!gameplayData||gameplayData.conflict||gameplayData.review.replacementRequired||Boolean(gameplayData.publication?.current);
     node('moderation-check').disabled=gameplayBusy||!a?.publication?.current;
     node('refresh').disabled=gameplayBusy;
@@ -135,6 +139,14 @@
   node('control-search').oninput=drawAssignments;
   node('sprite-search').oninput=drawTiles;
   node('library').onchange=()=>runGameplay(()=>selectAtlas(node('library').value));
+  node('presets').onclick=()=>{
+    const a=atlasFor(atlasName);
+    if(gameplayBusy||!canAssign(a))return;
+    for(const [k,sprite] of Object.entries(a.atlas.recommendedBindings||{})){
+      if(Object.hasOwn(library.defaults,k)&&a.atlas.sprites[sprite])draft[k]={atlas:a.name,sprite};
+    }
+    drawAssignments();drawTiles();
+  };
   node('reset').onclick=()=>{delete draft[selected];drawAssignments();drawTiles();};
   node('discard').onclick=()=>runGameplay(()=>refreshGameplay('Unsaved changes discarded.',true));
   node('save').onclick=()=>runGameplay(async()=>{
@@ -164,6 +176,7 @@
   });
   const load = (section) => {
     if (section === 'gameplay') { runGameplay(() => refreshGameplay()); return; }
+    if (section === 'hud-controls') { window.game1HudControlsOpen?.(); return; }
     if (loaded.has(section)) return;
     const monsters = section === 'monsters';
     const host = document.getElementById(monsters ? 'monster-icon-atlas-preview' : 'buff-icon-preview');

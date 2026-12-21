@@ -1,4 +1,4 @@
--- Server authority for the first session-owned spell.
+-- Server authority for session-owned starter skills.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -19,11 +19,17 @@ local Cast = require(script.Parent:WaitForChild("SkillCastState"))
 local CastMovement = require(script.Parent:WaitForChild("SkillCastMovement"))
 local Service = {}
 local started = false
-local function lookup(id)
-    if id ~= "sweet_home" then return nil end
-    if not Catalog or type(Catalog.skills) ~= "table" then return nil end
-    for _, spec in ipairs(Catalog.skills) do if spec.id == id then return spec end end
+local starterIds, definitions = {}, {}
+for _, id in ipairs({"town_teleport", "house_teleport"}) do
+    for _, spec in ipairs((Catalog and Catalog.skills) or {}) do
+        if spec.id == id then
+            definitions[id] = spec
+            table.insert(starterIds, id)
+            break
+        end
+    end
 end
+local function lookup(id) return definitions[id] end
 local function character(player)
     return if player.Parent == Players and Root.Get(player) then player.Character else nil
 end
@@ -86,14 +92,15 @@ function Service.Start()
     if started then return end
     started=true
     local folder=RS:WaitForChild("Game1Remotes")
-    local spec = lookup("sweet_home")
-    if spec and type(spec.presentation) == "table" and spec.presentation.castProp ~= nil then
-        local ok, err = pcall(function()
-            local visualConfig = require(skillsFolder:WaitForChild("SkillPresentationConfig"))
-            local prop = visualConfig.CastProp(spec.presentation)
-            if prop then require(script.Parent:WaitForChild("SkillCastVisualSource")).Publish(RS, prop.weaponSlug) end
-        end)
-        if not ok then warn("[game1][skills] cast visual source: " .. tostring(err)) end
+    for _, spec in pairs(definitions) do
+        if type(spec.presentation) == "table" and spec.presentation.castProp ~= nil then
+            local ok, err = pcall(function()
+                local visualConfig = require(skillsFolder:WaitForChild("SkillPresentationConfig"))
+                local prop = visualConfig.CastProp(spec.presentation)
+                if prop then require(script.Parent:WaitForChild("SkillCastVisualSource")).Publish(RS, prop.weaponSlug) end
+            end)
+            if not ok then warn("[game1][skills] cast visual source: " .. tostring(err)) end
+        end
     end
     local request=Instance.new("RemoteEvent");request.Name="SkillRequest";request.Parent=folder
     local state=Instance.new("RemoteEvent");state.Name="SkillState";state.Parent=folder
@@ -145,22 +152,22 @@ function Service.Start()
         if prior and now-prior<0.15 then return false end
         budgets[player]=now;return true
     end
-    request.OnServerEvent:Connect(function(player,id,mode)
+    request.OnServerEvent:Connect(function(player,id,...)
         if not allowed(player) then
             state:FireClient(player,{status="failed",skillId=if type(id)=="string" and #id<=64 then id else "",
-                destination=if type(mode)=="string" and #mode<=16 then mode else "",serial=0,
+                serial=0,
                 serverTime=Workspace:GetServerTimeNow(),reason="busy"})
             return
         end
-        local ok,reason=casts.Request(player,id,mode)
+        local ok,reason=casts.Request(player,id,...)
         if not ok then state:FireClient(player,{status="failed",skillId=if type(id)=="string" and #id<=64 then id else "",
-            destination=if type(mode)=="string" and #mode<=16 then mode else "",serial=0,serverTime=Workspace:GetServerTimeNow(),reason=reason}) end
+            serial=0,serverTime=Workspace:GetServerTimeNow(),reason=reason}) end
     end)
     snapshot.OnServerInvoke=function(player)
         if not allowed(player) then return {ready=false,error="busy"} end
         local result=casts.Snapshot(player)
-        result.ready=lookup("sweet_home")~=nil
-        result.skills=if result.ready then {"sweet_home"} else {}
+        result.ready=Catalog~=nil
+        result.skills=table.clone(starterIds)
         return result
     end
     Players.PlayerRemoving:Connect(function(player)

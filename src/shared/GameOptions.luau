@@ -63,6 +63,13 @@ function GameOptions.UiPresentationSettings(device: string): {[string]: any}
     return profiles[device] or fallback[device] or fallback.desktop
 end
 
+-- Presentation only; old projections leave every HUD control at its native defaults.
+function GameOptions.HudControlSettings(device: string): {[string]: any}
+    local profiles = Registry.hudControls
+    local source = if type(profiles) == "table" then profiles[device] else nil
+    return if type(source) == "table" then source else {}
+end
+
 -- One authoring contract for camera composition and character selection UI.
 function GameOptions.CharacterCreationSettings(): {[string]: any}
     return Registry.characterCreation or {enabled = false}

@@ -86,7 +86,6 @@ function Controller.Attach(wallet, plate)
     local watched, drag, inspectionClick = nil, nil, nil
     local characterConnections, connections = {}, {}
     local disposed = false
-    local skillDestination = "square"
     local skillClient
     local function skillRows(state)
         local folder = Shared:FindFirstChild("skills")
@@ -188,14 +187,6 @@ function Controller.Attach(wallet, plate)
     render = function()
         local layout = watched and watched:GetAttribute("EquippedWeaponHands")
         view.Render(bindings, equipped(), layout)
-        local hasSkill=false
-        for i=1,Config.HotbarSlots do
-            local row=bindings.BoundItem(i)
-            if row and row.skillId then hasSkill=true;break end
-        end
-        view.SkillMode.Visible=hasSkill and not open
-        view.SkillMode.Text=if Language.Current()=="ru-ru" then (if skillDestination=="square" then "Площадь ⇄" else "Участок ⇄")
-            else (if skillDestination=="square" then "Square ⇄" else "Plot ⇄")
         view.RenderStats(watched)
         local row = selected and bindings.Find(selected,selectedSlot)
         if not row then selected,selectedSlot=nil,nil end
@@ -340,7 +331,7 @@ function Controller.Attach(wallet, plate)
         if not canUse() or watched:GetAttribute("AttackEndsAt")~=nil then return end
         local action = actionFor(row)
         if action=="skill" then
-            if not skillClient.Cast(row.skillId,skillDestination) then view.SetActionStatus("skill_unavailable") end
+            if not skillClient.Cast(row.skillId) then view.SetActionStatus("skill_unavailable") end
             return
         end
         if action=="social" then
@@ -424,11 +415,6 @@ function Controller.Attach(wallet, plate)
     end
     connect(view.Toggle.Activated,function() if canUse() then setOpen(not open) end end)
     connect(view.SkillTab.Activated,function() skillClient.Refresh() end)
-    connect(view.SkillMode.Activated,function()
-        if not canUse() then return end
-        skillDestination=if skillDestination=="square" then "plot" else "square"
-        render()
-    end)
     for _, button in ipairs(view.QuestButtons) do
         connect(button.Activated,function()
             if not canUse() then return end
@@ -521,7 +507,6 @@ function Controller.Attach(wallet, plate)
         local secondary=state.device==Enum.UserInputType.MouseButton2
         if state.kind=="hotbar" then
             if secondary and open then bindings.Clear(state.index); render()
-            elseif secondary and row and row.skillId then skillDestination=if skillDestination=="square" then "plot" else "square";render()
             elseif not secondary then useRow(row,true) end
         elseif open then
             if secondary then useRow(row,state.kind=="hand")

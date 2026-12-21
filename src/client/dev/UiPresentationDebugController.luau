@@ -9,7 +9,7 @@ local Access = require(ReplicatedStorage:WaitForChild("Game1Shared")
 local Contract = require(ReplicatedStorage:WaitForChild("Game1Shared")
     :WaitForChild("world"):WaitForChild("UiPresentationContract"))
 local Dock = require(script.Parent:WaitForChild("StudioDebugDock"))
-local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileLayout"))
+local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileHudLayout"))
 local Settings = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("UiPresentationSettings"))
 local ResourceFeedback = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("FloatingResourceFeedback"))
 

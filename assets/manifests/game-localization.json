@@ -2351,6 +2351,34 @@
           "ja-jp": "ゴールド",
           "ko-kr": "골드"
         }
+      },
+      "items.weapon_stub_001": {
+        "source": "Rusty Sword",
+        "translations": {
+          "ru-ru": "Ржавый меч",
+          "en-us": "Rusty Sword"
+        }
+      },
+      "items.weapon_stub_002": {
+        "source": "Rusty Dagger",
+        "translations": {
+          "ru-ru": "Ржавый кинжал",
+          "en-us": "Rusty Dagger"
+        }
+      },
+      "items.weapon_stub_003": {
+        "source": "Rusty Greatsword",
+        "translations": {
+          "ru-ru": "Ржавый двуручник",
+          "en-us": "Rusty Greatsword"
+        }
+      },
+      "items.weapon_stub_004": {
+        "source": "Rusty Bow",
+        "translations": {
+          "ru-ru": "Ржавый лук",
+          "en-us": "Rusty Bow"
+        }
       }
     },
     "creation": {

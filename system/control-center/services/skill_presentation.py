@@ -19,7 +19,7 @@ GLOW_COLOR = re.compile(r'#[0-9A-Fa-f]{6}')
 VFX_TUNING_FIELDS = {'forwardStuds', 'rightStuds', 'glowColor', 'columnTransparencyPct'}
 VFX = {
     'cast-aura': 'Cast aura (existing preset)',
-    GOLDEN_SIGIL: 'Sweet Home - Golden sigil',
+    GOLDEN_SIGIL: 'Teleport - Golden sigil',
 }
 SOUND_EVENTS = {'cast', 'release', 'equip', 'unequip', 'hit', 'step', 'waterenter', 'waterexit'}
 SLOT = re.compile(r'[a-z][a-z0-9_]{0,47}')

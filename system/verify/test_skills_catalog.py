@@ -109,12 +109,14 @@ class SkillValidation(unittest.TestCase):
         self.assertEqual(skill_presentation.validate_shape(dict(castProp={'weaponSlug':'newbie_sword_01', 'rotationZDeg':0},
                                                                 arrival={'reverseAnimation': False, 'propLingerMs':0})),
                          {'castProp':{'weaponSlug':'newbie_sword_01'}})
-        row = dict(id='sweet_home', kind='spell', rank=1, castMs=3000, cooldownMs=30000,
+        row = dict(id='house_teleport', kind='spell', rank=1, castMs=3000, cooldownMs=30000,
                    iconKey='DoorOpen', name={'en-us':'Sweet Home'}, description={'en-us':'Return'},
-                   effect={'type':'teleport', 'destinations':['square', 'plot']}, presentation=presentation)
+                   effect={'type':'teleport', 'destination':'plot'}, presentation=presentation)
         self.assertEqual(validate(row)['presentation'], presentation)
-        with self.assertRaisesRegex(ValueError, 'only for Sweet Home'):
-            validate(dict(row, id='other_skill'))
+        self.assertEqual(validate(dict(row, id='town_teleport', effect={'type':'teleport','destination':'square'}))['presentation'], presentation)
+        for override in (dict(id='town_teleport'), dict(id='sweet_home'), dict(effect={'type':'teleport','destinations':['plot','square']})):
+            with self.assertRaisesRegex(ValueError, 'Unsupported skill effect'):
+                validate(dict(row, **override))
 
     def test_cast_grip_angles(self):
         from services import skill_presentation
@@ -142,9 +144,9 @@ class SkillValidation(unittest.TestCase):
         self.assertEqual(skill_presentation.validate_shape(legacy_pitch), legacy_pitch)
 
     def test_unicode_and_invalid_duration(self):
-        row = dict(id='sweet_home', kind='spell', rank=1, castMs=3000, cooldownMs=30000,
+        row = dict(id='house_teleport', kind='spell', rank=1, castMs=3000, cooldownMs=30000,
                    iconKey='DoorOpen', name={'en-us':'Sweet Home', 'ru-ru':'Домой'},
-                   description={'en-us':'Return'}, effect={'type':'teleport', 'destinations':['square', 'plot']})
+                   description={'en-us':'Return'}, effect={'type':'teleport', 'destination':'plot'})
         self.assertIn('Домой', _luau(validate(row)))
         row['castMs'] = True
         with self.assertRaises(ValueError): validate(row)
@@ -172,13 +174,33 @@ class SkillPostgres(unittest.TestCase):
             catalog = SkillsCatalog(tmp)
             catalog.database.connect = connect
             catalog.database.migrations = ROOT / 'system/control-center/migrations/economy_postgres'
+            # Upgrade a customized 011 catalog, not just factory defaults.
+            import shutil
+            migrations = catalog.database.migrations
+            earlier = Path(tmp) / 'pre_split_migrations'
+            earlier.mkdir()
+            for migration in migrations.glob('*.sql'):
+                if migration.name < '012': shutil.copy2(migration, earlier / migration.name)
+            catalog.database.migrations = earlier
+            catalog.database.migrate()
+            with connect() as db:
+                db.execute("UPDATE skill_definitions SET definition=definition || %s::jsonb WHERE skill_id='sweet_home'",
+                           ('{"rank":7,"castMs":4311,"cooldownMs":597,"presentation":{"vfx":"cast-aura"}}',))
+                db.execute("UPDATE skill_catalog_state SET revision=41 WHERE singleton")
+            catalog.database.migrations = migrations
             catalog.database.migrate()
             catalog.database.migrate()
             initial = catalog.export()
-            self.assertEqual(initial['skills'][0]['id'], 'sweet_home')
+            self.assertEqual(initial['revision'],42)
+            self.assertEqual([(r['id'],r['effect']['destination'],r['iconKey']) for r in initial['skills']],
+                             [('house_teleport','plot','skill.house_teleport'),('town_teleport','square','skill.town_teleport')])
+            for r in initial['skills']:
+                self.assertEqual((r['rank'],r['castMs'],r['cooldownMs'],r['presentation']), (7,4311,597,{'vfx':'cast-aura'}))
+            untouched = initial['skills'][1].copy()
             initial['skills'][0]['castMs'] = 4500
             updated = catalog.save({'revision': initial['revision'], 'skill': initial['skills'][0]})
             self.assertEqual(updated['skills'][0]['castMs'], 4500)
+            self.assertEqual(updated['skills'][1],untouched)
             with self.assertRaises(ValueError): catalog.save({'revision': initial['revision'], 'skill': initial['skills'][0]})
             path = Path(tmp) / 'src/shared/skills/SkillCatalog.luau'
             path.write_text('stale', encoding='utf-8')
@@ -261,3 +283,4 @@ class SkillPostgres(unittest.TestCase):
             self.assertEqual(status,200)
             self.assertNotIn('presentation',detached['skills'][0])
             self.assertNotIn('presentation',catalog.verify()['skills'][0])
+            self.assertEqual(catalog.verify()['skills'][1],untouched)

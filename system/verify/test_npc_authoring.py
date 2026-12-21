@@ -57,6 +57,21 @@ class NpcAuthoring(unittest.TestCase):
         self.assertIn(role_key,snapshot['texts'])
         self.assertEqual(snapshot['texts']['quests.ron']['translations']['ru-ru'], 'Рон')
 
+    def test_shop_and_section_icon_keys_are_presentation_only(self):
+        shop = copy.deepcopy(self.base['shops']['village_blacksmith'])
+        shop['iconKey'] = 'WeaponShop'
+        shop['pages'][0]['iconKey'] = 'Forge'
+        code, result = self.write('shop/save', shop=shop)
+        self.assertEqual(code, 200, result)
+        saved = self.catalog.read()
+        self.assertEqual(saved['shops'][shop['id']], shop)
+        self.assertEqual(saved['dialogs'], self.base['dialogs'])
+        self.assertIn('Woodworking',result['shopIconGroups']['Shops'])
+        shop['iconKey']='not_a_catalog_key'
+        self.base=saved
+        self.assertEqual(self.write('shop/save', shop=shop)[0],400)
+        self.assertEqual(self.catalog.read(),saved)
+
     def test_edit_shop_roundtrip_revision_and_empty_draft_page(self):
         shop = copy.deepcopy(self.base['shops']['village_blacksmith'])
         same = self.catalog.path.read_bytes()

@@ -62,6 +62,8 @@
 
 **M761 · Tint Lab v4 integration (KBN-0042, IN_PROGRESS; native NOT_RUN).** User-supplied v4 is now packaged by Game1Bridge; exact pixel algorithm extracted to StudioTintAtlasProcessor. Edit-mode full managed monster selection, Load variant, live preview and Register / Save draft use M760 revisioned API; no texture publication, runtime export or spawn. Existing standalone plugin must be retired; installer archives only the exact known Lua file. DEV cache gate remains open.
 
+**Редкость монстров и оружия.** Единая шкала: Uncommon → Rare → Mystic → Immortal → Hero. У монстров Origin, у оружия Common — базовые состояния вне шкалы. Спавн, Tint Lab, баланс и звезда над монстром используют канонические ID; прежний Hard мигрирует в Uncommon без смены характеристик, наград и цвета. Подробнее: [Monster Evolution](MONSTER_EVOLUTION_RU.md).
+
 **M760 · Monster Evolution foundation (KBN-0042, IN_PROGRESS; native NOT_RUN).** Authoring-only draft registry/API with base reference, revision and atlas source validation; no derived publications or spawn/export of drafts. Existing overhead star accepts explicit `MonsterRarity` with pool reset. Tint Lab v4 processor source and DEV gate still required. No balance or automatic evolution. See `docs/spec/MONSTER_EVOLUTION_RU.md`.
 
 ## Историческое решение · 02.12.2026 · закрытие performance-этапа M730

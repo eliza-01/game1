@@ -414,7 +414,8 @@ function Authoring.new(services)
         local savedSection = section("SAVED ZONES · current Place")
         for _, record in ipairs(catalog.records) do
             if here(record) then
-                local item = button((record.monsterName or "Monster") .. " · " .. tostring(record.level or "?") .. " · " .. (record.rarity or "origin") .. " · " .. (if record.readiness and record.readiness.ready then (if record.stub then "STUB" else "READY") else "PENDING") .. " · " .. record.spawnId:sub(-8), function()
+                local rarity = record.rarity or "origin"
+                local item = button((record.monsterName or "Monster") .. " · " .. tostring(record.level or "?") .. " · " .. rarity:sub(1,1):upper() .. rarity:sub(2) .. " · " .. (if record.readiness and record.readiness.ready then (if record.stub then "STUB" else "READY") else "PENDING") .. " · " .. record.spawnId:sub(-8), function()
                     for _, species in ipairs(catalog.species) do
                         for _, row in ipairs(species.levels) do
                             if row.id == record.balanceId then choose(row, record); return end

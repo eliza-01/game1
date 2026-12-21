@@ -2,8 +2,7 @@
    No browser-side pixel processor or cloud publication. */
 (() => {
   const $id = id => document.getElementById(id);
-  const tiers = ['origin','hard','rare','mystic','immortal','hero'];
-  const names = {origin:'Origin',hard:'Hard',rare:'Rare',mystic:'Mystic',immortal:'Immortal',hero:'Hero'};
+  const rarityName = key => key[0].toUpperCase()+key.slice(1);
   const params = [['hue','Hue'],['sat','Saturation'],['val','Value'],['bright','Brightness'],['exposure','Exposure'],['contrast','Contrast'],['gamma','Gamma'],['red','Red'],['green','Green'],['blue','Blue'],['black','Black point'],['white','White point'],['opacity','Opacity'],['gray','Grayscale'],['sepia','Sepia'],['invert','Invert'],['poster','Posterize'],['threshold','Threshold']];
   let models=[], slug='', catalog=null, busy=false, error='', serial=0;
   const openDetails=new Set();
@@ -47,7 +46,7 @@
     const runtimeLabels={EXPORTED:'Exported · next Play / native not verified',SOURCE:'Source · neutral recipe',OFF:'Source · processing OFF',REVIEW:'Review required',PENDING_EXPORT:'Saved · export pending'};
     const runtimeLabel=row?runtimeLabels[row.runtimeState]||'Recipe saved · refresh agent':'No runtime recipe';
     return `<article class="mtp-card mtp-${tier}">
-      <div class="mtp-card-head"><div><h4><span class="mtp-dot" aria-hidden="true"></span>${names[tier]}</h4><small>${tier==='origin'?'Normal monster · base color':'Rarity · independent color'}</small></div><span class="mtp-state ${review?'mtp-warn':''}">${html(state)}</span></div>
+      <div class="mtp-card-head"><div><h4><span class="mtp-dot" aria-hidden="true"></span>${rarityName(tier)}</h4><small>${tier==='origin'?'Normal monster · base color':'Rarity · independent color'}</small></div><span class="mtp-state ${review?'mtp-warn':''}">${html(state)}</span></div>
       <label class="mtp-switch"><input type="checkbox" data-mtp-toggle="${tier}" ${row?.enabled?'checked':''} ${disabled?'disabled':''}><span>Atlas processing</span><strong>${row?.enabled?'ON':'OFF'}</strong></label>
       <div class="mtp-recipe"><b>${html(summary)}</b><small>${html(runtimeLabel)}</small><small>${row?`${count} saved / ${n} current source slots · ${row.previewCount||0} preview(s)`:'Select this profile in Studio and save a recipe.'}</small>${review?'<small class="mtp-warn">Saved recipe requires review; it is not runtime-ready.</small>':''}</div>
       ${sample?`<div class="mtp-preview-slot"><small>Atlas · ${html(first[0])}</small>${sample}</div>`:`<div class="mtp-preview-empty">${row?'No saved preview · re-save in Tint Lab':'No atlas processing saved'}</div>`}
@@ -63,10 +62,11 @@
     const current=base();
     const sources=pairs(current?.sources).sort(([a],[b])=>a.localeCompare(b));
     const items=catalog?.items||[];
+    const tiers=Array.isArray(catalog?.profiles)?catalog.profiles.filter(key=>typeof key==="string"&&/^[a-z]+$/.test(key)):[];
     const active=items.filter(row=>row.enabled&&row.canEnable).length;
-    $id('monster-tint-count').textContent=current?`${active}/6 processing ON · ${items.length}/6 configured`:'—';
+    $id('monster-tint-count').textContent=current&&tiers.length?`${active}/${tiers.length} processing ON · ${items.length}/${tiers.length} configured`:'—';
     info.classList.toggle('mtp-warn',!!error||!!(current&&(!sources.length||current.status!=='PUBLISHED')));
-    info.textContent=error||(busy?'Loading / saving profiles…':!slug?'Choose a registered monster.':!current?'No profile catalog loaded.':current.status!=='PUBLISHED'?'Base model or atlas is not currently published. Finish existing publication first.':!sources.length?'No published active color atlas. Register or bind a source atlas first.':`Model #${current.modelAssetId} · ${sources.length} published color atlas slot(s) · Saved recipes export on change; Rojo Sync → restart Play. Native render acceptance pending.`);
+    info.textContent=error||(busy?'Loading / saving profiles…':!slug?'Choose a registered monster.':!current?'No profile catalog loaded.':!tiers.length?'Refresh after updating the Control Center rarity catalog.':current.status!=='PUBLISHED'?'Base model or atlas is not currently published. Finish existing publication first.':!sources.length?'No published active color atlas. Register or bind a source atlas first.':`Model #${current.modelAssetId} · ${sources.length} published color atlas slot(s) · Saved recipes export on change; Rojo Sync → restart Play. Native render acceptance pending.`);
     sourceHost.innerHTML=current&&sources.length?`<details><summary>Published source atlases · ${sources.length}</summary><div class="mtp-source-list">${sources.map(([slot,source])=>`<div><b>${html(slot)}</b><small>Image #${html(source.assetId)} · r${html(source.revision)}</small></div>`).join('')}</div></details>`:'';
     host.innerHTML=tiers.map(tier=>card(tier,current)).join('');
     host.querySelectorAll('[data-mtp-toggle]').forEach(node=>node.onchange=()=>toggle(node.dataset.mtpToggle,node.checked));

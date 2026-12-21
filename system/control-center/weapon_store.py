@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from services.projection_io import atomic_text
+from services.rarity_contract import LEGACY_WEAPON, WEAPON_RARITIES as RARITIES
 
 from model_publication_service import staged_model
 
@@ -35,7 +36,6 @@ ATTACK_MOVEMENT_DEFAULTS = {
     "bow": {"animationSet": "bow", "locomotionMode": "Walk", "runSpeedMultiplier": 0.75},
     "dualswords": {"animationSet": "dualswords", "locomotionMode": "Run", "runSpeedMultiplier": 1.0},
 }
-RARITIES = ("common", "uncommon", "rare", "mythical", "legendary", "immortal")
 TEXTURE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
 STAT_KEYS = ("Damage", "AttackSpeed")
 MELEE_ARC_DEFAULT = 108.0
@@ -173,6 +173,15 @@ class WeaponStore:
             # already-synced legacy ServerStorage location until the model is re-synced.
             connection.execute("UPDATE weapons SET weapon_type='sword' WHERE lower(weapon_type)='1hs'")
             connection.execute("UPDATE weapons SET weapon_type='bigsword' WHERE lower(weapon_type)='2hs'")
+            # One semantic rename of persisted metadata; asset/model, revision and publication rows are untouched.
+            connection.executemany("UPDATE weapons SET rarity=? WHERE rarity=?",
+                                   ((new, old) for old, new in LEGACY_WEAPON.items()))
+            unknown = connection.execute(
+                "SELECT slug FROM weapons WHERE rarity NOT IN (" + ",".join("?" for _ in RARITIES) + ") LIMIT 1",
+                RARITIES,
+            ).fetchone()
+            if unknown:
+                raise ValueError(f"Unknown stored weapon rarity: {unknown['slug']}")
             # M806: classify the existing asset once; retain all publication/source history.
             if not connection.execute("SELECT 1 FROM project_settings WHERE key='m806_axe_migrated'").fetchone():
                 connection.execute("UPDATE weapons SET weapon_type='axe' WHERE slug='newbie_axe' AND weapon_type='sword'")
@@ -386,7 +395,8 @@ class WeaponStore:
 
     def list(self) -> list[dict]:
         with self.connect() as connection:
-            rows = connection.execute("SELECT * FROM weapons ORDER BY weapon_type,rarity,name_en,slug").fetchall()
+            order = 'CASE rarity ' + ' '.join(f'WHEN ? THEN {rank}' for rank in range(len(RARITIES))) + ' ELSE 100 END'
+            rows = connection.execute(f"SELECT * FROM weapons ORDER BY weapon_type,{order},name_en,slug", RARITIES).fetchall()
             return [self._decorate(connection, row) for row in rows]
 
     def get(self, slug: str) -> dict | None:
@@ -409,7 +419,7 @@ class WeaponStore:
         if weapon_type not in WEAPON_TYPES:
             raise ValueError("weapon type must be dagger, sword, bigsword, bow, dualswords or axe")
         if rarity not in RARITIES:
-            raise ValueError("rarity must be common, uncommon, rare, mythical, legendary or immortal")
+            raise ValueError("rarity must be one of: " + ", ".join(RARITIES))
         return slug, name_en, name_ru, weapon_type, rarity
 
     def _archive_existing(self, path: Path, slug: str, revision: int):

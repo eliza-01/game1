@@ -7,7 +7,7 @@
 .unassigned-file{flex:1 0 100%;min-width:0;max-width:100%;align-self:center}.unassigned-file b,.unassigned-file small{display:block;overflow-wrap:anywhere}.unassigned-file small{color:var(--muted);font-size:10px;margin-top:3px}
 .unassigned-row label{flex:1 1 100px;min-width:0;max-width:100%;margin:0;font-size:10px}.unassigned-row label:has([data-slot]){flex:2 1 140px}.unassigned-row label:has([data-variant]){flex:0 1 76px}
 .unassigned-row select,.unassigned-row input{width:100%;min-width:0;max-width:100%;box-sizing:border-box;margin-top:4px;padding:7px 8px}.unassigned-row button{flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto;padding:8px 10px;white-space:normal;overflow-wrap:anywhere}
-.weapon-workflow{display:grid;grid-template-columns:minmax(340px,.82fr) minmax(620px,1.5fr);gap:14px;margin-top:14px}.weapon-stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.weapon-table-wrap{max-height:650px}.rarity-common{color:var(--muted)}.rarity-uncommon{color:#7bd88f}.rarity-rare{color:#67a8ff}.rarity-mythical{color:#b38cff}.rarity-legendary{color:#ffb15a}.rarity-immortal{color:#ff6577}.texture-list{display:grid;gap:6px;margin-top:8px}.texture-list div{display:grid;grid-template-columns:minmax(120px,.6fr) minmax(220px,1fr) auto;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);font-size:11px}.texture-list span{overflow-wrap:anywhere}@media(max-width:1150px){.weapon-workflow{grid-template-columns:1fr}}@media(max-width:650px){.weapon-stats-grid{grid-template-columns:1fr}}
+.weapon-workflow{display:grid;grid-template-columns:minmax(340px,.82fr) minmax(620px,1.5fr);gap:14px;margin-top:14px}.weapon-stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.weapon-table-wrap{max-height:650px}.rarity-common{color:var(--muted)}.rarity-uncommon{color:#7bd88f}.rarity-rare{color:#67a8ff}.rarity-mystic{color:#b38cff}.rarity-immortal{color:#ff6577}.rarity-hero{color:#ffb15a}.texture-list{display:grid;gap:6px;margin-top:8px}.texture-list div{display:grid;grid-template-columns:minmax(120px,.6fr) minmax(220px,1fr) auto;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);font-size:11px}.texture-list span{overflow-wrap:anywhere}@media(max-width:1150px){.weapon-workflow{grid-template-columns:1fr}}@media(max-width:650px){.weapon-stats-grid{grid-template-columns:1fr}}
 
 .filename-rules{display:grid;gap:14px;margin-top:10px;min-width:0}.filename-rule-group{display:block;min-width:0}.filename-rule-context{text-transform:uppercase;font-weight:800;color:var(--mint);font-size:11px;letter-spacing:.08em;margin:0 0 6px 2px}.filename-rule-table{display:grid;border:1px solid var(--line);border-radius:10px;overflow-x:auto;overflow-y:hidden;max-width:100%}.filename-rule-head,.filename-rule-row{display:grid;grid-template-columns:minmax(120px,.65fr) minmax(360px,2fr) 72px;gap:10px;align-items:center;padding:7px 9px;min-width:620px}.filename-rule-head{background:rgba(255,255,255,.035);color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}.filename-rule-row{border-top:1px solid var(--line);font-size:12px}.filename-rule-row code{white-space:normal;overflow-wrap:anywhere;word-break:normal}.filename-rule-row code:nth-child(2){min-width:0}.filename-rule-row span{color:var(--muted);font-size:11px;white-space:nowrap}@media(max-width:760px){.filename-rule-head,.filename-rule-row{grid-template-columns:minmax(100px,.55fr) minmax(320px,1.8fr) 60px;gap:6px;min-width:560px}}
 .monster-stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.monster-animation-hero{margin-top:18px}@media(max-width:650px){.monster-stats-grid{grid-template-columns:1fr}}
@@ -559,3 +559,18 @@ details.socket-record>summary .socket-row-identity::before{content:'›';color:v
 #skills-view input[name=propLingerMs]{max-width:160px}
 #skills-view .skills-grip-angles-note{grid-column:1/-1;color:var(--muted)}
 @media(max-width:700px){#skills-view .skills-presentation-fields{grid-template-columns:minmax(0,1fr)}}
+
+/* Model-first asset controls with an item-first binding entry; no duplicate catalog table. */
+#weapons-view .weapon-binding-pickers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:12px}
+#weapons-view .weapon-binding-pickers label{min-width:0}
+#weapons-view .weapon-binding-pickers :is(input,select){width:100%;min-width:0;box-sizing:border-box}
+#weapons-view .weapon-binding-current{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+#weapons-view .weapon-binding-current dt{font-size:.8rem;color:var(--muted)}
+#weapons-view .weapon-binding-current dd{margin:4px 0 0;overflow-wrap:anywhere}
+#weapons-view .weapon-binding-actions{display:flex;flex-wrap:wrap;gap:6px}
+#weapons-view :is(#weapon-binding-status,#weapon-binding-projection,#weapon-model-choice-status,#weapon-registration-target,#picked-weapon-model){overflow-wrap:anywhere}
+#weapons-view #weapon-binding-details:not([hidden]){display:block}
+#weapons-view #arrow-assets-panel{margin-top:8px}
+@media(max-width:680px){
+  #weapons-view .weapon-binding-pickers,#weapons-view .weapon-binding-current{grid-template-columns:minmax(0,1fr)}
+}

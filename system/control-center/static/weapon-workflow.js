@@ -7,16 +7,22 @@ window.game1WeaponWorkflow = (() => {
   const e=v=>esc(String(v??''));
   const find=()=>weaponState.data?.items?.find(v=>v.slug===state.slug);
   const button=(key,text,disabled=false)=>`<button type="button" data-ww-action="${key}" ${disabled?'disabled':''}>${text}</button>`;
-  const dialog=()=>shell.ensure('weapon-asset-edit-dialog','Manage Weapon',()=>{
+  const dialog=()=>shell.ensure('weapon-asset-edit-dialog','Manage model',()=>{
     state.slug='';state.pendingModel='';state.message='';
   });
-  function open(slug,tab='identity'){
+  function open(slug,tab='model'){
     const item=weaponState.data?.items?.find(v=>v.slug===slug);
-    if(!item)return toast('Weapon not found. Refresh library.',true);
+    if(!item)return toast('Model not found. Refresh library.',true);
+    if(state.busy)return;
     const d=dialog();if(d.open&&state.slug!==slug)d.close();
     state.slug=slug;state.tab=tab;state.busy=false;state.pendingModel='';state.message='';state.failed=false;
-    weaponState.selected=slug;
-    weaponRender();render();if(!d.open)d.showModal();
+    render();if(!d.open)d.showModal();
+    if(tab==="atlas")refreshAtlas();
+  }
+  function refreshAtlas(){
+    const slug=state.slug;
+    game1WeaponAtlasPicker.refresh().then(()=>{if(slug===state.slug&&state.tab==="atlas")render();})
+      .catch(error=>{if(slug===state.slug&&state.tab==="atlas"){notice(error.message,true);render();}});
   }
   function notice(message,failed=false){state.message=String(message||'');state.failed=failed;}
   async function run(label,callback){
@@ -43,38 +49,40 @@ window.game1WeaponWorkflow = (() => {
     const item=find();if(!d||!item)return;
     const oldScroll=d.querySelector('.real-estate-mesh-dialog-body')?.scrollTop||0;
     const busy=state.busy;
-    const modelCurrent=Boolean(item.model_asset_id&&item.model_sha256===item.model_published_sha256);
-    const warning=String(item.slug+' '+item.name_en).toLowerCase().includes('bow') && item.weapon_type!=='bow';
+    const modelCurrent=Boolean(item.model_asset_id&&item.model_sha256&&item.model_sha256===item.model_published_sha256);
+    const approved=modelCurrent&&item.moderation_state==="Approved";
+    const uses=window.game1WeaponItemBinding.otherUsers(item.slug);
+    const canDelete=window.game1WeaponItemBinding.canDeleteModel(item.slug);
     const steps=[{id:'identity',label:'Identity'},{id:'model',label:'Model · FBX'},{id:'atlas',label:'Texture · atlas'}];
     const identities=shell.step('Registration details','Metadata never publishes to Roblox or changes Studio.',
       `<div class="weapon-edit-fields">`+
       `<label>Name EN<input data-ww-name value="${e(item.name_en)}"></label>`+
       `<label>Name RU<input data-ww-name-ru value="${e(item.name_ru)}"></label>`+
-      `<label>Type<select data-ww-type>${(weaponState.data?.options?.weaponTypes||[]).map(v=>`<option value="${e(v)}" ${v===item.weapon_type?'selected':''}>${e(v)}</option>`).join('')}</select></label>`+
-      `<small class="muted">Gameplay attributes: Database → Main</small>`+
+      `<label>Model type<select data-ww-type>${(weaponState.data?.options?.weaponTypes||[]).map(v=>`<option value="${e(v)}" ${v===item.weapon_type?'selected':''}>${e(v)}</option>`).join('')}</select></label>`+
+      `<small class="muted">Model metadata only. The bound item’s combat profile and type are not edited here.</small>`+
       `<label>Stable slug<input value="${e(item.slug)}" readonly></label></div>`+
-      (warning?`<p class="weapon-edit-warning">This weapon is registered as <b>${e(item.weapon_type)}</b> although its name suggests a bow. The <b>bow</b> animation set will not be selected until you explicitly change Type and save. Sync Rojo afterward.</p>`:'')+
-      `<div class="actions">${button('save','Apply Changes',busy)}${button('startup','Set startup',busy)}${button('unarmed','Unarmed startup',busy)}${button('delete','Delete registration',busy)}</div>`,'Revision '+Number(item.revision||1));
+      `<div class="actions">${button('save','Apply model metadata',busy)}${button('delete','Delete registration',busy||!canDelete)}</div>`,'Revision '+Number(item.revision||1));
     const models=shell.step('Model · FBX','Model and atlas are independent. Choose a new FBX to register a revision; publish only when changed.',
       `<div class="weapon-asset-status"><strong>Source</strong><small>${e(state.pendingModel||item.model_source_path||'—')}</small>`+
       `<small>Model Asset ID: ${e(item.model_asset_id||'not published')}</small></div>`+
       `<div class="actions">${button('choose','Choose FBX',busy)}${button('save-model','Register FBX revision',busy||!state.pendingModel)}</div>`+
-      `<div class="weapon-asset-status"><strong>${modelCurrent?'Model current':'Model publication required'}</strong>`+
+      `<div class="weapon-asset-status"><strong>${approved?'Approved current model':modelCurrent?'Awaiting Roblox approval':'Model publication required'}</strong>`+
       `<small>${modelCurrent?'SHA256 matches published revision.': 'Publishing may create a new Roblox Model Asset ID; no atlas is uploaded.'}</small></div>`+
-      `<div class="actions">${button('publish',item.model_asset_id?'Publish changed model':'Publish model',busy||modelCurrent||!weaponState.data?.publication?.configured)}${button('sync','Sync Studio',busy||!item.model_asset_id)}</div>`+
+      `<div class="actions">${button('publish',item.model_asset_id?'Publish changed model':'Publish model',busy||modelCurrent||!weaponState.data?.publication?.configured)}${button('sync','Sync Studio',busy||!approved)}</div>`+
       `<small>Sync Studio is separate and explicit. Changes to registered textures do not publish the model.</small>`,
-      modelCurrent?'Published':'Needs publication',modelCurrent?'ready':'pending');
+      approved?'Approved':modelCurrent?'Approval pending':'Needs publication',approved?'ready':'pending');
     const legacy=(item.textures||[]).filter(v=>v.asset_id).length&&!item.atlas_binding;
     const texture=shell.step('Texture · atlas','Same published-resolution selector, reviewed replacement and manual Studio Sync as Location Assets.',
       (legacy?`<div class="weapon-edit-warning">Legacy published Image ID. Expected name: <code>&lt;atlas_key&gt;_&lt;width&gt;x&lt;height&gt;_atlas.png</code>. Use its dot to index without publishing, or choose another atlas.</div>`:'')+
       `<div id="weapon-workflow-atlas" class="game1-asset-atlas-picker"></div>`+
-      `<div class="actions">${button('sync','Sync Studio',busy||!item.model_asset_id)}</div>`+
+      `<div class="actions">${button('sync','Sync Studio',busy||!approved)}</div>`+
       `<small>Atlas publication and Studio Sync are never automatic.</small>`,item.atlas_binding?'Attached atlas':'Select atlas',item.atlas_binding?'ready':'pending');
     d.innerHTML=`<div class="real-estate-mesh-dialog-head"><div><small>WEAPON · ${e(item.slug)}</small><h3>Manage ${e(item.name_en)}</h3></div><button type="button" data-ww-action="close" aria-label="Close">✕</button></div>`+
       `<div class="real-estate-mesh-dialog-body">${shell.tabs(steps,state.tab,'data-ww-tab')}`+
+      (uses?`<p class="weapon-edit-warning">This model is bound to ${uses} catalog item${uses===1?"":"s"}. Replacing the model or atlas affects its consumers, not just the selected item.</p>`:"")+
       `${state.tab==='identity'?identities:state.tab==='model'?models:texture}`+
       `<div class="weapon-asset-status ${state.failed?'issue':''}" role="status" aria-live="polite">${e(state.message||'Changes are saved only by an explicit action.')}</div></div>`;
-    d.querySelectorAll('[data-ww-tab]').forEach(b=>b.onclick=()=>{if(state.busy)return;state.tab=b.dataset.wwTab;notice('');render()});
+    d.querySelectorAll('[data-ww-tab]').forEach(b=>b.onclick=()=>{if(state.busy)return;state.tab=b.dataset.wwTab;notice('');render();if(state.tab==="atlas")refreshAtlas()});
     d.querySelectorAll('[data-ww-action]').forEach(b=>b.onclick=()=>action(b.dataset.wwAction));
     if(state.tab==='atlas')game1WeaponAtlasPicker.render('weapon-workflow-atlas','weapon',item,weaponLoad);
     const body=d.querySelector('.real-estate-mesh-dialog-body');body.scrollTop=oldScroll;
@@ -82,19 +90,12 @@ window.game1WeaponWorkflow = (() => {
   async function action(key){
     if(key==='close'){if(!state.busy)dialog().close();return;}
     const item=find();if(!item||state.busy)return;
-    if(key==='startup')return run('Updating startup weapon',async()=>{
-      await request('/api/weapons/'+encodeURIComponent(item.slug)+'/activate',{method:'POST'});
-      await weaponLoad();notice(`Startup weapon: ${item.slug}`);
-    });
-    if(key==='unarmed')return run('Clearing startup weapon',async()=>{
-      await request('/api/weapons/active/clear',{method:'POST'});
-      await weaponLoad();notice('Startup weapon: unarmed');
-    });
     if(key==='delete'){
+      if(!window.game1WeaponItemBinding.canDeleteModel(item.slug))return;
       if(!confirm(`DELETE the registry record ${item.slug}? Published Cloud assets remain available. This cannot be undone.`))return;
       return run('Deleting registry record',async()=>{
         await request('/api/weapons/'+encodeURIComponent(item.slug),{method:'DELETE'});
-        state.slug='';weaponState.selected=null;await weaponLoad();
+        state.slug='';await weaponLoad();
         dialog().close();toast('Weapon registration removed; Cloud assets preserved.');
       });
     }

@@ -8,6 +8,12 @@ Balance.Weapons = Registry.weapons
 Balance.Monsters = Registry.monsters
 Balance.Skills = Registry.skills
 Balance.SkilledMonsters = Registry.resolvedSkilledMonsters
+Balance.RarityTiers = Registry.rarityTiers
+function Balance.RarityLabel(tier: any): string?
+    if type(tier) ~= "string" then return nil end
+    if tier ~= "common" and tier ~= "origin" and not table.find(Balance.RarityTiers, tier) then return nil end
+    return string.upper(string.sub(tier, 1, 1)) .. string.sub(tier, 2)
+end
 local skills: {[string]: any} = {}
 for _, skill in ipairs(Registry.skills) do skills[skill.id] = skill end
 function Balance.Skill(id: string): any? return skills[id] end

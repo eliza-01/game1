@@ -9,7 +9,7 @@ import math
 import re
 import uuid
 import threading
-from services import game_balance, monster_models, monster_rarity_balance
+from services import game_balance, monster_models, monster_rarity_balance, rarity_contract
 import npc_definitions
 from services.npc_roles import placement_revision, valid_role_id
 from datetime import datetime, timezone
@@ -62,8 +62,14 @@ class MonsterSpawnStore:
         # Idempotent upgrade: leash is per spawn for both NPCs and monsters.
         # Preserve the authored markers and keep a recoverable pre-upgrade file.
         changed = False
-        removed_aggro = False
+        removed_aggro = renamed_rarity = False
         for record in manifest["records"].values():
+            if self.kind == "monster" and "rarity" in record:
+                tier = rarity_contract.canonical(record["rarity"], rarity_contract.MONSTER_PROFILES,
+                                                 rarity_contract.LEGACY_MONSTER)
+                if tier != record["rarity"]:
+                    record["rarity"] = tier
+                    changed = renamed_rarity = True
             # M732: species owns aggro radius; retire old per-zone overrides.
             if self.kind == "monster" and "aggroRadiusStuds" in record:
                 del record["aggroRadiusStuds"]
@@ -81,7 +87,8 @@ class MonsterSpawnStore:
             if not backup.exists():
                 backup.write_bytes(self.manifest_path.read_bytes())
         if changed:
-            backup = self.manifest_path.with_suffix(".m732.backup.json" if removed_aggro else ".m396.backup.json")
+            suffix = ".rarity.backup.json" if renamed_rarity else ".m732.backup.json" if removed_aggro else ".m396.backup.json"
+            backup = self.manifest_path.with_suffix(suffix)
             if not backup.exists():
                 backup.write_bytes(self.manifest_path.read_bytes())
         if changed or identity_upgrade:

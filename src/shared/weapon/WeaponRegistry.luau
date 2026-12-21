@@ -2,7 +2,7 @@
 return table.freeze({
 	schemaVersion = 3,
 	project = "game1",
-	activeWeaponSlug = "dragon_divider",
+	activeWeaponSlug = "newbie_sword_01",
 	attackMovementByType = table.freeze({
 		["dagger"] = table.freeze({
 			animationSet = "1hs",
@@ -174,25 +174,6 @@ return table.freeze({
 				}),
 			}),
 		}),
-		["dragon_divider"] = table.freeze({
-			slug = "dragon_divider",
-			nameEn = "Dragon Divider",
-			nameRu = "Рассекатель Драконов",
-			weaponType = "sword",
-			rarity = "legendary",
-			attackRadiusStuds = 7,
-			meleeArcAngleDegrees = 108,
-			status = "PUBLISHED",
-			modelAssetId = "104973757039880",
-			serverStoragePath = "ServerStorage.weapons.1hs.dragon_divider.model.dragon_divider",
-			statModifiers = table.freeze({
-				["AttackSpeed"] = 100,
-				["Damage"] = 50,
-			}),
-			atlasVariantId = 0,
-			textures = table.freeze({
-			}),
-		}),
 		["guards_sword_01"] = table.freeze({
 			slug = "guards_sword_01",
 			nameEn = "Guards Sword 01",
@@ -237,6 +218,25 @@ return table.freeze({
 					assetId = "73070479826352",
 					sha256 = "3f6c0de95bbabc907c0573bb18d238cb629f333cd7daa7a67a54014adb63cc26",
 				}),
+			}),
+		}),
+		["dragon_divider"] = table.freeze({
+			slug = "dragon_divider",
+			nameEn = "Dragon Divider",
+			nameRu = "Рассекатель Драконов",
+			weaponType = "sword",
+			rarity = "hero",
+			attackRadiusStuds = 7,
+			meleeArcAngleDegrees = 108,
+			status = "PUBLISHED",
+			modelAssetId = "104973757039880",
+			serverStoragePath = "ServerStorage.weapons.1hs.dragon_divider.model.dragon_divider",
+			statModifiers = table.freeze({
+				["AttackSpeed"] = 100,
+				["Damage"] = 50,
+			}),
+			atlasVariantId = 0,
+			textures = table.freeze({
 			}),
 		}),
 	}),

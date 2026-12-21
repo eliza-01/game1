@@ -57,6 +57,9 @@ class BalanceDatabase(unittest.TestCase):
                 changed=deepcopy(initial['balance']);old=changed['monsters'][0]['gold'];new=old+1 if old<100000000 else old-1;changed['monsters'][0]['gold']=new
                 payload={'balance':changed,'revision':initial['revision']}
                 code,result=api.write('/api/balance',lambda:payload,self.deps);self.assertEqual(code,200)
+                self.assertEqual(initial['weaponRarities'],list(b.RARITIES))
+                self.assertEqual(result['weaponRarities'],initial['weaponRarities'])
+                self.assertEqual(result['rarityTiers'],initial['rarityTiers'])
                 self.assertEqual(b.load()['monsters'][0]['gold'],new)
                 self.assertEqual(json.loads(source.with_name('gameplay.previous.json').read_text()),baseline)
                 self.assertEqual(api.write('/api/balance',lambda:payload,self.deps)[0],409)

@@ -40,7 +40,7 @@ class TintProfiles(unittest.TestCase):
                 self.assertEqual(saved['status'],'DRAFT')
             model.assert_not_called();image.assert_not_called()
         catalog=evolution.catalog(self.store)
-        self.assertEqual(catalog['profiles'],['origin','hard','rare','mystic','immortal','hero'])
+        self.assertEqual(catalog['profiles'],['origin','uncommon','rare','mystic','immortal','hero'])
         self.assertEqual(len(catalog['items']),6)
         by_tier={r['tier']:r for r in catalog['items']}
         self.assertEqual(by_tier['hero']['appearance']['atlases']['body']['parameters']['hue'],150)
@@ -143,17 +143,18 @@ class TintProfiles(unittest.TestCase):
         plugin=ROOT/'system/studio-plugin/modules'
         lab=(plugin/'StudioMonsterTintLab.luau').read_text(encoding='utf-8')
         registration=(plugin/'StudioMonsterEvolutionRegistration.luau').read_text(encoding='utf-8')
-        for marker in ('{"origin","hard","rare","mystic","immortal","hero"}','Preview recipe','Save profile','profileDirty()','registry.coverage','Discard / reload','lastRenderParams','registry.setEnabled','pixelTransform(entry,p,abortIfNeeded)'):
+        for marker in ('profileInfo.profiles[index]','Preview recipe','Save profile','profileDirty()','registry.coverage','Discard / reload','lastRenderParams','registry.setEnabled','pixelTransform(entry,p,abortIfNeeded)'):
             self.assertIn(marker,lab)
-        for marker in ('previewSamples(entries)','pixel(entry.original,offset)','pixel(entry.scratch,offset)','math.min(4,#sorted)','96/math.max','expectedRevision=snapshot.revision','previews=previewSamples(entries)','?base=','/enabled'):
+        for marker in ('previewSamples(entries)','pixel(entry.original,offset)','pixel(entry.scratch,offset)','math.min(4,#sorted)','96/math.max','expectedRevision=snapshot.revision','previews=previewSamples(entries)','?base=','/enabled','profiles=catalog.profiles'):
             self.assertIn(marker,registration)
         self.assertNotIn('CreateAssetAsync',registration)
         static=ROOT/'system/control-center/static'
         html=(static/'index.html').read_text(encoding='utf-8')
         js=(static/'monster-tint-profiles.js').read_text(encoding='utf-8')
-        self.assertIn('monster-tint-profiles.js?v=791',html)
-        self.assertIn('monster-tint-profiles.css?v=790',html)
+        self.assertIn('monster-tint-profiles.js?v=rarity-tiers-1',html)
+        self.assertIn('monster-tint-profiles.css?v=rarity-tiers-1',html)
         self.assertIn('data-mtp-toggle',js)
+        self.assertIn('catalog?.profiles',js)
         self.assertIn('expectedRevision:row.revision',js)
         self.assertIn('&previews=1',js)
 

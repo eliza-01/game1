@@ -20,8 +20,11 @@ for _, row in ipairs(Balance.Monsters) do
 end
 assert(count == 420)
 assert(not pcall(Balance.ResolveMonsterRarity, Balance.Monsters[1], "unknown"))
+assert(not pcall(Balance.ResolveMonsterRarity, Balance.Monsters[1], "hard"))
+local tiers = {"origin"}
+for _, tier in ipairs(Balance.RarityTiers) do table.insert(tiers, tier) end
 for _, kind in ipairs({"melee", "ranged"}) do
-    for _, tier in ipairs({"origin", "hard", "rare", "mystic", "immortal", "hero"}) do
+    for _, tier in ipairs(tiers) do
         local result = Balance.ResolveMonsterRarity(Balance.MonsterAt(1, kind), tier)
         print("[M792]", kind, tier, "effective", result.effectiveLevel, "HP", result.hp,
             "ATK", result.damage, "Crit", result.critChance, "XP", result.xp, "Gold", result.gold)

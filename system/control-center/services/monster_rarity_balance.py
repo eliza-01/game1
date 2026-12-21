@@ -1,6 +1,5 @@
 """M792: numeric-only monster rarity curve; no extra species or spawn IDs."""
-TIERS = ('hard', 'rare', 'mystic', 'immortal', 'hero')
-PROFILES = ('origin', *TIERS)
+from .rarity_contract import TIERS, MONSTER_PROFILES as PROFILES
 BASE_CAP = 35
 MAX_OFFSET = 49
 MAX_EFFECTIVE_LEVEL = BASE_CAP + MAX_OFFSET

@@ -12,6 +12,9 @@ local DARK = Color3.fromRGB(22,31,38)
 local TILE = Color3.fromRGB(25,27,31)
 local WIDTH, HEIGHT = 720, 486
 local CORNER_X, CORNER_Y, CLOSE_WIDTH = 18, 15, 34
+local DESKTOP_TABS = {"all","gear","materials","keys"}
+local TOUCH_TABS = {"all","keys","social","skills"}
+local TAB_GAP = 3
 Panel.SlotSize = 66
 Panel.GearIconSize = 67*.60
 Panel.SlotGap = 7
@@ -290,13 +293,14 @@ function Panel.Create(gui, config)
                 handLabels[hand].Position = UDim2.fromOffset(start+(i-1)*(size+handGap),size+1)
                 handLabels[hand].Size = UDim2.fromOffset(size,16)
             end
-            local tabWidth = if touch then math.max(1,(grid.Size.X.Offset-9)/4) else 70
-            for _,tab in pairs(tabs) do tab.Size=UDim2.fromOffset(tabWidth,32) end
-            local tabPitch = tabWidth+3
-            tabs.all.Position = UDim2.fromOffset(if touch then gridX else 267,64)
-            tabs.keys.Position = UDim2.fromOffset(if touch then gridX+tabPitch else 486,64)
-            tabs.social.Position = UDim2.fromOffset(if touch then gridX+2*tabPitch else 559,64)
-            tabs.skills.Position = UDim2.fromOffset(if touch then gridX+3*tabPitch else 632,64)
+            local order = if touch then TOUCH_TABS else DESKTOP_TABS
+            local tabWidth = math.max(1,(grid.Size.X.Offset-(#order-1)*TAB_GAP)/#order)
+            local tabPitch = tabWidth+TAB_GAP
+            for index,key in ipairs(order) do
+                local tab=tabs[key]
+                tab.Size=UDim2.fromOffset(tabWidth,32)
+                tab.Position=UDim2.fromOffset(grid.Position.X.Offset+(index-1)*tabPitch,64)
+            end
             if touch then
                 for key,state in pairs(mobileTabs) do
                     local tab=tabs[key]
@@ -328,6 +332,10 @@ function Panel.Create(gui, config)
             end
         end,
         SetTouchTabs=function(touch)
+            local wraps=touch==true
+            local truncate=if wraps then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd
+            close.TextWrapped,close.TextTruncate=wraps,truncate
+            for _, item in pairs(tabs) do item.TextWrapped,item.TextTruncate=wraps,truncate end
             tabs.gear.Visible = not touch
             tabs.materials.Visible = not touch
             tabs.social.Visible = touch==true

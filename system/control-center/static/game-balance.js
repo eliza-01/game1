@@ -9,6 +9,8 @@
   const labels={weapon:'Оружие',armor:'Броня',monster:'Монстр'};
   const label=id=>{const [kind,n]=id.split('_');return `${labels[kind]||kind}_${n}`};
   const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el};
+  const rarityName=key=>key[0].toUpperCase()+key.slice(1);
+  function rarityRank(td,tiers,key){const rank=tiers.indexOf(key);td.dataset.sortValue=rank<0?'':String(rank);}
   const status=(message)=>{$('balance-status').textContent=message;};
   const change=()=>{for(const row of snapshot?.balance?.weapons||[]){if(!row.recipe)continue;const source=snapshot.balance.weapons.find(w=>w.id===row.recipe.swordId);row.price=source?.price==null||row.recipe.fee==null?null:2*source.price+row.recipe.fee;const cell=document.querySelector(`[data-recipe-cost="${row.id}"]`);if(cell)cell.textContent=row.price??'—'}dirty=true;$('balance-save').disabled=busy||!snapshot;status('Unsaved changes');};
   function select(values,current,onChange){const el=node('select');for(const [value,text] of values){const option=node('option',text);option.value=value;el.append(option)}el.value=current;el.onchange=()=>onChange(el.value);return el}
@@ -16,7 +18,7 @@
   function table(headers){const t=node('table'),head=node('thead'),tr=node('tr'),body=node('tbody');for(const h of headers)tr.append(node('th',h));head.append(tr);t.append(head,body);$('balance-content').append(t);return body}
   const tableView=(body,scope,keys)=>window.game1DatabaseTable.attach(body,scope,keys);
   const editing=()=>{const content=$('balance-content');return content.contains(document.activeElement)||!!content.querySelector('[data-column-dragging]')};
-  function cell(tr,content){const td=node('td');if(typeof content==='string')td.textContent=content;else td.append(content);tr.append(td)}
+  function cell(tr,content){const td=node('td');if(typeof content==='string')td.textContent=content;else td.append(content);tr.append(td);return td}
   function bindingTable(kind,models,bindings,rows){
     const body=table([kind,'Balance ID']);
     const all=new Map(models.map(model=>[model.slug,model]));for(const slug of Object.keys(bindings))if(!all.has(slug))all.set(slug,{slug});
@@ -58,20 +60,22 @@
       const set=(key,value)=>{draft[key]=value;spawnChange(r,key,value,tr)};
       const opts=r.balanceId?choices:[['',`${r.monsterName||r.monster?.name} · Lv.${r.level??'?'} · legacy`],...choices];
       const raritySelect=node('select');raritySelect.setAttribute('aria-label','Monster rarity · effective level');
+      let rarityCell;
       const refreshRarity=()=>{
         const level=levels.get(draft.balanceId||r.legacyBalanceId)?.level;
         const selected=draft.rarity||'origin';
         // Unbound legacy records must acquire an explicit Database identity first.
         raritySelect.replaceChildren(...tiers.filter(t=>level!=null||t==='origin'||t===selected).map(t=>{
-          const option=node('option',t[0].toUpperCase()+t.slice(1)+(level!=null?` · Lv.${level+offsets[t]}`:''));
+          const option=node('option',rarityName(t)+(level!=null?` · Lv.${level+offsets[t]}`:''));
           option.value=t;return option;
         }));
         raritySelect.value=selected;
+        rarityRank(rarityCell,tiers,selected);
         raritySelect.title=level!=null?`Base Lv.${level} · Effective Lv.${level+offsets[selected]}`:'Select a Database monster and level to enable rarity';
       };
       raritySelect.onchange=()=>{set('rarity',raritySelect.value);refreshRarity()};
       cell(tr,select(opts,draft.balanceId||'',v=>{const next=v||r.balanceId;if(next!==draft.balanceId){set('balanceId',next);if(!levels.has(next||r.legacyBalanceId)&&(draft.rarity||'origin')!=='origin')set('rarity','origin');refreshRarity()}}));
-      refreshRarity();cell(tr,raritySelect);
+      rarityCell=cell(tr,raritySelect);refreshRarity();
       cell(tr,String(r.placeId));
       const p=r.position||{};const pos=node('span',[p.x,p.y,p.z].map(v=>Number.isFinite(v)?Number(v.toFixed(2)):'—').join(', '));pos.title=`${p.x}, ${p.y}, ${p.z}`;cell(tr,pos);
       const numeric=(key,min,max,step,label)=>{const el=node('input');el.type='number';el.min=min;el.max=max;el.step=step;el.value=draft[key]??'';el.setAttribute('aria-label',label);el.oninput=()=>set(key,el.value===''?null:Number(el.value));return el};
@@ -166,7 +170,7 @@
     }
     for(const tier of limits.tiers){
       const field=node('label');field.style.cssText='display:grid;gap:4px;min-width:84px';
-      field.append(node('span',tier[0].toUpperCase()+tier.slice(1)));
+      field.append(node('span',rarityName(tier)));
       const input=number(offsets[tier],v=>{offsets[tier]=v;update()});
       input.min='0';input.max=String(limits.maxOffset);input.step='1';input.style.width='84px';
       input.dataset.rarityOffset=tier;input.disabled=tier==='origin';
@@ -206,7 +210,13 @@
         else if(key==='nameEn'||key==='nameRu'){const input=node('input');input.type='text';input.maxLength=100;input.value=row[key];input.dataset.row=row.id;input.dataset.field=key;input.placeholder='—';input.onchange=()=>{const value=input.value.trim();speciesEdit(row,key,value,body);if(key==='nameEn')for(const el of body.querySelectorAll('select[data-model-row]')){const r=d.monsters.find(r=>r.id===el.dataset.modelRow);el.replaceWith(window.game1MonsterModelEditor.renderModel(snapshot,r,()=>{change();render()}))}};cell(tr,input)}
         else if(key==='price'&&row.recipe){const source=d.weapons.find(w=>w.id===row.recipe.swordId);const cost=node('span',String(2*source.price+row.recipe.fee));cost.dataset.recipeCost=row.id;cell(tr,cost)}
         else if(key==='gatheringPower'&&row.type!=='axe')cell(tr,'—');
-        else if(key==='rarity')cell(tr,select(['common','uncommon','rare','mythical','legendary','immortal'].map(v=>[v,v]),row[key],v=>{row[key]=v;change()}));
+        else if(key==='rarity'){
+          const tiers=Array.isArray(snapshot.weaponRarities)?snapshot.weaponRarities:[];
+          if(!tiers.includes(row[key])){cell(tr,node('span','Refresh after updating rarity data'));continue;}
+          const pick=select(tiers.map(v=>[v,rarityName(v)]),row[key],v=>{row[key]=v;rarityRank(td,tiers,v);change()});
+          pick.setAttribute('aria-label','Weapon rarity');
+          const td=cell(tr,pick);rarityRank(td,tiers,row[key]);
+        }
         else if(key==='aggroRadiusStuds'){const input=number(row[key],v=>speciesEdit(row,key,v,body));input.dataset.row=row.id;input.dataset.field=key;cell(tr,input)}
         else cell(tr,number(row[key],v=>{row[key]=v;updateDerived();if(tab==='levels'&&key==='xpNext'){let sum=0;for(const r of d.levels){xpCells.get(r).textContent=String(sum);sum+=r.xpNext||0}}}));
       }

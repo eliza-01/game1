@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local CombatShared = Shared:WaitForChild("combat")
 local MeleeArcGeometry = require(CombatShared:WaitForChild("MeleeArcGeometry"))
 local AttackConfig = require(CombatShared:WaitForChild("AttackConfig"))
+local Balance = require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
 
 local StudioDebugDock = require(script.Parent:WaitForChild("StudioDebugDock"))
 local socketsEnabled = require(Shared:WaitForChild("GameOptions")).WorldSocketsEnabled()
@@ -995,7 +996,7 @@ function TestLoadoutController.Start()
             if not row or tostring(row.slug or "") == "" then
                 meta.Text = string.format("hands · unarmed · radius %s studs", formatStuds(row and row.attackRadiusStuds or 7))
             else
-                meta.Text = string.format("%s · %s · radius %s studs", tostring(row.weaponType or ""), tostring(row.rarity or ""), formatStuds(row.attackRadiusStuds or 7))
+                meta.Text = string.format("%s · %s · radius %s studs", tostring(row.weaponType or ""), Balance.RarityLabel(row.rarity) or "-", formatStuds(row.attackRadiusStuds or 7))
             end
             renderApply()
         end

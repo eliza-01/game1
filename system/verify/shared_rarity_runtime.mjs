@@ -1,0 +1,108 @@
+// Run actual Luau balance, spawn and presentation modules without launching Studio.
+import {readFileSync} from 'node:fs';
+import {LuauState} from 'luau-web';
+
+const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+const paths = {
+    Balance: 'src/shared/balance/Balance.luau',
+    BalanceRegistry: 'src/shared/balance/BalanceRegistry.luau',
+    MonsterRarityBalance: 'src/shared/balance/MonsterRarityBalance.luau',
+    EquipmentGrade: 'src/shared/balance/EquipmentGrade.luau',
+    CriticalStats: 'src/shared/balance/CriticalStats.luau',
+    CharacterMovementConfig: 'src/shared/character/CharacterMovementConfig.luau',
+    MonsterDeathChasePolicy: 'src/server/monster/MonsterDeathChasePolicy.luau',
+    ActorHomeLeash: 'src/server/actor/ActorHomeLeash.luau',
+    MonsterInitialAttributes: 'src/server/monster/MonsterInitialAttributes.luau',
+    MonsterSpawnRegistry: 'src/server/monster/MonsterSpawnRegistry.luau',
+    MonsterRarity: 'src/shared/monster/MonsterRarity.luau',
+    WeaponRegistry: 'src/shared/weapon/WeaponRegistry.luau',
+};
+const publishedJSON = read(paths.MonsterSpawnRegistry).match(/:JSONDecode\(\[==\[([\s\S]*?)\]==\]\)/)?.[1];
+if (!publishedJSON) throw Error('Expected generated MonsterSpawnRegistry JSON payload');
+const serialize = value => {
+    if (value === null) return 'nil';
+    if (Array.isArray(value)) return '{' + value.map(serialize).join(',') + '}';
+    if (typeof value === 'object') {
+        return '{' + Object.entries(value).map(([k, v]) => '[' + JSON.stringify(k) + ']=' + serialize(v)).join(',') + '}';
+    }
+    return JSON.stringify(value);
+};
+
+const fixture = String.raw`
+local function path(name)
+    local p={Name=name}
+    function p:WaitForChild(child) return path(child) end
+    return p
+end
+local folder=path('root')
+local script={Parent=table.clone(folder)}
+script.Parent.Parent=folder
+local attrsMt={__eq=function(a,b) return a[1]==b[1] and a[2]==b[2] and a[3]==b[3] end}
+local Instance={new=function(kind)
+    assert(kind=='Model')
+    local attrs={}
+    return {SetAttribute=function(_,k,v) attrs[k]=v end,GetAttribute=function(_,k) return attrs[k] end,
+        GetAttributes=function() return table.clone(attrs) end,Destroy=function() end}
+end}
+local Vector3={new=function(x,y,z) return setmetatable({x,y,z},attrsMt) end}
+local Color3={fromRGB=function(r,g,b) return {r,g,b} end}
+local builtinTypeof=typeof
+local function typeof(value) return if getmetatable(value)==attrsMt then 'Vector3' else builtinTypeof(value) end
+local services={CollectionService={GetTagged=function() return {} end}}
+local game={GetService=function(_,key) return services[key] or folder end}
+local factories, cache={}, {}
+local function require(ref)
+    local name=ref.Name
+    if cache[name]==nil then cache[name]=assert(factories[name],name)() end
+    return cache[name]
+end
+` + '\nservices.HttpService={JSONDecode=function(_,source) assert(source==' + JSON.stringify(publishedJSON)
+    + '); return ' + serialize(JSON.parse(publishedJSON)) + ' end}\n'
+    + Object.entries(paths).map(([name, path]) => 'factories.' + name + '=function()\n' + read(path) + '\nend\n').join('')
+    + String.raw`
+local b=require(path('Balance'))
+local palette=require(path('MonsterRarity'))
+local weapons=require(path('WeaponRegistry'))
+local tiers={'uncommon','rare','mystic','immortal','hero'}
+local labels={'Uncommon','Rare','Mystic','Immortal','Hero'}
+local colors={{101,182,107},{88,155,245},{182,122,241},{230,106,96},{233,188,85}}
+assert(#b.RarityTiers==5 and table.isfrozen(b.RarityTiers))
+assert(b.RarityLabel('common')=='Common' and b.RarityLabel('origin')=='Origin')
+assert(b.RarityLabel('hard')==nil and b.RarityLabel('mythical')==nil and b.RarityLabel('legendary')==nil)
+assert(b.RarityLabel(false)==nil and b.RarityLabel(nil)==nil)
+assert(palette.StarColor('origin')==nil and palette.StarColor('common')==nil and palette.StarColor('hard')==nil)
+for i,tier in ipairs(tiers) do
+    assert(b.RarityTiers[i]==tier and b.RarityLabel(tier)==labels[i])
+    local color=assert(palette.StarColor(tier),tier)
+    assert(color[1]==colors[i][1] and color[2]==colors[i][2] and color[3]==colors[i][3])
+end
+assert(b.MonsterRarityOffsets.hard==nil and b.MonsterRarityOffsets.origin==0)
+for slug,row in pairs(weapons.weapons) do
+    assert(row.rarity=='common' or table.find(tiers,row.rarity),slug..' weapon model tier')
+end
+for _,row in ipairs(b.Weapons) do
+    assert(row.rarity=='common' or table.find(tiers,row.rarity),row.id..' weapon balance tier')
+end
+` + [792, 793, 794].map((number, i) => {
+    const suffix = ['balance', 'runtime', 'zones'][i];
+    return 'do\n' + read('system/verify/studio_m' + number + '_monster_rarity_' + suffix + '.luau') + '\nend\n';
+}).join('');
+
+const tintSource = read('src/server/monster/MonsterTintRuntime.luau');
+const tintLod = read('src/client/actor/MnpcLodController.luau')
+    .split('local function applyTint(record)')[1].split('local function createPart')[0];
+const tintFixture = read('system/verify/monster_tint_runtime_m791.lua')
+    .replace(/^table\.(freeze|clear)=.*$/gm, '')
+    .replace('assert(loadfile(arg[1]))()', '(function()\n' + tintSource + '\nend)()')
+    .replace('assert(loadfile(arg[2]))()(RS)',
+        '(function(ReplicatedStorage)\nlocal function applyTint(record)' + tintLod + '\nreturn applyTint\nend)(RS)');
+
+const state = await LuauState.createAsync({print: (...text) => console.log(...text)});
+try {
+    await state.loadstring(fixture, 'shared-rarity-runtime', true)();
+    await state.loadstring(tintFixture, 'shared-rarity-tint', true)();
+} finally {
+    state.destroy();
+}
+console.log('PASS shared progression and labels, matching star colors, tint identity, actual weapon and spawn projections');
+

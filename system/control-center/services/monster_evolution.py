@@ -16,7 +16,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from . import monster_mesh_appearance, game_balance
+from . import monster_mesh_appearance, game_balance, rarity_contract
 from .monster_rarity_balance import TIERS, PROFILES
 
 mutation_lock = RLock()  # serializes authoring across the single Host Agent
@@ -25,40 +25,51 @@ VERSION = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z')
 
 
 def init(db):
-    schema = """CREATE TABLE IF NOT EXISTS monster_evolution_drafts(
+    profiles = ','.join(repr(tier) for tier in PROFILES)
+    schema = f"""CREATE TABLE IF NOT EXISTS monster_evolution_drafts(
         variant_id TEXT PRIMARY KEY,
         base_slug TEXT NOT NULL,
-        tier TEXT NOT NULL CHECK(tier IN ('origin','hard','rare','mystic','immortal','hero')),
+        tier TEXT NOT NULL CHECK(tier IN ({profiles})),
         revision INTEGER NOT NULL CHECK(revision > 0),
         appearance_json TEXT NOT NULL,
         source_signature TEXT NOT NULL,
         updated_at REAL NOT NULL,
         enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
-        preview_json TEXT NOT NULL DEFAULT '{}',
+        preview_json TEXT NOT NULL DEFAULT '{{}}',
         UNIQUE(base_slug,tier)
     )"""
-    # SQLite cannot alter the tier CHECK. Preserve every old row and revision
-    # in one transaction; existing recipes were implicitly enabled.
-    columns = {row[1] for row in db.execute('PRAGMA table_info(monster_evolution_drafts)')}
-    if columns and 'enabled' not in columns:
-        db.execute('SAVEPOINT tint_profile_migration')
-        try:
-            db.execute('ALTER TABLE monster_evolution_drafts RENAME TO monster_evolution_drafts_m790_old')
-            db.execute(schema)
-            db.execute('''INSERT INTO monster_evolution_drafts
-                (variant_id,base_slug,tier,revision,appearance_json,source_signature,updated_at,enabled)
-                SELECT variant_id,base_slug,tier,revision,appearance_json,source_signature,updated_at,1
-                FROM monster_evolution_drafts_m790_old''')
-            db.execute('DROP TABLE monster_evolution_drafts_m790_old')
-            db.execute('RELEASE tint_profile_migration')
-        except Exception:
-            db.execute('ROLLBACK TO tint_profile_migration')
-            db.execute('RELEASE tint_profile_migration')
-            raise
-    else:
+    # SQLite cannot alter the tier CHECK. Upgrade legacy schemas atomically;
+    # variant IDs are opaque and do not change even if they end in _hard.
+    installed = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='monster_evolution_drafts'").fetchone()
+    if not installed:
         db.execute(schema)
-        if columns and 'preview_json' not in columns:
-            db.execute("ALTER TABLE monster_evolution_drafts ADD COLUMN preview_json TEXT NOT NULL DEFAULT '{}'")
+        return
+    columns = {row[1] for row in db.execute('PRAGMA table_info(monster_evolution_drafts)')}
+    sql = installed[0]
+    if {'enabled', 'preview_json'} <= columns and all(repr(tier) in sql for tier in PROFILES) and not any(
+            repr(old) in sql for old in rarity_contract.LEGACY_MONSTER):
+        return
+    if db.execute("SELECT 1 FROM sqlite_master WHERE tbl_name='monster_evolution_drafts' "
+                  "AND type IN ('trigger','index') AND sql IS NOT NULL").fetchone():
+        raise ValueError('Cannot migrate monster rarity with custom indexes or triggers')
+    legacy_when = ' '.join(f'WHEN {old!r} THEN {new!r}' for old,new in rarity_contract.LEGACY_MONSTER.items())
+    enabled = 'enabled' if 'enabled' in columns else '1'
+    previews = 'preview_json' if 'preview_json' in columns else "'{}'"
+    db.execute('SAVEPOINT tint_profile_migration')
+    try:
+        db.execute('ALTER TABLE monster_evolution_drafts RENAME TO monster_evolution_drafts_before_rarity')
+        db.execute(schema)
+        db.execute(f'''INSERT INTO monster_evolution_drafts
+            (variant_id,base_slug,tier,revision,appearance_json,source_signature,updated_at,enabled,preview_json)
+            SELECT variant_id,base_slug,CASE tier {legacy_when} ELSE tier END,
+            revision,appearance_json,source_signature,updated_at,{enabled},{previews}
+            FROM monster_evolution_drafts_before_rarity''')
+        db.execute('DROP TABLE monster_evolution_drafts_before_rarity')
+        db.execute('RELEASE tint_profile_migration')
+    except Exception:
+        db.execute('ROLLBACK TO tint_profile_migration')
+        db.execute('RELEASE tint_profile_migration')
+        raise
 
 
 def assert_base_available(db, slug):
@@ -308,9 +319,6 @@ def _save(store, payload):
     slug, tier = payload['baseMonsterId'], payload['tier']
     if not isinstance(slug, str) or not re.fullmatch(r'[a-z0-9][a-z0-9_]{0,63}', slug) or tier not in PROFILES:
         raise ValueError('invalid base monster or tier')
-    variant_id = slug + '_' + tier
-    if len(variant_id) > 64:
-        raise ValueError('variant slug exceeds 64 characters')
     with mutation_lock, store.connect() as db:
         db.execute('BEGIN IMMEDIATE')
         base = _base(store, db, slug)
@@ -318,10 +326,13 @@ def _save(store, payload):
             raise ValueError('base monster must have current published resources')
         if type(payload['baseRevision']) is not int or payload['baseRevision'] != base['revision']:
             raise ValueError('stale base revision; refresh catalog')
+        old = db.execute('SELECT * FROM monster_evolution_drafts WHERE base_slug=? AND tier=?', (slug, tier)).fetchone()
+        variant_id = old['variant_id'] if old else slug + '_' + tier
+        if len(variant_id) > 64:
+            raise ValueError('variant slug exceeds 64 characters')
         if db.execute('SELECT 1 FROM monsters WHERE slug=?', (variant_id,)).fetchone():
             raise ValueError('variant slug conflicts with existing base monster')
-        old = db.execute('SELECT * FROM monster_evolution_drafts WHERE variant_id=?', (variant_id,)).fetchone()
-        if old and (old['base_slug'] != slug or old['tier'] != tier):
+        if not old and db.execute('SELECT 1 FROM monster_evolution_drafts WHERE variant_id=?', (variant_id,)).fetchone():
             raise ValueError('variant slug conflict')
         revision = old['revision'] if old else 0
         if type(payload['expectedRevision']) is not int or payload['expectedRevision'] != revision:

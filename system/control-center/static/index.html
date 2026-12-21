@@ -6,8 +6,8 @@
 <link rel="icon" href="data:,">
 <title>Characters</title>
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
-<link rel="stylesheet" href="asset-manager.css?v=skill-presentation-grip-axes-1">
-<link rel="stylesheet" href="monster-tint-profiles.css?v=790">
+<link rel="stylesheet" href="asset-manager.css?v=weapon-item-model-1">
+<link rel="stylesheet" href="monster-tint-profiles.css?v=rarity-tiers-1">
 <link rel="stylesheet" href="m337-options.css?v=658">
 <link rel="stylesheet" href="database-history.css?v=779">
 <link rel="stylesheet" href="atlas-library.css?v=817j">
@@ -45,7 +45,7 @@
 <button id="nav-characters" class="asset-section active" type="button"><span class="game1-section-icon" aria-hidden="true">👤</span><span class="asset-section-label"><b>characters</b><small>models · rigs</small></span></button>
 <button id="nav-animations" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🎞️</span><span class="asset-section-label"><b>animations</b><small>profiles · clips</small></span></button>
 <button id="nav-animation-speed" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⏱️</span><span class="asset-section-label"><b>animation speed</b><small>stat → playback scaling</small></span></button>
-<button id="nav-weapons" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⚔️</span><span class="asset-section-label"><b>weapons &amp; tools</b><small>models · textures</small></span></button>
+<button id="nav-weapons" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⚔️</span><span class="asset-section-label"><b>weapons &amp; tools</b><small>item → model</small></span></button>
 <button id="nav-items" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">📦</span><span class="asset-section-label"><b>Items</b><small>catalog · publication</small></span></button>
 <button id="nav-skills" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">✦</span><span class="asset-section-label"><b>Skills</b><small>catalog</small></span></button>
 <button id="nav-quest-dialogs" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">✦</span><span class="asset-section-label"><b>NPC Interactions</b><small>роли · диалоги · квесты · магазины</small></span></button>
@@ -82,10 +82,11 @@
 </div>
 <div id="weapon-rail" hidden>
 <hr class="rail-separator">
-<div class="section-title"><div><span>asset registry</span><h3>Weapon models</h3></div><span id="weapon-rail-count">0</span></div>
-<div class="tree-actions"><button id="new-weapon" class="primary" type="button">new</button><button id="refresh-weapons" type="button">refresh</button></div>
-<label class="weapon-list-filter">type filter<select id="weapon-list-type"><option value="all">all types</option></select></label>
+<details id="weapon-model-library">
+<summary>Model library <span id="weapon-rail-count" class="muted">0</span></summary>
+<label class="weapon-list-filter">Model type<select id="weapon-list-type"><option value="all">All model types</option></select></label>
 <div id="weapon-tree" class="tree"></div>
+</details>
 </div>
 <div id="npc-rail" hidden>
 <hr class="rail-separator">
@@ -881,44 +882,51 @@
 
 <div id="weapons-view" hidden>
 <div class="panel hero">
-<div><span class="eyebrow">weapon assets</span><h2>Weapons &amp; Tools</h2><p>Upload models and textures. Manage item definitions and model bindings in Items.</p></div>
-<div class="metrics"><div><b id="weapon-metric-total">0</b><span>registered</span></div><div><b id="weapon-metric-published">0</b><span>published</span></div><div><b id="weapon-metric-active">0</b><span>startup</span></div></div>
+<div><span class="eyebrow">existing item → model</span><h2>Weapons &amp; Tools</h2><p>Bind a visual model to an existing weapon or tool. Item settings stay in Items; combat stats stay in Database.</p></div>
 </div>
-<div class="panel runtime-card"><div id="weapon-runtime-state" class="runtime-state bootstrap"><strong>unarmed</strong><span>no startup weapon selected.</span></div><div id="weapon-publication-state" class="publication-missing">open cloud: checking…</div></div>
-<details class="panel character-card game1-weapon-atlas-index"><summary>Legacy atlases · import and naming</summary>
-<div class="section-title"><div><span>shared textures</span><h3>Published atlas library</h3></div>
-<button id="weapon-index-published" type="button">Index existing weapon images</button></div>
-<small class="hint">Legacy texture? Имя атласа должно быть <code>&lt;atlas_key&gt;_&lt;width&gt;x&lt;height&gt;_atlas.png</code> (или .jpg). Кнопка явно подключает прежние Image ID к общему Atlas Registry по SHA256 — без повторной публикации и без Studio Sync. Для нескольких текстур выбери активную градацию вручную.</small>
-<div id="weapon-index-status" class="game1-asset-publication-state" role="status" aria-live="polite">Existing registered atlases are available through Connect existing atlas.</div>
+<section class="panel character-card weapon-item-binding" aria-labelledby="weapon-binding-heading">
+<div class="section-title"><div><span>01 · select an existing item</span><h3 id="weapon-binding-heading">Item model</h3></div><button id="refresh-weapons" type="button">Refresh</button></div>
+<div class="weapon-binding-pickers">
+<label>Find by SKU, name or ID<input id="weapon-item-search" type="search" autocomplete="off" placeholder="e.g. Pickaxe"></label>
+<label>Weapon or tool<select id="weapon-item-choice" disabled><option value="">Choose an item</option></select></label>
+</div>
+<p id="weapon-binding-match-count" class="muted" aria-live="polite"></p>
+<div id="weapon-binding-details" hidden>
+<dl class="weapon-binding-current"><div><dt>Currently bound model</dt><dd id="weapon-current-model">—</dd></div><div><dt>Combat profile <small>(not edited here)</small></dt><dd id="weapon-current-balance">—</dd></div></dl>
+<p id="weapon-binding-projection" class="muted"></p>
+<div class="weapon-binding-pickers">
+<label>Model to bind<select id="weapon-model-choice"><option value="">Choose an existing model</option></select></label>
+<div class="weapon-binding-actions">
+<button id="bind-weapon-model" type="button" class="primary" disabled>Bind model</button>
+<button id="manage-weapon-model" type="button" disabled>Manage model</button>
+<button id="new-weapon" type="button">Register new model</button>
+</div>
+</div>
+<p id="weapon-model-choice-status" class="muted"></p>
+</div>
+<p id="weapon-binding-status" role="status" aria-live="polite">Loading item catalog…</p>
+</section>
+<details id="weapon-register-disclosure" class="panel character-card weapon-register-panel" hidden><summary>Register a new FBX model</summary>
+<p id="weapon-registration-target" class="hint"></p>
+<div class="character-grid"><label>Model name EN<input id="weapon-name-en" autocomplete="off"></label><label>Model name RU<input id="weapon-name-ru" autocomplete="off"></label></div>
+<label>Model slug<input id="weapon-slug" readonly></label>
+<label>Model type<select id="weapon-type"></select><small class="hint">Does not set the item’s combat type.</small></label>
+<div class="picker"><button id="choose-weapon-model" type="button">Choose FBX</button><small id="picked-weapon-model">FBX not selected.</small></div>
+<details class="game1-legacy-source"><summary>Legacy local textures (compatibility only)</summary><div class="picker"><button id="choose-weapon-textures" type="button">Choose legacy textures</button><small id="picked-weapon-textures">No legacy textures selected.</small></div></details>
+<p class="hint">Model publication, atlas setup and Studio Sync are separate under Manage model. Registering does not bind or publish anything.</p>
+<div class="actions"><button id="register-weapon" class="primary" type="button" disabled>Register model</button><button id="clear-weapon-form" type="button">Cancel</button></div>
+<p id="weapon-registration-status" role="status" aria-live="polite"></p>
 </details>
-<div class="weapon-workflow weapon-workflow-m309">
-<details id="weapon-register-disclosure" class="panel character-card weapon-register-panel"><summary>Register new weapon</summary>
-<span class="eyebrow">01 · model identity</span><h3>register weapon</h3>
-<div class="character-grid"><label>name en<input id="weapon-name-en" autocomplete="off"></label><label>name ru<input id="weapon-name-ru" autocomplete="off"></label></div>
-<label>slug<input id="weapon-slug" readonly><small class="hint">generated from english name as lowercase snake_case. existing registered slugs stay stable.</small></label>
-<div class="character-grid"><label>type<select id="weapon-type"></select></label></div>
-<small class="muted">Игровые характеристики и привязки — Database → Main.</small>
-
-<hr class="card-separator">
-<span class="eyebrow">02 · source assets</span>
-<div class="picker"><button id="choose-weapon-model" type="button">choose fbx</button><small id="picked-weapon-model">fbx not selected</small></div>
-<details class="game1-legacy-source"><summary>Legacy local textures (compatibility only)</summary><div class="picker"><button id="choose-weapon-textures" type="button">choose legacy textures</button><small id="picked-weapon-textures">textures not selected</small></div><small>New / replacement atlases: use the shared atlas editor below, not this legacy field.</small></details>
-<div id="weapon-atlas-picker" class="game1-asset-atlas-picker"></div>
-<div id="weapon-model-status" class="status-box"><strong>not registered</strong><span>choose a weapon model. textures are optional.</span></div>
-<div class="actions"><button id="register-weapon" class="primary" type="button">register weapon</button><button id="clear-weapon-form" type="button">clear form</button></div>
-<hr class="card-separator">
-<span class="eyebrow">03 · publication and studio</span><h3 class="subheading">roblox assets</h3>
-<label>description<input id="weapon-publication-description" value="Game1 Weapon"></label>
-<div class="actions"><button id="publish-weapon" class="primary" type="button" disabled>Publish Model</button><button id="sync-weapon" type="button" disabled>sync studio</button><button id="activate-weapon" type="button" disabled>set startup</button><button id="clear-active-weapon" type="button">unarmed startup</button></div>
-<small id="weapon-publication-hint" class="hint">select a registered weapon.</small>
-<div id="weapon-operation-status" class="game1-asset-publication-state" role="status" aria-live="polite">Select Register, Publish and Sync Studio separately.</div>
+<details class="panel character-card" id="weapon-advanced"><summary>Advanced model tools</summary>
+<div class="panel runtime-card"><div id="weapon-publication-state" class="publication-missing">Open Cloud: checking…</div></div>
+<div class="details-grid"><div><b>Registered models</b><span id="weapon-metric-total">0</span></div><div><b>Published models</b><span id="weapon-metric-published">0</span></div></div>
+<details class="game1-weapon-atlas-index"><summary>Legacy weapon atlases</summary>
+<p class="hint">Use the shared atlas editor from Manage model for new or replacement atlases.</p>
+<button id="weapon-index-published" type="button">Index existing weapon images</button>
+<div id="weapon-index-status" class="game1-asset-publication-state" role="status" aria-live="polite">Indexes existing Image IDs; never publishes or syncs.</div>
 </details>
-<div class="panel character-card">
-<div class="section-title"><div><span>item catalog</span><h3>Registered weapons &amp; tools <small id="weapon-visible-count" class="muted"></small></h3></div><div class="weapon-list-actions"><label>type filter<select id="weapon-table-type"><option value="all">all types</option></select></label><button id="validate-weapons" type="button">refresh</button></div></div>
-<div class="table-wrap weapon-table-wrap"><table><thead><tr><th>SKU</th><th>Item</th><th>Catalog kind</th><th>Weapon type</th><th>Model</th><th>Status and actions</th></tr></thead><tbody id="weapon-rows"></tbody></table></div>
-<div id="weapon-details" class="details"><span class="muted">select a weapon.</span></div>
-</div>
-</div>
+</details>
+<details class="panel character-card" id="weapon-arrows"><summary>Arrow models</summary>
 <div class="panel character-card" id="arrow-assets-panel">
 <div class="section-title"><div><span>projectiles · bow</span><h3>Arrow assets</h3></div><button id="arrow-new" type="button">New arrow</button></div>
 <small class="hint">Publish FBX and atlases separately, Sync Studio explicitly, then select the active arrow. Speed is server-authoritative; model pivot is the projectile origin, -Z is the default forward axis.</small>
@@ -932,6 +940,7 @@
 <div class="character-grid"><label>Active arrow for bows<select id="arrow-active"><option value="">No published arrow</option></select></label><div class="actions"><button id="arrow-use" type="button">Use active arrow</button></div></div>
 <div class="table-wrap"><table><thead><tr><th>arrow</th><th>speed</th><th>status</th><th>model ID</th><th>Atlas resolutions</th><th>actions</th></tr></thead><tbody id="arrow-rows"></tbody></table></div>
 </div>
+</details>
 </div>
 
 
@@ -1749,7 +1758,7 @@
 <script src="database-table.js?v=733"></script>
 <script src="character-startup.js?v=724"></script>
 <script src="monster-model-editor.js?v=777"></script>
-<script src="game-balance.js?v=806"></script>
+<script src="game-balance.js?v=rarity-tiers-1"></script>
 <script src="skill-editor.js?v=733"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=817j"></script>
@@ -1759,12 +1768,13 @@
 <script src="start-plot-options.js?v=2"></script>
 <script src="languages-options.js?v=npc-locale-1"></script>
 <script src="weapon-atlas-picker.js?v=309"></script>
-<script src="weapon-assets.js?v=item-types-2"></script>
-<script src="weapon-workflow.js?v=555"></script>
+<script src="weapon-item-model-binding.js?v=1"></script>
+<script src="weapon-assets.js?v=item-model-2"></script>
+<script src="weapon-workflow.js?v=556"></script>
 <script src="arrow-assets.js?v=437"></script>
 <script src="monster-registry-view.js?v=777"></script>
 <script src="monster-mesh-appearance.js?v=817n"></script>
-<script src="monster-tint-profiles.js?v=791"></script>
+<script src="monster-tint-profiles.js?v=rarity-tiers-1"></script>
 <script src="monster-assets.js?v=790"></script>
 <script src="npc-assets.js?v=803"></script>
 <script src="npc-identities.js?v=803"></script>

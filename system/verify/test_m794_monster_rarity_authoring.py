@@ -106,7 +106,7 @@ class RarityAuthoring(unittest.TestCase):
         self.source.write_text(json.dumps(self.data),encoding='utf8')
         balance = self.root/'src/shared/balance/BalanceRegistry.luau'
         balance.write_text(game_balance.render(self.data),encoding='utf8')
-        self.assertEqual(self.store.studio_catalog()['monsterRarityOffsets']['hard'],8)
+        self.assertEqual(self.store.studio_catalog()['monsterRarityOffsets']['uncommon'],8)
         resolver = (ROOT/'src/shared/balance/MonsterRarityBalance.luau').read_text(encoding='utf8').replace('base: any, tier: any, baseAt: (number, string) -> any?, offsets: any, curve: any): any','base, tier, baseAt, offsets, curve)')
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
@@ -125,7 +125,7 @@ class RarityAuthoring(unittest.TestCase):
         field = field.replace('order += 1','order = order + 1').replace('(if fieldDraft.rarity == tier then "● " else "○ ")','(fieldDraft.rarity == tier and "● " or "○ ")')
         doubles = '''
 local draft, selected = {rarity="origin"}, {level=35}
-local catalog = {monsterRarityLimits={tiers={"origin","hard","rare","mystic","immortal","hero"}},monsterRarityOffsets={origin=0,hard=8,rare=18,mystic=28,immortal=38,hero=48}}
+local catalog = {monsterRarityLimits={tiers={"origin","uncommon","rare","mystic","immortal","hero"}},monsterRarityOffsets={origin=0,uncommon=8,rare=18,mystic=28,immortal=38,hero=48}}
 local content, order, busy, running = {}, 0, false, false
 local Instance={new=function() return {} end}
 local UDim2={new=function(...) return {...} end}
@@ -141,9 +141,9 @@ local function label(text,height) return line(content,"TextLabel",text,height) e
 rarityField()
 assert(#controls==7 and controls[1].Text:find("Effective Lv.35",1,true))
 assert(controls[2].Text=="● Origin")
-controls[3].Activated.fire(); assert(draft.rarity=="hard" and controls[1].Text:find("Effective Lv.43",1,true))
+controls[3].Activated.fire(); assert(draft.rarity=="uncommon" and controls[1].Text:find("Effective Lv.43",1,true))
 controls[7].Activated.fire(); assert(draft.rarity=="hero" and controls[1].Text:find("Effective Lv.83",1,true))
-assert(controls[7].Text=="● Hero" and controls[3].Text=="○ Hard")
+assert(controls[7].Text=="● Hero" and controls[3].Text=="○ Uncommon")
 busy=true; controls[2].Activated.fire(); assert(draft.rarity=="hero"); busy=false
 running=true; controls[2].Activated.fire(); assert(draft.rarity=="hero"); running=false
 controls[2].Parent=nil; controls[2].Activated.fire(); assert(draft.rarity=="hero")
@@ -198,11 +198,11 @@ class RarityBrowser(unittest.TestCase):
         self.assertEqual(rarity(a).input_value(),'rare')
         self.assertIn(f'Effective Lv.{new["level"]+18}',rarity(a).get_attribute('title'))
         rarity(a).select_option('hero')
-        rarity(b).select_option('hard')
-        self.assertIn(f'Hard · Lv.{b["level"]+8}',rarity(b).locator('option:checked').inner_text())
+        rarity(b).select_option('uncommon')
+        self.assertIn(f'Uncommon · Lv.{b["level"]+8}',rarity(b).locator('option:checked').inner_text())
         p.locator('#balance-save').click()
         p.wait_for_function("document.getElementById('balance-status').textContent.startsWith('Saved')")
         saved={r['spawnId']:r for r in self.store.studio_catalog()['records']}
         self.assertEqual((saved[a['spawnId']]['balanceId'],saved[a['spawnId']]['rarity']),(new['id'],'hero'))
-        self.assertEqual(saved[b['spawnId']]['rarity'],'hard')
+        self.assertEqual(saved[b['spawnId']]['rarity'],'uncommon')
         self.assertEqual(rarity(a).input_value(),'hero')

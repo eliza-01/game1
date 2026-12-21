@@ -57,12 +57,6 @@
       "status": "PUBLISHED"
     },
     {
-      "slug": "dragon_divider",
-      "nameEn": "Dragon Divider",
-      "weaponType": "sword",
-      "status": "PUBLISHED"
-    },
-    {
       "slug": "guards_sword_01",
       "nameEn": "Guards Sword 01",
       "weaponType": "sword",
@@ -71,6 +65,12 @@
     {
       "slug": "warsmiths_hummer_01",
       "nameEn": "Warsmiths Hummer 01",
+      "weaponType": "sword",
+      "status": "PUBLISHED"
+    },
+    {
+      "slug": "dragon_divider",
+      "nameEn": "Dragon Divider",
       "weaponType": "sword",
       "status": "PUBLISHED"
     }

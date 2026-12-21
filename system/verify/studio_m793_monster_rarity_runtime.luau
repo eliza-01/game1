@@ -48,9 +48,9 @@ end
 assert(count == 420)
 -- Explicit row identity wins over a placeholder visual. New instance, same zone.
 local row = Balance.Monsters[1]
-local rare = {balanceId=row.id, rarity="rare", deathChase=false}
-local first, respawn = initialize(rare), initialize(rare)
-verify(row, "rare", first); verify(row, "rare", respawn)
+local uncommon = {balanceId=row.id, rarity="uncommon", deathChase=false}
+local first, respawn = initialize(uncommon), initialize(uncommon)
+verify(row, "uncommon", first); verify(row, "uncommon", respawn)
 -- GP ordinary and Skilled calibrations ignore world rarity and keep their own stats.
 local gpRows = {row}
 for _, skilled in ipairs(Balance.SkilledMonsters) do table.insert(gpRows, skilled) end
@@ -66,4 +66,5 @@ assert(legacy.MonsterRarity == "origin" and legacy.MonsterEffectiveLevel == nil 
 assert(legacy.HP == 123 and legacy.Damage == 17 and legacy.RewardXP == 0 and legacy.RewardGold == 0)
 assert(not pcall(initialize, {rarity="rare"}))
 assert(not pcall(initialize, {balanceId=row.id, rarity="unknown"}))
+assert(not pcall(initialize, {balanceId=row.id, rarity="hard"}))
 print("[M793] PASS: 420 spawn attribute combinations; GP, legacy, fallback identity and respawn fixtures")

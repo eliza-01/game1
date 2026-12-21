@@ -24,7 +24,7 @@ local function profile(slug,tier,enabled,adjusted)return {variantId=slug..'_'..t
 local Registry={profiles={}}
 for _,slug in ipairs({'wolf','pbr','fail','stale','budget'})do Registry.profiles[slug]={origin=profile(slug,'origin',true,true)} end
 Registry.profiles.wolf.rare=profile('wolf','rare',true,true)
-Registry.profiles.wolf.hard=profile('wolf','hard',false,true)
+Registry.profiles.wolf.uncommon=profile('wolf','uncommon',false,true)
 Registry.profiles.wolf.mystic=profile('wolf','mystic',true,false)
 Registry.profiles.budget.origin.atlases.body=recipe(true,'999')
 local attempts,generated=0,0;local cache={}
@@ -43,7 +43,7 @@ va2:Destroy();local va3,ma3=rig(a);R.Attach(a,va3);assert(ma3.TextureContent==mb
 local shell=node('Model','Shell',world);shell:SetAttribute('MonsterRarity','origin');R.Register(shell,nil,definition('wolf'),t);assert(shell:GetAttribute('MonsterTintState')=='READY');local sv,sm=rig(shell);R.Attach(shell,sv);assert(sm.TextureContent==mb.TextureContent)
 local c,mc=spawn('rare','wolf',t);drain();assert(c:GetAttribute('MonsterRarity')=='rare' and mc.TextureContent==mb.TextureContent and generated==1 and attempts==2)
 local root=RS:FindFirstChild('Game1MonsterTintContent');assert(root:FindFirstChild('wolf_origin'):GetAttribute('A456')==root:FindFirstChild('wolf_rare'):GetAttribute('A456'))
-for _,case in ipairs({{'hard','OFF'},{'mystic','SOURCE'},{'hero','FALLBACK'}})do local x,m=spawn(case[1],'wolf',t);assert(x:GetAttribute('MonsterTintState')==case[2] and m.TextureContent.SourceType=='Uri' and x:GetAttribute('MonsterRarity')==case[1])end;assert(attempts==2)
+for _,case in ipairs({{'uncommon','OFF'},{'mystic','SOURCE'},{'hero','FALLBACK'}})do local x,m=spawn(case[1],'wolf',t);assert(x:GetAttribute('MonsterTintState')==case[2] and m.TextureContent.SourceType=='Uri' and x:GetAttribute('MonsterRarity')==case[1])end;assert(attempts==2)
 local pt=template(nil,true);local p,mp=spawn(nil,'pbr',pt);drain();assert(p:GetAttribute('MonsterTintState')=='FALLBACK' and mp.TextureContent.SourceType=='Uri' and attempts==2)
 local f,mf=spawn(nil,'fail',t,nil,true);drain();assert(f:GetAttribute('MonsterTintState')=='FALLBACK' and mf.TextureContent.SourceType=='Uri' and generated==1)
 local s,ms=spawn(nil,'stale',t,'999');assert(s:GetAttribute('MonsterTintState')=='FALLBACK' and ms.TextureContent.SourceType=='Uri')
@@ -53,4 +53,10 @@ local lod=assert(loadfile(arg[2]))()(RS)
 local lp=node('MeshPart','LOD',world);lp.TextureContent=uri('456');local rec={part=lp,asset={imageId='456'},kind='Monster',model=b};lod(rec);assert(lp.TextureContent==mb.TextureContent)
 b:SetAttribute('MonsterTintState','FALLBACK');lod(rec);assert(lp.TextureContent.SourceType=='Uri')
 b:SetAttribute('MonsterTintState','READY');rec.asset={imageId='999'};lp.TextureContent=uri('999');lod(rec);assert(lp.TextureContent.Uri=='rbxassetid://999')
+local migrated=profile('renamed','uncommon',true,true)
+migrated.variantId='renamed_hard' -- Opaque legacy identity; not a rarity lookup key.
+Registry.profiles.renamed={uncommon=migrated}
+local renamed,mr=spawn('uncommon','renamed',t);drain()
+assert(renamed:GetAttribute('MonsterRarity')=='uncommon' and renamed:GetAttribute('MonsterTintProfile')=='renamed_hard')
+assert(renamed:GetAttribute('MonsterTintState')=='READY' and mr.TextureContent==mb.TextureContent)
 print('M791 actual policy: shared bake, repeated spawn, shell/reattach, rarity, OFF, neutral, stale, PBR, budget, rollback, LOD')

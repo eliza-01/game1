@@ -17,7 +17,6 @@ local RED = Color3.fromRGB(164, 37, 39)
 local WHITE = Color3.fromRGB(247, 241, 238)
 local BORDER = Color3.fromRGB(100, 103, 111)
 local SELECTED = Color3.fromRGB(225, 190, 110)
-local SHOW_ALL_GRID_FRAME = false -- Only the All grid; true restores its original rim.
 local INVENTORY_CONTENT_LAYER = 30
 local ASSIGNMENT_LAYER = 37
 local ITEM_POPUP_LAYER = 44
@@ -256,7 +255,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     local inventoryVisuals, hotbarVisuals = {}, {}
     for i = 1, config.InventorySlots do
         local visual = SlotVisual.Create(itemGrid, "Item" .. i, 3, SLOT_THEME, config.StubLetters)
-        visual.Stroke.Enabled = SHOW_ALL_GRID_FRAME
+        visual.Stroke.Enabled = false
         inventory[i], inventoryVisuals[i] = visual.Button, visual
     end
     if shortcutsEnabled then
@@ -395,12 +394,13 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     local assignmentMode, dockFramed = false,false
     local function updateShortcuts()
         local editing=panel.Root.Visible
-        if assignmentMode~=editing then
-            assignmentMode=editing
+        local editingHotbar=editing or (not touchLayout and library.Root.Visible and activeTab=="skills")
+        if assignmentMode~=editingHotbar then
+            assignmentMode=editingHotbar
             -- With Global ZIndex, the entire live tree must move together:
             -- icon, cooldown, click target, page button and key/feedback text.
-            raiseLayer(bar,if editing then ASSIGNMENT_LAYER else -ASSIGNMENT_LAYER)
-            for _, visual in ipairs(hotbarVisuals) do visual.SetAssignmentFrame(editing,SELECTED) end
+            raiseLayer(bar,if editingHotbar then ASSIGNMENT_LAYER else -ASSIGNMENT_LAYER)
+            for _, visual in ipairs(hotbarVisuals) do visual.SetAssignmentFrame(editingHotbar,SELECTED) end
         end
         local showDock=touchLayout==true
         if dockVisible~=showDock then
@@ -597,9 +597,9 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     -- Pack the visible buttons, not the owned rows: a button still represents
     -- its original slot for inspection/drag, even when drawn in another cell.
     local emptySlots = {}
-    local gridFramed = SHOW_ALL_GRID_FRAME
+    local gridFramed = false
     local function presentGridFrame()
-        local framed = activeTab ~= "all" or SHOW_ALL_GRID_FRAME
+        local framed = touchLayout == true and activeTab ~= "all"
         if framed == gridFramed then return end
         gridFramed = framed
         for _, visual in ipairs(inventoryVisuals) do visual.Stroke.Enabled = framed end

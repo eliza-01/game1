@@ -39,8 +39,9 @@ local function stats(id,kind,dmg)
 end
 local sw,ax,du=stats("weapon_001","sword",12),stats("weapon_035","axe",19),stats("dual","dualswords",22)
 local bow,big=stats("bow","bow",22),stats("big","bigsword",24)
+ax.rarity="uncommon"
 local dualReady=false
-local visual={slug="hammer",weaponType="sword",serverStoragePath="ServerStorage.weapons.hammer",modelAssetId="123",status="PUBLISHED"}
+local visual={slug="hammer",weaponType="sword",rarity="hero",serverStoragePath="ServerStorage.weapons.hammer",modelAssetId="123",status="PUBLISHED"}
 local empty=table.clone(visual); empty.serverStoragePath="ServerStorage.weapons.empty"
 local absent=table.clone(visual); absent.serverStoragePath="ServerStorage.weapons.absent"
 local storage=obj("Folder","ServerStorage");storage.weapons=obj("Folder","weapons")
@@ -71,7 +72,7 @@ local Session=require({Name="OwnedInventorySession"})
 local item={id=41,slug="fixture_pickaxe",kind="tool",subtype="equipment",modelSlug="hammer",balanceId=ax.id,maxStack=1}
 local row, template=equip.ResolveItem(item)
 assert(row and template and row.visualType=="sword" and row.weaponType=="axe" and row.balanceId==ax.id)
-assert(visual.weaponType=="sword" and row~=visual)
+assert(visual.weaponType=="sword" and visual.rarity=="hero" and row.rarity=="uncommon" and row~=visual)
 local character=obj("Model","actor");character:SetAttribute("Level",35)
 local iid="00000000-0000-4000-8000-000000000001"
 local catalog={Get=function() return item end}
@@ -83,6 +84,7 @@ assert(character:GetAttribute("EquippedWeaponBalanceId")==ax.id and character:Ge
 assert(character:GetAttribute("EquippedWeaponSlug")=="hammer" and character:GetAttribute("AnimationWeaponSet")=="profile:axe")
 assert(mods[character].Damage==ax.damage and seen[character][1]=="axe" and mounts[#mounts]=="weapon_grip_r")
 assert(character:GetAttribute("EquippedWeaponHands")=="right")
+assert(character:GetAttribute("EquippedWeaponRarity")=="uncommon")
 local npcModel,npcRow=equip.EquipVisual(obj("Model","npc"),"hammer","right","NpcHeld")
 assert(npcModel and npcRow.weaponType=="sword" and mounts[#mounts]=="weapon_grip_r")
 assert(equip.Equip(character,"hammer")); assert(character:GetAttribute("EquippedWeaponType")=="sword")

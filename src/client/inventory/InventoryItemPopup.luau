@@ -119,6 +119,8 @@ function Popup.Create(gui, buttonStyle)
         Render=function(row, selectedAction, pending) item,action,busy=row,selectedAction,pending;draw() end,
         Relocalize=draw,
         Resize=function(width,height,scale,touch)
+            local truncate=if touch then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd
+            close.TextTruncate,use.TextTruncate=truncate,truncate
             if not touch and width>=780 and height>=590 then
                 -- Put the non-modal card over the stat area, not the item grid/hands.
                 card.AnchorPoint=Vector2.new(0,0)

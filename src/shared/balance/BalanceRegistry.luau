@@ -1060,12 +1060,12 @@ return table.freeze({
         ["maxEffectiveLevel"] = 84,
     }),
     ["monsterRarityOffsets"] = table.freeze({
-        ["hard"] = 9,
         ["hero"] = 49,
         ["immortal"] = 39,
         ["mystic"] = 29,
         ["origin"] = 0,
         ["rare"] = 19,
+        ["uncommon"] = 9,
     }),
     ["monsterStub"] = "monster:gremlin",
     ["monsters"] = table.freeze({
@@ -2329,6 +2329,13 @@ return table.freeze({
             ["type"] = "ranged",
             ["xp"] = 642,
         }),
+    }),
+    ["rarityTiers"] = table.freeze({
+        "uncommon",
+        "rare",
+        "mystic",
+        "immortal",
+        "hero",
     }),
     ["resolvedSkilledMonsters"] = table.freeze({
         table.freeze({

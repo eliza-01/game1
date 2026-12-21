@@ -3,7 +3,7 @@ JSON is the editable source; the immutable Luau registry is its projection.
 """
 from __future__ import annotations
 from copy import deepcopy
-from services import skill_balance, monster_models, monster_rarity_balance
+from services import skill_balance, monster_models, monster_rarity_balance, rarity_contract
 import hashlib
 import json
 import math
@@ -17,7 +17,7 @@ SOURCE = ROOT / 'config/balance/gameplay.json'
 OUTPUT = ROOT / 'src/shared/balance/BalanceRegistry.luau'
 LOCK = RLock()
 TYPES = ('dagger', 'sword', 'bigsword', 'bow', 'dualswords', 'axe')
-RARITIES = ('common', 'uncommon', 'rare', 'mythical', 'legendary', 'immortal')
+RARITIES = rarity_contract.WEAPON_RARITIES
 FIELDS = {
     'levels': {'hp': (1, 1000000), 'xpNext': (0, 100000000), 'attackBonus': (0, 1000000)},
     'weapons': {'level': (1, 35), 'damage': (0, 1000000), 'price': (0, 100000000),
@@ -155,9 +155,19 @@ def _lua(value, depth=0):
 
 def render(data):
     projection = deepcopy(validate(data))
+    projection['rarityTiers'] = list(rarity_contract.TIERS)
     projection['resolvedSkilledMonsters'] = skill_balance.resolve(data)
     projection['monsterRarityCurve'] = monster_rarity_balance.curve(data, number, FIELDS['monsters'])
     return '-- Generated from config/balance/gameplay.json. Edit Database, not this file.\nreturn '+_lua(projection)+'\n'
+
+
+def migrate_saved_rarities(data):
+    """Translate historical data before rendering; normal editor writes stay strict."""
+    normalized = deepcopy(data)
+    normalized['monsterRarityOffsets'] = rarity_contract.migrate_offsets(data['monsterRarityOffsets'])
+    for row in normalized['weapons']:
+        row['rarity'] = rarity_contract.canonical(row['rarity'], RARITIES, rarity_contract.LEGACY_WEAPON)
+    return validate(normalized)
 
 
 def digest(data):

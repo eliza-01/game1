@@ -351,23 +351,20 @@ section(pixelPage,"01  /  Appearance profiles")
 local registryStatus = note(pixelPage,"Select a complete registered monster in Edit Mode.",0)
 registryStatus.AutomaticSize=Enum.AutomaticSize.Y
 registryStatus.TextYAlignment=Enum.TextYAlignment.Top
-local tiers = {"origin","hard","rare","mystic","immortal","hero"}
-local tierNames={origin="Origin",hard="Hard",rare="Rare",mystic="Mystic",immortal="Immortal",hero="Hero"}
-local tierColors={origin=rgb(200,206,216),hard=rgb(101,182,107),rare=rgb(88,155,245),mystic=rgb(182,122,241),immortal=rgb(230,106,96),hero=rgb(233,188,85)}
+local function rarityName(key) return key:sub(1,1):upper()..key:sub(2) end
+local tierColors={origin=rgb(200,206,216),uncommon=rgb(101,182,107),rare=rgb(88,155,245),mystic=rgb(182,122,241),immortal=rgb(230,106,96),hero=rgb(233,188,85)}
 local tier = "origin"
 local cards={}
 for i=1,3 do
     local line=row(pixelPage,48)
     for j=1,2 do
-        local key=tiers[(i-1)*2+j]
         local tile=new("Frame",line,{Position=UDim2.new((j-1)*.5,j==1 and 0 or 3,0,0),Size=UDim2.new(.5,-3,1,0),BackgroundColor3=panel,BorderSizePixel=0})
         rounded(tile)
-        local open=btn(tile,tierNames[key],UDim2.fromOffset(2,2),UDim2.new(1,-58,0,24),panel)
-        open.TextColor3=tierColors[key]
+        local open=btn(tile,"-",UDim2.fromOffset(2,2),UDim2.new(1,-58,0,24),panel)
         open.TextXAlignment=Enum.TextXAlignment.Left
         local state=label(tile,"—",UDim2.fromOffset(6,25),UDim2.new(1,-10,0,20),muted)
         local enabled=btn(tile,"—",UDim2.new(1,-55,0,3),UDim2.fromOffset(52,23),panel)
-        cards[key]={open=open,state=state,enabled=enabled}
+        table.insert(cards,{line=line,tile=tile,open=open,state=state,enabled=enabled})
     end
 end
 local profileActions=row(pixelPage,30)
@@ -403,9 +400,15 @@ local function canSave()
 end
 refreshProfileUI=function()
     local locked=busy or registryBusy
-    for _,key in ipairs(tiers) do
-        local card=cards[key]
-        local item=profileInfo and profileInfo.items[key]
+    for index,card in ipairs(cards) do
+        local key=profileInfo and profileInfo.profiles[index]
+        card.key=key
+        if index%2==1 then card.line.Visible=key~=nil end
+        card.tile.Visible=key~=nil
+        if not key then continue end
+        card.open.Text=rarityName(key)
+        card.open.TextColor3=tierColors[key] or fg
+        local item=profileInfo.items[key]
         local current=loadedVariant and loadedVariant.tier==key
         local enabled=if current then loadedVariant.enabled else item and item.enabled
         local exists=item~=nil or current==true
@@ -451,7 +454,7 @@ refreshProfileUI=function()
         local state=if previewError then "Preview failed: "..previewError elseif nativeDirty then "Native overrides active · reset Native tools first" elseif busy or atlasDirty or atlasScheduled then "Processing…" elseif comparing or not lastRenderParams then "Source shown · Preview recipe to save changes" elseif not valid then "Atlas mismatch · "..matched.."/"..total.." slots · save blocked" else "Preview ready · "..matched.."/"..total.." slots"
         local intent=(loadedVariant.enabled and "Processing ON" or "Processing OFF")..(registry.adjusted(values) and " · adjusted" or " · neutral")
         local revision=if loadedVariant.revision>0 then "Saved r"..loadedVariant.revision else "Not saved"
-        profileState.Text=tierNames[loadedVariant.tier].." · "..intent.." · "..revision..(profileDirty() and " · UNSAVED" or "")..(loadedVariant.review and " · REVIEW" or "").."\n"..state
+        profileState.Text=rarityName(loadedVariant.tier).." · "..intent.." · "..revision..(profileDirty() and " · UNSAVED" or "")..(loadedVariant.review and " · REVIEW" or "").."\n"..state
     end
     profileState.TextColor3=if previewError then rgb(242,129,119) else fg
     local saveReady=canSave()
@@ -729,15 +732,15 @@ local function loadProfile(key,discard)
         end
     end)
 end
-for _,key in ipairs(tiers) do
-    local profileKey=key
-    local card=cards[profileKey]
+for _,card in ipairs(cards) do
     card.open.Activated:Connect(function()
-        if loadedVariant and loadedVariant.tier==profileKey then return end
+        local profileKey=card.key
+        if not profileKey or (loadedVariant and loadedVariant.tier==profileKey) then return end
         loadProfile(profileKey,false)
     end)
     card.enabled.Activated:Connect(function()
-        if registryBusy or busy or nativeDirty or not profileInfo or not widget.Enabled or not pixelPage.Visible then return end
+        local profileKey=card.key
+        if not profileKey or registryBusy or busy or nativeDirty or not profileInfo or not widget.Enabled or not pixelPage.Visible then return end
         local item=profileInfo.items[profileKey]
         local current=loadedVariant and loadedVariant.tier==profileKey
         if current and (not item or profileDirty() or (not item.enabled and not item.canEnable)) then

@@ -36,16 +36,18 @@ function Registration.new(services)
     local function inspect()
         local slug,model=selectedBase()
         local catalog=request(nil,"?base="..services.HttpService:UrlEncode(slug))
+        assert(type(catalog.profiles)=="table" and catalog.profiles[1]=="origin","Update Control Center to load the rarity catalog")
         local base
         for _,row in ipairs(catalog.bases) do if row.baseMonsterId==slug then base=row; break end end
         assert(base,"Selected monster is not in the Asset Manager registry: "..slug)
         local items={}
         for _,item in ipairs(catalog.items) do if item.baseMonsterId==slug then items[item.tier]=item end end
-        return {slug=slug,model=model,base=base,items=items}
+        return {slug=slug,model=model,base=base,items=items,profiles=catalog.profiles}
     end
     local function load(tier,info)
         local slug,model=selectedBase()
         assert(info.model==model and info.slug==slug,"Selection changed; load again")
+        assert(table.find(info.profiles,tier),"Rarity profile is no longer available")
         local base=info.base
         assert(base.status=="PUBLISHED","Base monster must have published resources")
         assert(tostring(model:GetAttribute("Game1ModelAssetId"))==tostring(base.modelAssetId),"Sync base model before registering")

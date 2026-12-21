@@ -1,8 +1,21 @@
 // Drive the real desktop inventory entry point with Roblox GUI/input doubles.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
 const {LuauState}=await import(process.env.LUAU_WEB_MODULE||'luau-web');
-const root=new URL('../../',import.meta.url), read=p=>readFileSync(new URL(p,root),'utf8');
+const root=new URL('../../',import.meta.url);
+const read=p=>{
+ try {return readFileSync(new URL(p,root),'utf8');} catch(e) {
+  if(!process.env.GAME1_QUEST_BASE_ROOT||e.code!=='ENOENT')throw e;
+  return readFileSync(resolve(process.env.GAME1_QUEST_BASE_ROOT,p),'utf8');
+ }
+};
+const copy=JSON.parse(read('assets/manifests/game-localization.json')).groups.hud;
+const locales=['ru-ru','en-us','de-de'].map(locale=>
+ '['+JSON.stringify(locale)+']={'+['all','gear','materials','keys'].map(id=>{
+  const key='hud.inventory_'+id;
+  return '['+JSON.stringify(key)+']='+JSON.stringify(copy[key].translations[locale]);
+ }).join(',')+'}').join(',');
 const modules={MobileInputController:'src/client/character/MobileInputController.luau',MobileActionTouches:'src/client/character/mobile/MobileActionTouches.luau',MobileActionRegistry:'src/client/character/mobile/MobileActionRegistry.luau',WindowHeaderDrag:'src/client/WindowHeaderDrag.luau',InventorySocialList:'src/client/inventory/InventorySocialList.luau',UiInputMode:'src/client/UiInputMode.luau',UiInputGuard:'src/client/UiInputGuard.luau',WalletHud:'src/client/combat/WalletHud.luau',HudButtonTheme:'src/client/HudButtonTheme.luau',GameOptions:'src/shared/GameOptions.luau',HudControlView:'src/client/HudControlView.luau',HudCornerLayout:'src/client/HudCornerLayout.luau',MobileHudLayout:'src/client/character/mobile/MobileHudLayout.luau',SettingsLauncherView:'src/client/localization/SettingsLauncherView.luau',MobileLayout:'src/client/character/mobile/MobileLayout.luau',MobileControlsView:'src/client/character/mobile/MobileControlsView.luau',
  InventoryItemPopup:'src/client/inventory/InventoryItemPopup.luau',HudIcons:'src/client/HudIcons.luau',DevInventoryConfig:'src/shared/inventory/DevInventoryConfig.luau',
  InventorySlotVisual:'src/client/inventory/InventorySlotVisual.luau',SkillCooldownOverlay:'src/client/inventory/SkillCooldownOverlay.luau',SkillClient:'src/client/inventory/SkillClient.luau',InventoryPanel:'src/client/inventory/InventoryPanel.luau',
@@ -215,13 +228,14 @@ local rects={};for _,name in pairs(sprites)do rects[name]={0,0,20,20} end
 rects["frame.badge"]={768,256,128,128}
 rects["button.emotes"]={384,256,128,128}
 local locale="ru-ru"
+local tabNames={${locales}}
 local journalOpens=0
 local profiles={desktop={},mobile={}}
 local cache={GameOptionsRegistry={hudControls=profiles},HealthUiSettings={
  Current=function() return {screen={enabled=true,width=214}} end, Changed=function() return {Disconnect=function() end} end},SkillCatalog={skills={
  {id="town_teleport",iconKey="skill.town_teleport",name={["en-us"]="Town Teleport"},cooldownMs=30000},
  {id="house_teleport",iconKey="skill.house_teleport",name={["en-us"]="House Teleport"},cooldownMs=8000},
-}},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function(slot) lastEmote=slot;return true end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health"} else nil end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else key end,
+}},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function(slot) lastEmote=slot;return true end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health"} else nil end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else (tabNames[locale] and tabNames[locale][key]) or key end,
  Has=function(key)return key=="items.blank_tool"end,Current=function()return locale end,Changed=sig()},
  HudIconArt={HotbarPage={{4,10,8,6,12,4,17,6,20,9}},DefaultSprites=sprites,Bindings={sample_art={Image="rbxassetid://777",Rect={4,2,60,30}},
  Coins={Image="rbxassetid://779",Rect={28,21,60,30}},Aim={Image="rbxassetid://779",Rect={192,256,128,128}},
@@ -311,7 +325,28 @@ for _,child in panel:GetChildren()do if child:IsA("UIScale") then panelScale=chi
 assert(panelScale and panelScale<1)
 assert(picture(hot1,1)==stableIcon);picture(item(2),panelScale)
 assert(amount(2).Text=="1000000" and hot2:FindFirstChild("ItemPlaceholder").Visible)
-stepWidth(1280);assert(hot10.Position.Y.Offset==0 and bar.Position.Y.Offset==-14)
+do
+ local grid=assert(panel:FindFirstChild("Inventory"))
+ local function inspectTabs()
+  local status=cache.LanguageState
+  for _,name in ipairs({"ru-ru","en-us","de-de"}) do
+   locale=name;status.Changed:Fire()
+   local x=grid.Position.X.Offset
+   for _,id in ipairs({"all","gear","materials","keys"}) do
+    local button=assert(panel:FindFirstChild("Tab_"..id))
+    assert(button.Visible and button.TextWrapped==false and button.TextTruncate==Enum.TextTruncate.AtEnd)
+    assert(button.Text==tabNames[locale]["hud.inventory_"..id] and button.Size.X.Offset>=100)
+    assert(button.Position.X.Offset==x and button.Size.Y.Offset==32)
+    x+=button.Size.X.Offset+3
+   end
+   assert(x-3==grid.Position.X.Offset+grid.Size.X.Offset)
+  end
+  locale="ru-ru";status.Changed:Fire()
+ end
+ inspectTabs() -- Real arranged inventory at width 250.
+ stepWidth(1280);inspectTabs()
+end
+assert(hot10.Position.Y.Offset==0 and bar.Position.Y.Offset==-14)
 assert(picture(hot1,1)==stableIcon)
 deferCommit=false
 gui.AbsolutePosition=Vector2.new(0,0)
@@ -394,6 +429,8 @@ function assertInventoryTone(window, popup)
  assert(close.BackgroundColor3=="191b1f" and popup:FindFirstChild("Dismiss").BackgroundColor3==close.BackgroundColor3)
  assert(tabs.BackgroundColor3=="382f23" and tabs.TextColor3=="ddbb73" and idle.BackgroundColor3=="191b1f")
  local use=popup:FindFirstChild("ItemAction")
+ local truncate=if window:FindFirstChild("Tab_gear").Visible then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None
+ assert(not use.TextWrapped and use.TextTruncate==truncate)
  assert(use.BackgroundColor3==tabs.BackgroundColor3 and use.TextColor3==tabs.TextColor3)
  local cell=window:FindFirstChild("Inventory"):FindFirstChild("ItemGrid"):FindFirstChild("Item1")
  assert(cell:FindFirstChildOfClass("UIStroke").Enabled==false and cell.Active and cell:FindFirstChildOfClass("UICorner"))
@@ -656,12 +693,12 @@ for _,hand in ipairs({left,right}) do
 end
 local mats=panel:FindFirstChild("Tab_materials")
 mats.Activated:Fire()
-assert(item(1):FindFirstChildOfClass("UIStroke").Enabled)
+assert(not item(1):FindFirstChildOfClass("UIStroke").Enabled)
 assert(not art(item(5)))
 setRows({ax5,tool1,gold13})
 location(item(13),0,0);assert(art(item(13)))
 panel:FindFirstChild("Tab_gear").Activated:Fire()
-assert(item(1):FindFirstChildOfClass("UIStroke").Enabled)
+assert(not item(1):FindFirstChildOfClass("UIStroke").Enabled)
 location(item(1),0,0);location(item(5),pitch,0);assert(not art(item(13)))
 all.Activated:Fire();location(item(13),2*pitch,0)
 commit("modern-axe") -- equipped item is in the hand, not a phantom empty cell.
@@ -713,7 +750,13 @@ do
   assert(bindings.BoundItem(5).socialSlot=="clap")
   click(hot5,M1);assert(lastEmote=="clap")
   skillsToggle.Activated:Fire()
-  assert(library.Visible and not panel.Visible and not assignmentFrame(hot1))
+  assert(library.Visible and not panel.Visible and assignmentFrame(hot1))
+  assert(hot1:FindFirstChild("AssignmentFrame").Color=="e1be6e" and hot1.ZIndex>library.ZIndex)
+  assert(bar.ZIndex>originalBarZ and desktopPage.ZIndex>originalPageZ)
+  emotesToggle.Activated:Fire()
+  assert(library.Visible and not assignmentFrame(hot1) and desktopPage.ZIndex==originalPageZ)
+  skillsToggle.Activated:Fire()
+  assert(library.Visible and assignmentFrame(hot1) and desktopPage.ZIndex>originalPageZ)
   local skills=assert(book:FindFirstChild("SkillGrid"))
   local skill1,skill2=assert(skills:FindFirstChild("Skill1")),assert(skills:FindFirstChild("Skill2"))
   local bow=book:FindFirstChild("SocialList"):FindFirstChild("bow")
@@ -763,6 +806,7 @@ do
   skillPacket("failed","town_teleport",0,{reason="destination_blocked"})
   assert(feedback.Visible and not string.find(feedback.Text,"8",1,true))
   library:FindFirstChild("Close").Activated:Fire()
+  assert(not assignmentFrame(hot1) and bar.ZIndex==originalBarZ and desktopPage.ZIndex==originalPageZ and hot1.ZIndex==originalHotZ)
   assert(not shown(skill1) and shown(hot10) and not bar:FindFirstChild("SkillDestination"))
   local lastRequest=skillRequest.last
   click(hot4,M2);assert(skillRequest.last==lastRequest and bindings.BoundItem(4).skillId=="house_teleport")
@@ -916,6 +960,8 @@ do
 end
 local mt=assert(phoneBag:FindFirstChild("QuestToggleMobile"))
 local close=assert(phoneBag:FindFirstChild("Close"))
+assert(close.TextWrapped and close.TextTruncate==Enum.TextTruncate.None)
+assert(phoneBag:FindFirstChild("Tab_all").TextWrapped and phoneBag:FindFirstChild("Tab_all").TextTruncate==Enum.TextTruncate.None)
 assert(mt.Visible and mt.Parent==phoneBag and not phone:FindFirstChild("QuestToggle").Visible)
 assert(mt.Position.X.Offset==phoneBag.Size.X.Offset-close.Position.X.Offset-close.Size.X.Offset)
 assert(mt.Position.Y.Scale==1 and mt.Position.Y.Offset==-close.Position.Y.Offset)
@@ -1545,7 +1591,7 @@ try {
  for (const [name,path] of Object.entries(modules)) vm.loadstring(read(path),name,true);
  const source=[pre,...Object.entries(modules).map(([name,path])=>'defs.'+name+'=function()\n'+read(path)+'\nend'),"local ok,value=xpcall(function()\n"+post+"\nend,debug.traceback) if not ok then error(value,0) end return ok"].join('\n');
  try {assert.deepEqual(await vm.loadstring(source,'inventory-slot-attach',true)(),[true]);} catch(e) {const i=Number(String(e).match(/:([0-9]+):/)?.[1]); if(i) console.error(source.split(String.fromCharCode(10)).slice(i-3,i+2).join(String.fromCharCode(10))); throw e;}
-console.log("PASS: identical Key/Skills/Emotes fills in both profiles; All grid alone lacks its resting rim, equipment and controls use dark fills, active/disabled states and foreground rims preserved.");
+console.log("PASS: identical Key/Skills/Emotes fills in both profiles; desktop All/Gear/Materials grids lack a decorative rim, equipment and controls use dark fills, active/disabled states and foreground rims preserved.");
  console.log('PASS: PC/touch assignment rims and live foreground hotbar/page control, exact restoration, overlapping drop priority, and emote/skill gestures.');
  console.log('PASS: distinct town/house art and ID-only intents on desktop and touch, no destination toggle, Skills tab localized fallback, independent server-confirmed skill icon cooldown, clockwise quarters, active countdown, expiry, failure notices, rebind, page and touch');
  console.log('PASS: Controller.Attach pointer/keyboard/touch; inventory item information and consumption; confirmed hotbar toggles, same-GUID double click, GUID drop to either hand, native bow, two-handed and pair layouts, hover and touch skill hint, linked-hand icon drag, stale/cancel guards, transparent corner numbers, 5 touch/10 desktop, stable preferred-input alternation, portrait/landscape safe-area footer and no overlap with the actual stick/dock.');

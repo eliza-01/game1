@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
+import sys
 from typing import Callable
 
 
@@ -25,8 +27,13 @@ def check_weapon_registration(
     weapon_options = weapon_manifest.get("options") or {}
     if weapon_options.get("weaponTypes") != ["dagger", "sword", "bigsword", "bow", "dualswords", "axe"]:
         err("weapon type pool must be dagger, sword, bigsword, bow, dualswords, axe")
-    if weapon_options.get("rarities") != ["common", "uncommon", "rare", "mythical", "legendary", "immortal"]:
-        err("weapon rarity pool must be common through immortal")
+    sys.path.insert(0, str(ROOT / 'system/control-center'))
+    try:
+        from services.rarity_contract import WEAPON_RARITIES
+    finally:
+        sys.path.pop(0)
+    if weapon_options.get("rarities") != list(WEAPON_RARITIES):
+        err("weapon rarity pool must match the shared ordered contract")
 
     weapon_store_path = ROOT / "system/control-center/weapon_store.py"
     weapon_store_text = weapon_store_path.read_text(encoding="utf-8") if weapon_store_path.is_file() else ""
@@ -34,7 +41,7 @@ def check_weapon_registration(
         "class WeaponStore",
         "def slugify_english",
         'WEAPON_TYPES = ("dagger", "sword", "bigsword", "bow", "dualswords", "axe")',
-        'RARITIES = ("common", "uncommon", "rare", "mythical", "legendary", "immortal")',
+        'WEAPON_RARITIES as RARITIES',
         'STAT_KEYS = ("Damage", "AttackSpeed")',
         "weapon_stat_modifiers",
         "weapon_textures",
@@ -58,6 +65,10 @@ def check_weapon_registration(
 
     weapon_registry_path = ROOT / "src/shared/weapon/WeaponRegistry.luau"
     weapon_registry_text = weapon_registry_path.read_text(encoding="utf-8") if weapon_registry_path.is_file() else ""
+    rarity_by_slug = dict(re.findall(r'(?ms)^\s*slug = "([a-z0-9_]+)",(?:(?!^\s*slug = ).)*?^\s*rarity = "([a-z_]+)",', weapon_registry_text))
+    manifest_rarities = {row['slug']:row.get('rarity') for row in weapon_manifest.get('items', [])}
+    if rarity_by_slug != manifest_rarities or any(tier not in WEAPON_RARITIES for tier in manifest_rarities.values()):
+        err("weapon runtime rarity values must match the canonical manifest by slug")
     for required in ["activeWeaponSlug", "weapons = table.freeze"]:
         if required not in weapon_registry_text:
             err(f"generated weapon registry missing {required}")
@@ -117,9 +128,25 @@ def check_weapon_registration(
         err("studio test loadout must not live in the web asset manager")
     weapon_js_path = ROOT / "system/control-center/static/weapon-assets.js"
     weapon_js_text = weapon_js_path.read_text(encoding="utf-8") if weapon_js_path.is_file() else ""
-    for required in ["weaponSlugify", "weaponRegister", "weaponPublish", "weaponSync", "weaponActivate"]:
+    for required in ["weaponSlugify", "weaponRegister", "weaponRenderPublication"]:
         if required not in weapon_js_text:
-            err(f"asset manager weapon ui missing {required}")
+            err(f"asset manager model registration missing {required}")
+    workflow = (ROOT / "system/control-center/static/weapon-workflow.js").read_text(encoding="utf-8")
+    binding = (ROOT / "system/control-center/static/weapon-item-model-binding.js").read_text(encoding="utf-8")
+    for required in ["'/publish'", "'/sync'", "game1WeaponAtlasPicker.render"]:
+        if required not in workflow:
+            err(f"asset manager model workflow missing {required}")
+    for required in ['"/api/items/model"', "assignableModels", "modelSlug:slug"]:
+        if required not in binding:
+            err(f"asset manager item binding missing {required}")
+    if any(f'id="{key}"' not in ui for key in ["weapon-item-choice", "weapon-model-choice", "bind-weapon-model"]) or 'id="weapon-rows"' in ui:
+        err("weapon models need one existing-item picker, not a second item table")
+    startup_ui = ["weapon-legacy-startup", "weapon-startup-model", "activate-weapon", "clear-active-weapon", "weapon-runtime-state"]
+    if any(key in ui for key in startup_ui) or any(
+        key in weapon_js_text + workflow
+        for key in ["weaponStartup", "activeWeaponSlug", "/api/weapons/active/clear", "'/activate'", '"/activate"']
+    ):
+        err("legacy startup controls must not be accessible in the web weapon model workflow")
     for required in ["attack_radius_studs", "ATTACK_RADIUS_DEFAULT", "attackRadiusStuds"]:
         if required not in weapon_store_text:
             err(f"weapon attack-radius storage contract missing {required}")

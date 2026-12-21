@@ -25,11 +25,12 @@ assert(count == 420)
 local first = registry.monsters[1]
 assert(resolver.Resolve(first, nil, baseAt, offsets, curve).hp == first.hp)
 assert(not pcall(resolver.Resolve, first, "unknown", baseAt, offsets, curve))
-assert(not pcall(resolver.Resolve, {id="bad", level=1, type="melee"}, "hard", baseAt, offsets, curve))
+assert(not pcall(resolver.Resolve, first, "hard", baseAt, offsets, curve))
+assert(not pcall(resolver.Resolve, {id="bad", level=1, type="melee"}, "uncommon", baseAt, offsets, curve))
 assert(not pcall(resolver.Resolve, {id="bad", level=36, type="melee"}, "hero", baseAt, offsets, curve))
 assert(not pcall(resolver.Resolve, {id="bad", level=1, type="unknown"}, "origin", baseAt, offsets, curve))
 for _, row in ipairs(registry.resolvedSkilledMonsters) do
     assert(resolver.Resolve(row, "origin", baseAt, offsets, curve).damage == row.damage)
-    assert(not pcall(resolver.Resolve, row, "hard", baseAt, offsets, curve))
+    assert(not pcall(resolver.Resolve, row, "uncommon", baseAt, offsets, curve))
 end
 print("420 combinations PASS")

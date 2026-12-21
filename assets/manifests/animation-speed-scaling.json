@@ -99,7 +99,7 @@
     {
       "assetId": "123558039981038",
       "stat": "RunSpeed",
-      "unitsPerPercent": 0.8
+      "unitsPerPercent": 0.55
     },
     {
       "assetId": "125331371585949",
@@ -179,7 +179,7 @@
     {
       "assetId": "89877200678956",
       "stat": "RunSpeed",
-      "unitsPerPercent": 0.8
+      "unitsPerPercent": 0.55
     },
     {
       "assetId": "91826964629992",

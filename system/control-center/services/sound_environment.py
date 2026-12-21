@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 from services.sound_timelines import atomic_text, approved, runtime_variants
 from services import sound_materials as materials, sound_combat as combat
-from services import sound_equipment as equipment
+from services import sound_equipment as equipment, sound_interactions as interactions
 
 MANIFEST = 'assets/manifests/sound-environment.json'
 RUNTIME = 'src/shared/audio/SoundEnvironmentData.luau'
@@ -41,12 +41,13 @@ class SoundEnvironment:
 
     @staticmethod
     def validate_document(data):
-        if not isinstance(data,dict) or not {'schemaVersion','zones','events'} <= set(data) or set(data) - {'schemaVersion','zones','events','materials','combat','materialCategories','equipment'} or data['schemaVersion'] != 2 or not all(isinstance(data[k],dict) for k in ('zones','events')):
+        if not isinstance(data,dict) or not {'schemaVersion','zones','events'} <= set(data) or set(data) - {'schemaVersion','zones','events','materials','combat','materialCategories','equipment','interactions'} or data['schemaVersion'] != 2 or not all(isinstance(data[k],dict) for k in ('zones','events')):
             raise ValueError('Invalid environment sound manifest; run M814 migration if upgrading')
         materials.category_overrides(data.get('materialCategories', {}))
         materials.normalize(data.get('materials', {}))
         combat.normalize(data.get('combat', {}))
         equipment.normalize(data.get('equipment', {}))
+        interactions.normalize(data.get('interactions', {}))
         return data
 
     def zones(self):
@@ -59,18 +60,18 @@ class SoundEnvironment:
     def groups(self):
         groups = {}
         for row in self.catalog.snapshot(self.config())['items']:
-            if not row['owner']:
-                groups.setdefault(row['group'], []).append(row)
+            groups.setdefault(row['group'], []).append(row)
         return groups
 
     def snapshot(self):
         with self.lock:
             data, zones, groups = self.load(), self.zones(), self.groups()
             _, warnings = self.resolve(data,zones,groups)
-            return dict(data, equipment=equipment.normalize(data.get('equipment',{})), equipmentTypes=list(equipment.TYPES), equipmentEvents=list(equipment.EVENTS), materials=materials.normalize(data.get('materials', {})), materialFamilies=list(materials.FAMILIES), materialCategories=materials.category_snapshot(data.get('materialCategories', {})), materialCategoryDefaults=materials.category_snapshot({}), combat=combat.normalize(data.get('combat', {})), impactProfiles={mode:list(combat.WEAPONS[mode]) for mode in combat.MODES}, impactMigration=combat.is_old(data.get('combat',{})), mergeConflicts={'materials':materials.conflicts(data.get('materials',{})), 'combat':combat.conflicts(data.get('combat',{}))}, revision=hashlib.sha256(encoded(data).encode()).hexdigest(),
+            return dict(data, interactions=interactions.normalize(data.get('interactions', {})),
+                interactionSections=interactions.metadata(), equipment=equipment.normalize(data.get('equipment',{})), equipmentTypes=list(equipment.TYPES), equipmentEvents=list(equipment.EVENTS), materials=materials.normalize(data.get('materials', {})), materialFamilies=list(materials.FAMILIES), materialCategories=materials.category_snapshot(data.get('materialCategories', {})), materialCategoryDefaults=materials.category_snapshot({}), combat=combat.normalize(data.get('combat', {})), impactProfiles={mode:list(combat.WEAPONS[mode]) for mode in combat.MODES}, impactMigration=combat.is_old(data.get('combat',{})), mergeConflicts={'materials':materials.conflicts(data.get('materials',{})), 'combat':combat.conflicts(data.get('combat',{}))}, revision=hashlib.sha256(encoded(data).encode()).hexdigest(),
                 locations=[{'id':k,'name':r['name'],'ready':bool(r.get('parts')) and not r.get('needsCapture')} for k,r in sorted(zones.items())],
                 groups=[{'id':k,'label':k.replace(':',' ').strip(), 'events':sorted({e for r in rows for e in r['events']}),
-                         'approvedByEvent':{e:sum(approved(r) for r in rows if e in r['events']) for e in sorted({e for r in rows for e in r['events']})}} for k,rows in sorted(groups.items())], warnings=warnings)
+                         'approvedByEvent':{e:sum(approved(r) for r in rows if e in r['events']) for e in sorted({e for r in rows for e in r['events']})}} for k,rows in sorted(groups.items()) if not rows[0]['owner']], warnings=warnings)
 
     @staticmethod
     def normalize_zone(raw):
@@ -85,7 +86,7 @@ class SoundEnvironment:
     @staticmethod
     def rows(group, event, groups):
         if not isinstance(group,str): raise ValueError('Invalid sound group')
-        return [r for r in groups.get(group,[]) if event in r['events']]
+        return [r for r in groups.get(group,[]) if not r['owner'] and event in r['events']]
 
     def save(self,payload):
         with self.lock:
@@ -116,6 +117,11 @@ class SoundEnvironment:
                         if not self.rows(group,event,groups): raise ValueError('Choose a compatible Common '+event+' group')
                     if bound: data['equipment']=bound
                     else: data.pop('equipment',None)
+            elif mode=='interactions':
+                bound=interactions.normalize(raw)
+                interactions.check_choices(bound, data.get('interactions', {}), groups)
+                if bound: data['interactions']=bound
+                else: data.pop('interactions', None)
             elif mode=='materials':
                 if (materials.conflicts(data.get('materials',{})) or materials.conflicts(raw)) and payload.get('confirmMerge') is not True:
                     raise ValueError('Confirm material merge after reviewing different Terrain / Assets groups')
@@ -186,6 +192,8 @@ class SoundEnvironment:
         if bound: result['materials']=bound
         contacts=combat.compile_bindings(data.get('combat',{}),cue)
         if contacts: result['combat']=contacts
+        world=interactions.compile_cues(data.get('interactions', {}), groups, result['cues'], warnings)
+        if world: result['interactions']=world
         return result,warnings
 
     @staticmethod
@@ -209,5 +217,7 @@ class SoundEnvironment:
     def assert_reassign(self,row):
         group=':'.join((row['owner'],row['name'],row['event']))
         data=self.load()
+        if any(group==slot['group'] for slot in data.get('interactions',{}).values()):
+            raise ValueError('Sound group is bound to Interactions; remove binding before moving variants')
         if any(group==p.get(slot) for p in data['zones'].values() for slot in SLOTS) or group in data['events'].values() or any(group==g for _,_,g in equipment.entries(data.get('equipment',{}))) or group in materials.references(data.get('materials',{})) or any(group==g for _,_,_,g in combat.entries(data.get('combat',{}), legacy=True)):
             raise ValueError('Sound group is bound to Environment; remove binding before moving variants')

@@ -5,6 +5,7 @@ local Layout = require(script.Parent.Parent:WaitForChild("character"):WaitForChi
 local ActionRegistry = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileActionRegistry"))
 local Theme = require(script.Parent.Parent:WaitForChild("HudButtonTheme"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
+local Bounds = require(script.Parent:WaitForChild("MobileWeaponSlotBounds"))
 local Slots = {}
 local TYPES = {"dagger", "sword", "bigsword", "bow", "axe"}
 function Slots.Create(gui: ScreenGui, choose: (string) -> ())
@@ -64,6 +65,7 @@ function Slots.Create(gui: ScreenGui, choose: (string) -> ())
     local insetConnection = GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(result.Layout)
     gui.Destroying:Once(function() insetConnection:Disconnect() end)
     result.Layout()
+    Bounds.Observe(gui,buttons)
     return result
 end
 return table.freeze(Slots)

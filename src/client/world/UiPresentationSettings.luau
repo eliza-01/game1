@@ -1,8 +1,8 @@
 --!strict
 -- Single presentation contract shared by world interactions, progress and toasts.
 -- Studio previews live only in the local client; saved data comes from GameOptionsRegistry.
-local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local InputMode = require(script.Parent.Parent:WaitForChild("UiInputMode"))
 local Options = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("GameOptions"))
 local Settings = {}
 local changed = Instance.new("BindableEvent")
@@ -17,7 +17,9 @@ local function clone(value: any): any
 end
 
 function Settings.RuntimeDevice(): string
-    return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "mobile" else "desktop"
+    -- Studio touch emulation and small hybrid devices can report a
+    -- connected keyboard. Follow the actual HUD layout, not that capability.
+    return if InputMode.IsTouchLayout() then "mobile" else "desktop"
 end
 
 function Settings.ActiveDevice(): string
@@ -37,6 +39,14 @@ function Settings.Preview(device: string?, profile: {[string]: any}?)
     previewProfile = if profile then clone(profile) else nil
     changed:Fire()
 end
+
+local runtimeDevice = Settings.RuntimeDevice()
+InputMode.WatchLayout(function()
+    local nextDevice=Settings.RuntimeDevice()
+    if nextDevice==runtimeDevice then return end
+    runtimeDevice=nextDevice
+    if not previewDevice then changed:Fire() end
+end)
 
 Settings.Changed = changed.Event
 return table.freeze(Settings)

@@ -55,13 +55,16 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
     button.ClipsDescendants = true
     button.BorderSizePixel = 0
     button.BackgroundColor3 = theme.Empty
-    button.BackgroundTransparency = 0.1
+    button.BackgroundTransparency = if equipmentSlot and theme.EquipmentFill then 0 else 0.1
     button.ZIndex = z
-    local stroke = Instance.new("UIStroke")
-    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    stroke.Color = theme.Border
-    stroke.Thickness = 1
-    stroke.Parent = button
+    local stroke
+    if theme.Border then
+        stroke = Instance.new("UIStroke")
+        stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        stroke.Color = theme.Border
+        stroke.Thickness = 1
+        stroke.Parent = button
+    end
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0,0)
     corner.Parent = button
@@ -92,8 +95,8 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
         end
     end
 
-    local size, scale, iconLimit = 0, 1, nil
-    local icon, currentIcon, placeholder, socialIcon
+    local size, scale, iconLimit, fitSocialArt = 0, 1, nil, nil
+    local icon, currentIcon, placeholder, socialIcon, currentSocial
     local cooldownView, iconSize = nil, 0
     local badgeHeight = 0
     local function layoutBadge()
@@ -128,7 +131,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
             icon.Visible = artSize > 0
         end
         if socialIcon then
-            socialIcon.Size = if iconLimit then UDim2.fromOffset(artSize,artSize) else UDim2.fromScale(1,1)
+            socialIcon.Size = if iconLimit or fitSocialArt then UDim2.fromOffset(artSize,artSize) else UDim2.fromScale(1,1)
         end
         if placeholder then
             local bottom = if badgeHeight > 0 then badgeHeight + (if equipmentSlot then inset + 1 else 1) else inset
@@ -143,12 +146,12 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
         Button = button,
         Stroke = stroke,
         SetMobileBorder = function(mobile, scale)
-            stroke.Thickness = if mobile then 1/scale else 1
-            corner.CornerRadius = UDim.new(0,if mobile then 2/scale else 0)
+            if stroke then stroke.Thickness = if mobile then 1/scale else 1 end
+            corner.CornerRadius = UDim.new(0,if mobile then 2/scale else (equipmentSlot and theme.EquipmentCornerPx or 0))
         end,
-        Resize = function(newSize, newScale, newIconLimit)
-            if size == newSize and scale == newScale and iconLimit == newIconLimit then return end
-            size, scale, iconLimit = newSize, newScale, newIconLimit
+        Resize = function(newSize, newScale, newIconLimit, newFitSocialArt)
+            if size == newSize and scale == newScale and iconLimit == newIconLimit and fitSocialArt == newFitSocialArt then return end
+            size, scale, iconLimit, fitSocialArt = newSize, newScale, newIconLimit, newFitSocialArt
             layoutBadge()
             layoutArt()
         end,
@@ -192,11 +195,12 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
                     socialIcon.Position = UDim2.fromScale(.5,.5)
                     socialIcon.Size = UDim2.fromScale(1,1)
                     socialIcon.ZIndex = button.ZIndex + 1
-                    socialIcon.Image = "rbxassetid://121423610929384"
                     socialIcon.Parent = button
                 end
-                socialIcon.ImageRectOffset = Vector2.new(item.socialX, item.socialY)
-                socialIcon.ImageRectSize = Vector2.new(128,128)
+                if currentSocial~=item then
+                    currentSocial=item
+                    Icons.ApplyEmoteRegion(socialIcon,item.iconKey,Vector2.new(item.socialX,item.socialY))
+                end
             end
             if socialIcon then socialIcon.Visible = item ~= nil and item.socialSlot ~= nil end
             local resolvedKey = if showIcon then key else nil
@@ -234,7 +238,8 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
                 placeholder.ZIndex = button.ZIndex + 1
             end
             if placeholder then placeholder.Text = fallback end
-            button.BackgroundColor3 = if item and item.socialSlot then theme.Empty elseif registered and not showIcon then theme.Unillustrated
+            button.BackgroundColor3 = if equipmentSlot and theme.EquipmentFill then theme.EquipmentFill
+                elseif item and item.socialSlot then theme.Empty elseif registered and not showIcon then theme.Unillustrated
                 elseif item and not registered then theme.Legacy else theme.Empty
             layoutArt()
         end,

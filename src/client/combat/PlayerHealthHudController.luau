@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Settings = require(script.Parent:WaitForChild("HealthUiSettings"))
+local ProgressionToast = require(script.Parent:WaitForChild("ProgressionToastView"))
 
 local Controller = {}
 local player = Players.LocalPlayer
@@ -19,6 +20,13 @@ local effectsCaption: TextLabel? = nil
 local equipmentCaption: TextLabel? = nil
 local tween: Tween? = nil
 local first = true
+local toastOffset = 0
+
+local function layoutSecondary()
+    if not equipmentCaption or not effectsCaption then return end
+    equipmentCaption.Position = UDim2.new(0,0,1,22+toastOffset)
+    effectsCaption.Position = UDim2.new(0,0,1,(if equipmentCaption.Visible then 42 else 22)+toastOffset)
+end
 
 local function color(hex: string): Color3
     return Color3.fromRGB(tonumber(hex:sub(2, 3), 16) or 255,
@@ -82,6 +90,7 @@ local function build(parent: PlayerGui)
 
     progressionCaption = Instance.new("TextLabel")
     progressionCaption.Name = "ProgressionValue"
+    progressionCaption.Visible = false
     progressionCaption.BackgroundTransparency = 1
     progressionCaption.Position = UDim2.new(0, 0, 1, 2)
     progressionCaption.Size = UDim2.new(1, 0, 0, 18)
@@ -103,12 +112,16 @@ local function build(parent: PlayerGui)
     effectsCaption.Position = UDim2.new(0,0,1,22); effectsCaption.Size = UDim2.new(1,0,0,18)
     effectsCaption.Font = Enum.Font.GothamBold; effectsCaption.TextColor3 = Color3.fromRGB(232,185,255)
     effectsCaption.TextStrokeTransparency = 0.15; effectsCaption.TextScaled = true; effectsCaption.Parent = plate
+    ProgressionToast.Bind(progressionCaption,gui,function(visible,height)
+        toastOffset=if visible then height else 0
+        layoutSecondary()
+    end)
 end
 local function updateEquipment()
     if not equipmentCaption then return end
     equipmentCaption.Text=if watched and watched:GetAttribute("GameplayTestKind")=="player" then tostring(watched:GetAttribute("GameplayTestEquipment") or "") else ""
     equipmentCaption.Visible=equipmentCaption.Text~=""
-    if effectsCaption then effectsCaption.Position=UDim2.new(0,0,1,if equipmentCaption.Visible then 42 else 22) end
+    layoutSecondary()
 end
 local function updateEffects()
     if not effectsCaption then return end

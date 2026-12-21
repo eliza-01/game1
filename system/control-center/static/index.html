@@ -28,8 +28,8 @@
 <link rel="stylesheet" href="kanban.css?v=539">
 <link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
-<link rel="stylesheet" href="interface-icons.css?v=hud-controls-5">
-<link rel="stylesheet" href="sounds.css?v=8337">
+<link rel="stylesheet" href="interface-icons.css?v=hud-controls-6">
+<link rel="stylesheet" href="sounds.css?v=interactions-1">
 <link rel="stylesheet" href="items.css?v=npc-ux2">
 <link rel="stylesheet" href="npc-interactions.css?v=role-editor-1">
 </head>
@@ -434,7 +434,7 @@
 <div class="sound-nav-group"><button data-sound-page="library" type="button" aria-pressed="true">Library</button></div>
 <div class="sound-nav-group"><span>Animations</span><button data-sound-page="animations-characters" type="button" aria-pressed="false">Characters</button><button data-sound-page="animations-npcs" type="button" aria-pressed="false">NPCs</button><button data-sound-page="animations" type="button" aria-pressed="false">Monsters</button></div>
 <div class="sound-nav-group"><span>Environment</span><button data-sound-page="environment-events" type="button" aria-pressed="false">Events</button><button data-sound-page="environment-zones" type="button" aria-pressed="false">Zones</button><button type="button" disabled title="Planned · M799">Assets</button><button data-sound-page="environment-materials" type="button" aria-pressed="false">Materials</button></div>
-<div class="sound-nav-group"><span>Gameplay</span><button data-sound-page="gameplay-events" type="button" aria-pressed="false">Events</button><button data-sound-page="gameplay" type="button" aria-pressed="false">Monsters</button><button data-sound-page="environment-combat" type="button" aria-pressed="false">Combat contacts</button></div>
+<div class="sound-nav-group"><span>Gameplay</span><button data-sound-page="gameplay-events" type="button" aria-pressed="false">Events</button><button data-sound-page="gameplay" type="button" aria-pressed="false">Monsters</button><button data-sound-page="environment-combat" type="button" aria-pressed="false">Combat contacts</button><button data-sound-page="gameplay-interactions" type="button" aria-pressed="false">Interactions</button></div>
 <div class="sound-nav-group"><button type="button" disabled title="Planned · M800">Interface</button><button data-sound-page="mixer" type="button" aria-pressed="false">Mixer</button></div>
 </nav><small class="sound-hint">Disabled sections are planned, not active yet.</small>
 <div id="sounds-binding-owner-row" hidden><label class="sound-field">Animated actor<select id="sounds-binding-owner"></select></label></div>
@@ -489,7 +489,7 @@
 <small class="sound-hint">Voice budgets: 24 shared one-shots · 6 loops · 2 music. Combat takes priority over ambience when the one-shot pool is full. Browser WAV preview remains raw.</small>
 </section>
 <section id="sounds-environment-panel" class="panel" hidden>
-<div class="section-title"><div><h3 id="sounds-environment-heading">Environment</h3><small class="sound-hint">Common Library groups · only approved Audio IDs play in Runtime</small></div><button id="sounds-environment-refresh" type="button">Reload</button></div>
+<div class="section-title"><div><h3 id="sounds-environment-heading">Environment</h3><small id="sounds-environment-hint" class="sound-hint">Common Library groups · only approved Audio IDs play in Runtime</small></div><button id="sounds-environment-refresh" type="button">Reload</button></div>
 <div id="sounds-environment-zone-row" hidden><label class="sound-field">Zone<select id="sounds-environment-zone"></select></label></div>
 <form id="sounds-environment-form"><div id="sounds-environment-fields" class="sound-fields"></div><div class="actions"><button id="sounds-environment-save" class="primary" type="submit" disabled>Save</button><button id="sounds-environment-clear" type="button" disabled>Remove profile</button></div></form>
 <div id="sounds-environment-status" class="sound-feedback" role="status">Load environment profiles.</div>
@@ -529,8 +529,9 @@
 <div class="section-title"><div><span>Interface / Icons</span><h3>Gameplay icon assignments</h3></div><span id="gameplay-atlas-state" class="pill">Loading…</span></div>
 <div class="actions icon-editor-toolbar"><button id="gameplay-atlas-save" class="primary" disabled>Save assignments</button><button id="gameplay-atlas-discard" disabled>Discard changes</button><button id="gameplay-atlas-refresh" type="button">Refresh</button><span id="gameplay-atlas-dirty" class="muted"></span></div>
 <p id="gameplay-atlas-status" role="status" aria-live="polite"></p>
+<div class="actions"><button id="gameplay-atlas-repack" type="button" disabled hidden>Apply approved atlas set</button><small id="gameplay-atlas-repack-status" role="status"></small></div>
 <div class="icon-editor-layout">
-  <div class="icon-editor-column"><h4>01 · Buttons &amp; HUD</h4><label>Search controls<input id="gameplay-atlas-control-search" type="search" placeholder="Attack, weapon, door…"></label><div id="gameplay-atlas-controls" class="icon-editor-controls" role="group" aria-label="Select a control"></div></div>
+  <div class="icon-editor-column"><h4>01 · Icon assignments</h4><label>Search controls<input id="gameplay-atlas-control-search" type="search" placeholder="Attack, weapon, door…"></label><div id="gameplay-atlas-controls" class="icon-editor-controls" role="group" aria-label="Select a control"></div></div>
   <div class="icon-editor-column"><h4>02 · Atlas library</h4><div id="gameplay-atlas-selection" class="icon-editor-selection" aria-live="polite"></div>
   <label>Atlas<select id="gameplay-atlas-library"></select></label>
   <div class="actions"><button id="gameplay-atlas-publish" class="primary" type="button" disabled>Publish atlas</button><button id="gameplay-atlas-moderation-check" type="button" disabled>Check moderation</button><button id="gameplay-atlas-presets" type="button" hidden disabled>Use suggested bindings</button><button id="gameplay-atlas-reset" type="button" disabled>Use default icon</button></div>
@@ -556,7 +557,9 @@
 <section id="interface-hud-controls-panel" class="panel character-card" hidden>
   <div class="section-title"><div><span>Interface / HUD</span><h3>Button sizes &amp; frames</h3></div></div>
   <p class="muted">Desktop and mobile are saved separately. Clear a size or enter 0 to use Auto. Button size changes both the frame and clickable area; the usable screen space may limit the actual size.</p>
-  <p class="muted">Icon size is a percentage of the frame. Above 100%, art can extend past the frame without adding a clickable area. Attack and Jump have a built-in rim. Offsets move the whole control, including any clickable area: negative is left/up, positive is right/down. Other controls stay put.</p>
+  <p class="muted">This page covers player buttons and slot groups. Item and ability artwork is under Icons / Gameplay; bars and status indicators have their own settings. Studio test controls are not listed here.</p>
+  <p class="muted">Attack, Auto attack and Jump buttons appear in the Mobile profile. On Desktop their actions use keyboard or mouse instead of HUD buttons.</p>
+  <p class="muted">Icon size is a percentage of the button artwork. Above 100%, art may protrude without adding a clickable area. Attack and Jump expose frame options once their standalone icons are active. Where available, offsets move the whole control: negative is left/up, positive is right/down.</p>
   <div class="actions" role="group" aria-label="HUD device">
     <button type="button" class="primary" data-hud-device="desktop" data-label="Desktop" aria-pressed="true" disabled>Desktop</button>
     <button type="button" data-hud-device="mobile" data-label="Mobile" aria-pressed="false" disabled>Mobile</button>
@@ -1689,7 +1692,8 @@
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
 <script src="sound-timelines.js?v=8337"></script>
-<script src="sounds.js?v=814"></script>
+<script src="sound-interactions.js?v=1"></script>
+<script src="sounds.js?v=interactions-1"></script>
 <script src="items.js?v=registered-2"></script>
 <script src="skills.js?v=cast-prop-arrival-1"></script>
 <script src="npc-ui.js?v=npc-ux2"></script>
@@ -1699,7 +1703,7 @@
 <script src="npc-roles.js?v=1"></script>
 <script src="quest-dialogs.js?v=quest-active-version-1"></script>
 <script src="character-assets.js?v=8334-skill-1"></script>
-<script src="hud-controls.js?v=9"></script>
+<script src="hud-controls.js?v=10"></script>
 <script src="interface-icons.js?v=hud-controls-1"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>

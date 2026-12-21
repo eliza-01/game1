@@ -693,7 +693,7 @@
       "rarity": "common",
       "damage": 10,
       "price": 0,
-      "attackSpeedDelta": 26,
+      "attackSpeedDelta": 30,
       "radius": 9,
       "arc": 108,
       "upgradePrice": 30,

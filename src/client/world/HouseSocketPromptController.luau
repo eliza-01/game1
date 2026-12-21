@@ -14,22 +14,30 @@ local CameraController = require(script.Parent.Parent:WaitForChild("character"):
 
 local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileHudLayout"))
 local UiSettings = require(script.Parent:WaitForChild("UiPresentationSettings"))
-local ResourceFeedback = require(script.Parent:WaitForChild("FloatingResourceFeedback"))
+local Dock = require(script.Parent:WaitForChild("WorldButtonDockLayout"))
+local InfoDock = require(script.Parent:WaitForChild("InformativeWindowDock"))
+local FireInfoState = require(script.Parent:WaitForChild("FireplaceInfoState"))
+local DesktopView = require(script.Parent:WaitForChild("DesktopWorldActionView"))
+local Modal = require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("NpcModal"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
+local ProgressionToast = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("ProgressionToastView"))
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local Contract = require(Shared:WaitForChild("world"):WaitForChild("HouseSocketContract"))
 local CampfireContract = require(Shared:WaitForChild("world"):WaitForChild("CampfireSocketContract"))
 local Theme = require(script.Parent.Parent:WaitForChild("HudButtonTheme"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
+local Controls = require(script.Parent.Parent:WaitForChild("HudControlView"))
 local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 local player = Players.LocalPlayer
 local Controller = {}
 local started = false
 local Registry = require(script.Parent:WaitForChild("SocketSpatialRegistry"))
--- One panel per selected socket: screen-right desktop dock / mobile thumb dock.
+-- One panel per selected socket: desktop action row / mobile thumb dock.
 local visible: {[Attachment]: LayerCollector} = {}
 local visibleSignature: {[Attachment]: string} = {}
+local routedInfoSocket: Attachment? = nil
+local routedInfoGui: ScreenGui? = nil
 
 -- Campfire interaction is a separate Location-domain contract; the House
 -- registry must never treat fire_socket as a House socket.
@@ -79,8 +87,8 @@ local function availableActions(socket: Attachment, selected: ProximityPrompt): 
             table.insert(actions, prompt)
         end
     end
-    -- Stable partition: lock precedes door; other E/F actions keep authored order.
-    if #actions == 2 then
+    -- Only mobile keeps its historical lock-first thumb ordering. Desktop lays out E, then F.
+    if #actions == 2 and UiSettings.ActiveDevice()=="mobile" then
         local first = actions[1]:GetAttribute("Game1InteractionIcon")
         local second = actions[2]:GetAttribute("Game1InteractionIcon")
         if first ~= "LockOpen" and first ~= "LockClosed" and (second == "LockOpen" or second == "LockClosed") then
@@ -108,19 +116,28 @@ local function actionLabel(action: string): string
     return escaped
 end
 
-local function signature(actions: {ProximityPrompt}): string
+local function signature(actions: {ProximityPrompt}, showInfo: boolean, showCooking: boolean): string
     local parts = {if keyOwned() then "own" else "lost", if SpatialRoot.IsCustom(player) then "custom" else "native"}
     for _, prompt in actions do
-        table.insert(parts, prompt.KeyboardKeyCode.Name .. "=" .. prompt.ActionText .. ":" .. tostring(prompt:GetAttribute("Game1InteractionIcon")))
+        local stateArt=prompt:GetAttribute("Game1MobileInteractionIcon")
+        local semantic=prompt:GetAttribute("Game1WorldInteractionAction")
+        table.insert(parts, prompt.KeyboardKeyCode.Name .. "=" .. prompt.ActionText .. ":" .. tostring(prompt:GetAttribute("Game1InteractionIcon")) .. ":" .. tostring(stateArt) .. ":" .. tostring(semantic))
     end
+    if showInfo then table.insert(parts,"campfire_info") end
+    if showCooking then table.insert(parts,"campfire_cook_extra") end
     return table.concat(parts, "|")
 end
 
 -- Both keyboard shortcuts and mobile action buttons use the same server-owned
 -- socket contract. The server checks distance, offered action and cooldown.
 local nearestCustomPrompt
+local function openCooking(socket: Attachment)
+    local module = script.Parent:FindFirstChild("CampfireCookingController")
+    if module and module:IsA("ModuleScript") then require(module).Open(socket) end
+end
+
 local function requestAction(prompt: ProximityPrompt)
-    if UiInputGuard.IsWorldSuspended() then return end
+    if Modal.IsOpen() or UiInputGuard.IsWorldSuspended() then return end
     if not prompt.Enabled or not prompt:IsDescendantOf(Workspace) then return end
     local root = SpatialRoot.Get(player)
     if not root then return end
@@ -134,8 +151,20 @@ local function requestAction(prompt: ProximityPrompt)
     local ray = camera:ViewportPointToRay(viewport.X * cursor.X, viewport.Y * cursor.Y)
     local key = prompt.KeyboardKeyCode.Name
     if key ~= "E" and key ~= "F" then return end
-    local folder = ReplicatedStorage:FindFirstChild("Game1Remotes")
     local domain = prompt:GetAttribute("Game1SocketDomain")
+    if prompt:GetAttribute("Game1WorldInteractionAction") == "cook_menu" then
+        local definition = definitionFor(prompt)
+        local fireplace = definition and definition.role == "fireplace" and socket.Name == "fireplace_01_socket"
+        local campfire = definition == CAMPFIRE_DEFINITION and domain == "campfire" and socket.Name == "fire_socket"
+        local alive = not SpatialRoot.IsCustom(player)
+            or (player.Character and player.Character:GetAttribute("LifeState") == "Alive")
+        if key == "E" and visible[socket] and alive and (campfire or fireplace) then
+            openCooking(socket)
+        end
+        -- A chooser is local only. Raw E/F cannot start cooking or debit items.
+        return
+    end
+    local folder = ReplicatedStorage:FindFirstChild("Game1Remotes")
     local remoteName = if domain == "campfire" then "CampfireSocketInteract"
         else if domain == "windmill" then "WindmillSocketInteract" else "HouseSocketInteract"
     local remote = folder and folder:FindFirstChild(remoteName)
@@ -168,7 +197,80 @@ nearestCustomPrompt = function(root: BasePart): ProximityPrompt?
     return selected
 end
 
-local function makeGui(socket: Attachment, actions: {ProximityPrompt}): LayerCollector
+type ActionView = {prompt: ProximityPrompt, art: string?, control: string?, size: number, height: number, y: number, slot: number?, square: boolean}
+
+local function controlFor(art: string): string
+    if art == "DoorOpen" or art == "DoorClosed" then return "WorldDoors" end
+    if art == "LockOpen" or art == "LockClosed" then return "WorldLocks" end
+    return "WorldInteractions"
+end
+
+-- Older content registered these actions with text only. If the author opts
+-- into generic icon styling, use the project's corresponding existing art;
+-- never guess from localized labels or change the server action.
+local function actionArt(prompt: ProximityPrompt, useGenericIcons: boolean, touch: boolean): string?
+    local explicit=prompt:GetAttribute("Game1InteractionIcon")
+    if typeof(explicit)=="string" then return explicit end
+    -- Same authoritative state art on both devices; the attribute name is legacy.
+    local stateArt=prompt:GetAttribute("Game1MobileInteractionIcon")
+    if typeof(stateArt)=="string" then return if Icons.Has(stateArt) then stateArt else nil end
+    local name=prompt:GetAttribute("Game1HouseSocketName")
+    local key=prompt.KeyboardKeyCode
+    if not touch and name=="chest_01_socket" and key==Enum.KeyCode.E and Icons.Has("ChestOpen") then return "ChestOpen" end
+    if not useGenericIcons then return nil end
+    return if name=="chest_01_socket" and key==Enum.KeyCode.E and Icons.Has("ChestOpen") then "ChestOpen" else nil
+end
+
+local function isFireplaceSocket(socket: Attachment): boolean
+    local prompt=socket:FindFirstChild("Game1HouseInteraction")
+    if not prompt or not prompt:IsA("ProximityPrompt") then return false end
+    local definition=definitionFor(prompt)
+    if socket.Name=="fire_socket" then return definition==CAMPFIRE_DEFINITION end
+    return socket.Name=="fireplace_01_socket" and definition~=nil and definition.role=="fireplace"
+end
+
+local function hasServerF(actions: {ProximityPrompt}): boolean
+    for _,prompt in ipairs(actions) do
+        if prompt.KeyboardKeyCode==Enum.KeyCode.F then return true end
+    end
+    return false
+end
+
+local function toggleFireInfo(socket: Attachment, statusDock: any): boolean
+    if routedInfoSocket~=socket or not routedInfoGui or routedInfoGui.Parent==nil
+        or statusDock:ActiveSource("fireplace")~=socket
+        or Modal.IsOpen() or UiInputGuard.IsWorldSuspended()
+        or not socket:IsDescendantOf(Workspace) or not isFireplaceSocket(socket) then return false end
+    if not FireInfoState.HasContent(socket) then
+        statusDock:Forget(socket)
+        return false
+    end
+    local root=SpatialRoot.Get(player)
+    local alive=not SpatialRoot.IsCustom(player)
+        or (player.Character and player.Character:GetAttribute("LifeState")=="Alive")
+    local camera=Workspace.CurrentCamera
+    if not root or not alive or not camera then return false end
+    local selected=nearestCustomPrompt(root)
+    if selected and (selected.Parent~=socket or hasServerF(availableActions(socket,selected))) then return false end
+    local record=Registry.Get(socket)
+    if not record or not Registry.Use(record,root.Position) then return false end
+    local cursor,viewport=CameraController.CursorPoint(),camera.ViewportSize
+    local ray=camera:ViewportPointToRay(viewport.X*cursor.X,viewport.Y*cursor.Y)
+    if Registry.Aim(record,ray.Origin,ray.Direction)==nil then return false end
+    return statusDock:Toggle("fireplace",socket)
+end
+
+local function paintIcon(action: TextButton,art: string,control: string,touch: boolean)
+    local pct, optionalFrame, _, backgroundOnly=Controls.IconPresentation(control,touch)
+    if pct>0 or optionalFrame~=nil or backgroundOnly then
+        Controls.Apply(action,control,{artState=art,frame=false,keepIconPct=true,maxArtPct=100,
+            touchOnly=touch,manualDevice=true})
+    else
+        Icons.Apply(action,art)
+    end
+end
+
+local function makeGui(socket: Attachment, actions: {ProximityPrompt}, statusDock: any, wantInfo: boolean, showCooking: boolean): LayerCollector
     local touch = UiSettings.ActiveDevice() == "mobile"
     local cfg = UiSettings.Current().interaction
     -- One input layout for desktop and mobile. Unlike the old BillboardGui,
@@ -179,61 +281,249 @@ local function makeGui(socket: Attachment, actions: {ProximityPrompt}): LayerCol
     gui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
     gui.DisplayOrder = 16
     gui.ResetOnSpawn = false
-    local rowHeight = math.max(if touch then 52 else 44, cfg.fontPx + 19)
-    local panelHeight = 12 + #actions * rowHeight
+    local fireplace=isFireplaceSocket(socket)
+    local mobileFireplace=touch and fireplace
+    local nativeRowHeight = math.max(if touch then 52 else 44, cfg.fontPx + 19)
+    local pct, framed, _, backing=Controls.IconPresentation("WorldInteractions",touch)
+    local useGenericIcons=Controls.FramePx("WorldInteractions",touch)>0 or pct>0 or framed==true or backing
+    local artByAction: {[ProximityPrompt]: string}= {}
     local iconOnly = true
-    for _, prompt in actions do
-        if typeof(prompt:GetAttribute("Game1InteractionIcon")) ~= "string" then iconOnly = false; break end
+    for _,prompt in actions do
+        local art=actionArt(prompt,useGenericIcons,touch)
+        if art then artByAction[prompt]=art else iconOnly=false end
     end
-    local panelWidth = if iconOnly then rowHeight + 12 else cfg.widthPx
-    if touch and iconOnly then gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end
-    gui.Parent = player:WaitForChild("PlayerGui")
+    local function requestedHeight(control: string): number
+        local desired=Controls.FramePx(control,touch)
+        return if desired>0 then math.clamp(desired,if touch then 44 else 32,112) else 0
+    end
+    local showInfo=wantInfo and fireplace and Icons.Has("Fire")
+    -- Keep the F equivalent on touch even if an unassigned item icon uses text.
+    if showInfo and touch then iconOnly=true end
+    local requestedInfo=if showInfo then requestedHeight("WorldInteractions") else 0
+    local infoSize=if not showInfo then 0 elseif requestedInfo>0 then requestedInfo else nativeRowHeight
+    local cookingSize=if showCooking then infoSize else 0
+    local cookingTitle=if showCooking then Language.FromSource("Готовить") else ""
+    local playerGui=player:WaitForChild("PlayerGui")
+    gui.Parent=playerGui
+    local function toggleInfo()
+        toggleFireInfo(socket,statusDock)
+    end
+    local function openColdCooking()
+        if visible[socket]~=gui or gui.Parent==nil or Modal.IsOpen() or UiInputGuard.IsWorldSuspended()
+            or statusDock:ActiveSource("fireplace")~=socket or not FireInfoState.HasColdCooking(socket)
+            or not socket:IsDescendantOf(Workspace) or not isFireplaceSocket(socket) then return end
+        local root=SpatialRoot.Get(player)
+        local alive=not SpatialRoot.IsCustom(player)
+            or (player.Character and player.Character:GetAttribute("LifeState")=="Alive")
+        local selected=if root and alive then nearestCustomPrompt(root) else nil
+        if not selected or selected.Parent~=socket or selected:GetAttribute("Game1WorldInteractionAction")=="cook_menu"
+            or hasServerF(availableActions(socket,selected)) then return end
+        openCooking(socket)
+    end
+    local function routeInfo(on: boolean)
+        on=on and gui.Parent~=nil and FireInfoState.HasContent(socket) and statusDock:ActiveSource("fireplace")==socket
+        if on then
+            routedInfoSocket,routedInfoGui=socket,gui
+            statusDock:SetToggleRouted("fireplace",socket,true)
+        elseif routedInfoGui==gui then
+            -- A deferred Destroying callback from a replaced view must not
+            -- remove ownership from the next row at the same socket.
+            routedInfoSocket,routedInfoGui=nil,nil
+            statusDock:SetToggleRouted("fireplace",socket,false)
+        end
+    end
+    if not touch then
+        local rows = {}
+        local reservedE,reservedF = nil,nil
+        for _,prompt in ipairs(actions) do
+            local art=artByAction[prompt]
+            local control=if art then controlFor(art) else nil
+            local preferred=if control then requestedHeight(control) else 0
+            local height=if preferred>0 then preferred else nativeRowHeight
+            local definition=definitionFor(prompt)
+            if prompt.KeyboardKeyCode==Enum.KeyCode.E and definition
+                and (definition.role=="door" or definition.role=="chest")
+                and socket:FindFirstChild("Game1HouseInteractionAlternate") then
+                local main=if definition.role=="door" then "WorldDoors" else "WorldInteractions"
+                local lockSize=requestedHeight("WorldLocks")
+                local mainSize=requestedHeight(main)
+                reservedE=math.max(height,if lockSize>0 then lockSize else nativeRowHeight,
+                    if mainSize>0 then mainSize else nativeRowHeight)
+                reservedF=if lockSize>0 then lockSize else nativeRowHeight
+            end
+            table.insert(rows,{
+                key=prompt.KeyboardKeyCode.Name, title=Language.FromSource(prompt.ActionText),
+                text=if art then "" else actionLabel(prompt.ActionText),
+                width=if art then height else math.clamp(cfg.widthPx,104,200), height=height,
+                activate=function() requestAction(prompt) end,
+                paint=if art and control then function(button) paintIcon(button,art,control,false) end else nil,
+            })
+        end
+        local info=if showInfo then {
+            key="F",name="InteractionAction_Info",title=Language.Translate(if socket.Name=="fire_socket" then "hud.campfire" else "action.fireplace"),
+            text="",width=infoSize,height=infoSize,
+            paint=function(button) paintIcon(button,"Fire","WorldInteractions",false) end,
+            activate=toggleInfo,
+            routed=routeInfo,
+        } else nil
+        local cooking=if showCooking then {
+            name="InteractionAction_Cooking",title=cookingTitle,text="",width=cookingSize,height=cookingSize,
+            paint=function(button) paintIcon(button,"Cooking","WorldInteractions",false) end,
+            activate=openColdCooking,
+        } else nil
+        DesktopView.Mount(gui,rows,info,cooking,cfg,reservedE,reservedF)
+        return gui
+    end
+    -- Independent touch row; semantic titles are metadata, not visible captions.
+    local entries: {ActionView} = {}
+    local occupied: {[number]: boolean} = {}
+    local reserved: {[number]: number} = {}
+    local panelWidth,panelHeight=cfg.widthPx,12
+    for index,prompt in ipairs(actions) do
+        local art=artByAction[prompt]
+        local control=if art then controlFor(art) else nil
+        local requested=if control then requestedHeight(control) else 0
+        local size=if requested>0 then requested else nativeRowHeight
+        -- A mixed panel retains its normal label width. Only the opted-in
+        -- icon uses a square action target inside that panel.
+        if not iconOnly and touch then size=math.min(size,72) end
+        local square=requested>0 and not iconOnly
+        local height=if square then size+6 else nativeRowHeight
+        entries[index]={prompt=prompt,art=art,control=control,size=size,height=height,y=panelHeight-6,slot=nil,square=square}
+        panelHeight+=height
+    end
+    local singleShutter=iconOnly and #entries==1 and entries[1].art=="ShutterOpen"
+    -- Lock and door keep persistent left/right positions on both devices,
+    -- even if opening/closing temporarily hides the lock action.
+    if singleShutter then
+        entries[1].slot=1
+        reserved[1]=entries[1].size
+    elseif iconOnly and mobileFireplace then
+        for _,entry in ipairs(entries) do
+            local slot=if showInfo or entry.prompt.KeyboardKeyCode==Enum.KeyCode.F then 0 else 1
+            entry.slot=slot
+            reserved[slot]=entry.size
+        end
+    elseif iconOnly then
+        for index,entry in ipairs(entries) do
+            if entry.control=="WorldDoors" or entry.control=="WorldLocks" then
+                local slot=MobileLayout.InteractionIconSlot(entry.art,index)
+                if not occupied[slot] then entry.slot=slot;occupied[slot]=true end
+                local other=if slot==0 then "WorldDoors" else "WorldLocks"
+                reserved[1-slot]=requestedHeight(other)
+            end
+        end
+        for _,entry in ipairs(entries) do
+            local slot=entry.slot
+            if slot==nil then
+                slot=if occupied[0] then 1 else 0
+                entry.slot=slot;occupied[slot]=true
+            end
+            reserved[slot]=entry.size
+        end
+    end
     local background = Instance.new("Frame")
     background.Name = "Panel"
     background.BackgroundColor3 = Color3.fromRGB(18, 24, 31)
     background.BackgroundTransparency = if iconOnly then 1 else 0.06
     background.BorderSizePixel = 0
     background.Parent = gui
-    local layoutIcons: (() -> ())? = nil
-    if touch and iconOnly then
-        local function layout()
-            local area = GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
-            local safe = area.Max - area.Min
-            local bounds = MobileLayout.InteractionIcons(safe.X, safe.Y, rowHeight)
-            background.AnchorPoint = Vector2.new(1, 1)
-            background.Size = UDim2.fromOffset(bounds.width, bounds.size)
-            background.Position = UDim2.new(1, -bounds.x + cfg.offsetXPx, 1, -bounds.y + cfg.offsetYPx)
-            for index, prompt in ipairs(actions) do
-                local button = background:FindFirstChild("InteractionAction_" .. prompt.KeyboardKeyCode.Name)
+    local infoButton: TextButton?=nil
+    local cookingButton: TextButton?=nil
+    local function layPanel(anchor,base,width,height,w,h)
+        background.AnchorPoint=anchor
+        background.Size=UDim2.fromOffset(w,h)
+        background.Position=Dock.Position(base,anchor,width,height,w,h,touch)
+        background.Visible=true
+    end
+    local function safeSize()
+        local area=GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
+        return area.Max-area.Min,area.Min
+    end
+    local layout: () -> ()
+    if iconOnly then
+        layout=function()
+            local safe,origin=safeSize()
+            if safe.X<=0 or safe.Y<=0 then return end
+            local function want(slot: number): number
+                local size=reserved[slot]
+                return if size and size>0 then size else nativeRowHeight
+            end
+            local left,right=if mobileFireplace then reserved[0] or 0 elseif singleShutter or #entries==0 then 0 else want(0),
+                if mobileFireplace then reserved[1] or 0 elseif #entries==0 then 0 else want(1)
+            local useInfo=infoButton~=nil
+            local useCooking=cookingButton~=nil
+            local second=if useInfo then infoSize else right
+            local bounds=Dock.Icons(safe.X,safe.Y,left,second,touch,origin,if useCooking then cookingSize else 0)
+            if not bounds and useCooking then
+                -- Keep E/F reachable rather than forcing smaller or overlapping
+                -- targets on a viewport that cannot contain all three.
+                bounds=Dock.Icons(safe.X,safe.Y,left,second,touch,origin)
+                useCooking=false
+            end
+            local soloFallback=false
+            if not bounds and useInfo and #entries>0 then
+                -- On an exceptionally cramped touch viewport, give the real E
+                -- action the right slot and let the dock own its own toggle.
+                bounds=Dock.Icons(safe.X,safe.Y,0,left,touch,origin)
+                useInfo,soloFallback=false,true
+            end
+            if not bounds then
+                background.Visible=false
+                if infoButton then routeInfo(false) end
+                return
+            end
+            local leftSize,rightSize=bounds.left,bounds.right
+            local x,y=bounds.x,bounds.y
+            local anchor=Vector2.new(1,1)
+            local base=UDim2.new(1,-x+cfg.offsetXPx,1,-y+cfg.offsetYPx)
+            layPanel(anchor,base,safe.X,safe.Y,bounds.width,bounds.height)
+            local leftX=0
+            local rightX=if leftSize>0 then leftSize+bounds.gap else 0
+            if infoButton then
+                infoButton.Visible=useInfo
+                if useInfo then
+                    infoButton.Size=UDim2.fromOffset(rightSize,rightSize)
+                    infoButton.Position=UDim2.fromOffset(rightX,bounds.height-rightSize)
+                end
+                routeInfo(useInfo)
+            end
+            if cookingButton then
+                cookingButton.Visible=useCooking
+                if useCooking then
+                    local size=bounds.info
+                    cookingButton.Size=UDim2.fromOffset(size,size)
+                    cookingButton.Position=UDim2.fromOffset(rightX+rightSize+bounds.gap,bounds.height-size)
+                end
+            end
+            for _,entry in ipairs(entries) do
+                local button = background:FindFirstChild("InteractionAction_" .. entry.prompt.KeyboardKeyCode.Name)
                 if button and button:IsA("GuiObject") then
-                    button.Size = UDim2.fromOffset(bounds.size, bounds.size)
-                    local slot = MobileLayout.InteractionIconSlot(prompt:GetAttribute("Game1InteractionIcon"), index)
-                    button.Position = UDim2.fromOffset(slot * (bounds.size + bounds.gap), 0)
+                    local leftSlot=entry.slot==0 and not soloFallback
+                    local size=if leftSlot then leftSize else rightSize
+                    button.Size = UDim2.fromOffset(size, size)
+                    button.Position = UDim2.fromOffset(if leftSlot then leftX else rightX,bounds.height-size)
                 end
             end
         end
-        gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
-        local insetConnection = GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(layout)
-        gui.Destroying:Once(function() insetConnection:Disconnect() end)
-        layoutIcons = layout
-    elseif touch then
-        local function layout()
-            local bounds = MobileLayout.Context(gui.AbsoluteSize.X, gui.AbsoluteSize.Y, panelHeight)
-            background.AnchorPoint = Vector2.new(1, 1)
-            background.Size = UDim2.fromOffset(math.min(panelWidth, bounds.width), panelHeight)
-            background.Position = UDim2.new(1, -bounds.x + cfg.offsetXPx, 1, -bounds.y + cfg.offsetYPx)
-        end
-        gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
-        layout()
-    elseif iconOnly then
-        background.AnchorPoint = Vector2.new(1, 1)
-        background.Size = UDim2.fromOffset(panelWidth, panelHeight)
-        background.Position = UDim2.new(1, -22 + cfg.offsetXPx, 0.5, cfg.offsetYPx + rowHeight / 2)
     else
-        background.AnchorPoint = Vector2.new(1, 0.5)
-        background.Size = UDim2.fromOffset(panelWidth, panelHeight)
-        background.Position = UDim2.new(1, -22 + cfg.offsetXPx, 0.5, cfg.offsetYPx)
+        layout=function()
+            local safe,origin=safeSize()
+            if safe.X<=0 or safe.Y<=0 then return end
+            local bounds=Dock.Text(safe.X,safe.Y,panelWidth,panelHeight,origin)
+            if not bounds then background.Visible=false;return end
+            layPanel(Vector2.new(1,1),UDim2.new(1,-bounds.x+cfg.offsetXPx,1,-bounds.y+cfg.offsetYPx),
+                safe.X,safe.Y,bounds.width,bounds.height)
+        end
     end
+    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+    local insetConnection=GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(layout)
+    local boundsConnection=if touch then Dock.Changed:Connect(layout) else nil
+    gui.Destroying:Once(function()
+        insetConnection:Disconnect()
+        if boundsConnection then boundsConnection:Disconnect() end
+        if infoButton then routeInfo(false) end
+    end)
     if not iconOnly then
         rounded(background, 11)
         local stroke = Instance.new("UIStroke")
@@ -242,12 +532,17 @@ local function makeGui(socket: Attachment, actions: {ProximityPrompt}): LayerCol
         stroke.Transparency = 0.12
         stroke.Parent = background
     end
-    for index, prompt in ipairs(actions) do
-        local y = 6 + (index - 1) * rowHeight
+    for _,entry in ipairs(entries) do
+        local prompt=entry.prompt
         local action = Instance.new("TextButton")
         action.Name = "InteractionAction_" .. prompt.KeyboardKeyCode.Name
-        action.Position = UDim2.fromOffset(6, y)
-        action.Size = UDim2.new(1, -12, 0, rowHeight - 6)
+        action.Position = UDim2.fromOffset(6,entry.y)
+        action.Size = if entry.square then UDim2.fromOffset(entry.size,entry.height-6)
+            else UDim2.new(1,-12,0,entry.height-6)
+        if entry.square then
+            action.AnchorPoint=Vector2.new(.5,0)
+            action.Position=UDim2.new(.5,0,0,entry.y)
+        end
         action.BackgroundColor3 = Color3.fromRGB(37, 51, 62)
         if touch then Theme.Apply(action) end
         action.TextColor3 = Color3.fromRGB(244, 246, 249)
@@ -257,13 +552,13 @@ local function makeGui(socket: Attachment, actions: {ProximityPrompt}): LayerCol
         action.AutoButtonColor = true
         action.Active = true
         action.RichText = true
-        local iconState = prompt:GetAttribute("Game1InteractionIcon")
-        if typeof(iconState) == "string" then
-            Icons.Apply(action, iconState)
+        if entry.art and entry.control then
+            action.Text=""
+            paintIcon(action,entry.art,entry.control,true)
         else
-            action.Text = if touch then actionLabel(prompt.ActionText)
-                else ("[" .. prompt.KeyboardKeyCode.Name .. "]   " .. actionLabel(prompt.ActionText))
+            action.Text = actionLabel(prompt.ActionText)
         end
+        action:SetAttribute("Game1InteractionTitle",Language.FromSource(prompt.ActionText))
         action.Parent = background
         rounded(action, 8)
         action.Activated:Connect(function()
@@ -275,7 +570,29 @@ local function makeGui(socket: Attachment, actions: {ProximityPrompt}): LayerCol
             requestAction(prompt)
         end)
     end
-    if layoutIcons then layoutIcons() end
+    local function localIcon(name,art,title,activate)
+        local button=Instance.new("TextButton")
+        button.Name=name
+        button.Text=""
+        button.Active=true
+        Theme.Apply(button)
+        rounded(button,8)
+        paintIcon(button,art,"WorldInteractions",true)
+        button.Parent=background
+        button:SetAttribute("Game1InteractionTitle",title)
+        button.Activated:Connect(function()
+            if background.Visible and button.Visible then activate() end
+        end)
+        return button
+    end
+    if showInfo then
+        local title=Language.Translate(if socket.Name=="fire_socket" then "hud.campfire" else "action.fireplace")
+        infoButton=localIcon("InteractionAction_Info","Fire",title,toggleInfo)
+    end
+    if showCooking then
+        cookingButton=localIcon("InteractionAction_Cooking","Cooking",cookingTitle,openColdCooking)
+    end
+    layout()
     return gui
 end
 
@@ -285,33 +602,51 @@ local function hideSocket(socket: Attachment)
     visibleSignature[socket] = nil
 end
 
-local function renderSocket(socket: Attachment, selected: ProximityPrompt)
-    local actions = availableActions(socket, selected)
-    if #actions == 0 then hideSocket(socket); return end
-    local state = signature(actions)
+local function renderSocket(socket: Attachment, selected: ProximityPrompt?, statusDock: any, showInfo: boolean)
+    local actions = if selected then availableActions(socket, selected) else {}
+    if #actions == 0 and not showInfo then hideSocket(socket); return end
+    showInfo=showInfo and not hasServerF(actions)
+    local primary=actions[1]
+    local showCooking=showInfo and primary~=nil and primary.KeyboardKeyCode==Enum.KeyCode.E
+        and primary:GetAttribute("Game1WorldInteractionAction")~="cook_menu"
+        and FireInfoState.HasColdCooking(socket) and Icons.Has("Fire") and Icons.Has("Cooking")
+    local state = signature(actions,showInfo,showCooking)
     if visible[socket] and visibleSignature[socket] == state then return end
     hideSocket(socket)
-    visible[socket] = makeGui(socket, actions)
+    visible[socket] = makeGui(socket,actions,statusDock,showInfo,showCooking)
     visibleSignature[socket] = state
 end
 
-local function updateCustomPrompt()
+local function updateCustomPrompt(statusDock: any)
     local custom = SpatialRoot.IsCustom(player)
     local root = SpatialRoot.Get(player)
     local alive = not custom or (player.Character and player.Character:GetAttribute("LifeState") == "Alive")
-    local nextPrompt = if root and alive and not UiInputGuard.IsWorldSuspended() then nearestCustomPrompt(root) else nil
+    local worldOpen=root~=nil and alive and not Modal.IsOpen() and not UiInputGuard.IsWorldSuspended()
+    local nextPrompt = if worldOpen and root then nearestCustomPrompt(root) else nil
     if not root or not alive then Registry.Query(nil, "interaction") end
     local anchor = if nextPrompt then nextPrompt.Parent else nil
-    local selectedSocket = if anchor and anchor:IsA("Attachment") then anchor :: Attachment else nil
+    local source=if worldOpen then statusDock:ActiveSource("fireplace") else nil
+    local infoSocket: Attachment? = nil
+    if source and source:IsA("Attachment") and isFireplaceSocket(source) then
+        if source:IsDescendantOf(Workspace) and FireInfoState.HasContent(source) then
+            infoSocket=source
+        else
+            -- Do not briefly expose the dock fallback when this row unroutes
+            -- before the status presenter's own update observes the same change.
+            statusDock:Forget(source)
+        end
+    end
+    local selectedSocket = if anchor and anchor:IsA("Attachment") then anchor :: Attachment else infoSocket
     for socket in pairs(visible) do
         if socket ~= selectedSocket then hideSocket(socket) end
     end
-    if selectedSocket and nextPrompt then renderSocket(selectedSocket, nextPrompt) end
+    if selectedSocket then renderSocket(selectedSocket,nextPrompt,statusDock,selectedSocket==infoSocket) end
 end
 
 function Controller.Start()
     if started then return end
     started = true
+    local statusDock=InfoDock.Get()
     Language.Changed:Connect(function()
         for socket in pairs(visible) do hideSocket(socket) end
     end)
@@ -319,6 +654,11 @@ function Controller.Start()
         -- Recreate only visible panels; keyboard/gameplay authority is unaffected.
         for socket in pairs(visible) do
             hideSocket(socket)
+        end
+    end)
+    Modal.OnChanged(function()
+        if Modal.IsOpen() then
+            for socket in pairs(visible) do hideSocket(socket) end
         end
     end)
     Registry.Start(configurePrompt, removePromptView)
@@ -388,10 +728,10 @@ function Controller.Start()
                 return
             end
             if typeof(payload) ~= "table" then return end
-            if payload.kind == "toast" and typeof(payload.text) == "string" then
+            if payload.kind == "meal_ready" then
+                ProgressionToast.Show(Language.Translate("hud.meal_ready"),UiSettings.Current().notification.durationSeconds,payload.itemId)
+            elseif payload.kind == "toast" and typeof(payload.text) == "string" then
                 showMessage(payload.text)
-            elseif payload.kind == "resource" and typeof(payload.items) == "table" then
-                ResourceFeedback.Show(payload.items)
             end
         end)
     end)
@@ -402,12 +742,14 @@ function Controller.Start()
         elapsed += dt
         if elapsed < 0.1 then return end
         elapsed = 0
-        updateCustomPrompt()
+        updateCustomPrompt(statusDock)
     end))
     UserInputService.InputBegan:Connect(function(input, processed)
-        if processed or UiInputGuard.IsWorldSuspended() or UserInputService:GetFocusedTextBox() then return end
+        if processed or Modal.IsOpen() or UiInputGuard.IsWorldSuspended() or UserInputService:GetFocusedTextBox() then return end
         local key = input.KeyCode.Name
         if key ~= "E" and key ~= "F" then return end
+        local fireSource=routedInfoSocket
+        if key=="F" and fireSource and toggleFireInfo(fireSource,statusDock) then return end
         local root = SpatialRoot.Get(player)
         if not root then return end
         -- Re-evaluate AIM at key press: a stale 10 Hz badge must not activate

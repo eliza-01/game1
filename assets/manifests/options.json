@@ -505,7 +505,20 @@
         "frameEnabled": false
       },
       "Settings": {
-        "framePx": 42
+        "framePx": 42,
+        "offsetXPx": 16
+      },
+      "WorldDoors": {
+        "framePx": 56,
+        "frameEnabled": true
+      },
+      "WorldLocks": {
+        "framePx": 56,
+        "frameEnabled": true
+      },
+      "WorldInteractions": {
+        "framePx": 56,
+        "frameEnabled": true
       }
     },
     "mobile": {
@@ -516,14 +529,31 @@
       },
       "Settings": {
         "framePx": 42,
-        "iconPct": 70
+        "iconPct": 70,
+        "offsetXPx": 170,
+        "offsetYPx": -45
       },
       "InventoryToggle": {
         "framePx": 42,
         "iconPct": 70
       },
+      "WorldDoors": {
+        "frameEnabled": true
+      },
+      "WorldLocks": {
+        "frameEnabled": true
+      },
+      "WorldInteractions": {
+        "frameEnabled": true
+      },
       "Aim": {
         "iconPct": 70
+      },
+      "Attack": {
+        "frameEnabled": true
+      },
+      "Jump": {
+        "frameEnabled": true
       }
     }
   }

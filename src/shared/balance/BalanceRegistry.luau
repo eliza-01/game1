@@ -2741,7 +2741,7 @@ return table.freeze({
             ["damage"] = 15,
             ["id"] = "weapon_001",
             ["level"] = 1,
-            ["price"] = 0,
+            ["price"] = 10,
             ["radius"] = 9,
             ["rarity"] = "common",
             ["type"] = "sword",

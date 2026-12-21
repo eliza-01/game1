@@ -162,13 +162,14 @@ class UiPresentationIntegrationM443(unittest.TestCase):
         self.assertIn('BlockProfile.load(Workspace,HttpService,mode)',engine)
         self.assertIn('if referenceMode then Config.CampfireLight else Config.Light',engine)
         self.assertIn('target.Enabled = enabled and lightPreset.Enabled',engine)
-        # Both transitions update the visuals while conserving fuelEndsAt/fuelRevision.
-        start=engine.index('local function removePot')
-        end=engine.index('local function finishCooking')
-        transitions=engine[start:end]
-        self.assertEqual(transitions.count('ensureFireVisual(state, state.fuelStage == "fire" or state.fuelStage == "firewood")'), 2)
-        self.assertNotIn('fuelRevision +=',transitions)
-        self.assertNotIn('fuelEndsAt =',transitions)
+        # Committing the first pot and discarding the last refresh the visuals
+        # without touching the actual fuel deadline or revision.
+        discard = engine.split('local function discardPot', 1)[1].split('settleCook = function', 1)[0]
+        enqueue = engine.split('local function enqueue', 1)[1].split('local function collect', 1)[0]
+        for transition in (discard, enqueue):
+            self.assertIn('syncFireVisual(state, hasHeat(state, now()))', transition)
+            self.assertNotIn('fuelRevision +=', transition)
+            self.assertNotIn('fuelEndsAt =', transition)
 
 
 if __name__ == '__main__':

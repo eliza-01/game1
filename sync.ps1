@@ -1,4 +1,7 @@
-[CmdletBinding()]param([switch]$InstallPlugin,[switch]$Status,[switch]$Restart)
+[CmdletBinding()]param(
+    [switch]$InstallPlugin,[switch]$Status,[switch]$Restart,
+    [ValidateSet('start','stop','status')][string]$Action
+)
 $erroractionpreference = 'stop'
 $root = $psscriptroot
 . (join-path $root 'system\tools\local-services.ps1')
@@ -6,6 +9,90 @@ $root = $psscriptroot
 $project = join-path $root 'default.project.json'
 $name = (get-content -literalpath $project -raw | convertfrom-json).name
 $runtime = join-path $root '.control-center'
+
+if ($action) {
+    if ($installplugin -or $status -or $restart) { throw 'use -action by itself for managed Rojo' }
+    $taskName = 'Eyesland-Rojo-34872'
+    $managedPort = 34872
+    $supervisor = join-path $root 'system\tools\rojo_supervisor.py'
+    $python = (get-command python -commandtype application -erroraction stop | select-object -first 1).source
+    $pythonw = join-path (split-path -parent $python) 'pythonw.exe'
+    $arguments = '-B "' + $supervisor + '" run "' + $project + '" ' + $managedPort
+    $identity = whoami /user /fo csv /nh | convertfrom-csv -header account,sid
+    if ($lastexitcode -ne 0 -or -not $identity.sid) { throw 'cannot verify the interactive Windows user' }
+    $owner = "$env:userdomain\$env:username"
+    $task = get-scheduledtask -taskname $taskName -taskpath '\' -erroraction silentlycontinue
+    if ($task -and ($task.actions.count -ne 1 -or $task.actions[0].execute -ne $pythonw -or
+                   $task.actions[0].arguments -ne $arguments -or $task.actions[0].workingdirectory -ne $root -or
+                   $task.principal.userid -notin @($owner,$identity.sid) -or
+                   $task.principal.logontype -ne 'Interactive' -or $task.principal.runlevel -ne 'Limited')) {
+        throw 'the task name is already in use with a different action; it was not changed'
+    }
+    function read-managed-rojo {
+        $raw = & $python -B $supervisor status $project $managedPort
+        if ($lastexitcode -ne 0) { throw 'managed Rojo status unavailable' }
+        return $raw | convertfrom-json
+    }
+    switch ($action) {
+        'status' {
+            $managed = read-managed-rojo
+            if ($managed.managed -and $managed.childPid -and $managed.listening) {
+                $raw = & $python -B (join-path $root 'system\tools\rojo_status.py') $managedPort
+                $probe = $raw | convertfrom-json
+                if ($probe.ok -and $probe.info.projectName -eq $name) {
+                    write-host "managed rojo: 127.0.0.1:$managedPort | pid $($managed.childPid) | version $($probe.info.serverVersion) | session $($probe.info.sessionId)"
+                } else { write-host 'managed rojo launched; protocol not ready' }
+            } elseif ($managed.listening -and -not $managed.childPid) { write-host "port $managedPort already occupied; listener untouched" }
+            elseif ($managed.managed -or $managed.reserved) { write-host 'managed rojo waiting to start or retry' }
+            else { write-host 'managed rojo is stopped' }
+            if ($task) { write-host "logon task: $($task.state)" }
+            write-host "log: $($managed.log)"
+        }
+        'start' {
+            $managed = read-managed-rojo
+            if ($managed.listening -and -not ($managed.managed -and $managed.childPid)) {
+                throw "port $managedPort already occupied; its listener was not stopped"
+            }
+            if (-not (test-path -literalpath $pythonw -pathtype leaf)) { throw 'pythonw.exe is required for a hidden logon task' }
+            if (-not $task) {
+                $entry = new-scheduledtaskaction -execute $pythonw -argument $arguments -workingdirectory $root
+                $trigger = new-scheduledtasktrigger -atlogon -user $owner
+                $principal = new-scheduledtaskprincipal -userid $owner -logontype interactive -runlevel limited
+                $settingsArgs = @{
+                    multipleinstances = 'ignorenew'
+                    startwhenavailable = $true
+                    executiontimelimit = (new-timespan -seconds 0)
+                    allowstartifonbatteries = $true
+                    dontstopifgoingonbatteries = $true
+                    restartcount = 3
+                    restartinterval = (new-timespan -minutes 1)
+                }
+                $settings = new-scheduledtasksettingsset @settingsArgs
+                $taskArgs = @{
+                    taskname = $taskName
+                    taskpath = '\'
+                    action = $entry
+                    trigger = $trigger
+                    principal = $principal
+                    settings = $settings
+                    description = 'Eyesland local Rojo supervisor, no network exposure'
+                }
+                $task = register-scheduledtask @taskArgs
+            }
+            if ($task.state -eq 'Disabled') { enable-scheduledtask -inputobject $task | out-null }
+            if (-not $managed.managed) { start-scheduledtask -taskname $taskName -taskpath '\' }
+            write-host 'managed rojo requested; check .\sync.ps1 -action status'
+        }
+        'stop' {
+            # Stop the logon trigger before signaling the owned child's job.
+            if ($task -and $task.state -ne 'Disabled') { disable-scheduledtask -inputobject $task | out-null }
+            & $python -B $supervisor stop $project $managedPort
+            if ($lastexitcode -ne 0) { throw 'managed Rojo did not confirm shutdown' }
+        }
+    }
+    return
+}
+
 $port = 34882
 # Status helper reads /api/rojo (MessagePack in Rojo 7.7+).
 

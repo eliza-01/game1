@@ -47,7 +47,7 @@ return table.freeze({
 		}),
 		["123558039981038"] = table.freeze({
 			stat = "RunSpeed",
-			unitsPerPercent = 0.8,
+			unitsPerPercent = 0.55,
 		}),
 		["125331371585949"] = table.freeze({
 			stat = "RunSpeed",
@@ -111,7 +111,7 @@ return table.freeze({
 		}),
 		["89877200678956"] = table.freeze({
 			stat = "RunSpeed",
-			unitsPerPercent = 0.8,
+			unitsPerPercent = 0.55,
 		}),
 		["91826964629992"] = table.freeze({
 			stat = "RunSpeed",

@@ -26,8 +26,8 @@ class SoundSectionContract(unittest.TestCase):
         self.assertIn('id="locations-view"', html)
         self.assertIn("locations:'Zones'", (STATIC/'character-assets.js').read_text(encoding='utf8'))
         self.assertIn("'/api/locations/register'", (STATIC/'locations.js').read_text(encoding='utf8'))
-        for name in ('sounds.js', 'sound-timelines.js', 'sounds.css', 'locations.js'):
-            self.assertIn(name+'?v='+({'sounds.js':'814','sound-timelines.js':'8337','sounds.css':'8337','locations.js':'797'}[name]), html)
+        for name in ('sounds.js', 'sound-interactions.js', 'sound-timelines.js', 'sounds.css', 'locations.js'):
+            self.assertIn(name+'?v='+({'sounds.js':'interactions-1','sound-interactions.js':'1','sound-timelines.js':'8337','sounds.css':'interactions-1','locations.js':'797'}[name]), html)
 
 
 @unittest.skipUnless(sync_playwright and shutil.which('chromium'), 'Optional browser regression requires Playwright and Chromium')
@@ -51,7 +51,7 @@ class SoundSectionsBrowser(unittest.TestCase):
         self.page.expose_function('game1TestRequest', self.request)
         self.page.evaluate('''() => {window.fetch = async (path, options={}) => {const result=await game1TestRequest(path,options.method||'GET', options.body?JSON.parse(options.body):null);return {ok:result[0]>=200&&result[0]<300,status:result[0],json:async()=>result[1]}};window.toast=()=>{}}''')
         self.page.add_style_tag(path=str(STATIC/'sounds.css'))
-        for name in ('sound-timelines.js','sounds.js'):
+        for name in ('sound-timelines.js','sound-interactions.js','sounds.js'):
             self.page.add_script_tag(path=str(STATIC/name))
         self.page.evaluate('game1SoundsLoad()')
         self.page.wait_for_function("document.querySelector('#sounds-status').textContent.startsWith('Ready')")

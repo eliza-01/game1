@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "revision": 57,
+  "revision": 67,
   "items": [
     {
       "id": 1,
@@ -1046,7 +1046,7 @@
       "iconKey": "cabbage",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 100,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1066,7 +1066,7 @@
       "iconKey": "carrot",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 100,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1086,7 +1086,7 @@
       "iconKey": "chicken_raw",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 100,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1106,7 +1106,7 @@
       "iconKey": "cucumber",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 100,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1126,7 +1126,7 @@
       "iconKey": "eggs",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1146,7 +1146,7 @@
       "iconKey": "meat",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 100,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1166,7 +1166,7 @@
       "iconKey": "onion",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 100,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1186,7 +1186,7 @@
       "iconKey": "pumpkin",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 100,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1206,7 +1206,7 @@
       "iconKey": "radish",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 100,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1226,7 +1226,7 @@
       "iconKey": "tomato",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 100,
       "permissions": {
         "tradeable": false,
         "droppable": false,

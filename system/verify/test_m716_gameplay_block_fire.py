@@ -34,14 +34,16 @@ class GameplayBlockFireM716(unittest.TestCase):
         self.assertLess(visual.index('if not enabled and not fire then'),visual.index('Instance.new("ParticleEmitter")'))
         self.assertIn('fire:SetAttribute("Game1GameplayFireEnabled",enabled)',visual)
         self.assertIn('fire.Enabled = enabled',visual)
-        pot=server.split('local function removePot',1)[1].split('local function finishCooking',1)[0]
-        self.assertEqual(pot.count('ensureFireVisual(state, state.fuelStage == "fire" or state.fuelStage == "firewood")'),2)
-        self.assertNotIn('fuelEndsAt =',pot)
-        self.assertNotIn('fuelRevision +=',pot)
-        embers=server.split('local function transitionToEmbers',1)[1].split('local function startFire',1)[0]
-        self.assertIn('replaceFuel(state, "embers_01")',embers)
-        self.assertIn('ensureFireVisual(state, false)',embers)
-        self.assertIn('ensureFireVisual(state, false)',server.split('local function register(',1)[1])
+        discard = server.split('local function discardPot', 1)[1].split('settleCook = function', 1)[0]
+        enqueue = server.split('local function enqueue', 1)[1].split('local function collect', 1)[0]
+        for pot in (discard, enqueue):
+            self.assertIn('syncFireVisual(state, hasHeat(state, now()))', pot)
+            self.assertNotIn('fuelEndsAt =', pot)
+            self.assertNotIn('fuelRevision +=', pot)
+        embers=server.split('local function transitionToEmbers',1)[1].split('armFuelTimer = function',1)[0]
+        self.assertIn('Mount.Spawn("embers_01", nil, state.socket', embers)
+        self.assertIn('syncFireVisual(state, false)', embers)
+        self.assertIn('syncFireVisual(state, false)', server.split('local function register(',1)[1])
     def test_existing_lod_and_bone_update(self):
         lod=read('src/client/world/LocationCompositeEffects.luau')
         bone=read('src/client/world/BoneFireController.luau')

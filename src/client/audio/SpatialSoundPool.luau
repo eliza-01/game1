@@ -8,6 +8,7 @@ local LOAD_TIMEOUT = 2
 local STEP_LOAD_WINDOW = .25
 local STEP_LAYER_WINDOW = 1/30
 local IMPACT_LOAD_WINDOW = .18
+local WORLD_ACTION_LOAD_WINDOW = .4
 local CAPS = {oneShot=24, loop=6, music=2}
 local STEP_WARM_CAP = 16
 local function ensureSound(voice)
@@ -311,6 +312,11 @@ function Pool:Play(source, cue, listener, channel, priority, key, initialGain, i
         -- Splash is a discrete movement event, not a millisecond-fresh hit.
         -- Reuse the normal bounded one-shot load deadline, never the impact window.
         voice.pendingLoad=now+LOAD_TIMEOUT
+        return true,"pending",soundId
+    elseif point and channel=="Objects" and not sound.IsLoaded then
+        -- A hinge/lock contact is not combat timing. Drop it before the
+        -- next normal interaction, rather than replaying a stale transition.
+        voice.pendingLoad=now+WORLD_ACTION_LOAD_WINDOW
         return true,"pending",soundId
     elseif point and not sound.IsLoaded then
         voice.pendingImpact=now+IMPACT_LOAD_WINDOW

@@ -240,7 +240,7 @@
       "type": "sword",
       "rarity": "common",
       "damage": 15,
-      "price": 0,
+      "price": 10,
       "attackSpeedDelta": 0,
       "radius": 9,
       "arc": 108,

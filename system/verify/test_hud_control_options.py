@@ -2,9 +2,12 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,8 +42,18 @@ class HudControls(unittest.TestCase):
         self.assertNotIn('hudControls', self.store.registry_path.read_text(encoding='utf-8'))
         desktop = {row['id']: row for row in view['devices']['desktop']}
         mobile = {row['id']: row for row in view['devices']['mobile']}
-        self.assertEqual(set(desktop), {'Coins', 'Settings', 'InventoryToggle', 'QuestToggle'})
-        self.assertEqual(set(mobile) - set(desktop), {'Attack', 'Aim', 'Jump'})
+        base = {'Coins','Settings','InventoryToggle','QuestToggle','HotbarPage','QuickbarSlots',
+                'SkillsToggle','EmotesToggle','QuestTracking','NpcTalk','WorldDoors','WorldLocks','WorldInteractions'}
+        self.assertEqual(set(desktop),base|{'WorldButtonGroup'})
+        self.assertEqual(set(mobile),base|{'Attack','Aim','Jump','ActionShortcuts','WorldButtonGroup'})
+        for device, rows in (('desktop',desktop),('mobile',mobile)):
+            group = rows.pop('WorldButtonGroup')
+            self.assertEqual(group['group'], 'world')
+            self.assertEqual(group['fields'], ['offsetXPx','offsetYPx'])
+            self.assertNotIn('maxFramePx', group)
+            self.assertEqual('shortcuts' in group['help'], device == 'mobile')
+        self.assertEqual(list(dict.fromkeys(row['group'] for row in mobile.values())),
+                         ['navigation','quickbar','combat','quests','world','resources'])
         self.assertTrue(desktop['Coins']['frameDefault'])
         self.assertEqual(desktop['Coins']['iconDefaultPct'], 61)
         for controls in (desktop, mobile):
@@ -54,21 +67,29 @@ class HudControls(unittest.TestCase):
             self.assertNotIn('frameLabel', controls['Coins'])
         self.assertIsNone(mobile['Attack']['frameDefault'])
         self.assertEqual({key: row['maxFramePx'] for key,row in desktop.items()},
-                         {'Coins': 100, 'Settings': 100, 'InventoryToggle': 100, 'QuestToggle': 100})
+                         {'Coins':100,'Settings':100,'InventoryToggle':100,'QuestToggle':100,
+                          'SkillsToggle':100,'EmotesToggle':100,'HotbarPage':72,'QuickbarSlots':72,'QuestTracking':64,
+                          'NpcTalk':96,'WorldDoors':112,'WorldLocks':112,'WorldInteractions':112})
         self.assertEqual({key: row['maxFramePx'] for key,row in mobile.items()},
-                         {'Coins': 84, 'Settings': 84, 'InventoryToggle': 84, 'QuestToggle': 64,
-                          'Aim': 88, 'Attack': 144, 'Jump': 88})
+                         {'Coins':84,'Settings':84,'InventoryToggle':84,'QuestToggle':64,
+                          'Aim':88,'Attack':144,'Jump':88,'HotbarPage':72,'QuickbarSlots':72,'ActionShortcuts':72,
+                          'SkillsToggle':64,'EmotesToggle':64,'QuestTracking':64,'NpcTalk':96,
+                          'WorldDoors':112,'WorldLocks':112,'WorldInteractions':112})
         self.assertEqual({key for key,row in desktop.items() if not row['frameAffectsHitArea']}, {'Coins'})
         self.assertEqual({key for key,row in mobile.items() if not row['frameAffectsHitArea']}, {'Coins'})
         self.assertEqual(view['mobileAutoReferenceViewport'], {'width': 390, 'height': 750})
         self.assertEqual({key: row['frameAutoPx'] for key,row in desktop.items()},
-                         {'Coins': 56, 'Settings': 46, 'InventoryToggle': 44, 'QuestToggle': 44})
+                         {'Coins':56,'Settings':46,'InventoryToggle':44,'QuestToggle':44,
+                          'SkillsToggle':44,'EmotesToggle':44,'HotbarPage':24,'QuickbarSlots':48,'QuestTracking':44,
+                          'NpcTalk':52,'WorldDoors':44,'WorldLocks':44,'WorldInteractions':44})
         self.assertEqual({key: row['frameAutoPx'] for key,row in mobile.items()},
-                         {'Coins': 56, 'Settings': 46, 'InventoryToggle': 44, 'QuestToggle': 40,
-                          'Aim': 43, 'Attack': 95, 'Jump': 43})
+                         {'Coins':56,'Settings':46,'InventoryToggle':44,'QuestToggle':40,'SkillsToggle':18,'EmotesToggle':18,
+                          'Aim':43,'Attack':95,'Jump':43,'HotbarPage':24,'QuickbarSlots':48,'ActionShortcuts':43,
+                          'NpcTalk':52,'QuestTracking':44,'WorldDoors':52,'WorldLocks':52,'WorldInteractions':52})
         self.assertEqual({key for key,row in mobile.items() if row['frameResponsive']},
-                         {'Settings', 'QuestToggle', 'Aim', 'Attack', 'Jump'})
-        self.assertEqual({key for key,row in desktop.items() if row['frameResponsive']}, {'Settings'})
+                         {'Settings','QuestToggle','SkillsToggle','EmotesToggle','Aim','Attack','Jump','HotbarPage',
+                          'QuickbarSlots','ActionShortcuts','WorldDoors','WorldLocks','WorldInteractions'})
+        self.assertEqual({key for key,row in desktop.items() if row['frameResponsive']},{'Settings','HotbarPage','QuickbarSlots'})
 
         options_before = self.store.snapshot()
         desktop_request = {'Coins': {'framePx': 92, 'iconPct': 125, 'frameEnabled': False},
@@ -171,6 +192,117 @@ class HudControls(unittest.TestCase):
                 self.assertEqual(tuple(file.read_bytes() for file in files),before)
         self.assertEqual(self.save('mobile', {}, normalized['mobile'])[0], 200)
         self.assertEqual(self.get_settings()['hudControls'], {'desktop': desktop})
+
+    def test_classified_controls_and_gated_frame_roundtrip(self):
+        controls = {'SkillsToggle': {'framePx': 70, 'offsetYPx': -9},
+                    'EmotesToggle': {'backgroundOnly': True},
+                    'HotbarPage': {'framePx': 36, 'offsetXPx': 21}}
+        self.assertEqual(self.save('desktop', controls)[0], 200)
+        self.assertEqual(self.save('desktop', {'ActionShortcuts': {'framePx': 30}}, controls)[0], 400)
+        self.assertEqual(self.save('mobile', {'Attack': {'backgroundOnly': True}})[0], 400)
+        self.assertEqual(self.get_settings()['hudControls']['desktop'], controls)
+        self.store._atlases = object()
+        available = {'Attack', 'Jump'}
+        with patch('services.gameplay_icon_runtime.standalone_controls',
+                   side_effect=lambda registry: frozenset(available), create=True):
+            metadata = {row['id']: row for row in self.get_settings()['devices']['mobile']}
+            self.assertIs(metadata['Attack']['frameDefault'], False)
+            stored = {'Attack': {'frameEnabled': True}, 'Jump': {'backgroundOnly': True}}
+            self.assertEqual(self.save('mobile', stored)[0], 200)
+            projection = self.store.registry_path.read_text(encoding='utf-8')
+            self.assertIn('frameEnabled = true',projection)
+            self.assertIn('backgroundOnly = true',projection)
+            available.clear()
+            metadata = {row['id']: row for row in self.get_settings()['devices']['mobile']}
+            self.assertIsNone(metadata['Attack']['frameDefault'])
+            edited = {**stored, 'HotbarPage': {'offsetXPx': 17}}
+            self.assertEqual(self.save('mobile', edited, stored)[0], 200)
+            self.assertEqual(self.save('mobile', {**edited, 'Attack': {'frameEnabled': False}}, edited)[0], 400)
+            self.assertEqual(self.get_settings()['hudControls']['mobile'], edited)
+
+    def test_world_and_slot_groups_keep_only_supported_fields(self):
+        view=self.get_settings()
+        for device in ('desktop','mobile'):
+            rows={row['id']:row for row in view['devices'][device]}
+            self.assertEqual(set(rows['QuickbarSlots']['fields']), {'framePx','offsetXPx','offsetYPx'})
+            for key in ('NpcTalk','WorldDoors','WorldLocks','WorldInteractions'):
+                self.assertEqual(set(rows[key]['fields']), {'framePx','iconPct','frameEnabled','backgroundOnly'})
+            self.assertTrue(rows['QuestTracking']['keepIconPct'])
+        settings={'NpcTalk':{'framePx':65,'iconPct':65},'WorldDoors':{'framePx':46,'frameEnabled':True},
+                  'WorldLocks':{'framePx':36,'backgroundOnly':True},'QuickbarSlots':{'framePx':37,'offsetYPx':-7},
+                  'ActionShortcuts':{'framePx':34,'offsetXPx':-11},'SkillsToggle':{'framePx':24,'iconPct':70},
+                  'EmotesToggle':{'framePx':22},'QuestTracking':{'framePx':50,'offsetXPx':-3}}
+        self.assertEqual(self.save('mobile',settings)[0],200)
+        self.assertEqual(self.get_settings()['hudControls']['mobile'],settings)
+        for key, row in (('WorldLocks',{'offsetYPx':12}),('NpcTalk',{'offsetXPx':-11}),
+                         ('ActionShortcuts',{'frameEnabled':True}),('QuickbarSlots',{'iconPct':90})):
+            self.assertEqual(self.save('mobile',{**settings,key:row},settings)[0],400)
+        self.assertEqual(self.get_settings()['hudControls']['mobile'],settings)
+
+    def test_world_group_offsets_in_sandbox(self):
+        desktop = {'WorldButtonGroup':{'offsetXPx':-37,'offsetYPx':24},
+                   'WorldDoors':{'framePx':52,'frameEnabled':True}}
+        mobile = {'WorldButtonGroup':{'offsetXPx':-300,'offsetYPx':-115},
+                  'WorldLocks':{'iconPct':75,'backgroundOnly':True},
+                  'WorldInteractions':{'framePx':56}}
+        self.assertEqual(self.save('desktop',desktop)[0],200)
+        self.assertEqual(self.save('mobile',mobile)[0],200)
+        self.assertEqual(OptionsStore(self.store.root).hud_controls_snapshot()['hudControls'],
+                         {'desktop':desktop,'mobile':mobile})
+        files = self.store.manifest_path, self.store.registry_path
+        before = tuple(file.read_bytes() for file in files)
+        projection = before[1].decode('utf-8')
+        for fragment in ('WorldButtonGroup = table.freeze', 'offsetXPx = -37',
+                         'offsetYPx = 24','offsetXPx = -300','offsetYPx = -115'):
+            self.assertIn(fragment, projection)
+        for settings in ({'framePx':40}, {'iconPct':100}, {'offsetXPx':-301}, {'offsetYPx':301},
+                         {'offsetXPx':1.5}, {'offsetYPx':True}, {'offsetYPx':'-15'}, {'frameEnabled':False}):
+            with self.subTest(settings=settings):
+                self.assertEqual(self.save('mobile',{**mobile,'WorldButtonGroup':settings},mobile)[0],400)
+                self.assertEqual(tuple(file.read_bytes() for file in files),before)
+        self.assertEqual(self.save('mobile',mobile,{**mobile,'WorldButtonGroup':{}})[0],409)
+        self.assertEqual(tuple(file.read_bytes() for file in files),before)
+        off = {**mobile,'WorldButtonGroup':{'offsetXPx':0,'offsetYPx':0}}
+        self.assertEqual(self.save('mobile',off,mobile)[0],200)
+        off.pop('WorldButtonGroup')
+        self.assertEqual(self.get_settings()['hudControls'],{'desktop':desktop,'mobile':off})
+        self.assertEqual(self.store.registry_path.read_text(encoding='utf-8').count('WorldButtonGroup ='),1)
+
+    def test_world_group_projection_consumed_by_actual_luau_controls(self):
+        node=shutil.which('node')
+        if not node or not (ROOT/'node_modules/luau-web').is_dir():
+            self.skipTest('Node with luau-web unavailable')
+        self.assertEqual(self.save('mobile',{'WorldButtonGroup':{'offsetXPx':-48,'offsetYPx':32}})[0],200)
+        script = """
+import {readFileSync as file} from 'node:fs';
+import {LuauState} from 'luau-web';
+const sourceParts = [
+  'local registry = (function()',
+  file(process.argv[1], 'utf8'),
+  'end)()',
+  'local function child(_, name) return name end',
+  'local script = {Parent={WaitForChild=child}}',
+  'local GameOptions = (function() local function require(_) return registry end',
+  file('src/shared/GameOptions.luau', 'utf8'),
+  'end)()',
+  'local game = {GetService=function() return {WaitForChild=function() return {WaitForChild=child} end} end}',
+  'local function require(name) if name=="GameOptions" then return GameOptions end return {} end',
+  'local UDim2 = {new=function(xs,x,ys,y) return {X={Scale=xs,Offset=x},Y={Scale=ys,Offset=y}} end}',
+  'local controls = (function()',
+  file('src/client/HudControlView.luau', 'utf8'),
+  'end)()',
+  'local base=UDim2.new(0.25,100,0.5,50)',
+  'local p=controls.Position("WorldButtonGroup",base,true)',
+  'assert(p.X.Offset==52 and p.Y.Offset==82 and p.X.Scale==0.25 and p.Y.Scale==0.5)',
+  'assert(controls.Position("WorldButtonGroup",base,false)==base)',
+  'assert(controls.Position("WorldInteractions",base,true)==base)',
+];
+const vm = await LuauState.createAsync();
+try { await vm.loadstring(sourceParts.join(String.fromCharCode(10)), 'HudGroupOptions', true)(); }
+finally { vm.destroy(); }
+"""
+        subprocess.run([node,'--input-type=module','-e',script,str(self.store.registry_path)],
+                       check=True,cwd=ROOT,timeout=20)
 
     def test_device_updates_and_unrelated_options_do_not_race(self):
         desktop = {'InventoryToggle': {'framePx': 38, 'iconPct': 75}}

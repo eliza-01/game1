@@ -65,11 +65,17 @@ function Ui.button(parent: Instance, name: string, value: string): TextButton
     return button
 end
 
-function Ui.icon(parent: GuiObject, key: string, size: number, scale: number?): Frame
+function Ui.icon(parent: GuiObject, key: string, size: number, scale: number?, roundPx: number?): Frame
     local icon = Ui.frame(parent, "ItemIcon", Ui.Background)
     icon.Size = UDim2.fromOffset(size, size)
+    if roundPx then
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0,roundPx)
+        corner.Parent = icon
+    end
     if Icons.Has(key) then
-        Icons.Mount(icon, key, Color3.new(1, 1, 1), scale or 0.83)
+        local _, canvas = Icons.Mount(icon, key, Color3.new(1, 1, 1), scale or 0.83)
+        if roundPx then Icons.RoundAtlasImage(canvas,roundPx) end
     else
         local fallback = Ui.text(icon, "◇", math.floor(size / 2), Ui.Muted)
         fallback.Size = UDim2.fromScale(1, 1)

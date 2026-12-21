@@ -154,6 +154,19 @@ return table.freeze({
 			}),
 			Settings = table.freeze({
 				framePx = 42,
+				offsetXPx = 16,
+			}),
+			WorldDoors = table.freeze({
+				framePx = 56,
+				frameEnabled = true,
+			}),
+			WorldLocks = table.freeze({
+				framePx = 56,
+				frameEnabled = true,
+			}),
+			WorldInteractions = table.freeze({
+				framePx = 56,
+				frameEnabled = true,
 			}),
 		}),
 		mobile = table.freeze({
@@ -165,13 +178,30 @@ return table.freeze({
 			Settings = table.freeze({
 				framePx = 42,
 				iconPct = 70,
+				offsetXPx = 170,
+				offsetYPx = -45,
 			}),
 			InventoryToggle = table.freeze({
 				framePx = 42,
 				iconPct = 70,
 			}),
+			WorldDoors = table.freeze({
+				frameEnabled = true,
+			}),
+			WorldLocks = table.freeze({
+				frameEnabled = true,
+			}),
+			WorldInteractions = table.freeze({
+				frameEnabled = true,
+			}),
 			Aim = table.freeze({
 				iconPct = 70,
+			}),
+			Attack = table.freeze({
+				frameEnabled = true,
+			}),
+			Jump = table.freeze({
+				frameEnabled = true,
 			}),
 		}),
 	}),

@@ -2,7 +2,7 @@
 local client=script.Parent.Parent
 local Language=require(client:WaitForChild("localization"):WaitForChild("LanguageState"))
 local InputMode=require(client:WaitForChild("UiInputMode"))
-local Icons=require(client:WaitForChild("HudIcons"))
+local Controls=require(client:WaitForChild("HudControlView"))
 local HeaderDrag=require(client:WaitForChild("WindowHeaderDrag"))
 local Ui=require(script.Parent:WaitForChild("ShopUi"))
 local Copy=require(script.Parent:WaitForChild("QuestJournalCopy"))
@@ -232,20 +232,28 @@ function Window.Create(playerGui,remembered,actions)
                 local unfolded=row.id==model.expanded
                 local tracked=snapshot.trackedQuestId==row.id
                 local clickable=row.status~="completed"
-                local top=auto(Ui.frame(rowCard,"QuestRowHeading",if unfolded then Ui.Selected else Ui.Raised),if clickable then 48 else 38)
+                local mobile=InputMode.IsTouchLayout()
+                local eyeWanted=if clickable then Controls.FramePx("QuestTracking",mobile) else 0
+                local eyeEdge=if eyeWanted>0 then math.min(64,eyeWanted) else 44
+                local headingHeight=if clickable then math.max(48,eyeEdge+4) else 38
+                local top=auto(Ui.frame(rowCard,"QuestRowHeading",if unfolded then Ui.Selected else Ui.Raised),headingHeight)
                 top.LayoutOrder=0
                 corner(top,6)
                 local title=button(top,"QuestTitle","",0)
                 title.BackgroundTransparency=1
-                title.Size=UDim2.new(1,if clickable then -49 else 0,0,if clickable then 48 else 38)
+                title.Size=UDim2.new(1,if clickable then -eyeEdge-5 else 0,0,headingHeight)
                 if clickable then
                     local eye=Ui.button(top,"TrackingEye","")
                     eye.AnchorPoint=Vector2.new(1,0)
-                    eye.Position=UDim2.new(1,-3,0,2)
-                    eye.Size=UDim2.fromOffset(44,44)
+                    eye.Position=Controls.Position("QuestTracking",UDim2.new(1,-3,0,2),mobile)
+                    eye.Size=UDim2.fromOffset(eyeEdge,eyeEdge)
                     eye.BackgroundTransparency=1
                     local key=if tracked then "untrack" else "track"
-                    Icons.Apply(eye,if tracked then "QuestEyeOpen" else "QuestEyeClosed",if tracked then Ui.BrightGold else Ui.Muted,.60)
+                    Controls.Apply(eye,"QuestTracking",{
+                        artState=if tracked then "QuestEyeOpen" else "QuestEyeClosed",
+                        color=if tracked then Ui.BrightGold else Ui.Muted,
+                        frame=false,iconScale=.60,keepIconPct=true,touchOnly=mobile,
+                    })
                     -- Text remains the localized action name even though the glyph is visible.
                     eye.Text=Copy.Get(key)
                     eye:SetAttribute("QuestTrackingOpen",tracked)

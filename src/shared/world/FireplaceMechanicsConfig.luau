@@ -10,12 +10,7 @@ local Config = {
     EmbersDurationSeconds = Tuning.EmbersDurationSeconds,
     CookingSecondsOnFire = Tuning.CookingSecondsOnFire,
     CookingSecondsOnEmbers = Tuning.CookingSecondsOnEmbers,
-    ResourceSpend = table.freeze({
-        Wood = table.freeze({icon = "wood", amount = 5, label = "Дерево"}),
-        Carrot = table.freeze({icon = "carrot", amount = 1, label = "Морковка"}),
-        Onion = table.freeze({icon = "onion", amount = 1, label = "Лук"}),
-        Potato = table.freeze({icon = "potato", amount = 1, label = "Картофель"}),
-    }),
+    WoodRequired = 5, -- existing displayed fuel cost, now debited from the actual inventory
     Light = table.freeze({
         Enabled = true,
         Shadows = false,

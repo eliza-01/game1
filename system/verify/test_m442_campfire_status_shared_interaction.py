@@ -44,15 +44,14 @@ class CampfireAndFireplaceM442(unittest.TestCase):
     def test_shared_state_has_distinct_fuel_transitions(self):
         engine = read('src/server/world/HouseFireplaceService.luau')
         self.assertIn('if state.kind == "campfire" then\n        transitionToEmpty(state, revision)', engine)
-        self.assertIn('if state.kind == "house" and not replaceFuel(state, "firewood_01")', engine)
         self.assertIn('if state.kind == "campfire" then "fire" else "firewood"', engine)
-        self.assertIn('replaceFuel(state, "embers_01")', engine)
-        self.assertIn('state.potMountSocket, ownerHeading)', engine)
-        self.assertIn('Config.CookingSecondsOnEmbers', engine)
+        self.assertIn('Mount.Spawn("embers_01", nil, state.socket', engine)
+        self.assertIn('Mount.Spawn("cooking_pot_01", nil, state.potMountSocket', engine)
         self.assertIn('Config.CookingSecondsOnFire', engine)
-        self.assertIn('if state.potInstance and state.potState == "idle"', engine)
-        self.assertIn('notify(state.cookOwner, {kind = "toast"', engine)
-        self.assertIn('Config.ResourceSpend.Wood.amount', engine)
+        self.assertIn('notify(state.cookOwner, {kind = "meal_ready", itemId = recipe.result.itemId})', engine)
+        self.assertIn('Config.WoodRequired', engine)
+        self.assertIn('Inventory.Take(player, recipe.cost)', engine)
+        self.assertIn('Inventory.Grant(player, result, true)', engine)
 
     def test_house_chimney_is_controlled_by_fuel_in_same_state(self):
         house = read('src/server/world/HouseSocketService.luau')
@@ -126,10 +125,11 @@ class CampfireAndFireplaceM442(unittest.TestCase):
         path.insert(0, str(ROOT / 'system/control-center'))
         from mechanics.catalog import permitted_source, snapshot
         cards = snapshot()['domains'][0]['items']
-        self.assertEqual(len(cards), 10)
-        card = next(c for c in cards if c['id'] == 'fireplace')
+        fireplace = [c for c in cards if c['id'] == 'fireplace']
+        self.assertEqual(len(fireplace), 1)
+        card = fireplace[0]
         sources = {s['id'] for s in card['sources']}
-        self.assertTrue({'campfire-service', 'fireplace-config', 'fireplace-status'}.issubset(sources))
+        self.assertTrue({'campfire-service', 'fireplace-config', 'fireplace-status', 'fireplace-recipes', 'fireplace-cooking-access'}.issubset(sources))
         for key in sources:
             path, _ = permitted_source('fireplace', key)
             self.assertTrue((ROOT / path).is_file(), path)

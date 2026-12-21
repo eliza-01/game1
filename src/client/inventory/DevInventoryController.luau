@@ -15,6 +15,7 @@ local Bindings = require(assert(script.Parent:WaitForChild("HotbarBindings", 10)
 local View = require(assert(script.Parent:WaitForChild("DevInventoryView", 10), "missing DevInventoryView; check Rojo Sync"))
 local CharacterAnimations = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("animation"):WaitForChild("CharacterAnimationController"))
 local SkillClient = require(script.Parent:WaitForChild("SkillClient"))
+local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileLayout"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Controller = {}
 local ACTION = "Game1DevInventoryHotbar"
@@ -65,11 +66,12 @@ function Controller.Attach(wallet, plate)
     local player = Players.LocalPlayer
     local initialCharacter = player.Character
     local playerGui = wallet.Parent
-    local bindings = Bindings.Create(Config)
+    local bindings = Bindings.Create(Config,MobileLayout.ActionShortcutSlots)
     local equipmentRows = {}
     for _, row in ipairs(snapshot.items) do if row.weaponType then table.insert(equipmentRows, row) end end
     bindings.SetItems(snapshot.items)
-    local shortcutsEnabled = use ~= nil or consume ~= nil
+    -- Abilities and emotes need neither an item-use remote nor a debug loadout.
+    local shortcutsEnabled = true
     local keyLabels = {}
     if shortcutsEnabled then
         -- Display the same physical bindings used below, including non-QWERTY keyboards.
@@ -83,6 +85,7 @@ function Controller.Attach(wallet, plate)
     local inventoryRevision = snapshot.revision
     local selected, selectedSlot, consumeBusy
     local open, available, busy = false, false, false
+    local openSurface
     local watched, drag, inspectionClick = nil, nil, nil
     local characterConnections, connections = {}, {}
     local disposed = false
@@ -137,11 +140,14 @@ function Controller.Attach(wallet, plate)
         view.ClearLeftSkillHint()
     end
     local viewGeneration, materialVersion = 0, 0
-    local function setOpen(value)
+    local function setOpen(value,surface)
         open = value and available
+        local nextSurface=if open then surface or "inventory" else nil
+        local changedSurface=nextSurface~=openSurface
+        openSurface=nextSurface
         cancelGesture()
-        view.SetOpen(open)
-        if not open then
+        view.SetOpen(open,openSurface)
+        if not open or changedSurface then
             selected, selectedSlot = nil, nil
             view.RenderPopup(nil, nil, false)
             view.SetActionStatus(nil)
@@ -149,7 +155,7 @@ function Controller.Attach(wallet, plate)
         playerGui:SetAttribute(BLOCK, open and true or nil)
         if render then render() end
         viewGeneration = viewGeneration + 1
-        if open then
+        if openSurface=="inventory" then
             local character, generation, version = watched, viewGeneration, materialVersion
             task.spawn(function()
                 local fetched, latest = pcall(get.InvokeServer,get)
@@ -359,7 +365,7 @@ function Controller.Attach(wallet, plate)
         if kind=="inventory" then return view.InventoryItem(bindings,index) end
         if kind=="social" then return view.SocialRows[index] end
         if kind=="skill" then return view.SkillRows[index] end
-        return bindings.BoundItem(index)
+        return bindings.BoundItem(index,kind=="dock")
     end
 
     local function primaryInventoryClick(state,row,position)
@@ -396,7 +402,10 @@ function Controller.Attach(wallet, plate)
     end
     local function press(kind,index,button,input)
         local device=input.UserInputType
-        if drag or not button.Visible or not canUse() or (kind~="hotbar" and not open)
+        local shortcut=kind=="hotbar" or kind=="dock"
+        if drag or not button.Visible or not canUse() or (not shortcut and not open)
+            or (kind=="dock" and not view.DockVisible())
+            or ((kind=="inventory" or kind=="hand") and openSurface~="inventory")
             or (device~=Enum.UserInputType.MouseButton1 and device~=Enum.UserInputType.MouseButton2
                 and device~=Enum.UserInputType.Touch) then return end
         local position=positionOf(input)
@@ -408,17 +417,25 @@ function Controller.Attach(wallet, plate)
             or (inspectionClick and (inspectionClick.id~=id or inspectionClick.index~=index)) then
             inspectionClick=nil
         end
-        local assignable=open and (kind=="inventory" or kind=="hotbar" or kind=="hand" or kind=="social" or kind=="skill") and action~=nil
+        local assignable=open and action~=nil
         drag={kind=kind,index=index,button=button,input=input,device=device,row=row,id=id,
             origin=position,moving=false,assignable=assignable,
             threshold=if device==Enum.UserInputType.Touch then 9 else 4}
     end
-    connect(view.Toggle.Activated,function() if canUse() then setOpen(not open) end end)
-    connect(view.SkillTab.Activated,function() skillClient.Refresh() end)
+    connect(view.Toggle.Activated,function() if canUse() then setOpen(openSurface~="inventory") end end)
+    connect(view.SkillTab.Activated,function() if touchLayout and view.SkillTab.Visible then skillClient.Refresh() end end)
+    for surface, button in pairs(view.LibraryToggles) do
+        connect(button.Activated,function()
+            if touchLayout or not canUse() then return end
+            setOpen(openSurface~=surface,surface)
+            if openSurface=="skills" then skillClient.Refresh() end
+        end)
+    end
+    connect(view.LibraryClose.Activated,function() setOpen(false) end)
     for _, button in ipairs(view.QuestButtons) do
         connect(button.Activated,function()
             if not canUse() then return end
-            cancelGesture()
+            if not touchLayout and open then setOpen(false) else cancelGesture() end
             require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("QuestJournalController")).Open()
         end)
     end
@@ -448,6 +465,9 @@ function Controller.Attach(wallet, plate)
     end
     for i, button in ipairs(view.Hotbar) do
         connect(button.InputBegan,function(input) press("hotbar",i,button,input) end)
+    end
+    for i, button in ipairs(view.ActionDock) do
+        connect(button.InputBegan,function(input) press("dock",i,button,input) end)
     end
     for hand, button in pairs(view.Hands) do
         connect(button.InputBegan,function(input) press("hand",hand,button,input) end)
@@ -492,12 +512,13 @@ function Controller.Attach(wallet, plate)
                     if state.kind~="hand" and actionFor(row)=="equip" then useRow(row,false) end
                     return
                 end
-                local target=view.HotbarAt(position)
+                local target,toDock=view.ShortcutAt(position)
                 if target then
-                    if state.kind=="hotbar" then bindings.Move(state.index,target)
-                    elseif row.socialSlot then bindings.AssignSocial(target,row)
-                    elseif row.skillId then bindings.AssignSkill(target,row)
-                    else bindings.Assign(target,row.slot) end
+                    if state.kind=="hotbar" or state.kind=="dock" then
+                        bindings.Move(state.index,target,state.kind=="dock",toDock)
+                    elseif row.socialSlot then bindings.AssignSocial(target,row,toDock)
+                    elseif row.skillId then bindings.AssignSkill(target,row,toDock)
+                    elseif not toDock then bindings.Assign(target,row.slot) end
                     render()
                 end
             end
@@ -505,9 +526,10 @@ function Controller.Attach(wallet, plate)
         end
         if not view.Contains(state.button,position) or view.Contains(view.PopupRoot,position) then inspectionClick=nil; return end
         local secondary=state.device==Enum.UserInputType.MouseButton2
-        if state.kind=="hotbar" then
-            if secondary and open then bindings.Clear(state.index); render()
-            elseif not secondary then useRow(row,true) end
+        if state.kind=="hotbar" or state.kind=="dock" then
+            local inDock=state.kind=="dock"
+            if secondary and open then bindings.Clear(state.index,inDock); render()
+            elseif not secondary and (not inDock or not open) then useRow(row,not inDock) end
         elseif open then
             if secondary then useRow(row,state.kind=="hand")
             elseif state.kind=="social" or state.kind=="skill" then useRow(row,false)
@@ -538,6 +560,7 @@ function Controller.Attach(wallet, plate)
         if touch~=touchLayout then
             touchLayout=touch
             cancelGesture()
+            if openSurface and openSurface~="inventory" then setOpen(false) end
             view.SetTouchLayout(touch)
         end
     end

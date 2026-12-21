@@ -1,0 +1,235 @@
+{
+  "category": "abilities",
+  "cell": 128,
+  "height": 512,
+  "image": "interface_abilities_02_640x512_atlas.png",
+  "padding": 2,
+  "recommendedBindings": {
+    "emote.bow": "emote.bow",
+    "emote.clap": "emote.clap",
+    "emote.confused": "emote.confused",
+    "emote.dance": "emote.dance",
+    "emote.laugh": "emote.laugh",
+    "emote.nod_yes": "emote.nod_yes",
+    "emote.shake_no": "emote.shake_no",
+    "emote.victory": "emote.victory",
+    "emote.wave": "emote.wave",
+    "skill.house_teleport": "skill.house_teleport",
+    "skill.town_teleport": "skill.town_teleport"
+  },
+  "spriteGroups": {
+    "emote.bow": "emotes",
+    "emote.clap": "emotes",
+    "emote.confused": "emotes",
+    "emote.dance": "emotes",
+    "emote.laugh": "emotes",
+    "emote.nod_yes": "emotes",
+    "emote.shake_no": "emotes",
+    "emote.victory": "emotes",
+    "emote.wave": "emotes",
+    "skill.arrow_barrage": "skills",
+    "skill.arrow_stun": "skills",
+    "skill.dagger_bleed": "skills",
+    "skill.fire_greatsword": "skills",
+    "skill.house_teleport": "skills",
+    "skill.ice_wall": "skills",
+    "skill.kick_knockback": "skills",
+    "skill.lightning_strike": "skills",
+    "skill.sword_sweep_knockback": "skills",
+    "skill.town_teleport": "skills"
+  },
+  "sprites": {
+    "emote.bow": {
+      "offset": [
+        0,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.clap": {
+      "offset": [
+        128,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.confused": {
+      "offset": [
+        256,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.dance": {
+      "offset": [
+        384,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.laugh": {
+      "offset": [
+        512,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.nod_yes": {
+      "offset": [
+        0,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.shake_no": {
+      "offset": [
+        128,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.victory": {
+      "offset": [
+        256,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "emote.wave": {
+      "offset": [
+        384,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.arrow_barrage": {
+      "offset": [
+        0,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.arrow_stun": {
+      "offset": [
+        128,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.dagger_bleed": {
+      "offset": [
+        256,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.fire_greatsword": {
+      "offset": [
+        384,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.house_teleport": {
+      "offset": [
+        512,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.ice_wall": {
+      "offset": [
+        0,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.kick_knockback": {
+      "offset": [
+        128,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.lightning_strike": {
+      "offset": [
+        256,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.sword_sweep_knockback": {
+      "offset": [
+        384,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "skill.town_teleport": {
+      "offset": [
+        512,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    }
+  },
+  "standaloneSprites": [],
+  "width": 640
+}

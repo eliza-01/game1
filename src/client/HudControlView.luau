@@ -40,7 +40,8 @@ function View.IconPresentation(state: string, touch: boolean?)
 end
 
 local function attach(host, state, canvas, glyph, options, originalFill, originalAutoColor)
-    local defaultArt = options.iconScale or Icons.NativeScale(state)
+    local nativeScale=Icons.NativeScale(options.artState or state)
+    local defaultArt=options.iconScale or nativeScale
     -- Artwork beyond the owner's rectangle is visible but is never a new hit target.
     canvas.ClipsDescendants = false
     canvas:SetAttribute("WorldInputPassthrough",true)
@@ -56,15 +57,16 @@ local function attach(host, state, canvas, glyph, options, originalFill, origina
             backing = framed or backgroundOnly
             Icons.SetBadgeEnabled(canvas,framed,backgroundOnly)
             if originalFill ~= nil then
-                local hideNative = backing or Icons.NativeScale(state) == 1
+                local hideNative = backing or nativeScale == 1
                 host.BackgroundTransparency = if hideNative then 1 else originalFill
                 host.AutoButtonColor = not hideNative and originalAutoColor
             end
         end
         -- Without the removable rim, the glyph fills the fitted button itself.
         -- Keep the saved percentage available for framed mode (and for baked art).
-        local art = if options.frame ~= nil and not backing then 1
+        local art = if options.frame ~= nil and not backing and not options.keepIconPct then 1
             elseif pct > 0 then pct/100 elseif backing and options.frame == false then .61 else defaultArt
+        if options.maxArtPct then art=math.min(art,options.maxArtPct/100) end
         if restoreClip then host.ClipsDescendants = art <= 1 end
         if canvas == glyph then
             -- Existing baked frames cannot be separated from their art (Attack / Jump).
@@ -84,17 +86,18 @@ local function attach(host, state, canvas, glyph, options, originalFill, origina
 end
 
 function View.MountBadge(host, state, options)
-    local _, canvas, glyph = Icons.MountBadge(host,state,options.color,options.iconScale,false)
+    local _, canvas, glyph = Icons.MountBadge(host,options.artState or state,options.color,options.iconScale,false)
     attach(host,state,canvas,glyph,options)
+    return canvas,glyph
 end
 
 function View.Apply(host, state, options)
     if options.frame == nil then
-        local _, canvas = Icons.Apply(host,state,options.color,options.iconScale)
+        local _, canvas = Icons.Apply(host,options.artState or state,options.color,options.iconScale)
         return attach(host,state,canvas,canvas,options)
     else
         local fill, auto = host.BackgroundTransparency, host.AutoButtonColor
-        local _, canvas, glyph = Icons.ApplyBadge(host,state,options.color,options.iconScale,false)
+        local _, canvas, glyph = Icons.ApplyBadge(host,options.artState or state,options.color,options.iconScale,false)
         return attach(host,state,canvas,glyph,options,fill,auto)
     end
 end

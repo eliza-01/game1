@@ -4,8 +4,8 @@
 local Actions = {}
 local OPEN = table.freeze({kind = "door", text = "Открыть дверь", icon = "DoorOpen"})
 local CLOSE = table.freeze({kind = "door", text = "Закрыть дверь", icon = "DoorClosed"})
-local UNLOCK = table.freeze({kind = "lock", text = "Снять замок · ключ", icon = "LockOpen"})
-local LOCK = table.freeze({kind = "lock", text = "Навесить замок · ключ", icon = "LockClosed"})
+local UNLOCK = table.freeze({kind = "lock", text = "Снять замок · ключ", icon = "LockOpen", locking = false})
+local LOCK = table.freeze({kind = "lock", text = "Навесить замок · ключ", icon = "LockClosed", locking = true})
 
 local CHEST_OPEN = table.freeze({kind = "chest", text = "Открыть сундук", opening = true})
 local CHEST_CLOSE = table.freeze({kind = "chest", text = "Закрыть сундук", opening = false})

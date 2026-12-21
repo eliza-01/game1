@@ -66,7 +66,7 @@ local function isFront(handle, playerGui, position)
     return false
 end
 
-function HeaderDrag.Bind(handle, window, screen, defaultPosition, remembered, initialMobile)
+function HeaderDrag.Bind(handle, window, screen, defaultPosition, remembered, initialMobile, mobileOpening)
     local playerGui = screen.Parent
     local base = defaultPosition
     local pose = remembered or {}
@@ -122,6 +122,14 @@ function HeaderDrag.Bind(handle, window, screen, defaultPosition, remembered, in
         else
             x=clampAxis(viewport.X,size.X,anchor.X,desiredX,base.X.Scale,false)
             y=clampAxis(viewport.Y,size.Y,anchor.Y,desiredY,base.Y.Scale,true)
+            if mobile and mobileOpening and viewport.X>0 and viewport.Y>0 and size.X>0 and size.Y>0 then
+                local top=viewport.Y*base.Y.Scale+y-size.Y*anchor.Y
+                local left=viewport.X*base.X.Scale+x-size.X*anchor.X
+                -- The HUD origin may precede the Core area on a real device.
+                -- Always resolve the actual top floor in this ScreenGui's space.
+                local floor=mobileOpening.topFloor(left,size)
+                y-=math.clamp(top-floor,0,mobileOpening.liftPx)
+            end
         end
         local old = window.Position
         if old.X.Scale ~= base.X.Scale or old.Y.Scale ~= base.Y.Scale or old.X.Offset ~= x or old.Y.Offset ~= y then

@@ -276,6 +276,12 @@ assert(clears==2 and gui.Parent==nil and not playerGui.blocked)
 return true
 `;
   assert.deepEqual(await vm.loadstring(client,'independent-start-plot-client',true)(),[true]);
+  const copy = JSON.parse(read('assets/manifests/game-localization.json')).groups.creation;
+  const localeRows = ['ru-ru','en-us','de-de'].map(locale=>
+    '['+JSON.stringify(locale)+']={'+['plot_number','plot_claim','plot_back'].map(id=>{
+      const key='creation.'+id;
+      return '['+JSON.stringify(key)+']='+JSON.stringify(copy[key].translations[locale]);
+    }).join(',')+'}').join(',');
   const pickerClient = [
     String.raw`
 local function signal()
@@ -284,11 +290,15 @@ local function signal()
         Once=function(_,f)callback=f end,Fire=function()if callback then callback() end end}
 end
 local v={new=function(a,b)return {X=a,Y=b}end}
-local Vector2, Color3, UDim, UDim2=v,{fromRGB=function()return {}end},v,{new=function()return {}end,fromOffset=function()return {}end}
-local Enum={Font={GothamMedium="GothamMedium",GothamBold="GothamBold"}}
-local objects={}
+local Vector2, UDim, UDim2=v,v,{}
+function UDim2.new(sx,ox,sy,oy) return {X={Scale=sx,Offset=ox},Y={Scale=sy,Offset=oy}} end
+function UDim2.fromOffset(x,y) return UDim2.new(0,x,0,y) end
+local Color3={fromRGB=function(r,g,b) return string.format("%d/%d/%d",r,g,b) end}
+local Enum={Font={GothamMedium="GothamMedium",GothamBold="GothamBold"},ApplyStrokeMode={Border="Border"}}
+local objects, byClass={},{}
 local Instance={new=function(class)
     local o={Activated=signal(),IsA=function(_,value)return class==value end,SetAttribute=function()end}
+    byClass[class]=o
     return setmetatable(o,{__newindex=function(self,key,value)
         if key=="Name" then objects[value]=self end
         rawset(self,key,value)
@@ -317,6 +327,8 @@ local expectedDebug="house_level1_01"
 local notice=false
 local requests={}
 local language="en-us"
+local localized=false
+local localeText={`+localeRows+String.raw`}
 local cameraCalls, shown=0,{}
 local cache={
     CameraController={ShowPlotView=function(f,s) assert(f==frame and s==anyKind);cameraCalls+=1;return true end},
@@ -331,7 +343,10 @@ local cache={
         if action=="view" then return true,{ok=true,frame=frame,size=anyKind,hasHouse=expectedDebug~=nil,debugHouseSlug=expectedDebug} end
         assert(action=="claim");return true,{ok=true}
     end},
-    LanguageState={Changed=signal(),Current=function()return language end,Translate=function(key)return key end},
+    LanguageState={Changed=signal(),Current=function()return language end,Translate=function(key,params)
+        local text=if localized then localeText[language][key] or key else key
+        return if params then (text:gsub("{number}",params.number)) else text
+    end},
 }
 local function require(ref)return assert(cache[ref.Name],ref.Name)end
 local function picker()
@@ -349,10 +364,41 @@ assert(cameraCalls==1 and shown[1]=="house_level1_01" and requests[3]=="list" an
 assert(objects.ClaimPlot.Text=="creation.plot_claim")
 objects.ClaimPlot.Activated:Fire()
 assert(requests[5]=="claim" and covers[#covers]==true)
+assert(not objects.ClaimPlot.Interactable and byClass.UIStroke.Transparency==.55)
 expectedDebug,notice=nil,true
 view.SetVisible(false);view.SetVisible(true)
 assert(cameraCalls==2 and shown[2]=="no house" and objects.PlotStatus.Text=="Test house unavailable. Showing standard plots.")
 assert(objects.ClaimPlot.Text=="creation.plot_claim")
+assert(not objects.BackToCharacters and objects.ArrivalPlotPicker.Size.Y.Offset==124)
+local backPicker=picker().Create(gui,function(n)assert(n=="CharacterArrivalPlot");return {} end,function()end,true)
+backPicker.SetVisible(true)
+local panel=objects.ArrivalPlotPicker
+assert(panel.Size.X.Scale==1 and panel.Size.X.Offset==-28 and panel.Size.Y.Offset==162)
+assert(byClass.UISizeConstraint.MaxSize.X==490 and byClass.UIStroke.Parent==objects.ClaimPlot)
+assert(byClass.UIStroke.Color=="215/179/115" and byClass.UIStroke.Transparency==0 and objects.ClaimPlot.BackgroundColor3=="17/24/30")
+for _,id in ipairs({"PlotTitle","PlotStatus","PreviousPlot","NextPlot","ClaimPlot","BackToCharacters"}) do
+    local object=assert(objects[id])
+    assert(object.Font=="GothamBold" and object.TextColor3=="215/179/115" and object.TextWrapped)
+end
+assert(not objects.PreviousPlot.Interactable and objects.PreviousPlot.BackgroundTransparency==.55)
+assert(not objects.NextPlot.Interactable and objects.NextPlot.BackgroundTransparency==.55)
+for _,width in ipairs({320,1280}) do
+    local current=math.min(width*panel.Size.X.Scale+panel.Size.X.Offset,490)
+    local previous,nextButton=objects.PreviousPlot,objects.NextPlot
+    local claim,backButton=objects.ClaimPlot,objects.BackToCharacters
+    local right=function(o) return (o.Position.X.Scale+o.Size.X.Scale)*current+o.Position.X.Offset+o.Size.X.Offset end
+    local left=function(o) return o.Position.X.Scale*current+o.Position.X.Offset end
+    assert(right(previous)<left(claim) and right(claim)<left(nextButton))
+    assert(claim.Size.X.Scale*current+claim.Size.X.Offset>=154 and claim.Size.Y.Offset==44 and right(backButton)<current)
+end
+localized=true
+for _,locale in ipairs({"ru-ru","en-us","de-de"}) do
+    language=locale
+    cache.LanguageState.Changed.Fire()
+    assert(objects.PlotTitle.Text==(localeText[locale]["creation.plot_number"]:gsub("{number}","40")))
+    assert(objects.ClaimPlot.Text==localeText[locale]["creation.plot_claim"])
+    assert(objects.BackToCharacters.Text==localeText[locale]["creation.plot_back"])
+end
 return true
 `
   ].join('\n');

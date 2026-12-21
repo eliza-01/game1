@@ -31,6 +31,24 @@ def _export(registry):
     return asset_id
 
 
+def _standalone_bindings(values, maps, variants):
+    return frozenset(state for state, ref in values.items()
+                     if library.approved(variants.get(ref['atlas']))
+                     and ref['sprite'] in maps[ref['atlas']].get('standaloneSprites', ()))
+
+
+def standalone_controls(registry):
+    """Read-only capability of currently selected, exact approved foreground art."""
+    if registry is None:
+        return frozenset()
+    with library.LOCK:
+        values = library.assignments(registry.root)
+        maps = {name: library.read_map(registry.root, name) for name in {ref['atlas'] for ref in values.values()}}
+        variants = {name: library.published(registry, name) for name, atlas in maps.items()
+                    if atlas.get('standaloneSprites')}
+        return _standalone_bindings(values, maps, variants)
+
+
 def runtime_image_id(root):
     """Validate the generated projection; no cloud calls at build time."""
     path = root / 'src/client/HudIconArt.luau'
@@ -78,5 +96,11 @@ def render(root, asset_id, *, variants=None):
             image = str(variants[name]['published_id'])
             lines.append(f'    [{json.dumps(state)}] = table.freeze({{Image = "rbxassetid://{image}", Rect = table.freeze({{{coords}}})}}),')
         lines.append('})')
+        standalone = _standalone_bindings(values, maps, variants)
+        if standalone:
+            lines.append('art.StandaloneBindings = table.freeze({')
+            for state in sorted(standalone):
+                lines.append(f'    [{json.dumps(state)}] = true,')
+            lines.append('})')
     lines.extend([footer, ''])
     return '\n'.join(lines)

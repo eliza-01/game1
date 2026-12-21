@@ -11,7 +11,7 @@ local Request = require(script.Parent:WaitForChild("CharacterCreationRequest"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 
 local View = {}
-local INK = Color3.fromRGB(241, 234, 218)
+local GOLD = Color3.fromRGB(215, 179, 115)
 local DARK = Color3.fromRGB(17, 24, 30)
 
 local function corner(gui: GuiObject, radius: number)
@@ -48,10 +48,10 @@ function View.Create(parent: ScreenGui, remoteFor: (string) -> RemoteFunction?, 
         item.Size = UDim2.new(1, -20, 0, height)
         item.Position = UDim2.fromOffset(10, y)
         item.BackgroundTransparency = 1
-        item.Font = Enum.Font.GothamMedium
+        item.Font = Enum.Font.GothamBold
         item.TextSize = size
         item.TextWrapped = true
-        item.TextColor3 = INK
+        item.TextColor3 = GOLD
         item:SetAttribute("Game1ManualLocale", true)
         item.Parent = panel
         return item
@@ -59,19 +59,28 @@ function View.Create(parent: ScreenGui, remoteFor: (string) -> RemoteFunction?, 
     local title = label("PlotTitle", 8, 24, 19)
     local status = label("PlotStatus", 35, 29, 13)
 
+    local claimRing: UIStroke? = nil
     local function button(name: string, pos: UDim2, size: UDim2, primary: boolean): TextButton
         local item = Instance.new("TextButton")
         item.Name = name
         item.Position = pos
         item.Size = size
-        item.BackgroundColor3 = if primary then Color3.fromRGB(215, 179, 115) else Color3.fromRGB(39, 51, 58)
-        item.TextColor3 = if primary then DARK else INK
+        item.BackgroundColor3 = if primary then DARK else Color3.fromRGB(39, 51, 58)
+        item.TextColor3 = GOLD
         item.Font = Enum.Font.GothamBold
         item.TextSize = 15
         item.TextWrapped = true
         item:SetAttribute("Game1ManualLocale", true)
         item.Parent = panel
         corner(item, 8)
+        if primary then
+            local ring = Instance.new("UIStroke")
+            ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            ring.Thickness = 1
+            ring.Color = GOLD
+            ring.Parent = item
+            claimRing = ring
+        end
         return item
     end
     local prev = button("PreviousPlot", UDim2.fromOffset(12, 67), UDim2.fromOffset(49, 44), false)
@@ -92,6 +101,7 @@ function View.Create(parent: ScreenGui, remoteFor: (string) -> RemoteFunction?, 
         item.Interactable = value
         item.AutoButtonColor = value
         item.BackgroundTransparency = if value then 0 else 0.55
+        if item == claim and claimRing then claimRing.Transparency = if value then 0 else 0.55 end
     end
     local function draw()
         local index = plots[cursor]

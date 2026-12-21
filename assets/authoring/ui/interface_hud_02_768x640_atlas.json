@@ -1,0 +1,381 @@
+{
+  "category": "hud",
+  "cell": 128,
+  "height": 640,
+  "image": "interface_hud_02_768x640_atlas.png",
+  "padding": 2,
+  "recommendedBindings": {
+    "Aim": "action.auto_attack",
+    "AppearanceLockClosed": "interaction.lock_closed",
+    "AppearanceLockOpen": "interaction.lock_open",
+    "Attack": "action.attack",
+    "ChestOpen": "interaction.chest_open",
+    "Cooking": "interaction.cooking",
+    "Dialogue": "interaction.dialogue",
+    "DoorClosed": "interaction.door_closed",
+    "DoorOpen": "interaction.door_open",
+    "EmotesToggle": "button.emotes",
+    "Fire": "interaction.fire",
+    "Forge": "shop.forge",
+    "FrameBadge": "frame.badge",
+    "HotbarPage": "button.hotbar_page",
+    "InventoryToggle": "button.inventory",
+    "Jump": "action.jump",
+    "LockClosed": "interaction.lock_closed",
+    "LockOpen": "interaction.lock_open",
+    "Pickup": "interaction.pickup",
+    "QuestToggle": "button.quests",
+    "Settings": "button.settings",
+    "ShutterOpen": "interaction.window_open",
+    "SickleAndHammer": "shop.sickle_and_hammer",
+    "SkillsToggle": "button.skills",
+    "WaterBucket": "interaction.water_bucket",
+    "WateringCan": "interaction.water_can",
+    "WeaponMenu": "action.attack",
+    "WeaponShop": "shop.weapons",
+    "Woodworking": "shop.woodworking",
+    "sword": "action.attack"
+  },
+  "spriteGroups": {
+    "action.attack": "controls",
+    "action.auto_attack": "controls",
+    "action.auto_attack_slashes": "controls",
+    "action.jump": "controls",
+    "button.emotes": "controls",
+    "button.hotbar_page": "controls",
+    "button.inventory": "controls",
+    "button.quests": "controls",
+    "button.settings": "controls",
+    "button.skills": "controls",
+    "frame.badge": "frames",
+    "interaction.chest_open": "world_interactions",
+    "interaction.cooking": "world_interactions",
+    "interaction.dialogue": "world_interactions",
+    "interaction.door_closed": "world_interactions",
+    "interaction.door_open": "world_interactions",
+    "interaction.fire": "world_interactions",
+    "interaction.lock_closed": "world_interactions",
+    "interaction.lock_open": "world_interactions",
+    "interaction.pickup": "world_interactions",
+    "interaction.plant": "world_interactions",
+    "interaction.water_bucket": "world_interactions",
+    "interaction.water_can": "world_interactions",
+    "interaction.window_open": "world_interactions",
+    "shop.forge": "shops",
+    "shop.sickle_and_hammer": "shops",
+    "shop.weapons": "shops",
+    "shop.woodworking": "shops"
+  },
+  "sprites": {
+    "action.attack": {
+      "offset": [
+        0,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "action.auto_attack": {
+      "offset": [
+        128,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "action.auto_attack_slashes": {
+      "offset": [
+        256,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "action.jump": {
+      "offset": [
+        384,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "button.emotes": {
+      "offset": [
+        512,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "button.hotbar_page": {
+      "offset": [
+        640,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "button.inventory": {
+      "offset": [
+        0,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "button.quests": {
+      "offset": [
+        128,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "button.settings": {
+      "offset": [
+        256,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "button.skills": {
+      "offset": [
+        384,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "frame.badge": {
+      "offset": [
+        384,
+        512
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.chest_open": {
+      "offset": [
+        512,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.cooking": {
+      "offset": [
+        640,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.dialogue": {
+      "offset": [
+        0,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.door_closed": {
+      "offset": [
+        128,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.door_open": {
+      "offset": [
+        256,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.fire": {
+      "offset": [
+        384,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.lock_closed": {
+      "offset": [
+        512,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.lock_open": {
+      "offset": [
+        640,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.pickup": {
+      "offset": [
+        0,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.plant": {
+      "offset": [
+        128,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.water_bucket": {
+      "offset": [
+        256,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.water_can": {
+      "offset": [
+        384,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "interaction.window_open": {
+      "offset": [
+        512,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "shop.forge": {
+      "offset": [
+        640,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "shop.sickle_and_hammer": {
+      "offset": [
+        0,
+        512
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "shop.weapons": {
+      "offset": [
+        128,
+        512
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "shop.woodworking": {
+      "offset": [
+        256,
+        512
+      ],
+      "size": [
+        128,
+        128
+      ]
+    }
+  },
+  "standaloneSprites": [
+    "action.attack",
+    "action.auto_attack",
+    "action.auto_attack_slashes",
+    "action.jump",
+    "button.emotes",
+    "button.hotbar_page",
+    "button.inventory",
+    "button.quests",
+    "button.settings",
+    "button.skills",
+    "interaction.chest_open",
+    "interaction.cooking",
+    "interaction.dialogue",
+    "interaction.door_closed",
+    "interaction.door_open",
+    "interaction.fire",
+    "interaction.lock_closed",
+    "interaction.lock_open",
+    "interaction.pickup",
+    "interaction.plant",
+    "interaction.water_bucket",
+    "interaction.water_can",
+    "interaction.window_open",
+    "shop.forge",
+    "shop.sickle_and_hammer",
+    "shop.weapons",
+    "shop.woodworking"
+  ],
+  "width": 768
+}

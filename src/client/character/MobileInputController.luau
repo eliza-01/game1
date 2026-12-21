@@ -120,6 +120,7 @@ function MobileInputController.Start(movementController: any, cameraController: 
     end
     playerGui:GetAttributeChangedSignal("Game1CharacterSceneInputBlocked"):Connect(refreshVisibility)
     playerGui:GetAttributeChangedSignal("Game1SettingsInputBlocked"):Connect(refreshVisibility)
+    playerGui:GetAttributeChangedSignal("Game1InventoryInputBlocked"):Connect(refreshVisibility)
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout)
     gui:GetPropertyChangedSignal("AbsolutePosition"):Connect(relayout)
     player.CharacterAdded:Connect(bindCharacter)
@@ -249,7 +250,6 @@ function MobileInputController.Start(movementController: any, cameraController: 
     ActionRegistry.Register(view.aim, "Aim", function()
         if active() then setAutomatic(not (automatic or cameraController.AutoAimTarget() ~= nil)) end
     end)
-    for _, button in view.skills do ActionRegistry.Register(button, "Skill") end
     view.SetAim(cameraController.AutoAimTarget())
     cameraController.AutoAimChanged(view.SetAim)
 end

@@ -10,18 +10,24 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local SpatialRoot = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
-local Config = require(Shared:WaitForChild("world"):WaitForChild("FireplaceMechanicsConfig"))
-local HouseContract = require(Shared:WaitForChild("world"):WaitForChild("HouseSocketContract"))
-local CampfireContract = require(Shared:WaitForChild("world"):WaitForChild("CampfireSocketContract"))
 local CameraController = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CameraController"))
 local UiSettings = require(script.Parent:WaitForChild("UiPresentationSettings"))
 local InfoDock = require(script.Parent:WaitForChild("InformativeWindowDock"))
+local FireInfoState = require(script.Parent:WaitForChild("FireplaceInfoState"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 
 local player = Players.LocalPlayer
 local Controller = {}
 local started = false
 local Registry = require(script.Parent:WaitForChild("SocketSpatialRegistry"))
+local FONT = Enum.Font.GothamBold
+local GOLD = Color3.fromRGB(255, 227, 155)
+local STYLE = table.freeze({titleFont=FONT,titleColor=GOLD,showCollapseWhileRouted=true})
+
+local function localized(key: string, english: string, russian: string): string
+    return if Language.Has(key) then Language.Translate(key)
+        elseif Language.Current()=="ru-ru" then russian else english
+end
 
 local function rounded(parent: GuiObject, pixels: number)
     local corner = Instance.new("UICorner")
@@ -40,8 +46,9 @@ local function barRow(parent: Frame, name: string, title: string): Frame
     label.Name = "Label"
     label.BackgroundTransparency = 1
     label.Text = title
-    label.Font = Enum.Font.GothamSemibold
-    label.TextColor3 = Color3.fromRGB(240, 245, 249)
+    label.Font = FONT
+    label.TextTruncate = Enum.TextTruncate.AtEnd
+    label.TextColor3 = GOLD
     label.TextXAlignment = Enum.TextXAlignment.Left
     label.Size = UDim2.fromOffset(65, 22)
     label.Parent = entry
@@ -64,19 +71,23 @@ local function barRow(parent: Frame, name: string, title: string): Frame
 
     local remaining = Instance.new("TextLabel")
     remaining.Name = "Remaining"
-    remaining.Size = UDim2.fromScale(1, 1)
+    remaining.Position = UDim2.fromOffset(1, 0)
+    remaining.Size = UDim2.new(1, -2, 1, 0)
     remaining.BackgroundTransparency = 1
-    remaining.Font = Enum.Font.GothamMedium
+    remaining.Font = FONT
+    remaining.TextTruncate = Enum.TextTruncate.AtEnd
     remaining.TextColor3 = Color3.fromRGB(249, 249, 249)
     remaining.TextSize = 11
     remaining.Parent = bar
-    return entry
-end
 
-local function registered(socket: Attachment): boolean
-    -- Unmanaged authoring Bones/Attachments must not create empty status HUDs.
-    -- A recognized server source writes this attribute on registration.
-    return typeof(socket:GetAttribute("Game1FireplaceFuelState")) == "string"
+    local outline = Instance.new("UIStroke")
+    outline.Name = "CaptionOutline"
+    outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+    outline.Color = Color3.fromRGB(0, 0, 0)
+    outline.Thickness = 1
+    outline.Transparency = 0
+    outline.Parent = remaining
+    return entry
 end
 
 local function setBar(entry: Frame, ratio: number, caption: string, color: Color3)
@@ -93,6 +104,24 @@ function Controller.Start()
     local fuelRow = barRow(pane, "FuelRow", "Огонь")
     local cookRow = barRow(pane, "CookRow", "Блюдо")
     local rowHeight = 25
+    local fuelDetails: any = nil
+    local fuelTrigger = Instance.new("TextButton")
+    fuelTrigger.Name = "FuelOptions"
+    fuelTrigger.Text = ""
+    fuelTrigger.AutoButtonColor = false
+    fuelTrigger.BackgroundTransparency = 1
+    fuelTrigger.Size = UDim2.fromScale(1,1)
+    fuelTrigger.Parent = fuelRow
+
+    local function canUseFuel(source: Attachment): boolean
+        if not source:IsDescendantOf(Workspace) or not dock:IsExpanded("fireplace",source)
+            or not FireInfoState.HasContent(source) then return false end
+        local character = player.Character
+        local root = SpatialRoot.Get(player)
+        local record = Registry.Get(source)
+        local life = character and character:GetAttribute("LifeState")
+        return character~=nil and (life==nil or life=="Alive") and root~=nil and record~=nil and Registry.Use(record,root.Position)
+    end
 
     local function applyStyle()
         local cfg = UiSettings.Current().status
@@ -111,18 +140,30 @@ function Controller.Start()
     applyStyle()
     UiSettings.Changed:Connect(applyStyle)
 
-    local function render(socket: Attachment, timeNow: number)
+    local function render(socket: Attachment, timeNow: number, dt: number)
+        dock:Present("fireplace", socket,
+            if socket.Name == "fire_socket" then Language.Translate("hud.campfire")
+                else Language.Translate("action.fireplace"), true, STYLE)
+        if fuelDetails and fuelDetails.Step(socket,dt,timeNow) then
+            fuelRow.Visible=false
+            cookRow.Visible=false
+            dock:Fit(fuelDetails.Height,true)
+            return
+        end
+
         local fuel = tostring(socket:GetAttribute("Game1FireplaceFuelState") or "empty")
         local fuelEnd = tonumber(socket:GetAttribute("Game1FireplaceFuelEndsAt")) or 0
         local fuelDuration = tonumber(socket:GetAttribute("Game1FireplaceFuelDuration")) or 0
-        local cook = tostring(socket:GetAttribute("Game1FireplaceCookState") or "idle")
-        local cookEnd = tonumber(socket:GetAttribute("Game1FireplaceCookEndsAt")) or 0
-        local cookDuration = tonumber(socket:GetAttribute("Game1FireplaceCookDuration")) or 0
         local potPresent = socket:GetAttribute("Game1FireplacePotPresent") == true
+        local queueTotal = tonumber(socket:GetAttribute("Game1FireplaceQueueTotalSeconds")) or 0
+        local queueRemaining = tonumber(socket:GetAttribute("Game1FireplaceQueueRemainingSeconds")) or 0
+        local queueSyncedAt = tonumber(socket:GetAttribute("Game1FireplaceQueueSyncedAt")) or timeNow
+        local queueActive = socket:GetAttribute("Game1FireplaceQueueActive") == true
+        -- Snapshot time is a moving timer only while the server is actively
+        -- cooking a portion; the rest of the queue holds through cold/embers.
+        if queueActive then queueRemaining = math.max(0, queueRemaining - math.max(0, timeNow - queueSyncedAt)) end
 
-        -- An empty registered source still reports "Не горит". Previously the
-        -- entire information HUD disappeared when the active predicate failed,
-        -- making collapse/restore impossible to distinguish from a broken UI.
+        -- A pot may remain after the fuel runs out.
         if fuel == "firewood" or fuel == "fire" or fuel == "embers" then
             local remaining = math.max(0, fuelEnd - timeNow)
             setBar(fuelRow, if fuelDuration > 0 then remaining / fuelDuration else 0,
@@ -134,30 +175,36 @@ function Controller.Start()
         end
         fuelRow.Visible = true
 
-        cookRow.Visible = potPresent or cook == "cooking" or cook == "ready"
-        if cook == "cooking" or cook == "ready" then
-            local remaining = math.max(0, cookEnd - timeNow)
-            setBar(cookRow,
-                if cook == "ready" then 1 else if cookDuration > 0 then 1 - remaining / cookDuration else 0,
-                if cook == "ready" then Language.Translate("feedback.ready")
-                    else tostring(math.ceil(remaining)) .. Language.Translate("hud.seconds"),
-                Color3.fromRGB(92, 171, 116))
+        cookRow.Visible = potPresent or queueTotal > 0
+        if queueTotal > 0 then
+            local time = tostring(math.ceil(queueRemaining))..Language.Translate("hud.seconds")
+            local caption = if queueActive then time
+                elseif queueRemaining>0 then localized("cooking.paused_short","Paused","На паузе").." · "..time
+                else Language.Translate("feedback.ready")
+            setBar(cookRow, 1-queueRemaining/queueTotal, caption, Color3.fromRGB(92, 171, 116))
         elseif potPresent then
             setBar(cookRow, 0, Language.Translate("hud.empty_pot"), Color3.fromRGB(105, 116, 126))
         end
 
         local contentHeight = rowHeight + (if cookRow.Visible then rowHeight + 2 else 0)
         dock:Fit(contentHeight)
-        dock:Present("fireplace", socket,
-            if socket.Name == "fire_socket" then Language.Translate("hud.campfire")
-                else Language.Translate("action.fireplace"), true)
     end
+
+    fuelTrigger.Activated:Connect(function()
+        local source = dock:ActiveSource("fireplace")
+        if not fuelRow.Visible or not source or not source:IsA("Attachment") or not canUseFuel(source) then return end
+        if not fuelDetails then
+            fuelDetails=require(script.Parent:WaitForChild("FireplaceFuelPanel")).Create(pane,canUseFuel)
+        end
+        if fuelDetails.Open(source) then render(source,Workspace:GetServerTimeNow(),0) end
+    end)
 
     local previous: {[Attachment]: boolean} = {}
     local elapsed = 0
     RunService.Heartbeat:Connect(PerformanceProbe.Wrap("World.FireplaceHUD", function(dt)
         elapsed += dt
         if elapsed < 0.1 then return end
+        local dtElapsed=elapsed
         elapsed = 0
         local root = SpatialRoot.Get(player)
         local closest: Attachment? = nil
@@ -173,7 +220,7 @@ function Controller.Start()
         local current: {[Attachment]: boolean} = {}
         for _, record in ipairs(candidates) do
             local socket = record.socket
-            if not root or not Registry.Use(record,root.Position) or not registered(socket) then continue end
+            if not root or not Registry.Use(record,root.Position) or not FireInfoState.HasContent(socket) then continue end
             current[socket] = true
             local hit = ray and Registry.Aim(record,ray.Origin,ray.Direction)
             if hit and hit < firstHit then firstHit,closest=hit,socket end
@@ -185,8 +232,9 @@ function Controller.Start()
         end
         previous = current
         if closest then
-            render(closest, Workspace:GetServerTimeNow())
+            render(closest, Workspace:GetServerTimeNow(), dtElapsed)
         else
+            if fuelDetails then fuelDetails.Close() end
             dock:Present("fireplace", nil, "", false)
         end
     end))

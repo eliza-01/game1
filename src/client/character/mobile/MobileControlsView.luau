@@ -3,8 +3,8 @@ local TweenService = game:GetService("TweenService")
 local Layout = require(script.Parent:WaitForChild("MobileHudLayout"))
 local InputMode = require(script.Parent.Parent.Parent:WaitForChild("UiInputMode"))
 local Theme = require(script.Parent.Parent.Parent:WaitForChild("HudButtonTheme"))
-local Icons = require(script.Parent.Parent.Parent:WaitForChild("HudIcons"))
 local Controls = require(script.Parent.Parent.Parent:WaitForChild("HudControlView"))
+local Icons = require(script.Parent.Parent.Parent:WaitForChild("HudIcons"))
 local View = {}
 local function resolve(gui)
     local size = gui.AbsoluteSize
@@ -58,15 +58,11 @@ local function makeStick(gui: ScreenGui, name: string)
     return { pad = pad, thumb = inner }
 end
 
-local ACTION_COLORS = {
-    Aim = Color3.fromRGB(27, 183, 83),
-    Skill = Color3.fromRGB(255, 133, 37),
-}
+local ACTION_COLORS = {Aim = Color3.fromRGB(27, 183, 83)}
 local function makeAction(gui: ScreenGui, name: string, onFrame: ((boolean) -> ())?): TextButton
     local button = Instance.new("TextButton")
     button.Name = name
     button.AnchorPoint = Vector2.new(1, 1)
-    local isSkill = string.sub(name, 1, 5) == "Skill"
     Theme.Apply(button)
     button.AutoButtonColor = true
     button.Text = ""
@@ -77,11 +73,10 @@ local function makeAction(gui: ScreenGui, name: string, onFrame: ((boolean) -> (
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(1, 0)
     corner.Parent = button
-    if isSkill then
-        stroke(button, ACTION_COLORS.Skill, 0.32, 2)
-        if Icons.Has(name) then Icons.Apply(button, name) end
-    elseif name == "Aim" then
+    if name == "Aim" then
         Controls.Apply(button,name,{touchOnly=true,frame=true,iconScale=.61,onFrame=onFrame})
+    elseif Icons.HasStandalone(name) then
+        Controls.Apply(button,name,{touchOnly=true,frame=false})
     else
         Controls.Apply(button,name,{touchOnly=true})
     end
@@ -105,9 +100,8 @@ function View.Create(playerGui: PlayerGui)
     local attack = makeAction(gui, "Attack")
     local aimFrame = true
     local aim = makeAction(gui,"Aim",function(enabled) aimFrame = enabled end)
-    local skills = {}
-    for i = 1, 4 do skills[i] = makeAction(gui, "Skill" .. i) end
-    local result = {gui = gui, left = left, jump = jump, attack = attack, aim = aim, skills = skills, radius = 50}
+    -- The four nearby shortcut buttons are mounted by inventory; combat owns neither their bindings nor touches.
+    local result = {gui = gui, left = left, jump = jump, attack = attack, aim = aim, radius = 50}
     local automatic = false
     local target: Model? = nil
     stroke(aim, ACTION_COLORS.Aim, 0.65, 2)
@@ -202,11 +196,6 @@ function View.Create(playerGui: PlayerGui)
             local button, box = entry[1], entry[2]
             button.Size = UDim2.fromOffset(box.size, box.size)
             button.Position = Controls.Position(button.Name,UDim2.new(1,-box.x,1,-box.y),true)
-        end
-        for i, button in ipairs(skills) do
-            local box = bounds.skills[i]
-            button.Size = UDim2.fromOffset(box.size, box.size)
-            button.Position = UDim2.new(1, -box.x, 1, -box.y)
         end
         result.RestStick()
     end

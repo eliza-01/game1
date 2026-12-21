@@ -1,230 +1,362 @@
 {
   "Aim": {
-    "atlas": "interface_adventure_01_768x512_atlas",
-    "sprite": "button.auto_attack"
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "action.auto_attack"
+  },
+  "AppearanceLockClosed": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.lock_closed"
+  },
+  "AppearanceLockOpen": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.lock_open"
+  },
+  "Attack": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "action.attack"
   },
   "ChestKey": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.chest_key"
   },
   "ChestOpen": {
-    "atlas": "interface_actions_01_1024x512_atlas",
-    "sprite": "badge.chest_open"
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.chest_open"
   },
   "Coins": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.gold"
   },
   "Cooking": {
-    "atlas": "interface_actions_01_1024x512_atlas",
-    "sprite": "badge.cooking"
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.cooking"
   },
   "Dialogue": {
-    "atlas": "interface_actions_01_1024x512_atlas",
-    "sprite": "badge.dialogue"
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.dialogue"
+  },
+  "DoorClosed": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.door_closed"
+  },
+  "DoorOpen": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.door_open"
+  },
+  "EmotesToggle": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "button.emotes"
   },
   "Fire": {
-    "atlas": "interface_actions_01_1024x512_atlas",
-    "sprite": "badge.fire"
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.fire"
   },
   "Forge": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_hud_02_768x640_atlas",
     "sprite": "shop.forge"
   },
+  "FrameBadge": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "frame.badge"
+  },
+  "GearBoots": {
+    "atlas": "interface_inventory_02_1024x896_atlas",
+    "sprite": "slot.boots"
+  },
+  "GearGloves": {
+    "atlas": "interface_inventory_02_1024x896_atlas",
+    "sprite": "slot.gloves"
+  },
+  "GearHead": {
+    "atlas": "interface_inventory_02_1024x896_atlas",
+    "sprite": "slot.hair_accessory"
+  },
   "GearLeftHand": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "slot.weapon_left"
   },
+  "GearLower": {
+    "atlas": "interface_inventory_02_1024x896_atlas",
+    "sprite": "slot.pants"
+  },
   "GearRightHand": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "slot.weapon_right"
   },
+  "GearShoulders": {
+    "atlas": "interface_inventory_02_1024x896_atlas",
+    "sprite": "slot.shoulders"
+  },
+  "GearUpper": {
+    "atlas": "interface_inventory_02_1024x896_atlas",
+    "sprite": "slot.torso"
+  },
+  "HotbarPage": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "button.hotbar_page"
+  },
   "HouseKey": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.house_key"
   },
+  "InventoryToggle": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "button.inventory"
+  },
+  "Jump": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "action.jump"
+  },
+  "LockClosed": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.lock_closed"
+  },
+  "LockOpen": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.lock_open"
+  },
   "Pickup": {
-    "atlas": "interface_actions_01_1024x512_atlas",
-    "sprite": "badge.raise"
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.pickup"
+  },
+  "QuestToggle": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "button.quests"
   },
   "Settings": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_hud_02_768x640_atlas",
     "sprite": "button.settings"
   },
   "ShutterOpen": {
-    "atlas": "interface_actions_01_1024x512_atlas",
-    "sprite": "badge.window_open"
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.window_open"
   },
   "SickleAndHammer": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_hud_02_768x640_atlas",
     "sprite": "shop.sickle_and_hammer"
   },
   "SkillsToggle": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_hud_02_768x640_atlas",
     "sprite": "button.skills"
   },
   "WaterBucket": {
-    "atlas": "interface_actions_01_1024x512_atlas",
-    "sprite": "badge.water_bucket"
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.water_bucket"
   },
   "WateringCan": {
-    "atlas": "interface_actions_01_1024x512_atlas",
-    "sprite": "badge.water_can"
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "interaction.water_can"
+  },
+  "WeaponMenu": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "action.attack"
   },
   "WeaponShop": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_hud_02_768x640_atlas",
     "sprite": "shop.weapons"
   },
   "Woodworking": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_hud_02_768x640_atlas",
     "sprite": "shop.woodworking"
   },
   "arrow_quiver": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.arrow_quiver"
   },
+  "bigsword": {
+    "atlas": "interface_inventory_02_1024x896_atlas",
+    "sprite": "weapon.greatsword"
+  },
   "blueberry": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.blueberry"
   },
+  "bow": {
+    "atlas": "interface_inventory_02_1024x896_atlas",
+    "sprite": "weapon.bow"
+  },
   "cabbage": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.cabbage"
   },
   "carrot": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.carrot"
   },
   "chest_key": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.chest_key"
   },
   "chicken_raw": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.chicken_raw"
   },
   "chicken_roasted": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.chicken_roasted"
   },
   "cucumber": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.cucumber"
   },
+  "dagger": {
+    "atlas": "interface_inventory_02_1024x896_atlas",
+    "sprite": "weapon.dagger"
+  },
   "eggs": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.eggs"
   },
+  "emote.bow": {
+    "atlas": "interface_abilities_02_640x512_atlas",
+    "sprite": "emote.bow"
+  },
+  "emote.clap": {
+    "atlas": "interface_abilities_02_640x512_atlas",
+    "sprite": "emote.clap"
+  },
+  "emote.confused": {
+    "atlas": "interface_abilities_02_640x512_atlas",
+    "sprite": "emote.confused"
+  },
+  "emote.dance": {
+    "atlas": "interface_abilities_02_640x512_atlas",
+    "sprite": "emote.dance"
+  },
+  "emote.laugh": {
+    "atlas": "interface_abilities_02_640x512_atlas",
+    "sprite": "emote.laugh"
+  },
+  "emote.nod_yes": {
+    "atlas": "interface_abilities_02_640x512_atlas",
+    "sprite": "emote.nod_yes"
+  },
+  "emote.shake_no": {
+    "atlas": "interface_abilities_02_640x512_atlas",
+    "sprite": "emote.shake_no"
+  },
+  "emote.victory": {
+    "atlas": "interface_abilities_02_640x512_atlas",
+    "sprite": "emote.victory"
+  },
+  "emote.wave": {
+    "atlas": "interface_abilities_02_640x512_atlas",
+    "sprite": "emote.wave"
+  },
   "fried_eggs": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.fried_eggs"
   },
   "house_key": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.house_key"
   },
   "iron_ore": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.iron_ore"
   },
   "meat": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.meat"
   },
   "newbie_axe": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.newbie_axe"
   },
   "newbie_pickaxe": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.newbie_pickaxe"
   },
   "newbie_shovel": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.newbie_shovel"
   },
   "onion": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.onion"
   },
   "planks": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.planks"
   },
   "potion": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.potion"
   },
   "pumpkin": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.pumpkin"
   },
   "radish": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.radish"
   },
   "rusty_bow": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.rusty_bow"
   },
   "rusty_club": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.rusty_club"
   },
   "rusty_dagger": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.rusty_dagger"
   },
   "rusty_fist_blade": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.rusty_fist_blade"
   },
   "rusty_greatsword": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.rusty_greatsword"
   },
   "rusty_sabre": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.rusty_sabre"
   },
   "rusty_sword": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.rusty_sword"
   },
   "skill.house_teleport": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_abilities_02_640x512_atlas",
     "sprite": "skill.house_teleport"
   },
   "skill.town_teleport": {
-    "atlas": "interface_adventure_01_768x512_atlas",
+    "atlas": "interface_abilities_02_640x512_atlas",
     "sprite": "skill.town_teleport"
   },
   "soup": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.soup"
   },
   "steel": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.steel"
   },
   "strawberry": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.strawberry"
   },
+  "sword": {
+    "atlas": "interface_hud_02_768x640_atlas",
+    "sprite": "action.attack"
+  },
   "tomato": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.tomato"
   },
   "vegetable_salad": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.vegetable_salad"
   },
   "white_berry": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.white_berry"
   },
   "wood": {
-    "atlas": "interface_items_01_768x640_atlas",
+    "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.wood"
   }
 }

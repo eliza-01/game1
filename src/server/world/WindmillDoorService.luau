@@ -8,6 +8,7 @@ local Volumes = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1
 local SpatialRoot = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
     :WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 
+local WorldAudio = require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("WorldInteractionEvents"))
 local Service = {}
 local SLUG = "windmill_02"
 local DURATION = 0.55
@@ -120,6 +121,7 @@ local function bind(model: Model, entry: Entry)
         end
         model:SetAttribute("Game1WindmillDoorChangedAt", Workspace:GetServerTimeNow())
         model:SetAttribute("Game1WindmillDoorOpen", not open)
+        WorldAudio.Emit(if open then "door_close" else "door_open", handle)
         prompt.ActionText = if open then "Открыть дверь" else "Закрыть дверь"
         if open then
             task.delay(DURATION, function()
@@ -178,6 +180,7 @@ function Service.Start()
     if started then return end
     started = true
     local remotes = game:GetService("ReplicatedStorage"):WaitForChild("Game1Remotes")
+    WorldAudio.Start(remotes)
     local remote = remotes:FindFirstChild("WindmillSocketInteract")
     if not remote then
         remote = Instance.new("RemoteEvent")

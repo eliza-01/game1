@@ -149,6 +149,11 @@ function Service.Revision(player)
     return inventory.Revision(player)
 end
 
+-- Studio's optional PostgreSQL path has no generic world mutation contract.
+function Service.IsTransactionalAvailable()
+    return remote ~= nil
+end
+
 function Service.Count(player, itemId)
     return inventory.Count(player, itemId)
 end

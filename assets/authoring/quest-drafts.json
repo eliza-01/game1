@@ -1,5 +1,5 @@
 {
-  "revision": 15,
+  "revision": 17,
   "drafts": [
     {
       "startItems": [
@@ -103,6 +103,54 @@
           {
             "itemId": 5,
             "count": 1
+          },
+          {
+            "itemId": 1,
+            "count": 100
+          },
+          {
+            "itemId": 39,
+            "count": 1
+          },
+          {
+            "itemId": 61,
+            "count": 1000
+          },
+          {
+            "itemId": 49,
+            "count": 100
+          },
+          {
+            "itemId": 50,
+            "count": 100
+          },
+          {
+            "itemId": 51,
+            "count": 100
+          },
+          {
+            "itemId": 52,
+            "count": 100
+          },
+          {
+            "itemId": 53,
+            "count": 100
+          },
+          {
+            "itemId": 55,
+            "count": 100
+          },
+          {
+            "itemId": 57,
+            "count": 100
+          },
+          {
+            "itemId": 56,
+            "count": 100
+          },
+          {
+            "itemId": 58,
+            "count": 100
           }
         ]
       }

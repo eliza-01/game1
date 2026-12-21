@@ -61,7 +61,7 @@ class SharedInformativeDockM446(unittest.TestCase):
         self.assertIn('setBar(fuelRow, 0, Language.Translate("hud.not_burning")', presenter)
         self.assertIn('registered(socket) and ray and hoverRadius > 0', presenter)
         self.assertIn('dock:Present("fireplace", socket,', presenter)
-        self.assertIn('collapsed[currentSource] = nil', dock)
+        self.assertIn('restoreSource(currentProvider,currentSource)',dock)
         self.assertIn('collapsed[source] = nil', dock)
         self.assertIn('panel.Visible = show and not isCollapsed', dock)
         self.assertIn('restore.Visible = show and isCollapsed', dock)

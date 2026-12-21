@@ -1,15 +1,16 @@
 -- Pure geometry: all coordinates are relative to CoreUISafeInsets, in pixels.
 -- Both the combat HUD and context prompt use this same layout contract.
-local Layout = {HotbarSlots = 5, InventoryButtonSize = 44, InventoryButtonGap = 4}
+local Layout = {HotbarSlots = 5, ActionShortcutSlots = 4, InventoryButtonSize = 44, InventoryButtonGap = 4}
 
 -- Bottom edge of CoreUISafeInsets, centered even in portrait and notch layouts.
-function Layout.Hotbar(width)
+function Layout.Hotbar(width, preferred)
     local gap, bottom = 4, 10
-    local size = math.clamp(math.floor((width - 16 - gap * (Layout.HotbarSlots-1))/Layout.HotbarSlots),1,48)
+    local edge = if preferred and preferred>0 then math.min(72,preferred) else 48
+    local size = math.clamp(math.floor((width - 16 - gap * (Layout.HotbarSlots-1))/Layout.HotbarSlots),1,edge)
     return {size=size, gap=gap, bottom=bottom, width=Layout.HotbarSlots*(size+gap)-gap}
 end
 
-local function nativeLayout(width, height, reserveHotbar)
+local function nativeLayout(width, height, reserveHotbar, requestedFooter)
     -- One scale for the whole cluster: preserve the reference proportions.
     -- The width cap keeps the floating stick and action cluster independent.
     local short = math.max(1, math.min(width, height))
@@ -35,11 +36,11 @@ local function nativeLayout(width, height, reserveHotbar)
     local skills = {}
     local maxTop = attackBox.y + attack
     local maxLeft = attackBox.x + attack
-    for i = 1, 4 do
+    for i = 1, Layout.ActionShortcutSlots do
         local angle = firstAngle + (lastAngle - firstAngle) * (i-1) / 3
         local x = math.floor(cx + arcRadius * math.cos(angle) - skill/2 + .5)
         local y = math.floor(cy + arcRadius * math.sin(angle) - skill/2 + .5)
-        if i == 4 then x = attackRight end
+        if i == Layout.ActionShortcutSlots then x = attackRight end
         skills[i] = {size = skill, x = x, y = y}
         maxTop = math.max(maxTop, y + skill)
         maxLeft = math.max(maxLeft, x + skill)
@@ -48,8 +49,8 @@ local function nativeLayout(width, height, reserveHotbar)
     local aimBox = {size = secondary, x = jumpBox.x + secondary + gap, y = bottom}
     maxLeft = math.max(maxLeft, aimBox.x + secondary)
     local stickBottom = margin
-    if reserveHotbar then
-        local footer = Layout.Hotbar(width)
+    local footer = if reserveHotbar then Layout.Hotbar(width,requestedFooter) else nil
+    if footer then
         local left, right = (width-footer.width)/2, (width+footer.width)/2
         local top = footer.bottom+footer.size
         -- Only move docks whose actual hitboxes intersect the footer. Preserve
@@ -71,6 +72,7 @@ local function nativeLayout(width, height, reserveHotbar)
         end
     end
     return {
+        footer = footer,
         stick = stick,
         stickBottom = stickBottom,
         radius = stick * 0.58,
@@ -91,8 +93,43 @@ end
 -- Each authored square is a real action hitbox. Keep the four reserved skill
 -- slots on an arc above the resized combat row, then fit the whole cluster
 -- against the safe viewport without reserving or moving the movement stick.
+local function resizeDock(width,height,bounds,wanted)
+    if not wanted or wanted<=0 then return bounds end
+    local floor = math.min(wanted,bounds.skills[1].size)
+    local gap=bounds.gap
+    local footer=bounds.footer
+    local footLeft,footRight=if footer then (width-footer.width)/2 else 0,if footer then (width+footer.width)/2 else 0
+    local function overlaps(x,y,size,other,otherSize)
+        return x<other.x+otherSize+gap and x+size+gap>other.x and y<other.y+otherSize+gap and y+size+gap>other.y
+    end
+    local function fits(candidate)
+        for i,box in ipairs(bounds.skills) do
+            local x,y=box.x,box.y
+            local left=width-x-candidate
+            if left<bounds.margin+bounds.stick+gap or y+candidate+gap>height then return false end
+            if footer and left<footRight+gap and left+candidate>footLeft-gap
+                and y<footer.bottom+footer.size+gap and y+candidate>footer.bottom-gap then return false end
+            for _,control in {bounds.attack,bounds.jump,bounds.aim} do
+                if overlaps(x,y,candidate,control,control.size) then return false end
+            end
+            for j=1,i-1 do
+                if overlaps(x,y,candidate,bounds.skills[j],candidate) then return false end
+            end
+        end
+        return true
+    end
+    local edge=math.max(floor,math.min(wanted,72))
+    while edge>floor and not fits(edge) do edge-=1 end
+    for _,box in ipairs(bounds.skills) do
+        box.size=edge
+        bounds.clusterWidth=math.max(bounds.clusterWidth,box.x+edge-bounds.margin)
+        bounds.contextBottom=math.max(bounds.contextBottom,box.y+edge+gap)
+    end
+    return bounds
+end
+
 function Layout.Resolve(width, height, reserveHotbar, request)
-    local base = nativeLayout(width,height,reserveHotbar)
+    local base = nativeLayout(width,height,reserveHotbar,request and request.Quickbar)
     if not request then return base end
     local function desired(value, default, maxSize)
         return if type(value) == "number" and value > 0 then math.clamp(value,1,maxSize) else default
@@ -101,14 +138,14 @@ function Layout.Resolve(width, height, reserveHotbar, request)
     local jumpWanted=desired(request.Jump,base.jump.size,88)
     local aimWanted=desired(request.Aim,base.aim.size,88)
     if attackWanted==base.attack.size and jumpWanted==base.jump.size and aimWanted==base.aim.size then
-        return base
+        return resizeDock(width,height,base,request.ActionShortcuts)
     end
     if width<24 or height<24 then return base end
     local gap=base.gap
     local right=2
     local floorY=math.floor(base.stick*.07/1.06)
     local gutter=base.margin+base.stick+gap
-    local footer=if reserveHotbar then Layout.Hotbar(width) else nil
+    local footer=base.footer
     local function fitAxis(wanted,native,factor)
         return math.floor(if wanted>native then native+(wanted-native)*factor else wanted)
     end
@@ -127,9 +164,9 @@ function Layout.Resolve(width, height, reserveHotbar, request)
         local first,last=math.rad(10),math.acos((skillSize-attackSize)/(2*radius))
         local skills={}
         local minBottom=math.huge
-        for i=1,4 do
-            local angle=first+(last-first)*(i-1)/3
-            local x=if i==4 then right else math.floor(cx+radius*math.cos(angle)-skillSize/2+.5)
+        for i=1,Layout.ActionShortcutSlots do
+            local angle=first+(last-first)*(i-1)/(Layout.ActionShortcutSlots-1)
+            local x=if i==Layout.ActionShortcutSlots then right else math.floor(cx+radius*math.cos(angle)-skillSize/2+.5)
             local y=math.floor(cy+radius*math.sin(angle)-skillSize/2+.5)
             skills[i]={size=skillSize,x=x,y=y}
             minBottom=math.min(minBottom,y)
@@ -155,17 +192,17 @@ function Layout.Resolve(width, height, reserveHotbar, request)
             base.attack,base.jump,base.aim,base.skills=attack,jump,aim,skills
             base.clusterWidth=maxLeft-base.margin
             base.contextBottom=maxTop+footLift+gap
-            return base
+            return resizeDock(width,height,base,request.ActionShortcuts)
         end
     end
-    return base
+    return resizeDock(width,height,base,request.ActionShortcuts)
 end
 
 -- Search the usual lane above combat, then the narrow lane left of the
 -- reflowed cluster. The latter must also clear the stick and centered footer.
 local function contextLanes(width,height,bounds,preferredWidth)
     local gap=math.max(1,bounds.gap)
-    local footer=Layout.Hotbar(width)
+    local footer=bounds.footer or Layout.Hotbar(width)
     local footLeft,footRight=(width-footer.width)/2,(width+footer.width)/2
     local function lane(x,y,ceiling)
         local right=width-x
@@ -200,7 +237,7 @@ function Layout.Context(width, height, panelHeight, preferredWidth, request)
     local panelWidth = desiredWidth
     if bottom + panelHeight > height - bounds.weapon.height then
         right = bounds.margin + bounds.clusterWidth + bounds.gap
-        local footer=Layout.Hotbar(width)
+        local footer=bounds.footer or Layout.Hotbar(width)
         bottom = math.max(bounds.margin,footer.bottom+footer.size+bounds.gap)
         panelWidth = math.min(panelWidth, math.max(0, width - right - bounds.stick - 2*bounds.margin))
         -- Place it above the stick if a particularly narrow viewport has no

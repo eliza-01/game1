@@ -151,3 +151,18 @@
 #sounds-view #sound-timeline-editor>.actions{margin-top:12px}
 @media(max-width:760px){#sounds-view .sound-timeline-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#sounds-view :is(.sound-timeline-filters,.sound-timeline-clip-fields){grid-template-columns:minmax(0,1fr)}}
+
+#sounds-view .sound-interaction-section{min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+#sounds-view .sound-interaction-section h4{margin:0 0 6px}
+#sounds-view .sound-interaction-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,1.8fr) minmax(0,1.4fr) minmax(70px,.56fr) minmax(80px,.9fr);align-items:end;gap:7px;min-width:0;padding:6px 0}
+#sounds-view .sound-interaction-row+.sound-interaction-row{border-top:1px solid var(--line)}
+#sounds-view .sound-interaction-row>div:first-child{align-self:center;display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+#sounds-view .sound-interaction-row .sound-field{margin:0;min-width:0}
+#sounds-view .sound-interaction-row input,#sounds-view .sound-interaction-row select{box-sizing:border-box;width:100%;min-width:0}
+#sounds-view .sound-interaction-row .sound-interaction-status{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+#sounds-view .sound-interaction-status button{flex:none;padding-inline:8px;min-height:32px}
+@media(max-width:820px){
+  #sounds-view .sound-interaction-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #sounds-view .sound-interaction-row>div:first-child,#sounds-view .sound-interaction-row>label:nth-child(2){grid-column:1/-1}
+  #sounds-view .sound-interaction-row .sound-interaction-status{grid-column:1/-1}
+}

@@ -1,0 +1,195 @@
+"""World interaction authoring uses real catalog, API, preview and runtime export."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import mimetypes
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import threading
+import unittest
+from urllib.parse import urlparse
+
+import test_m748_sound_timelines as fixture
+from api import sounds
+from services.sound_environment import SoundEnvironment, EVENTS, MANIFEST, RUNTIME
+
+ROOT = Path(__file__).resolve().parents[2]
+STATIC = ROOT / 'system/control-center/static'
+PATH = '/api/sounds/environment'
+COMMON = ':oak:hit'
+UNIQUE = 'guardian_01:breath:idle'
+WATER = ':ripple:waterenter'
+
+
+class WorldInteractions(unittest.TestCase):
+    def setUp(self):
+        self.f = fixture.SoundTimelineTest()
+        self.f.setUp()
+        self.addCleanup(self.f.doCleanups)
+        self.f.config['configured'] = False  # no Open Cloud calls
+        self.one = self.f.register(name='oak', event='hit', value=1)
+        self.two = self.f.register(name='oak', event='hit', value=2)
+        self.draft = self.f.register(name='unpublished', event='step', value=3, approve=False)
+        self.unique = self.f.register(owner='guardian_01', name='breath', event='idle', value=4)
+        self.deps = dict(sounds=self.f.catalog, sound_timelines=self.f.timeline,
+                         publication_config=lambda: self.f.config)
+        self.env = SoundEnvironment(self.f.root, self.f.catalog, lambda: self.f.config)
+
+    def get(self):
+        code, result = sounds.read(urlparse(PATH), self.deps)
+        self.assertEqual(code, 200, result)
+        return result
+
+    def save(self, profile, revision=None, mode='interactions'):
+        payload = {'mode': mode, 'revision': revision or self.get()['revision'], 'profile': profile}
+        return sounds.write(PATH, lambda: payload, self.deps)
+
+    def runtime(self):
+        source = (self.f.root / RUNTIME).read_text(encoding='utf-8')
+        return json.loads(source.split('[=[', 1)[1].split(']=]', 1)[0])
+
+    def test_sparse_profile_and_existing_registered_variants(self):
+        meta = self.get()
+        self.assertEqual(meta['interactions'], {})
+        self.assertFalse((self.f.root / MANIFEST).exists())
+        self.env.export()
+        self.assertNotIn('interactions', self.runtime())
+        ids = [row['id'] for section in meta['interactionSections'] for row in section['actions']]
+        self.assertEqual(len(set(ids)), 17)
+        self.assertNotIn(UNIQUE, {group['id'] for group in meta['groups']})
+        profile = {'door_open': {'group': COMMON}, 'lock': {'group': COMMON, 'variant': self.two['id'], 'volume': .4},
+                   'fire_crackle_loop': {'group': UNIQUE, 'volume': 1},
+                   'meal_collect': {'group': UNIQUE, 'volume': 0}}
+        code, saved = self.save(profile, meta['revision'])
+        self.assertEqual(code, 200, saved)
+        self.assertEqual(self.get(), saved)
+        self.assertEqual(saved['interactions']['fire_crackle_loop'], {'group': UNIQUE})
+        runtime = self.runtime()
+        self.assertEqual(set(runtime['interactions']), {'door_open','lock','fire_crackle_loop'})
+        clips = {event: runtime['cues'][key] for event, key in runtime['interactions'].items()}
+        self.assertEqual([x['assetId'] for x in clips['door_open']['variants']], ['901','902'])
+        self.assertEqual([x['assetId'] for x in clips['lock']['variants']], ['902'])
+        self.assertEqual(clips['lock']['variants'][0]['volume'], .4)
+        self.assertEqual(clips['fire_crackle_loop']['variants'][0]['pitch'], 0)
+        self.assertEqual(clips['fire_crackle_loop']['event'], 'fire_crackle_loop')
+        audio_ids = set()
+        self.env.export(audio_ids=audio_ids)
+        self.assertEqual(audio_ids, {'901','902','904'})
+        code, wav = sounds.read(urlparse('/api/sounds/preview?id='+str(self.two['id'])), self.deps)
+        self.assertEqual(code, 200)
+        self.assertTrue(wav['wav'])
+        self.assertEqual(wav['filename'], self.f.catalog.row(self.two['id'])['filename'])
+        self.assertEqual(self.save({})[0], 200)
+        self.assertNotIn('interactions', json.loads((self.f.root / MANIFEST).read_text()))
+        self.assertNotIn('interactions', self.runtime())
+
+    def test_pending_revoke_and_publication_recovery(self):
+        profile = {'fire_ignite': {'group': ':unpublished:step'}}
+        code, saved = self.save(profile)
+        self.assertEqual(code, 200, saved)
+        self.assertEqual(saved['interactions'], profile)
+        self.assertIn('fire_ignite: no approved sound', saved['warnings'])
+        self.assertNotIn('interactions', self.runtime())
+        sha = self.f.catalog.row(self.draft['id'])['sha']
+        for state, is_playable in [('Approved', True), ('Rejected', False), ('Approved', True)]:
+            self.f.catalog._set(sha,'user:10',state='published',asset_id='930',moderation=state)
+            self.env.export()
+            self.assertEqual('fire_ignite' in self.runtime().get('interactions', {}), is_playable)
+            self.assertEqual(self.get()['interactions'],profile)
+
+    def test_invalid_stale_and_reassign_keep_files_unchanged(self):
+        first = self.get()['revision']
+        selected={'door_open': {'group': COMMON, 'variant': self.one['id']}}
+        self.assertEqual(self.save(selected, first)[0], 200)
+        files = [self.f.root / MANIFEST, self.f.root / RUNTIME]
+        before = tuple(file.read_bytes() for file in files)
+        self.assertEqual(self.save({}, first)[0], 400)
+        for key, row in (('player_talk', {'group': COMMON}), ('door_open', {'group':'nonexistent'}),
+                         ('lock', {'group': COMMON, 'variant':self.unique['id']}),
+                         ('fire_ignite', {'group': COMMON, 'variant': True}),
+                         ('chest_open', {'group': COMMON, 'volume': True}),
+                         ('chest_open', {'group': COMMON, 'volume': 1.1}),
+                         ('chest_open', {'group': COMMON, 'volume': float('nan')}),
+                         ('chest_open', {'group': COMMON, 'assetId':'901'})):
+            with self.subTest(key=key,row=row):
+                self.assertEqual(self.save({key:row})[0], 400)
+                self.assertEqual(tuple(file.read_bytes() for file in files), before)
+        code, error = sounds.write('/api/sounds/reassign',
+                                   lambda: {'id':self.one['id'],'owner':'','name':'other'}, self.deps)
+        self.assertEqual(code,400)
+        self.assertIn('Interactions',error['error'])
+        self.assertEqual(tuple(file.read_bytes() for file in files), before)
+
+    def test_chromium_actual_sounds_entry(self):
+        chrome = os.environ.get('CHROMIUM') or shutil.which('chromium') or next(
+            (str(p) for p in (Path('C:/Program Files/Google/Chrome/Application/chrome.exe'),) if p.is_file()), None)
+        node = shutil.which('node')
+        if not (chrome and node):
+            self.skipTest('Chromium and Node are needed')
+        self.f.register(name='ripple', event='waterenter', value=5)
+        self.f.register(name='ripple', event='waterenter', value=6)
+        profile = dict.fromkeys(EVENTS, '')
+        profile['waterenter'] = WATER
+        self.assertEqual(self.save(profile, mode='events')[0],200)
+        original = self.runtime()
+        original_water = original['cues'][original['events']['waterenter']]
+        before_catalog = self.f.catalog.snapshot(self.f.config)['items']
+        calls=[]; projections=[]; deps=self.deps; read_runtime=self.runtime
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_): pass
+            def output(self, code, body, encoding='application/json'):
+                data=body if isinstance(body,bytes) else json.dumps(body).encode()
+                self.send_response(code)
+                self.send_header('content-type', encoding)
+                self.send_header('content-length', str(len(data)))
+                self.end_headers();self.wfile.write(data)
+            def do_GET(self):
+                parsed=urlparse(self.path)
+                if parsed.path.startswith('/api/'):
+                    if parsed.path.startswith('/api/sounds'): calls.append(('GET',parsed.path))
+                    result=sounds.read(parsed,deps) if parsed.path.startswith('/api/sounds') else None
+                    self.output(*(result or (200, {'items':[], 'options':{}, 'locations':[]})))
+                    return
+                name=parsed.path.strip('/') or 'index.html'
+                path=STATIC / name
+                if not re.fullmatch(r'[a-zA-Z0-9._-]+', name) or not path.is_file():
+                    self.output(404,b'');return
+                kind=mimetypes.guess_type(name)[0] or 'application/octet-stream'
+                self.output(200,path.read_bytes(),kind+'; charset=utf-8')
+            def do_POST(self):
+                parsed=urlparse(self.path)
+                data=json.loads(self.rfile.read(int(self.headers['content-length'])))
+                calls.append(('POST',parsed.path))
+                if parsed.path != PATH:
+                    self.output(405,{'error':'Only fixture binding saves allowed'})
+                    return
+                status, result = sounds.write(parsed.path,lambda:data,deps)
+                if status == 200: projections.append(read_runtime())
+                self.output(status, result)
+        with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                subprocess.run([node,'system/verify/sound_interactions_browser.mjs',
+                                str(server.server_port),chrome],cwd=ROOT,check=True,timeout=44)
+            finally: server.shutdown();worker.join(timeout=3)
+        self.assertEqual(calls.count(('POST', PATH)),2)
+        self.assertEqual(calls.count(('GET','/api/sounds/preview')),1)
+        self.assertEqual({path for method,path in calls if method=='POST'}, {PATH})
+        active, cleared = projections
+        self.assertEqual(active['cues'][active['events']['waterenter']], original_water)
+        door = active['cues'][active['interactions']['door_open']]
+        self.assertEqual(door['event'],'door_open')
+        self.assertEqual([(v['assetId'],v['volume']) for v in door['variants']],[('906',.4)])
+        self.assertNotIn('fire_ignite', active['interactions'])
+        self.assertEqual(cleared,original)
+        self.assertEqual(self.get()['interactions'], {})
+        self.assertEqual(self.get()['events'], {'waterenter': WATER})
+        self.assertEqual(self.runtime()['cues'][self.runtime()['events']['waterenter']], original_water)
+        self.assertEqual(self.f.catalog.snapshot(self.f.config)['items'], before_catalog)
+        self.assertEqual(self.runtime(), original)
+
+
+if __name__ == '__main__':
+    unittest.main()

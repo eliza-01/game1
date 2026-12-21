@@ -13,7 +13,7 @@
   const bindingOwner=()=>el('binding-owner').value;
   const allOwners=()=>data?.owners||data?.monsters||[];
   const animationPage=()=>page.startsWith('animations');
-  const profilePage=section=>section.startsWith('environment-')||section==='gameplay-events';
+  const profilePage=section=>section.startsWith('environment-')||section==='gameplay-events'||section==='gameplay-interactions';
   const bindingType=()=>page==='animations-characters'?'characters':page==='animations-npcs'?'npcs':'monsters';
   const ownerOptions=rows=>rows.map(m=>`<option value="${escape(m.slug)}">${escape(m.name)} · ${escape(m.filePrefix||m.slug)} · ${m.clips} clips</option>`).join('');
   const lastBinding={};
@@ -268,19 +268,34 @@
   const impactValue=(mode,family)=>combatValue(mode,impactSource(family),impactFamily(family));
   const impactSuggestion=(mode,family)=>{const id=`:${family}_${mode}:hit`;return env.groups.some(g=>g.id===id&&g.events.includes('hit'))?id:'';};
   const combatValue=(mode,source,family)=>combatDrafts[`${mode}:${source}:${family||''}`]??(source==='actor'?env.combat?.[mode]?.actor:env.combat?.[mode]?.[source]?.[family])??'';
-  const dirtyEnvironment=()=>envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length||Object.keys(categoryDrafts).length||Object.keys(combatDrafts).length;
+  const dirtyEnvironment=()=>interactionEditor?.dirty()||envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length||Object.keys(categoryDrafts).length||Object.keys(combatDrafts).length;
   const zoneDraft=()=>envDrafts.get(envZone)||{...defaults,...env?.zones[envZone]};
+  const interactionPage=()=>page==='gameplay-interactions';
+  const interactionEditor=window.game1SoundInteractions?.({
+    root:el('environment-fields'),approved,isPending,preview:id=>previewLibrary(id,envStatus),stopPreview:stopAudio,
+    onChange:dirty=>{el('environment-save').disabled=!dirty;},onError:message=>envStatus(message,'error'),
+  });
   function showEnvironment(){
     if(!env)return;
     const previousEditor=el('environment-fields').querySelector('.sound-material-categories');
     if(previousEditor)categoryOpen=previousEditor.open;
     const zones=page==='environment-zones',materials=page==='environment-materials',combat=page==='environment-combat';
-    el('environment-heading').textContent=zones?'Zone audio':materials?'Run · surface contact':combat?'Combat contacts':page==='gameplay-events'?'Gameplay events':'Environment events';
+    el('environment-heading').textContent=interactionPage()?'Звуки взаимодействий':zones?'Zone audio':materials?'Run · surface contact':combat?'Combat contacts':page==='gameplay-events'?'Gameplay events':'Environment events';
+    const hint=el('environment-hint');
+    if(hint)hint.textContent=interactionPage()?'Звуки после подтверждённого действия. Пустая строка не меняет игру.':
+      'Common Library groups · only approved Audio IDs play in Runtime';
     el('environment-zone-row').hidden=!zones;
     el('environment-clear').hidden=!zones;
     el('environment-save').disabled=true;el('environment-clear').disabled=true;
     const locations=[...env.locations,...Object.keys(env.zones).filter(id=>!env.locations.some(z=>z.id===id)).map(id=>({id,name:'Deleted · '+id,ready:false}))];
-    if(zones){
+    if(interactionPage()){
+      if(!interactionEditor||!Array.isArray(env.interactionSections)||!env.interactions){
+        el('environment-fields').replaceChildren();
+        envStatus('Для звуков взаимодействий обнови Control Center и Host Agent.','error');
+        return;
+      }
+      interactionEditor.render(env,data);
+    }else if(zones){
       if(!locations.some(z=>z.id===envZone))envZone=locations[0]?.id||'';
       el('environment-zone').innerHTML=locations.map(z=>`<option value="${escape(z.id)}">${escape(z.name)}${z.ready?'':' · unavailable'}</option>`).join('');
       el('environment-zone').value=envZone;
@@ -310,18 +325,26 @@
   async function refreshEnvironment(){
     const latest=await api('/environment');
     // Refresh metadata after returning from Library/Zones without overwriting dirty drafts or their revision.
-    if(env&&dirtyEnvironment())env={...env,locations:latest.locations,groups:latest.groups,warnings:latest.warnings};
+    if(env&&dirtyEnvironment())env={...env,locations:latest.locations,groups:latest.groups,warnings:latest.warnings,interactionSections:latest.interactionSections};
     else env=latest;
     showEnvironment();
   }
-  async function loadEnvironment(){env=await api('/environment');envDrafts.clear();eventDrafts={};materialDrafts={};categoryDrafts={};combatDrafts={};showEnvironment();}
+  async function loadEnvironment(){
+    if(interactionPage()) [env,data]=await Promise.all([api('/environment'),api()]);
+    else env=await api('/environment');
+    interactionEditor?.clear();envDrafts.clear();eventDrafts={};materialDrafts={};categoryDrafts={};combatDrafts={};showEnvironment();
+  }
   el('environment-zone').onchange=e=>{envZone=e.target.value;showEnvironment();};
   el('environment-fields').onclick=e=>{if(e.target.matches('[data-impact-suggest]')){for(const f of impactRows())for(const m of combatModes){const key=impactKey(m,f),suggestion=impactSuggestion(m,f);if(!impactValue(m,f)&&suggestion)combatDrafts[key]=suggestion;}showEnvironment();return;}if(e.target.matches('[data-category-reset]')){for(const [name,family] of Object.entries(env.materialCategoryDefaults[categorySource]))categoryDrafts[`${categorySource}:${name}`]=family;showEnvironment();}};
   el('environment-fields').onkeydown=e=>{if(e.target.matches('[data-category-search]')&&e.key==='Enter')e.preventDefault();};
   el('environment-fields').oninput=e=>{if(e.target.matches('[data-category-search]')){categorySearch=e.target.value;filterCategories();return;}if(e.target.matches('[data-category-source]')){categorySource=e.target.value;showEnvironment();return;}if(e.target.matches('[data-native-category]')){categoryDrafts[`${categorySource}:${e.target.dataset.nativeCategory}`]=e.target.value;return;}const key=e.target.dataset.envField;if(!key)return;if(page==='environment-zones'){const draft=zoneDraft();draft[key]=e.target.type==='number'?e.target.valueAsNumber:e.target.value;envDrafts.set(envZone,draft);}else if(page==='environment-materials')materialDrafts[key]=e.target.value;else if(page==='environment-combat'){combatDrafts[key]=e.target.value;const btn=el('environment-fields').querySelector('[data-impact-suggest]');const n=impactRows().reduce((sum,f)=>sum+combatModes.filter(m=>!impactValue(m,f)&&impactSuggestion(m,f)).length,0);if(btn){btn.disabled=!n;btn.textContent=`Fill matching names · ${n}`;}}else eventDrafts[key]=e.target.value;};
   el('environment-refresh').onclick=()=>run(async()=>{if(dirtyEnvironment()&&!confirm('Discard unsaved environment edits?'))return;await loadEnvironment();},envStatus);
   async function saveEnvironment(clear=false){
-    if(page==='environment-zones'){
+    if(interactionPage()){
+      if(!interactionEditor.dirty())return;
+      env=await api('/environment',{mode:'interactions',profile:interactionEditor.profile(),revision:env.revision});
+      interactionEditor.clear();
+    }else if(page==='environment-zones'){
       env=await api('/environment',{mode:'zone',id:envZone,profile:clear?null:zoneDraft(),revision:env.revision});envDrafts.delete(envZone);
     }else if(page==='environment-combat'){
       const conflicts=env.mergeConflicts?.combat||{};
@@ -455,7 +478,13 @@
   }
   window.game1SoundsLoad=()=>{active=true;return run(async()=>{await load();status('Ready · '+(data.publication.configured?'Open Cloud configured':'Configure Open Cloud to publish'));});};
   window.game1SoundsStop=stop;
-  window.game1SoundsPreview=async id=>{stopAudio();const token=previewToken;const r=await api('/preview?id='+id);const bytes=Uint8Array.from(atob(r.wav),c=>c.charCodeAt(0));play(new Blob([bytes],{type:'audio/wav'}),token);};
+  async function previewLibrary(id,onError=status){
+    stopAudio();
+    const token=previewToken, r=await api('/preview?id='+encodeURIComponent(id));
+    const bytes=Uint8Array.from(atob(r.wav),c=>c.charCodeAt(0));
+    play(new Blob([bytes],{type:'audio/wav'}),token,onError);
+  }
+  window.game1SoundsPreview=previewLibrary;
   el('refresh').onclick=window.game1SoundsLoad;
   el('publish-pending').onclick=()=>run(async()=>{const rows=pending();for(let i=0;i<rows.length;i++){status(`Publishing ${i+1}/${rows.length} · ${rows[i].filename}`);const r=await api('/publish',{id:rows[i].id});if(r.state==='uncertain'||r.state==='failed'){await load();throw Error(r.error||r.state);}}await load();status('Submitted · checking Roblox automatically');});
   document.querySelectorAll('#sounds-view [data-sound-page]').forEach(button=>{button.onclick=()=>switchPage(button.dataset.soundPage);});
@@ -528,8 +557,8 @@
     if(action==='move-cancel'){row.querySelector('.sound-move').hidden=true;return;}
     if(action==='move-save'){
       const field=k=>row.querySelector(`[data-move=${k}]`), output=row.querySelector('[data-move-feedback]');
-      if(window.game1SoundTimelines?.hasDraft()||envDrafts.size||Object.keys(eventDrafts).length){output.textContent='Save or discard the unsaved sound bindings before reassigning resources.';output.dataset.kind='error';return;}
+      if(window.game1SoundTimelines?.hasDraft()||dirtyEnvironment()){output.textContent='Save or discard the unsaved sound bindings before reassigning resources.';output.dataset.kind='error';return;}
       try{const result=await api('/reassign',{id,owner:field('owner').value,name:normalize(field('name').value),variant:field('variant').value});latestId=id;el('library-owner').value='all';el('search').value='';el('filter').value=result.event;el('state-filter').value='';await load(true);status('Reassigned · '+result.filename+' · existing audio preserved','success');}catch(error){output.textContent=error.message;output.dataset.kind='error';}return;
     }
-    if(action==='preview'){stopAudio();const token=previewToken;const r=await api('/preview?id='+id);const bytes=Uint8Array.from(atob(r.wav),c=>c.charCodeAt(0));play(new Blob([bytes],{type:'audio/wav'}),token);return;}if(action==='save'){const profile=Object.fromEntries(Array.from(row.querySelectorAll('[data-profile]'),n=>[n.dataset.profile,n.value]));const result=await api('/save',{id,profile,events:checked(row)});await load();status('Saved'+(result.exportWarnings?.length?' · '+result.exportWarnings.join('; '):''));return;}status('Roblox · '+action);const r=await api('/'+action,{id});await load();status(r.state+(r.error?' · '+r.error:'')+(r.moderation?' · '+r.moderation:'')+(r.exportWarnings?.length?' · '+r.exportWarnings.join('; '):''));});};
+    if(action==='preview'){await previewLibrary(id);return;}if(action==='save'){const profile=Object.fromEntries(Array.from(row.querySelectorAll('[data-profile]'),n=>[n.dataset.profile,n.value]));const result=await api('/save',{id,profile,events:checked(row)});await load();status('Saved'+(result.exportWarnings?.length?' · '+result.exportWarnings.join('; '):''));return;}status('Roblox · '+action);const r=await api('/'+action,{id});await load();status(r.state+(r.error?' · '+r.error:'')+(r.moderation?' · '+r.moderation:'')+(r.exportWarnings?.length?' · '+r.exportWarnings.join('; '):''));});};
 })();

@@ -60,7 +60,7 @@ class MechanicsDocsM447(unittest.TestCase):
         fireplace = (ROOT / 'src/server/world/HouseFireplaceService.luau').read_text('utf-8')
         campfire = (ROOT / 'src/server/world/LocationCampfireService.luau').read_text('utf-8')
         self.assertIn('local states: {[Model]: State} = {}', fireplace)
-        self.assertIn('task.delay(state.cookDuration', fireplace)
+        self.assertIn('state.cookTimer = task.delay(math.max(0, finishAt - now())', fireplace)
         self.assertIn('function Service.Unregister', fireplace)
         self.assertIn('Fireplace.Unregister(model)', campfire)
         gaps = ' '.join(self.items['fireplace']['sections'][-1]['lines'])

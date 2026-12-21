@@ -11,7 +11,7 @@ from threading import RLock
 from PIL import Image
 
 from services.interface_icon_catalog import GAMEPLAY_ATLAS
-from services.item_catalog import ICON_KEYS
+from services.item_catalog import ICON_GROUPS, ICON_KEYS
 from services.texture_atlas_registry import parse_filename
 
 # Stable consumer identities, not localized labels or GUI instance names.
@@ -30,8 +30,29 @@ DEFAULTS = {
     'GearHead': 'slot.hair_accessory', 'GearShoulders': 'slot.shoulders',
     'GearUpper': 'slot.torso', 'GearGloves': 'slot.gloves',
     'GearLower': 'slot.pants', 'GearBoots': 'slot.boots',
-    **dict.fromkeys(('HouseKey', 'ChestKey', 'Aim', 'Settings', 'Save', 'Skill1', 'Skill2', 'Skill3', 'Skill4')),
+    'EmotesToggle': 'button.emotes', 'FrameBadge': 'frame.badge',
+    **dict.fromkeys(('HouseKey', 'ChestKey', 'Aim', 'Settings', 'Save', 'Skill1', 'Skill2', 'Skill3', 'Skill4',
+                     'HotbarPage', 'emote.bow', 'emote.clap', 'emote.confused', 'emote.dance', 'emote.laugh',
+                     'emote.nod_yes', 'emote.shake_no', 'emote.victory', 'emote.wave')),
 }
+
+CONTROL_GROUPS = (
+    ('controls', 'HUD controls', ('Attack', 'Jump', 'Aim', 'Settings', 'InventoryToggle', 'QuestToggle',
+        'SkillsToggle', 'EmotesToggle', 'HotbarPage', 'WeaponMenu', 'Save', 'AppearanceLockClosed', 'AppearanceLockOpen')),
+    ('world_interactions', 'World interactions', ('DoorClosed', 'DoorOpen', 'LockClosed', 'LockOpen',
+        'Fire', 'ShutterOpen', 'ChestOpen', 'Cooking', 'Dialogue', 'WaterBucket', 'Pickup', 'WateringCan')),
+    ('shops', 'NPC shops', ('WeaponShop', 'Forge', 'SickleAndHammer', 'Woodworking')),
+    ('equipment', 'Equipment slots', ('GearHead', 'GearShoulders', 'GearUpper', 'GearGloves', 'GearLower',
+        'GearBoots', 'GearLeftHand', 'GearRightHand', 'dagger', 'sword', 'bigsword', 'bow')),
+    ('frames', 'Frames', ('FrameBadge',)),
+    ('keys', 'Keys', ('HouseKey', 'ChestKey', *ICON_GROUPS['Keys'])),
+    ('skills', 'Skills and travel', ('skill.house_teleport', 'skill.town_teleport', 'Skill1', 'Skill2', 'Skill3', 'Skill4')),
+    ('emotes', 'Emotes', tuple(key for key in DEFAULTS if key.startswith('emote.'))),
+    *((name.casefold(), name, keys) for name, keys in ICON_GROUPS.items() if name != 'Keys'),
+)
+ATLAS_CATEGORIES = {'hud', 'inventory', 'abilities'}
+SPRITE_GROUPS = {'controls', 'world_interactions', 'shops', 'frames', 'currency', 'equipment', 'weapons',
+                 'tools', 'consumables', 'resources', 'keys', 'skills', 'emotes'}
 LOCK = RLock()
 NAME = re.compile(r'interface_[a-z][a-z0-9_]*_[0-9]{2,}_\d+x\d+_atlas')
 CONFIG = 'gameplay_icon_assignments.json'
@@ -73,6 +94,7 @@ def read_map(root, name, *, presentation=False):
     parsed = parse_filename(name + '.png')
     if data['image'] != name + '.png' or (data['width'],data['height']) != (parsed['width'],parsed['height']):
         raise ValueError('Atlas filename/dimensions mismatch')
+    _validate_map_metadata(data)
     for key, rect in data['sprites'].items():
         x,y = rect['offset']; w,h = rect['size']
         if not re.fullmatch(r'[a-zA-Z0-9_.-]+',key) or any(type(v) is not int for v in (x,y,w,h)) or min(x,y)<0 or min(w,h)<=0 or x+w>data['width'] or y+h>data['height']:
@@ -99,6 +121,38 @@ def read_map(root, name, *, presentation=False):
         if projected is not None:
             data['sprites'] = projected
     return data
+
+
+def _validate_map_metadata(data):
+    sprites = data.get('sprites')
+    if not isinstance(sprites, dict):
+        raise ValueError('Atlas sprites must be an object')
+    category = data.get('category')
+    if 'category' in data and (not isinstance(category, str) or category not in ATLAS_CATEGORIES):
+        raise ValueError('Unknown gameplay atlas category')
+    groups = data.get('spriteGroups')
+    if 'spriteGroups' in data and (not isinstance(groups, dict) or groups.keys() != sprites.keys()
+            or any(not isinstance(value, str) or value not in SPRITE_GROUPS for value in groups.values())):
+        raise ValueError('Every categorized atlas sprite needs a known group')
+    standalone = data.get('standaloneSprites')
+    if 'standaloneSprites' in data and (not isinstance(standalone, list)
+            or any(not isinstance(key, str) or key not in sprites for key in standalone)
+            or len(set(standalone)) != len(standalone)):
+        raise ValueError('Standalone sprites must be unique known atlas sprites')
+    suggested = data.get('recommendedBindings')
+    if 'recommendedBindings' in data and (not isinstance(suggested, dict) or suggested.keys() - DEFAULTS.keys()
+            or any(not isinstance(value, str) or value not in sprites for value in suggested.values())):
+        raise ValueError('Recommended assignments must reference existing control and sprite IDs')
+
+
+def approved(variant):
+    return bool(variant and str(variant.get('moderation_state', '')).casefold() in
+                {'approved', 'moderationstateapproved', 'moderation_state_approved'})
+
+
+def effective(values):
+    return {state: values.get(state, {'atlas': GAMEPLAY_ATLAS, 'sprite': sprite} if sprite else None)
+            for state, sprite in DEFAULTS.items()}
 
 
 def assignments(root):
@@ -167,7 +221,10 @@ def overview(registry):
             except (OSError,ValueError) as error:
                 row['error'] = str(error)
             rows.append(row)
+        from services.gameplay_icon_repack import overview as repack_overview
         return {'atlases':rows, 'defaults':DEFAULTS, 'assignments':current,
+                'controlGroups': [{'id': ident, 'label': label, 'keys': keys} for ident,label,keys in CONTROL_GROUPS],
+                'repack': repack_overview(registry, current),
                 'revision':hashlib.sha256(encoded(current)).hexdigest()}
 
 
@@ -220,7 +277,8 @@ def save(registry,payload):
         old = assignments(registry.root)
         if payload.get('revision') != hashlib.sha256(encoded(old)).hexdigest():
             raise ValueError('Assignments changed; reload before saving')
-        new = validate(registry.root,payload.get('assignments'))
+        from services.gameplay_icon_repack import prepare_save
+        new = prepare_save(registry, old, payload)
         resolved(registry,new)
         path = folder(registry.root) / CONFIG
         previous = path.read_bytes() if path.exists() else None

@@ -26,6 +26,7 @@ local Effects = require(script.Parent:WaitForChild("HouseSocketEffects"))
 local Discovery = require(script.Parent:WaitForChild("HouseSocketDiscovery"))
 local Fireplace = require(script.Parent:WaitForChild("HouseFireplaceService"))
 local Chest = require(script.Parent:WaitForChild("HouseChestService"))
+local WorldAudio = require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("WorldInteractionEvents"))
 
 local Service = {}
 type Entry = {sockets: {[string]: Attachment}, connections: {RBXScriptConnection}, generated: {Instance}}
@@ -111,7 +112,9 @@ local function updateShutterPrompt(entry: Entry, house: Model, name: string)
     local action = nil
     if Hinges.Ready(house,name) and not Hinges.IsMoving(house,name) then
         local open = Hinges.IsOpen(house,name)
-        action = {text=if open then "Закрыть ставню" else "Открыть ставню"}
+        -- Use the approved shutter pictogram in both directions. ActionText
+        -- still says which operation the server is currently offering.
+        action = {text=if open then "Закрыть ставню" else "Открыть ставню",icon="ShutterOpen"}
     end
     applyDoorAction(socket:FindFirstChild("Game1HouseInteraction"),action)
 end
@@ -169,6 +172,7 @@ local function handleInteraction(house: Model, name: string, player: Player, key
             local door = house:FindFirstChild("DoorAssembly")
             local open = door ~= nil and door:GetAttribute("Game1DoorOpen") == true
             local ok, reason = Padlock.Toggle(house, player, "door", hasDoorLock(house, entry), open, Door.IsMoving(house))
+            if ok then WorldAudio.Emit(if doorAction.locking then "lock" else "unlock", socket) end
             if ok and doorAction.icon == "LockOpen" then
                 current.unlockedHouse = house
                 current.unlockedSocket = name
@@ -176,7 +180,9 @@ local function handleInteraction(house: Model, name: string, player: Player, key
             if not ok and feedback then feedback:FireClient(player, reason) end
         elseif doorAction.kind == "door" then
             local ok, reason = Door.Toggle(house, player)
-            if not ok then
+            if ok then
+                WorldAudio.Emit(if Hinges.IsOpen(house,name) then "door_open" else "door_close", socket)
+            else
                 warn("[game1][house-socket] " .. reason)
                 if feedback then
                     feedback:FireClient(player, if RunService:IsStudio() then "Дверь недоступна: " .. reason else "Дверь недоступна")
@@ -189,6 +195,11 @@ local function handleInteraction(house: Model, name: string, player: Player, key
         if feedback then feedback:FireClient(player, message) end
     elseif definition.role == "chest" then
         local ok, reason = Chest.Interact(house, player, doorAction)
+        if ok then
+            local cue = if doorAction.kind == "lock" then (if doorAction.locking then "lock" else "unlock")
+                else (if doorAction.opening then "chest_open" else "chest_close")
+            WorldAudio.Emit(cue, socket)
+        end
         if ok and doorAction.icon == "LockOpen" then
             current.unlockedHouse = house
             current.unlockedSocket = name
@@ -201,7 +212,8 @@ local function handleInteraction(house: Model, name: string, player: Player, key
         local ok, reason = Hinges.Toggle(house,name,function()
             if registered[house] == entry then updateShutterPrompt(entry,house,name) end
         end)
-        if not ok and feedback then feedback:FireClient(player,reason) end
+        if ok then WorldAudio.Emit(if Hinges.IsOpen(house,name) then "shutter_open" else "shutter_close", socket)
+        elseif feedback then feedback:FireClient(player,reason) end
     end
 end
 
@@ -435,6 +447,8 @@ function Service.Start()
         folder.Name = "Game1Remotes"
         folder.Parent = ReplicatedStorage
     end
+    WorldAudio.Start(folder)
+    Fireplace.StartCookingRemote(folder)
     local remote = folder:FindFirstChild("HouseSocketFeedback")
     if not remote then
         remote = Instance.new("RemoteEvent")

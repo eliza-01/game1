@@ -1,0 +1,626 @@
+{
+  "category": "inventory",
+  "cell": 128,
+  "height": 896,
+  "image": "interface_inventory_02_1024x896_atlas.png",
+  "padding": 2,
+  "presentationCrops": {
+    "item.gold": {
+      "offset": [
+        27,
+        30
+      ],
+      "size": [
+        73,
+        73
+      ]
+    }
+  },
+  "recommendedBindings": {
+    "ChestKey": "item.chest_key",
+    "Coins": "item.gold",
+    "GearBoots": "slot.boots",
+    "GearGloves": "slot.gloves",
+    "GearHead": "slot.hair_accessory",
+    "GearLeftHand": "slot.weapon_left",
+    "GearLower": "slot.pants",
+    "GearRightHand": "slot.weapon_right",
+    "GearShoulders": "slot.shoulders",
+    "GearUpper": "slot.torso",
+    "HouseKey": "item.house_key",
+    "arrow_quiver": "item.arrow_quiver",
+    "bigsword": "weapon.greatsword",
+    "blueberry": "item.blueberry",
+    "bow": "weapon.bow",
+    "cabbage": "item.cabbage",
+    "carrot": "item.carrot",
+    "chest_key": "item.chest_key",
+    "chicken_raw": "item.chicken_raw",
+    "chicken_roasted": "item.chicken_roasted",
+    "cucumber": "item.cucumber",
+    "dagger": "weapon.dagger",
+    "eggs": "item.eggs",
+    "fried_eggs": "item.fried_eggs",
+    "house_key": "item.house_key",
+    "iron_ore": "item.iron_ore",
+    "meat": "item.meat",
+    "newbie_axe": "item.newbie_axe",
+    "newbie_pickaxe": "item.newbie_pickaxe",
+    "newbie_shovel": "item.newbie_shovel",
+    "onion": "item.onion",
+    "planks": "item.planks",
+    "potion": "item.potion",
+    "pumpkin": "item.pumpkin",
+    "radish": "item.radish",
+    "rusty_bow": "item.rusty_bow",
+    "rusty_club": "item.rusty_club",
+    "rusty_dagger": "item.rusty_dagger",
+    "rusty_fist_blade": "item.rusty_fist_blade",
+    "rusty_greatsword": "item.rusty_greatsword",
+    "rusty_sabre": "item.rusty_sabre",
+    "rusty_sword": "item.rusty_sword",
+    "soup": "item.soup",
+    "steel": "item.steel",
+    "strawberry": "item.strawberry",
+    "tomato": "item.tomato",
+    "vegetable_salad": "item.vegetable_salad",
+    "white_berry": "item.white_berry",
+    "wood": "item.wood"
+  },
+  "spriteGroups": {
+    "currency.coins_classic": "currency",
+    "item.arrow_quiver": "weapons",
+    "item.blueberry": "consumables",
+    "item.cabbage": "consumables",
+    "item.carrot": "consumables",
+    "item.chest_key": "keys",
+    "item.chicken_raw": "consumables",
+    "item.chicken_roasted": "consumables",
+    "item.cucumber": "consumables",
+    "item.eggs": "consumables",
+    "item.fried_eggs": "consumables",
+    "item.gold": "currency",
+    "item.house_key": "keys",
+    "item.iron_ore": "resources",
+    "item.meat": "consumables",
+    "item.newbie_axe": "tools",
+    "item.newbie_pickaxe": "tools",
+    "item.newbie_shovel": "tools",
+    "item.onion": "consumables",
+    "item.planks": "resources",
+    "item.potion": "consumables",
+    "item.pumpkin": "consumables",
+    "item.radish": "consumables",
+    "item.rusty_bow": "weapons",
+    "item.rusty_club": "weapons",
+    "item.rusty_dagger": "weapons",
+    "item.rusty_fist_blade": "weapons",
+    "item.rusty_greatsword": "weapons",
+    "item.rusty_sabre": "weapons",
+    "item.rusty_sword": "weapons",
+    "item.soup": "consumables",
+    "item.steel": "resources",
+    "item.strawberry": "consumables",
+    "item.tomato": "consumables",
+    "item.vegetable_salad": "consumables",
+    "item.white_berry": "consumables",
+    "item.wood": "resources",
+    "slot.boots": "equipment",
+    "slot.gloves": "equipment",
+    "slot.hair_accessory": "equipment",
+    "slot.pants": "equipment",
+    "slot.shoulders": "equipment",
+    "slot.torso": "equipment",
+    "slot.weapon_left": "equipment",
+    "slot.weapon_right": "equipment",
+    "tool.pickaxe_swing": "tools",
+    "tool.shovel_swing": "tools",
+    "weapon.bow": "weapons",
+    "weapon.dagger": "weapons",
+    "weapon.greatsword": "weapons"
+  },
+  "sprites": {
+    "currency.coins_classic": {
+      "offset": [
+        0,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.arrow_quiver": {
+      "offset": [
+        256,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.blueberry": {
+      "offset": [
+        768,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.cabbage": {
+      "offset": [
+        896,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.carrot": {
+      "offset": [
+        0,
+        512
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.chest_key": {
+      "offset": [
+        0,
+        768
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.chicken_raw": {
+      "offset": [
+        128,
+        512
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.chicken_roasted": {
+      "offset": [
+        256,
+        512
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.cucumber": {
+      "offset": [
+        384,
+        512
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.eggs": {
+      "offset": [
+        512,
+        512
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.fried_eggs": {
+      "offset": [
+        640,
+        512
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.gold": {
+      "offset": [
+        128,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.house_key": {
+      "offset": [
+        128,
+        768
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.iron_ore": {
+      "offset": [
+        256,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.meat": {
+      "offset": [
+        768,
+        512
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.newbie_axe": {
+      "offset": [
+        640,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.newbie_pickaxe": {
+      "offset": [
+        768,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.newbie_shovel": {
+      "offset": [
+        896,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.onion": {
+      "offset": [
+        896,
+        512
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.planks": {
+      "offset": [
+        384,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.potion": {
+      "offset": [
+        0,
+        640
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.pumpkin": {
+      "offset": [
+        128,
+        640
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.radish": {
+      "offset": [
+        256,
+        640
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_bow": {
+      "offset": [
+        384,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_club": {
+      "offset": [
+        512,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_dagger": {
+      "offset": [
+        640,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_fist_blade": {
+      "offset": [
+        768,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_greatsword": {
+      "offset": [
+        896,
+        0
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_sabre": {
+      "offset": [
+        0,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.rusty_sword": {
+      "offset": [
+        128,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.soup": {
+      "offset": [
+        384,
+        640
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.steel": {
+      "offset": [
+        512,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.strawberry": {
+      "offset": [
+        512,
+        640
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.tomato": {
+      "offset": [
+        640,
+        640
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.vegetable_salad": {
+      "offset": [
+        768,
+        640
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.white_berry": {
+      "offset": [
+        896,
+        640
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "item.wood": {
+      "offset": [
+        640,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.boots": {
+      "offset": [
+        256,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.gloves": {
+      "offset": [
+        384,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.hair_accessory": {
+      "offset": [
+        512,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.pants": {
+      "offset": [
+        640,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.shoulders": {
+      "offset": [
+        768,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.torso": {
+      "offset": [
+        896,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.weapon_left": {
+      "offset": [
+        0,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "slot.weapon_right": {
+      "offset": [
+        128,
+        384
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "tool.pickaxe_swing": {
+      "offset": [
+        0,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "tool.shovel_swing": {
+      "offset": [
+        128,
+        256
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "weapon.bow": {
+      "offset": [
+        256,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "weapon.dagger": {
+      "offset": [
+        384,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    },
+    "weapon.greatsword": {
+      "offset": [
+        512,
+        128
+      ],
+      "size": [
+        128,
+        128
+      ]
+    }
+  },
+  "standaloneSprites": [],
+  "width": 1024
+}

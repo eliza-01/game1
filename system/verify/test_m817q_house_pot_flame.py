@@ -32,19 +32,24 @@ class HousePotFlameM817q(unittest.TestCase):
 
     def test_pot_transitions_refresh_both_domains_only_after_success(self):
         server = (ROOT / 'src/server/world/HouseFireplaceService.luau').read_text('utf-8')
-        remove, place = server.split('local function removePot', 1)[1].split('local function finishCooking', 1)[0].split('local function placePot', 1)
-        call = 'ensureFireVisual(state, state.fuelStage == "fire" or state.fuelStage == "firewood")'
+        remove = server.split('local function discardPot', 1)[1].split('settleCook = function', 1)[0]
+        place = server.split('local function enqueue', 1)[1].split('local function collect', 1)[0]
+        pickup = server.split('local function collect', 1)[1].split('local operations', 1)[0]
+        call = 'syncFireVisual(state, hasHeat(state, now()))'
         self.assertIn(call, remove)
         self.assertIn(call, place)
-        self.assertLess(remove.index('state.potInstance = nil'), remove.index(call))
-        self.assertLess(place.index('if not instance or not potSocket then return false end'), place.index('state.potInstance = instance'))
-        self.assertLess(place.index('state.potInstance = instance'), place.index(call))
+        self.assertLess(remove.index('state.potInstance, state.potSocket = nil, nil'), remove.index(call))
+        self.assertLess(place.index('if not draft or not steamSocket'), place.index('Inventory.Take(player, recipe.cost)'))
+        self.assertLess(place.index('Inventory.Take(player, recipe.cost)'), place.index('state.potInstance, state.potSocket = draft, steamSocket'))
+        self.assertLess(place.index('state.potInstance, state.potSocket = draft, steamSocket'), place.index(call))
+        self.assertLess(pickup.index('Inventory.Grant(player, result, true)'), pickup.index('discardPot(state)'))
+        self.assertIn('if next(state.queue.rows) == nil then', pickup)
         for transition in (remove, place):
             self.assertNotIn('fuelEndsAt =', transition)
             self.assertNotIn('fuelRevision +=', transition)
-            self.assertNotIn('fuelStage = ', transition.replace('fuelStage == ', ''))
-        self.assertIn('ensureFireVisual(state, false)', server.split('local function transitionToEmbers', 1)[1].split('local function startFire', 1)[0])
-        self.assertIn('ensureFireVisual(state, true)', server.split('local function startFire', 1)[1].split('local function removePot', 1)[0])
+            self.assertNotIn('fuelStage = ', transition)
+        self.assertIn('syncFireVisual(state, false)', server.split('local function transitionToEmbers', 1)[1].split('armFuelTimer = function', 1)[0])
+        self.assertIn('syncFireVisual(state, true)', server.split('local function setBurnTime', 1)[1].split('local function fuelSnapshot', 1)[0])
 
 
 if __name__ == '__main__':

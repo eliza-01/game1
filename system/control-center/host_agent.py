@@ -149,7 +149,7 @@ except Exception as error:
     import traceback
     print(f'[game1][skills] Catalog initialization failed; repair Skills before Runtime Build: {error}', flush=True)
     traceback.print_exc()
-options_store = OptionsStore(ROOT)
+options_store = OptionsStore(ROOT, atlases=shared_atlases)
 timelines = TimelineStore(ROOT, store, animations, monsters, monster_animations)
 locations = LocationStore(ROOT, run_location_authoring_bridge)
 location_assets = LocationAssetStore(ROOT, atlases=shared_atlases)

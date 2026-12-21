@@ -495,8 +495,9 @@ DEFAULT_PAYLOAD = {
 
 
 class OptionsStore:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, atlases=None):
         self.root = Path(root)
+        self._atlases = atlases
         self.manifest_path = self.root / "assets/manifests/options.json"
         self.registry_path = self.root / "src/shared/GameOptionsRegistry.luau"
         self._debug_lock = threading.Lock()
@@ -760,22 +761,36 @@ class OptionsStore:
             payload['uiPresentationDebugDraftAt'] = self._ui_draft_at
         return self.authoring_options(payload)
 
+    def _standalone_hud(self):
+        if self._atlases is None:
+            return frozenset()
+        from services.gameplay_icon_runtime import standalone_controls
+        try:
+            return standalone_controls(self._atlases)
+        except (ValueError, OSError):
+            # Keep unrelated HUD settings editable if the icon catalog cannot
+            # prove that an active graphic supports a separate frame.
+            return frozenset()
+
     def hud_controls_snapshot(self) -> dict:
+        standalone = self._standalone_hud()
         with self._options_lock:
             return hud_control_settings.authoring_view(
-                hud_control_settings.normalize_hud_controls(self._read().get('hudControls', {})))
+                hud_control_settings.normalize_hud_controls(self._read().get('hudControls', {})), standalone)
 
     def update_hud_controls(self, request: dict) -> dict:
         if not isinstance(request, dict) or request.keys() != {'device', 'expected', 'settings'}:
             raise ValueError('HUD save requires device, expected settings, and new settings')
         device = request['device']
-        expected = hud_control_settings.normalize_device(device, request['expected'])
-        settings = hud_control_settings.normalize_device(device, request['settings'])
+        expected = hud_control_settings.normalize_device(device, request['expected'], allow_stored_backing=True)
+        settings = hud_control_settings.normalize_device(device, request['settings'], allow_stored_backing=True)
+        standalone = self._standalone_hud()
         with self._options_lock:
             payload = self._read()
             profiles = hud_control_settings.normalize_hud_controls(payload.get('hudControls', {}))
             if profiles.get(device, {}) != expected:
                 raise hud_control_settings.HudControlsConflict('This device profile changed. Reload saved settings and try again.')
+            hud_control_settings.validate_backing_changes(expected, settings, standalone)
             if settings:
                 profiles[device] = settings
             else:
@@ -786,7 +801,7 @@ class OptionsStore:
             else:
                 payload.pop('hudControls', None)
             self._write(payload)
-            return hud_control_settings.authoring_view(profiles)
+            return hud_control_settings.authoring_view(profiles, standalone)
 
     def update(self, request: dict) -> dict:
         with self._options_lock:

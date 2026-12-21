@@ -27,7 +27,8 @@ class FireplaceStatusCollapseRestoreM445(unittest.TestCase):
 
     def test_visibility_has_single_owner_and_source_is_recoverable(self):
         self.assertIn('collapsed[currentSource] = true', self.dock)
-        self.assertIn('collapsed[currentSource] = nil', self.dock)
+        self.assertIn('restoreSource(currentProvider,currentSource)',self.dock)
+        self.assertIn('collapsed[source] = nil',self.dock)
         self.assertIn('panel.Visible = show and not isCollapsed', self.dock)
         self.assertIn('restore.Visible = show and isCollapsed', self.dock)
         self.assertIn('dock:Present("fireplace", socket,', self.ui)

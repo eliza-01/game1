@@ -72,14 +72,14 @@ class M444ConfigTests(unittest.TestCase):
 class M444WiringTests(unittest.TestCase):
     def test_gain_and_spend_share_one_authoritative_event(self):
         server = text('src/server/world/HouseFireplaceService.luau')
-        client = text('src/client/world/HouseSocketPromptController.luau')
-        self.assertIn('icon = "meal", amount = 1, label = "Блюдо"',server)
-        self.assertNotIn('notify(player, "Блюдо получено")',server)
-        self.assertIn('kind = "resource"',server)
-        self.assertIn('ResourceFeedback.Show(payload.items)',client)
-        self.assertNotIn('showFloatingSpend(',client)
-        self.assertIn('if payload.kind == "toast"',client)
-        self.assertIn('if payload.kind == "resource"',client)
+        inventory = text('src/server/inventory/ItemInventoryService.luau')
+        client = text('src/client/inventory/ItemInventoryFeedback.luau')
+        self.assertIn('Inventory.Grant(player, result, true)', server)
+        self.assertIn('Inventory.Take(player, recipe.cost)', server)
+        self.assertNotIn('kind = "resource"', server)
+        self.assertIn('Rewards.Deltas(change.take, change.give)', inventory)
+        self.assertIn('Rewards.Items(player, deltas, character, receiptSource)', inventory)
+        self.assertIn('payload.deltas', client)
 
     def test_world_billboard_uses_head_bone_or_head_part_and_measured_text(self):
         code = text('src/client/world/FloatingResourceFeedback.luau')

@@ -72,7 +72,7 @@ function Controller.Start()
         local record=active and shown[active]
         if not record then view.Show(nil,"","","");return end
         local verb, name = Locale.Labels(active)
-        view.Show(active.Parent,verb,name,hint(active,record.source))
+        view.Show(active.Parent,verb,name,hint(active,record.source),Mode.IsTouchLayout())
     end
     local function selectPrompt()
         local winner, distance, ordinal = nil, math.huge, math.huge

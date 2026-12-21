@@ -38,6 +38,8 @@
   const node = id => document.getElementById(`gameplay-atlas-${id}`);
   let gameplayBusy = false, gameplayData = null, library = null, draft = {}, selected = 'Attack', atlasName = '';
   const labels = {Attack:'Attack · mobile',Jump:'Jump · mobile',Aim:'Auto attack · mobile',WeaponMenu:'Weapon menu · desktop',dagger:'Weapon slot · dagger',sword:'Weapon slot · sword',bigsword:'Weapon slot · greatsword',bow:'Weapon slot · bow',DoorClosed:'Door · closed',DoorOpen:'Door · open',LockClosed:'Door lock · closed',LockOpen:'Door lock · open',AppearanceLockClosed:'Appearance · locked',AppearanceLockOpen:'Appearance · unlocked',Settings:'Settings',Save:'Appearance · save',Coins:'Gold · coins',wood:'Resource · wood',carrot:'Resource · carrot',onion:'Resource · onion',potato:'Resource · potato',meal:'Resource · meal',Skill1:'Skill slot 1',Skill2:'Skill slot 2',Skill3:'Skill slot 3',Skill4:'Skill slot 4'};
+  Object.assign(labels,{SkillsToggle:'Skills',EmotesToggle:'Emotes',HotbarPage:'Quickbar page',FrameBadge:'Badge frame',
+    InventoryToggle:'Inventory',QuestToggle:'Quest journal'});
   const post = (url, body) => request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const clone = obj => JSON.parse(JSON.stringify(obj));
   const equal = (a,b) => JSON.stringify(a??null)===JSON.stringify(b??null);
@@ -45,7 +47,18 @@
   const atlasFor = name => library?.atlases.find(a=>a.name===name);
   const defaultRef = k => library.defaults[k] ? {atlas:library.atlases[0].name,sprite:library.defaults[k]} : null;
   const currentRef = k => draft[k] || defaultRef(k);
-  const canAssign = a => a?.publication?.current && !['Rejected','Blocked'].includes(a.publication.moderationState);
+  const approved = a => a?.publication?.current === true && a.publication.moderationState === 'Approved';
+  const repackFamilies = () => library?.repack?.families||[];
+  const inRepack = a => repackFamilies().some(f=>f.atlas===a?.name);
+  const repackActive = () => Object.values(library?.assignments||{}).some(ref=>repackFamilies().some(f=>f.atlas===ref.atlas));
+  const canAssign = a => approved(a)&&(!inRepack(a)||repackActive());
+  const blockedReason = a => !a?.publication?.current?'Publish this local atlas first':
+    !approved(a)?'Wait for Roblox moderation approval':inRepack(a)&&!repackActive()?'Apply the approved atlas set first':'';
+  const groupTitle=(label)=>{const h=document.createElement('h5');h.className='icon-editor-group-title';h.textContent=label;return h;};
+  const spriteLabels={controls:'Controls',frames:'Frames',shops:'Shops',world_interactions:'World interactions',
+    resources:'Resources',currency:'Currency',tools:'Tools',consumables:'Consumables',equipment:'Equipment',
+    weapons:'Weapons',keys:'Keys',emotes:'Emotes',skills:'Skills'};
+  const familyLabels={hud:'HUD',inventory:'Inventory',abilities:'Abilities'};
   const spriteView = (ref,size=44) => {
     const icon=document.createElement('span'); icon.className='icon-editor-sprite';
     icon.style.width=icon.style.height=`${size}px`;
@@ -61,6 +74,16 @@
   const controls = () => {
     const a=atlasFor(atlasName),dirty=changes();
     const presets=a?.atlas?.recommendedBindings||{};
+    const repack=library?.repack, apply=node('repack'), progress=node('repack-status');
+    if(apply&&progress){
+      apply.hidden=!repack;
+      apply.disabled=gameplayBusy||!!dirty||!repack?.ready||!repack?.changed;
+      const families=repackFamilies();
+      progress.textContent=repack?.error||(!repack?'':!repack.ready?
+        `${families.filter(f=>f.approved).length}/${families.length} atlases approved. Current game icons stay unchanged.`:
+        !repack.changed?'New atlas set is active.':dirty?'Save or discard your draft before applying the approved set.':
+        `Ready to apply the atlas set · ${repack.assignmentCount} icon bindings.`);
+    }
     node('presets').hidden=!Object.keys(presets).length;
     node('presets').disabled=gameplayBusy||!canAssign(a)||!Object.entries(presets).some(([k,sprite])=>
       Object.hasOwn(library.defaults,k)&&a.atlas.sprites[sprite]&&!equal(currentRef(k),{atlas:a.name,sprite}));
@@ -77,15 +100,20 @@
   function drawAssignments() {
     if(!library)return;
     const search=node('control-search').value.trim().toLowerCase();
-    const rows=Object.keys(library.defaults).filter(k=>`${labels[k]||k} ${k}`.toLowerCase().includes(search));
-    node('controls').replaceChildren(...rows.map(k=>{
+    const groups=Array.isArray(library.controlGroups)?library.controlGroups:[{label:'Controls',keys:Object.keys(library.defaults)}];
+    const visible=groups.flatMap(group=>{
+      const rows=(group.keys||[]).filter(k=>Object.hasOwn(library.defaults,k)&&
+        `${labels[k]||k} ${k} ${group.label||''}`.toLowerCase().includes(search));
+      return rows.length?[groupTitle(group.label),...rows.map(k=>{
       const button=document.createElement('button');button.type='button';button.className='icon-editor-row';button.setAttribute('aria-pressed',String(k===selected));
       const title=document.createElement('b');title.textContent=labels[k]||k;
       const caption=document.createElement('small');caption.textContent=(currentRef(k)?.sprite||'Built-in / empty')+(draft[k]?' · custom':' · default')+(!equal(draft[k],library.assignments[k])?' · unsaved':'');
       const text=document.createElement('span');text.append(title,caption);button.append(spriteView(currentRef(k),36),text);
       button.onclick=()=>{selected=k;drawAssignments();drawTiles();node('controls').querySelector('[aria-pressed=true]')?.focus();};return button;
-    }));
-    if(!rows.length)node('controls').textContent='No matching controls';
+      })]:[];
+    });
+    node('controls').replaceChildren(...visible);
+    if(!visible.length)node('controls').textContent='No matching controls';
     const title=document.createElement('div');const ref=currentRef(selected);title.textContent=`${labels[selected]||selected} · ${ref?.sprite||'Built-in / empty'}`;
     node('selection').replaceChildren(spriteView(ref,56),title);
     controls();
@@ -94,13 +122,23 @@
     const a=atlasFor(atlasName);if(!a)return;
     const search=node('sprite-search').value.trim().toLowerCase();
     const ref=currentRef(selected);
-    node('tiles').replaceChildren(...Object.keys(a.atlas.sprites).filter(k=>k.toLowerCase().includes(search)).map(k=>{
+    const names=Object.keys(a.atlas.sprites), index=a.atlas.spriteGroups||{}, groups=new Map();
+    for(const k of names){
+      const label=spriteLabels[index[k]]||index[k]||'Icons';
+      if(!`${k} ${label}`.toLowerCase().includes(search))continue;
+      if(!groups.has(label))groups.set(label,[]);
+      groups.get(label).push(k);
+    }
+    const grouped=Object.keys(index).length>0;
+    const entries=[...groups].sort(([lhs],[rhs])=>lhs.localeCompare(rhs,undefined,{numeric:true}));
+    node('tiles').replaceChildren(...entries.flatMap(([label,keys])=>[
+      ...(grouped?[groupTitle(label)]:[]), ...keys.sort((lhs,rhs)=>lhs.localeCompare(rhs,undefined,{numeric:true})).map(k=>{
       const button=document.createElement('button');button.type='button';button.className='icon-editor-tile';button.disabled=gameplayBusy||!canAssign(a);
       button.setAttribute('aria-pressed',String(ref?.atlas===a.name&&ref.sprite===k));
-      button.title=canAssign(a)?`Assign ${k} to ${labels[selected]||selected}`:'Publish atlas before assigning';
+      button.title=canAssign(a)?`Assign ${k} to ${labels[selected]||selected}`:blockedReason(a);
       const text=document.createElement('small');text.textContent=k;button.append(spriteView({atlas:a.name,sprite:k},48),text);
       button.onclick=()=>{if(gameplayBusy||!canAssign(a))return;const next={atlas:a.name,sprite:k};if(equal(next,defaultRef(selected)))delete draft[selected];else draft[selected]=next;drawAssignments();drawTiles();node('tiles').querySelector('[aria-pressed=true]')?.focus();};return button;
-    }));
+    })]));
     if(!node('tiles').children.length)node('tiles').textContent='No matching icons';
   }
   function drawAtlas() {
@@ -108,8 +146,8 @@
     node('filename').textContent=a.atlas.image;
     node('meta').textContent=`${a.atlas.width} × ${a.atlas.height} px · ${Object.keys(a.atlas.sprites).length} icons · ${a.atlas.cell} px / cell`;
     node('id').value=a.publication?.assetId||'';
-    node('moderation').textContent=a.error|| (a.publication?`Moderation: ${a.publication.moderationState||'not reported'}`:'Local atlas · publish before assigning');
-    node('state').textContent=a.publication?.current?'Published':'Not published';
+    node('moderation').textContent=a.error||blockedReason(a)||(a.publication?`Moderation: ${a.publication.moderationState}`:'Local atlas');
+    node('state').textContent=approved(a)?'Approved':a.publication?.current?'Awaiting approval':'Local preview';
     node('preview').hidden=!a.preview;if(a.preview)node('preview').src=a.preview;else node('preview').removeAttribute('src');
     drawTiles();controls();
   }
@@ -127,7 +165,15 @@
     for(const a of library?.atlases||[])panel.style.removeProperty(`--icon-atlas-${a.name}`);
     library=data;
     for(const a of data.atlases)if(a.preview)panel.style.setProperty(`--icon-atlas-${a.name}`,`url("${a.preview}")`);
-    node('library').replaceChildren(...data.atlases.map(a=>{const option=document.createElement('option');option.value=a.name;option.textContent=a.name+(a.publication?.current?' · published':' · local');return option;}));
+    const oldGroup=document.createElement('optgroup'), newGroup=document.createElement('optgroup');
+    oldGroup.label='Existing library';newGroup.label='New classified atlas set';
+    for(const a of data.atlases){
+      const option=document.createElement('option');option.value=a.name;
+      const family=familyLabels[a.atlas?.category];
+      option.textContent=(family?`${family} · ${a.name}`:a.name)+(approved(a)?' · approved':a.publication?.current?' · awaiting approval':' · local preview');
+      (inRepack(a)?newGroup:oldGroup).append(option);
+    }
+    node('library').replaceChildren(...[newGroup,oldGroup].filter(g=>g.children.length));
     node('library').value=atlasFor(preferred)?preferred:atlasFor(atlasName)?atlasName:data.atlases[0].name;
     drawAssignments();await selectAtlas(node('library').value);if(message)node('status').textContent=message;
   }
@@ -152,6 +198,14 @@
   node('save').onclick=()=>runGameplay(async()=>{
     await post('/api/interface-icons/assignments',{revision:library.revision,assignments:draft});
     await refreshGameplay('Saved · sync Rojo, restart Play or rebuild DEV.',true);
+  });
+  const applyAtlasSet=node('repack');
+  if(applyAtlasSet)applyAtlasSet.onclick=()=>runGameplay(async()=>{
+    const plan=library?.repack;
+    if(!plan?.ready||!plan.changed||changes())return;
+    if(!confirm(`Apply the approved atlas set (${plan.assignmentCount} bindings)?`))return;
+    await post('/api/interface-icons/assignments',{revision:library.revision,repackRevision:plan.planRevision});
+    await refreshGameplay('Atlas set applied. Sync Rojo and start a fresh Play session.',true);
   });
   node('refresh').onclick=()=>runGameplay(()=>refreshGameplay('Library refreshed.'));
   node('moderation-check').onclick=()=>runGameplay(async()=>{

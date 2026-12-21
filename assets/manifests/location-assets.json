@@ -1845,6 +1845,39 @@
       ]
     },
     {
+      "atlasKey": "interface_abilities_02",
+      "baseKey": "interface_abilities",
+      "version": "02",
+      "variants": [
+        {
+          "id": 96,
+          "family_id": 71,
+          "width": 640,
+          "height": 512,
+          "filename": "interface_abilities_02_640x512_atlas.png",
+          "original_filename": "interface_abilities_02_640x512_atlas.png",
+          "source_path": "assets/source/texture-atlases/interface_abilities_02/640x512/interface_abilities_02_640x512_atlas.png",
+          "source_sha256": "c4c9126cecab005f159e3349c3fb4f86e71f897a02dd6d9d239175dd7b70f529",
+          "uses_alpha": true,
+          "published_id": "122568458367374",
+          "published_sha256": "c4c9126cecab005f159e3349c3fb4f86e71f897a02dd6d9d239175dd7b70f529",
+          "moderation_state": "Approved",
+          "published_at": 1797871873.4338536,
+          "created_at": 1797871869.2778404,
+          "retired_at": null,
+          "atlas_key": "interface_abilities_02",
+          "replacement_sha256": null,
+          "favorite": false,
+          "retired": false,
+          "current": true,
+          "replacementPending": false,
+          "resolution": "640x512",
+          "baseKey": "interface_abilities",
+          "version": "02"
+        }
+      ]
+    },
+    {
       "atlasKey": "interface_actions_01",
       "baseKey": "interface_actions",
       "version": "01",
@@ -1907,6 +1940,72 @@
           "resolution": "768x512",
           "baseKey": "interface_adventure",
           "version": "01"
+        }
+      ]
+    },
+    {
+      "atlasKey": "interface_hud_02",
+      "baseKey": "interface_hud",
+      "version": "02",
+      "variants": [
+        {
+          "id": 94,
+          "family_id": 69,
+          "width": 768,
+          "height": 640,
+          "filename": "interface_hud_02_768x640_atlas.png",
+          "original_filename": "interface_hud_02_768x640_atlas.png",
+          "source_path": "assets/source/texture-atlases/interface_hud_02/768x640/interface_hud_02_768x640_atlas.png",
+          "source_sha256": "ed7be39edc8ab891de6a70b4eab5f1cc00dee43738a1bf9eb5f0102c49022bae",
+          "uses_alpha": true,
+          "published_id": "129750233077640",
+          "published_sha256": "ed7be39edc8ab891de6a70b4eab5f1cc00dee43738a1bf9eb5f0102c49022bae",
+          "moderation_state": "Approved",
+          "published_at": 1797871853.0197904,
+          "created_at": 1797871848.3560162,
+          "retired_at": null,
+          "atlas_key": "interface_hud_02",
+          "replacement_sha256": null,
+          "favorite": false,
+          "retired": false,
+          "current": true,
+          "replacementPending": false,
+          "resolution": "768x640",
+          "baseKey": "interface_hud",
+          "version": "02"
+        }
+      ]
+    },
+    {
+      "atlasKey": "interface_inventory_02",
+      "baseKey": "interface_inventory",
+      "version": "02",
+      "variants": [
+        {
+          "id": 95,
+          "family_id": 70,
+          "width": 1024,
+          "height": 896,
+          "filename": "interface_inventory_02_1024x896_atlas.png",
+          "original_filename": "interface_inventory_02_1024x896_atlas.png",
+          "source_path": "assets/source/texture-atlases/interface_inventory_02/1024x896/interface_inventory_02_1024x896_atlas.png",
+          "source_sha256": "86e7036210167cbee94a6bdee7d6154c438fba278eb2d34a0a4d7a566cb1e070",
+          "uses_alpha": true,
+          "published_id": "114337879063725",
+          "published_sha256": "86e7036210167cbee94a6bdee7d6154c438fba278eb2d34a0a4d7a566cb1e070",
+          "moderation_state": "Approved",
+          "published_at": 1797871864.3982856,
+          "created_at": 1797871860.166625,
+          "retired_at": null,
+          "atlas_key": "interface_inventory_02",
+          "replacement_sha256": null,
+          "favorite": false,
+          "retired": false,
+          "current": true,
+          "replacementPending": false,
+          "resolution": "1024x896",
+          "baseKey": "interface_inventory",
+          "version": "02"
         }
       ]
     },

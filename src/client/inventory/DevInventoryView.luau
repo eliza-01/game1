@@ -7,7 +7,7 @@ local KeyList = require(script.Parent:WaitForChild("InventoryKeyList"))
 local SocialList = require(script.Parent:WaitForChild("InventorySocialList"))
 local SlotVisual = require(script.Parent:WaitForChild("InventorySlotVisual"))
 local Popup = require(script.Parent:WaitForChild("InventoryItemPopup"))
-local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileLayout"))
+local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileHudLayout"))
 local Controls = require(script.Parent.Parent:WaitForChild("HudControlView"))
 local GAP = 4
 local MIN_HOTBAR_SLOT = 24
@@ -18,8 +18,13 @@ local RED = Color3.fromRGB(164, 37, 39)
 local WHITE = Color3.fromRGB(247, 241, 238)
 local BORDER = Color3.fromRGB(100, 103, 111)
 local SELECTED = Color3.fromRGB(225, 190, 110)
+local ACTIVE_SHORTCUT_FILL = Color3.fromRGB(56, 47, 35)
 local SLOT_THEME = table.freeze({Empty = EMPTY, Unillustrated = ITEM_PLACEHOLDER, Legacy = RED,
-    Ink = WHITE, Border = BORDER, Badge = Panel.ActiveTabStyle})
+    Ink = WHITE, Border = BORDER, Badge = Panel.ActiveTabStyle,
+    EquipmentFill = Panel.EquipmentStyle.Fill, EquipmentCornerPx = Panel.EquipmentStyle.CornerPx})
+local RIMLESS_SLOT_THEME = table.clone(SLOT_THEME)
+RIMLESS_SLOT_THEME.Border = nil
+table.freeze(RIMLESS_SLOT_THEME)
 
 local function frame(parent, name, z)
     local object = Instance.new("Frame")
@@ -120,6 +125,8 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     gui.Enabled = false
     gui.Parent = wallet.Parent
     local panel = Panel.Create(gui,config)
+    local library = Panel.CreateActionLibrary(gui)
+    local activeTab = "all"
     local popup = Popup.Create(gui,Panel.ActiveTabStyle)
     local hands, handVisuals = {}, {}
     for i, hand in ipairs({"left", "right"}) do
@@ -169,7 +176,13 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     pageLabel.ZIndex = 5
     pageLabel.Parent = pagination
     local keyList = KeyList.Create(grid)
-    local socialList = SocialList.Create(grid, Panel.SlotSize, Panel.SlotGap, config.InventoryColumns)
+    local function newBookSlot(parent, name)
+        return SlotVisual.Create(parent, name, 4, RIMLESS_SLOT_THEME, config.StubLetters)
+    end
+    local socialGrid = frame(grid, "SocialList", 3)
+    socialGrid.Size = UDim2.fromScale(1,1)
+    socialGrid.Visible = false
+    local socialList = SocialList.Create(socialGrid, newBookSlot)
     local skillGrid = frame(grid, "SkillGrid", 3)
     skillGrid.Size = UDim2.fromScale(1,1)
     skillGrid.Visible = false
@@ -183,10 +196,23 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     skillStatus.Parent = skillGrid
     local skillButtons, skillVisuals, skillRows = {}, {}, {}
     for i = 1, config.InventorySlots do
-        local visual = SlotVisual.Create(skillGrid, "Skill"..i, 4, SLOT_THEME, config.StubLetters)
+        local visual = newBookSlot(skillGrid, "Skill"..i)
         skillButtons[i], skillVisuals[i] = visual.Button, visual
     end
     local bar = frame(gui, "Hotbar", 2)
+    bar.Visible = shortcutsEnabled
+    -- Place only the four hitbox objects in the safe-inset GUI. A transparent
+    -- full-screen Frame is still a native hit result and blocks world gestures.
+    local dockVisible=false
+    local actionButtons,actionVisuals={},{}
+    for i=1,MobileLayout.ActionShortcutSlots do
+        local visual=SlotVisual.Create(gui,"ActionShortcut"..i,48,RIMLESS_SLOT_THEME,config.StubLetters,"")
+        local button=visual.Button
+        button.AnchorPoint=Vector2.new(1,1)
+        button.Visible=false
+        button:FindFirstChildOfClass("UICorner").CornerRadius=UDim.new(.5,0)
+        actionButtons[i],actionVisuals[i]=button,visual
+    end
     local skillFeedback = Instance.new("TextLabel")
     skillFeedback.Name = "SkillFeedback"
     skillFeedback.AnchorPoint = Vector2.new(.5,1)
@@ -209,30 +235,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     pageButton.Visible = shortcutsEnabled
     pageButton.ZIndex = 3
     pageButton.Parent = bar
-    -- Two curved arrows form one cycle icon; segments scale with the button.
-    local function iconLine(x1, y1, x2, y2)
-        local dx, dy = x2-x1, y2-y1
-        local line = Instance.new("Frame")
-        line.AnchorPoint = Vector2.new(.5,.5)
-        line.Position = UDim2.fromScale((x1+x2)/2,(y1+y2)/2)
-        line.Size = UDim2.new(math.sqrt(dx*dx+dy*dy),0,0,1.5)
-        line.Rotation = math.deg(math.atan2(dy,dx))
-        line.BorderSizePixel = 0
-        line.BackgroundColor3 = Panel.ActiveTabStyle.Background
-        line.ZIndex = 4
-        line.Parent = pageButton
-    end
-    local paths = {
-        {{.16,.45},{.22,.30},{.36,.20},{.55,.18},{.73,.24},{.84,.35}},
-        {{.68,.34},{.84,.35},{.83,.19}},
-        {{.84,.55},{.78,.70},{.64,.80},{.45,.82},{.27,.76},{.16,.65}},
-        {{.32,.66},{.16,.65},{.17,.81}},
-    }
-    for _, path in ipairs(paths) do
-        for i = 1, #path-1 do
-            iconLine(path[i][1],path[i][2],path[i+1][1],path[i+1][2])
-        end
-    end
+    Controls.Apply(pageButton,"HotbarPage",{frame=false,iconScale=1,color=Panel.ActiveTabStyle.Background})
     bar.AnchorPoint = Vector2.new(0.5, 1)
     bar.Position = UDim2.new(0.5, 0, 1, -14)
     local inventory, hotbar = {}, {}
@@ -243,7 +246,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     end
     if shortcutsEnabled then
         for i = 1, config.HotbarSlots do
-            local visual = SlotVisual.Create(bar, "Shortcut" .. i, 3, SLOT_THEME, config.StubLetters, keyLabels[i] or "")
+            local visual = SlotVisual.Create(bar, "Shortcut" .. i, 3, RIMLESS_SLOT_THEME, config.StubLetters, keyLabels[i] or "")
             hotbar[i], hotbarVisuals[i] = visual.Button, visual
         end
     end
@@ -262,16 +265,17 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     raiseLayer(popup.Root,30)
     raiseLayer(ghost,40)
 
-    local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, QuestButtons = panel.QuestButtons, PageButton = pageButton, SkillTab = panel.Tabs.skills, SocialButtons = socialList.Buttons, SocialRows = socialList.Rows, SkillButtons = skillButtons, SkillRows = skillRows, Inventory = inventory, Hotbar = hotbar,
+    local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, QuestButtons = panel.QuestButtons, LibraryToggles = panel.LibraryToggles,
+        LibraryClose = library.Close, PageButton = pageButton, SkillTab = panel.Tabs.skills, SocialButtons = socialList.Buttons, SocialRows = socialList.Rows, SkillButtons = skillButtons, SkillRows = skillRows, Inventory = inventory, Hotbar = hotbar, ActionDock = actionButtons,
         Hands = hands, PopupRoot = popup.Root, PopupClose = popup.Close, PopupUse = popup.Use, RenderPopup = popup.Render,
         RenderStats = panel.RenderStats, StatAttributes = Panel.StatAttributes}
     local ownedStatus = "ready"
     local skillCooldowns, skillDurations = {}, {}
-    local hotbarSkills, bookSkills = {}, {}
+    local hotbarSkills, bookSkills, dockSkills = {}, {}, {}
     local cooldownTickPending = false
 
     local function trackSkill(slots, visual, row)
-        local id = if visual.Button.Visible and row then row.skillId else nil
+        local id = if row then row.skillId else nil
         if id ~= slots[visual] then
             if slots[visual] then visual.SetCooldown(0, 0) end
             slots[visual] = id
@@ -298,8 +302,9 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         if not gui.Parent then return end
         local now = if gui.Enabled and next(skillCooldowns) then workspace:GetServerTimeNow() else nil
         local activeHotbar = paintCooldowns(hotbarSkills, now)
-        local activeBook = paintCooldowns(bookSkills, if panel.Root.Visible and skillGrid.Visible then now else nil)
-        if (activeHotbar or activeBook) and not cooldownTickPending then
+        local activeBook = paintCooldowns(bookSkills, if (panel.Root.Visible or library.Root.Visible) and skillGrid.Visible then now else nil)
+        local activeDock = paintCooldowns(dockSkills, if dockVisible then now else nil)
+        if (activeHotbar or activeBook or activeDock) and not cooldownTickPending then
             cooldownTickPending = true
             task.delay(1/30, function()
                 cooldownTickPending = false
@@ -371,6 +376,12 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     local walletOrder = wallet.DisplayOrder
     local touchLayout, visibleCount
     local refreshGrid
+    local function updateDock()
+        local visible = touchLayout==true and (not panel.Root.Visible or activeTab=="skills" or activeTab=="social")
+        if dockVisible == visible then return end
+        dockVisible = visible
+        for _, button in ipairs(actionButtons) do button.Visible = visible end
+    end
     local function resize()
         local width, height = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
         if width <= 0 or height <= 0 then return end
@@ -397,7 +408,6 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         local panelScale = panel.Resize(width, height, touchLayout)
         pagination.Position = UDim2.fromOffset(grid.Position.X.Offset+(grid.Size.X.Offset-150)/2,grid.Position.Y.Offset+grid.Size.Y.Offset+6)
         local inventorySlotSize = if touchLayout then Panel.MobileSlotSize(panelScale) else Panel.SlotSize
-        socialList.Resize(touchLayout,panelScale,Panel.MobileColumns,Panel.GearIconSize,inventorySlotSize)
         if refreshGrid then refreshGrid() end
         for _, visual in ipairs(inventoryVisuals) do
             visual.Resize(inventorySlotSize, panelScale, if touchLayout then Panel.GearIconSize else nil)
@@ -416,6 +426,16 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         popup.Resize(width,height,panelScale,touchLayout)
         handHint.Update()
 
+        if touchLayout then
+            local boxes=MobileLayout.Resolve(width,height,true).skills
+            for i, button in ipairs(actionButtons) do
+                local box=boxes[i]
+                button.Size=UDim2.fromOffset(box.size,box.size)
+                button.Position=Controls.Position("ActionShortcuts",UDim2.new(1,-box.x,1,-box.y),true)
+                actionVisuals[i].Resize(box.size,1)
+            end
+        end
+        updateDock()
         local count = visibleCount or 0
         if count == 0 then return end
         local columns, size, bottom, centerOffset, gap
@@ -440,13 +460,18 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
                 size=math.floor((available-GAP*(columns-1))/columns)
                 bottom+=math.max(plate.AbsoluteSize.Y,44)+8
             end
-            size=math.clamp(size,1,MAX_HOTBAR_SLOT)
+            local requested=Controls.FramePx("QuickbarSlots",false)
+            size=math.clamp(size,1,if requested>0 then requested else MAX_HOTBAR_SLOT)
         end
         local rows = math.ceil(count / columns)
         local pitch = size + gap
-        bar.Position = UDim2.new(0.5, centerOffset, 1, -bottom)
+        bar.Position = Controls.Position("QuickbarSlots",UDim2.new(0.5,centerOffset,1,-bottom),touchLayout)
         bar.Size = UDim2.fromOffset(pitch * columns - gap, pitch * rows - gap)
-        pageButton.Size = UDim2.fromOffset(math.max(16, math.floor(size / 2)), math.max(16, math.floor(size / 2)))
+        local pagePx=Controls.FramePx("HotbarPage",touchLayout)
+        local pageEdge=if pagePx>0 then math.max(1,math.min(pagePx,math.floor(width*.20),math.floor(height*.20)))
+            else math.max(16,math.floor(size/2))
+        pageButton.Size = UDim2.fromOffset(pageEdge,pageEdge)
+        pageButton.Position = Controls.Position("HotbarPage",UDim2.new(0,-GAP,.5,0),touchLayout)
         for i = 1, count do
             local button = hotbar[i]
             local row = math.floor((i - 1) / columns)
@@ -512,14 +537,19 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             task.delay(.16, function() pageTransition = false end)
         end)
     end
-    function view.SetOpen(open)
-        panel.Root.Visible = open
-        handHint.SetOpen(open)
+    function view.SetOpen(open, surface)
+        local libraryMode=if open and not touchLayout and (surface=="skills" or surface=="social") then surface else nil
+        if libraryMode then activeTab=libraryMode
+        elseif not touchLayout and (activeTab=="skills" or activeTab=="social") then activeTab="all" end
+        panel.SetTab(if libraryMode then "all" else activeTab)
+        panel.Root.Visible=open and libraryMode==nil
+        library.Set(libraryMode)
+        handHint.SetOpen(panel.Root.Visible)
         gui.DisplayOrder = if open then (if touchLayout then 1000 else 140) else 21
         wallet.DisplayOrder = if open and not touchLayout then 141 else walletOrder
+        updateDock()
         drawCooldowns()
     end
-    local activeTab = "all"
     local inventoryPage = 1
     local keyRows = {}
     local lastBindings, lastEquipped, lastHands
@@ -535,6 +565,21 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     -- Pack the visible buttons, not the owned rows: a button still represents
     -- its original slot for inspection/drag, even when drawn in another cell.
     local emptySlots = {}
+    local function drawBookSlots(visuals, rows, showing, trackCooldown, slotSize, libraryScale, libraryColumns, pitch, pageSize)
+        for i, visual in ipairs(visuals) do
+            local cell, row = i-1, rows[i]
+            local visible = showing and row ~= nil and (not touchLayout or cell < pageSize)
+            visual.Button.Visible=visible
+            if visible then
+                visual.Button.Size=UDim2.fromOffset(slotSize,slotSize)
+                visual.Button.Position=UDim2.fromOffset((cell%libraryColumns)*pitch,math.floor(cell/libraryColumns)*pitch)
+                visual.Resize(slotSize,libraryScale,if touchLayout then Panel.GearIconSize else nil,true)
+                visual.SetMobileBorder(touchLayout,libraryScale)
+                visual.Draw(row)
+            end
+            if trackCooldown then trackSkill(bookSkills, visual, if visible then row else nil) end
+        end
+    end
     local function drawInventory(bindings)
         local position = 0
         local uiScale = panel.Root:FindFirstChildOfClass("UIScale").Scale
@@ -544,6 +589,14 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         local showingKeys = activeTab == "keys"
         local showingSocial = activeTab == "social"
         local showingSkills = activeTab == "skills"
+        local libraryColumns,libraryScale=columns,uiScale
+        local actionParent=if touchLayout then grid else library.Grid
+        if skillGrid.Parent~=actionParent then skillGrid.Parent=actionParent end
+        if socialList.Root.Parent~=actionParent then socialList.Root.Parent=actionParent end
+        if library.Root.Visible then
+            local count=if showingSocial then #socialList.Rows else math.max(1,#skillRows)
+            libraryColumns,libraryScale=library.Resize(gui.AbsoluteSize.X,gui.AbsoluteSize.Y,count)
+        end
         itemGrid.Visible = not showingKeys and not showingSocial and not showingSkills
         skillGrid.Visible = showingSkills
         local pageSize = if touchLayout then Panel.MobileColumns*Panel.MobileRows else config.InventorySlots
@@ -581,16 +634,8 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             inventoryVisuals[index].Draw(nil)
             position += 1
         end
-        for i, visual in ipairs(skillVisuals) do
-            local cell=i-1
-            visual.Button.Visible=showingSkills and skillRows[i] ~= nil and (not touchLayout or cell < pageSize)
-            visual.Button.Size=UDim2.fromOffset(slotSize,slotSize)
-            visual.Button.Position=UDim2.fromOffset((cell%columns)*pitch,math.floor(cell/columns)*pitch)
-            visual.Resize(slotSize,uiScale,if touchLayout then Panel.GearIconSize else nil)
-            visual.SetMobileBorder(touchLayout,uiScale)
-            visual.Draw(skillRows[i])
-            trackSkill(bookSkills, visual, skillRows[i])
-        end
+        drawBookSlots(skillVisuals, skillRows, showingSkills, true, slotSize, libraryScale, libraryColumns, pitch, pageSize)
+        drawBookSlots(socialList.Visuals, socialList.Rows, showingSocial, false, slotSize, libraryScale, libraryColumns, pitch, pageSize)
         keyList.SetVisible(showingKeys)
         if showingKeys then keyList.Render(keyRows) end
     end
@@ -615,7 +660,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             local linked = both and dressed ~= nil and hand~=main
             handItems[hand] = if hand==main or linked then dressed else nil
             visual.Draw(if hand==main then dressed else nil, linked)
-            visual.Stroke.Color = if touchLayout then BORDER elseif handItems[hand] then SELECTED else BORDER
+            visual.Stroke.Color = if touchLayout then BORDER elseif handItems[hand] then SELECTED else Panel.EquipmentStyle.Border
         end
         handHint.Render(handItems.left==nil,panel.Root.Visible)
         drawInventory(bindings)
@@ -625,8 +670,15 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         for i, visual in ipairs(hotbarVisuals) do
             local item = bindings.BoundItem(i)
             visual.Draw(item)
-            trackSkill(hotbarSkills, visual, item)
-            visual.Stroke.Color = item and (item.instanceId or item.slug) == equipped and SELECTED or BORDER
+            trackSkill(hotbarSkills, visual, if visual.Button.Visible then item else nil)
+            if item and (item.instanceId or item.slug) == equipped then
+                visual.Button.BackgroundColor3 = ACTIVE_SHORTCUT_FILL
+            end
+        end
+        for i, visual in ipairs(actionVisuals) do
+            local row=bindings.BoundItem(i,true)
+            visual.Draw(row)
+            trackSkill(dockSkills,visual,row)
         end
         drawCooldowns()
     end
@@ -650,6 +702,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     function view.SetTab(key)
         activeTab = key
         panel.SetTab(key)
+        updateDock()
         if lastBindings then drawInventory(lastBindings) end
         drawCooldowns()
     end
@@ -662,7 +715,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     end
     view.SetTab(activeTab)
     for key, tab in panel.Tabs do
-        tab.Activated:Connect(function() view.SetTab(key) end)
+        tab.Activated:Connect(function() if tab.Visible and panel.Root.Visible then view.SetTab(key) end end)
     end
     local locale = Language.Changed:Connect(function()
         drawStatus()
@@ -696,12 +749,18 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     function view.IsHandTarget(position)
         return panel.Root.Visible and (view.Contains(hands.left,position) or view.Contains(hands.right,position))
     end
-    function view.HotbarAt(position)
-        for i, button in ipairs(hotbar) do
-            if view.Contains(button,position) then return i end
+    function view.ShortcutAt(position)
+        if dockVisible then
+            for i, button in ipairs(actionButtons) do
+                if view.Contains(button,position) then return i,true end
+            end
         end
-        return nil
+        for i, button in ipairs(hotbar) do
+            if view.Contains(button,position) then return i,false end
+        end
+        return nil,false
     end
+    function view.DockVisible() return dockVisible end
     return table.freeze(view)
 end
 

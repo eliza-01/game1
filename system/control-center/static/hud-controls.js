@@ -129,16 +129,38 @@
     reference.textContent=viewport?
       `Mobile combat and journal Auto sizes shown for a ${viewport.width} × ${viewport.height} px usable HUD area. Responsive buttons may be larger or smaller on another screen.`:'';
     const profile=draft[selected]||{};
-    rows.replaceChildren(...(options?.devices[selected]||[]).map(meta=>{
+    let currentGroup;
+    rows.replaceChildren(...(options?.devices[selected]||[]).flatMap(meta=>{
       const row=el('div');row.className='hud-controls-row';row.setAttribute('role','group');
       row.setAttribute('aria-label',meta.label);
       const key=meta.id, settings=profile[key]||{};
       const title=el('div');title.className='hud-controls-name';title.append(el('strong',meta.label));
+      if(meta.help)title.append(el('small',meta.help));
+      const fields=new Set(meta.fields||['framePx','iconPct','frameEnabled','backgroundOnly','offsetXPx','offsetYPx']);
+      const withHeading=()=>{
+        if(!meta.group||currentGroup===meta.group)return [row];
+        currentGroup=meta.group;
+        const heading=el('h4',meta.groupLabel||meta.group);heading.className='hud-controls-group-title';
+        return [heading,row];
+      };
+      const shifts=()=>{
+        const shifts=el('div');shifts.className='hud-controls-shifts';
+        const maxOffset=options.limits.maxOffsetPx;
+        shifts.append(numeric(key,'offsetXPx','Horizontal (px)',-maxOffset,maxOffset,'0',settings.offsetXPx,meta).element,
+          numeric(key,'offsetYPx','Vertical (px)',-maxOffset,maxOffset,'0',settings.offsetYPx,meta).element);
+        return shifts;
+      };
+      if(!fields.has('framePx')){
+        row.classList.add('hud-controls-position-row');
+        row.append(title);
+        if(fields.has('offsetXPx'))row.append(shifts());
+        return withHeading();
+      }
       const choosePresentation=()=>meta.classicStyle&&draft[selected]?.[key]?.robloxStyle===false?
         {...meta,...meta.classicStyle}:meta;
       let presentation=choosePresentation();
-      const scalable=meta.frameDefault!==null;
-      const paints=el('div');paints.className='hud-controls-paints';
+      const scalable=fields.has('frameEnabled')&&meta.frameDefault!==null;
+      const paints=el('div');paints.className='hud-controls-paints';paints.hidden=!fields.has('frameEnabled');
       const frame=el('label');frame.className='hud-controls-toggle';
       const box=el('input');box.type='checkbox';box.disabled=busy||!scalable;
       const frameCaption=el('span','Show frame'), note=el('small');
@@ -147,12 +169,12 @@
       background.setAttribute('aria-label',`${meta.label}: Only bg`);
       bg.append(background,el('span','Only bg'));
       note.id=`hud-${key}-frame-help`;box.setAttribute('aria-describedby',note.id);background.setAttribute('aria-describedby',note.id);
-      if(!scalable)box.title='Frame is baked into the icon.';
-      const size=numeric(key,'framePx',meta.frameAffectsHitArea?'Button size (px)':scalable?'Frame size (px)':'Artwork size (px)',
+      if(!scalable)box.title='A separate frame needs an approved standalone icon.';
+      const size=numeric(key,'framePx',meta.sizeLabel||(meta.frameAffectsHitArea?'Button size (px)':scalable?'Frame size (px)':'Artwork size (px)'),
         options.limits.minFramePx,meta.maxFramePx,'Auto',settings.framePx,presentation);
       // Added rims use the same inset as controls with a native removable backdrop.
       const framedAutoPct=()=>presentation.frameDefault===false?61:presentation.iconDefaultPct;
-      const icon=numeric(key,'iconPct','Icon size (%)',options.limits.minIconPct,options.limits.maxIconPct,
+      const icon=numeric(key,'iconPct','Icon size (%)',options.limits.minIconPct,meta.maxIconPct??options.limits.maxIconPct,
         `Auto (${framedAutoPct()}%)`,settings.iconPct,presentation);
       const nativeBackdrop=()=>presentation.frameAutoSource==='topbar';
       function updateFrame(){
@@ -165,9 +187,9 @@
         bg.hidden=!scalable;
         background.disabled=busy||!scalable;
         background.checked=scalable&&(paint.backgroundOnly===true||(native&&framed));
-        note.textContent=!scalable?'Frame is baked into the icon.':
+        note.textContent=!scalable?'Frame is baked into the active icon. An approved standalone icon unlocks these options.':
           native?'Roblox style: black background only.':presentation.frameDefault?'Default: frame.':'Default: neither.';
-        if(scalable)icon.setIconFixed(!box.checked&&!background.checked,presentation);
+        if(scalable&&!meta.keepIconPct)icon.setIconFixed(!box.checked&&!background.checked,presentation);
       }
       function setFrame(enabled){
         const saved=expected[selected]?.[key]?.frameEnabled;
@@ -216,12 +238,11 @@
       }
       frame.append(box,frameCaption);
       paints.append(frame,bg,note);
-      const shifts=el('div');shifts.className='hud-controls-shifts';
-      const maxOffset=options.limits.maxOffsetPx;
-      shifts.append(numeric(key,'offsetXPx','Horizontal (px)',-maxOffset,maxOffset,'0',settings.offsetXPx,presentation).element,
-        numeric(key,'offsetYPx','Vertical (px)',-maxOffset,maxOffset,'0',settings.offsetYPx,presentation).element);
-      row.append(title,size.element,icon.element,paints,shifts);
-      return row;
+      row.append(title,size.element);
+      if(fields.has('iconPct'))row.append(icon.element);
+      if(fields.has('frameEnabled'))row.append(paints);
+      if(fields.has('offsetXPx'))row.append(shifts());
+      return withHeading();
     }));
     controls();
   }

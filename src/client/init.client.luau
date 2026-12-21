@@ -110,6 +110,10 @@ MnpcOverheadController.Start()
 PlayerHealthHudController.Start()
 DeathRespawnController.Start()
 if socketsEnabled then
+    local worldSoundOk, worldSoundError = pcall(function()
+        require(script:WaitForChild("audio"):WaitForChild("WorldInteractionSoundController")).Start()
+    end)
+    if not worldSoundOk then warn("[game1][sounds] interaction startup failed: " .. tostring(worldSoundError)) end
     local HouseSocketPromptController = require(script:WaitForChild("world"):WaitForChild("HouseSocketPromptController"))
     HouseSocketPromptController.Start()
     local chestOk, chestError = pcall(function()

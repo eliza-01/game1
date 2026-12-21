@@ -667,14 +667,32 @@ assert(allReady.queue.byRecipe.fried_eggs==nil and allReady.queue.byRecipe.soup=
 assert(request(near,"collect_all",buffetSocket).error=="not_ready" and granted==beforeCollected+1)
 
 testTime=312;buffetSalad()
-local typedSalad=feedbackEvents[#feedbackEvents]
-assert(type(typedSalad)=="table" and typedSalad.kind=="meal_ready" and typedSalad.itemId==47
- and feedbackRecipients[typedSalad]==near)
+local allMeals=feedbackEvents[#feedbackEvents]
+assert(type(allMeals)=="table" and allMeals.kind=="all_meals_ready" and allMeals.itemId==nil
+ and allMeals.text==nil and feedbackRecipients[allMeals]==near)
+local beforeReplay=#feedbackEvents;buffetSalad();assert(#feedbackEvents==beforeReplay)
 local served=request(near,"collect_all",buffetSocket)
 assert(served.ok and granted==beforeCollected+2 and stack.Count(near,47)==ownSalad+1
  and not buffetSocket:GetAttribute("Game1FireplacePotPresent") and next(served.queue.byRecipe)==nil)
 assert(not request(near,"collect_all",buffetSocket).ok and granted==beforeCollected+2)
+assert(#feedbackEvents==beforeReplay,"collecting should not replay readiness")
 Fireplace.Unregister(buffet)
+
+-- Final means the only remaining unit anywhere, including a one-dish queue.
+testTime=320
+local one,singleSocket=fixture("campfire")
+local fillers=stack.Count(near,42)
+if fillers>0 then assert(adjust(near,{[42]=fillers},{})) end
+balances[near][1]=5
+balances[near][53]=1
+fireAction(one,near,"E",{"fire_ignite"})
+assert(request(near,"inspect",singleSocket).ok)
+assert(request(near,"cook",singleSocket,"fried_eggs").ok)
+local singleReady=timers[#timers]
+local beforeSingle=#feedbackEvents
+testTime=324;singleReady()
+assert(#feedbackEvents==beforeSingle+1 and feedbackEvents[#feedbackEvents].kind=="all_meals_ready")
+Fireplace.Unregister(one)
 end
 verifyCollectAll()
 

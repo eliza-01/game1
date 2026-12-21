@@ -9,7 +9,7 @@ local INK = Color3.fromRGB(239,234,223)
 local MUTED = Color3.fromRGB(158,174,183)
 local GOLD = Color3.fromRGB(221,187,115)
 local DARK = Color3.fromRGB(22,31,38)
-local TILE = Color3.fromRGB(35,47,55)
+local TILE = Color3.fromRGB(25,27,31)
 local WIDTH, HEIGHT = 720, 486
 local CORNER_X, CORNER_Y, CLOSE_WIDTH = 18, 15, 34
 Panel.SlotSize = 66
@@ -18,11 +18,13 @@ Panel.SlotGap = 7
 Panel.MobileColumns = 5
 Panel.MobileRows = 3
 Panel.DesktopTogglePosition = UDim2.new(1,-16,1,-14)
+Panel.CollectionStyle = table.freeze({Fill=TILE,Transparency=.1})
+Panel.ButtonStyle = table.freeze({Fill=TILE,SelectedFill=Color3.fromRGB(56,47,35),Text=INK,Accent=GOLD})
 Panel.EquipmentStyle = table.freeze({Fill=TILE,Border=Color3.fromRGB(53,67,75),CornerPx=7})
 function Panel.MobileSlotSize(scale)
     return Panel.GearIconSize + 4/scale
 end
-Panel.ActiveTabStyle = table.freeze({Background = GOLD, Text = DARK})
+Panel.AccentStyle = table.freeze({Background = GOLD, Text = DARK})
 Panel.StatAttributes = table.freeze({"Level","HP","MaxHP","Damage","CritChance"})
 
 local function place(item, parent, name, x, y, w, h, z)
@@ -63,7 +65,7 @@ local function label(parent,name,x,y,w,h,size,color,bold,z)
 end
 local function button(parent,name,x,y,w,h)
     local item = text(place(Instance.new("TextButton"),parent,name,x,y,w,h,4),13,INK,true)
-    shape(item,TILE,8)
+    shape(item,Panel.ButtonStyle.Fill,8)
     return item
 end
 local function number(value)
@@ -320,8 +322,9 @@ function Panel.Create(gui, config)
         end,
         SetTab=function(active)
             for key,item in tabs do
-                item.BackgroundColor3 = if active == key then Panel.ActiveTabStyle.Background else TILE
-                item.TextColor3 = if active == key then Panel.ActiveTabStyle.Text else INK
+                local selected = active == key
+                item.BackgroundColor3 = if selected then Panel.ButtonStyle.SelectedFill else Panel.ButtonStyle.Fill
+                item.TextColor3 = if selected then Panel.ButtonStyle.Accent else Panel.ButtonStyle.Text
             end
         end,
         SetTouchTabs=function(touch)

@@ -10,6 +10,7 @@ const sources = {
   OwnershipKind: 'src/shared/items/OwnershipKind.luau',
   Progress: 'src/server/character/CharacterProgressionView.luau',
   View: 'src/client/inventory/RewardReceiptView.luau',
+  ProgressionToastView: 'src/client/combat/ProgressionToastView.luau',
   Feedback: 'src/client/inventory/ItemInventoryFeedback.luau',
 };
 const view = read(sources.View);
@@ -128,6 +129,7 @@ local mods={}
 ${modules}
 local rewards=mods.Rewards()
 modules.RewardReceipts=rewards
+modules.ProgressionToastView=mods.ProgressionToastView()
 modules.RewardReceiptView=mods.View()
 rewards.Start(folder);rewards.Start(folder)
 modules.OwnershipKind=mods.OwnershipKind()
@@ -140,7 +142,7 @@ local small,tiny=named("InventoryReceipt"),named("AcquiredQuantity")
 local function runTimer() local run=table.remove(timers,1);assert(run);run() end
 local function changed(object,key)object:GetPropertyChangedSignal(key):Fire()end
 assert(screen.DisplayOrder==${layer} and screen.DisplayOrder>1000 and screen.ScreenInsets=="safe" and screen.WorldInputPassthrough)
-assert(box.AnchorPoint.x==.5 and box.AnchorPoint.y==.5 and box.Position.x==.5 and box.Position.y==.5)
+assert(box.AnchorPoint.x==.5 and box.AnchorPoint.y==0 and not box.Visible)
 assert(not screen.Enabled and not box.Active and not box.Selectable and not caption.AutoLocalize)
 assert(small.BackgroundTransparency==1 and not small.Active and not tiny.Interactable and tiny.TextSize==14)
 local progression=mods.Progress()
@@ -185,6 +187,7 @@ assert(full==2 and #packets==2)
 -- Same material in both routes is not merged across provenance.
 assert(inventory.Grant(player,{[1]=1},false,"quest"))
 assert(box.Visible and small.Visible and count.Text=="x1" and tiny.Text=="x7" and packets[3].source=="quest")
+assert(box.Position.x==160 and box.Position.y==8 and small.Position.y~=box.Position.y) -- XP hidden/unavailable: safe fallback only for the big toast.
 locale="en-us";language.Changed:Fire()
 assert(caption.Text=="Received" and box.Size.x<=296)
 progression.Publish(character,15,28,true)

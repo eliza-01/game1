@@ -28,7 +28,7 @@ local function shape(parent, size)
     corner.Parent = parent
 end
 
-function Popup.Create(gui, activeTab)
+function Popup.Create(gui, buttonStyle)
     local card = Instance.new("Frame")
     card.Name = "InventoryItemInfo"
     card.BackgroundColor3 = SURFACE
@@ -43,7 +43,7 @@ function Popup.Create(gui, activeTab)
     stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     stroke.Parent = card
     local close = text(card,"TextButton","Dismiss",20,INK,true)
-    close.BackgroundColor3 = Color3.fromRGB(35,47,55)
+    close.BackgroundColor3 = buttonStyle.Fill
     close.BackgroundTransparency = 0
     close.AnchorPoint = Vector2.new(1,0)
     close.Position = UDim2.new(1,-6,0,6)
@@ -78,8 +78,8 @@ function Popup.Create(gui, activeTab)
     description.TextXAlignment = Enum.TextXAlignment.Left
     description.TextYAlignment = Enum.TextYAlignment.Top
     description.TextWrapped = true
-    local use = text(card,"TextButton","ItemAction",14,activeTab.Text,true)
-    use.BackgroundColor3 = activeTab.Background
+    local use = text(card,"TextButton","ItemAction",14,buttonStyle.Accent,true)
+    use.BackgroundColor3 = buttonStyle.SelectedFill
     use.BackgroundTransparency = 0
     use.AnchorPoint = Vector2.new(0,1)
     use.Position = UDim2.new(0,10,1,-9)

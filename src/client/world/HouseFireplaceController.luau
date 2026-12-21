@@ -22,7 +22,7 @@ local started = false
 local Registry = require(script.Parent:WaitForChild("SocketSpatialRegistry"))
 local FONT = Enum.Font.GothamBold
 local GOLD = Color3.fromRGB(255, 227, 155)
-local STYLE = table.freeze({titleFont=FONT,titleColor=GOLD,showCollapseWhileRouted=true})
+local STYLE = table.freeze({titleFont=FONT,titleColor=GOLD,showCollapseWhileRouted=true,worldActionOnly=true})
 
 local function localized(key: string, english: string, russian: string): string
     return if Language.Has(key) then Language.Translate(key)

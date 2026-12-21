@@ -366,7 +366,8 @@ function RS:WaitForChild(name)
  return beforeWait(self,name)
 end
 local progressionFeedback={}
-cache.ProgressionToastView={Show=function(text,seconds,itemId)table.insert(progressionFeedback,{text,seconds,itemId})end}
+cache.ProgressionToastView={Show=function(text,seconds,itemId)table.insert(progressionFeedback,{text,seconds,itemId})end,
+ ShowAllMealsReady=function(text)table.insert(progressionFeedback,{text,allReady=true})end}
 cache.PerformanceProbe={Wrap=function(_,f)return f end}
 cache.CameraController={CursorPoint=function()return {X=.5,Y=.5}end}
 cache.FloatingResourceFeedback={}
@@ -440,8 +441,12 @@ for _,profile in ipairs({"desktop","mobile"}) do
  graphicalFeedback.OnClientEvent:Fire({kind="meal_ready",itemId=45,text="untrusted fallback is ignored"})
  assert(#progressionFeedback==count+1 and progressionFeedback[count+1][1]==lang.Translate("hud.meal_ready") and progressionFeedback[count+1][2]==3 and progressionFeedback[count+1][3]==45)
  assert(not box.Visible)
+ graphicalFeedback.OnClientEvent:Fire({kind="all_meals_ready",itemId=45,text="unused"})
+ local summary=progressionFeedback[count+2]
+ assert(#progressionFeedback==count+2 and summary.allReady and summary[2]==nil and not box.Visible)
+ assert(summary[1]==(if profile=="mobile" then "Все блюда готовы!" else "All meals are ready!"))
  graphicalFeedback.OnClientEvent:Fire({kind="toast",text="Блюдо готово"})
- assert(box.Visible and generic.Text=="Блюдо готово" and #progressionFeedback==count+1)
+ assert(box.Visible and generic.Text=="Блюдо готово" and #progressionFeedback==count+2)
  assert(box.Position.Y.Scale==.83 and box.Position.Y.Offset==-9 and generic.TextSize==16)
  local expiration=table.remove(delays);assert(expiration[1]==3);expiration[2]()
  assert(not box.Visible)
@@ -985,6 +990,33 @@ group,panel,primary,secondary=world()
 assert(not panel:FindFirstChild("InteractionAction_Info"))
 primary.Activated:Fire()
 assert(#openedCook==n+1 and #requests==clickTotal)
+-- Opening inventory removes world hit targets immediately; a queued click/F from
+-- the old row cannot toggle or interact, and reopening uses only the new F/Fire action.
+socket.Name="fireplace_01_socket"
+source=socket
+fire.fuelStage="embers";fireState(fire)
+for _,profile in ipairs({"desktop","mobile"}) do
+ settings.Preview(profile,interactionCfg())
+ group,panel,primary,secondary=world()
+ local main,fireButton=primary,infoIcon()
+ local count,remoteCount=toggles,#requests
+ local function hit(button)
+  if profile=="desktop" then controls.InputBegan:Fire({KeyCode=f},false)
+  else button.Activated:Fire() end
+ end
+ collapsed=false
+ hit(fireButton);assert(toggles==count+1 and collapsed)
+ playerGui:SetAttribute("Game1InventoryInputBlocked",true)
+ assert(not playerGui:FindFirstChild("Game1HousePrompt") and not routed)
+ hit(fireButton);fireButton.Activated:Fire();main.Activated:Fire()
+ assert(toggles==count+1 and #requests==remoteCount and collapsed)
+ heartbeat:Fire(.11);assert(not playerGui:FindFirstChild("Game1HousePrompt"))
+ playerGui:SetAttribute("Game1InventoryInputBlocked",nil)
+ group=assert(playerGui:FindFirstChild("Game1HousePrompt"));panel=assert(group:FindFirstChild("Panel"))
+ local currentInfo=infoIcon()
+ assert(currentInfo~=fireButton and collapsed)
+ hit(currentInfo);assert(toggles==count+2 and not collapsed and #requests==remoteCount)
+end
 return true`].join('\n');
  try{assert.deepEqual(await vm.loadstring(source,'npc-prompt-presentation',true)(),[true]);}catch(e){const line=Number(String(e).match(/:(\d+):/)?.[1]);if(line)console.error(source.split('\n').slice(line-4,line+3).join('\n'));throw e;}
  console.log('PASS: authored NPC prompt sizing and native input; independent world actions; mobile lanes, PC passive E/F pulse plus unbound cold pot, wood/fire distinction, cook menu authority');

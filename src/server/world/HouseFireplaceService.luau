@@ -584,9 +584,13 @@ settleCook = function(state: State, at: number)
     if ready or started then syncAttributes(state) end
     if ready then
         WorldAudio.Emit("cook_ready", state.potMountSocket)
-        local recipe = Book.Resolve(ready)
-        if recipe then
-            notify(state.cookOwner, {kind = "meal_ready", itemId = recipe.result.itemId})
+        if not CookQueue.HasOutstanding(state.queue) then
+            notify(state.cookOwner, {kind = "all_meals_ready"})
+        else
+            local recipe = Book.Resolve(ready)
+            if recipe then
+                notify(state.cookOwner, {kind = "meal_ready", itemId = recipe.result.itemId})
+            end
         end
     end
     if started then WorldAudio.Emit("cook_start", state.potMountSocket) end

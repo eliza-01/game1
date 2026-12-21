@@ -6,7 +6,7 @@ local ICON_PADDING = 2
 local ICON_SIZE = ROW_HEIGHT - 2 * ICON_PADDING
 local LABEL_LEFT = 64
 
-function KeyList.Create(parent)
+function KeyList.Create(parent, surface)
     local list = Instance.new("ScrollingFrame")
     list.Name = "Keys"
     list.Size = UDim2.fromScale(1,1)
@@ -49,7 +49,8 @@ function KeyList.Create(parent)
                 row.LayoutOrder = i
                 row.Size = UDim2.new(1,-8,0,ROW_HEIGHT)
                 row.BorderSizePixel = 0
-                row.BackgroundColor3 = Color3.fromRGB(35,47,55)
+                row.BackgroundColor3 = surface.Fill
+                row.BackgroundTransparency = surface.Transparency
                 row.ZIndex = parent.ZIndex + 1
                 row.Parent = list
                 local corner = Instance.new("UICorner")

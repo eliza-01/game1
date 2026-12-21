@@ -3,6 +3,7 @@
 local TextService = game:GetService("TextService")
 local client = script.Parent.Parent
 local Icons = require(client:WaitForChild("HudIcons"))
+local ProgressionToast = require(client:WaitForChild("combat"):WaitForChild("ProgressionToastView"))
 local Language = require(client:WaitForChild("localization"):WaitForChild("LanguageState"))
 local View = {}
 
@@ -106,8 +107,7 @@ function View.Create(playerGui: PlayerGui)
     gui.Parent = playerGui
 
     local box = frame("Receipt", gui)
-    box.AnchorPoint = Vector2.new(.5, .5)
-    box.Position = UDim2.fromScale(.5, .5)
+    box.AnchorPoint = Vector2.new(.5, 0)
     box.BackgroundColor3 = Color3.fromRGB(21, 29, 38)
     box.BackgroundTransparency = 0.12
     box.Visible = false
@@ -130,9 +130,31 @@ function View.Create(playerGui: PlayerGui)
     local mountedLarge: string? = nil
     local mountedSmall: string? = nil
 
+    local function positionLarge()
+        if not largeEntry then
+            ProgressionToast.SetReceiptHeight(0)
+            return
+        end
+        local size,origin = gui.AbsoluteSize,gui.AbsolutePosition
+        local x,y = size.X/2,math.max(8,8-origin.Y) -- Progression HUD disabled or not mounted yet.
+        local occupied = 0
+        local anchor = ProgressionToast.Anchor()
+        if anchor then
+            local absolute,bounds=anchor.AbsolutePosition,anchor.AbsoluteSize
+            local half=box.Size.X.Offset/2
+            local minX=math.min(size.X/2,8+half)
+            x=math.clamp(absolute.X-origin.X+bounds.X/2,minX,size.X-minX)
+            local target=absolute.Y-origin.Y+bounds.Y+ProgressionToast.TopGapPx
+            y=math.max(0,target)
+            occupied=box.Size.Y.Offset+y-target
+        end
+        box.Position=UDim2.fromOffset(x,y)
+        ProgressionToast.SetReceiptHeight(occupied)
+    end
+
     local function layoutLarge()
         local entry = largeEntry
-        if not entry then return end
+        if not entry then positionLarge();return end
         local maxWidth = math.max(100, gui.AbsoluteSize.X - 24)
         local fontSize, size, gap, pad, height = 20, 32, 8, 14, 48
         if maxWidth < 320 then fontSize, size, gap, pad, height = 17, 26, 6, 10, 42 end
@@ -154,6 +176,7 @@ function View.Create(playerGui: PlayerGui)
             mountedLarge = key
             Icons.Mount(icon, key)
         end
+        positionLarge()
     end
 
     local bag: ScreenGui? = nil
@@ -252,12 +275,18 @@ function View.Create(playerGui: PlayerGui)
         layoutSmall()
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
-    gui:GetPropertyChangedSignal("AbsolutePosition"):Connect(layoutSmall)
+    gui:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+        positionLarge()
+        layoutSmall()
+    end)
+    local anchorLink = ProgressionToast.WatchAnchor(positionLarge)
     local locale = Language.Changed:Connect(layout)
     gui.Destroying:Once(function()
         added:Disconnect()
         removed:Disconnect()
         locale:Disconnect()
+        anchorLink:Disconnect()
+        ProgressionToast.SetReceiptHeight(0)
         release(bagLinks)
         release(toggleLinks)
     end)

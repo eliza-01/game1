@@ -1,4 +1,4 @@
--- Confirmed quest grants and purchases use the centre overlay.
+-- Confirmed quest grants and purchases use the progression overlay.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Shared = RS:WaitForChild("Game1Shared")

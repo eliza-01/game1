@@ -140,7 +140,9 @@ local rows={
 }
 local changes=object("RemoteEvent");changes.OnClientEvent=sig();changes.Name="ItemInventoryChanged"
 local get=object("RemoteFunction");get.Name="GetItemInventory";get:SetAttribute("InventoryMode","session_owned")
-function get:InvokeServer()return {enabled=true,ready=true,items=rows,revision=revision,keys={}}end
+function get:InvokeServer()return {enabled=true,ready=true,items=rows,revision=revision,keys={
+ {kind="door",ownerName="Test owner",plotIndex=3},{kind="chest",ownerName="Test owner",plotIndex=3},
+}}end
 local equipped={}
 local use=object("RemoteFunction");use.Name="UseOwnedInventoryItem"
 local deferCommit,fail,nextLoadout,expectedLast,replacement=false,false,nil,nil,nil
@@ -208,7 +210,7 @@ end
 local function warn(_)end
 local script={Parent=node("Inventory")};script.Parent.Parent=node("Client");script.Parent.Parent.Parent=node("ClientRoot")
 local defs={}
-local sprites={};for _,name in {"InventoryToggle","Coins","GearHead","GearShoulders","GearUpper","GearGloves","GearLower","GearBoots","Attack","Aim","Jump","QuestToggle","SkillsToggle","Settings"}do sprites[name]=name end
+local sprites={};for _,name in {"InventoryToggle","Coins","HouseKey","ChestKey","GearHead","GearShoulders","GearUpper","GearGloves","GearLower","GearBoots","Attack","Aim","Jump","QuestToggle","SkillsToggle","Settings"}do sprites[name]=name end
 local rects={};for _,name in pairs(sprites)do rects[name]={0,0,20,20} end
 rects["frame.badge"]={768,256,128,128}
 rects["button.emotes"]={384,256,128,128}
@@ -266,13 +268,21 @@ local function cornerBadge(badge, slot)
  assert(badge.AnchorPoint.X==1 and badge.AnchorPoint.Y==1)
  assert(badge.Position.X.Scale==1 and badge.Position.Y.Scale==1 and badge.Position.X.Offset==0 and badge.Position.Y.Offset==0)
  assert(badge.TextXAlignment==Enum.TextXAlignment.Right and badge.TextYAlignment==Enum.TextYAlignment.Bottom)
- assert(badge.BackgroundTransparency==1 and badge.TextColor3==all.BackgroundColor3 and badge.TextStrokeColor3==all.TextColor3)
+ local accent=mod("InventoryPanel").AccentStyle
+ assert(badge.BackgroundTransparency==1 and badge.TextColor3==accent.Background and badge.TextStrokeColor3==accent.Text)
  assert(badge.Font==Enum.Font.BuilderSansExtraBold and badge.Active==false and badge.Size.X.Offset<=slot.Size.X.Offset)
 end
 for _,i in {1,2,3}do cornerBadge(amount(i),item(i)) end
 for _,i in {1,2,10}do cornerBadge(key(i),assert(bar:FindFirstChild("Shortcut"..i))) end
 local hot1=assert(bar:FindFirstChild("Shortcut1"));local hot2=assert(bar:FindFirstChild("Shortcut2"));local hot10=assert(bar:FindFirstChild("Shortcut10"))
 assert(hot1.Text=="" and hot2.Text=="" and not hot1:FindFirstChild("ItemCount") and not hot2:FindFirstChild("ItemCount"))
+local function assignmentFrame(button)
+ local rim=button:FindFirstChild("AssignmentFrame")
+ return rim and rim.Enabled==true
+end
+local desktopPage=assert(bar:FindFirstChild("HotbarPage"))
+local originalBarZ,originalPageZ,originalHotZ=bar.ZIndex,desktopPage.ZIndex,hot1.ZIndex
+assert(not panel.Visible and not assignmentFrame(hot1))
 local function picture(button,viewScale)
  local icon=assert(button:FindFirstChild("MaterialIcon"));local spriteCanvas=assert(icon:FindFirstChild("HudIcon"))
  local sprite=assert(spriteCanvas:FindFirstChild("AtlasSprite"));local empty=(button.Size.X.Offset-icon.Size.X.Offset)/2*viewScale
@@ -307,9 +317,17 @@ deferCommit=false
 gui.AbsolutePosition=Vector2.new(0,0)
 panel:FindFirstChild("Tab_gear").Activated:Fire()
 gui:FindFirstChild("InventoryToggle").Activated:Fire()
+assert(panel.Visible and assignmentFrame(hot1) and hot1.ZIndex>panel:FindFirstChild("Close").ZIndex)
+assert(hot1:FindFirstChild("AssignmentFrame").Color=="e1be6e" and hot1:FindFirstChild("AssignmentFrame").Thickness==1)
+assert(desktopPage.ZIndex>panel:FindFirstChild("Close").ZIndex and bar.ZIndex>panel.ZIndex)
+local onlyPage=bar:FindFirstChild("HotbarPage")
+local oldSlot=bindings.Bound(1)
+onlyPage.Activated:Fire();assert(bindings.Bound(1)~=oldSlot)
+onlyPage.Activated:Fire();assert(bindings.Bound(1)==oldSlot and desktopPage==onlyPage)
 local gear=assert(panel:FindFirstChild("WeaponHands"))
 local left=assert(gear:FindFirstChild("Weapon_left"));local right=assert(gear:FindFirstChild("Weapon_right"))
 local info=assert(gui:FindFirstChild("InventoryItemInfo"))
+assert(info.ZIndex>hot1.ZIndex and info.ZIndex>desktopPage.ZIndex)
 local desc=assert(info:FindFirstChild("DescriptionScroll"):FindFirstChild("ItemDescription"))
 local action=assert(info:FindFirstChild("ItemAction"))
 local name=assert(info:FindFirstChild("ItemName"))
@@ -358,7 +376,46 @@ place(item(1),310,100);place(item(2),374,100);place(item(3),438,100)
 place(item(4),502,100);place(item(5),566,100);place(item(6),630,100);place(item(7),694,100);place(item(8),758,100)
 place(left,57,246);place(right,132,246)
 for i=1,10 do place(assert(bar:FindFirstChild("Shortcut"..i)),100+(i-1)*65,600) end
+do
+ local upper=bar:FindFirstChild("Shortcut8")
+ local oldEquip=#equipped
+ place(upper,right.AbsolutePosition.X,right.AbsolutePosition.Y)
+ drop(item(1),upper,M1)
+ assert(bindings.Bound(8)==1 and #equipped==oldEquip,"visible hotbar drop must beat an underlying equipment slot")
+ bindings.Clear(8)
+ place(upper,100+(8-1)*65,600)
+ changes.OnClientEvent:Fire({items=rows,revision=revision})
+end
 local function art(b)return b:FindFirstChild("MaterialIcon") end
+function assertInventoryTone(window, popup)
+ local tabs=assert(window:FindFirstChild("Tab_all"))
+ local idle=assert(window:FindFirstChild("Tab_keys"))
+ local close=window:FindFirstChild("Close")
+ assert(close.BackgroundColor3=="191b1f" and popup:FindFirstChild("Dismiss").BackgroundColor3==close.BackgroundColor3)
+ assert(tabs.BackgroundColor3=="382f23" and tabs.TextColor3=="ddbb73" and idle.BackgroundColor3=="191b1f")
+ local use=popup:FindFirstChild("ItemAction")
+ assert(use.BackgroundColor3==tabs.BackgroundColor3 and use.TextColor3==tabs.TextColor3)
+ local cell=window:FindFirstChild("Inventory"):FindFirstChild("ItemGrid"):FindFirstChild("Item1")
+ assert(cell:FindFirstChildOfClass("UIStroke").Enabled==false and cell.Active and cell:FindFirstChildOfClass("UICorner"))
+ local gear=window:FindFirstChild("Equipment_head")
+ assert(gear.BackgroundColor3==close.BackgroundColor3 and gear:FindFirstChildOfClass("UIStroke"))
+ for _,slot in gear.Parent:FindFirstChild("WeaponHands"):GetChildren() do
+  if slot:IsA("GuiButton") then
+   assert(slot.BackgroundColor3==gear.BackgroundColor3 and slot.BackgroundTransparency==0 and slot:FindFirstChildOfClass("UIStroke"))
+  end
+ end
+end
+function assertKeyTone(window, skill, emote, visible)
+ local keys=window:FindFirstChild("Inventory"):FindFirstChild("Keys")
+ assert(keys.Visible==visible)
+ for i=1,2 do
+  local row=assert(keys:FindFirstChild("Key_"..i))
+  assert(row.BackgroundColor3==skill.BackgroundColor3 and row.BackgroundColor3==emote.BackgroundColor3)
+  assert(row.BackgroundTransparency==skill.BackgroundTransparency and row.BackgroundTransparency==emote.BackgroundTransparency)
+  assert(not row:FindFirstChildOfClass("UIStroke") and row:FindFirstChild("KeyType").Text~="")
+ end
+end
+assertInventoryTone(panel,info)
 local function assertBookParity(emote, skill)
  assert(emote.ClassName==skill.ClassName and not emote:FindFirstChildOfClass("UIStroke")
      and not skill:FindFirstChildOfClass("UIStroke"))
@@ -421,9 +478,9 @@ assert(#equipped==oldCount and bindings.Bound(2)==1 and bindings.Bound(1)==3)
 local shortcut2=bar:FindFirstChild("Shortcut2")
 do
  local idle=shortcut2.BackgroundColor3
- assert(not shortcut2:FindFirstChildOfClass("UIStroke") and shortcut2.BackgroundTransparency==.1)
+ assert(assignmentFrame(shortcut2) and shortcut2.BackgroundTransparency==.1)
  click(shortcut2,M1);assert(#equipped==oldCount+1 and equipped[#equipped]=="modern-axe")
- assert(shortcut2.BackgroundColor3~=idle and not shortcut2:FindFirstChildOfClass("UIStroke"))
+ assert(shortcut2.BackgroundColor3~=idle and assignmentFrame(shortcut2))
  click(shortcut2,M1)
  assert(shortcut2.BackgroundColor3==idle and right:FindFirstChildOfClass("UIStroke"))
  assert(equipped[#equipped]=="" and expectedLast=="modern-axe" and art(item(1)) and not art(right))
@@ -599,10 +656,12 @@ for _,hand in ipairs({left,right}) do
 end
 local mats=panel:FindFirstChild("Tab_materials")
 mats.Activated:Fire()
+assert(item(1):FindFirstChildOfClass("UIStroke").Enabled)
 assert(not art(item(5)))
 setRows({ax5,tool1,gold13})
 location(item(13),0,0);assert(art(item(13)))
 panel:FindFirstChild("Tab_gear").Activated:Fire()
+assert(item(1):FindFirstChildOfClass("UIStroke").Enabled)
 location(item(1),0,0);location(item(5),pitch,0);assert(not art(item(13)))
 all.Activated:Fire();location(item(13),2*pitch,0)
 commit("modern-axe") -- equipped item is in the hand, not a phantom empty cell.
@@ -610,8 +669,10 @@ location(item(1),0,0);location(item(13),pitch,0)
 assert(not art(item(5)) and art(right) and bindings.Bound(8)==5)
 panel:FindFirstChild("Tab_keys").Activated:Fire()
 assert(not item(1).Visible and not item(5).Visible and not item(13).Visible)
+assert(panel:FindFirstChild("Inventory"):FindFirstChild("Keys").Visible)
+assert(assignmentFrame(hot1))
 all.Activated:Fire()
-assert(item(1).Visible and item(13).Visible)
+assert(item(1).Visible and item(13).Visible and not item(1):FindFirstChildOfClass("UIStroke").Enabled)
 commit("");setRows(oldRows)
 
 do
@@ -642,6 +703,7 @@ do
   assert(emotesIcon.ImageRectOffset.X==384 and emotesIcon.ImageRectOffset.Y==256)
   emotesToggle.Activated:Fire()
   assert(library.Visible and not panel.Visible)
+  assert(bar.ZIndex==originalBarZ and desktopPage.ZIndex==originalPageZ and hot1.ZIndex==originalHotZ and not assignmentFrame(hot1))
   local book=assert(library:FindFirstChild("ActionLibraryGrid"))
   local clap=assert(book:FindFirstChild("SocialList"):FindFirstChild("clap"))
   local hot5=assert(bar:FindFirstChild("Shortcut5"))
@@ -651,10 +713,12 @@ do
   assert(bindings.BoundItem(5).socialSlot=="clap")
   click(hot5,M1);assert(lastEmote=="clap")
   skillsToggle.Activated:Fire()
-  assert(library.Visible and not panel.Visible)
+  assert(library.Visible and not panel.Visible and not assignmentFrame(hot1))
   local skills=assert(book:FindFirstChild("SkillGrid"))
   local skill1,skill2=assert(skills:FindFirstChild("Skill1")),assert(skills:FindFirstChild("Skill2"))
-  assertBookParity(book:FindFirstChild("SocialList"):FindFirstChild("bow"),skill1)
+  local bow=book:FindFirstChild("SocialList"):FindFirstChild("bow")
+  assertBookParity(bow,skill1)
+  assertKeyTone(panel,skill1,bow,false)
   assert(skill1.Visible and skill2.Visible and not skills:FindFirstChild("Skill3").Visible)
   assert(not skill1:FindFirstChildOfClass("UIStroke") and not skill2:FindFirstChildOfClass("UIStroke"))
   assert(skill1.BackgroundTransparency==.1 and skill1:FindFirstChildOfClass("UICorner"))
@@ -841,6 +905,15 @@ local mobileStack=mobileBag:FindFirstChild("Item2")
 cornerBadge(mobileStack:FindFirstChild("ItemCount"),mobileStack)
 local phoneBag=phone:FindFirstChild("InventoryPanel")
 mobileToggle.Activated:Fire();assert(phoneBag.Visible)
+assertInventoryTone(phoneBag,phone:FindFirstChild("InventoryItemInfo"))
+do
+ local footer=assert(phoneBag:FindFirstChild("InventoryPages"))
+ local prev,next=footer:FindFirstChild("Previous"),footer:FindFirstChild("Next")
+ assert(prev.BackgroundColor3=="191b1f" and next.BackgroundColor3==prev.BackgroundColor3 and prev.BackgroundTransparency>.1)
+ assert(not prev.Active and not prev.Interactable and next.Active and next.Interactable and next.BackgroundTransparency==0)
+ next.Activated:Fire();assert(prev.Interactable and not next.Interactable)
+ prev.Activated:Fire()
+end
 local mt=assert(phoneBag:FindFirstChild("QuestToggleMobile"))
 local close=assert(phoneBag:FindFirstChild("Close"))
 assert(mt.Visible and mt.Parent==phoneBag and not phone:FindFirstChild("QuestToggle").Visible)
@@ -1005,9 +1078,15 @@ do
   assert(bindings.BoundItem(1).skillId=="town_teleport")
   local dock1,dock2=phone:FindFirstChild("ActionShortcut1"),phone:FindFirstChild("ActionShortcut2")
   assert(dock1.Visible and dock2.Visible and not dock1:FindFirstChild("ShortcutKey").Visible)
-  for _,button in {phoneSkill,phoneShort1,dock1,dock2} do
-   assert(not button:FindFirstChildOfClass("UIStroke") and button.BackgroundTransparency==.1)
+  assert(not phoneSkill:FindFirstChildOfClass("UIStroke") and phoneSkill.BackgroundTransparency==.1)
+  for _,button in {phoneShort1,dock1,dock2} do
+   assert(assignmentFrame(button) and button.BackgroundTransparency==.1)
+   assert(button.ZIndex>phoneBag:FindFirstChild("Close").ZIndex)
   end
+  local touchPage=assert(touchBar:FindFirstChild("HotbarPage"))
+  assert(touchPage.ZIndex>phoneBag:FindFirstChild("Close").ZIndex)
+  touchPage.Activated:Fire();assert(not bindings.BoundItem(1))
+  touchPage.Activated:Fire();assert(bindings.BoundItem(1).skillId=="town_teleport")
   assert(dock1:FindFirstChildOfClass("UICorner").CornerRadius.Scale==.5)
   place(dock1,306,538);place(dock2,345,486)
   local beforeAssign=skillRequest.last
@@ -1030,7 +1109,12 @@ do
   assert(not touchBar:FindFirstChild("Shortcut7").Visible and not skillMask(touchBar:FindFirstChild("Shortcut7")))
   phoneBag:FindFirstChild("Tab_social").Activated:Fire()
   local emote=phoneBag:FindFirstChild("Inventory"):FindFirstChild("SocialList"):FindFirstChild("wave")
-  assertBookParity(emote.Parent:FindFirstChild("bow"),phoneSkill)
+  local bow=emote.Parent:FindFirstChild("bow")
+  assertBookParity(bow,phoneSkill)
+  phoneBag:FindFirstChild("Tab_keys").Activated:Fire()
+  assertKeyTone(phoneBag,phoneSkill,bow,true)
+  assert(assignmentFrame(dock1))
+  phoneBag:FindFirstChild("Tab_social").Activated:Fire()
   place(emote,305,270)
   click(emote,TOUCH);assert(lastEmote=="hi")
   drop(emote,dock2,TOUCH)
@@ -1038,6 +1122,8 @@ do
   local previous=lastEmote;click(dock2,TOUCH);assert(lastEmote==previous)
   bindings.SetPage(2);assert(bindings.BoundItem(1,true).skillId=="town_teleport");bindings.SetPage(1)
   phoneBag:FindFirstChild("Close").Activated:Fire()
+  assert(not assignmentFrame(phoneShort1) and not assignmentFrame(dock1) and not assignmentFrame(dock2))
+  assert(phoneShort1.ZIndex==originalHotZ and touchPage.ZIndex==originalPageZ)
   assert(shown(phoneShort1) and shown(dock1) and not shown(phoneSkill))
   click(dock2,TOUCH);assert(lastEmote=="hi")
   advance(30)
@@ -1438,10 +1524,12 @@ do
  assert(look==1 and moving==oldMoves,"an actual skill shortcut leaked touch to the world")
  mobileToggle.Activated:Fire()
  assert(phoneBag.Visible and not touchGui.Enabled)
+ phoneBag:FindFirstChild("Tab_all").Activated:Fire()
+ assert(liveShort.Visible and assignmentFrame(liveShort))
  dragWorld(origin.X+60,origin.Y+height-65);dragWorld(origin.X+width*.62,origin.Y+height*.31)
  assert(look==1 and moving==oldMoves,"inventory modal did not suspend locomotion and camera")
  phoneBag:FindFirstChild("Close").Activated:Fire()
- assert(touchGui.Enabled)
+ assert(touchGui.Enabled and not assignmentFrame(liveShort))
  dragWorld(origin.X+width*.62,origin.Y+height*.31)
  assert(look==2,"camera did not resume on inventory close")
  ui.GetGuiObjectsAtPosition=getHits
@@ -1455,9 +1543,10 @@ return true
 `;
 try {
  for (const [name,path] of Object.entries(modules)) vm.loadstring(read(path),name,true);
- const source=[pre,...Object.entries(modules).map(([name,path])=>'defs.'+name+'=function()\n'+read(path)+'\nend'),"local ok,value=xpcall(function()\n"+post+"\nend,debug.traceback) if not ok then print(value) end return ok"].join('\n');
+ const source=[pre,...Object.entries(modules).map(([name,path])=>'defs.'+name+'=function()\n'+read(path)+'\nend'),"local ok,value=xpcall(function()\n"+post+"\nend,debug.traceback) if not ok then error(value,0) end return ok"].join('\n');
  try {assert.deepEqual(await vm.loadstring(source,'inventory-slot-attach',true)(),[true]);} catch(e) {const i=Number(String(e).match(/:([0-9]+):/)?.[1]); if(i) console.error(source.split(String.fromCharCode(10)).slice(i-3,i+2).join(String.fromCharCode(10))); throw e;}
- console.log('PASS: Emotes and Skills match slot/art geometry on desktop and touch; direct click/tap and hotbar/dock drag preserved.');
+console.log("PASS: identical Key/Skills/Emotes fills in both profiles; All grid alone lacks its resting rim, equipment and controls use dark fills, active/disabled states and foreground rims preserved.");
+ console.log('PASS: PC/touch assignment rims and live foreground hotbar/page control, exact restoration, overlapping drop priority, and emote/skill gestures.');
  console.log('PASS: distinct town/house art and ID-only intents on desktop and touch, no destination toggle, Skills tab localized fallback, independent server-confirmed skill icon cooldown, clockwise quarters, active countdown, expiry, failure notices, rebind, page and touch');
  console.log('PASS: Controller.Attach pointer/keyboard/touch; inventory item information and consumption; confirmed hotbar toggles, same-GUID double click, GUID drop to either hand, native bow, two-handed and pair layouts, hover and touch skill hint, linked-hand icon drag, stale/cancel guards, transparent corner numbers, 5 touch/10 desktop, stable preferred-input alternation, portrait/landscape safe-area footer and no overlap with the actual stick/dock.');
 } finally {vm.destroy();}

@@ -505,21 +505,20 @@ function Controller.Attach(wallet, plate)
         if state.moving or (position-state.origin).Magnitude>=state.threshold then
             inspectionClick=nil
             if open and state.assignable and state.device~=Enum.UserInputType.MouseButton2 then
-                if view.IsHandTarget(position) then
-                    -- Either slot requests the same main loadout. Its server-confirmed
-                    -- weapon profile chooses the hands; a drop never toggles, consumes
-                    -- an item, or changes any hotbar shortcut.
-                    if state.kind~="hand" and actionFor(row)=="equip" then useRow(row,false) end
-                    return
-                end
                 local target,toDock=view.ShortcutAt(position)
                 if target then
+                    -- A visible foreground shortcut owns drops over a hand
+                    -- slot behind it, including authored HUD offsets.
                     if state.kind=="hotbar" or state.kind=="dock" then
                         bindings.Move(state.index,target,state.kind=="dock",toDock)
                     elseif row.socialSlot then bindings.AssignSocial(target,row,toDock)
                     elseif row.skillId then bindings.AssignSkill(target,row,toDock)
                     elseif not toDock then bindings.Assign(target,row.slot) end
                     render()
+                elseif view.IsHandTarget(position) then
+                    -- Either slot requests the same main loadout. Its server-confirmed
+                    -- weapon profile chooses the hands; a drop never toggles or consumes.
+                    if state.kind~="hand" and actionFor(row)=="equip" then useRow(row,false) end
                 end
             end
             return

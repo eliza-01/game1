@@ -1,6 +1,6 @@
 [CmdletBinding()]param(
     [switch]$InstallPlugin,[switch]$Status,[switch]$Restart,
-    [ValidateSet('start','stop','status')][string]$Action
+    [ValidateSet('start','stop','status','ensure')][string]$Action
 )
 $erroractionpreference = 'stop'
 $root = $psscriptroot
@@ -21,11 +21,19 @@ if ($action) {
     $identity = whoami /user /fo csv /nh | convertfrom-csv -header account,sid
     if ($lastexitcode -ne 0 -or -not $identity.sid) { throw 'cannot verify the interactive Windows user' }
     $owner = "$env:userdomain\$env:username"
+    $acceptedOwners = @($owner, $identity.sid)
+    if ($env:userdomain -eq $env:computername) { $acceptedOwners += $env:username }
+    # Task Scheduler CIM exposes numeric state, interactive logon, and least privilege.
+    $taskDisabled = 1
+    $interactiveLogon = 3
+    $leastPrivilege = 0
     $task = get-scheduledtask -taskname $taskName -taskpath '\' -erroraction silentlycontinue
+    if ($action -eq 'ensure' -and (-not $task -or [int]$task.state -eq $taskDisabled)) { return }
     if ($task -and ($task.actions.count -ne 1 -or $task.actions[0].execute -ne $pythonw -or
                    $task.actions[0].arguments -ne $arguments -or $task.actions[0].workingdirectory -ne $root -or
-                   $task.principal.userid -notin @($owner,$identity.sid) -or
-                   $task.principal.logontype -ne 'Interactive' -or $task.principal.runlevel -ne 'Limited')) {
+                   $task.principal.userid -notin $acceptedOwners -or
+                   [int]$task.principal.logontype -ne $interactiveLogon -or
+                   [int]$task.principal.runlevel -ne $leastPrivilege)) {
         throw 'the task name is already in use with a different action; it was not changed'
     }
     function read-managed-rojo {
@@ -45,11 +53,15 @@ if ($action) {
             } elseif ($managed.listening -and -not $managed.childPid) { write-host "port $managedPort already occupied; listener untouched" }
             elseif ($managed.managed -or $managed.reserved) { write-host 'managed rojo waiting to start or retry' }
             else { write-host 'managed rojo is stopped' }
-            if ($task) { write-host "logon task: $($task.state)" }
+            if ($task) {
+                $taskLabel = @('Unknown','Disabled','Queued','Ready','Running')[[int]$task.state]
+                write-host "logon task: $taskLabel"
+            }
             write-host "log: $($managed.log)"
         }
-        'start' {
+        { $_ -in @('start','ensure') } {
             $managed = read-managed-rojo
+            if ($action -eq 'ensure' -and $managed.managed) { return }
             if ($managed.listening -and -not ($managed.managed -and $managed.childPid)) {
                 throw "port $managedPort already occupied; its listener was not stopped"
             }
@@ -79,13 +91,17 @@ if ($action) {
                 }
                 $task = register-scheduledtask @taskArgs
             }
-            if ($task.state -eq 'Disabled') { enable-scheduledtask -inputobject $task | out-null }
+            if ($action -eq 'start' -and [int]$task.state -eq $taskDisabled) {
+                enable-scheduledtask -inputobject $task | out-null
+            }
             if (-not $managed.managed) { start-scheduledtask -taskname $taskName -taskpath '\' }
             write-host 'managed rojo requested; check .\sync.ps1 -action status'
         }
         'stop' {
             # Stop the logon trigger before signaling the owned child's job.
-            if ($task -and $task.state -ne 'Disabled') { disable-scheduledtask -inputobject $task | out-null }
+            if ($task -and [int]$task.state -ne $taskDisabled) {
+                disable-scheduledtask -inputobject $task | out-null
+            }
             & $python -B $supervisor stop $project $managedPort
             if ($lastexitcode -ne 0) { throw 'managed Rojo did not confirm shutdown' }
         }

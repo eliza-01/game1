@@ -3,6 +3,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Core = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("world"):WaitForChild("HouseHingeCollider"))
 local Collision = {}
+-- Store only the exact door-owned parts whose collision this service changed.
+-- Keep it across a live rebind of the same exposed door, without a Place
+-- attribute or strong reference to discarded geometry.
+local doorDefaults = setmetatable({}, {__mode = "k"})
 function Collision.Bind(house, bindings)
     local byName, invalid = {}, {}
     for name in bindings do byName[name] = {} end
@@ -66,6 +70,20 @@ end
 function Collision.Restore(snapshot)
     for part, wasCollidable in snapshot do
         if part.Parent then part.CanCollide=wasCollidable end
+    end
+end
+function Collision.SetDoorPassable(items, passable)
+    for _, item in items do
+        local part = item.part
+        if not part.Parent then continue end
+        local authored = doorDefaults[part]
+        if passable then
+            if authored == nil then doorDefaults[part] = part.CanCollide end
+            part.CanCollide = false
+        elseif authored ~= nil then
+            part.CanCollide = authored
+            doorDefaults[part] = nil
+        end
     end
 end
 return table.freeze(Collision)

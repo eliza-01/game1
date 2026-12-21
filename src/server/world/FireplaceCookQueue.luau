@@ -32,6 +32,13 @@ function CookQueue.HasWork(queue: State, id: string): boolean
     return row ~= nil and row.completed < row.total
 end
 
+function CookQueue.HasOutstanding(queue: State): boolean
+    for _, row in pairs(queue.rows) do
+        if row.completed < row.total then return true end
+    end
+    return false
+end
+
 function CookQueue.Add(queue: State, id: string, seconds: number)
     local row = queue.rows[id]
     if not row then

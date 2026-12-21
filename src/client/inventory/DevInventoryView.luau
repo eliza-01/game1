@@ -12,15 +12,18 @@ local Controls = require(script.Parent.Parent:WaitForChild("HudControlView"))
 local GAP = 4
 local MIN_HOTBAR_SLOT = 24
 local MAX_HOTBAR_SLOT = 48
-local EMPTY = Color3.fromRGB(25, 27, 31)
 local ITEM_PLACEHOLDER = Color3.fromRGB(0, 0, 0)
 local RED = Color3.fromRGB(164, 37, 39)
 local WHITE = Color3.fromRGB(247, 241, 238)
 local BORDER = Color3.fromRGB(100, 103, 111)
 local SELECTED = Color3.fromRGB(225, 190, 110)
-local ACTIVE_SHORTCUT_FILL = Color3.fromRGB(56, 47, 35)
-local SLOT_THEME = table.freeze({Empty = EMPTY, Unillustrated = ITEM_PLACEHOLDER, Legacy = RED,
-    Ink = WHITE, Border = BORDER, Badge = Panel.ActiveTabStyle,
+local SHOW_ALL_GRID_FRAME = false -- Only the All grid; true restores its original rim.
+local INVENTORY_CONTENT_LAYER = 30
+local ASSIGNMENT_LAYER = 37
+local ITEM_POPUP_LAYER = 44
+local SLOT_THEME = table.freeze({Empty = Panel.CollectionStyle.Fill, FillTransparency = Panel.CollectionStyle.Transparency,
+    Unillustrated = ITEM_PLACEHOLDER, Legacy = RED,
+    Ink = WHITE, Border = BORDER, Badge = Panel.AccentStyle,
     EquipmentFill = Panel.EquipmentStyle.Fill, EquipmentCornerPx = Panel.EquipmentStyle.CornerPx})
 local RIMLESS_SLOT_THEME = table.clone(SLOT_THEME)
 RIMLESS_SLOT_THEME.Border = nil
@@ -34,6 +37,12 @@ local function frame(parent, name, z)
     object.ZIndex = z
     object.Parent = parent
     return object
+end
+
+local function stylePageControl(button, enabled)
+    button.BackgroundTransparency = if enabled then 0 else .45
+    button.TextTransparency = if enabled then 0 else .6
+    button.Active, button.Interactable, button.AutoButtonColor = enabled, enabled, enabled
 end
 
 local function createHandHint(gui, button)
@@ -56,8 +65,8 @@ local function createHandHint(gui, button)
     hint.Name = "LeftHandSkillHint"
     hint.AutoLocalize = false
     hint.Size = UDim2.fromOffset(168,32)
-    hint.BackgroundColor3 = Panel.ActiveTabStyle.Text
-    hint.TextColor3 = Panel.ActiveTabStyle.Background
+    hint.BackgroundColor3 = Panel.AccentStyle.Text
+    hint.TextColor3 = Panel.AccentStyle.Background
     hint.BorderSizePixel = 0
     hint.Font = Enum.Font.GothamBold
     hint.TextSize = 14
@@ -127,7 +136,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     local panel = Panel.Create(gui,config)
     local library = Panel.CreateActionLibrary(gui)
     local activeTab = "all"
-    local popup = Popup.Create(gui,Panel.ActiveTabStyle)
+    local popup = Popup.Create(gui,Panel.ButtonStyle)
     local hands, handVisuals = {}, {}
     for i, hand in ipairs({"left", "right"}) do
         local visual = SlotVisual.Create(panel.Hands, "Weapon_"..hand, 3, SLOT_THEME, config.StubLetters, nil, if hand == "left" then "GearLeftHand" else "GearRightHand")
@@ -155,12 +164,17 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         button.Name = name
         button.Position = UDim2.fromOffset(x,0)
         button.Size = UDim2.fromOffset(44,28)
-        button.BackgroundTransparency = 1
-        button.TextColor3 = Panel.ActiveTabStyle.Background
+        button.BackgroundColor3 = Panel.ButtonStyle.Fill
+        button.BackgroundTransparency = 0
+        button.BorderSizePixel = 0
+        button.TextColor3 = Panel.ButtonStyle.Accent
         button.Font = Enum.Font.GothamBold
         button.TextSize = 20
         button.Text = text
         button.ZIndex = 5
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0,6)
+        corner.Parent = button
         button.Parent = pagination
         return button
     end
@@ -170,12 +184,12 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     pageLabel.BackgroundTransparency = 1
     pageLabel.Position = UDim2.fromOffset(44,0)
     pageLabel.Size = UDim2.fromOffset(62,28)
-    pageLabel.TextColor3 = Panel.ActiveTabStyle.Background
+    pageLabel.TextColor3 = Panel.AccentStyle.Background
     pageLabel.Font = Enum.Font.GothamBold
     pageLabel.TextSize = 15
     pageLabel.ZIndex = 5
     pageLabel.Parent = pagination
-    local keyList = KeyList.Create(grid)
+    local keyList = KeyList.Create(grid,Panel.CollectionStyle)
     local function newBookSlot(parent, name)
         return SlotVisual.Create(parent, name, 4, RIMLESS_SLOT_THEME, config.StubLetters)
     end
@@ -235,13 +249,14 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     pageButton.Visible = shortcutsEnabled
     pageButton.ZIndex = 3
     pageButton.Parent = bar
-    Controls.Apply(pageButton,"HotbarPage",{frame=false,iconScale=1,color=Panel.ActiveTabStyle.Background})
+    Controls.Apply(pageButton,"HotbarPage",{frame=false,iconScale=1,color=Panel.AccentStyle.Background})
     bar.AnchorPoint = Vector2.new(0.5, 1)
     bar.Position = UDim2.new(0.5, 0, 1, -14)
     local inventory, hotbar = {}, {}
     local inventoryVisuals, hotbarVisuals = {}, {}
     for i = 1, config.InventorySlots do
         local visual = SlotVisual.Create(itemGrid, "Item" .. i, 3, SLOT_THEME, config.StubLetters)
+        visual.Stroke.Enabled = SHOW_ALL_GRID_FRAME
         inventory[i], inventoryVisuals[i] = visual.Button, visual
     end
     if shortcutsEnabled then
@@ -260,9 +275,10 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             if child:IsA("GuiObject") then child.ZIndex += offset end
         end
     end
-    -- Global ZIndex also orders siblings in the same ScreenGui.
-    raiseLayer(panel.Root,30)
-    raiseLayer(popup.Root,30)
+    -- Modal assignment layers are still the original, selectable controls.
+    -- The inspection popup and drag ghost remain above both shortcut banks.
+    raiseLayer(panel.Root,INVENTORY_CONTENT_LAYER)
+    raiseLayer(popup.Root,ITEM_POPUP_LAYER)
     raiseLayer(ghost,40)
 
     local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, QuestButtons = panel.QuestButtons, LibraryToggles = panel.LibraryToggles,
@@ -376,11 +392,26 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     local walletOrder = wallet.DisplayOrder
     local touchLayout, visibleCount
     local refreshGrid
-    local function updateDock()
-        local visible = touchLayout==true and (not panel.Root.Visible or activeTab=="skills" or activeTab=="social")
-        if dockVisible == visible then return end
-        dockVisible = visible
-        for _, button in ipairs(actionButtons) do button.Visible = visible end
+    local assignmentMode, dockFramed = false,false
+    local function updateShortcuts()
+        local editing=panel.Root.Visible
+        if assignmentMode~=editing then
+            assignmentMode=editing
+            -- With Global ZIndex, the entire live tree must move together:
+            -- icon, cooldown, click target, page button and key/feedback text.
+            raiseLayer(bar,if editing then ASSIGNMENT_LAYER else -ASSIGNMENT_LAYER)
+            for _, visual in ipairs(hotbarVisuals) do visual.SetAssignmentFrame(editing,SELECTED) end
+        end
+        local showDock=touchLayout==true
+        if dockVisible~=showDock then
+            dockVisible=showDock
+            for _, button in ipairs(actionButtons) do button.Visible=showDock end
+        end
+        local frameDock=showDock and editing
+        if dockFramed~=frameDock then
+            dockFramed=frameDock
+            for _, visual in ipairs(actionVisuals) do visual.SetAssignmentFrame(frameDock,SELECTED) end
+        end
     end
     local function resize()
         local width, height = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
@@ -435,7 +466,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
                 actionVisuals[i].Resize(box.size,1)
             end
         end
-        updateDock()
+        updateShortcuts()
         local count = visibleCount or 0
         if count == 0 then return end
         local columns, size, bottom, centerOffset, gap
@@ -497,6 +528,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         gui.ScreenInsets=if touch then Enum.ScreenInsets.CoreUISafeInsets else Enum.ScreenInsets.None
         -- Keep HUD anchors in the safe area, but let a dragged window extend past it.
         gui.ClipToDeviceSafeArea=false
+        updateShortcuts()
         resize()
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
@@ -547,7 +579,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         handHint.SetOpen(panel.Root.Visible)
         gui.DisplayOrder = if open then (if touchLayout then 1000 else 140) else 21
         wallet.DisplayOrder = if open and not touchLayout then 141 else walletOrder
-        updateDock()
+        updateShortcuts()
         drawCooldowns()
     end
     local inventoryPage = 1
@@ -565,6 +597,13 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     -- Pack the visible buttons, not the owned rows: a button still represents
     -- its original slot for inspection/drag, even when drawn in another cell.
     local emptySlots = {}
+    local gridFramed = SHOW_ALL_GRID_FRAME
+    local function presentGridFrame()
+        local framed = activeTab ~= "all" or SHOW_ALL_GRID_FRAME
+        if framed == gridFramed then return end
+        gridFramed = framed
+        for _, visual in ipairs(inventoryVisuals) do visual.Stroke.Enabled = framed end
+    end
     local function drawBookSlots(visuals, rows, showing, trackCooldown, slotSize, libraryScale, libraryColumns, pitch, pageSize)
         for i, visual in ipairs(visuals) do
             local cell, row = i-1, rows[i]
@@ -598,6 +637,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             libraryColumns,libraryScale=library.Resize(gui.AbsoluteSize.X,gui.AbsoluteSize.Y,count)
         end
         itemGrid.Visible = not showingKeys and not showingSocial and not showingSkills
+        if itemGrid.Visible then presentGridFrame() end
         skillGrid.Visible = showingSkills
         local pageSize = if touchLayout then Panel.MobileColumns*Panel.MobileRows else config.InventorySlots
         local pageCount = math.max(1,math.ceil(config.InventorySlots/pageSize))
@@ -605,8 +645,8 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         local start = (inventoryPage-1)*pageSize
         pagination.Visible = touchLayout and not showingKeys and not showingSocial and not showingSkills
         pageLabel.Text = tostring(inventoryPage).." / "..tostring(pageCount)
-        previousPage.TextTransparency = if inventoryPage==1 then .6 else 0
-        nextPage.TextTransparency = if inventoryPage==pageCount then .6 else 0
+        stylePageControl(previousPage,inventoryPage>1)
+        stylePageControl(nextPage,inventoryPage<pageCount)
         socialList.Root.Visible = showingSocial
         table.clear(emptySlots)
         for i, itemButton in ipairs(inventory) do
@@ -665,14 +705,14 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         handHint.Render(handItems.left==nil,panel.Root.Visible)
         drawInventory(bindings)
         for _, visual in ipairs(inventoryVisuals) do
-            visual.Stroke.Color = if touchLayout then Panel.ActiveTabStyle.Background else BORDER
+            visual.Stroke.Color = if touchLayout then Panel.AccentStyle.Background else BORDER
         end
         for i, visual in ipairs(hotbarVisuals) do
             local item = bindings.BoundItem(i)
             visual.Draw(item)
             trackSkill(hotbarSkills, visual, if visual.Button.Visible then item else nil)
             if item and (item.instanceId or item.slug) == equipped then
-                visual.Button.BackgroundColor3 = ACTIVE_SHORTCUT_FILL
+                visual.Button.BackgroundColor3 = Panel.ButtonStyle.SelectedFill
             end
         end
         for i, visual in ipairs(actionVisuals) do
@@ -702,7 +742,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     function view.SetTab(key)
         activeTab = key
         panel.SetTab(key)
-        updateDock()
+        updateShortcuts()
         if lastBindings then drawInventory(lastBindings) end
         drawCooldowns()
     end

@@ -1,11 +1,18 @@
 // Real shared info dock with deterministic Roblox GUI bounds, lifecycle and restore input.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+const read=path=>{try{return readFileSync(new URL('../../'+path,import.meta.url),'utf8')}catch(error){
+ if(!process.env.GAME1_QUEST_BASE_ROOT||error.code!=='ENOENT')throw error;
+ return readFileSync(resolve(process.env.GAME1_QUEST_BASE_ROOT,path),'utf8');
+}};
 const {LuauState}=await import(process.env.LUAU_WEB_MODULE||'luau-web');
-const source=readFileSync(new URL('../../src/client/world/InformativeWindowDock.luau',import.meta.url),'utf8');
-const bounds=readFileSync(new URL('../../src/client/HudHotbarBounds.luau',import.meta.url),'utf8');
-const firePresenter=readFileSync(new URL('../../src/client/world/HouseFireplaceController.luau',import.meta.url),'utf8');
-const fireState=readFileSync(new URL('../../src/client/world/FireplaceInfoState.luau',import.meta.url),'utf8');
+const source=read('src/client/world/InformativeWindowDock.luau');
+const bounds=read('src/client/HudHotbarBounds.luau');
+const firePresenter=read('src/client/world/HouseFireplaceController.luau');
+const fireState=read('src/client/world/FireplaceInfoState.luau');
+const guard=read('src/client/UiInputGuard.luau');
+const modal=read('src/client/npc/NpcModal.luau');
 
 const pre=String.raw`
 local function signal()
@@ -23,19 +30,24 @@ UDim2.fromScale=function(x,y)return UDim2.new(x,0,y,0)end
 local Color3={fromRGB=function(...)return {...}end}
 local width,height=1280,900
 local function new(kind)
-    local kids,signals,attributes={},{},{}
+    local kids,signals,attributes,attributeSignals={},{},{},{}
     local props={Name=kind,ClassName=kind,Enabled=true,Visible=true,AbsoluteSize=Vector2.new(0,0),AbsolutePosition=Vector2.new(0,0),Activated=signal(),ChildAdded=signal(),ChildRemoved=signal(),Destroying=signal()}
     if kind=="ScreenGui" then props.AbsoluteSize=Vector2.new(width,height) end
     local object={}
     function object:FindFirstChild(name) for _,child in kids do if child.Name==name then return child end end end
     function object:WaitForChild(name) return self:FindFirstChild(name) end
+    function object:FindFirstChildOfClass(class) for _,child in kids do if child:IsA(class) then return child end end end
     function object:IsDescendantOf(root)
         local cursor=self.Parent
         while cursor do if cursor==root then return true end;cursor=cursor.Parent end
         return false
     end
     function object:GetAttribute(key) return attributes[key] end
-    function object:SetAttribute(key,value) attributes[key]=value end
+    function object:SetAttribute(key,value)
+        local old=attributes[key];attributes[key]=value
+        if old~=value and attributeSignals[key] then attributeSignals[key]:Fire() end
+    end
+    function object:GetAttributeChangedSignal(key) attributeSignals[key]=attributeSignals[key] or signal();return attributeSignals[key] end
     function object:IsA(class) return class==kind or class=="GuiObject" and (kind=="Frame" or kind=="TextButton") end
     function object:GetPropertyChangedSignal(key) signals[key]=signals[key] or signal();return signals[key] end
     function object:Clone() return new(kind) end
@@ -52,7 +64,7 @@ local function new(kind)
     })
 end
 local Instance={new=new}
-local player=new("Player")
+local player=new("Player");player.CharacterRemoving=signal()
 player.Character=new("Model");player.Character:SetAttribute("LifeState","Alive")
 local playerGui=new("PlayerGui");playerGui.Parent=player
 local inset=signal()
@@ -69,8 +81,11 @@ local layout={Resolve=function()return {jump={x=10,size=30},attack={y=12},gap=5}
         assert(w==width and h==height)
         return {width=preferred,x=24,y=if panelHeight==40 then 78 else 159}
     end}
-local script={Parent={WaitForChild=function(_,key)return key end,Parent={WaitForChild=function(self,key)return if key=="MobileHudLayout" or key=="HudHotbarBounds" then key else self end}}}
-local function require(ref) return if ref=="UiPresentationSettings" then settings elseif ref=="HudHotbarBounds" then realBounds else layout end
+local script={Parent={WaitForChild=function(_,key)return key end,Parent={WaitForChild=function(self,key)return if key=="MobileHudLayout" or key=="HudHotbarBounds" or key=="UiInputGuard" or key=="NpcModal" then key else self end}}}
+local function require(ref)
+    return if ref=="UiPresentationSettings" then settings elseif ref=="HudHotbarBounds" then realBounds
+        elseif ref=="UiInputGuard" then realGuard elseif ref=="NpcModal" then realModal else layout
+end
 local function module()
 `;
 const firePre=String.raw`
@@ -147,7 +162,7 @@ local gui=assert(playerGui:FindFirstChild("Game1InformativeWindow"))
 local panel,restore=gui:FindFirstChild("Panel"),gui:FindFirstChild("Restore")
 local source,other=new("Attachment"),new("Attachment")
 local function bottom() return gui.AbsoluteSize.Y*panel.Position.Y.Scale+panel.Position.Y.Offset end
-host:Present("fireplace",source,"Fire",true)
+host:Present("generic",source,"Fire",true)
 assert(panel.Visible and bottom()==876) -- Inventory may attach after the status UI.
 local inv=new("ScreenGui");inv.Name="Game1DevInventory";inv.Enabled=false;inv.Parent=playerGui
 local bar=new("Frame");bar.Name="Hotbar";bar.AbsolutePosition=Vector2.new(408,800);bar.AbsoluteSize=Vector2.new(464,48);bar.Parent=inv
@@ -183,19 +198,19 @@ bar.AbsolutePosition=Vector2.new(420,583) -- No desktop constraint leaks onto to
 assert(panel.Position.Y.Offset==-156)
 
 local collapse=panel:FindFirstChild("Collapse")
-assert(host:ActiveSource("fireplace")==source and collapse.Visible and not restore.Visible)
-assert(not host:Toggle("fireplace",other))
-host:SetToggleRouted("fireplace",source,true);assert(panel.Visible and not collapse.Visible and not restore.Visible)
+assert(host:ActiveSource("generic")==source and collapse.Visible and not restore.Visible)
+assert(not host:Toggle("generic",other))
+host:SetToggleRouted("generic",source,true);assert(panel.Visible and not collapse.Visible and not restore.Visible)
 collapse.Activated:Fire();assert(panel.Visible) -- An already hidden fallback is inert.
-assert(host:Toggle("fireplace",source) and not panel.Visible and not restore.Visible)
-assert(host:ActiveSource("fireplace")==source)
+assert(host:Toggle("generic",source) and not panel.Visible and not restore.Visible)
+assert(host:ActiveSource("generic")==source)
 restore.Activated:Fire();assert(not panel.Visible)
-assert(host:Toggle("fireplace",source) and panel.Visible and not collapse.Visible and not restore.Visible)
-host:SetToggleRouted("fireplace",source,false);assert(collapse.Visible)
+assert(host:Toggle("generic",source) and panel.Visible and not collapse.Visible and not restore.Visible)
+host:SetToggleRouted("generic",source,false);assert(collapse.Visible)
 collapse.Activated:Fire();assert(not panel.Visible and restore.Visible)
 restore.Activated:Fire();assert(panel.Visible and not restore.Visible)
-host:SetToggleRouted("fireplace",source,true)
-host:Forget(source);assert(not host:ActiveSource("fireplace") and not panel.Visible and not restore.Visible)
+host:SetToggleRouted("generic",source,true)
+host:Forget(source);assert(not host:ActiveSource("generic") and not panel.Visible and not restore.Visible)
 -- Exercise the real Fireplace presenter and Dock, not a copied typography factory.
 local title=panel:FindFirstChild("SourceTitle")
 local border=assert(panel:FindFirstChild("UIStroke"))
@@ -230,10 +245,32 @@ for _, profile in ipairs({"desktop","mobile"}) do
     assert(left.Size.X.Offset==5 and left.Size.Y.Offset==1 and right.Size.X.Offset==5 and right.Size.Y.Offset==1)
     assert(left.Position.X.Scale==.5 and right.Position.X.Scale==.5 and left.Position.X.Offset==-1.75 and right.Position.X.Offset==1.75)
     host:SetToggleRouted("fireplace",nearby,true)
-    collapse.Activated:Fire()
+    assert(host:Toggle("fireplace",nearby) and not panel.Visible and not restore.Visible) -- F/Fire action
+    playerGui:SetAttribute("Game1InventoryInputBlocked",true)
+    host:SetToggleRouted("fireplace",nearby,false) -- World row was removed while inventory is open.
+    heartbeat:Fire(.11)
+    assert(not panel.Visible and not restore.Visible and not collapse.Visible)
+    restore.Activated:Fire();collapse.Activated:Fire()
+    assert(not host:Toggle("fireplace",nearby))
+    playerGui:SetAttribute("Game1InventoryInputBlocked",nil)
     assert(not panel.Visible and not restore.Visible)
+    host:SetToggleRouted("fireplace",nearby,true)
     assert(host:Toggle("fireplace",nearby) and panel.Visible and collapse.Visible)
+    playerGui:SetAttribute("Game1InventoryInputBlocked",true)
+    assert(not panel.Visible and not restore.Visible and not host:IsExpanded("fireplace",nearby))
+    collapse.Activated:Fire()
+    playerGui:SetAttribute("Game1InventoryInputBlocked",nil)
+    assert(panel.Visible and collapse.Visible and not restore.Visible)
+    local questModal=new("ScreenGui")
+    realModal.Show(questModal)
+    assert(not panel.Visible and not restore.Visible and not host:Toggle("fireplace",nearby))
+    questModal:Destroy()
+    assert(panel.Visible and collapse.Visible)
     host:SetToggleRouted("fireplace",nearby,false)
+    collapse.Activated:Fire()
+    assert(not panel.Visible and not restore.Visible) -- No legacy fallback even outside inventory.
+    restore.Activated:Fire();assert(not panel.Visible)
+    assert(host:Toggle("fireplace",nearby) and panel.Visible and collapse.Visible)
     assert(table.concat(left.BackgroundColor3,",")=="255,227,155")
     assert(panel:FindFirstChild("UIStroke")==border and restore.Font==Enum.Font.GothamSemibold)
     for _, name in ipairs({"FuelRow","CookRow"}) do
@@ -309,7 +346,8 @@ return true
 `;
 const vm=await LuauState.createAsync();
 try{
-    const fixture=pre.replace("local function require(ref)", "local realBounds=(function()\n"+bounds+"\nend)()\nlocal function require(ref)");
+    const fixture=pre.replace("local function require(ref)", [ ["realBounds", bounds], ["realGuard", guard], ["realModal", modal] ]
+      .map(([name,chunk])=>"local "+name+"=(function()\n"+chunk+"\nend)()").join("\n")+"\nlocal function require(ref)");
     const actual=fixture+source+'\nend\nlocal realFireState=(function()\n'+fireState+'\nend)()\n'+firePre+firePresenter+post;
     assert.deepEqual(await vm.loadstring(actual,'informative-dock-actual',true)(),[true]);
     console.log("PASS: actual dock late desktop hotbar, wrapping, visibility, height/offsets, mobile baseline, exclusive dock controls, exact 44×22 fireplace hitbox and half-size gold glyph on both profiles, fire typography, aggregate countdown/paused time, no redundant Cooking button, and fire strip embeds exact-source fuel options.");

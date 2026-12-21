@@ -23,6 +23,10 @@ try {
     docker compose up -d
     if ($lastexitcode -ne 0) { throw 'control center compose failed' }
 } finally { pop-location }
+# The Windows task, not Docker, owns Rojo and receives native project file changes.
+# Only an explicitly installed/enabled task starts alongside Control Center.
+try { & (join-path $root 'sync.ps1') -action ensure }
+catch { write-warning ('rojo companion unchanged: ' + $_.Exception.Message) }
 if (-not $agent) {
     $p = start-process python -argumentlist ('"' + $agentpath + '"') -workingdirectory $root -redirectstandardoutput (join-path $runtime 'agent.log') -redirectstandarderror (join-path $runtime 'agent-error.log') -passthru -windowstyle hidden
     $p.id | set-content -literalpath $pidfile

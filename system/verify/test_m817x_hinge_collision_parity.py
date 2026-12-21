@@ -2,8 +2,8 @@
 
 The visual skinned MeshPart never collides. Studio Sync authors one rigid Box
 per hinge bone; the server rotates exactly those boxes with the same signed
-timestamp the client uses for Bone.Transform, suspends them while the leaf
-opens and restores the authored value at rest.
+timestamp the client uses for Bone.Transform. The door restores authored
+collision when closed, while shutters retain their opening-only suspension.
 """
 from pathlib import Path
 import unittest
@@ -43,12 +43,15 @@ class HingeCollisionParity(unittest.TestCase):
         finish = body(service, 'local function finish(item,token)', 'local function startCollisionClock')
         register = body(service, 'function Service.Register(house, anchors)', 'function Service.Ready(house,name)')
 
-        self.assertIn('if item.open then item.snapshot=Collision.Suspend(item.colliders) end', toggle)
+        self.assertIn('Collision.SetDoorPassable(item.colliders,true)', toggle)
+        self.assertIn('item.snapshot=Collision.Suspend(item.colliders)', toggle)
         self.assertIn('active[item]=token', toggle)
         self.assertIn('startCollisionClock()', toggle)
-        # Closing keeps the authored boxes active, exactly like the door.
+        # The canonical door stays passable through closing; untouched shutters restore their snapshot.
         self.assertNotIn('Collision.SetClosed', toggle)
-        self.assertIn('if item.snapshot then Collision.Restore(item.snapshot);item.snapshot=nil end', finish)
+        self.assertIn('Collision.SetDoorPassable(item.colliders,item.open)', finish)
+        self.assertIn('Collision.Restore(item.snapshot)', finish)
+        self.assertIn('Collision.SetDoorPassable(item.colliders,open)', register)
         self.assertIn('pose(item,if open then 1 else 0)', register)
 
     def test_collision_clock_uses_the_replicated_timestamp(self):

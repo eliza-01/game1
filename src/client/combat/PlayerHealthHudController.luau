@@ -1,6 +1,8 @@
 -- Player screen HP. Only local visual settings change; health is server-owned.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
+local Balance = require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
 local Settings = require(script.Parent:WaitForChild("HealthUiSettings"))
 local ProgressionToast = require(script.Parent:WaitForChild("ProgressionToastView"))
 
@@ -15,6 +17,9 @@ local border: UIStroke? = nil
 local track: Frame? = nil
 local fill: Frame? = nil
 local caption: TextLabel? = nil
+local progressionTrack: Frame? = nil
+local progressionOutline: UIStroke? = nil
+local progressionFill: Frame? = nil
 local progressionCaption: TextLabel? = nil
 local effectsCaption: TextLabel? = nil
 local equipmentCaption: TextLabel? = nil
@@ -88,20 +93,52 @@ local function build(parent: PlayerGui)
     caption.TextStrokeTransparency = 0
     caption.Parent = plate
 
+    progressionTrack = Instance.new("Frame")
+    progressionTrack.Name = "ProgressionTrack"
+    progressionTrack.Visible = false
+    progressionTrack.BackgroundColor3 = Color3.fromRGB(43, 32, 22)
+    progressionTrack.BorderSizePixel = 0
+    progressionTrack.Position = UDim2.new(0, 0, 1, 2)
+    progressionTrack.Size = UDim2.new(1, 0, 0, 18)
+    progressionTrack.Parent = plate
+    round(progressionTrack)
+    progressionOutline = Instance.new("UIStroke")
+    progressionOutline.Name = "ProgressionOutline"
+    progressionOutline.Color = Color3.new(0, 0, 0)
+    progressionOutline.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+    progressionOutline.Parent = progressionTrack
+
+    local progressionLane = Instance.new("Frame")
+    progressionLane.Name = "ProgressionLane"
+    progressionLane.BackgroundTransparency = 1
+    progressionLane.Position = UDim2.fromOffset(2, 2)
+    progressionLane.Size = UDim2.new(1, -4, 1, -4)
+    progressionLane.ClipsDescendants = true
+    progressionLane.Parent = progressionTrack
+    progressionFill = Instance.new("Frame")
+    progressionFill.Name = "ProgressionFill"
+    progressionFill.BorderSizePixel = 0
+    progressionFill.BackgroundColor3 = Color3.fromRGB(243, 187, 69)
+    progressionFill.Size = UDim2.fromScale(0, 1)
+    progressionFill.Parent = progressionLane
+    round(progressionFill)
+
     progressionCaption = Instance.new("TextLabel")
     progressionCaption.Name = "ProgressionValue"
-    progressionCaption.Visible = false
     progressionCaption.BackgroundTransparency = 1
-    progressionCaption.Position = UDim2.new(0, 0, 1, 2)
-    progressionCaption.Size = UDim2.new(1, 0, 0, 18)
+    progressionCaption.Size = UDim2.fromScale(1, 1)
     progressionCaption.Font = Enum.Font.GothamBold
     progressionCaption.TextColor3 = Color3.new(1, 1, 1)
-    progressionCaption.TextStrokeTransparency = 0.15
+    progressionCaption.TextStrokeColor3 = Color3.new(0, 0, 0)
+    progressionCaption.TextStrokeTransparency = 0
+    progressionCaption.TextXAlignment = Enum.TextXAlignment.Center
+    progressionCaption.TextYAlignment = Enum.TextYAlignment.Center
     progressionCaption.TextScaled = true
+    progressionCaption.ZIndex = progressionTrack.ZIndex + 1
     local constraint = Instance.new("UITextSizeConstraint")
     constraint.MaxTextSize = 13
     constraint.Parent = progressionCaption
-    progressionCaption.Parent = plate
+    progressionCaption.Parent = progressionTrack
     equipmentCaption=Instance.new("TextLabel")
     equipmentCaption.Name="TestEquipment"; equipmentCaption.BackgroundTransparency=1
     equipmentCaption.Position=UDim2.new(0,0,1,22); equipmentCaption.Size=UDim2.new(1,0,0,18)
@@ -112,7 +149,7 @@ local function build(parent: PlayerGui)
     effectsCaption.Position = UDim2.new(0,0,1,22); effectsCaption.Size = UDim2.new(1,0,0,18)
     effectsCaption.Font = Enum.Font.GothamBold; effectsCaption.TextColor3 = Color3.fromRGB(232,185,255)
     effectsCaption.TextStrokeTransparency = 0.15; effectsCaption.TextScaled = true; effectsCaption.Parent = plate
-    ProgressionToast.Bind(progressionCaption,gui,function(visible,height)
+    ProgressionToast.Bind(progressionTrack,gui,function(visible,height)
         toastOffset=if visible then height else 0
         layoutSecondary()
     end)
@@ -159,16 +196,31 @@ local function update()
     end
 end
 
+local function finiteAttribute(model: Model, name: string): number?
+    local value = model:GetAttribute(name)
+    return if typeof(value)=="number" and value==value and math.abs(value)<math.huge then value else nil
+end
+
 local function updateProgression()
-    if not progressionCaption then return end
+    if not progressionTrack or not progressionFill or not progressionCaption then return end
     local model = watched
-    progressionCaption.Visible = model ~= nil and model:GetAttribute("XP") ~= nil
-    if not model then return end
-    local level = tonumber(model:GetAttribute("Level")) or 1
-    local xp = tonumber(model:GetAttribute("XPIntoLevel")) or 0
-    local nextXP = tonumber(model:GetAttribute("XPNext")) or 0
-    progressionCaption.Text = if nextXP > 0 then string.format("LVL %d  ·  XP %d/%d", level, xp, nextXP)
-        else string.format("LVL %d  ·  MAX", level)
+    local level = if model then finiteAttribute(model,"Level") else nil
+    if not model or not finiteAttribute(model,"XP") or not level or level<1 or level%1~=0 then
+        progressionTrack.Visible = false
+        return
+    end
+    local xp = finiteAttribute(model,"XPIntoLevel")
+    local nextXP = finiteAttribute(model,"XPNext")
+    local ratio = 0
+    if nextXP==0 and level==Balance.MaxLevel then
+        ratio = 1
+    elseif xp and nextXP and nextXP>0 then
+        ratio = math.clamp(xp/nextXP,0,1)
+    end
+    progressionCaption.Text = string.format("Lvl %d",level)
+    progressionFill.Size = UDim2.fromScale(ratio,1)
+    progressionFill.Visible = ratio>0
+    progressionTrack.Visible = true
 end
 
 local function applyStyle()
@@ -176,7 +228,12 @@ local function applyStyle()
     local spec = Settings.Current().screen
     plate.Position = UDim2.new(0.5, 0, 0, spec.top)
     plate.Size = UDim2.fromOffset(spec.width, spec.height)
-    border.Thickness = spec.border
+    local outlinePx = if Settings.CurrentDevice()=="mobile" then math.max(0,spec.border-1) else spec.border
+    border.Thickness = outlinePx
+    if progressionOutline then
+        progressionOutline.Thickness = outlinePx
+        progressionOutline.Enabled = outlinePx>0
+    end
     local pad = math.min(3, math.max(1, math.floor(spec.height / 7)))
     track.Position = UDim2.fromOffset(pad, pad)
     track.Size = UDim2.new(1, -2 * pad, 1, -2 * pad)

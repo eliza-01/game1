@@ -8,8 +8,15 @@ local HotbarBounds = require(script.Parent.Parent:WaitForChild("HudHotbarBounds"
 local UiSettings = require(script.Parent:WaitForChild("UiPresentationSettings"))
 local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("mobile"):WaitForChild("MobileHudLayout"))
 
+local UiInputGuard = require(script.Parent.Parent:WaitForChild("UiInputGuard"))
+local Modal = require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("NpcModal"))
+
 local Dock = {}
 local singleton: any = nil
+local refreshVisibility: (() -> ())? = nil
+Modal.OnChanged(function()
+    if refreshVisibility then refreshVisibility() end
+end)
 local HOTBAR_GUTTER = 8
 local DEFAULT_TITLE_COLOR = Color3.fromRGB(242, 247, 250)
 local DEFAULT_RESTORE_COLOR = Color3.fromRGB(240, 246, 249)
@@ -19,6 +26,7 @@ type Presentation = {
     titleFont: Enum.Font?,
     titleColor: Color3?,
     showCollapseWhileRouted: boolean?,
+    worldActionOnly: boolean?,
 }
 
 local function rounded(parent: GuiObject, pixels: number)
@@ -146,14 +154,19 @@ function Dock.Get(): any
     local routedSource: Instance? = nil
     local alwaysCollapse = false
     local detailView = false
+    local worldActionOnly = false
+
+    local function canInteract(): boolean
+        return not worldActionOnly or (not UiInputGuard.IsWorldSuspended() and not Modal.IsOpen())
+    end
 
     local function display()
-        local show = available and currentSource ~= nil
+        local show = available and currentSource ~= nil and canInteract()
         local isCollapsed = show and collapsed[currentSource :: Instance] == true
         local routed = routedSource~=nil and routedSource==currentSource and routedProvider==currentProvider
         panel.Visible = show and not isCollapsed
         collapse.Visible = show and not isCollapsed and (alwaysCollapse or not routed)
-        restore.Visible = show and isCollapsed and not routed
+        restore.Visible = show and isCollapsed and not routed and not worldActionOnly
     end
 
     local function canRestore(provider: string, source: Instance): boolean
@@ -238,12 +251,12 @@ function Dock.Get(): any
     end
 
     collapse.Activated:Connect(function()
-        if not collapse.Visible or not currentSource then return end
+        if not collapse.Visible or not currentSource or not canInteract() then return end
         collapsed[currentSource] = true
         display()
     end)
     restore.Activated:Connect(function()
-        if not restore.Visible or not currentProvider or not currentSource then return end
+        if worldActionOnly or not restore.Visible or not currentProvider or not currentSource then return end
         restoreSource(currentProvider,currentSource)
     end)
 
@@ -267,6 +280,7 @@ function Dock.Get(): any
             currentSource = source
             currentProvider = provider
             available = true
+            worldActionOnly = style~=nil and style.worldActionOnly==true
             title.Text = caption
             title.Font = if style and style.titleFont then style.titleFont else Enum.Font.GothamSemibold
             title.TextColor3 = if style and style.titleColor then style.titleColor else DEFAULT_TITLE_COLOR
@@ -298,11 +312,11 @@ function Dock.Get(): any
     end
 
     function host:IsExpanded(provider: string, source: Instance): boolean
-        return self:ActiveSource(provider)==source and panel.Visible
+        return self:ActiveSource(provider)==source and panel.Visible and canInteract()
     end
 
     function host:Toggle(provider: string, source: Instance): boolean
-        if self:ActiveSource(provider)~=source then return false end
+        if self:ActiveSource(provider)~=source or not canInteract() then return false end
         collapsed[source] = if collapsed[source] then nil else true
         display()
         return true
@@ -340,6 +354,11 @@ function Dock.Get(): any
         applyStyle()
     end
 
+    refreshVisibility=display
+    local visibilityWatches={}
+    for _, name in {"Game1CharacterSceneInputBlocked","Game1InventoryInputBlocked","Game1SettingsInputBlocked"} do
+        table.insert(visibilityWatches,playerGui:GetAttributeChangedSignal(name):Connect(display))
+    end
     local styleWatch=UiSettings.Changed:Connect(applyStyle)
     local positionWatch=gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refitDesktop)
     local insetWatch=GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(refitDesktop)
@@ -348,6 +367,8 @@ function Dock.Get(): any
     gui.Destroying:Once(function()
         stopHotbarWatch()
         for _, connection in {styleWatch,positionWatch,insetWatch} do connection:Disconnect() end
+        for _, connection in visibilityWatches do connection:Disconnect() end
+        refreshVisibility=nil
         singleton=nil
     end)
     -- Layout is applied after the host exists; visibility never depends on

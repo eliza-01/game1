@@ -84,7 +84,15 @@ Rig.Door='door';Rig.Tag='tag';Rig.Attribute=function(n)return n end;Rig.Settings
 local bone={Parent=true,WorldCFrame={}};local joint={bone=bone,axis='Y'}
 Rig.BindHouse=function()return {door={joints={joint}},shutter={joints={joint}}}end
 local suspended,restored=0,0
-local Collision={Bind=function()return {door={{}},shutter={}},{} end,Pose=function()end,Suspend=function()suspended=suspended+1;return{}end,Restore=function()restored=restored+1 end}
+local passable=false
+local Collision={Bind=function()return {door={{}},shutter={}},{} end,Pose=function()end,
+ SetDoorPassable=function(_,value)
+  if passable~=value then
+   if value then suspended=suspended+1 else restored=restored+1 end
+  end
+  passable=value
+ end,
+ Suspend=function()return{}end,Restore=function()end}
 local service=(function()\n'''+srv+'''\nend)()
 local b={joints={joint}};Rig.Apply(b,math.pi/2);assert(bone.Transform==math.pi/2)
 local f,m=Rig.Fraction(100,100.21,.42,.42);assert(math.abs(f-.5)<1e-8 and m)
@@ -92,7 +100,7 @@ service.Register(house,{door=true,shutter=true});assert(service.Ready(house,'doo
 assert(service.Toggle(house,'shutter'));assert(service.IsOpen(house,'shutter') and not service.IsOpen(house,'door'));assert(clock==nil)
 assert(not service.Toggle(house,'shutter'));table.remove(queue,1)();assert(not service.IsMoving(house,'shutter'))
 assert(service.Toggle(house,'door'));assert(clock and suspended==1 and door.attrs.Game1DoorMoving)
-now=101;clock(.05);assert(clock==nil and restored==1 and door.attrs.Game1DoorOpen and not door.attrs.Game1DoorMoving)
+now=101;clock(.05);assert(clock==nil and restored==0 and passable and door.attrs.Game1DoorOpen and not door.attrs.Game1DoorMoving)
 assert(service.Toggle(house,'door'));assert(suspended==1);service.Cleanup(house);assert(clock==nil)
 for _,fn in ipairs(queue)do fn()end;assert(restored==1)
 print('M817s common pose and independent server hinge lifecycle PASS')

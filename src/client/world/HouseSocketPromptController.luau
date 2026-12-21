@@ -464,7 +464,7 @@ local function makeGui(socket: Attachment, actions: {ProximityPrompt}, statusDoc
             local soloFallback=false
             if not bounds and useInfo and #entries>0 then
                 -- On an exceptionally cramped touch viewport, give the real E
-                -- action the right slot and let the dock own its own toggle.
+                -- action the right slot rather than mounting a second restore control.
                 bounds=Dock.Icons(safe.X,safe.Y,0,left,touch,origin)
                 useInfo,soloFallback=false,true
             end
@@ -631,8 +631,7 @@ local function updateCustomPrompt(statusDock: any)
         if source:IsDescendantOf(Workspace) and FireInfoState.HasContent(source) then
             infoSocket=source
         else
-            -- Do not briefly expose the dock fallback when this row unroutes
-            -- before the status presenter's own update observes the same change.
+            -- Drop an empty/unloaded source without waiting for the status presenter.
             statusDock:Forget(source)
         end
     end
@@ -656,11 +655,12 @@ function Controller.Start()
             hideSocket(socket)
         end
     end)
-    Modal.OnChanged(function()
-        if Modal.IsOpen() then
-            for socket in pairs(visible) do hideSocket(socket) end
-        end
-    end)
+    local function refreshVisibility()
+        updateCustomPrompt(statusDock)
+    end
+    local playerGui=player:WaitForChild("PlayerGui")
+    playerGui:GetAttributeChangedSignal("Game1InventoryInputBlocked"):Connect(refreshVisibility)
+    Modal.OnChanged(refreshVisibility)
     Registry.Start(configurePrompt, removePromptView)
     task.spawn(function()
         local remotes = ReplicatedStorage:WaitForChild("Game1Remotes", 15)
@@ -730,6 +730,10 @@ function Controller.Start()
             if typeof(payload) ~= "table" then return end
             if payload.kind == "meal_ready" then
                 ProgressionToast.Show(Language.Translate("hud.meal_ready"),UiSettings.Current().notification.durationSeconds,payload.itemId)
+            elseif payload.kind == "all_meals_ready" then
+                local text = if Language.Has("hud.all_meals_ready") then Language.Translate("hud.all_meals_ready")
+                    elseif Language.Current()=="ru-ru" then "Все блюда готовы!" else "All meals are ready!"
+                ProgressionToast.ShowAllMealsReady(text)
             elseif payload.kind == "toast" and typeof(payload.text) == "string" then
                 showMessage(payload.text)
             end

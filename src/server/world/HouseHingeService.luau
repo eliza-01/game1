@@ -35,7 +35,12 @@ local function finish(item,token)
     item.token=nil
     active[item]=nil
     pose(item,if item.open then 1 else 0)
-    if item.snapshot then Collision.Restore(item.snapshot);item.snapshot=nil end
+    if item.name==Rig.Door then
+        Collision.SetDoorPassable(item.colliders,item.open)
+    elseif item.snapshot then
+        Collision.Restore(item.snapshot)
+        item.snapshot=nil
+    end
     doorFlags(item,false,item.open)
     local changed=item.changed
     item.changed=nil
@@ -77,6 +82,7 @@ function Service.Register(house, anchors)
             seconds=seconds,transition=transition,open=open}
         entry[name]=item
         pose(item,if open then 1 else 0)
+        if name==Rig.Door then Collision.SetDoorPassable(item.colliders,open) end
         doorFlags(item,false,open)
         house:SetAttribute(Rig.Attribute(name),if open then Workspace:GetServerTimeNow()-seconds-1 else 0)
     end
@@ -101,10 +107,15 @@ function Service.Toggle(house,name,changed)
     item.open=not item.open
     local now=Workspace:GetServerTimeNow()
     item.transition=if item.open then now else -now
-    -- One rule for doors and shutters: opening temporarily suspends collision
-    -- so the moving leaf cannot push the player; closing keeps it active.
+    -- Passage doors stay passable while open and during either tween. Restore
+    -- only their own authored flags at the closed pose. Shutters keep their
+    -- previous opening-only collision suspension.
     if #item.colliders>0 then
-        if item.open then item.snapshot=Collision.Suspend(item.colliders) end
+        if name==Rig.Door then
+            Collision.SetDoorPassable(item.colliders,true)
+        elseif item.open then
+            item.snapshot=Collision.Suspend(item.colliders)
+        end
         active[item]=token
         startCollisionClock()
     end

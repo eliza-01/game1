@@ -55,7 +55,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
     button.ClipsDescendants = true
     button.BorderSizePixel = 0
     button.BackgroundColor3 = theme.Empty
-    button.BackgroundTransparency = if equipmentSlot and theme.EquipmentFill then 0 else 0.1
+    button.BackgroundTransparency = if equipmentSlot and theme.EquipmentFill then 0 else theme.FillTransparency
     button.ZIndex = z
     local stroke
     if theme.Border then
@@ -65,6 +65,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
         stroke.Thickness = 1
         stroke.Parent = button
     end
+    local assignmentStroke
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0,0)
     corner.Parent = button
@@ -145,6 +146,18 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
     return table.freeze({
         Button = button,
         Stroke = stroke,
+        SetAssignmentFrame = function(enabled, color)
+            if enabled and not assignmentStroke then
+                assignmentStroke = Instance.new("UIStroke")
+                assignmentStroke.Name = "AssignmentFrame"
+                assignmentStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                assignmentStroke.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+                assignmentStroke.Thickness = 1
+                assignmentStroke.Color = color
+                assignmentStroke.Parent = button
+            end
+            if assignmentStroke then assignmentStroke.Enabled = enabled end
+        end,
         SetMobileBorder = function(mobile, scale)
             if stroke then stroke.Thickness = if mobile then 1/scale else 1 end
             corner.CornerRadius = UDim.new(0,if mobile then 2/scale else (equipmentSlot and theme.EquipmentCornerPx or 0))

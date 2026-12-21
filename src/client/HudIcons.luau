@@ -229,10 +229,11 @@ function Icons.Mount(parent: GuiObject, state: string, color: Color3?, scale: nu
 end
 
 -- HUD-only decoration. The backing and rim are independent of the item sprite.
-function Icons.SetBadgeEnabled(canvas: Frame, enabled: boolean)
+function Icons.SetBadgeEnabled(canvas: Frame, enabled: boolean, backgroundOnly: boolean?)
+    local backing = enabled or backgroundOnly == true
     local background = canvas:FindFirstChild("BadgeBackground")
     local rim = canvas:FindFirstChild("BadgeRim")
-    if enabled and not background then
+    if backing and not background then
         local plate = Instance.new("Frame")
         plate.Name = "BadgeBackground"
         plate.Active = false
@@ -254,7 +255,7 @@ function Icons.SetBadgeEnabled(canvas: Frame, enabled: boolean)
             rim = frame
         end
     end
-    if background then background.Visible = enabled end
+    if background then background.Visible = backing end
     if rim then rim.Visible = enabled end
 end
 

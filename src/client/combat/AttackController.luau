@@ -14,6 +14,7 @@ local VisualAimPolicy = require(CombatShared:WaitForChild("VisualAimReplicationP
 local CharacterAttackHitEnd = require(CombatShared:WaitForChild("CharacterAttackHitEnd"))
 local BowProjectileConfig = require(CombatShared:WaitForChild("BowProjectileConfig"))
 local UiInputGuard = require(script.Parent.Parent:WaitForChild("UiInputGuard"))
+local NpcModal = require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("NpcModal"))
 local RigidMount = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
     :WaitForChild("rig"):WaitForChild("RigidEquipmentMount"))
 local BowVisual = require(script.Parent:WaitForChild("BowShotVisualController"))
@@ -23,12 +24,17 @@ local AttackController = {}
 local started = false
 local Targeting = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("MobileAutoAimTargeting"))
 local automaticChanged = Instance.new("BindableEvent")
+local movementController: any = nil
+local cameraController: any = nil
+local approach = require(script.Parent:WaitForChild("AutomaticAttackApproach")).New()
+local function clearApproach()
+    approach.Clear()
+    if movementController then movementController.SetAutomaticDirection(nil) end
+end
 local repeatInput = require(script.Parent:WaitForChild("AttackRepeatInput")).New(function(enabled)
-    if not enabled then Targeting.ClearAttackWitness() end
+    if not enabled then clearApproach() end
     automaticChanged:Fire(enabled)
 end)
-local nextRangeCheckAt = 0
-local RANGE_CHECK_INTERVAL = 0.10
 local attemptAttack: () -> () = function() end
 
 function AttackController.SetAttackHeld(source: string, held: boolean)
@@ -39,15 +45,13 @@ function AttackController.SetAutomaticAttack(enabled: boolean)
     local character = Players.LocalPlayer.Character
     local accepted = enabled and character ~= nil and character:GetAttribute("LifeState") == "Alive"
         and character:GetAttribute("Swimming") ~= true
-        and Targeting.HasAttackTarget(character)
+        and cameraController and Targeting.AttackAnchor(character, cameraController.AutoAimTarget()) ~= nil
     repeatInput.SetAutomatic(accepted == true)
-    nextRangeCheckAt = os.clock() + RANGE_CHECK_INTERVAL
     return repeatInput.IsAutomatic()
 end
 function AttackController.AutomaticAttackChanged(callback)
     return automaticChanged.Event:Connect(callback)
 end
-local movementController: any = nil
 local animationController: any = nil
 local aimPoseController: any = nil
 local attackSequence = 0
@@ -126,8 +130,36 @@ function AttackController.CancelForBounce(clientAttackId: number)
     return true
 end
 
-function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
+local function updateAutomatic(character, now, busy): boolean
+    if not repeatInput.IsAutomatic() then return false end
+    if not character or not character.Parent or character:GetAttribute("LifeState") ~= "Alive"
+        or character:GetAttribute("Swimming") == true or UiInputGuard.IsWorldSuspended() or NpcModal.IsOpen()
+        or GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() ~= nil then
+        repeatInput.SetAutomatic(false)
+        return false
+    end
+    if busy or character:GetAttribute("SkillStunned") == true or not movementController.CanAutomaticAttack() then
+        clearApproach()
+        return false
+    end
+    local target, point = cameraController.AutoAimFocus()
+    local targetRoot = Targeting.AttackAnchor(character,target)
+    local root = character:FindFirstChild("RootCollider")
+    if not targetRoot or not point or not root or not root:IsA("BasePart") then
+        -- A dying target may be replaced by the camera this frame. It cannot
+        -- move/attack us before that; a cleared lock turns the mode off.
+        clearApproach()
+        return false
+    end
+    local direction, ready = approach.Update(now,character,target,root,targetRoot,point,
+        movementController.CanAutomaticTravel())
+    movementController.SetAutomaticDirection(direction)
+    return ready
+end
+
+function AttackController.Start(movement: any?, animation: any?, aimPose: any?, camera: any?)
     movementController = movement
+    cameraController = camera
     animationController = animation
     aimPoseController = aimPose
     if started then return end
@@ -139,20 +171,23 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
 
     local visualAimRemote = remotes:WaitForChild(PresentationPhase.AimRemoteName) :: UnreliableRemoteEvent
     local visualAimState = {sequence = 0, sentAt = 0}
+    if cameraController then
+        cameraController.AutoAimChanged(function(target)
+            clearApproach()
+            if not target then repeatInput.SetAutomatic(false) end
+        end)
+    end
+    NpcModal.OnChanged(function()
+        if NpcModal.IsOpen() then repeatInput.SetAutomatic(false) end
+    end)
     RunService.RenderStepped:Connect(function(_deltaTime)
-        -- Stop repeat intent, never cancel the in-flight attack or camera lock.
-        if repeatInput.IsAutomatic() and os.clock() >= nextRangeCheckAt then
-            nextRangeCheckAt = os.clock() + RANGE_CHECK_INTERVAL
-            local c = Players.LocalPlayer.Character
-            if not c or c:GetAttribute("LifeState") ~= "Alive" or c:GetAttribute("Swimming") == true or not Targeting.HasAttackTarget(c) then
-                repeatInput.SetAutomatic(false)
-            end
-        end
         -- Both weapon types track the live camera through the COMPLETE clip.
         -- Bow still captures one authoritative Release snapshot; melee updates
         -- bounded camera AIM packets until HitEnd, never hitboxes or damage.
         local isBowPresentation = bowCaptureSequence > 0
         local sequence = if isBowPresentation then bowCaptureSequence else meleePresentationSequence
+        local now = os.clock()
+        local automaticReady = updateAutomatic(Players.LocalPlayer.Character, now, sequence > 0)
         if sequence <= 0 then
             if not repeatInput.IsActive() then return end
             local c = Players.LocalPlayer.Character
@@ -161,13 +196,12 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
                 repeatInput.Clear()
                 return
             end
-            if repeatInput.ShouldAttempt(os.clock(), false) then attemptAttack() end
+            if repeatInput.ShouldAttempt(now, false, automaticReady) then attemptAttack() end
             return
         end
         local expectedCharacter = if isBowPresentation then bowPresentationCharacter else meleePresentationCharacter
         local presentationUntil = if isBowPresentation then bowPresentationUntil else meleePresentationUntil
         local playerCharacter = Players.LocalPlayer.Character
-        local now = os.clock()
         if playerCharacter ~= expectedCharacter
             or not playerCharacter or playerCharacter:GetAttribute("LifeState") ~= "Alive"
             or playerCharacter:GetAttribute("SkillStunned") == true
@@ -248,6 +282,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?)
             return
         end
 
+        if repeatInput.IsAutomatic() then clearApproach() end
         attackSequence += 1
         local sequence = attackSequence
         local attackDuration = math.max(0.05, tonumber(action.durationSeconds) or 0.05)

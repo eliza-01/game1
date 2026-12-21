@@ -30,6 +30,7 @@ local started = false
 local keysDown: { [Enum.KeyCode]: boolean } = {}
 local touchAxis = Vector2.zero
 local touchMovementActive = false
+local automaticDirection: Vector3? = nil
 local jumpRequested = false
 local touchJumpHeld = false
 local jumpInFlight = false
@@ -73,6 +74,7 @@ local function clearCharacter()
     table.clear(keysDown)
     touchAxis = Vector2.zero
     touchMovementActive = false
+    automaticDirection = nil
     if fallForce then fallForce:Destroy(); fallForce = nil end
     if fallAttachment then fallAttachment:Destroy(); fallAttachment = nil end
     jumpInFlight = false
@@ -219,6 +221,17 @@ local function bindCharacter(newCharacter: Model)
 	print("[game1] Custom movement bound")
 end
 
+local function held(group): boolean
+    return keysDown[group[1]] == true or (group[2] ~= nil and keysDown[group[2]] == true)
+end
+
+local function manualMovementHeld(): boolean
+    local bindings = CharacterConfig.InputBindings
+    return touchMovementActive or jumpRequested or touchJumpHeld or held(bindings.Jump)
+        or held(bindings.MoveLeft) or held(bindings.MoveRight)
+        or held(bindings.MoveForward) or held(bindings.MoveBackward)
+end
+
 local function inputAxis(): Vector2
 	if touchMovementActive then
 		return touchAxis
@@ -226,16 +239,16 @@ local function inputAxis(): Vector2
 	local x = 0
 	local y = 0
 
-	if keysDown[CharacterConfig.InputBindings.MoveLeft[1]] or keysDown[CharacterConfig.InputBindings.MoveLeft[2]] then
+	if held(CharacterConfig.InputBindings.MoveLeft) then
 		x -= 1
 	end
-	if keysDown[CharacterConfig.InputBindings.MoveRight[1]] or keysDown[CharacterConfig.InputBindings.MoveRight[2]] then
+	if held(CharacterConfig.InputBindings.MoveRight) then
 		x += 1
 	end
-	if keysDown[CharacterConfig.InputBindings.MoveForward[1]] or keysDown[CharacterConfig.InputBindings.MoveForward[2]] then
+	if held(CharacterConfig.InputBindings.MoveForward) then
 		y += 1
 	end
-	if keysDown[CharacterConfig.InputBindings.MoveBackward[1]] or keysDown[CharacterConfig.InputBindings.MoveBackward[2]] then
+	if held(CharacterConfig.InputBindings.MoveBackward) then
 		y -= 1
 	end
 
@@ -537,6 +550,11 @@ local function isMovementLocked(now: number): boolean
             or character:GetAttribute("SkillCastMovementSerial") ~= nil))
 end
 
+local function acceptsAutomaticTravel(): boolean
+    return character ~= nil and character:GetAttribute("Swimming") ~= true
+        and character:GetAttribute("SkillStunned") ~= true and not manualMovementHeld() and isGrounded()
+end
+
 local function updateMovement(deltaTime: number)
 	if not character or not character.Parent then
 		clearCharacter()
@@ -562,6 +580,7 @@ local function updateMovement(deltaTime: number)
         table.clear(keysDown)
         touchAxis = Vector2.zero
         touchMovementActive = false
+        automaticDirection = nil
         jumpRequested = false
         touchJumpHeld = false
         controllerManager.MovingDirection = Vector3.zero
@@ -570,6 +589,7 @@ local function updateMovement(deltaTime: number)
         return
     end
 	if UserInputService:GetFocusedTextBox() then
+        automaticDirection = nil
         jumpRequested = false
 		controllerManager.MovingDirection = Vector3.zero
         if updateSwimming(Vector3.zero, deltaTime) then return end
@@ -586,6 +606,9 @@ local function updateMovement(deltaTime: number)
 	local moveDirection = Vector3.zero
 	if not movementLocked then
 		moveDirection = cameraRelativeDirection(axis)
+        if automaticDirection and axis.Magnitude == 0 and acceptsAutomaticTravel() then
+            moveDirection = automaticDirection
+        end
 	end
 	if updateSwimming(moveDirection, deltaTime) then
         if jumpRequested or touchJumpHeld then
@@ -660,6 +683,18 @@ local function simulateMovement(deltaTime: number)
         and tostring(character:GetAttribute("LifeState") or "Alive") == "Alive" then
         MonsterContact.Limit(navigationRoot, controllerManager, deltaTime)
     end
+end
+
+function MovementController.SetAutomaticDirection(direction: Vector3?)
+    automaticDirection = direction
+end
+
+function MovementController.CanAutomaticTravel(): boolean
+    return acceptsAutomaticTravel()
+end
+
+function MovementController.CanAutomaticAttack(): boolean
+    return character ~= nil and not isMovementLocked(os.clock())
 end
 
 function MovementController.SetTouchMovement(axis: Vector2, active: boolean)

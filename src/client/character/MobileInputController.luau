@@ -49,8 +49,8 @@ function MobileInputController.Start(movementController: any, cameraController: 
     end
 
     local function setAutomatic(enabled: boolean)
-        -- User tap may start/stop both. Automatic range-stop changes only
-        -- repeat intent, never clears the independently owned camera target.
+        -- User tap starts/stops the camera lock and repeat intent together.
+        -- Manual movement leaves the intent enabled; it only owns locomotion.
         if enabled ~= (cameraController.AutoAimTarget() ~= nil) then
             cameraController.ToggleAutoAim()
         end

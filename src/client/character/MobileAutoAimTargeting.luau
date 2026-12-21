@@ -3,8 +3,7 @@
 -- their authored upper-neck chain spine.003, then head if needed.
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
-local Config = require(Shared:WaitForChild("combat"):WaitForChild("AttackConfig"))
-local BowRange = require(Shared:WaitForChild("combat"):WaitForChild("BowRangeGeometry"))
+local Isolation = require(Shared:WaitForChild("dev"):WaitForChild("GameplayTestTargetPolicy"))
 local Spatial = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcClientSpatialIndex"))
 local Targeting = {}
 -- Folder membership is the canonical local monster identity, including cached
@@ -35,8 +34,9 @@ local function findBone(model: Model): Bone?
     return upperSpine or head
 end
 
-function Targeting.Point(model: Model, bone: Bone): Vector3?
-    if not eligible(model) or not bone:IsDescendantOf(model) then return nil end
+function Targeting.Point(model: Model, bone: Bone, character: Model?): Vector3?
+    if not eligible(model) or not bone:IsDescendantOf(model)
+        or (character and not Isolation.Allows(character, model)) then return nil end
     return bone.TransformedWorldCFrame.Position
 end
 
@@ -44,7 +44,7 @@ end
 -- and registration order for equal-distance target selection.
 local function visit(character: Model, position: Vector3, radius: number, callback)
     for _, candidate in ipairs(Spatial.Ordered(position, radius)) do
-        if candidate ~= character and eligible(candidate) then
+        if candidate ~= character and eligible(candidate) and Isolation.Allows(character, candidate) then
             local root = anchor(candidate)
             if root and callback(candidate, root) then return true end
         end
@@ -52,33 +52,12 @@ local function visit(character: Model, position: Vector3, radius: number, callba
     return false
 end
 
--- Cache the last positive witness, not an entire candidate list. Most ticks
--- check a single root; a new folder walk is needed only when it leaves range.
-local rangeWitness: Model? = nil
-function Targeting.ClearAttackWitness() rangeWitness = nil end
-function Targeting.HasAttackTarget(character: Model): boolean
-    local root = anchor(character)
-    if not root then rangeWitness = nil; return false end
-    local radius = math.clamp(tonumber(character:GetAttribute("AttackRadius")) or Config.Range, 1, Config.MaxAimDistance)
-    local bow = string.lower(tostring(character:GetAttribute("EquippedWeaponType") or "")) == "bow"
-    local squared = radius * radius
-    local position = root.Position
-    local function within(targetRoot: BasePart): boolean
-        if bow then return BowRange.Within(position, targetRoot.Position, radius) end
-        local delta = targetRoot.Position - position
-        return delta:Dot(delta) <= squared
-    end
-    local witness = rangeWitness
-    if witness and witness ~= character and eligible(witness) then
-        local targetRoot = anchor(witness)
-        if targetRoot and within(targetRoot) then return true end
-    end
-    rangeWitness = nil
-    return visit(character, position, radius + 0.15, function(candidate, targetRoot)
-        if not within(targetRoot) then return false end
-        rangeWitness = candidate
-        return true
-    end)
+-- Validate only the currently locked model; never maintain a separate
+-- in-range witness that can belong to a different target.
+function Targeting.AttackAnchor(character: Model, candidate: Model?): BasePart?
+    if not candidate or character == candidate or not eligible(candidate)
+        or not Isolation.Allows(character, candidate) then return nil end
+    return anchor(candidate)
 end
 
 function Targeting.Acquire(character: Model, maxDistance: number): (Model?, Bone?)

@@ -29,7 +29,7 @@
     const response=await fetch(endpoint,args);
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw Error(data.error||`HTTP ${response.status}`);
-    if(!data.devices||!data.hudControls||!data.limits||!data.mobileAutoReferenceViewport)
+    if(!data.devices||!data.hudControls||!data.mobileAutoReferenceViewport||!Number.isInteger(data.limits?.maxOffsetPx))
       throw Error('HUD controls need an updated Host Agent.');
     return data;
   }
@@ -59,14 +59,16 @@
   }
   function numeric(key,field,label,lo,hi,placeholder,value,meta){
     const wrap=el('label');wrap.append(el('span',label));
-    const input=el('input');input.type='number'; input.min='0'; input.max=String(hi); input.step='1';
+    const signed=lo<0;
+    const input=el('input');input.type='number'; input.min=String(signed?lo:0); input.max=String(hi); input.step='1';
     let autoPx=field==='framePx'?meta.frameAutoPx:undefined;
     let fixedState;
-    input.placeholder=placeholder; input.value=value??autoPx??''; input.disabled=busy;
+    input.placeholder=placeholder; input.value=value??autoPx??(signed?0:''); input.disabled=busy;
     input.setAttribute('aria-label',`${meta.label}: ${label}`);
     const hint=el('small');hint.id=`hud-${key}-${field}-help`;
     input.setAttribute('aria-describedby',hint.id);
     function hintFor(custom){
+      if(signed){hint.textContent=`${lo} to ${hi}`;return;}
       const reference=meta.frameAutoSource==='topbar'?' example (from Roblox top bar height)':
         meta.frameResponsive?' (scales with screen)':'';
       const range=`${lo}–${hi}`;
@@ -77,7 +79,7 @@
     function validated(){
       const n=input.valueAsNumber;
       const invalid=input.validity.badInput||Boolean(input.value&&n!==0&&(!Number.isInteger(n)||n<lo||n>hi));
-      input.setCustomValidity(invalid?`Use 0 (Auto), or an integer from ${lo} to ${hi}.`:'');
+      input.setCustomValidity(invalid?(signed?`Use an integer from ${lo} to ${hi}.`:`Use 0 (Auto), or an integer from ${lo} to ${hi}.`):'');
       if(invalid)input.setAttribute('aria-invalid','true');
       else input.removeAttribute('aria-invalid');
       return input.value&&n!==0?n:undefined;
@@ -88,8 +90,8 @@
       if(input.validity.valid){remember(key,field,custom);hintFor(custom);say('');}
       controls();
     };
-    if(autoPx!==undefined)input.onblur=()=>{
-      if(input.validity.valid&&draft[selected]?.[key]?.[field]===undefined)input.value=String(autoPx);
+    if(signed||autoPx!==undefined)input.onblur=()=>{
+      if(input.validity.valid&&draft[selected]?.[key]?.[field]===undefined)input.value=String(signed?0:autoPx);
     };
     validated();
     hintFor(value);
@@ -136,10 +138,15 @@
         {...meta,...meta.classicStyle}:meta;
       let presentation=choosePresentation();
       const scalable=meta.frameDefault!==null;
+      const paints=el('div');paints.className='hud-controls-paints';
       const frame=el('label');frame.className='hud-controls-toggle';
       const box=el('input');box.type='checkbox';box.disabled=busy||!scalable;
-      const frameCaption=el('span'), note=el('small');
-      note.id=`hud-${key}-frame-help`;box.setAttribute('aria-describedby',note.id);
+      const frameCaption=el('span','Show frame'), note=el('small');
+      const bg=el('label');bg.className='hud-controls-toggle';
+      const background=el('input');background.type='checkbox';
+      background.setAttribute('aria-label',`${meta.label}: Only bg`);
+      bg.append(background,el('span','Only bg'));
+      note.id=`hud-${key}-frame-help`;box.setAttribute('aria-describedby',note.id);background.setAttribute('aria-describedby',note.id);
       if(!scalable)box.title='Frame is baked into the icon.';
       const size=numeric(key,'framePx',meta.frameAffectsHitArea?'Button size (px)':scalable?'Frame size (px)':'Artwork size (px)',
         options.limits.minFramePx,meta.maxFramePx,'Auto',settings.framePx,presentation);
@@ -147,21 +154,46 @@
       const framedAutoPct=()=>presentation.frameDefault===false?61:presentation.iconDefaultPct;
       const icon=numeric(key,'iconPct','Icon size (%)',options.limits.minIconPct,options.limits.maxIconPct,
         `Auto (${framedAutoPct()}%)`,settings.iconPct,presentation);
+      const nativeBackdrop=()=>presentation.frameAutoSource==='topbar';
       function updateFrame(){
-        box.checked=scalable&&(draft[selected]?.[key]?.frameEnabled??presentation.frameDefault);
-        frameCaption.textContent=presentation.frameLabel||'Show frame';
-        box.setAttribute('aria-label',`${meta.label}: ${frameCaption.textContent}`);
-        note.textContent=scalable?`Auto: ${presentation.frameDefault?'on':'off'}`:'Frame is baked into the icon.';
-        if(scalable)icon.setIconFixed(!box.checked,presentation);
+        const paint=draft[selected]?.[key]||{}, native=nativeBackdrop();
+        const framed=paint.frameEnabled??presentation.frameDefault;
+        frame.hidden=native;
+        box.disabled=busy||!scalable||native;
+        box.checked=scalable&&!native&&!paint.backgroundOnly&&framed;
+        box.setAttribute('aria-label',`${meta.label}: Show frame`);
+        bg.hidden=!scalable;
+        background.disabled=busy||!scalable;
+        background.checked=scalable&&(paint.backgroundOnly===true||(native&&framed));
+        note.textContent=!scalable?'Frame is baked into the icon.':
+          native?'Roblox style: black background only.':presentation.frameDefault?'Default: frame.':'Default: neither.';
+        if(scalable)icon.setIconFixed(!box.checked&&!background.checked,presentation);
+      }
+      function setFrame(enabled){
+        const saved=expected[selected]?.[key]?.frameEnabled;
+        const value=enabled===(saved??presentation.frameDefault)?saved:
+          enabled===presentation.frameDefault?undefined:enabled;
+        remember(key,'frameEnabled',value);
       }
       updateFrame();
       if(scalable){
         box.onchange=()=>{
-          const saved=expected[selected]?.[key]?.frameEnabled;
-          // Restoring the saved appearance also restores an explicit value equal to Auto.
-          const value=box.checked===(saved??presentation.frameDefault)?saved:
-            box.checked===presentation.frameDefault?undefined:box.checked;
-          remember(key,'frameEnabled',value);
+          remember(key,'backgroundOnly',undefined);
+          setFrame(box.checked);
+          updateFrame();say('');controls();
+        };
+        background.onchange=()=>{
+          if(nativeBackdrop()){
+            if(!background.checked)remember(key,'backgroundOnly',undefined);
+            // The old Settings flag already controls its native black circle.
+            setFrame(background.checked);
+          }else if(background.checked){
+            remember(key,'frameEnabled',undefined);
+            remember(key,'backgroundOnly',true);
+          }else{
+            remember(key,'backgroundOnly',undefined);
+            setFrame(false);
+          }
           updateFrame();say('');controls();
         };
       }
@@ -182,8 +214,13 @@
         styleLabel.append(style,el('span','Roblox style'),styleHelp);
         title.append(styleLabel);
       }
-      frame.append(box,frameCaption,note);
-      row.append(title,size.element,icon.element,frame);
+      frame.append(box,frameCaption);
+      paints.append(frame,bg,note);
+      const shifts=el('div');shifts.className='hud-controls-shifts';
+      const maxOffset=options.limits.maxOffsetPx;
+      shifts.append(numeric(key,'offsetXPx','Horizontal (px)',-maxOffset,maxOffset,'0',settings.offsetXPx,presentation).element,
+        numeric(key,'offsetYPx','Vertical (px)',-maxOffset,maxOffset,'0',settings.offsetYPx,presentation).element);
+      row.append(title,size.element,icon.element,paints,shifts);
       return row;
     }));
     controls();

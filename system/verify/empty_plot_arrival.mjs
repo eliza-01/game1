@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 const { LuauState } = await import(process.env.LUAU_WEB_MODULE || 'luau-web');
 const source = readFileSync(new URL('../../src/server/world/EmptyPlotArrival.luau', import.meta.url), 'utf8');
 const clearance = readFileSync(new URL('../../src/server/character/CharacterDestinationClearance.luau', import.meta.url), 'utf8');
+const destinations = readFileSync(new URL('../../src/server/character/CharacterDestination.luau', import.meta.url), 'utf8');
 const skill = readFileSync(new URL('../../src/server/character/SkillService.luau', import.meta.url), 'utf8');
 const vm = await LuauState.createAsync();
 try {
@@ -142,6 +143,9 @@ marker.Position=vector(99,0,0)
 assert(Arrival.Resolve(folder)==nil and rayCalls==2)
 
 loaded.EmptyPlotArrival,loaded.CharacterDestinationClearance=Arrival,Clearance
+loaded.CharacterDestination=(function()
+${destinations}
+end)()
 local service=(function()
 ${skill}
 end)()
@@ -168,6 +172,8 @@ ground={Position=vector(511.01,-54.20,-369.68),Normal=vector(0,1,0),Instance=Ter
 assert(plotDestination()==nil) -- no ownership, even when a house exists
 plotIndex=31
 assert(not Clearance.IsClear(actor,frame(511.01,-52.14,-369.68),false)) -- old short ray fails
+assert(loaded.CharacterDestination.HasHome(player))
+assert(loaded.CharacterDestination.Resolve(player,actor,"home"))
 local landed=assert(plotDestination())
 assert(observed==land.TransformedWorldCFrame and landed.Position.X==511.01
     and math.abs(landed.Position.Y+51.2)<0.001 and landed.Position.Z==-369.68
@@ -202,6 +208,8 @@ local duplicate, duplicateReason=plotDestination()
 assert(duplicate==nil and duplicateReason=="destination_ambiguous")
 kids={}
 houseModels={decor}
+assert(not loaded.CharacterDestination.HasHome(player))
+assert(loaded.CharacterDestination.Resolve(player,actor,"home")==nil)
 local empty=assert(plotDestination())
 assert(empty.Position.X==2 and empty.Position.Y==12 and empty.Position.Z==-3)
 return true

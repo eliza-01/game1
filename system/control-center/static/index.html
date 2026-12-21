@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="kanban.css?v=539">
 <link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
-<link rel="stylesheet" href="interface-icons.css?v=hud-controls-3">
+<link rel="stylesheet" href="interface-icons.css?v=hud-controls-5">
 <link rel="stylesheet" href="sounds.css?v=8337">
 <link rel="stylesheet" href="items.css?v=npc-ux2">
 <link rel="stylesheet" href="npc-interactions.css?v=role-editor-1">
@@ -556,7 +556,7 @@
 <section id="interface-hud-controls-panel" class="panel character-card" hidden>
   <div class="section-title"><div><span>Interface / HUD</span><h3>Button sizes &amp; frames</h3></div></div>
   <p class="muted">Desktop and mobile are saved separately. Clear a size or enter 0 to use Auto. Button size changes both the frame and clickable area; the usable screen space may limit the actual size.</p>
-  <p class="muted">Icon size is a percentage of the frame. Above 100%, art can extend past the frame without adding a clickable area. Attack and Jump have a built-in rim that scales with their artwork.</p>
+  <p class="muted">Icon size is a percentage of the frame. Above 100%, art can extend past the frame without adding a clickable area. Attack and Jump have a built-in rim. Offsets move the whole control, including any clickable area: negative is left/up, positive is right/down. Other controls stay put.</p>
   <div class="actions" role="group" aria-label="HUD device">
     <button type="button" class="primary" data-hud-device="desktop" data-label="Desktop" aria-pressed="true" disabled>Desktop</button>
     <button type="button" data-hud-device="mobile" data-label="Mobile" aria-pressed="false" disabled>Mobile</button>
@@ -1699,7 +1699,7 @@
 <script src="npc-roles.js?v=1"></script>
 <script src="quest-dialogs.js?v=quest-active-version-1"></script>
 <script src="character-assets.js?v=8334-skill-1"></script>
-<script src="hud-controls.js?v=7"></script>
+<script src="hud-controls.js?v=9"></script>
 <script src="interface-icons.js?v=hud-controls-1"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>

@@ -52,7 +52,7 @@ function View.Start()
         local coinSize=if requested>0 then math.min(requested,limit) else COIN_SIZE
         heightPx,amountX=math.max(coinSize,AMOUNT_HEIGHT),coinSize+GAP
         coin.Size=UDim2.fromOffset(coinSize,coinSize)
-        coin.Position=UDim2.fromOffset(0,(heightPx-coinSize)/2)
+        coin.Position=Controls.Position("Coins",UDim2.fromOffset(0,(heightPx-coinSize)/2),mobile)
         valuePlate.Position=UDim2.fromOffset(amountX,(heightPx-AMOUNT_HEIGHT)/2)
         valuePlate.Size=UDim2.new(1,-amountX,0,AMOUNT_HEIGHT)
         resizeAmountPlate()

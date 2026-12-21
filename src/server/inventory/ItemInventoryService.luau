@@ -36,6 +36,14 @@ local function ownedSnapshot(player)
     return Session.Project({revision = inventory.Revision(player), items = inventory.Snapshot(player)}, Catalog, Weapons, slots)
 end
 
+-- Only the server-side respawn flow can read this for its current corpse.
+function Service.RespawnSnapshot(player, previous)
+    if not sessionOwned or player.Parent ~= Players or player.Character ~= previous then
+        return nil, "character_unavailable"
+    end
+    return ownedSnapshot(player)
+end
+
 local function bindEquip(remotes)
     local use = Instance.new("RemoteFunction")
     use.Name = "UseOwnedInventoryItem"

@@ -4,8 +4,11 @@
 /* Interface / HUD Controls: device-specific visual dimensions. */
 #interface-hud-controls-panel{min-width:0}
 #hud-controls-form:not([hidden]),#hud-controls-rows{display:grid;min-width:0;gap:8px}
-.hud-controls-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start;padding:9px 10px;border:1px solid var(--line);border-radius:8px;min-width:0}
+.hud-controls-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.35fr);gap:10px;align-items:start;padding:9px 10px;border:1px solid var(--line);border-radius:8px;min-width:0}
 .hud-controls-name{display:grid;gap:4px;min-width:0}
+.hud-controls-paints{display:grid;gap:4px;min-width:0}
+.hud-controls-row .hud-controls-toggle[hidden]{display:none}
+.hud-controls-shifts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
 .hud-controls-row label{display:grid;gap:3px;min-width:0;margin:0}
 .hud-controls-row input[type=number]{width:min(100%,125px);min-width:0;box-sizing:border-box}
 .hud-controls-row small{color:var(--muted);overflow-wrap:anywhere}
@@ -17,5 +20,5 @@
 #hud-controls-save-help{min-width:0;overflow-wrap:anywhere}
 @media(max-width:740px){
   .hud-controls-row{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .hud-controls-name,.hud-controls-row .hud-controls-toggle{grid-column:1/-1}
+  .hud-controls-name,.hud-controls-shifts,.hud-controls-row .hud-controls-toggle{grid-column:1/-1}
 }

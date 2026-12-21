@@ -493,15 +493,19 @@
     "bobPeriod": 2.0
   },
   "startPlot": {
-    "selectionEnabled": false,
+    "selectionEnabled": true,
     "debugEnabled": true,
     "debugPlotIndex": 31,
-    "debugHouseSlug": "house_level1_01"
+    "debugHouseSlug": "house_level2_01"
   },
   "hudControls": {
     "desktop": {
       "Coins": {
+        "framePx": 52,
         "frameEnabled": false
+      },
+      "Settings": {
+        "framePx": 42
       }
     },
     "mobile": {

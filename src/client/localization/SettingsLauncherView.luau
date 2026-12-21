@@ -20,7 +20,7 @@ function View.Decorate(button: TextButton)
     local displayedStyle, displayedTouch, nativeGlyph, refreshClassic
     local function refresh()
         local touch=InputMode.IsTouchLayout()
-        local pct, backdrop, native=Controls.IconPresentation("Settings",touch)
+        local pct, backdrop, native, backgroundOnly=Controls.IconPresentation("Settings",touch)
         if native~=displayedStyle or touch~=displayedTouch then
             displayedStyle,displayedTouch=native,touch
             button.AutoButtonColor=false
@@ -44,7 +44,7 @@ function View.Decorate(button: TextButton)
             end
         end
         if nativeGlyph then
-            local filled=backdrop~=false
+            local filled=backgroundOnly or backdrop~=false
             local scale=if not filled then 1 elseif pct>0 then pct/100 else .61
             button.BackgroundTransparency=if filled then 0 else 1
             button.ClipsDescendants=clipOriginal and scale<=1
@@ -80,7 +80,7 @@ end
 
 function View.Resize(button: TextButton, width: number, height: number)
     local edge,_,left,top=View.Resolve(width,height)
-    button.Position=UDim2.fromOffset(left,top)
+    button.Position=Controls.Position("Settings",UDim2.fromOffset(left,top))
     button.Size=UDim2.fromOffset(edge,edge)
 end
 return table.freeze(View)

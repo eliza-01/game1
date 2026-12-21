@@ -3,6 +3,7 @@
 MIN_FRAME_PX = 16
 MIN_ICON_PCT = 20
 MAX_ICON_PCT = 150
+MAX_OFFSET_PX = 300
 
 # Only buttons consumed by the device HUD. A baked rim cannot be toggled.
 def _launchers(limit, journal_limit):
@@ -57,7 +58,7 @@ def normalize_device(device, change):
         if key not in change:
             continue
         row = change[key]
-        fields = {'framePx', 'iconPct', 'frameEnabled'}
+        fields = {'framePx', 'iconPct', 'frameEnabled', 'backgroundOnly', 'offsetXPx', 'offsetYPx'}
         if key == 'Settings':
             fields.add('robloxStyle')
         if not isinstance(row, dict) or row.keys() - fields:
@@ -71,12 +72,28 @@ def normalize_device(device, change):
             size = _validate_size(row['iconPct'], MIN_ICON_PCT, MAX_ICON_PCT, f'{label} icon size')
             if size:
                 settings['iconPct'] = size
+        for field, axis in (('offsetXPx', 'horizontal'), ('offsetYPx', 'vertical')):
+            if field in row:
+                offset = row[field]
+                if type(offset) is not int or not -MAX_OFFSET_PX <= offset <= MAX_OFFSET_PX:
+                    raise ValueError(f'{label} {axis} offset must be an integer from -{MAX_OFFSET_PX} to {MAX_OFFSET_PX} px')
+                if offset:
+                    settings[field] = offset
         if 'frameEnabled' in row:
             if frame_default is None:
                 raise ValueError(f'{label} frame is part of the icon art')
             if type(row['frameEnabled']) is not bool:
                 raise ValueError(f'{label} frameEnabled must be boolean')
             settings['frameEnabled'] = row['frameEnabled']
+        if 'backgroundOnly' in row:
+            if frame_default is None:
+                raise ValueError(f'{label} background is part of the icon art')
+            if type(row['backgroundOnly']) is not bool:
+                raise ValueError(f'{label} backgroundOnly must be boolean')
+            if row['backgroundOnly']:
+                if settings.get('frameEnabled') is True:
+                    raise ValueError(f'{label}: show frame and only background cannot both be enabled')
+                settings['backgroundOnly'] = True
         if 'robloxStyle' in row:
             if type(row['robloxStyle']) is not bool:
                 raise ValueError('Settings robloxStyle must be boolean')
@@ -112,4 +129,5 @@ def authoring_view(control_settings):
         ]
     return {'hudControls': control_settings, 'devices': devices,
             'mobileAutoReferenceViewport': MOBILE_AUTO_REFERENCE_VIEWPORT.copy(),
-            'limits': {'minFramePx': MIN_FRAME_PX, 'minIconPct': MIN_ICON_PCT, 'maxIconPct': MAX_ICON_PCT}}
+            'limits': {'minFramePx': MIN_FRAME_PX, 'minIconPct': MIN_ICON_PCT, 'maxIconPct': MAX_ICON_PCT,
+                       'maxOffsetPx': MAX_OFFSET_PX}}

@@ -31,6 +31,8 @@ class LocalizationCatalog:
                                            [(key, locale, text) for key, entry in phrases.items()
                                             for locale, text in entry['translations'].items()])
             self._insert_npc_dialog_text(db)
+            seed = json.loads(Path(__file__).with_name('death-respawn-text-v1.json').read_text(encoding='utf-8'))
+            self._insert_text(db, 'hud', seed)
         self.export()
 
     def add_npc_dialog_text(self):

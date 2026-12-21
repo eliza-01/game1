@@ -46,7 +46,7 @@ class AnimationReliability(unittest.TestCase):
         self.assertIn('if not character or character ~= reportedCharacter or not character.Parent', service)
         self.assertIn('if visualReady ~= true then', service)
         ui = read('src/client/character/DeathRespawnController.luau')
-        self.assertLess(ui.index('beginCover(requestCharacter)'), ui.index('remote:InvokeServer()'))
+        self.assertLess(ui.index('beginCover(requestCharacter)'), ui.index('remote:InvokeServer(destination, requestCharacter)'))
         self.assertIn('character == awaitingReplacement', ui)
         self.assertIn('if coverGeneration ~= ticket then return end', ui)
         self.assertIn('if character:GetAttribute("RevivePoseReady") == true then endCover() end', ui)

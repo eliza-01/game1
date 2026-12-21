@@ -58,14 +58,14 @@ function Session.Clear(character: Model, weapons: any)
     character:SetAttribute(EQUIPPED, nil)
 end
 
-function Session.Use(character: Model, instanceId: string, snapshot: any, weapons: any): (boolean, string?)
+function Session.Use(character: Model, instanceId: string, snapshot: any, weapons: any, silentAudio: boolean?): (boolean, string?)
     local nextItem = snapshot.instances[instanceId]
     if not nextItem then return false, "item_not_owned" end
     if not nextItem.view.equippable then return false, "item_equipment_unavailable" end
     local equipped = character:GetAttribute(EQUIPPED)
     if equipped == instanceId and character:GetAttribute("EquippedWeaponSlug") == nextItem.item.modelSlug
         and character:GetAttribute("EquippedWeaponBalanceId") == nextItem.item.balanceId then return true, nil end
-    local ok, applied = pcall(weapons.EquipItem, character, nextItem.item)
+    local ok, applied = pcall(weapons.EquipItem, character, nextItem.item, silentAudio)
     if ok and applied then
         character:SetAttribute(EQUIPPED, instanceId)
         return true, nil

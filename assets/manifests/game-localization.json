@@ -1670,6 +1670,66 @@
           "ja-jp": "鍵",
           "ko-kr": "열쇠"
         }
+      },
+      "hud.return_home": {
+        "source": "@hud.return_home",
+        "translations": {
+          "ru-ru": "Домой",
+          "en-us": "Return home",
+          "de-de": "Nach Hause",
+          "zh-cn": "返回家园",
+          "it-it": "Torna a casa",
+          "es-es": "Volver a casa",
+          "fr-fr": "Rentrer à la maison",
+          "pt-br": "Voltar para casa",
+          "ja-jp": "家に戻る",
+          "ko-kr": "집으로 돌아가기"
+        }
+      },
+      "hud.respawn_destination_unavailable": {
+        "source": "@hud.respawn_destination_unavailable",
+        "translations": {
+          "ru-ru": "Место возрождения недоступно",
+          "en-us": "Respawn location unavailable",
+          "de-de": "Wiederbelebungsort nicht verfügbar",
+          "zh-cn": "重生位置不可用",
+          "it-it": "Luogo di rinascita non disponibile",
+          "es-es": "El lugar de reaparición no está disponible",
+          "fr-fr": "Lieu de réapparition indisponible",
+          "pt-br": "Local de reaparecimento indisponível",
+          "ja-jp": "復活地点を利用できません",
+          "ko-kr": "부활 장소를 이용할 수 없습니다"
+        }
+      },
+      "hud.respawn_destination_blocked": {
+        "source": "@hud.respawn_destination_blocked",
+        "translations": {
+          "ru-ru": "Точка возрождения занята",
+          "en-us": "Respawn location is blocked",
+          "de-de": "Wiederbelebungsort blockiert",
+          "zh-cn": "重生位置被堵住了",
+          "it-it": "Luogo di rinascita bloccato",
+          "es-es": "El lugar de reaparición está bloqueado",
+          "fr-fr": "Lieu de réapparition bloqué",
+          "pt-br": "Local de reaparecimento bloqueado",
+          "ja-jp": "復活地点が塞がれています",
+          "ko-kr": "부활 장소가 막혀 있습니다"
+        }
+      },
+      "hud.respawn_retry": {
+        "source": "@hud.respawn_retry",
+        "translations": {
+          "ru-ru": "Не удалось возродиться. Попробуй ещё раз.",
+          "en-us": "Could not respawn. Try again.",
+          "de-de": "Wiederbelebung fehlgeschlagen. Versuche es erneut.",
+          "zh-cn": "无法重生，请重试。",
+          "it-it": "Impossibile rinascere. Riprova.",
+          "es-es": "No has podido reaparecer. Inténtalo otra vez.",
+          "fr-fr": "Réapparition impossible. Réessaie.",
+          "pt-br": "Não foi possível reaparecer. Tente novamente.",
+          "ja-jp": "復活できませんでした。もう一度お試しください。",
+          "ko-kr": "부활하지 못했습니다. 다시 시도하세요."
+        }
       }
     },
     "weapon": {

@@ -16,6 +16,7 @@ Panel.GearIconSize = 67*.60
 Panel.SlotGap = 7
 Panel.MobileColumns = 5
 Panel.MobileRows = 3
+Panel.DesktopTogglePosition = UDim2.new(1,-16,1,-14)
 function Panel.MobileSlotSize(scale)
     return Panel.GearIconSize + 4/scale
 end
@@ -82,7 +83,7 @@ function Panel.Create(gui, config)
     grid.BackgroundTransparency = 1
     local toggle = place(Instance.new("TextButton"),gui,"InventoryToggle",0,0,44,44,4)
     toggle.AnchorPoint = Vector2.new(1,1)
-    toggle.Position = UDim2.new(1,-16,1,-14)
+    toggle.Position = Panel.DesktopTogglePosition
     Controls.Apply(toggle,"InventoryToggle",{frame=false,iconScale=1})
     local journal = place(Instance.new("TextButton"),gui,"QuestToggle",0,0,44,44,4)
     journal.AnchorPoint = toggle.AnchorPoint
@@ -204,11 +205,13 @@ function Panel.Create(gui, config)
                 local edge=if questSize>0 then math.max(1,math.min(questSize/scale.Scale,freeWidth,freeHeight))
                     else math.clamp(40/scale.Scale,44,72)
                 mobileJournal.Size=UDim2.fromOffset(edge,edge)
+                mobileJournal.Position=Controls.Position("QuestToggle",UDim2.new(0,CORNER_X,1,-CORNER_Y),true,scale.Scale)
             else
                 local edge=if questSize>0 then math.max(1,math.min(questSize,math.floor(width*.26),math.floor(height*.25))) else 44
                 journal.Size=UDim2.fromOffset(edge,edge)
-                journal.Position=UDim2.new(toggle.Position.X.Scale,toggle.Position.X.Offset,
-                    toggle.Position.Y.Scale,toggle.Position.Y.Offset-toggle.Size.Y.Offset-7)
+                local base=Panel.DesktopTogglePosition
+                journal.Position=Controls.Position("QuestToggle",UDim2.new(base.X.Scale,base.X.Offset,
+                    base.Y.Scale,base.Y.Offset-toggle.Size.Y.Offset-7),false)
             end
             status.Visible = not touch
             equipment.Position = UDim2.fromOffset(if touch then gearX else 20,65)

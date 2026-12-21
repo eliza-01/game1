@@ -210,13 +210,13 @@ local function updateCamera(_deltaTime: number)
         clearAutoAim()
     end
     local focusPoint = if autoAimModel and autoAimBone
-        then AutoAimTargeting.Point(autoAimModel, autoAimBone) else nil
+        then AutoAimTargeting.Point(autoAimModel, autoAimBone, character) else nil
     if autoAimModel and not focusPoint then
         local life = autoAimModel:GetAttribute("LifeState")
         -- Reacquire once at the death edge, independent of automatic attack.
         -- No scan if aim is manually cleared, out of range, or rig streams out.
         if (life == "Dying" or life == "DeathIdle" or life == "Dead") and acquireAutoAim() then
-            focusPoint = AutoAimTargeting.Point(autoAimModel, autoAimBone)
+            focusPoint = AutoAimTargeting.Point(autoAimModel, autoAimBone, character)
         else
             clearAutoAim()
         end
@@ -395,6 +395,11 @@ end
 
 function CameraController.AutoAimTarget(): Model?
     return autoAimModel
+end
+
+function CameraController.AutoAimFocus(): (Model?, Vector3?)
+    local model, bone = autoAimModel, autoAimBone
+    return model, if model and bone and not autoAimNeedsSnap then AutoAimTargeting.Point(model, bone, character) else nil
 end
 
 function CameraController.AutoAimChanged(callback: (Model?) -> ()): RBXScriptConnection

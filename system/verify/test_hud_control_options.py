@@ -143,6 +143,35 @@ class HudControls(unittest.TestCase):
         self.assertIn('frameEnabled = true,', projection)
         self.assertIn('iconPct = 125,', projection)
 
+    def test_signed_offsets_and_exclusive_backing_round_trip(self):
+        view = self.get_settings()
+        self.assertEqual(view['limits']['maxOffsetPx'], 300)
+        desktop = {'InventoryToggle': {'offsetXPx': -300, 'offsetYPx': 42, 'framePx': 52,
+                                      'iconPct': 80, 'backgroundOnly': True},
+                   'Settings': {'offsetXPx': 9, 'robloxStyle': False, 'frameEnabled': False}}
+        mobile = {'Attack': {'offsetXPx': 110, 'offsetYPx': -10},
+                  'Jump': {'offsetYPx': 300}, 'QuestToggle': {'offsetXPx': 0, 'offsetYPx': 0}}
+        self.assertEqual(self.save('desktop', desktop)[0], 200)
+        self.assertEqual(self.save('mobile', mobile)[0], 200)
+        normalized = {'desktop': desktop, 'mobile': {k: v for k, v in mobile.items() if k != 'QuestToggle'}}
+        self.assertEqual(self.get_settings()['hudControls'], normalized)
+        self.assertEqual(OptionsStore(self.store.root).snapshot()['hudControls'],normalized)
+        projection = self.store.registry_path.read_text(encoding='utf-8')
+        for fragment in ('offsetXPx = -300', 'offsetYPx = 42', 'offsetYPx = 300', 'backgroundOnly = true'):
+            self.assertIn(fragment, projection)
+        self.assertNotIn('QuestToggle =', projection)
+        files = self.store.manifest_path, self.store.registry_path
+        before = tuple(file.read_bytes() for file in files)
+        for settings in ({'Attack': {'offsetXPx': -301}}, {'Jump': {'offsetYPx': 301}},
+                         {'Aim': {'offsetYPx': 3.5}}, {'Aim': {'offsetXPx': False}},
+                         {'Aim': {'offsetXPx': '-20'}}, {'Jump': {'backgroundOnly': True}},
+                         {'Aim': {'backgroundOnly': 1}}, {'Aim': {'frameEnabled': True, 'backgroundOnly': True}}):
+            with self.subTest(settings=settings):
+                self.assertEqual(self.save('mobile', settings, normalized['mobile'])[0],400)
+                self.assertEqual(tuple(file.read_bytes() for file in files),before)
+        self.assertEqual(self.save('mobile', {}, normalized['mobile'])[0], 200)
+        self.assertEqual(self.get_settings()['hudControls'], {'desktop': desktop})
+
     def test_device_updates_and_unrelated_options_do_not_race(self):
         desktop = {'InventoryToggle': {'framePx': 38, 'iconPct': 75}}
         mobile = {'Attack': {'framePx': 110}}

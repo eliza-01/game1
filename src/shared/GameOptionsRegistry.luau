@@ -149,7 +149,11 @@ return table.freeze({
 	hudControls = table.freeze({
 		desktop = table.freeze({
 			Coins = table.freeze({
+				framePx = 52,
 				frameEnabled = false,
+			}),
+			Settings = table.freeze({
+				framePx = 42,
 			}),
 		}),
 		mobile = table.freeze({
@@ -292,10 +296,10 @@ return table.freeze({
 		}),
 	}),
 	startPlot = table.freeze({
-		selectionEnabled = false,
+		selectionEnabled = true,
 		debugEnabled = true,
 		debugPlotIndex = 31,
-		debugHouseSlug = "house_level1_01",
+		debugHouseSlug = "house_level2_01",
 	}),
 	npcOverhead = table.freeze({
 		desktop = table.freeze({

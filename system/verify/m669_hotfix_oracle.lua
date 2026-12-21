@@ -78,7 +78,7 @@ end
 local shared={WaitForChild=function(_,name) return name end}
 local replicated={WaitForChild=function(_,name) return shared end}
 -- GetCombat folder is represented by the same tiny shared proxy.
-function shared:WaitForChild(name) if name=='combat' or name=='world' then return self end; return name end
+function shared:WaitForChild(name) if name=='dev' or name=='world' then return self end; return name end
 local realRequire=require
 local spatial
 local node={WaitForChild=function(_,name) if name=="actor" then return node else return name end end}
@@ -87,8 +87,7 @@ node.Parent=node;script={Parent=node}
 function require(name)
     if name=='SpatialEnvelopeGrid' then return dofile('src/shared/world/SpatialEnvelopeGrid.luau') end
     if name=='MnpcClientSpatialIndex' then return spatial end
-    if name=='AttackConfig'  then return {Range=7,MaxAimDistance=420} end
-    if name=='BowRangeGeometry' then return assert(loadfile(arg[2]))() end
+    if name=='GameplayTestTargetPolicy' then return {Allows=function()return true end} end
     return realRequire(name)
 end
 game={GetService=function(_,name) if name=='Workspace' then return world else return replicated end end}
@@ -107,32 +106,22 @@ assert(targeting.Point(c,c.bone)==nil)
 a.blocked=true
 assert(targeting.Acquire(player,50)==nil) -- NPC cannot replace obstructed monster
 a.blocked=false
-local oldRays,oldBones=rays,boneWalks
-assert(targeting.HasAttackTarget(player))
-local oldVisits=visits
-for i=1,100 do assert(targeting.HasAttackTarget(player)) end
-assert(visits==oldVisits and rays==oldRays and boneWalks==oldBones,'positive witness must avoid new scans')
+local oldRays,oldBones,oldVisits=rays,boneWalks,visits
+for i=1,100 do assert(targeting.AttackAnchor(player,a)==a.root) end
+assert(visits==oldVisits and rays==oldRays and boneWalks==oldBones,'one locked target needs no new scans')
+assert(targeting.AttackAnchor(player,c)==nil)
 a.attrs.Damageable=false
-assert(not targeting.HasAttackTarget(player)) -- NPC alone cannot sustain repeat
+assert(not targeting.AttackAnchor(player,a))
 assert(targeting.Acquire(player,50)==nil)
 assert(targeting.Point(a,a.bone)==nil)
 a.attrs.Damageable=true
 player.attrs.AttackRadius=2
-assert(not targeting.HasAttackTarget(player))
-assert(targeting.Acquire(player,50)==a) -- aim radius remains independent of attack radius
-player.attrs.EquippedWeaponType='bow';player.attrs.AttackRadius=5
-a.root.Position=v(4,4,0)
-assert(targeting.HasAttackTarget(player)) -- horizontal bow radius, shared vertical bound
-a.root.Position=v(4,6,0)
-assert(not targeting.HasAttackTarget(player))
-a.root.Position=v(4,0,0)
-assert(targeting.HasAttackTarget(player))
-a.Parent=npcs;monsters.ChildRemoved:Fire(a);npcs.children[#npcs.children+1]=a;npcs.ChildAdded:Fire(a) -- stale positive witness must be rejected immediately
-assert(not targeting.HasAttackTarget(player))
+assert(targeting.AttackAnchor(player,a)==a.root) -- valid lock may start far from attack range
+a.Parent=npcs;monsters.ChildRemoved:Fire(a);npcs.children[#npcs.children+1]=a;npcs.ChildAdded:Fire(a)
+assert(not targeting.AttackAnchor(player,a))
 assert(targeting.Point(a,a.bone)==nil)
 assert(targeting.Acquire(player,50)==nil)
 world.Monsters=nil;monsters.Parent=nil;world.ChildRemoved:Fire(monsters)
-assert(not targeting.HasAttackTarget(player))
+assert(not targeting.AttackAnchor(player,a))
 assert(targeting.Acquire(player,50)==nil)
-targeting.ClearAttackWitness()
-print('M669 repeat, icon geometry, nearest target, range/witness oracle OK')
+print('M669 repeat, icon geometry, nearest target and exact locked anchor oracle OK')

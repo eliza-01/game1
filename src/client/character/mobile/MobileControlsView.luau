@@ -1,4 +1,5 @@
 -- Presentation only: combat buttons, reserved skill cells, and passive floating stick.
+local TweenService = game:GetService("TweenService")
 local Layout = require(script.Parent:WaitForChild("MobileHudLayout"))
 local InputMode = require(script.Parent.Parent.Parent:WaitForChild("UiInputMode"))
 local Theme = require(script.Parent.Parent.Parent:WaitForChild("HudButtonTheme"))
@@ -111,6 +112,42 @@ function View.Create(playerGui: PlayerGui)
     local target: Model? = nil
     stroke(aim, ACTION_COLORS.Aim, 0.65, 2)
     stroke(attack, ACTION_COLORS.Aim, 1, 3)
+    local ring=circle(aim,32,PALETTE.background,1)
+    ring.Name="AutomaticAttackRing"
+    ring.AnchorPoint=Vector2.new(.5,.5)
+    ring.Position=UDim2.fromScale(.5,.5)
+    ring.Size=UDim2.fromScale(.94,.94)
+    ring.ZIndex=aim.ZIndex+5
+    ring.Active=false
+    ring.Visible=false
+    ring:SetAttribute("WorldInputPassthrough",true)
+    stroke(ring,Color3.fromRGB(152,255,194),0,2)
+    local sweep=Instance.new("UIGradient")
+    sweep.Transparency=NumberSequence.new({
+        NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.36,.88),
+        NumberSequenceKeypoint.new(.74,.11),NumberSequenceKeypoint.new(1,0),
+    })
+    sweep.Parent=ring:FindFirstChildOfClass("UIStroke")
+    local spin
+    local function stopRing()
+        if spin then
+            spin:Cancel()
+            spin:Destroy()
+            spin=nil
+        end
+        ring.Visible=false
+    end
+    local function refreshRing()
+        if not automatic or not gui.Enabled then stopRing();return end
+        if spin then return end
+        sweep.Rotation=0
+        ring.Visible=true
+        spin=TweenService:Create(sweep,TweenInfo.new(1.25,Enum.EasingStyle.Linear,Enum.EasingDirection.In,-1),
+            {Rotation=360})
+        spin:Play()
+    end
+    local ringVisibility=gui:GetPropertyChangedSignal("Enabled"):Connect(refreshRing)
+    ring.Destroying:Once(function() ringVisibility:Disconnect();stopRing() end)
     local function paintAim()
         local aimOutline = aim:FindFirstChildOfClass("UIStroke")
         local attackOutline = attack:FindFirstChildOfClass("UIStroke")
@@ -124,6 +161,7 @@ function View.Create(playerGui: PlayerGui)
     function result.SetAutomatic(enabled: boolean)
         automatic = enabled
         paintAim()
+        refreshRing()
     end
     function result.SetAim(selected: Model?)
         target = selected
@@ -163,7 +201,7 @@ function View.Create(playerGui: PlayerGui)
         for _, entry in {{jump, bounds.jump}, {attack, bounds.attack}, {aim, bounds.aim}} do
             local button, box = entry[1], entry[2]
             button.Size = UDim2.fromOffset(box.size, box.size)
-            button.Position = UDim2.new(1, -box.x, 1, -box.y)
+            button.Position = Controls.Position(button.Name,UDim2.new(1,-box.x,1,-box.y),true)
         end
         for i, button in ipairs(skills) do
             local box = bounds.skills[i]

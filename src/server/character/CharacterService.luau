@@ -20,6 +20,8 @@ local CharacterCreationPreviewService = require(script.Parent:WaitForChild("Char
 local CharacterCreationStreamingService = require(script.Parent:WaitForChild("CharacterCreationStreamingService"))
 local GameOptions = require(Shared:WaitForChild("GameOptions"))
 local CharacterRigService = require(script.Parent:WaitForChild("CharacterRigService"))
+local Destination = require(script.Parent:WaitForChild("CharacterDestination"))
+local RespawnEquipment = require(script.Parent:WaitForChild("CharacterRespawnEquipment"))
 local VoidRecovery = require(script.Parent:WaitForChild("CharacterVoidRecovery"))
 local CharacterAssetTemplate = require(script.Parent:WaitForChild("CharacterAssetTemplate"))
 local CharacterAssemblyBuilder = require(script.Parent:WaitForChild("CharacterAssemblyBuilder"))
@@ -38,6 +40,7 @@ local spawning: { [Player]: boolean } = {}
 local deathContexts: { [Player]: any } = {}
 local creationSelections: {[Player]: any} = {}
 local createCharacter
+type DeathReturn = { previous: Model, destination: string }
 
 local cache = ServerStorage:FindFirstChild("game1CharacterCache") or Instance.new("Folder")
 cache.Name = "game1CharacterCache"
@@ -159,7 +162,7 @@ local function beginPlayerDeathIdle(player: Player, reportedCharacter: Model?)
     end
     local lifecycleStarted = DeathLifecycleService.BeginDeathIdle(character, context.navigationRoot, context.visual, function(expiredCharacter: Model)
         -- Players stay at the terminal death pose above ground and do not
-        -- auto-respawn; only Return to Town creates the replacement character.
+        -- auto-respawn; wait for the explicit respawn choice.
         if player.Parent == Players and player.Character == expiredCharacter then
             deathContexts[player] = nil
             expiredCharacter:SetAttribute("ReturnToTownAvailable", true)
@@ -167,10 +170,23 @@ local function beginPlayerDeathIdle(player: Player, reportedCharacter: Model?)
     end, { sink = false })
     assert(lifecycleStarted, "DeathIdle lifecycle must start exactly once after the player terminal Death pose")
     character:SetAttribute("DeathIdleLifecycleStarted", true)
+    if not GameplayTestLoadout.Get(player) then
+        local disconnect = Destination.WatchHome(player, function(available)
+            if player.Character == character then character:SetAttribute("ReturnHomeAvailable", available) end
+        end)
+        character.Destroying:Once(disconnect)
+    end
     character:SetAttribute("ReturnToTownAvailable", true)
 end
 
-createCharacter = function(player: Player, requestedArchetypeId: string?, reviveOnSpawn: boolean?, appearance: any?, spawnOverride: CFrame?): Model?
+local function canReturn(player: Player, previous: Model?): boolean
+    return player.Parent == Players and previous ~= nil and previous.Parent ~= nil
+        and player.Character == previous and previous:GetAttribute("LifeState") == "DeathIdle"
+        and previous:GetAttribute("ReturnToTownAvailable") == true
+end
+
+createCharacter = function(player: Player, requestedArchetypeId: string?, reviveOnSpawn: boolean?, appearance: any?, spawnOverride: CFrame?,
+    deathReturn: DeathReturn?): (Model?, string?)
     if spawning[player] then
         return nil
     end
@@ -210,6 +226,34 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
     end
     player:SetAttribute("CharacterLoadError", nil)
 
+    local equipmentPlan
+    if deathReturn then
+        local previous, destination = deathReturn.previous, deathReturn.destination
+        local testMode = GameplayTestLoadout.Get(player) ~= nil
+        local function reject(reason)
+            if temporaryTemplate then template:Destroy() end
+            spawning[player] = nil
+            return nil, reason
+        end
+        if not canReturn(player, previous) then return reject("unavailable") end
+        if testMode and destination ~= "square" then return reject("destination_unavailable") end
+        local ok, plan, problem = pcall(RespawnEquipment.Prepare, player, previous, testMode)
+        if not ok or not plan then
+            warn("[game1][respawn] equipment not ready for " .. player.Name .. ": " .. tostring(if ok then problem else plan))
+            return reject("retry")
+        end
+        -- The Studio inventory refresh or an asset load may have yielded.
+        if not canReturn(player, previous) or testMode ~= (GameplayTestLoadout.Get(player) ~= nil) then
+            return reject("unavailable")
+        end
+        if not testMode then
+            local frame, reason = Destination.Resolve(player, previous, destination)
+            if not frame then return reject(reason) end
+            spawnOverride = frame
+        end
+        equipmentPlan = plan
+    end
+
     local character = Instance.new("Model")
     character.Name = player.Name
     character:SetAttribute("CharacterArchetype", archetype)
@@ -237,7 +281,7 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
     character:SetAttribute("VisualController", "AnimationController")
     CharacterStatsService.Initialize(character, Progression.LevelForPlayer(player))
     if reviveOnSpawn == true then
-        -- Return-to-town spawns at full stats, but stays non-interactive until the
+        -- Death respawn starts at full stats, but stays non-interactive until the
         -- owning client finishes the authored revive presentation. Movement, combat
         -- and monster targeting all already key off LifeState == Alive.
         character:SetAttribute("LifeState", "Reviving")
@@ -263,6 +307,18 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
         spawning[player] = nil
         return nil
     end
+    if equipmentPlan and equipmentPlan.kind ~= "test" then
+        -- Commit equipment on the new rig before it is exposed to clients.
+        local ok, equipped, problem = pcall(RespawnEquipment.Apply, character, equipmentPlan)
+        if not ok or not equipped then
+            warn("[game1][respawn] equipment projection failed for " .. player.Name .. ": "
+                .. tostring(if ok then problem else equipped))
+            EntityHitboxService.Detach(character)
+            character:Destroy()
+            spawning[player] = nil
+            return nil, "retry"
+        end
+    end
     destroyPreviousCharacter(player)
     player:SetAttribute("SelectedCharacterArchetype", if archetype ~= "bootstrap" then archetype else "")
     character.Parent = Workspace
@@ -276,15 +332,17 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
     Progression.Attach(player, character)
     if appearance then creationSelections[player] = appearance end
     require(script.Parent:WaitForChild("FaceEmotionService")).Bind(character)
-    if StudioEconomyMode.Enabled then
-        WeaponEquipService.Unequip(character, true)
-    elseif GameplayTestLoadout.Get(player) then
-        local ok, reason = GameplayTestLoadout.Apply(player, character)
-        if not ok then warn("[game1][gameplay-test] " .. tostring(reason)) end
-    elseif StudioEconomyMode.SessionOwned then
-        WeaponEquipService.Unequip(character, true)
-    else
-        WeaponEquipService.EquipStartup(character)
+    if not equipmentPlan or equipmentPlan.kind == "test" then
+        if StudioEconomyMode.Enabled then
+            WeaponEquipService.Unequip(character, true)
+        elseif GameplayTestLoadout.Get(player) then
+            local ok, reason = GameplayTestLoadout.Apply(player, character)
+            if not ok then warn("[game1][gameplay-test] " .. tostring(reason)) end
+        elseif StudioEconomyMode.SessionOwned then
+            WeaponEquipService.Unequip(character, true)
+        else
+            WeaponEquipService.EquipStartup(character)
+        end
     end
     WeaponEquipService.InitializeEquipmentAudio(character)
 
@@ -370,24 +428,20 @@ function CharacterService.Respawn(player: Player, archetypeId: string?, spawnOve
     return createCharacter(player, requested, nil, nil, spawnOverride)
 end
 
-function CharacterService.ReturnToTown(player: Player): (boolean, string?)
-    if player.Parent ~= Players then
-        return false, "player unavailable"
-    end
+function CharacterService.ReturnToTown(player: Player, requestedDestination: any?, expectedCharacter: any?): (boolean, string?)
     local character = player.Character
-    if not character or not character.Parent then
-        return false, "character unavailable"
+    -- Preserve the existing no-argument town request for local/older callers.
+    local destination = "square"
+    if requestedDestination ~= nil or expectedCharacter ~= nil then
+        if (requestedDestination ~= "square" and requestedDestination ~= "home") or expectedCharacter ~= character then
+            return false, "unavailable"
+        end
+        destination = requestedDestination
     end
-    local lifeState = tostring(character:GetAttribute("LifeState") or "Alive")
-    if lifeState ~= "DeathIdle" or character:GetAttribute("ReturnToTownAvailable") ~= true then
-        return false, "return to town is only available after death animation"
-    end
+    if not character or not canReturn(player, character) then return false, "unavailable" end
     local requested = tostring(player:GetAttribute("SelectedCharacterArchetype") or "")
-    local restored = createCharacter(player, requested, true)
-    if not restored then
-        return false, "respawn failed"
-    end
-    return true, nil
+    local restored, reason = createCharacter(player, requested, true, nil, nil, { previous = character, destination = destination })
+    return if restored then true else false, if restored then nil else reason or "retry"
 end
 
 local function finishRevive(player: Player, reportedCharacter: Model?, visualReady: boolean?)
@@ -448,8 +502,8 @@ function CharacterService.Start()
     local returnToTown = remotes:FindFirstChild("ReturnToTown") or Instance.new("RemoteFunction")
     returnToTown.Name = "ReturnToTown"
     returnToTown.Parent = remotes
-    returnToTown.OnServerInvoke = function(player: Player)
-        return CharacterService.ReturnToTown(player)
+    returnToTown.OnServerInvoke = function(player: Player, destination: any?, expectedCharacter: any?)
+        return CharacterService.ReturnToTown(player, destination, expectedCharacter)
     end
 
     local reviveAnimationFinished = remotes:FindFirstChild("ReviveAnimationFinished") or Instance.new("RemoteEvent")

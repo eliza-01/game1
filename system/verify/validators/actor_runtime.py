@@ -165,15 +165,15 @@ def check_actor_runtime_contracts(
     death_respawn_path_m25 = root / "src/client/character/DeathRespawnController.luau"
     death_respawn_m25 = death_respawn_path_m25.read_text(encoding="utf-8") if death_respawn_path_m25.is_file() else ""
     character_animation_m25 = (root / "src/client/character/animation/CharacterAnimationController.luau").read_text(encoding="utf-8")
-    for required in ["ReturnToTownAvailable", "CharacterService.ReturnToTown", 'RemoteFunction', 'returnToTown.OnServerInvoke']:
+    for required in ["ReturnToTownAvailable", "ReturnHomeAvailable", "CharacterService.ReturnToTown", 'RemoteFunction', 'returnToTown.OnServerInvoke']:
         if required not in character_service_m25:
             report_error(f"return-to-town server contract missing {required}")
     if 'createCharacter(player, tostring(player:GetAttribute("SelectedCharacterArchetype") or ""))' in character_service_m25.split('local function beginPlayerDeathIdle', 1)[-1].split('createCharacter = function', 1)[0]:
         report_error("player death lifecycle must not auto-respawn after DeathIdle")
-    for required in ["Game1DeathRespawn", "В город", "ReturnToTown", 'LifeState") or "") == "DeathIdle"']:
+    for required in ["Game1DeathRespawn", 'Language.Translate("hud.town")', 'Language.Translate("hud.return_home")', "ReturnToTown", 'GetAttribute("LifeState") ~= "DeathIdle"']:
         if required not in death_respawn_m25:
             report_error(f"return-to-town client UI missing {required}")
-    for required in ['reviveOnSpawn', 'LifeState", "Reviving"', 'RevivePending', 'ReviveAnimationFinished', 'createCharacter(player, requested, true)']:
+    for required in ['reviveOnSpawn', 'LifeState", "Reviving"', 'RevivePending', 'ReviveAnimationFinished', 'createCharacter(player, requested, true, nil, nil, { previous = character, destination = destination })']:
         if required not in character_service_m25:
             report_error(f"return-to-town revive server contract missing {required}")
     for required in ['current == "Reviving"', 'playBaseLifeAction("revive"', 'notifyReviveAnimationFinished', 'lastLifeState == "Reviving"', 'DeathAnimationPolicy.LatchVisibleTerminalPose(reviveTrack, deltaTimeSim)', 'RevivePoseReady']:

@@ -17,19 +17,19 @@ class M669(unittest.TestCase):
         code=code.replace('return if root and root:IsA("BasePart") then root else nil','return root and root:IsA("BasePart") and root or nil')
         code=re.sub(r': \(Model\?, Bone\?\)', '', code)
         code=re.sub(r': (?:Model|BasePart|Vector3|Bone|number|boolean)\??(?=[,)=\s])', '', code)
-        bow=read('src/shared/combat/BowRangeGeometry.luau')
-        bow=re.sub(r': (?:Vector3|number|boolean)\??(?=[,)=\s])','',bow)
         with tempfile.TemporaryDirectory() as temp:
             target=Path(temp)/'target.lua';target.write_text(code,encoding='utf8')
-            bowfile=Path(temp)/'bow.lua';bowfile.write_text(bow,encoding='utf8')
-            subprocess.run([lua,'system/verify/m669_hotfix_oracle.lua',str(target),str(bowfile)],cwd=ROOT,check=True,timeout=15)
+            subprocess.run([lua,'system/verify/m669_hotfix_oracle.lua',str(target)],cwd=ROOT,check=True,timeout=15)
 
     def test_attack_stop_is_not_aim_stop_or_attack_cancel(self):
         attack=read('src/client/combat/AttackController.luau')
-        tick=attack.split('RunService.RenderStepped:Connect(function(_deltaTime)',1)[1].split('local isBowPresentation',1)[0]
+        tick=attack.split('local function updateAutomatic(',1)[1].split('function AttackController.Start',1)[0]
         self.assertIn('repeatInput.IsAutomatic()',tick)
-        self.assertIn('Targeting.HasAttackTarget(c)',tick)
+        self.assertIn('cameraController.AutoAimFocus()',tick)
+        self.assertIn('Targeting.AttackAnchor(character,target)',tick)
+        self.assertIn('movementController.CanAutomaticTravel()',tick)
         self.assertIn('repeatInput.SetAutomatic(false)',tick)
+        self.assertIn('repeatInput.ShouldAttempt(now, false, automaticReady)',attack)
         for forbidden in ('repeatInput.Clear()','finishPresentation(','ToggleAutoAim','FireServer'):
             self.assertNotIn(forbidden,tick)
         touch=read('src/client/character/MobileInputController.luau')
@@ -42,12 +42,17 @@ class M669(unittest.TestCase):
         self.assertIn('life == "DeathIdle"',death)
         self.assertIn('acquireAutoAim()',death)
         self.assertNotIn('AutomaticAttack',camera)
-        self.assertIn('local RANGE_CHECK_INTERVAL = 0.10',attack)
+        approach=read('src/client/combat/AutomaticAttackApproach.luau')
+        self.assertIn('local SAMPLE_INTERVAL = .10',approach)
+        self.assertNotIn('HasAttackTarget',attack)
         self.assertEqual(attack.count('RunService.RenderStepped:Connect'),1)
 
     def test_everyday_reverse_input_faces_travel(self):
         move=read('src/client/character/MovementController.luau')
         self.assertIn('travel:Dot(aim) <= threshold',move)
+        self.assertIn('axis.Magnitude == 0 and acceptsAutomaticTravel()',move)
+        self.assertIn('not manualMovementHeld() and isGrounded()',move)
+        self.assertIn('touchMovementActive or jumpRequested or touchJumpHeld',move)
         self.assertNotIn('axis = Vector2.new(0, -1)',move)
         self.assertIn('controllerManager.FacingDirection = if backwardActive then -moveDirection.Unit else moveDirection',move)
         self.assertIn('local walkActive = walkModifierActive or backwardActive',move)

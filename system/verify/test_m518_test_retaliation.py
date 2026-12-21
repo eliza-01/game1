@@ -22,7 +22,8 @@ class TestRetaliation(unittest.TestCase):
         self.assertIn('agent.retaliating = true', ai)
 
     def test_owner_only_damage_both_directions(self):
-        policy = read('src/server/dev/GameplayTestIsolation.luau')
+        policy = read('src/shared/dev/GameplayTestTargetPolicy.luau')
+        self.assertIn('WaitForChild("GameplayTestTargetPolicy")', read('src/server/dev/GameplayTestIsolation.luau'))
         self.assertIn('if source == nil or source ~= destination or not attacker then return false end', policy)
         self.assertIn('(sourceKind == "player" and (targetKind == "zone" or targetKind == "group"))', policy)
         self.assertIn('((sourceKind == "zone" or sourceKind == "group") and targetKind == "player")', policy)

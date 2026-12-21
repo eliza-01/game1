@@ -15,7 +15,7 @@ local inFlight: {[Player]: boolean} = {}
 local last: {[Player]: number} = {}
 local MIN_INTERVAL = 0.35
 
-local function load(player: Player, character: Model): (any?, string?)
+local function load(player: Player, character: Model, reconcile: boolean?): (any?, string?)
     if not Mode.Enabled or player.Parent ~= Players or player.Character ~= character then
         return nil, "character_unavailable"
     end
@@ -31,8 +31,13 @@ local function load(player: Player, character: Model): (any?, string?)
     if not ok then return nil, "economy_unavailable" end
     if not data then return nil, problem end
     local snapshot, invalid = Session.Project(data, Items, Weapons, Config.InventorySlots)
-    if snapshot then Session.Reconcile(character, snapshot, Weapons) end
+    if snapshot and reconcile ~= false then Session.Reconcile(character, snapshot, Weapons) end
     return snapshot, invalid
+end
+
+function Studio.RespawnSnapshot(player: Player, previous: Model): (any?, string?)
+    -- Fresh authority; never modify the corpse if a revive is cancelled.
+    return load(player, previous, false)
 end
 
 local function remote(folder: Instance, name: string, handler: (Player, ...any) -> any)

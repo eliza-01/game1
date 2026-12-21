@@ -176,8 +176,21 @@ local function skillPacket(status,id,serial,fields)
 end
 local ReplicatedStorage={WaitForChild=function(_,key)return if key=="Game1Remotes" then remotes else node(key)end}
 local ContentProvider={PreloadAsync=function()end,GetAssetFetchStatus=function()return "Success"end}
+-- Fixture globals avoid exhausting registers in this combined Luau harness.
+tweens={}
+TweenInfo={new=function(time,style,direction,repeatCount)
+ return {time=time,style=style,direction=direction,repeatCount=repeatCount}
+end}
+TweenService={Create=function(_,target,info,goal)
+ local value={target=target,info=info,goal=goal}
+ function value:Play() self.playing=true end
+ function value:Cancel() self.playing=false;self.cancelled=true end
+ function value:Destroy() self.destroyed=true end
+ table.insert(tweens,value)
+ return value
+end}
 local game={GetService=function(_,key)return ({Players=Players,UserInputService=Input,ContextActionService=Actions,
- GuiService=GuiService,TextService=TextService,ReplicatedStorage=ReplicatedStorage,ContentProvider=ContentProvider,Workspace=workspace})[key]end}
+ GuiService=GuiService,TextService=TextService,ReplicatedStorage=ReplicatedStorage,ContentProvider=ContentProvider,Workspace=workspace,TweenService=TweenService})[key]end}
 local time,timers=0,{}
 workspace.GetServerTimeNow=function()return time end
 local os={clock=function()return time end}
@@ -700,9 +713,20 @@ local aimOutline=assert(controls.aim:FindFirstChildOfClass("UIStroke"))
 local attackOutline=assert(controls.attack:FindFirstChildOfClass("UIStroke"))
 local size,position=controls.aim.Size,controls.aim.Position
 assert(aimOutline.Transparency==.65 and attackOutline.Transparency==1)
-controls.SetAim(character);controls.SetAutomatic(true)
+ring=assert(controls.aim:FindFirstChild("AutomaticAttackRing"))
+assert(not ring.Visible and not ring.Active and ring:GetAttribute("WorldInputPassthrough") and #tweens==0)
+controls.gui.Enabled=true
+controls.SetAim(character);controls.SetAutomatic(true);controls.SetAutomatic(true)
 assert(aimOutline.Transparency==0 and attackOutline.Transparency==0)
+assert(ring.Visible and #tweens==1 and tweens[1].playing and tweens[1].goal.Rotation==360 and tweens[1].info.repeatCount==-1)
+assert(tweens[1].target.Parent.Parent==ring and #tweens[1].target.Transparency>2)
+controls.gui.Enabled=false;controls.gui:GetPropertyChangedSignal("Enabled"):Fire()
+assert(not ring.Visible and tweens[1].cancelled and tweens[1].destroyed)
+controls.gui.Enabled=true;controls.gui:GetPropertyChangedSignal("Enabled"):Fire()
+assert(ring.Visible and #tweens==2)
 controls.SetAim(nil);controls.SetAutomatic(false)
+assert(not ring.Visible and tweens[2].cancelled and tweens[2].destroyed)
+controls.gui.Enabled=false
 assert(aimOutline.Transparency==.65 and attackOutline.Transparency==1)
 assert(controls.aim.Size==size and controls.aim.Position==position)
 print("PASS: gold HUD and mobile autoattack share the published rim and circular material; inventory gold and ordinary attack remain unframed.")
@@ -951,17 +975,17 @@ do
 end
 local function checkHudProfiles()
  -- Stored values flow through the real GameOptions getter to the real HUD mounts.
- profiles.mobile.Coins={framePx=84,iconPct=74,frameEnabled=false}
- profiles.mobile.Aim={framePx=54,iconPct=50,frameEnabled=false}
- profiles.mobile.Attack={framePx=72,iconPct=80}
- profiles.mobile.Jump={framePx=34,iconPct=150}
- profiles.mobile.QuestToggle={framePx=54,iconPct=50,frameEnabled=true}
- profiles.mobile.InventoryToggle={framePx=72,iconPct=60,frameEnabled=true}
+ profiles.mobile.Coins={framePx=84,iconPct=74,frameEnabled=false,offsetXPx=-12,offsetYPx=6}
+ profiles.mobile.Aim={framePx=54,iconPct=50,frameEnabled=false,offsetXPx=-18,offsetYPx=31}
+ profiles.mobile.Attack={framePx=72,iconPct=80,offsetXPx=6,offsetYPx=-29}
+ profiles.mobile.Jump={framePx=34,iconPct=150,offsetXPx=11,offsetYPx=7}
+ profiles.mobile.QuestToggle={framePx=54,iconPct=50,frameEnabled=true,offsetXPx=15,offsetYPx=-10}
+ profiles.mobile.InventoryToggle={framePx=72,iconPct=60,frameEnabled=true,offsetXPx=13,offsetYPx=-8}
  profiles.mobile.Settings={framePx=84,iconPct=125,frameEnabled=true,robloxStyle=false}
- profiles.desktop.InventoryToggle={framePx=84,iconPct=77,frameEnabled=false}
- profiles.desktop.QuestToggle={framePx=68}
+ profiles.desktop.InventoryToggle={framePx=84,iconPct=77,frameEnabled=false,offsetXPx=-21,offsetYPx=13}
+ profiles.desktop.QuestToggle={framePx=68,offsetXPx=9,offsetYPx=-16}
  profiles.desktop.Coins={framePx=76,iconPct=83,frameEnabled=true}
- profiles.desktop.Settings={framePx=26,iconPct=90,frameEnabled=false,robloxStyle=false}
+ profiles.desktop.Settings={framePx=26,iconPct=90,frameEnabled=false,robloxStyle=false,offsetXPx=60,offsetYPx=18}
  local function artwork(control) return assert(control:FindFirstChild("HudIcon")) end
  local function frac(n,m) return math.abs(n-m)<1e-6 end
  local function framed(control)
@@ -974,6 +998,7 @@ local function checkHudProfiles()
  width,height=390,740
  wallet:GetPropertyChangedSignal("AbsoluteSize"):Fire()
  assert(coin.Size.X.Offset==84 and plate.Size.Y.Offset==84)
+ assert(coin.Position.X.Offset==-12 and coin.Position.Y.Offset==6)
  local amountPlate=assert(plate:FindFirstChild("AmountBackground"))
  assert(amountPlate.Position.X.Offset==86 and amountPlate.Position.Y.Offset==26)
  assert(framed(coin)) -- Baseline render still has its original frame until switching form factor.
@@ -982,6 +1007,10 @@ local function checkHudProfiles()
  local bounds=mod("MobileHudLayout").Resolve(width,height,true)
  assert(configured.aim.Size.X.Offset==54 and bounds.aim.size==54)
  assert(configured.attack.Size.X.Offset==72 and configured.jump.Size.X.Offset==34)
+ for _, item in ipairs({{configured.aim,bounds.aim,-18,31},{configured.attack,bounds.attack,6,-29},{configured.jump,bounds.jump,11,7}}) do
+    assert(item[1].Position.X.Offset==-item[2].x+item[3] and item[1].Position.Y.Offset==-item[2].y+item[4])
+ end
+ assert(configured.skills[1].Position.X.Offset==-bounds.skills[1].x and configured.left.pad.Position.X.Offset==bounds.margin+bounds.stick/2)
  assert(artwork(configured.aim).Size.X.Scale==1)
  assert(glyph(configured.aim).Size.X.Scale==1 and not framed(configured.aim))
  assert(profiles.mobile.Aim.iconPct==50)
@@ -993,6 +1022,18 @@ local function checkHudProfiles()
  local withFrame=mod("MobileControlsView").Create(ui)
  assert(withFrame.aim.Size.X.Offset==54 and framed(withFrame.aim) and glyph(withFrame.aim).Size.X.Scale==.5)
  withFrame.gui:Destroy()
+ profiles.mobile.Aim.frameEnabled=nil
+ profiles.mobile.Aim.backgroundOnly=true
+ local withBackground=mod("MobileControlsView").Create(ui)
+ assert(artwork(withBackground.aim):FindFirstChild("BadgeBackground").Visible and not framed(withBackground.aim))
+ assert(glyph(withBackground.aim).Size.X.Scale==.5)
+ withBackground.gui.Enabled=true
+ withBackground.SetAutomatic(true)
+ local active=tweens[#tweens]; assert(active.playing)
+ withBackground.gui:Destroy()
+ assert(active.cancelled and active.destroyed)
+ profiles.mobile.Aim.backgroundOnly=nil
+ profiles.mobile.Aim.frameEnabled=true
  profiles.mobile.Aim.iconPct=151
  local invalid=mod("MobileControlsView").Create(ui)
  assert(framed(invalid.aim) and glyph(invalid.aim).Size.X.Scale==.61) -- Invalid authoring data falls back.
@@ -1003,9 +1044,10 @@ local function checkHudProfiles()
  Input:GetPropertyChangedSignal("TouchEnabled"):Fire()
  plate.AbsolutePosition=Vector2.new(12,510)
  plate:GetPropertyChangedSignal("AbsolutePosition"):Fire()
- assert(mobileToggle.Size.X.Offset==72 and mobileToggle.Position.Y.Offset==506)
+ assert(mobileToggle.Size.X.Offset==72 and mobileToggle.Position.Y.Offset==498)
  local panelScale=phoneBag:FindFirstChildOfClass("UIScale").Scale
  assert(math.abs(quest.Size.X.Offset*panelScale-54)<1,quest.Size.X.Offset*panelScale)
+ assert(frac((quest.Position.X.Offset-18)*panelScale,15) and frac((quest.Position.Y.Offset+15)*panelScale,-10))
  assert(artwork(mobileToggle).Size.X.Scale==1 and glyph(mobileToggle).Size.X.Scale==.6 and framed(mobileToggle))
  local freshPanel=mod("InventoryPanel").Create(ui,mod("DevInventoryConfig"))
  local freshQuest=freshPanel.QuestButtons[2]
@@ -1062,7 +1104,9 @@ local function checkHudProfiles()
  assert(framed(coin) and glyph(coin).Size.X.Scale==.83 and coin.Size.X.Offset==76)
  local desktopJournal=phone:FindFirstChild("QuestToggle")
  assert(mobileToggle.Size.X.Offset==84 and desktopJournal.Size.X.Offset==68)
- assert(desktopJournal.Position.Y.Offset==mobileToggle.Position.Y.Offset-84-7)
+ assert(mobileToggle.Position.X.Offset==-37 and mobileToggle.Position.Y.Offset==-1)
+ assert(desktopJournal.Position.X.Offset==-7 and desktopJournal.Position.Y.Offset==-14-84-7-16)
+ assert(settings.Position.X.Offset==72 and settings.Position.Y.Offset==26)
  assert(not framed(mobileToggle) and artwork(mobileToggle).Size.X.Scale==1)
  assert(glyph(mobileToggle).Size.X.Scale==1 and profiles.desktop.InventoryToggle.iconPct==77)
  Input.TouchEnabled=true;Input:GetPropertyChangedSignal("TouchEnabled"):Fire()
@@ -1079,7 +1123,7 @@ local function checkHudProfiles()
  plate:GetPropertyChangedSignal("AbsoluteSize"):Fire()
  assert(coin.Size.X.Offset==44 and plate.Size.Y.Offset==44 and amountPlate.Position.X.Offset==46)
  assert(mobileToggle.Size.X.Offset==57 and not mobileToggle:FindFirstChild("HudIcon"):FindFirstChild("BadgeBackground").Active)
- assert(mobileToggle.Position.X.Offset==plate.AbsolutePosition.X-phone.AbsolutePosition.X+coin.AbsoluteSize.X/2)
+ assert(mobileToggle.Position.X.Offset==plate.AbsolutePosition.X-phone.AbsolutePosition.X+coin.AbsoluteSize.X/2+13)
  settingsView.Resize(settings,width,height)
  assert(framed(settings) and artwork(settings).Size.X.Scale==1 and settings.Size.X.Offset==44 and not settings.ClipsDescendants)
  configured.gui:Destroy()
@@ -1133,6 +1177,7 @@ local function checkHudProfiles()
  end
 end
 checkHudProfiles()
+print("PASS: real HUD owners translate signed offsets independently for both profiles; mobile journal converts screen pixels under UIScale; background-only and active Aim ring verified.")
 print("PASS: Roblox and classic Settings share the same untinted atlas sprite; black circle, Core-safe position, and style-specific sizing remain distinct.")
 print("PASS: frameless HUD glyphs fill fitted button sizes; framed percentages are restored and baked controls retain their settings; hitboxes and input unchanged.")
 return true

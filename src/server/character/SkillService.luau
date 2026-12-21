@@ -8,13 +8,8 @@ local catalogModule = skillsFolder and skillsFolder:FindFirstChild("SkillCatalog
 local Catalog = if catalogModule and catalogModule:IsA("ModuleScript") then require(catalogModule) else nil
 if not Catalog then warn("[game1][skills] published skill catalogue missing") end
 local Root = require(Shared:WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
-local Config = require(Shared:WaitForChild("character"):WaitForChild("CharacterConfig"))
-local Orientation = require(Shared:WaitForChild("world"):WaitForChild("HouseSpawnOrientation"))
-local World = script.Parent.Parent:WaitForChild("world")
-local Arrival = require(World:WaitForChild("ArrivalPlots"))
-local EmptyPlotArrival = require(World:WaitForChild("EmptyPlotArrival"))
+local Destination = require(script.Parent:WaitForChild("CharacterDestination"))
 local Transfer = require(script.Parent:WaitForChild("CharacterWorldTransfer"))
-local Clearance = require(script.Parent:WaitForChild("CharacterDestinationClearance"))
 local Cast = require(script.Parent:WaitForChild("SkillCastState"))
 local CastMovement = require(script.Parent:WaitForChild("SkillCastMovement"))
 local Service = {}
@@ -32,55 +27,6 @@ end
 local function lookup(id) return definitions[id] end
 local function character(player)
     return if player.Parent == Players and Root.Get(player) then player.Character else nil
-end
-local function destination(player, actor, mode)
-    local frame
-    local allowAirborne = false
-    if mode == "square" then
-        local spawn = Workspace:FindFirstChild("SpawnLocation")
-        if not spawn or not spawn:IsA("SpawnLocation") or not spawn.Enabled then return nil,"destination_unavailable" end
-        local _,yaw = spawn.CFrame:ToOrientation()
-        frame = CFrame.new(spawn.Position + Vector3.new(0,spawn.Size.Y/2+Config.RootAnchorOffset+Config.SpawnClearance,0)) * CFrame.Angles(0,yaw,0)
-    elseif mode == "plot" then
-        local index = Arrival.OwnedIndex(player)
-        local plots = Workspace:FindFirstChild("Plots")
-        local folder = index and plots and plots:FindFirstChild(string.format("%02d",index))
-        local houses = folder and folder:FindFirstChild("Houses")
-        local target
-        if houses then
-            for _, house in houses:GetChildren() do
-                if house:IsA("Model") and house:GetAttribute("Game1PlotIndex") == index and house:GetAttribute("Game1SettlementDecoration") ~= true then
-                    for _, node in house:GetDescendants() do
-                        if node.Name == "land_spawn_01_socket" and (node:IsA("Bone") or node:IsA("Attachment")) then
-                            if target then return nil,"destination_ambiguous" end
-                            target=node
-                        end
-                    end
-                end
-            end
-        end
-        if target then
-            frame = Orientation.Upright(if target:IsA("Bone") then target.TransformedWorldCFrame else target.WorldCFrame,target:IsA("Bone"),Config.RootAnchorOffset)
-            if not frame then return nil,"destination_unavailable" end
-            return Clearance.ResolveLand(actor,frame)
-        else
-            -- A plot with a house but without its required socket must fail closed.
-            local hasHouse=false
-            if houses then
-                for _, house in houses:GetChildren() do
-                    if house:IsA("Model") and house:GetAttribute("Game1PlotIndex")==index
-                        and house:GetAttribute("Game1SettlementDecoration")~=true then hasHouse=true;break end
-                end
-            end
-            if hasHouse then return nil,"destination_unavailable" end
-            local reason
-            frame, reason, allowAirborne = EmptyPlotArrival.Resolve(folder)
-            if not frame then return nil, reason or "destination_unavailable" end
-        end
-    end
-    if not frame then return nil,"destination_unavailable" end
-    if not Clearance.IsClear(actor,frame,allowAirborne) then return nil,"destination_blocked" end
-    return frame
 end
 local function transfer(player, actor, frame)
     local root=Root.Get(player)
@@ -105,7 +51,7 @@ function Service.Start()
     local request=Instance.new("RemoteEvent");request.Name="SkillRequest";request.Parent=folder
     local state=Instance.new("RemoteEvent");state.Name="SkillState";state.Parent=folder
     local snapshot=Instance.new("RemoteFunction");snapshot.Name="SkillSnapshot";snapshot.Parent=folder
-    local casts=Cast.Create(function() return Workspace:GetServerTimeNow() end,task.delay,lookup,character,destination,transfer,
+    local casts=Cast.Create(function() return Workspace:GetServerTimeNow() end,task.delay,lookup,character,Destination.Resolve,transfer,
         function(player,packet) if player.Parent==Players then state:FireClient(player,packet) end end,
         function(actor) return actor:GetAttribute("SkillStunned") == true, tonumber(actor:GetAttribute("SkillStunEpoch")) or 0 end,
         function(player,actor,serial)

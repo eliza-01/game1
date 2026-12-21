@@ -23,8 +23,9 @@ function Repeat.New(onAutomaticChanged)
     function state.IsAutomatic() return automatic end
     function state.IsActive() return automatic or next(sources) ~= nil end
     function state.NoteAttempt(now) nextAttempt = now + 0.1 end
-    function state.ShouldAttempt(now, busy)
-        if busy or not state.IsActive() or now < nextAttempt then return false end
+    function state.ShouldAttempt(now, busy, allowAutomatic)
+        local ready = next(sources) ~= nil or (automatic and allowAutomatic ~= false)
+        if busy or not ready or now < nextAttempt then return false end
         -- Retry only outside the active timeline; cap rejected local attempts.
         state.NoteAttempt(now)
         return true

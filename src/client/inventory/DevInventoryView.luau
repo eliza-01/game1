@@ -387,12 +387,12 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             if desired>0 then center=math.clamp(center, size/2+gap,math.max(size/2+gap,width-size/2-gap)) end
             panel.Toggle.AnchorPoint = Vector2.new(.5,1)
             panel.Toggle.Size = UDim2.fromOffset(size,size)
-            panel.Toggle.Position = UDim2.fromOffset(center,bottom)
+            panel.Toggle.Position = Controls.Position("InventoryToggle",UDim2.fromOffset(center,bottom),true)
         else
             local size=if desired>0 then math.max(1,math.min(desired,math.floor(width*.26),math.floor(height*.25))) else 44
             panel.Toggle.AnchorPoint = Vector2.new(1,1)
             panel.Toggle.Size = UDim2.fromOffset(size,size)
-            panel.Toggle.Position = UDim2.new(1,-16,1,-14)
+            panel.Toggle.Position = Controls.Position("InventoryToggle",Panel.DesktopTogglePosition,false)
         end
         local panelScale = panel.Resize(width, height, touchLayout)
         pagination.Position = UDim2.fromOffset(grid.Position.X.Offset+(grid.Size.X.Offset-150)/2,grid.Position.Y.Offset+grid.Size.Y.Offset+6)

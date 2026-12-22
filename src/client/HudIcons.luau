@@ -157,6 +157,15 @@ local function hasSprite(state)
     return Sprites[state] or (Bindings[state] and state) or (if state=="EmotesToggle" then "button.emotes" else nil)
 end
 local Icons = {}
+-- A status cast may last less than the first image fetch. Warm only assigned
+-- status atlases using the same deduplicated loader as all HUD sprites.
+function Icons.PreloadStatus()
+    for key, binding in pairs(Bindings) do
+        if string.sub(key,1,7) == "status." and type(binding.Image) == "string" then
+            preloadAtlas(binding.Image)
+        end
+    end
+end
 local INK = Color3.fromRGB(244,246,249)
 local BADGE_RIM_LAYER, BADGE_GLYPH_LAYER = 1, 2
 local function newCanvas(parent: GuiObject, size: number, position: UDim2?, layer: number?)

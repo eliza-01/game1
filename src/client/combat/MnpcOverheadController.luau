@@ -18,6 +18,8 @@ local Registry = require(script.Parent:WaitForChild("MnpcOverheadRegistry"))
 local Policy = require(script.Parent:WaitForChild("OverheadVisibilityPolicy"))
 local Pool = require(script.Parent:WaitForChild("OverheadViewPool"))
 local SelfOverhead = require(script.Parent:WaitForChild("SelfOverhead"))
+local CastView = require(script.Parent:WaitForChild("MonsterDebuffCastView"))
+local HudIcons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local Controller = {}
 local player = Players.LocalPlayer
 local ELAPSED_STEP = 0.10
@@ -67,7 +69,7 @@ local function syncGui()
         currentGui = gui
     end
 end
-local function show(record, view, name, hp, icon, level, now, maxDistance)
+local function show(record, view, name, hp, icon, level, now, maxDistance, cast)
     local ok, err = pcall(function()
         if maxDistance then view.SetMaxDistance(maxDistance) end
         if record.offsetDirty then
@@ -76,6 +78,7 @@ local function show(record, view, name, hp, icon, level, now, maxDistance)
         end
         view.SetIcon(icon, level)
         view.SetSegments(name, hp)
+        view.SetCast(cast)
     end)
     if not ok then
         pool:Release(record.model, now, true)
@@ -86,6 +89,7 @@ end
 local function refresh()
     syncGui()
     local now = os.clock()
+    local serverNow = Workspace:GetServerTimeNow()
     pool:Expire(now)
     own:Step(player.Character, currentGui, style)
     if not currentGui then return end
@@ -141,9 +145,13 @@ local function refresh()
                 local delta = record.anchor.Position - playerRoot.Position
                 distSq = delta:Dot(delta)
             end
-            local name, hp, icon
+            local name, hp, icon, cast
             if record.kind == "Monster" then
                 name, hp, icon = Policy.Monster(model, context, distSq <= radius * radius)
+                local owner = model:GetAttribute("Game1GameplayTestOwner")
+                if distSq <= radius * radius and (owner == nil or owner == player.UserId) then
+                    cast = CastView.Read(model, serverNow)
+                end
             else
                 name, hp, icon = Policy.Npc(model, context, distSq)
             end
@@ -152,15 +160,15 @@ local function refresh()
                 pool:Release(model, now, true)
                 view = nil
             end
-            if not (name or hp or icon) then
+            if not (name or hp or icon or cast) then
                 pool:Release(model, now)
                 record.waitSince = nil
             elseif view then
-                show(record, view, name, hp, icon, level, now)
+                show(record, view, name, hp, icon, level, now, nil, cast)
                 record.waitSince = nil
             elseif not record.retryAt or now >= record.retryAt then
                 record.waitSince = record.waitSince or now
-                table.insert(pending, {record=record, name=name, hp=hp, icon=icon, distance=distSq})
+                table.insert(pending, {record=record, name=name, hp=hp, icon=icon, cast=cast, distance=distSq})
             end
         end
     end
@@ -168,8 +176,8 @@ local function refresh()
     -- are free to reuse; no permanent active cap. Age cosmetic requests so they
     -- cannot starve behind a continuing stream of new combat targets.
     table.sort(pending, function(a, b)
-        local ap = a.hp or now - a.record.waitSince >= 1
-        local bp = b.hp or now - b.record.waitSince >= 1
+        local ap = a.hp or a.cast ~= nil or now - a.record.waitSince >= 1
+        local bp = b.hp or b.cast ~= nil or now - b.record.waitSince >= 1
         if ap ~= bp then return ap end
         if a.record.waitSince ~= b.record.waitSince then return a.record.waitSince < b.record.waitSince end
         return a.distance < b.distance
@@ -185,7 +193,7 @@ local function refresh()
         if view then
             record.retryAt, record.waitSince, record.offsetDirty = nil, nil, nil
             local maxDistance = if record.kind == "NPC" then math.max(profile.nameRadiusStuds, profile.healthRadiusStuds) + 80 else nil
-            show(record, view, request.name, request.hp, request.icon, level, now, maxDistance)
+            show(record, view, request.name, request.hp, request.icon, level, now, maxDistance, request.cast)
         else
             record.retryAt = now + 2
         end
@@ -194,6 +202,7 @@ end
 function Controller.Start()
     if started then return end
     started = true
+    HudIcons.PreloadStatus()
     epoch += 1
     local token = epoch
     style = HealthUiSettings.Current()

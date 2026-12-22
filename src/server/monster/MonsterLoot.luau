@@ -1,10 +1,9 @@
--- Server-only loot: validate the entire authored table, roll once, and
--- submit a single staged inventory grant. Kill identity is owned by progression.
+-- Server-only loot: validate the entire authored table and roll once.
+-- The kill receipt owner routes the resulting items to the correct inventory authority.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local Balance = require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
 local Catalog = require(Shared:WaitForChild("items"):WaitForChild("ItemCatalog"))
 local Kind = require(Shared:WaitForChild("items"):WaitForChild("OwnershipKind"))
-local Inventory = require(script.Parent.Parent:WaitForChild("inventory"):WaitForChild("ItemInventoryService"))
 local rng = Random.new()
 local Loot = {}
 local function integer(x)
@@ -12,12 +11,13 @@ local function integer(x)
 end
 
 function Loot.Roll(profileId, random)
+    random = random or rng
     local rows = Balance.MonsterLoot(profileId)
     if type(rows) ~= "table" then return nil, "invalid_loot_table" end
     local seen = {}
     -- Validate every row before drawing: a retired item cannot yield a partial table.
     for _, row in ipairs(rows) do
-        if type(row) ~= "table" or not integer(row.itemId) or row.itemId < 1 or row.itemId == 61
+        if type(row) ~= "table" or not integer(row.itemId) or row.itemId < 1
             or seen[row.itemId] or not integer(row.min) or not integer(row.max)
             or row.min < 1 or row.max < row.min or row.max > 9999
             or type(row.chancePct) ~= "number" or row.chancePct ~= row.chancePct
@@ -38,10 +38,4 @@ function Loot.Roll(profileId, random)
     return awards
 end
 
-function Loot.Award(player, profileId)
-    local awards, reason = Loot.Roll(profileId, rng)
-    if not awards then return false, reason end
-    if next(awards) == nil then return true end
-    return Inventory.GrantLoot(player, awards)
-end
 return table.freeze(Loot)

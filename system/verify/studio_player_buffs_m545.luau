@@ -15,8 +15,8 @@ local hp=character:GetAttribute("MaxHP")
 local speed=character:GetAttribute("RunSpeed")
 for _, row in ipairs(definitions.Rows) do
     local skill=table.clone(row); skill.duration=5
-    assert(effects.Apply(character,character,skill,0))
-    assert(not effects.Apply(character,character,skill,0),"repeat must not stack")
+    assert(effects.Apply(character,character,skill))
+    assert(not effects.Apply(character,character,skill),"repeat must not stack")
 end
 assert(math.abs(character:GetAttribute("Damage")-damage*1.2)<.001)
 assert(character:GetAttribute("MaxHP")==math.floor(hp*1.3+.5))

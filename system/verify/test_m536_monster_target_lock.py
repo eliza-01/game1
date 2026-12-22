@@ -10,10 +10,9 @@ def source(path):
 
 
 class MonsterTargetLock(unittest.TestCase):
-    def test_normal_and_targeted_cast_use_shared_rigid_goal(self):
+    def test_monster_and_npc_use_shared_rigid_goal(self):
         tracker = source('src/server/actor/ActorFacingTracker.luau')
-        normal = source('src/server/monster/MonsterAttackExecutor.luau')
-        special = source('src/server/monster/MonsterSkillCast.luau')
+        normal = source('src/server/actor/ActorAttackExecutor.luau')
         npc = source('src/server/npc/NpcCombatAIService.luau')
         self.assertIn('rigid: boolean?', tracker)
         self.assertIn('align.RigidityEnabled = rigid == true', tracker)
@@ -21,11 +20,9 @@ class MonsterTargetLock(unittest.TestCase):
         self.assertIn('updateGoal(active[model], targetRoot)', tracker)
         self.assertEqual(tracker.count('RunService.Heartbeat:Connect(step)'), 1)
         self.assertNotIn('root.CFrame =', tracker)
-        self.assertIn('Facing.Track(agent.model, agent.root, agent.humanoid, target, rootOf, true)', normal)
-        self.assertIn('Facing.Track(model,agent.root,agent.humanoid,target,Target.RootOf,true)', special)
+        self.assertIn('Facing.Track(agent.model, agent.root, agent.humanoid, target, policy.target.RootOf, true)', normal)
         self.assertIn('Facing.Track(agent.model, agent.root, agent.humanoid, target, Queries.Root)', npc)
         self.assertIn('Facing.Stop(agent.model)', normal)
-        self.assertIn('Facing.Stop(model)', special)
 
     def test_normal_hit_retains_live_checks_and_single_damage_owner(self):
         policy = source('src/server/monster/MonsterTargetPolicy.luau')
@@ -37,11 +34,11 @@ class MonsterTargetLock(unittest.TestCase):
         distance = policy.split('local function withinAttackRange', 1)[1].split('\nend', 1)[0]
         for check in ('not targetIsValid(target)', 'not allowsTarget(agent, target)', 'delta.Magnitude > attackRadius(agent)', '> VERTICAL_TOLERANCE'):
             self.assertIn(check, distance)
-        normal = source('src/server/monster/MonsterAttackExecutor.luau')
+        normal = source('src/server/actor/ActorAttackExecutor.luau')
         hit = normal.split('task.delay(hitTime, function()', 1)[1].split('task.delay(duration, function()', 1)[0]
-        self.assertIn('agent.attackSerial ~= serial', hit)
-        self.assertIn('agent.target ~= target', hit)
-        self.assertLess(hit.index('TargetPolicy.AttackStillConnects'), hit.index('DamageService.Apply'))
+        self.assertIn('if not valid(agent, target, serial) then return end', hit)
+        self.assertIn('agent.target == target', normal)
+        self.assertLess(hit.index('policy.target.AttackStillConnects'), hit.index('DamageService.Apply'))
         self.assertEqual(hit.count('DamageService.Apply('), 1)
 
     def test_no_unused_shadow_facing_state(self):

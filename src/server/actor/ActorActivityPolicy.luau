@@ -11,7 +11,7 @@ end
 
 function Policy.MonsterDelay(agent, now, base)
     if not idle(agent) or agent.returning or agent.retaliating or agent.homeRecall
-        or agent.specialCast or agent.retreatPending or agent.attackPursuitActive or agent.returnAfterAttack
+        or agent.retreatPending or agent.attackPursuitActive or agent.returnAfterAttack
         or agent.model:GetAttribute("MonsterCombatActive") == true
         or agent.model:GetAttribute("MonsterSpawning") == true then return base end
     local nav = agent.recoveryNavigation

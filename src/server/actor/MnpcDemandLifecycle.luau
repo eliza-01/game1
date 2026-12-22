@@ -33,7 +33,7 @@ local function pinned(agent)
     local nav = agent.recoveryNavigation
     return (nav and (nav.plan or nav.climb or nav.blockedPursuit or nav.mode == "Retry" or nav.mode == "BlockedWait"))
         or agent.state ~= "Idle" or agent.target ~= nil or agent.attacking
-        or agent.returning or agent.retaliating or agent.specialCast or agent.homeRecall
+        or agent.returning or agent.retaliating or agent.homeRecall
         or agent.retreatPending or agent.attackPursuitActive or agent.returnAfterAttack
         or (agent.recovery and agent.recovery:Pending())
         or model:GetAttribute("MonsterSpawning") == true

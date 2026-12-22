@@ -40,7 +40,11 @@ function Events.Start()
     if not folder then folder=Instance.new("Folder");folder.Name="Game1Remotes";folder.Parent=ReplicatedStorage end
     remote=Instance.new("RemoteEvent");remote.Name="MonsterSoundCue";remote.Parent=folder
     DamageSignals.Event:Connect(function(attacker,target,_,applied)
-        if applied>0 then Events.Emit(attacker,"hit");Events.Emit(target,"damage") end
+        if applied>0 then
+            -- Existing poison/bleed may still tick after its caster dies.
+            if attacker and attacker.Parent and attacker:GetAttribute("LifeState")=="Alive" then Events.Emit(attacker,"hit") end
+            Events.Emit(target,"damage")
+        end
     end)
 end
 return table.freeze(Events)

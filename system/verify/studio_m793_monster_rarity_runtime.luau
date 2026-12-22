@@ -6,7 +6,7 @@ local Registry = require(folder:WaitForChild("BalanceRegistry"))
 local Critical = require(folder:WaitForChild("CriticalStats"))
 local Initial = require(game:GetService("ServerScriptService"):WaitForChild("Game1Server"):WaitForChild("monster"):WaitForChild("MonsterInitialAttributes"))
 local definition = {slug="__m793_fixture", stats={Level=7, MaxHP=123, Damage=17}, behavior={}}
-local numeric = {HP="hp", MaxHP="hp", BaseMaxHP="hp", Damage="damage", RewardXP="xp", RewardGold="gold"}
+local numeric = {HP="hp", MaxHP="hp", BaseMaxHP="hp", Damage="damage", RewardXP="xp"}
 local changed = {MonsterRarity=true, MonsterEffectiveLevel=true, CritChance=true}
 for key in pairs(numeric) do changed[key] = true end
 local function initialize(record)
@@ -51,19 +51,18 @@ local row = Balance.Monsters[1]
 local uncommon = {balanceId=row.id, rarity="uncommon", deathChase=false}
 local first, respawn = initialize(uncommon), initialize(uncommon)
 verify(row, "uncommon", first); verify(row, "uncommon", respawn)
--- GP ordinary and Skilled calibrations ignore world rarity and keep their own stats.
+-- GP calibrations ignore world rarity and keep their own stats.
 local gpRows = {row}
-for _, skilled in ipairs(Balance.SkilledMonsters) do table.insert(gpRows, skilled) end
 for _, gp in ipairs(gpRows) do
     local attrs = initialize({testOwner=123, testBalanceId=gp.id, testKind="group", rarity="hero", deathChase=false})
     assert(attrs.MonsterRarity == nil and attrs.MonsterEffectiveLevel == gp.level and attrs.Level == gp.level)
     for key, field in pairs(numeric) do assert(attrs[key] == gp[field], gp.id .. " " .. key) end
     assert(attrs.CritChance == Critical.Chance(gp.critChance))
-    assert(attrs.MonsterBalanceId == gp.id and attrs.MonsterSkillCaster == (gp.skills and true or nil))
+    assert(attrs.MonsterBalanceId == gp.id)
 end
 local legacy = initialize({deathChase=false})
 assert(legacy.MonsterRarity == "origin" and legacy.MonsterEffectiveLevel == nil and legacy.Level == 7)
-assert(legacy.HP == 123 and legacy.Damage == 17 and legacy.RewardXP == 0 and legacy.RewardGold == 0)
+assert(legacy.HP == 123 and legacy.Damage == 17 and legacy.RewardXP == 0 and legacy.RewardGold == nil)
 assert(not pcall(initialize, {rarity="rare"}))
 assert(not pcall(initialize, {balanceId=row.id, rarity="unknown"}))
 assert(not pcall(initialize, {balanceId=row.id, rarity="hard"}))

@@ -3,9 +3,9 @@
   let snapshot=null, tab='rules', busy=false, dirty=false, skillsKind=null;
   const gradeNames=['Newbie','D','C','B','A','S','SS','SSS'];
   window.game1EquipmentGrade=level=>{const band=Math.max(0,Math.min(7,Math.floor(level/10)));return {name:gradeNames[band]+(level%10>=5?'+':''),required:Math.max(1,band*10)}};
-  const groups={rules:'Character',levels:'Levels',monsters:'Monsters',lootTables:'Loot Tables',weapons:'Weapons',armor:'Armor',skills:'Skilled Monsters',bindings:'Weapon bindings',spawnZones:'Spawn Zones',rescueRoutes:'Rescue Routes'};
-  const fields={levels:['level','hp','attackBonus','xpNext'],weapons:['id','type','level','damage','price','attackSpeedDelta','critChance','radius','arc','rarity','upgradePrice','gatheringPower'],armor:['id','level','hp','price'],monsters:['id','nameEn','nameRu','model','type','level','hp','damage','critChance','xp','gold','attackRange','attackSpeed','attackDelayMs','runSpeed','aggroRadiusStuds','aggressive','deathChase']};
-  const names={model:'Model',nameEn:'EN',nameRu:'RU',aggroRadiusStuds:'Aggro · studs',aggressive:'Aggressive',deathChase:'Death Chase',runSpeed:'RunSpeed · /10 studs/s',attackSpeed:'ASPD',attackDelayMs:'Attack Delay · ms',attackRange:'Range · studs',level:'LVL',hp:'HP',attackBonus:'Level ATK bonus',xpNext:'XP → next',damage:'ATK bonus',price:'Price',attackSpeedDelta:'ASPD Δ',critChance:'Crit %',radius:'Radius',arc:'Arc °',rarity:'Rarity',upgradePrice:'Upgrade cost',gatheringPower:'Gathering power',xp:'XP',gold:'Gold',id:'ID',type:'Type'};
+  const groups={rules:'Character',levels:'Levels',monsters:'Monsters',lootTables:'Loot Tables',monsterDebuffs:'Monster Debuffs',weapons:'Weapons',armor:'Armor',bindings:'Weapon bindings',spawnZones:'Spawn Zones',rescueRoutes:'Rescue Routes'};
+  const fields={levels:['level','hp','attackBonus','xpNext'],weapons:['id','type','level','damage','price','attackSpeedDelta','critChance','radius','arc','rarity','upgradePrice','gatheringPower'],armor:['id','level','hp','price'],monsters:['id','nameEn','nameRu','model','type','level','hp','damage','critChance','xp','attackRange','attackSpeed','attackDelayMs','runSpeed','aggroRadiusStuds','aggressive','deathChase']};
+  const names={model:'Model',nameEn:'EN',nameRu:'RU',aggroRadiusStuds:'Aggro · studs',aggressive:'Aggressive',deathChase:'Death Chase',runSpeed:'RunSpeed · /10 studs/s',attackSpeed:'ASPD',attackDelayMs:'Attack Delay · ms',attackRange:'Range · studs',level:'LVL',hp:'HP',attackBonus:'Level ATK bonus',xpNext:'XP → next',damage:'ATK bonus',price:'Price',attackSpeedDelta:'ASPD Δ',critChance:'Crit %',radius:'Radius',arc:'Arc °',rarity:'Rarity',upgradePrice:'Upgrade cost',gatheringPower:'Gathering power',xp:'XP',id:'ID',type:'Type'};
   const labels={weapon:'Оружие',armor:'Броня',monster:'Монстр'};
   const label=id=>{const [kind,n]=id.split('_');return `${labels[kind]||kind}_${n}`};
   const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el};
@@ -176,19 +176,20 @@
       input.dataset.rarityOffset=tier;input.disabled=tier==='origin';
       const preview=node('small');previews.set(tier,preview);field.append(input,preview);values.append(field);
     }
-    panel.append(values,node('p',`Strictly increasing offsets · Origin fixed at 0 · max effective LVL ${limits.maxEffectiveLevel}. Stats 36+ extrapolate from the authored melee/ranged curves. Fixed rarity affects HP, ATK, Crit, XP and Gold on next Play.`));
+    panel.append(values,node('p',`Strictly increasing offsets · Origin fixed at 0 · max effective LVL ${limits.maxEffectiveLevel}. Stats 36+ extrapolate from the authored melee/ranged curves. Fixed rarity affects HP, ATK, Crit and XP on next Play. Loot uses the base profile.`));
     update();return panel;
   }
   function render(){
     $('balance-tabs').replaceChildren();$('balance-content').replaceChildren();$('balance-content').dataset.tab=tab;$('balance-save').disabled=busy||!snapshot||!hasChanges();
-    for(const [key,title] of Object.entries(groups)){const b=node('button',title);b.type='button';b.className=key===tab?'primary':'';b.onclick=()=>{tab=key;$('balance-search').value='';render()};$('balance-tabs').append(b)}
+    for(const [key,title] of Object.entries(groups)){const b=node('button',title);b.type='button';b.className=key===tab?'primary':'';if(key==='monsterDebuffs'){const img=node('img');img.src='section-icons/ios/png/1f48a.png';img.alt='';img.style.cssText='width:20px;height:20px;vertical-align:middle;margin-right:5px';img.onerror=()=>{img.remove();b.prepend('💊 ')};b.prepend(img)}b.onclick=()=>{tab=key;$('balance-search').value='';render()};$('balance-tabs').append(b)}
     $('balance-movement-disclosure').hidden=tab!=='weapons';
     if(!snapshot)return;
     queueMicrotask(applySearch);
     if(tab==='spawnZones'){if(spawnData)drawSpawnZones();renderSpawnZones();return;}
     if(tab==='rescueRoutes'){renderRescueRoutes();return;}
-    if(tab==='skills'){window.game1RenderSkills($('balance-content'),snapshot,change,applySearch,skillsKind||'monster');return;}
+    if(skillsKind){window.game1RenderSkills($('balance-content'),snapshot,change,applySearch,skillsKind);return;}
     const d=snapshot.balance;
+    if(tab==='monsterDebuffs'){window.game1MonsterDebuffs($('balance-content'),d,()=>{change();render()},applySearch);return;}
     if(tab==='lootTables'){const content=$('balance-content');window.game1LootComparison(content,d,()=>{change();render()},applySearch);return;}
     if(tab==='rules'){
       window.game1RenderCharacterStartup($('balance-content'),d,change);return;
@@ -202,12 +203,12 @@
       const note=node('p','Attack Speed: values below 25 use 25 in combat. Attack Delay: pause before each attack in ms, limited to 50% of the attack cycle.');note.className='spawn-note';$('balance-content').append(note);
     }
     const columns=fields[tab], headers=columns.map(k=>tab==='monsters'&&k==='damage'?'Damage':names[k]);if(tab==='levels')headers.push('Total XP');if(tab==='weapons')headers.push('Grade · required LVL','ATK +0 / max','Craft recipe · fee');
-    if(tab==='monsters')headers.unshift('Loot');
+    if(tab==='monsters')headers.unshift('Loot / Debuffs');
     const body=table(headers);let total=0;
     const xpCells=new Map();
     const rows=tab==='weapons'?[...d[tab]].sort((a,b)=>a.level-b.level||a.id.localeCompare(b.id)):d[tab];
     for(const row of rows){const tr=node('tr');tr.dataset.identity=row.id||'';let derived,gradeCell;
-      if(tab==='monsters'){const b=node('button');b.type='button';b.className='monster-loot-button';b.title='Edit loot for '+(row.nameEn||row.id);b.setAttribute('aria-label',b.title);const image=node('img');image.src='section-icons/ios/png/1f381.png';image.alt='';image.onerror=()=>{image.remove();b.textContent='🎁'};b.append(image);b.onclick=()=>window.game1LootOpen(row,d,()=>{change();render()});const td=cell(tr,b);td.dataset.sortValue=String((d.monsterLoot?.[row.id]||[]).length)}
+      if(tab==='monsters'){const b=node('button');b.type='button';b.className='monster-loot-button';b.title='Edit loot for '+(row.nameEn||row.id);b.setAttribute('aria-label',b.title);const image=node('img');image.src='section-icons/ios/png/1f381.png';image.alt='';image.onerror=()=>{image.remove();b.textContent='🎁'};b.append(image);b.onclick=()=>window.game1LootOpen(row,d,()=>{change();render()});const actions=node("span");actions.className="monster-row-actions";actions.append(b,window.game1MonsterDebuffButton(row,d,()=>{change();render()}));const td=cell(tr,actions);td.dataset.sortValue=String((d.monsterLoot?.[row.id]||[]).length)}
       function updateDerived(){if(gradeCell){const g=window.game1EquipmentGrade(row.level);gradeCell.textContent=`${g.name} · ${g.required}`;gradeCell.parentElement.dataset.sortValue=String(row.level)}if(tab==='weapons'&&derived){derived.parentElement.dataset.sortValue=String(d.rules.baseDamage+d.levels[row.level-1].attackBonus+row.damage);derived.textContent=`${d.rules.baseDamage+d.levels[row.level-1].attackBonus+row.damage} / ${d.rules.baseDamage+d.levels[row.level-1].attackBonus+Math.round(row.damage*(1+d.rules.maxUpgrade*d.rules.upgradePercent/100))}`}}
       for(const key of columns){
         if(key==='model')cell(tr,window.game1MonsterModelEditor.renderModel(snapshot,row,()=>{change();render()}));
@@ -282,7 +283,7 @@
   }
   $('balance-logs-refresh').onclick=loadLogs;
   window.game1BalanceSkills=(kind)=>{
-    skillsKind=kind;tab='skills';$('balance-search').value='';
+    skillsKind=kind;$('balance-search').value='';
     const panel=$('balance-panel');$('skills-effects-host').append(panel);panel.hidden=false;panel.classList.add('skills-effects-embedded');
     $('balance-tabs').hidden=true;$('balance-save').title='Saves the complete shared Database draft, including changes in other sections.';
     if(snapshot)render();else load();

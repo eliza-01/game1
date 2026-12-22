@@ -1,6 +1,5 @@
 {
   "src/server/monster/MonsterRescueConnections.luau": "f9a5eb23e23bdaaacb7ed0b9f1744778b25b43e3f7309ef3f0aec00140c4d9d2",
-  "src/server/monster/MonsterSkillCast.luau": "2ce32f917ec83b6a66f17fbd4952801891a480ab5c499752be5607078016b06b",
   "src/server/monster/MonsterRecoveryGeometry.luau": "6f641109607990003115211ca72444ed40f1fd3cde8f1a730ef111dfc941d82c",
   "src/server/monster/MonsterRescuePaths.luau": "51800177f68e2e7866b2a204fa928b3ce11b7b879a74afd2ff4287b62cd074fa",
   "src/server/monster/MonsterNavigationSpeed.luau": "df4b5362e5a4b2afef3012f73478f50b0fe8d5a22a3c87c845dba374f0882c8a",
@@ -23,7 +22,6 @@
   "src/server/monster/MonsterTargetPolicy.luau": "7ed5df867b3c7cf0f4e94357463cb753e1653a3b02959ab8ffaea75fd5b833b7",
   "src/server/monster/MonsterWanderController.luau": "a9a90f1f69c46f6a2bfc1b27e8420c2cf4166216c90fd14c335b7214142ca9e9",
   "src/server/monster/MonsterAnimationTrackFactory.luau": "e51179ccdb21dc721ac9f101bb2216bd735626b0bc47886a5e0dab01b676e451",
-  "src/server/monster/MonsterSkills.luau": "fde154812c556d8c5655d4e929acf6a57ccc2783da020a94a4630bbf6bcace1c",
   "src/server/monster/MonsterBlockedRetreatGeometry.luau": "08b4740cee9ff79f8c2f34dbc4ef42fd6c4d5b9bc29c68d20ed94eb09058c8c4",
   "src/server/monster/MonsterCastPresentation.luau": "5bd803517e198a2d210b753c3e1b793df0af91b0405c87e89cf8800c188718e6",
   "src/server/monster/MonsterInitialAttributes.luau": "c4b06e52a9dead98ad9882f654f3699be2aafbf17d1a418008b842a75578d9b0",

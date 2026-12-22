@@ -493,8 +493,8 @@
     "bobPeriod": 2.0
   },
   "startPlot": {
-    "selectionEnabled": true,
-    "debugEnabled": true,
+    "selectionEnabled": false,
+    "debugEnabled": false,
     "debugPlotIndex": 31,
     "debugHouseSlug": "house_level2_01"
   },

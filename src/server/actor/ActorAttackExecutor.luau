@@ -96,11 +96,21 @@ function Executor.Begin(agent, target, row, percent, timing, movement, policy, c
     movement.StopNavigation(agent)
     policy.PlayAttack(agent, row, percent)
     agent.model:SetAttribute(policy.prefix .. "AttackPhase", "Windup")
+    local special = timing.debuff ~= nil and policy.BeginSpecial ~= nil and policy.OnSpecialHit ~= nil
+    if special then policy.BeginSpecial(agent,timing) end
     if not ranged then maintainPursuit(agent, target, serial, movement, policy) end
 
     local hit = timing.events and timing.events.Hit
     local hitTime = math.clamp(finite(hit and hit.time, duration * .5), 0, duration)
     task.delay(hitTime, function()
+        if special then
+            if not agent.active or not agent.attacking or agent.attackSerial ~= serial then return end
+            local connects = valid(agent,target,serial) and policy.target.AttackStillConnects(agent,target)
+            local applied = policy.OnSpecialHit(agent,target,timing,connects)
+            agent.model:SetAttribute(policy.lastDamageAttribute, 0)
+            agent.model:SetAttribute(policy.prefix .. "AttackPhase", applied and "Debuff" or "Miss")
+            return
+        end
         if not valid(agent, target, serial) then return end
         if policy.target.AttackStillConnects(agent, target) then
             local damage, killed, accepted = DamageService.Apply(agent.model, target, finite(agent.model:GetAttribute("Damage"), 0) * finite(agent.model:GetAttribute("SkillDamageMultiplier"), 1))

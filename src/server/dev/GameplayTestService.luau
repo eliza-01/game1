@@ -170,7 +170,6 @@ local function enter(player: Player, selection: any)
     Arena.ShowWeapons(folder, s.layout.weaponOrigin, replacement)
     local count = 0
     local rows = table.clone(Balance.Monsters)
-    if Balance.Test.skilledEnabled then for _, row in ipairs(Balance.SkilledMonsters) do table.insert(rows,row) end end
     for _, row in ipairs(rows) do
         if not active(s) then return result(false, "Test cancelled") end
         local slot = s.layout.slots[row.id]
@@ -388,7 +387,7 @@ local function dispatch(player: Player, action: any, request: any)
         local selection=Loadout.Get(player)
         if not selection or selection.gold<BufferConfig.Price then return result(false,"Not enough gold") end
         if not Loadout.PurchaseBuff(player,character,function()
-            return Effects.Apply(character,character,definition,0,true)
+            return Effects.Apply(character,character,definition,true)
         end) then return result(false,"Buff not applied") end
         fixture.lift()
         return result(true,"Buff received")

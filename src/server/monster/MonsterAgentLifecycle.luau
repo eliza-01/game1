@@ -12,7 +12,6 @@ local HomeRecall = require(script.Parent:WaitForChild("MonsterHomeRecall"))
 local Navigation = require(script.Parent:WaitForChild("MonsterNavigationDispatch"))
 local TargetPolicy = require(script.Parent:WaitForChild("MonsterTargetPolicy"))
 
-local Special = require(script.Parent:WaitForChild("MonsterSkillCast"))
 local Retreat = require(script.Parent:WaitForChild("MonsterRangedRetreat"))
 local MonsterAgentLifecycle = {}
 local agents: {[Model]: any} = {}
@@ -28,9 +27,9 @@ local function releaseAgent(agent: any)
     agent.active = false
     Scheduler.Remove(agent)
     HomeRecall.Cancel(agent)
-    Special.Cancel(agent)
     Retreat.Clear(agent)
     AttackExecutor.CancelPending(agent)
+    AttackExecutor.CancelCast(agent)
     agent.attackSerial += 1 -- Invalidate delayed Hit and attack-finish callbacks.
     for _, connection in ipairs(agent.lifecycleConnections or {}) do
         connection:Disconnect()
@@ -50,8 +49,8 @@ local function stopOnDeath(agent: any)
     if agents[model] ~= agent or tostring(model:GetAttribute("LifeState") or "") == "Alive" then return end
     HomeRecall.Cancel(agent)
     AttackExecutor.CancelPending(agent)
+    AttackExecutor.CancelCast(agent)
     agent.attackSerial += 1
-    Special.Cancel(agent)
     Retreat.Clear(agent)
     Facing.Stop(model)
     agent.attacking = false
@@ -161,7 +160,10 @@ local function registerModel(model: Model, random: Random, stepAgent: (any) -> (
                     stopOnDeath(agent)
                 end),
                 model:GetAttributeChangedSignal("SkillStunned"):Connect(function()
-                    if model:GetAttribute("SkillStunned") == true then AttackExecutor.CancelPending(agent) end
+                    if model:GetAttribute("SkillStunned") == true then AttackExecutor.CancelPending(agent); AttackExecutor.CancelCast(agent) end
+                end),
+                model:GetAttributeChangedSignal("SkillSilenced"):Connect(function()
+                    if model:GetAttribute("SkillSilenced") == true then AttackExecutor.CancelCast(agent) end
                 end),
                 model.Destroying:Connect(function()
                     releaseAgent(agent)

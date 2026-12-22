@@ -243,6 +243,7 @@ local function require()
 end
 local function vec(x,y,z) return {X=x,Y=y,Z=z} end
 local UDim2={fromOffset=vec,fromScale=vec}
+local UDim={new=function(scale,offset)return {Scale=scale,Offset=offset}end}
 local Vector3={new=vec}
 local Vector2={zero=vec(0,0)}
 local Color3={fromRGB=vec}
@@ -263,6 +264,15 @@ local bar=instances[3]
 assert(bar.ClassName=="BillboardGui" and bar.Parent==gui and bar.Adornee==head)
 assert(bar.Active==false and bar.WorldInputPassthrough==true and bar.Size.Y==5)
 assert(tween.played and tween.info.time==3 and tween.info.style=="Linear")
+local rounded=0
+for _,o in ipairs(instances) do
+ if o.ClassName=="UICorner" then
+  assert(o.CornerRadius.Scale==.5 and o.CornerRadius.Offset==0)
+  assert(o.Parent==tween.fill or o.Parent==tween.fill.Parent)
+  rounded+=1
+ end
+end
+assert(rounded==2)
 assert(tween.fill.AnchorPoint.X==0 and tween.fill.Position.X==0 and tween.fill.Size.X==1 and tween.goal.Size.X==0)
 tween:Complete()
 assert(tween.fill.Size.X==0 and bar.destroyed and bar.Parent==nil)

@@ -10,10 +10,9 @@
       ['Crit chance','critChance','%'], ['Crit damage','critMultiplier','×']]],
     ['Combat & upgrades',[
       ['Max crit chance','maxCritChance','%'], ['Headshot multiplier','headshotMultiplier','×'],
-      ['Upgrade bonus','upgradePercent','% per rank'], ['Max upgrade','maxUpgrade','Rank'],
-      ['Monster cast','monsterCastSeconds','seconds']]]
+      ['Upgrade bonus','upgradePercent','% per rank'], ['Max upgrade','maxUpgrade','Rank']]]
   ];
-  const bounds={hp:[1,1000000,1],baseDamage:[0,100000,1],baseDefense:[0,100000,1],baseAttackSpeed:[25,400,1],baseRunSpeed:[1,400,1],critChance:[0,50,'any'],critMultiplier:[1,5,'any'],maxCritChance:[1,50,'any'],headshotMultiplier:[1,5,'any'],upgradePercent:[0,100,'any'],maxUpgrade:[0,20,1],monsterCastSeconds:[.2,2,'any']};
+  const bounds={hp:[1,1000000,1],baseDamage:[0,100000,1],baseDefense:[0,100000,1],baseAttackSpeed:[25,400,1],baseRunSpeed:[1,400,1],critChance:[0,50,'any'],critMultiplier:[1,5,'any'],maxCritChance:[1,50,'any'],headshotMultiplier:[1,5,'any'],upgradePercent:[0,100,'any'],maxUpgrade:[0,20,1]};
   function stats(parent,d,change){
     const grid=node('div');grid.className='db-character-grid';
     for(const [title,entries] of statGroups){

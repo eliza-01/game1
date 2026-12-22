@@ -4,8 +4,7 @@ local Registry = dofile(arg[2])
 local Resolver = dofile(arg[3])
 local rows, byType = {}, {melee={}, ranged={}}
 for _, row in ipairs(Registry.monsters) do rows[row.id]=row; byType[row.type][row.level]=row end
-for _, row in ipairs(Registry.resolvedSkilledMonsters) do rows[row.id]=row end
-local Balance = {Monsters=Registry.monsters, SkilledMonsters=Registry.resolvedSkilledMonsters, MonsterRarityOffsets=Registry.monsterRarityOffsets}
+local Balance = {Monsters=Registry.monsters, MonsterRarityOffsets=Registry.monsterRarityOffsets}
 function Balance.Monster(id) return rows[id] end
 function Balance.MonsterForModel(slug)
     for _, row in ipairs(Registry.monsters) do

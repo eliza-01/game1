@@ -331,6 +331,10 @@
     "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.soup"
   },
+  "status.skill_poison": {
+    "atlas": "interface_inventory_02_1024x896_atlas",
+    "sprite": "item.potion"
+  },
   "steel": {
     "atlas": "interface_inventory_02_1024x896_atlas",
     "sprite": "item.steel"

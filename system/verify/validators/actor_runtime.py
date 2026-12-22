@@ -85,7 +85,7 @@ def check_actor_runtime_contracts(
     shared_attack = (root / "src/server/actor/ActorAttackExecutor.luau").read_text(encoding="utf-8")
     npc_attack = (root / "src/server/npc/NpcCombatAIService.luau").read_text(encoding="utf-8")
     for name, adapter, required_tokens in (
-        ("monster", monster_attack_m103, ("Timeline.ResolveForDuration", "Cadence.Resolve", "validPending", "Executor.Begin(agent, target, row, timing.animationSpeedPercent, timing")),
+        ("monster", monster_attack_m103, ("Timeline.ResolveForDuration", "Cadence.Resolve", "validPending", "Executor.Begin(agent, target, row, resolved.animationSpeedPercent, resolved")),
         ("NPC", npc_attack, ("AttackTiming.Resolve", "Executor.Begin(agent, target, row, percent, timing")),
     ):
         for required in required_tokens:
@@ -221,7 +221,7 @@ def check_actor_runtime_contracts(
     for required in ["GameOptions.CombatStateDurationSeconds", 'SetAttribute("InCombat", true)', 'SetAttribute("CombatState", "Combat")', "CombatUntilServerTime", "ActivatePair"]:
         if required not in combat_state_service_m26:
             report_error(f"m26 combat-state service missing {required}")
-    if "CombatStateService.ActivatePair(attacker, target)" not in damage_service_m26:
+    if "CombatStateService.ActivatePair(activeAttacker, target)" not in damage_service_m26 or "local activeAttacker = attacker" not in damage_service_m26:
         report_error("m26 DamageService must activate combat state for damage dealer and receiver")
 
     character_animation_m26 = (root / "src/client/character/animation/CharacterAnimationController.luau").read_text(encoding="utf-8")

@@ -37,6 +37,12 @@ function DamageService.Apply(attacker: Model?, target: Model, rawDamage: number,
         return 0, false, false
     end
 
+    -- Delayed periodic damage retains its original attacker identity for
+    -- isolation, kill attribution and reporting, not for corpse state writes.
+    local activeAttacker = attacker
+    if periodic and attacker and (not attacker.Parent or attacker:GetAttribute("LifeState") ~= "Alive") then
+        activeAttacker = nil
+    end
     local defense = if periodic then 0 else math.max(0, tonumber(target:GetAttribute("Defense")) or 0)
     local normalizedRawDamage = math.max(0, tonumber(rawDamage) or 0)
     local criticalChance = if attacker then Critical.Chance(tonumber(attacker:GetAttribute("CritChance")) or 0) else 0
@@ -60,14 +66,14 @@ function DamageService.Apply(attacker: Model?, target: Model, rawDamage: number,
     target:SetAttribute("LastDamage", finalDamage)
     target:SetAttribute("LastCritical", critical)
     target:SetAttribute("LastAttackerUserId", attacker and attacker:GetAttribute("CharacterOwnerUserId") or 0)
-    if attacker then
-        attacker:SetAttribute("LastAttackCritical", critical)
+    if activeAttacker then
+        activeAttacker:SetAttribute("LastAttackCritical", critical)
     end
 
     if finalDamage > 0 then
         -- Combat state is a consequence of authoritative damage, not input intent.
         -- The same generic attributes work for player characters, monsters and NPC rigs.
-        CombatStateService.ActivatePair(attacker, target)
+        CombatStateService.ActivatePair(activeAttacker, target)
     end
 
     local killed = newHP <= 0

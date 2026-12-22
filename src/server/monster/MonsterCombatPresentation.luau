@@ -233,10 +233,17 @@ function MonsterCombatPresentation.PlayAttack(agent: any, row: any, percent: num
     stopTrack(agent.combatIdleTrack)
     stopTrack(agent.attackTrack)
     agent.attackTrack = (agent.nativeAttacks and agent.nativeAttacks[row.clipId]) or MonsterCombatPresentation.LoadTrack(agent.animator, row, false)
-    if agent.attackTrack then agent.attackTrack:Play(0.05, 1, math.max(0.01, percent / 100)) end
+    if agent.attackTrack then agent.attackTrack:Play(0.05, 1, math.max(0.000001, percent / 100)) end
     agent.model:SetAttribute("MonsterAnimationState", "attack")
     agent.model:SetAttribute("AnimationPlaybackSpeedPercent", percent)
     agent.model:SetAttribute("MonsterAttackClipId", tostring(row.clipId or ""))
+end
+
+function MonsterCombatPresentation.AdjustAttackSpeed(agent: any, playbackSpeed: number)
+    if agent.attackTrack and agent.attackTrack.IsPlaying then
+        agent.attackTrack:AdjustSpeed(playbackSpeed)
+    end
+    agent.model:SetAttribute("AnimationPlaybackSpeedPercent", playbackSpeed * 100)
 end
 
 function MonsterCombatPresentation.StopAttack(agent: any)

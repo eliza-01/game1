@@ -19,7 +19,7 @@ class RangedRetreat(unittest.TestCase):
             self.assertEqual(math.floor(hp * 1.1 + .5), expected_hp)
             self.assertEqual(math.floor(damage * 180/139 + .5), expected_damage)
         self.assertEqual(math.floor(100 * 139/180 + .5), 77)
-        self.assertEqual(data['schemaVersion'], 7)
+        self.assertEqual(data['schemaVersion'], 11)
         self.assertEqual(b.OUTPUT.read_text(encoding='utf8'), b.render(data))
         self.assertTrue(any(x['patch'] == 527 for x in logs.load()['entries']))
 
@@ -43,7 +43,7 @@ class RangedRetreat(unittest.TestCase):
         self.assertIn('agent.model:GetAttribute("AttackDelayMs")', attack)
         self.assertIn('Timeline.ResolveForDuration(row.clipId, duration)', attack)
         shared = read('src/server/actor/ActorAttackExecutor.luau')
-        self.assertIn('Executor.Begin(agent, target, row, timing.animationSpeedPercent, timing, movement, Policy, cadence.remaining, ranged)', attack)
+        self.assertIn('Executor.Begin(agent, target, row, resolved.animationSpeedPercent, resolved, movement, Policy, remaining, ranged)', attack)
         self.assertIn('now + math.max(duration, cycleDuration)', shared)
         self.assertIn('if not ranged then maintainPursuit(agent, target, serial, movement, policy) end', shared)
         self.assertIn('not agent.attacking and targetRoot and Retreat.Step', ai)

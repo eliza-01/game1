@@ -141,7 +141,6 @@ function Controller.Start()
         for _, choices in pairs(monsterChoices) do
             table.sort(choices, function(a,b) if a.level == b.level then return a.id < b.id end return a.level < b.level end)
         end
-        local skilledIndex = 1
         local weapons = {{id="", level=1, type="hands", damage=0}}
         for _, entry in ipairs(Balance.Weapons) do table.insert(weapons, entry) end
         table.sort(weapons, function(a,b) if a.level == b.level then return a.id < b.id end return a.level < b.level end)
@@ -181,26 +180,20 @@ function Controller.Start()
         local third = row(body, 46); horizontal(third)
         local monsterCell = cell(third, "Monster")
         local function selectedMonster()
-            if monsterType == "skilled" then return Balance.SkilledMonsters[skilledIndex] end
             return assert(monsterChoices[monsterType][monsterIndex[monsterType]])
         end
         local refreshMonster = picker(monsterCell, "Monster", function()
             local m=selectedMonster()
-            if m.skills then
-                local skill = Balance.Skill(m.skills[1].skillId)
-                return ("%s%s · LVL %d\n%d HP · %d ATK"):format(skill.name,if #m.skills>1 then " +"..(#m.skills-1) else "",m.level,m.hp,m.damage)
-            end
             return ("%s · LVL %d\n%d HP · %d ATK"):format(if m.nameEn and m.nameEn~="" then m.nameEn else m.id,m.level,m.hp,m.damage)
         end, function(d)
-            if monsterType=="skilled" then skilledIndex=wrap(skilledIndex,d,#Balance.SkilledMonsters)
-            else monsterIndex[monsterType]=wrap(monsterIndex[monsterType],d,#monsterChoices[monsterType]) end
+            monsterIndex[monsterType]=wrap(monsterIndex[monsterType],d,#monsterChoices[monsterType])
         end)
-        local kindButton = contentButton(monsterCell, "Skilled", 15)
+        local kindButton = contentButton(monsterCell, "Melee", 15)
         kindButton.Text = "Melee"; kindButton.TextSize = 11
         kindButton.AnchorPoint = Vector2.new(1, 0); kindButton.Position = UDim2.new(1, 0, 0, 0); kindButton.ZIndex = 2
         kindButton.Activated:Connect(function()
-            monsterType = if monsterType == "melee" then "ranged" elseif monsterType=="ranged" and Balance.Test.skilledEnabled and #Balance.SkilledMonsters>0 then "skilled" else "melee"
-            kindButton.Text = if monsterType == "melee" then "Melee" elseif monsterType=="ranged" then "Ranged" else "Skilled"
+            monsterType = if monsterType == "melee" then "ranged" else "melee"
+            kindButton.Text = if monsterType == "melee" then "Melee" else "Ranged"
             refreshMonster()
         end)
         local group = cell(third, "Group")

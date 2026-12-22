@@ -9,8 +9,6 @@ local TargetPolicy = require(script.Parent:WaitForChild("MonsterTargetPolicy"))
 local CombatState = require(script.Parent:WaitForChild("MonsterCombatState"))
 local Presentation = require(script.Parent:WaitForChild("MonsterCombatPresentation"))
 local AttackExecutor = require(script.Parent:WaitForChild("MonsterAttackExecutor"))
-local Skills = require(script.Parent:WaitForChild("MonsterSkills"))
-local Special = require(script.Parent:WaitForChild("MonsterSkillCast"))
 local Navigation = require(script.Parent:WaitForChild("MonsterNavigationDispatch"))
 local HomeRecall = require(script.Parent:WaitForChild("MonsterHomeRecall"))
 local Lifecycle = require(script.Parent:WaitForChild("MonsterAgentLifecycle"))
@@ -53,7 +51,7 @@ local AttackMovement = table.freeze({
 
 local function leaveCombat(agent: any)
     AttackExecutor.CancelPending(agent)
-    Special.Cancel(agent)
+    AttackExecutor.CancelCast(agent)
     Retreat.Clear(agent)
     Facing.Stop(agent.model)
     CombatState.ClearTarget(agent)
@@ -75,7 +73,7 @@ local function beginReturn(agent: any, reason: string)
     agent.model:SetAttribute("MonsterLastReturnReason", reason)
     agent.model:SetAttribute("MonsterLastReturnRecoveryMode", agent.model:GetAttribute("MonsterRecoveryMode") or "None")
     AttackExecutor.CancelPending(agent)
-    Special.Cancel(agent)
+    AttackExecutor.CancelCast(agent)
     Retreat.Clear(agent)
     -- Invalidate pending attack hit events BEFORE clearing the target.
     agent.attacking = false
@@ -145,6 +143,7 @@ local function onDamaged(attacker: Model?, monster: Model, attempted: number, ap
     Demand.WakePhysical(monster)
     if agent.target ~= attacker or agent.returning then
         AttackExecutor.CancelPending(agent)
+        AttackExecutor.CancelCast(agent)
         Retreat.Clear(agent)
         CombatState.Enter(agent, attacker)
         agent.lastDamageAt = os.clock() -- New encounter starts an inactivity clock.
@@ -154,7 +153,6 @@ local function onDamaged(attacker: Model?, monster: Model, attempted: number, ap
     agent.returning = false
     agent.retaliating = true
     if applied > 0 then
-        Skills.MarkAttacked(agent.model)
         Navigation.NotifyDamage(agent,attacker)
     end
     if agent.model:GetAttribute("MonsterSpawning") == true or agent.attacking or Retreat.Waiting(agent) then return end
@@ -229,7 +227,6 @@ local function stepAgent(agent: any)
         setState(agent, "Retreat")
         return
     end
-    if target and not agent.attacking and not agent.pendingNormalAttack and Special.TryBegin(agent,target) then return end
     local action = CombatState.Decide(agent.attacking, targetRoot ~= nil, distance, attackRadius(agent))
     if action == "BeginAttack" and (Navigation.Enabled(agent) or not Retreat.IsRanged(agent.model)) and not TargetPolicy.CanBeginTargetedCast(agent,target) then
         action = "Chase"

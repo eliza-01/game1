@@ -95,7 +95,6 @@ local cache={
     MonsterCombatState={},
     MonsterCombatPresentation={WeightedRow=function(rows) return rows[1] end},
     MonsterNavigationDispatch={},
-    MonsterSkillCast={TryBegin=function() return false end},
     ActorAttackExecutor={Begin=function(_,_,_,_,timing,_,_,cycle,ranged)
         assert(timing.events.Hit and (ranged or cycle==timing.duration))
         -- The production executor reserves the original cycle after the ranged fit.

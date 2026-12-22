@@ -31,12 +31,12 @@ class ZoneIdentityM544(unittest.TestCase):
         self.assertNotIn('мандрагор', gardens.casefold())
         self.assertIn('Споровик (Spore Spitter) | 15–19 | Ranged', gardens)
 
-    def test_reach_seed_and_skilled_projection(self):
+    def test_reach_seed_projection(self):
         data = balance.load()
         expected = {'sword': 9, 'dagger': 9, 'bigsword': 10, 'dualswords': 8, 'bow': 40, 'axe': 9}
         for row in data['weapons']:
             self.assertEqual(row['radius'], expected[row['type']], row['id'])
-        for row in data['monsters'] + skill_balance.resolve(data):
+        for row in data['monsters']:
             combat_type = row.get('combatType', row['type'])
             self.assertEqual(row['attackRange'], 10 if combat_type == 'melee' else 40, row['id'])
         self.assertEqual(balance.OUTPUT.read_text(encoding='utf-8'), balance.render(data))

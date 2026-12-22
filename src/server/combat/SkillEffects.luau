@@ -79,13 +79,27 @@ function Effects.Clear(target: Model, preserveBuffs: boolean?)
     if target.Parent then publish(target,state) end
     if next(state)==nil then release(target) end
 end
-function Effects.Apply(source: Model, target: Model, skill: any, baseDamage: number, refreshPurchasedBuff: boolean?): boolean
+function Effects.Apply(source: Model, target: Model, skill: any, refreshPurchasedBuff: boolean?): boolean
     if not alive(source) or not alive(target) then return false end
     if source ~= target and not Isolation.Allows(source,target) then return false end
     local effect = skill.effect
     if not names[effect] then return false end
     if (effect=="earth" or effect=="life" or effect=="wind") and not Players:GetPlayerFromCharacter(target)
         and target:GetAttribute("Game1MonsterRuntime") ~= true then return false end
+    local periodic = effect == "poison" or effect == "bleed"
+    local rate, tickDamage, tickCount = 0, 0, 0
+    if periodic then
+        local maximum = tonumber(target:GetAttribute("MaxHP"))
+        local pct = skill.damagePct
+        rate = skill.ticksPerSecond
+        if not maximum or maximum <= 0 or maximum ~= maximum or maximum == math.huge
+            or type(pct) ~= "number" or pct ~= pct or pct < .01 or pct > 100
+            or type(rate) ~= "number" or rate ~= rate or rate < .05 or rate > 10
+            or type(skill.duration) ~= "number" or skill.duration ~= skill.duration or skill.duration < .5 or skill.duration > 20 then return false end
+        tickCount = math.floor(skill.duration*rate+1e-8)
+        if tickCount < 1 then return false end
+        tickDamage = maximum*pct/100
+    end
     local state = active[target]
     if not state then
         state = {}; active[target]=state
@@ -102,21 +116,41 @@ function Effects.Apply(source: Model, target: Model, skill: any, baseDamage: num
     local canRefresh = refreshPurchasedBuff == true and source == target
         and Players:GetPlayerFromCharacter(target) ~= nil and Buffs.ByEffect[effect] == skill
     if state[effect] and not canRefresh then return false end
-    local entry = {power=skill.power,name=skill.name,expiresAt=Workspace:GetServerTimeNow()+skill.duration}; state[effect]=entry
+    local startedAt = Workspace:GetServerTimeNow()
+    local entry = {power=skill.power,name=skill.name,expiresAt=startedAt+skill.duration}; state[effect]=entry
     if effect == "stun" then
         target:SetAttribute("SkillStunEpoch", (tonumber(target:GetAttribute("SkillStunEpoch")) or 0)+1)
     end
     publish(target,state)
-    if effect == "poison" or effect == "bleed" then
-        local count = math.floor(skill.duration/skill.tick+1e-8)
-        local tickDamage = baseDamage * skill.power/100
-        for i=1,count do
-            task.delay(i*skill.tick,function()
-                if active[target] ~= state or state[effect] ~= entry or not alive(source) or not alive(target) then return end
-                local amount=math.floor(i*tickDamage+0.5)-math.floor((i-1)*tickDamage+0.5)
-                if amount>0 then Damage.Apply(source,target,amount,false,true) end
-            end)
+    local function expire()
+        if active[target] ~= state or state[effect] ~= entry then return end
+        state[effect]=nil
+        if target.Parent then publish(target,state) end
+        if next(state)==nil then release(target) end
+    end
+    if periodic then
+        local function scheduleAt(deadline: number, callback: () -> ())
+            task.delay(math.max(0,deadline-Workspace:GetServerTimeNow()),callback)
         end
+        local function tick(index: number)
+            if active[target] ~= state or state[effect] ~= entry then return end
+            if not alive(target) then expire(); return end
+            -- The applied effect owns its lifetime. Keep the original source for
+            -- attribution/isolation, even when its model is dead or removed.
+            -- Round cumulative damage to preserve fractional damage over time.
+            -- One % of MaxHP 100 gives one HP per tick even at current HP 50.
+            local amount=math.floor(index*tickDamage+0.5)-math.floor((index-1)*tickDamage+0.5)
+            if amount>0 then Damage.Apply(source,target,amount,false,true) end
+            if active[target] ~= state or state[effect] ~= entry then return end
+            -- One outstanding timer, no per-frame loop or burst of overdue ticks.
+            local nextIndex=math.max(index+1,math.floor((Workspace:GetServerTimeNow()-startedAt)*rate+1e-8)+1)
+            if nextIndex <= tickCount then
+                scheduleAt(startedAt+nextIndex/rate,function() tick(nextIndex) end)
+            else
+                scheduleAt(entry.expiresAt,expire)
+            end
+        end
+        scheduleAt(startedAt+1/rate,function() tick(1) end)
     end
     -- Players already receive Life through CharacterRegenerationService.
     -- Monsters use the same healing authority and one cancellable tick loop.
@@ -130,12 +164,7 @@ function Effects.Apply(source: Model, target: Model, skill: any, baseDamage: num
             end
         end)
     end
-    task.delay(skill.duration+0.01,function()
-        if active[target] ~= state or state[effect] ~= entry then return end
-        state[effect]=nil
-        if target.Parent then publish(target,state) end
-        if next(state)==nil then release(target) end
-    end)
+    if not periodic then task.delay(skill.duration+0.01,expire) end
     return true
 end
 function Effects.CanCast(source: Model): boolean

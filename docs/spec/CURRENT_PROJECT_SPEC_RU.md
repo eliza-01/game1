@@ -445,7 +445,7 @@ GP: стороны зон 384 вместо 1536 studs, шаг 408, стены 16
 
 ## Актуальное дополнение · M529 (26.11.2026)
 
-[Skills и высотный тестовый стенд](../workflows/M529_SKILLS_AND_SKY_TEST_RU.md): Database schema 4, независимые навыки с ID и назначения в Skilled Monsters, производный ATK downgrade (по умолчанию включён, можно выключить на назначении), шесть действующих профилей LVL20 (до M557 было восемь). Studio-only runtime, Silence пока не ограничивает автоатаку и не даёт штрафа, поскольку нет character skills. Отдельные платформы Hub/Melee/Ranged/Skilled на +100 studs (исторический контракт, заменён M539), переходы и GP выбор. Обычные 70 монстров M527 не изменены.
+**Skills:** схема Database 9. Сохранены десять общих эффектов (Buffs / Debuffs), редактирование в Skills и единая ревизия Database. Удалены тестовые профили Skilled Monsters, отдельная зона GP, назначения и расчёт downgrade. Guided содержит 30 обычных боёв; основной каталог из 70 монстров сохранён.
 
 ## Актуальное дополнение · M527 (26.11.2026)
 
@@ -677,3 +677,12 @@ M707 · Mobile hotfix: shared MobileAutoAimTargeting accepts only living, Damage
 **M720 · World effects CPU (offline; native NOT_RUN).** `BoneFireController` aligns enabled static bone flames once on activation, then only on pose/profile invalidation; disabled or LOD-hidden sources release pose listeners and queue membership. One existing 30 Hz callback consumes dirty sources and enabled nonanchored/animated rigs (conservative fallback for poses without property signals), disconnects when empty. `BoneOrbController` caches authored motion/appearance and light handle on activation and attribute edits; hot path computes position only. Existing 32-orb cap, 1.25 s discovery, 30 Hz motion, distance profile, gameplay Enabled owner, colour debug semantics, lights and shadows unchanged. No extra frame loops or remotes. Shadows deferred; distant MNPC LOD is static geometry moving with entity, no skeleton/animation. Studio/DEV visual and actual CPU timing pending. See `docs/workflows/M717_WORLD_EFFECT_LOD_RU.md`.
 
 **M719 · Lantern suspension rest sync (offline; native NOT_RUN).** Fire Tuner → Sync hanging lanterns: explicit Edit-only batch of LandscapePainter-owned sway-enabled tethered lanterns, same `LandscapeSuspensionPose` math as Runtime, saved model pivot and tether endpoints with Undo. No physics, extra cycles, light reparenting or LOD changes. Invalid/stale anchors skipped with diagnostics. Save → Scan → Runtime Build; newly authored lanterns need Sync again. See `docs/workflows/M717_WORLD_EFFECT_LOD_RU.md`. Owner deferred Shadows and animated LOD1; next optimization remains static/dynamic BoneFire and Firefly caching.
+
+### Monster Loot / Gold (23.12.2026)
+Gold (#61) перенесён из характеристик 70 профилей в обычные таблицы лута с вероятностью 100% и min=max прежней суммы. Выпадающие предметы, включая Gold, определяются базовым профилем, без скрытых множителей редкости. XP остаётся отдельной наградой; обычная сессия использует единую атомарную выдачу выпавших предметов, GP и старый профильный кошелёк получают результат того же алгоритма без дублирования.
+
+### Monster Debuffs (23.12.2026)
+
+Database → Main → 💊 Monster Debuffs. Отдельная настройка для каждого профиля монстра: выбор существующего дебаффа, Cast ms, Use %, Apply %. На Hit нет одновременно обычного урона; при уже активном эффекте используется обычная атака. Время подготовки клипа до Hit задаётся точно, после Hit прежняя скорость. Клиентский индикатор использует существующий overhead pool. Схема 10; назначения по умолчанию пусты. [Контракт и проверки](../workflows/MONSTER_DEBUFF_ATTACKS_RU.md).
+
+**Уточнение, схема 11:** Poison/Bleed наносят Damage per tick процентов от MaxHP цели на момент наложения, с частотой Ticks/sec (дробные допустимы). Текущее HP и атакующий ATK на размер тика не влияют. Подробности и миграция — [Monster Debuffs](../workflows/MONSTER_DEBUFF_ATTACKS_RU.md).

@@ -29,7 +29,7 @@ for _, saved in ipairs(zones.records) do
         assert(attrs.MonsterBalanceId == base.id and attrs.Level == base.level and attrs.MonsterEffectiveLevel == level and attrs.MonsterRarity == tier, record.spawnId)
         assert(attrs.HP == expected.hp and attrs.MaxHP == expected.hp and attrs.BaseMaxHP == expected.hp, record.spawnId .. " HP")
         assert(attrs.Damage == expected.damage and attrs.CritChance == Critical.Chance(expected.critChance), record.spawnId .. " attack")
-        assert(attrs.RewardXP == expected.xp and attrs.RewardGold == expected.gold, record.spawnId .. " rewards")
+        assert(attrs.RewardXP == expected.xp and attrs.RewardGold == nil, record.spawnId .. " rewards")
         count = count + 1
         if tier ~= "origin" then boosted = boosted + 1 end
     end

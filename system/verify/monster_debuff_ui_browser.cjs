@@ -1,0 +1,84 @@
+const {chromium}=require(process.env.USERPROFILE+'/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+ try {
+ const p=await b.newPage({viewport:{width:390,height:844}});
+ const errors=[];const posts=[];p.on('pageerror',e=>errors.push(e.message));
+ let snap;await p.route('**/api/balance',async route=>{
+  if(route.request().method()==='POST'){
+   const data=route.request().postDataJSON();posts.push(data);
+   return route.fulfill({json:{...snap,balance:data.balance,revision:'browser-test-only'}});
+  }
+  const res=await route.fetch();const live=await res.json();snap={...live,balance:{...live.balance,monsterDebuffs:{}}};return route.fulfill({json:snap});
+ });
+ await p.goto('http://127.0.0.1:43820/',{waitUntil:'domcontentloaded'});
+ await p.locator('#nav-database').click();
+ await p.waitForFunction(()=>document.querySelector('#balance-status').textContent==='Ready');
+ assert.equal(snap.balance.schemaVersion,11);
+ const tab=p.locator('#balance-tabs button').filter({hasText:'Monster Debuffs'});
+ await p.locator('#balance-tabs button').filter({hasText:/^Monsters$/}).click();
+ const firstMonster=p.locator('#balance-content tbody tr[data-identity="monster_001"]');
+ await firstMonster.waitFor();
+ const pair=firstMonster.locator('.monster-row-actions');
+ assert.equal(await pair.locator('button').count(),2);
+ const size=await pair.locator('.monster-debuff-button img').evaluate(e=>[e.getBoundingClientRect().width,e.getBoundingClientRect().height]);assert.deepEqual(size,[20,20]);
+ await pair.locator('.monster-debuff-button').click();
+ const shared=p.locator('dialog.monster-loot-dialog');
+ await shared.locator('[data-action="add-debuff"]').click();
+ await shared.locator('input[data-field="useChancePct"]').fill('17');
+ await shared.locator('[data-action="apply"]').click();
+ await tab.click();
+ const profile=p.locator('#balance-content tbody tr[data-identity="monster_001"]');
+ await profile.waitFor();
+ assert.ok((await profile.innerText()).includes('17%'));
+ await profile.locator('.monster-debuff-button').click();
+ await shared.getByRole('button',{name:'Удалить Poison'}).click();
+ await shared.locator('[data-action="apply"]').click();
+ p.once('dialog',d=>d.accept());await p.locator('#balance-reload').click();
+ await p.waitForFunction(()=>document.querySelector('#balance-status').textContent==='Ready');
+
+ await tab.click();
+ const rows=p.locator('#balance-content tbody tr');
+ await rows.first().waitFor();
+ assert.equal(await rows.count(),70);
+ const levels=await rows.evaluateAll(rs=>rs.map(r=>+r.cells[1].textContent));assert.ok(levels.every((v,i)=>!i||v>=levels[i-1]));
+ const pill=rows.first().locator('.monster-debuff-button img');assert.equal(await pill.evaluate(e=>e.getBoundingClientRect().width),20);
+ const id=await rows.first().getAttribute('data-identity');
+ await rows.first().locator('.monster-debuff-button').click();
+ const d=p.locator('dialog.monster-loot-dialog');await d.waitFor();
+ assert.equal(await d.locator('select option').count(),6);
+ await d.locator('[data-action="add-debuff"]').click();
+ await d.locator('input[data-field="castMs"]').fill('99');assert.equal(await d.locator('[data-action="apply"]').isDisabled(),true);
+ await d.locator('input[data-field="castMs"]').fill('2000');
+ await d.locator('input[data-field="useChancePct"]').fill('60');
+ assert.ok((await d.innerText()).includes('Обычная атака: не менее 40%'));
+ assert.ok((await d.innerText()).includes('Каст, мс'));
+ assert.ok((await d.innerText()).includes('Наложение, %'));
+ await d.locator('input[data-field="applyChancePct"]').fill('55');
+ await d.locator('[data-action="add-debuff"]').click();
+ await d.locator('input[data-field="useChancePct"]').last().fill('41');assert.equal(await d.locator('[data-action="apply"]').isDisabled(),true);
+ await d.locator('input[data-field="useChancePct"]').last().fill('40');assert.equal(await d.locator('[data-action="apply"]').isDisabled(),false);
+ const rect=await d.boundingBox();assert.ok(rect.width<=390);
+ assert.ok(await d.evaluate(x=>x.scrollWidth<=x.clientWidth+1),'mobile modal overflow');
+ const boxes=await d.locator('.debuff-row').first().locator('input').evaluateAll(ns=>ns.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}));
+ assert.equal(boxes.length,3);assert.ok(boxes.every(b=>b[1]===boxes[0][1]&&b[2]>45));
+ await p.setViewportSize({width:1280,height:850});
+ const desktop=await d.locator('.debuff-row').first().evaluate(x=>Array.from(x.children).map(n=>n.getBoundingClientRect().y));
+ assert.ok(Math.max(...desktop)-Math.min(...desktop)<18,'desktop fields not aligned');
+ await p.setViewportSize({width:390,height:844});
+ await d.locator('[data-action="cancel"]').click();assert.ok(await p.locator('#balance-save').isDisabled());
+ await rows.first().locator('.monster-debuff-button').click();await d.locator('[data-action="add-debuff"]').click();
+ await d.locator('input[data-field="useChancePct"]').fill('25');
+ await d.locator('input[data-field="applyChancePct"]').fill('60');
+ await d.locator('[data-action="apply"]').click();
+ assert.ok(await rows.first().innerText().then(x=>x.includes('2000 ms')));
+ assert.equal(posts.length,0);
+ await p.locator('#balance-save').click();await p.waitForFunction(()=>document.querySelector('#balance-status').textContent.includes('Saved'));
+ assert.equal(posts.length,1);
+ assert.deepEqual(posts[0].balance.monsterDebuffs[id],[{skillId:'skill_poison',castMs:2000,useChancePct:25,applyChancePct:60}]);
+ assert.deepEqual(posts[0].balance.monsterLoot,snap.balance.monsterLoot);
+ assert.equal(errors.length,0,errors.join('\n'));
+ console.log(JSON.stringify({profiles:levels.length,modalWidth:rect.width,pill:20,mockedPosts:posts.length,errors}));
+ } finally {await b.close()}
+})().catch(e=>{console.error(e);process.exit(1)});

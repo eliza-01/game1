@@ -21,7 +21,7 @@ local function applyMonsterAttributes(model: Model, definition: any, record: any
     local balance = Balance.MonsterForModel(tostring(definition.slug or record.monsterSlug or ""))
     if record.balanceId then balance = assert(Balance.Monster(record.balanceId), "Invalid authored monster balance ID") end
     if record.testOwner then balance = Balance.Monster(record.testBalanceId) end
-    -- GP calibration always uses its authored row, including Skilled rows. World
+    -- GP calibration always uses its authored row, World
     -- rarity belongs to the spawn record, not the template or a Tint recipe.
     local rarity = "origin"
     if not record.testOwner and record.rarity ~= nil then rarity = record.rarity end
@@ -30,14 +30,12 @@ local function applyMonsterAttributes(model: Model, definition: any, record: any
     local maxHP = if combatStats then combatStats.hp else math.max(1, finite(stats.MaxHP, 100))
     model:SetAttribute("MonsterRarity", if record.testOwner then nil else rarity)
     model:SetAttribute("MonsterEffectiveLevel", if combatStats then combatStats.effectiveLevel else nil)
-    model:SetAttribute("MonsterSkillCaster", if balance and balance.skills and record.testOwner then true else nil)
     model:SetAttribute("MonsterBalanceId", if balance then balance.id else "")
     -- Quest identity follows the placed actor, never the substituted render rig.
     model:SetAttribute("MonsterQuestTargetId", if record.balanceId then record.balanceId else record.monsterSlug)
-    model:SetAttribute("MonsterNameEn", if balance and not balance.skills then balance.nameEn else nil)
-    model:SetAttribute("MonsterNameRu", if balance and not balance.skills then balance.nameRu else nil)
+    model:SetAttribute("MonsterNameEn", if balance then balance.nameEn else nil)
+    model:SetAttribute("MonsterNameRu", if balance then balance.nameRu else nil)
     model:SetAttribute("RewardXP", if combatStats then combatStats.xp else 0)
-    model:SetAttribute("RewardGold", if combatStats then combatStats.gold else 0)
     model:SetAttribute("Game1MonsterRuntime", true)
     model:SetAttribute("MonsterSlug", tostring(definition.slug or record.monsterSlug or ""))
     local level = if balance then balance.level else tonumber(stats.Level)
@@ -76,10 +74,7 @@ local function applyMonsterAttributes(model: Model, definition: any, record: any
             -- Guided groups are armed atomically after readiness, independent of world aggro.
             aggressive = false
             aggroRadius = 120
-        elseif record.testZone == 8 then
-            -- Dedicated Skilled calibration annex, not a release-zone encounter.
-            aggressive = true
-            aggroRadius = 30
+
         end
     end
     if record.testOwner and record.testKind == "zone" and (record.testZone or 99) <= 6 and balance then

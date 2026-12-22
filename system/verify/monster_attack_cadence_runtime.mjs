@@ -30,8 +30,8 @@ end
 local calls={}
 local validTarget=true
 local inRange=true
-local allowSpecial=false
 local cache={
+ MonsterDebuffAttack={Select=function()return nil end,Cancel=function()end,Begin=function()end,Hit=function()end},
  MonsterNavigationTrace={},
  MonsterNavigationDispatch={Enabled=function()return true end},
  MonsterTargetPolicy={IsValid=function(t)return validTarget end,AllowsTarget=function()return true end,
@@ -42,7 +42,6 @@ local cache={
   StopAttack=function()end,PublishAttackPursuitPlaybackSpeed=function()end,PlayCombatIdle=function()end,
   AttackLength=function()return 4 end},
  MonsterRangedRetreat={IsRanged=function(m)return m:GetAttribute("MonsterCombatType")=="ranged" end},
- MonsterSkillCast={TryBegin=function()return allowSpecial end},
  ActorAttackExecutor={PursuitSpeedMultiplier=1.65,NewPursuit=function()end,ClearPursuit=function()end,
   Begin=function(agent,target,row,percent,timing,movement,policy,remaining,ranged)
    table.insert(calls,{at=now,percent=percent,timing=timing,remaining=remaining,ranged=ranged})

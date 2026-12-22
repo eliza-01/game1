@@ -36,9 +36,8 @@ class CompactZones(unittest.TestCase):
                 count+=1
         self.assertEqual(count,60)
         self.assertEqual(sum(r['level']>30 for r in data['monsters']),10)
-    def test_skilled_and_entry(self):
-        for i in range(8):
-            x=(i%4-1.5)*72; z=(.5-i//4)*120
-            self.assertLessEqual(max(abs(x),abs(z))+75,192)
-            self.assertLess(max(abs(x),abs(z-52 if z>0 else z+52)),192)
+    def test_seven_zones_and_entry(self):
+        source=(ROOT/"src/server/dev/GameplayTestLayout.luau").read_text(encoding="utf-8")
+        self.assertNotIn("skilled",source.lower())
+        self.assertEqual(source.count("low="),8) # seven zones and the projected box
         self.assertLess(384/2-24+3,192)

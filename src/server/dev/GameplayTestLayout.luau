@@ -18,9 +18,8 @@ local zones = {
     {name="Пепельный бастион", low=20, high=24, col=2, row=2, color=Color3.fromHex("c77659"), gear={15,20,25}},
     {name="Драконий предел", low=25, high=30, col=2, row=1, color=Color3.fromHex("789bd4"), gear={20,25,30}},
     {name="Резерв · GP", low=31, high=35, col=1, row=1, color=Color3.fromHex("7c8490"), gear={25,30,35}},
-    {name="Skilled · GP", low=20, high=20, col=1, row=2, color=Color3.fromHex("a17eb7"), gear={15,20,25}, skilled=true},
 }
-function Layout.Build(origin: CFrame, rows: {any}, maxLevel: number, spacing: number, size: Vector3, maxGroup: number, skilledRows: {any})
+function Layout.Build(origin: CFrame, rows: {any}, maxLevel: number, spacing: number, size: Vector3, maxGroup: number)
     local floorY = -CharacterConfig.RootAnchorOffset
     local function frame(x: number, z: number): CFrame return origin * CFrame.new(x, floorY, z) end
     local platforms, slots, boxes, extraSlots = {}, {}, {}, {}
@@ -36,27 +35,27 @@ function Layout.Build(origin: CFrame, rows: {any}, maxLevel: number, spacing: nu
         table.insert(platforms,{name=name,top=CFrame.lookAt(midpoint,midpoint+direction),size=Vector3.new(32,0,length+4),color=Color3.fromRGB(78,86,94)})
     end
     for index, zone in ipairs(zones) do
-        if zone.low>maxLevel or (zone.skilled and #skilledRows==0) then continue end
+        if zone.low>maxLevel then continue end
         local top = center(zone)
         local entryFrame = HuntingPlan.EntryFrame(index, top)
         local box = {index=index,name=zone.name,low=zone.low,high=math.min(zone.high,maxLevel),top=top,size=Vector3.new(ZONE_SIZE,HEIGHT,ZONE_SIZE),color=zone.color,gear=zone.gear,
-            entry=entryFrame*CFrame.new(0,CharacterConfig.RootAnchorOffset,ZONE_SIZE/2-24),entryFrame=entryFrame,skilled=zone.skilled}
+            entry=entryFrame*CFrame.new(0,CharacterConfig.RootAnchorOffset,ZONE_SIZE/2-24),entryFrame=entryFrame}
         boxes[index]=box
         table.insert(platforms,{name="Zone_"..index,top=top,size=Vector3.new(ZONE_SIZE,0,ZONE_SIZE),color=zone.color:Lerp(Color3.fromRGB(40,46,52),0.65)})
         local selected={}
-        for _, row in ipairs(if zone.skilled then skilledRows else rows) do
-            if zone.skilled or (row.level>=zone.low and row.level<=zone.high) then table.insert(selected,row) end
+        for _, row in ipairs(rows) do
+            if row.level>=zone.low and row.level<=zone.high then table.insert(selected,row) end
         end
-        -- Authored release pockets; reserve and Skilled remain regular calibration stands.
-        local cols=if zone.skilled then math.min(4,math.max(1,#selected)) else 2
+        -- Authored release pockets; reserve remains a regular calibration stand.
+        local cols=2
         local lines=math.max(1,math.ceil(#selected/cols))
         local points = {}
         for k,row in ipairs(selected) do
             local authored=HuntingPlan.Point(index,zone.low,row)
-            local column=if zone.skilled then (k-1)%cols else (if row.type=="melee" then 0 else 1)
-            local line=if zone.skilled then math.floor((k-1)/cols) else row.level-zone.low
-            local x=if authored then authored.X else (column-(cols-1)/2)*(if zone.skilled then 72 else 216)
-            local z=if authored then authored.Y else ((lines-1)/2-line)*(if zone.skilled then 120 else math.min(44,220/math.max(1,lines-1)))
+            local column=if row.type=="melee" then 0 else 1
+            local line=row.level-zone.low
+            local x=if authored then authored.X else (column-(cols-1)/2)*216
+            local z=if authored then authored.Y else ((lines-1)/2-line)*math.min(44,220/math.max(1,lines-1))
             points[k]={row=row,x=x,z=z,point=(entryFrame*CFrame.new(x,0,z)).Position}
         end
         for _,row in ipairs(selected) do

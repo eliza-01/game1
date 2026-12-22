@@ -19,11 +19,7 @@ class DatabaseMain(unittest.TestCase):
             row=rows['skill_'+effect+'_d'];self.assertEqual(row['effect'],effect)
             self.assertGreater(row['power'],0);self.assertGreater(row['duration'],0)
         self.assertNotIn('skill_might',rows);self.assertNotIn('skill_haste',rows)
-        self.assertEqual(len(self.data['skilledMonsters']),6)
-        # The shared variants may be assigned to a monster without ownership restrictions.
-        for identity in skills.SHOP_BUFFS:
-            draft=deepcopy(self.data);draft['skilledMonsters'][0]['skills']=[dict(skillId=identity,downgrade=True,trigger='expired',hpBelow=50)]
-            balance.validate(draft);self.assertGreater(skills.resolve(draft)[0]['damage'],0)
+        self.assertNotIn('skilledMonsters',self.data)
         draft=deepcopy(self.data);draft['skills']=[s for s in draft['skills'] if s['id']!='skill_earth_d']
         with self.assertRaises(ValueError): balance.validate(draft)
         draft=deepcopy(self.data);next(s for s in draft['skills'] if s['id']=='skill_earth_d')['effect']='wind'
@@ -45,11 +41,10 @@ class DatabaseMain(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'changed elsewhere'):balance.save(self.data,revision,models,monsters)
     def test_navigation_and_single_save_owner(self):
         html=read('system/control-center/static/index.html');main=read('system/control-center/static/game-balance.js');editor=read('system/control-center/static/skill-editor.js')
-        self.assertIn('>Main</button>',html);self.assertNotIn('id="nav-skills"',html);self.assertNotIn('id="skills-save"',html);self.assertNotIn('id="skilled-save"',html)
-        self.assertIn("target='main'",main);self.assertIn("skills:'Skills'",main);self.assertIn('window.game1RenderSkills',main)
-        self.assertIn("[['buff','Buff'],['debuff','Debuff'],['monster','Monster'],['character','Character']]",editor)
+        self.assertIn('id="nav-balance"',html);self.assertIn('id="nav-skills"',html);self.assertIn('id="skills-save"',html);self.assertNotIn('id="skilled-save"',html)
+        self.assertIn("target='main'",main);self.assertNotIn("Skilled Monsters",main);self.assertIn('window.game1RenderSkills',main)
         self.assertNotIn("request('/api/balance'",editor);self.assertIn('snapshot.revision',main)
-        self.assertIn('skilled-monsters-editor',editor);self.assertNotIn('skilled-monsters-disclosure',html)
+        self.assertNotIn('skilled-monsters-editor',editor);self.assertNotIn('skilled-monsters-disclosure',html)
     def test_runtime_uses_catalogue_and_shared_stat_consumers(self):
         definitions=read('src/shared/combat/BuffDefinitions.luau');effects=read('src/server/combat/SkillEffects.luau')
         self.assertIn('Balance.Skill("skill_"..icon.effect.."_d")',definitions)

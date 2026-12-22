@@ -57,6 +57,8 @@ function Visuals.Start()
         if not folder then folder=Instance.new("Folder"); folder.Name="Game1LocalStatusVisuals"; folder.Parent=workspace end
         local targetFolder=assert(folder)
         local effects={}; for _,name in ipairs(string.split(raw," · ")) do effects[name]=true end
+        -- Silence may have a localized/custom display name; use its authority flag.
+        effects.Silence=character:GetAttribute("SkillSilenced")==true
         local now=os.clock()
         if effects.Poison then
             if not cloud then

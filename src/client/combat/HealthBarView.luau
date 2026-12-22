@@ -5,6 +5,7 @@ local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitF
 local NpcText = require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("NpcText"))
 local IconView = require(script.Parent:WaitForChild("MonsterIconView"))
 local Rarity = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("monster"):WaitForChild("MonsterRarity"))
+local CastView = require(script.Parent:WaitForChild("MonsterDebuffCastView"))
 local HealthBarView = {}
 local TWEEN = TweenInfo.new(0.23, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
@@ -75,6 +76,7 @@ function HealthBarView.Create(): any
     local monster, layout, nameText, level
     local npcTitle: TextLabel? = nil
     local npcTitleHeight = 0
+    local castView = nil
     local generation = 0
     local maxDistanceOverride = nil
 
@@ -344,11 +346,15 @@ function HealthBarView.Create(): any
         end
         if showPortrait ~= visible then showPortrait = visible; applySegments() end
     end
+    function view.SetCast(cast)
+        castView = CastView.Update(castView,cast,gui)
+    end
     function view.SetVisible(value: boolean)
         view.SetSegments(value and currentStyle[layout].enabled == true,
             value and currentStyle[layout].enabled == true)
     end
     function view.Unbind()
+        CastView.Destroy(castView); castView = nil
         generation += 1
         for _, connection in ipairs(connections) do connection:Disconnect() end
         table.clear(connections)
@@ -375,6 +381,7 @@ function HealthBarView.Create(): any
         fill.BackgroundColor3 = Color3.new(1, 1, 1)
     end
     function view.Destroy()
+        CastView.Destroy(castView); castView = nil
         -- Destroy can also retire an externally removed/destroyed BillboardGui.
         generation += 1
         for _, connection in ipairs(connections) do connection:Disconnect() end

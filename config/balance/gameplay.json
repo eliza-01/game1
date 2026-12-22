@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 7,
+  "schemaVersion": 11,
   "monsterRarityOffsets": {
     "origin": 0,
     "uncommon": 9,
@@ -18,8 +18,7 @@
     "headshotMultiplier": 1.5,
     "critMultiplier": 2,
     "maxCritChance": 50,
-    "baseRunSpeed": 160,
-    "monsterCastSeconds": 0.7
+    "baseRunSpeed": 160
   },
   "levels": [
     {
@@ -758,7 +757,6 @@
       "hp": 96,
       "damage": 10,
       "xp": 30,
-      "gold": 25,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -777,7 +775,6 @@
       "hp": 107,
       "damage": 12,
       "xp": 36,
-      "gold": 30,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -796,7 +793,6 @@
       "hp": 118,
       "damage": 15,
       "xp": 42,
-      "gold": 32,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -815,7 +811,6 @@
       "hp": 137,
       "damage": 17,
       "xp": 48,
-      "gold": 35,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -834,7 +829,6 @@
       "hp": 145,
       "damage": 20,
       "xp": 54,
-      "gold": 35,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -853,7 +847,6 @@
       "hp": 167,
       "damage": 23,
       "xp": 65,
-      "gold": 40,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -872,7 +865,6 @@
       "hp": 183,
       "damage": 27,
       "xp": 77,
-      "gold": 40,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -891,7 +883,6 @@
       "hp": 200,
       "damage": 30,
       "xp": 89,
-      "gold": 45,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -910,7 +901,6 @@
       "hp": 226,
       "damage": 34,
       "xp": 110,
-      "gold": 45,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -929,7 +919,6 @@
       "hp": 400,
       "damage": 37,
       "xp": 133,
-      "gold": 50,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -948,7 +937,6 @@
       "hp": 444,
       "damage": 41,
       "xp": 150,
-      "gold": 53,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -967,7 +955,6 @@
       "hp": 499,
       "damage": 46,
       "xp": 168,
-      "gold": 56,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -986,7 +973,6 @@
       "hp": 555,
       "damage": 50,
       "xp": 187,
-      "gold": 59,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1005,7 +991,6 @@
       "hp": 597,
       "damage": 55,
       "xp": 206,
-      "gold": 62,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1024,7 +1009,6 @@
       "hp": 577,
       "damage": 59,
       "xp": 225,
-      "gold": 65,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1043,7 +1027,6 @@
       "hp": 619,
       "damage": 64,
       "xp": 245,
-      "gold": 68,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1062,7 +1045,6 @@
       "hp": 678,
       "damage": 69,
       "xp": 265,
-      "gold": 71,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1081,7 +1063,6 @@
       "hp": 729,
       "damage": 73,
       "xp": 285,
-      "gold": 74,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1100,7 +1081,6 @@
       "hp": 782,
       "damage": 78,
       "xp": 305,
-      "gold": 77,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1119,7 +1099,6 @@
       "hp": 966,
       "damage": 84,
       "xp": 326,
-      "gold": 80,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1138,7 +1117,6 @@
       "hp": 1048,
       "damage": 89,
       "xp": 346,
-      "gold": 83,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1157,7 +1135,6 @@
       "hp": 1134,
       "damage": 94,
       "xp": 367,
-      "gold": 86,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1176,7 +1153,6 @@
       "hp": 1231,
       "damage": 99,
       "xp": 387,
-      "gold": 89,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1195,7 +1171,6 @@
       "hp": 1331,
       "damage": 105,
       "xp": 408,
-      "gold": 92,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1214,7 +1189,6 @@
       "hp": 1271,
       "damage": 110,
       "xp": 429,
-      "gold": 95,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1233,7 +1207,6 @@
       "hp": 1356,
       "damage": 116,
       "xp": 450,
-      "gold": 98,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1252,7 +1225,6 @@
       "hp": 1455,
       "damage": 121,
       "xp": 471,
-      "gold": 101,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1271,7 +1243,6 @@
       "hp": 1565,
       "damage": 127,
       "xp": 493,
-      "gold": 104,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1290,7 +1261,6 @@
       "hp": 1679,
       "damage": 133,
       "xp": 514,
-      "gold": 107,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1309,7 +1279,6 @@
       "hp": 1793,
       "damage": 139,
       "xp": 535,
-      "gold": 110,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1328,7 +1297,6 @@
       "hp": 1927,
       "damage": 145,
       "xp": 556,
-      "gold": 113,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1347,7 +1315,6 @@
       "hp": 2073,
       "damage": 151,
       "xp": 578,
-      "gold": 116,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1366,7 +1333,6 @@
       "hp": 2245,
       "damage": 157,
       "xp": 599,
-      "gold": 119,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1385,7 +1351,6 @@
       "hp": 2403,
       "damage": 164,
       "xp": 621,
-      "gold": 122,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1404,7 +1369,6 @@
       "hp": 2350,
       "damage": 170,
       "xp": 642,
-      "gold": 125,
       "critChance": 5,
       "type": "melee",
       "attackRange": 10,
@@ -1423,7 +1387,6 @@
       "hp": 106,
       "damage": 13,
       "xp": 30,
-      "gold": 25,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 10,
@@ -1443,7 +1406,6 @@
       "hp": 117,
       "damage": 16,
       "xp": 36,
-      "gold": 30,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 10,
@@ -1463,7 +1425,6 @@
       "hp": 130,
       "damage": 19,
       "xp": 42,
-      "gold": 32,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1482,7 +1443,6 @@
       "hp": 150,
       "damage": 22,
       "xp": 48,
-      "gold": 35,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1501,7 +1461,6 @@
       "hp": 160,
       "damage": 26,
       "xp": 54,
-      "gold": 35,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1520,7 +1479,6 @@
       "hp": 184,
       "damage": 30,
       "xp": 65,
-      "gold": 40,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1539,7 +1497,6 @@
       "hp": 201,
       "damage": 35,
       "xp": 77,
-      "gold": 40,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1558,7 +1515,6 @@
       "hp": 220,
       "damage": 39,
       "xp": 89,
-      "gold": 45,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1577,7 +1533,6 @@
       "hp": 248,
       "damage": 44,
       "xp": 110,
-      "gold": 45,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1596,7 +1551,6 @@
       "hp": 440,
       "damage": 48,
       "xp": 133,
-      "gold": 50,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1615,7 +1569,6 @@
       "hp": 488,
       "damage": 53,
       "xp": 150,
-      "gold": 53,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1634,7 +1587,6 @@
       "hp": 548,
       "damage": 60,
       "xp": 168,
-      "gold": 56,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1653,7 +1605,6 @@
       "hp": 610,
       "damage": 65,
       "xp": 187,
-      "gold": 59,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1672,7 +1623,6 @@
       "hp": 656,
       "damage": 71,
       "xp": 206,
-      "gold": 62,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1691,7 +1641,6 @@
       "hp": 634,
       "damage": 76,
       "xp": 225,
-      "gold": 65,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1710,7 +1659,6 @@
       "hp": 681,
       "damage": 83,
       "xp": 245,
-      "gold": 68,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1729,7 +1677,6 @@
       "hp": 745,
       "damage": 89,
       "xp": 265,
-      "gold": 71,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1748,7 +1695,6 @@
       "hp": 802,
       "damage": 95,
       "xp": 285,
-      "gold": 74,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1767,7 +1713,6 @@
       "hp": 860,
       "damage": 101,
       "xp": 305,
-      "gold": 77,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1786,7 +1731,6 @@
       "hp": 1063,
       "damage": 109,
       "xp": 326,
-      "gold": 80,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1805,7 +1749,6 @@
       "hp": 1153,
       "damage": 115,
       "xp": 346,
-      "gold": 83,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1824,7 +1767,6 @@
       "hp": 1247,
       "damage": 122,
       "xp": 367,
-      "gold": 86,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1843,7 +1785,6 @@
       "hp": 1354,
       "damage": 128,
       "xp": 387,
-      "gold": 89,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1862,7 +1803,6 @@
       "hp": 1464,
       "damage": 136,
       "xp": 408,
-      "gold": 92,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1881,7 +1821,6 @@
       "hp": 1399,
       "damage": 142,
       "xp": 429,
-      "gold": 95,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1900,7 +1839,6 @@
       "hp": 1491,
       "damage": 150,
       "xp": 450,
-      "gold": 98,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1919,7 +1857,6 @@
       "hp": 1601,
       "damage": 157,
       "xp": 471,
-      "gold": 101,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1938,7 +1875,6 @@
       "hp": 1721,
       "damage": 164,
       "xp": 493,
-      "gold": 104,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1957,7 +1893,6 @@
       "hp": 1847,
       "damage": 172,
       "xp": 514,
-      "gold": 107,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1976,7 +1911,6 @@
       "hp": 1972,
       "damage": 180,
       "xp": 535,
-      "gold": 110,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -1995,7 +1929,6 @@
       "hp": 2120,
       "damage": 188,
       "xp": 556,
-      "gold": 113,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -2014,7 +1947,6 @@
       "hp": 2280,
       "damage": 196,
       "xp": 578,
-      "gold": 116,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -2033,7 +1965,6 @@
       "hp": 2469,
       "damage": 203,
       "xp": 599,
-      "gold": 119,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -2052,7 +1983,6 @@
       "hp": 2643,
       "damage": 212,
       "xp": 621,
-      "gold": 122,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -2071,7 +2001,6 @@
       "hp": 2586,
       "damage": 220,
       "xp": 642,
-      "gold": 125,
       "critChance": 5,
       "type": "ranged",
       "attackRange": 40,
@@ -2101,8 +2030,7 @@
     "y": -53.76,
     "z": 49.04,
     "yaw": 137.647,
-    "maxGroup": 12,
-    "skilledEnabled": true
+    "maxGroup": 12
   },
   "skills": [
     {
@@ -2111,9 +2039,8 @@
       "owner": "shared",
       "effect": "poison",
       "duration": 10,
-      "cooldown": 12,
-      "power": 15,
-      "tick": 1
+      "damagePct": 1,
+      "ticksPerSecond": 1
     },
     {
       "id": "skill_bleed",
@@ -2121,9 +2048,8 @@
       "owner": "shared",
       "effect": "bleed",
       "duration": 10,
-      "cooldown": 15,
-      "power": 15,
-      "tick": 1
+      "damagePct": 1,
+      "ticksPerSecond": 1
     },
     {
       "id": "skill_slow",
@@ -2131,9 +2057,7 @@
       "owner": "shared",
       "effect": "slow",
       "duration": 10,
-      "cooldown": 15,
-      "power": 40,
-      "tick": 0
+      "power": 40
     },
     {
       "id": "skill_root",
@@ -2141,9 +2065,7 @@
       "owner": "shared",
       "effect": "root",
       "duration": 5,
-      "cooldown": 15,
-      "power": 100,
-      "tick": 0
+      "power": 100
     },
     {
       "id": "skill_stun",
@@ -2151,9 +2073,7 @@
       "owner": "shared",
       "effect": "stun",
       "duration": 3,
-      "cooldown": 18,
-      "power": 100,
-      "tick": 0
+      "power": 100
     },
     {
       "id": "skill_silence",
@@ -2161,9 +2081,7 @@
       "owner": "shared",
       "effect": "silence",
       "duration": 5,
-      "cooldown": 20,
-      "power": 100,
-      "tick": 0
+      "power": 100
     },
     {
       "id": "skill_might_d",
@@ -2172,8 +2090,7 @@
       "effect": "might",
       "duration": 600,
       "cooldown": 601,
-      "power": 20,
-      "tick": 0
+      "power": 20
     },
     {
       "id": "skill_earth_d",
@@ -2182,8 +2099,7 @@
       "effect": "earth",
       "duration": 600,
       "cooldown": 601,
-      "power": 30,
-      "tick": 0
+      "power": 30
     },
     {
       "id": "skill_life_d",
@@ -2192,8 +2108,7 @@
       "effect": "life",
       "duration": 600,
       "cooldown": 601,
-      "power": 1,
-      "tick": 0
+      "power": 1
     },
     {
       "id": "skill_wind_d",
@@ -2202,93 +2117,589 @@
       "effect": "wind",
       "duration": 600,
       "cooldown": 601,
-      "power": 20,
-      "tick": 0
-    }
-  ],
-  "skilledMonsters": [
-    {
-      "id": "skilled_poison",
-      "level": 20,
-      "type": "melee",
-      "skills": [
-        {
-          "skillId": "skill_poison",
-          "downgrade": true,
-          "trigger": "cast",
-          "hpBelow": 50
-        }
-      ]
-    },
-    {
-      "id": "skilled_bleed",
-      "level": 20,
-      "type": "melee",
-      "skills": [
-        {
-          "skillId": "skill_bleed",
-          "downgrade": true,
-          "trigger": "cast",
-          "hpBelow": 50
-        }
-      ]
-    },
-    {
-      "id": "skilled_slow",
-      "level": 20,
-      "type": "melee",
-      "skills": [
-        {
-          "skillId": "skill_slow",
-          "downgrade": true,
-          "trigger": "cast",
-          "hpBelow": 50
-        }
-      ]
-    },
-    {
-      "id": "skilled_root",
-      "level": 20,
-      "type": "melee",
-      "skills": [
-        {
-          "skillId": "skill_root",
-          "downgrade": true,
-          "trigger": "cast",
-          "hpBelow": 50
-        }
-      ]
-    },
-    {
-      "id": "skilled_stun",
-      "level": 20,
-      "type": "melee",
-      "skills": [
-        {
-          "skillId": "skill_stun",
-          "downgrade": true,
-          "trigger": "cast",
-          "hpBelow": 50
-        }
-      ]
-    },
-    {
-      "id": "skilled_silence",
-      "level": 20,
-      "type": "melee",
-      "skills": [
-        {
-          "skillId": "skill_silence",
-          "downgrade": true,
-          "trigger": "cast",
-          "hpBelow": 50
-        }
-      ]
+      "power": 20
     }
   ],
   "monsterModels": {
     "monster_011": "gremlin"
   },
   "monsterStub": "monster:gremlin",
-  "monsterLoot": {}
+  "monsterLoot": {
+    "monster_001": [
+      {
+        "itemId": 61,
+        "min": 25,
+        "max": 25,
+        "chancePct": 100
+      },
+      {
+        "itemId": 1,
+        "min": 1,
+        "max": 1,
+        "chancePct": 50
+      }
+    ],
+    "monster_002": [
+      {
+        "itemId": 61,
+        "min": 30,
+        "max": 30,
+        "chancePct": 100
+      }
+    ],
+    "monster_003": [
+      {
+        "itemId": 61,
+        "min": 32,
+        "max": 32,
+        "chancePct": 100
+      }
+    ],
+    "monster_004": [
+      {
+        "itemId": 61,
+        "min": 35,
+        "max": 35,
+        "chancePct": 100
+      }
+    ],
+    "monster_005": [
+      {
+        "itemId": 61,
+        "min": 35,
+        "max": 35,
+        "chancePct": 100
+      }
+    ],
+    "monster_006": [
+      {
+        "itemId": 61,
+        "min": 40,
+        "max": 40,
+        "chancePct": 100
+      }
+    ],
+    "monster_007": [
+      {
+        "itemId": 61,
+        "min": 40,
+        "max": 40,
+        "chancePct": 100
+      }
+    ],
+    "monster_008": [
+      {
+        "itemId": 61,
+        "min": 45,
+        "max": 45,
+        "chancePct": 100
+      }
+    ],
+    "monster_009": [
+      {
+        "itemId": 61,
+        "min": 45,
+        "max": 45,
+        "chancePct": 100
+      }
+    ],
+    "monster_010": [
+      {
+        "itemId": 61,
+        "min": 50,
+        "max": 50,
+        "chancePct": 100
+      }
+    ],
+    "monster_011": [
+      {
+        "itemId": 61,
+        "min": 53,
+        "max": 53,
+        "chancePct": 100
+      }
+    ],
+    "monster_012": [
+      {
+        "itemId": 61,
+        "min": 56,
+        "max": 56,
+        "chancePct": 100
+      }
+    ],
+    "monster_013": [
+      {
+        "itemId": 61,
+        "min": 59,
+        "max": 59,
+        "chancePct": 100
+      }
+    ],
+    "monster_014": [
+      {
+        "itemId": 61,
+        "min": 62,
+        "max": 62,
+        "chancePct": 100
+      }
+    ],
+    "monster_015": [
+      {
+        "itemId": 61,
+        "min": 65,
+        "max": 65,
+        "chancePct": 100
+      }
+    ],
+    "monster_016": [
+      {
+        "itemId": 61,
+        "min": 68,
+        "max": 68,
+        "chancePct": 100
+      }
+    ],
+    "monster_017": [
+      {
+        "itemId": 61,
+        "min": 71,
+        "max": 71,
+        "chancePct": 100
+      }
+    ],
+    "monster_018": [
+      {
+        "itemId": 61,
+        "min": 74,
+        "max": 74,
+        "chancePct": 100
+      }
+    ],
+    "monster_019": [
+      {
+        "itemId": 61,
+        "min": 77,
+        "max": 77,
+        "chancePct": 100
+      }
+    ],
+    "monster_020": [
+      {
+        "itemId": 61,
+        "min": 80,
+        "max": 80,
+        "chancePct": 100
+      }
+    ],
+    "monster_021": [
+      {
+        "itemId": 61,
+        "min": 83,
+        "max": 83,
+        "chancePct": 100
+      }
+    ],
+    "monster_022": [
+      {
+        "itemId": 61,
+        "min": 86,
+        "max": 86,
+        "chancePct": 100
+      }
+    ],
+    "monster_023": [
+      {
+        "itemId": 61,
+        "min": 89,
+        "max": 89,
+        "chancePct": 100
+      }
+    ],
+    "monster_024": [
+      {
+        "itemId": 61,
+        "min": 92,
+        "max": 92,
+        "chancePct": 100
+      }
+    ],
+    "monster_025": [
+      {
+        "itemId": 61,
+        "min": 95,
+        "max": 95,
+        "chancePct": 100
+      }
+    ],
+    "monster_026": [
+      {
+        "itemId": 61,
+        "min": 98,
+        "max": 98,
+        "chancePct": 100
+      }
+    ],
+    "monster_027": [
+      {
+        "itemId": 61,
+        "min": 101,
+        "max": 101,
+        "chancePct": 100
+      }
+    ],
+    "monster_028": [
+      {
+        "itemId": 61,
+        "min": 104,
+        "max": 104,
+        "chancePct": 100
+      }
+    ],
+    "monster_029": [
+      {
+        "itemId": 61,
+        "min": 107,
+        "max": 107,
+        "chancePct": 100
+      }
+    ],
+    "monster_030": [
+      {
+        "itemId": 61,
+        "min": 110,
+        "max": 110,
+        "chancePct": 100
+      }
+    ],
+    "monster_031": [
+      {
+        "itemId": 61,
+        "min": 113,
+        "max": 113,
+        "chancePct": 100
+      }
+    ],
+    "monster_032": [
+      {
+        "itemId": 61,
+        "min": 116,
+        "max": 116,
+        "chancePct": 100
+      }
+    ],
+    "monster_033": [
+      {
+        "itemId": 61,
+        "min": 119,
+        "max": 119,
+        "chancePct": 100
+      }
+    ],
+    "monster_034": [
+      {
+        "itemId": 61,
+        "min": 122,
+        "max": 122,
+        "chancePct": 100
+      }
+    ],
+    "monster_035": [
+      {
+        "itemId": 61,
+        "min": 125,
+        "max": 125,
+        "chancePct": 100
+      }
+    ],
+    "monster_036": [
+      {
+        "itemId": 61,
+        "min": 25,
+        "max": 25,
+        "chancePct": 100
+      }
+    ],
+    "monster_037": [
+      {
+        "itemId": 61,
+        "min": 30,
+        "max": 30,
+        "chancePct": 100
+      }
+    ],
+    "monster_038": [
+      {
+        "itemId": 61,
+        "min": 32,
+        "max": 32,
+        "chancePct": 100
+      }
+    ],
+    "monster_039": [
+      {
+        "itemId": 61,
+        "min": 35,
+        "max": 35,
+        "chancePct": 100
+      }
+    ],
+    "monster_040": [
+      {
+        "itemId": 61,
+        "min": 35,
+        "max": 35,
+        "chancePct": 100
+      }
+    ],
+    "monster_041": [
+      {
+        "itemId": 61,
+        "min": 40,
+        "max": 40,
+        "chancePct": 100
+      }
+    ],
+    "monster_042": [
+      {
+        "itemId": 61,
+        "min": 40,
+        "max": 40,
+        "chancePct": 100
+      }
+    ],
+    "monster_043": [
+      {
+        "itemId": 61,
+        "min": 45,
+        "max": 45,
+        "chancePct": 100
+      }
+    ],
+    "monster_044": [
+      {
+        "itemId": 61,
+        "min": 45,
+        "max": 45,
+        "chancePct": 100
+      }
+    ],
+    "monster_045": [
+      {
+        "itemId": 61,
+        "min": 50,
+        "max": 50,
+        "chancePct": 100
+      }
+    ],
+    "monster_046": [
+      {
+        "itemId": 61,
+        "min": 53,
+        "max": 53,
+        "chancePct": 100
+      }
+    ],
+    "monster_047": [
+      {
+        "itemId": 61,
+        "min": 56,
+        "max": 56,
+        "chancePct": 100
+      }
+    ],
+    "monster_048": [
+      {
+        "itemId": 61,
+        "min": 59,
+        "max": 59,
+        "chancePct": 100
+      }
+    ],
+    "monster_049": [
+      {
+        "itemId": 61,
+        "min": 62,
+        "max": 62,
+        "chancePct": 100
+      }
+    ],
+    "monster_050": [
+      {
+        "itemId": 61,
+        "min": 65,
+        "max": 65,
+        "chancePct": 100
+      }
+    ],
+    "monster_051": [
+      {
+        "itemId": 61,
+        "min": 68,
+        "max": 68,
+        "chancePct": 100
+      }
+    ],
+    "monster_052": [
+      {
+        "itemId": 61,
+        "min": 71,
+        "max": 71,
+        "chancePct": 100
+      }
+    ],
+    "monster_053": [
+      {
+        "itemId": 61,
+        "min": 74,
+        "max": 74,
+        "chancePct": 100
+      }
+    ],
+    "monster_054": [
+      {
+        "itemId": 61,
+        "min": 77,
+        "max": 77,
+        "chancePct": 100
+      }
+    ],
+    "monster_055": [
+      {
+        "itemId": 61,
+        "min": 80,
+        "max": 80,
+        "chancePct": 100
+      }
+    ],
+    "monster_056": [
+      {
+        "itemId": 61,
+        "min": 83,
+        "max": 83,
+        "chancePct": 100
+      }
+    ],
+    "monster_057": [
+      {
+        "itemId": 61,
+        "min": 86,
+        "max": 86,
+        "chancePct": 100
+      }
+    ],
+    "monster_058": [
+      {
+        "itemId": 61,
+        "min": 89,
+        "max": 89,
+        "chancePct": 100
+      }
+    ],
+    "monster_059": [
+      {
+        "itemId": 61,
+        "min": 92,
+        "max": 92,
+        "chancePct": 100
+      }
+    ],
+    "monster_060": [
+      {
+        "itemId": 61,
+        "min": 95,
+        "max": 95,
+        "chancePct": 100
+      }
+    ],
+    "monster_061": [
+      {
+        "itemId": 61,
+        "min": 98,
+        "max": 98,
+        "chancePct": 100
+      }
+    ],
+    "monster_062": [
+      {
+        "itemId": 61,
+        "min": 101,
+        "max": 101,
+        "chancePct": 100
+      }
+    ],
+    "monster_063": [
+      {
+        "itemId": 61,
+        "min": 104,
+        "max": 104,
+        "chancePct": 100
+      }
+    ],
+    "monster_064": [
+      {
+        "itemId": 61,
+        "min": 107,
+        "max": 107,
+        "chancePct": 100
+      }
+    ],
+    "monster_065": [
+      {
+        "itemId": 61,
+        "min": 110,
+        "max": 110,
+        "chancePct": 100
+      }
+    ],
+    "monster_066": [
+      {
+        "itemId": 61,
+        "min": 113,
+        "max": 113,
+        "chancePct": 100
+      }
+    ],
+    "monster_067": [
+      {
+        "itemId": 61,
+        "min": 116,
+        "max": 116,
+        "chancePct": 100
+      }
+    ],
+    "monster_068": [
+      {
+        "itemId": 61,
+        "min": 119,
+        "max": 119,
+        "chancePct": 100
+      }
+    ],
+    "monster_069": [
+      {
+        "itemId": 61,
+        "min": 122,
+        "max": 122,
+        "chancePct": 100
+      }
+    ],
+    "monster_070": [
+      {
+        "itemId": 61,
+        "min": 125,
+        "max": 125,
+        "chancePct": 100
+      }
+    ]
+  },
+  "monsterDebuffs": {
+    "monster_001": [
+      {
+        "skillId": "skill_poison",
+        "castMs": 1500,
+        "useChancePct": 100,
+        "applyChancePct": 100
+      }
+    ]
+  }
 }

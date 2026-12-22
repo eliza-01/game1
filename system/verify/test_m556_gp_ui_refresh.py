@@ -6,10 +6,10 @@ def read(p): return (ROOT / p).read_text(encoding='utf8')
 class GpUiRefresh(unittest.TestCase):
     def test_purchase_replaces_entry(self):
         s=read('src/server/combat/SkillEffects.luau')
-        for x in ('refreshPurchasedBuff == true and source == target','Buffs.ByEffect[effect] == skill','if state[effect] and not canRefresh then return false end','expiresAt=Workspace:GetServerTimeNow()+skill.duration','active[target] ~= state or state[effect] ~= entry'):
+        for x in ('refreshPurchasedBuff == true and source == target','Buffs.ByEffect[effect] == skill','if state[effect] and not canRefresh then return false end','expiresAt=startedAt+skill.duration','active[target] ~= state or state[effect] ~= entry'):
             self.assertIn(x,s)
         service=read('src/server/dev/GameplayTestService.luau')
-        self.assertIn('Effects.Apply(character,character,definition,0,true)',service)
+        self.assertIn('Effects.Apply(character,character,definition,true)',service)
         self.assertNotIn('Already active',service)
         self.assertIn('item.button.Active=not busy and gold>=Config.Price',read('src/client/dev/GameplayBufferController.luau'))
     def test_receipt_layer_and_renewal(self):

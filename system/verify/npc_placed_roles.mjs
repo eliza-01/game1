@@ -93,6 +93,7 @@ cache.LanguageState=lang
 cache.GameTextCatalog=wireLocale
 cache.NpcSpawnRegistry=wireSpawns
 cache.MonsterIconView=icons
+  cache.MonsterDebuffCastView={Destroy=function()end,Update=function()return nil end}
 cache.MonsterRarity={StarColor=function()return nil end,NormalColor="red"}
 cache.NpcQuestRuntime={Start=function()end,HasNpc=function()return false end,Options=function()return {}end,Revision=function()return 0 end}
 cache.QuestService={Route=function()error("not a route")end}

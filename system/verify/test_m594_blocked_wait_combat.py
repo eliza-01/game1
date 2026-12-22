@@ -26,7 +26,7 @@ class BlockedWaitCombat(unittest.TestCase):
 
     def test_damage_wake_wiring_and_single_owner(self):
         ai=(BASE/'MonsterAIService.luau').read_text(encoding='utf-8')
-        self.assertIn('Skills.MarkAttacked(agent.model)\n        Navigation.NotifyDamage(agent,attacker)',ai)
+        self.assertIn('Navigation.NotifyDamage(agent,attacker)',ai)
         self.assertLess(ai.index('Navigation.NotifyDamage(agent,attacker)'),ai.index('local targetRoot = rootOf(attacker)'))
         self.assertIn('elseif action == "BeginAttack" then\n        stopNavigation(agent)',ai)
         dispatch=(BASE/'MonsterNavigationDispatch.luau').read_text(encoding='utf-8')
@@ -35,4 +35,3 @@ class BlockedWaitCombat(unittest.TestCase):
         self.assertIn('Trace.Event(agent,"BLOCKED_REENGAGE",wakeReason)',nav)
         self.assertIn('clearPlan(agent,state,now); state.reengaging=true; state.stuckWatchdog=nil',nav)
         self.assertIn('if before~="Wait" then',nav)
-        self.assertIn('if Target.IsRecovering(agent) then return false end',(BASE/'MonsterSkillCast.luau').read_text(encoding='utf-8'))

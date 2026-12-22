@@ -6,7 +6,7 @@
 <link rel="icon" href="data:,">
 <title>Characters</title>
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
-<link rel="stylesheet" href="asset-manager.css?v=loot-skills-workspace-1">
+<link rel="stylesheet" href="asset-manager.css?v=debuff-editor-ux-1">
 <link rel="stylesheet" href="monster-tint-profiles.css?v=rarity-tiers-1">
 <link rel="stylesheet" href="m337-options.css?v=658-starter-items">
 <link rel="stylesheet" href="database-history.css?v=779">
@@ -524,7 +524,7 @@
 <div class="actions" aria-label="Interface sections">
 <button id="interface-nav-gameplay" type="button" class="primary" aria-pressed="true">Icons / Gameplay</button>
 <button id="interface-nav-monsters" type="button" aria-pressed="false">Icons / Monsters</button>
-<button id="interface-nav-buffs" type="button" aria-pressed="false">Skills / Buffs</button>
+<button id="interface-nav-buffs" type="button" aria-pressed="false">Skills / Buffs / Debuffs</button>
 <button id="interface-nav-hud-controls" type="button" aria-pressed="false">HUD Controls</button>
 </div>
 <section id="interface-gameplay-panel" class="panel character-card">
@@ -544,22 +544,18 @@
   </div>
 </div>
 <details class="icon-editor-import"><summary>+ Import new atlas</summary><div class="actions"><label>PNG file<input id="gameplay-atlas-file" type="file" accept=".png,image/png"></label><label>Square cell size<select id="gameplay-atlas-cell"><option>32</option><option>64</option><option selected>128</option><option>256</option></select></label><button id="gameplay-atlas-import" type="button">Import &amp; slice</button></div><p class="muted">RGBA PNG · transparent background · max 1024 × 1024 · full square cells · max 256 cells · 4 MB. Empty cells skipped. Keep 4 px transparent padding inside each cell. New version for each changed atlas. Import does not publish.</p><code>interface_actions_02_512x512_atlas.png</code></details>
-<details><summary>Atlas creation &amp; usage standards</summary><p>Prefer 64 px cells (128 px for detailed icons), consistent silhouette, contrast and visual weight. Draw one icon per cell, no text, no overlaps, no external margins or gaps. Leave transparent padding on every edge; no baked background unless intentional. Use lowercase canonical names with a two-digit version and exact dimensions. Assign only published images, then Save assignments → Rojo Sync → rebuild DEV. Monsters / Buffs / Studio debug artwork remain separate.</p></details>
+<details><summary>Atlas creation &amp; usage standards</summary><p>Prefer 64 px cells (128 px for detailed icons), consistent silhouette, contrast and visual weight. Draw one icon per cell, no text, no overlaps, no external margins or gaps. Leave transparent padding on every edge; no baked background unless intentional. Use lowercase canonical names with a two-digit version and exact dimensions. Assign only published images, then Save assignments → Rojo Sync → rebuild DEV. Monster portraits and Studio debug artwork remain separate.</p></details>
 </section>
 <section id="interface-monsters-panel" class="panel" style="padding:20px" hidden><span class="eyebrow">Interface / Icons</span><h3>Monsters</h3>
 <p class="muted">Pixel atlas · 16 × 16 px per tile · local source · gameplay preview</p>
 <div id="monster-icon-atlas-preview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px"></div>
 <p><a href="monster-icons/atlas.png" download="monster-icons.png">Download PNG atlas</a> · <a href="monster-icons/catalog.json" download>Tile index</a></p>
 </section>
-<section id="interface-buffs-panel" class="panel" style="padding:20px" hidden>
-<span class="eyebrow">Interface / Skills</span><h3>Buffs</h3>
-<p class="muted">Player buff icons · runtime HUD preview</p>
-<div id="buff-icon-preview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px"></div>
-</section>
+<section id="interface-buffs-panel" hidden></section>
 <section id="interface-hud-controls-panel" class="panel character-card" hidden>
   <div class="section-title"><div><span>Interface / HUD</span><h3>Button sizes &amp; frames</h3></div></div>
   <p class="muted">Desktop and mobile are saved separately. Clear a size or enter 0 to use Auto. Button size changes both the frame and clickable area; the usable screen space may limit the actual size.</p>
-  <p class="muted">This page covers player buttons and slot groups. Item and ability artwork is under Icons / Gameplay; bars and status indicators have their own settings. Studio test controls are not listed here.</p>
+  <p class="muted">This page covers player buttons and slot groups. Item artwork is under Icons / Gameplay; ability artwork is under Skills / Buffs / Debuffs. Studio test controls are not listed here.</p>
   <p class="muted">Attack, Auto attack and Jump buttons appear in the Mobile profile. On Desktop their actions use keyboard or mouse instead of HUD buttons.</p>
   <p class="muted">Icon size is a percentage of the button artwork. Above 100%, art may protrude without adding a clickable area. Attack and Jump expose frame options once their standalone icons are active. Where available, offsets move the whole control: negative is left/up, positive is right/down.</p>
   <div class="actions" role="group" aria-label="HUD device">
@@ -1735,7 +1731,7 @@
 <script src="quest-dialogs.js?v=quest-active-version-1"></script>
 <script src="character-assets.js?v=skills-workspace-1"></script>
 <script src="hud-controls.js?v=10"></script>
-<script src="interface-icons.js?v=hud-controls-1"></script>
+<script src="interface-icons.js?v=abilities-2"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>
 <script src="section-icon-picker.js?v=1"></script>
@@ -1779,11 +1775,12 @@
 <script src="location-asset-workflow.js?v=817n"></script>
 <script src="asset-audit.js?v=2"></script>
 <script src="database-table.js?v=733"></script>
-<script src="character-startup.js?v=724"></script>
+<script src="character-startup.js?v=retire-skilled-1"></script>
 <script src="monster-model-editor.js?v=777"></script>
-<script src="monster-loot-editor.js?v=1"></script>
-<script src="game-balance.js?v=loot-skills-workspace-1"></script>
-<script src="skill-editor.js?v=skills-workspace-1"></script>
+<script src="monster-loot-editor.js?v=gold-loot-1"></script>
+<script src="monster-debuff-editor.js?v=4"></script>
+<script src="game-balance.js?v=monster-debuffs-2"></script>
+<script src="skill-editor.js?v=hp-tick-rate-1"></script>
 <script src="skills-workspace.js?v=1"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=817j"></script>

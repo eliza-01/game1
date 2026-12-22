@@ -19,7 +19,7 @@ class OverheadPoolM646(unittest.TestCase):
         self.assertEqual(controller.count('Heartbeat:Connect'), 1)
         self.assertIn('registry.ready[model]', controller)
         self.assertIn('pool:Acquire(record.model', controller)
-        self.assertIn('if not (name or hp or icon) then', controller)
+        self.assertIn('if not (name or hp or icon or cast) then', controller)
         self.assertNotIn('HealthBarView', registry)
         for token in ('generation == token', 'generation += 1', 'tween:Cancel()', 'portrait:Destroy()',
                       'gui.Adornee = nil', 'gui.Parent = nil', 'model, anchor, currentStyle = nil, nil, nil',

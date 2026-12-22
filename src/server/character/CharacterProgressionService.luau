@@ -12,7 +12,7 @@ local inventory = script.Parent.Parent:WaitForChild("inventory")
 local Rewards = require(inventory:WaitForChild("RewardReceipts"))
 local Mode = require(inventory:WaitForChild("StudioEconomyMode"))
 local itemGoldId = Mode.SessionGoldItemId
-local Items = if itemGoldId then require(inventory:WaitForChild("ItemInventoryService")) else nil
+local Items = require(inventory:WaitForChild("ItemInventoryService"))
 local Service = {}
 local GameOptions = require(Shared:WaitForChild("GameOptions"))
 local profileIds: {[Model]: string} = setmetatable({}, {__mode = "k"}) :: any
@@ -110,32 +110,36 @@ function Service.Start()
         if not killed or applied <= 0 or not attacker or target:GetAttribute("Game1MonsterRuntime") ~= true then return end
         local player = Players:GetPlayerFromCharacter(attacker)
         if not player or player.Character ~= attacker then return end
+        if rewardedKills[target] then return end
+        rewardedKills[target] = true
         if attacker:GetAttribute("Game1GameplayTestOwner") or target:GetAttribute("Game1GameplayTestOwner") then
             Loadout.Reward(player, attacker, target)
             return
         end
-        if rewardedKills[target] then return end
-        -- Consume once before XP, gold or loot. A full bag never rerolls the kill.
-        rewardedKills[target] = true
         local xp, gold, goldFromItems = values(player)
         xp = Balance.NormalizeXP(xp + Balance.NormalizeXP(target:GetAttribute("RewardXP")))
-        local earnedGold = Balance.NormalizeGold(target:GetAttribute("RewardGold"))
-        if goldFromItems and Items and itemGoldId then
+        local profileId = tostring(target:GetAttribute("MonsterBalanceId") or "")
+        local ran, awards, reason = pcall(MonsterLoot.Roll, profileId)
+        if not ran or not awards then
+            warn("[game1][monster-loot] " .. tostring(if ran then reason else awards))
+            awards = {}
+        end
+        if goldFromItems and itemGoldId then
+            -- All rolled items, including gold, use one staged inventory grant.
             publish(player, attacker, xp, gold, true, true)
-            if earnedGold > 0 then Items.Grant(player, {[itemGoldId] = earnedGold}, true) end
         else
-            gold = Balance.NormalizeGold(gold + earnedGold)
+            -- Roster/legacy wallet authority must consume the SAME rolled gold
+            -- rather than mint it into a second inventory or roll it again.
+            gold = Balance.NormalizeGold(gold + (awards[61] or 0))
+            awards[61] = nil
             local record = Profiles.Get(player)
             if record then record.xp = xp; record.gold = gold end
             publish(player, attacker, xp, gold, true)
         end
-        -- Loot is separate from the existing gold/XP award; failure does not
-        -- re-emit the kill or reverse either reward.
-        local profileId = tostring(target:GetAttribute("MonsterBalanceId") or "")
-        if profileId ~= "" then
-            local ran, ok, reason = pcall(MonsterLoot.Award, player, profileId)
-            if not ran or not ok then
-                warn("[game1][monster-loot] " .. tostring(if ran then reason else ok))
+        if next(awards) ~= nil then
+            local grantRan, ok, grantReason = pcall(Items.GrantLoot, player, awards)
+            if not grantRan or not ok then
+                warn("[game1][monster-loot] " .. tostring(if grantRan then grantReason else ok))
             end
         end
     end)

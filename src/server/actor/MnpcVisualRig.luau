@@ -41,16 +41,8 @@ local function groundAlign(staged: Model, visual: Model, surface: Vector3, yaw: 
     staged:PivotTo(staged:GetPivot() + Vector3.new(0, surface.Y - (boundsFrame.Position.Y - boundsSize.Y * 0.5), 0))
 end
 
-local function bindVisual(navigationRoot: BasePart, collider: BasePart, visualRoot: BasePart, skillCaster: boolean)
-    local visualWeld
-    if skillCaster then
-        navigationRoot.RootPriority = 127
-        local castWeld = Instance.new("Weld")
-        castWeld.C0 = collider.CFrame:ToObjectSpace(visualRoot.CFrame)
-        visualWeld = castWeld
-    else
-        visualWeld = Instance.new("WeldConstraint")
-    end
+local function bindVisual(collider: BasePart, visualRoot: BasePart)
+    local visualWeld = Instance.new("WeldConstraint")
     visualWeld.Name = "VisualRootWeld"
     visualWeld.Part0 = collider
     visualWeld.Part1 = visualRoot
@@ -113,7 +105,7 @@ function VisualRig.Attach(model: Model, navigationRoot: BasePart, template: Mode
     if not collider then
         collider, fallbackRootWeld = Shell.CreateQueryCollider(model, navigationRoot, boxCFrame, boxSize)
     end
-    local weld = bindVisual(navigationRoot, collider, visualRoot, kind == "Monster" and model:GetAttribute("MonsterSkillCaster") == true)
+    local weld = bindVisual(collider, visualRoot)
     local lease = PresentationLifecycle.new(model, visual, collider, weld, owned, fallbackRootWeld)
     collider.CanQuery = true
     return visual, lease

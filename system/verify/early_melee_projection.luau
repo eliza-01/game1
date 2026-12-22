@@ -40,7 +40,7 @@ for level=1,4 do
         assert(model:GetAttribute('HP')==profile.hp and model:GetAttribute('Damage')==profile.damage)
     end
     local world=actor(row)
-    assert(world:GetAttribute('RewardXP')==row.xp and world:GetAttribute('RewardGold')==row.gold)
+    assert(world:GetAttribute('RewardXP')==row.xp and world:GetAttribute('RewardGold')==nil)
     assert(world:GetAttribute('AttackSpeed')==row.attackSpeed and world:GetAttribute('HP')==row.hp)
     local agent={model=world,target=targets,root={Position=Vector3.new(0,0,0)}}
     if level<=2 then

@@ -49,7 +49,6 @@ class AdaptiveAIM617(unittest.TestCase):
         for path,expected in hashes.items():
             if path in ('src/server/monster/MonsterChaseNavigation.luau', 'src/server/actor/ActorChaseNavigator.luau',
                         'src/server/monster/MonsterSpawnerService.luau', 'src/server/monster/MonsterRigBuilder.luau',
-                        'src/server/monster/MonsterCombatPresentation.luau', 'src/server/monster/MonsterAttackExecutor.luau',
-                        'src/server/monster/MonsterSkillCast.luau'):
+                        'src/server/monster/MonsterCombatPresentation.luau', 'src/server/monster/MonsterAttackExecutor.luau'):
                 continue
             self.assertEqual(hashlib.sha256(read(path).encode()).hexdigest(),expected,path)

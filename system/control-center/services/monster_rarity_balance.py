@@ -3,7 +3,7 @@ from .rarity_contract import TIERS, MONSTER_PROFILES as PROFILES
 BASE_CAP = 35
 MAX_OFFSET = 49
 MAX_EFFECTIVE_LEVEL = BASE_CAP + MAX_OFFSET
-STAT_FIELDS = ('hp', 'damage', 'critChance', 'xp', 'gold')
+STAT_FIELDS = ('hp', 'damage', 'critChance', 'xp')
 TAIL_STEPS = 5
 
 

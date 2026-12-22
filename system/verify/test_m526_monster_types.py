@@ -17,7 +17,7 @@ def read(path):
 class MonsterTypes(unittest.TestCase):
     def test_two_complete_branches(self):
         data = b.load()
-        self.assertEqual(data['schemaVersion'], 7)
+        self.assertEqual(data['schemaVersion'], 11)
         self.assertEqual(len(data['levels']), 35)
         for kind, offset in [('melee', 0), ('ranged', 35)]:
             rows = [r for r in data['monsters'] if r['type'] == kind]
@@ -65,7 +65,7 @@ class MonsterTypes(unittest.TestCase):
         self.assertIn('not TargetPolicy.AllowsTarget(agent, attacker)', ai)
         shared = read('src/server/actor/ActorAttackExecutor.luau')
         self.assertIn('local ranged = Retreat.IsRanged(agent.model)', attack)
-        self.assertIn('Executor.Begin(agent, target, row, timing.animationSpeedPercent, timing, movement, Policy, cadence.remaining, ranged)', attack)
+        self.assertIn('Executor.Begin(agent, target, row, resolved.animationSpeedPercent, resolved, movement, Policy, remaining, ranged)', attack)
         self.assertIn('target = TargetPolicy', attack)
         self.assertIn('if not ranged then maintainPursuit(agent, target, serial, movement, policy) end', shared)
         self.assertIn('policy.target.AttackStillConnects(agent, target)', shared)

@@ -1,7 +1,7 @@
 from contextlib import nullcontext
 from mnpc_asset_naming import model_slug, species_slug, model_variant
 from services import game_balance as balance
-from services import balance_patch_logs, skill_balance, monster_models, monster_rarity_balance, rarity_contract
+from services import balance_patch_logs, monster_models, monster_rarity_balance, rarity_contract
 
 
 def snapshot(deps):
@@ -20,7 +20,7 @@ def snapshot(deps):
         return result
     monsters = models('monsters', 'monster')
     npcs = models('npcs', 'npc') if 'npcs' in deps else []
-    return {'balance': data, 'revision': balance.digest(data), 'weaponModels': weapons, 'monsterModels': monsters, 'stubModels': monsters + npcs, 'resolvedSkilledMonsters': skill_balance.resolve(data), 'monsterRarityLimits': monster_rarity_balance.limits(),
+    return {'balance': data, 'revision': balance.digest(data), 'weaponModels': weapons, 'monsterModels': monsters, 'stubModels': monsters + npcs, 'monsterRarityLimits': monster_rarity_balance.limits(),
             'rarityTiers': list(rarity_contract.TIERS), 'weaponRarities': list(rarity_contract.WEAPON_RARITIES)}
 
 

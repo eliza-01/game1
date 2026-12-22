@@ -11,6 +11,7 @@ local ProgressionView = require(script.Parent.Parent:WaitForChild("character"):W
 local Critical = require(Shared:WaitForChild("balance"):WaitForChild("CriticalStats"))
 local BufferConfig = require(Shared:WaitForChild("dev"):WaitForChild("GameplayBufferConfig"))
 local BowAmmo = require(script.Parent:WaitForChild("BowTestAmmo"))
+local MonsterLoot = require(script.Parent.Parent:WaitForChild("monster"):WaitForChild("MonsterLoot"))
 local Loadout = {}
 local sessions: {[Player]: any} = {}
 
@@ -155,7 +156,7 @@ function Loadout.PurchaseBuff(player: Player, character: Model, grant: ()->boole
     character:SetAttribute("Gold", selection.gold)
     return true
 end
--- Only normal map kills earn rewards; no group/Guided or Skilled farming.
+-- Only normal map kills earn rewards; no group/Guided farming.
 function Loadout.Reward(player: Player, character: Model, target: Model)
     local selection = sessions[player]
     if not Access.GameplayTestEnabled() or not Access.ServerAllowed(player) or not selection or player.Character ~= character
@@ -165,9 +166,10 @@ function Loadout.Reward(player: Player, character: Model, target: Model)
         or target:GetAttribute("GameplayTestKind") ~= "zone"
         or character:GetAttribute("GameplayGuideTrial") == true then return end
     local row = Balance.Monster(tostring(target:GetAttribute("MonsterBalanceId") or ""))
-    if not row or row.skills then return end
+    if not row then return end
     selection.xp = Balance.NormalizeXP(selection.xp + Balance.NormalizeXP(target:GetAttribute("RewardXP")))
-    selection.gold = Balance.NormalizeGold(selection.gold + Balance.NormalizeGold(target:GetAttribute("RewardGold")))
+    local loot = MonsterLoot.Roll(row.id)
+    selection.gold = Balance.NormalizeGold(selection.gold + (if loot then loot[61] or 0 else 0))
     selection.level = Balance.LevelForXP(selection.xp)
     ProgressionView.Publish(character, selection.xp, selection.gold, true)
 end

@@ -262,7 +262,584 @@ return table.freeze({
             ["xpNext"] = 0,
         }),
     }),
-    ["monsterLoot"] = table.freeze({}),
+    ["monsterDebuffs"] = table.freeze({
+        ["monster_001"] = table.freeze({
+            table.freeze({
+                ["applyChancePct"] = 100,
+                ["castMs"] = 1500,
+                ["skillId"] = "skill_poison",
+                ["useChancePct"] = 100,
+            }),
+        }),
+    }),
+    ["monsterLoot"] = table.freeze({
+        ["monster_001"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 25,
+                ["min"] = 25,
+            }),
+            table.freeze({
+                ["chancePct"] = 50,
+                ["itemId"] = 1,
+                ["max"] = 1,
+                ["min"] = 1,
+            }),
+        }),
+        ["monster_002"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 30,
+                ["min"] = 30,
+            }),
+        }),
+        ["monster_003"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 32,
+                ["min"] = 32,
+            }),
+        }),
+        ["monster_004"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 35,
+                ["min"] = 35,
+            }),
+        }),
+        ["monster_005"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 35,
+                ["min"] = 35,
+            }),
+        }),
+        ["monster_006"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 40,
+                ["min"] = 40,
+            }),
+        }),
+        ["monster_007"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 40,
+                ["min"] = 40,
+            }),
+        }),
+        ["monster_008"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 45,
+                ["min"] = 45,
+            }),
+        }),
+        ["monster_009"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 45,
+                ["min"] = 45,
+            }),
+        }),
+        ["monster_010"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 50,
+                ["min"] = 50,
+            }),
+        }),
+        ["monster_011"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 53,
+                ["min"] = 53,
+            }),
+        }),
+        ["monster_012"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 56,
+                ["min"] = 56,
+            }),
+        }),
+        ["monster_013"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 59,
+                ["min"] = 59,
+            }),
+        }),
+        ["monster_014"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 62,
+                ["min"] = 62,
+            }),
+        }),
+        ["monster_015"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 65,
+                ["min"] = 65,
+            }),
+        }),
+        ["monster_016"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 68,
+                ["min"] = 68,
+            }),
+        }),
+        ["monster_017"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 71,
+                ["min"] = 71,
+            }),
+        }),
+        ["monster_018"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 74,
+                ["min"] = 74,
+            }),
+        }),
+        ["monster_019"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 77,
+                ["min"] = 77,
+            }),
+        }),
+        ["monster_020"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 80,
+                ["min"] = 80,
+            }),
+        }),
+        ["monster_021"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 83,
+                ["min"] = 83,
+            }),
+        }),
+        ["monster_022"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 86,
+                ["min"] = 86,
+            }),
+        }),
+        ["monster_023"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 89,
+                ["min"] = 89,
+            }),
+        }),
+        ["monster_024"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 92,
+                ["min"] = 92,
+            }),
+        }),
+        ["monster_025"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 95,
+                ["min"] = 95,
+            }),
+        }),
+        ["monster_026"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 98,
+                ["min"] = 98,
+            }),
+        }),
+        ["monster_027"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 101,
+                ["min"] = 101,
+            }),
+        }),
+        ["monster_028"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 104,
+                ["min"] = 104,
+            }),
+        }),
+        ["monster_029"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 107,
+                ["min"] = 107,
+            }),
+        }),
+        ["monster_030"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 110,
+                ["min"] = 110,
+            }),
+        }),
+        ["monster_031"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 113,
+                ["min"] = 113,
+            }),
+        }),
+        ["monster_032"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 116,
+                ["min"] = 116,
+            }),
+        }),
+        ["monster_033"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 119,
+                ["min"] = 119,
+            }),
+        }),
+        ["monster_034"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 122,
+                ["min"] = 122,
+            }),
+        }),
+        ["monster_035"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 125,
+                ["min"] = 125,
+            }),
+        }),
+        ["monster_036"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 25,
+                ["min"] = 25,
+            }),
+        }),
+        ["monster_037"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 30,
+                ["min"] = 30,
+            }),
+        }),
+        ["monster_038"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 32,
+                ["min"] = 32,
+            }),
+        }),
+        ["monster_039"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 35,
+                ["min"] = 35,
+            }),
+        }),
+        ["monster_040"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 35,
+                ["min"] = 35,
+            }),
+        }),
+        ["monster_041"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 40,
+                ["min"] = 40,
+            }),
+        }),
+        ["monster_042"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 40,
+                ["min"] = 40,
+            }),
+        }),
+        ["monster_043"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 45,
+                ["min"] = 45,
+            }),
+        }),
+        ["monster_044"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 45,
+                ["min"] = 45,
+            }),
+        }),
+        ["monster_045"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 50,
+                ["min"] = 50,
+            }),
+        }),
+        ["monster_046"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 53,
+                ["min"] = 53,
+            }),
+        }),
+        ["monster_047"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 56,
+                ["min"] = 56,
+            }),
+        }),
+        ["monster_048"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 59,
+                ["min"] = 59,
+            }),
+        }),
+        ["monster_049"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 62,
+                ["min"] = 62,
+            }),
+        }),
+        ["monster_050"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 65,
+                ["min"] = 65,
+            }),
+        }),
+        ["monster_051"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 68,
+                ["min"] = 68,
+            }),
+        }),
+        ["monster_052"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 71,
+                ["min"] = 71,
+            }),
+        }),
+        ["monster_053"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 74,
+                ["min"] = 74,
+            }),
+        }),
+        ["monster_054"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 77,
+                ["min"] = 77,
+            }),
+        }),
+        ["monster_055"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 80,
+                ["min"] = 80,
+            }),
+        }),
+        ["monster_056"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 83,
+                ["min"] = 83,
+            }),
+        }),
+        ["monster_057"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 86,
+                ["min"] = 86,
+            }),
+        }),
+        ["monster_058"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 89,
+                ["min"] = 89,
+            }),
+        }),
+        ["monster_059"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 92,
+                ["min"] = 92,
+            }),
+        }),
+        ["monster_060"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 95,
+                ["min"] = 95,
+            }),
+        }),
+        ["monster_061"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 98,
+                ["min"] = 98,
+            }),
+        }),
+        ["monster_062"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 101,
+                ["min"] = 101,
+            }),
+        }),
+        ["monster_063"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 104,
+                ["min"] = 104,
+            }),
+        }),
+        ["monster_064"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 107,
+                ["min"] = 107,
+            }),
+        }),
+        ["monster_065"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 110,
+                ["min"] = 110,
+            }),
+        }),
+        ["monster_066"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 113,
+                ["min"] = 113,
+            }),
+        }),
+        ["monster_067"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 116,
+                ["min"] = 116,
+            }),
+        }),
+        ["monster_068"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 119,
+                ["min"] = 119,
+            }),
+        }),
+        ["monster_069"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 122,
+                ["min"] = 122,
+            }),
+        }),
+        ["monster_070"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 125,
+                ["min"] = 125,
+            }),
+        }),
+    }),
     ["monsterModels"] = table.freeze({
         ["monster_011"] = "gremlin",
     }),
@@ -273,7 +850,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 176,
-                    ["gold"] = 128,
                     ["hp"] = 2461,
                     ["level"] = 36,
                     ["xp"] = 663,
@@ -281,7 +857,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 182,
-                    ["gold"] = 131,
                     ["hp"] = 2573,
                     ["level"] = 37,
                     ["xp"] = 685,
@@ -289,7 +864,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 189,
-                    ["gold"] = 134,
                     ["hp"] = 2684,
                     ["level"] = 38,
                     ["xp"] = 706,
@@ -297,7 +871,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 195,
-                    ["gold"] = 137,
                     ["hp"] = 2796,
                     ["level"] = 39,
                     ["xp"] = 728,
@@ -305,7 +878,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 201,
-                    ["gold"] = 140,
                     ["hp"] = 2907,
                     ["level"] = 40,
                     ["xp"] = 749,
@@ -313,7 +885,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 207,
-                    ["gold"] = 143,
                     ["hp"] = 3018,
                     ["level"] = 41,
                     ["xp"] = 770,
@@ -321,7 +892,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 213,
-                    ["gold"] = 146,
                     ["hp"] = 3130,
                     ["level"] = 42,
                     ["xp"] = 792,
@@ -329,7 +899,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 220,
-                    ["gold"] = 149,
                     ["hp"] = 3241,
                     ["level"] = 43,
                     ["xp"] = 813,
@@ -337,7 +906,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 226,
-                    ["gold"] = 152,
                     ["hp"] = 3353,
                     ["level"] = 44,
                     ["xp"] = 835,
@@ -345,7 +913,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 232,
-                    ["gold"] = 155,
                     ["hp"] = 3464,
                     ["level"] = 45,
                     ["xp"] = 856,
@@ -353,7 +920,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 238,
-                    ["gold"] = 158,
                     ["hp"] = 3575,
                     ["level"] = 46,
                     ["xp"] = 877,
@@ -361,7 +927,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 244,
-                    ["gold"] = 161,
                     ["hp"] = 3687,
                     ["level"] = 47,
                     ["xp"] = 899,
@@ -369,7 +934,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 251,
-                    ["gold"] = 164,
                     ["hp"] = 3798,
                     ["level"] = 48,
                     ["xp"] = 920,
@@ -377,7 +941,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 257,
-                    ["gold"] = 167,
                     ["hp"] = 3910,
                     ["level"] = 49,
                     ["xp"] = 942,
@@ -385,7 +948,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 263,
-                    ["gold"] = 170,
                     ["hp"] = 4021,
                     ["level"] = 50,
                     ["xp"] = 963,
@@ -393,7 +955,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 269,
-                    ["gold"] = 173,
                     ["hp"] = 4132,
                     ["level"] = 51,
                     ["xp"] = 984,
@@ -401,7 +962,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 275,
-                    ["gold"] = 176,
                     ["hp"] = 4244,
                     ["level"] = 52,
                     ["xp"] = 1006,
@@ -409,7 +969,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 282,
-                    ["gold"] = 179,
                     ["hp"] = 4355,
                     ["level"] = 53,
                     ["xp"] = 1027,
@@ -417,7 +976,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 288,
-                    ["gold"] = 182,
                     ["hp"] = 4467,
                     ["level"] = 54,
                     ["xp"] = 1049,
@@ -425,7 +983,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 294,
-                    ["gold"] = 185,
                     ["hp"] = 4578,
                     ["level"] = 55,
                     ["xp"] = 1070,
@@ -433,7 +990,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 300,
-                    ["gold"] = 188,
                     ["hp"] = 4689,
                     ["level"] = 56,
                     ["xp"] = 1091,
@@ -441,7 +997,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 306,
-                    ["gold"] = 191,
                     ["hp"] = 4801,
                     ["level"] = 57,
                     ["xp"] = 1113,
@@ -449,7 +1004,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 313,
-                    ["gold"] = 194,
                     ["hp"] = 4912,
                     ["level"] = 58,
                     ["xp"] = 1134,
@@ -457,7 +1011,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 319,
-                    ["gold"] = 197,
                     ["hp"] = 5024,
                     ["level"] = 59,
                     ["xp"] = 1156,
@@ -465,7 +1018,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 325,
-                    ["gold"] = 200,
                     ["hp"] = 5135,
                     ["level"] = 60,
                     ["xp"] = 1177,
@@ -473,7 +1025,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 331,
-                    ["gold"] = 203,
                     ["hp"] = 5246,
                     ["level"] = 61,
                     ["xp"] = 1198,
@@ -481,7 +1032,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 337,
-                    ["gold"] = 206,
                     ["hp"] = 5358,
                     ["level"] = 62,
                     ["xp"] = 1220,
@@ -489,7 +1039,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 344,
-                    ["gold"] = 209,
                     ["hp"] = 5469,
                     ["level"] = 63,
                     ["xp"] = 1241,
@@ -497,7 +1046,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 350,
-                    ["gold"] = 212,
                     ["hp"] = 5581,
                     ["level"] = 64,
                     ["xp"] = 1263,
@@ -505,7 +1053,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 356,
-                    ["gold"] = 215,
                     ["hp"] = 5692,
                     ["level"] = 65,
                     ["xp"] = 1284,
@@ -513,7 +1060,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 362,
-                    ["gold"] = 218,
                     ["hp"] = 5803,
                     ["level"] = 66,
                     ["xp"] = 1305,
@@ -521,7 +1067,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 368,
-                    ["gold"] = 221,
                     ["hp"] = 5915,
                     ["level"] = 67,
                     ["xp"] = 1327,
@@ -529,7 +1074,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 375,
-                    ["gold"] = 224,
                     ["hp"] = 6026,
                     ["level"] = 68,
                     ["xp"] = 1348,
@@ -537,7 +1081,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 381,
-                    ["gold"] = 227,
                     ["hp"] = 6138,
                     ["level"] = 69,
                     ["xp"] = 1370,
@@ -545,7 +1088,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 387,
-                    ["gold"] = 230,
                     ["hp"] = 6249,
                     ["level"] = 70,
                     ["xp"] = 1391,
@@ -553,7 +1095,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 393,
-                    ["gold"] = 233,
                     ["hp"] = 6360,
                     ["level"] = 71,
                     ["xp"] = 1412,
@@ -561,7 +1102,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 399,
-                    ["gold"] = 236,
                     ["hp"] = 6472,
                     ["level"] = 72,
                     ["xp"] = 1434,
@@ -569,7 +1109,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 406,
-                    ["gold"] = 239,
                     ["hp"] = 6583,
                     ["level"] = 73,
                     ["xp"] = 1455,
@@ -577,7 +1116,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 412,
-                    ["gold"] = 242,
                     ["hp"] = 6695,
                     ["level"] = 74,
                     ["xp"] = 1477,
@@ -585,7 +1123,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 418,
-                    ["gold"] = 245,
                     ["hp"] = 6806,
                     ["level"] = 75,
                     ["xp"] = 1498,
@@ -593,7 +1130,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 424,
-                    ["gold"] = 248,
                     ["hp"] = 6917,
                     ["level"] = 76,
                     ["xp"] = 1519,
@@ -601,7 +1137,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 430,
-                    ["gold"] = 251,
                     ["hp"] = 7029,
                     ["level"] = 77,
                     ["xp"] = 1541,
@@ -609,7 +1144,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 437,
-                    ["gold"] = 254,
                     ["hp"] = 7140,
                     ["level"] = 78,
                     ["xp"] = 1562,
@@ -617,7 +1151,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 443,
-                    ["gold"] = 257,
                     ["hp"] = 7252,
                     ["level"] = 79,
                     ["xp"] = 1584,
@@ -625,7 +1158,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 449,
-                    ["gold"] = 260,
                     ["hp"] = 7363,
                     ["level"] = 80,
                     ["xp"] = 1605,
@@ -633,7 +1165,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 455,
-                    ["gold"] = 263,
                     ["hp"] = 7474,
                     ["level"] = 81,
                     ["xp"] = 1626,
@@ -641,7 +1172,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 461,
-                    ["gold"] = 266,
                     ["hp"] = 7586,
                     ["level"] = 82,
                     ["xp"] = 1648,
@@ -649,7 +1179,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 468,
-                    ["gold"] = 269,
                     ["hp"] = 7697,
                     ["level"] = 83,
                     ["xp"] = 1669,
@@ -657,7 +1186,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 474,
-                    ["gold"] = 272,
                     ["hp"] = 7809,
                     ["level"] = 84,
                     ["xp"] = 1691,
@@ -667,7 +1195,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 228,
-                    ["gold"] = 128,
                     ["hp"] = 2709,
                     ["level"] = 36,
                     ["xp"] = 663,
@@ -675,7 +1202,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 236,
-                    ["gold"] = 131,
                     ["hp"] = 2832,
                     ["level"] = 37,
                     ["xp"] = 685,
@@ -683,7 +1209,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 244,
-                    ["gold"] = 134,
                     ["hp"] = 2954,
                     ["level"] = 38,
                     ["xp"] = 706,
@@ -691,7 +1216,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 252,
-                    ["gold"] = 137,
                     ["hp"] = 3077,
                     ["level"] = 39,
                     ["xp"] = 728,
@@ -699,7 +1223,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 260,
-                    ["gold"] = 140,
                     ["hp"] = 3200,
                     ["level"] = 40,
                     ["xp"] = 749,
@@ -707,7 +1230,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 268,
-                    ["gold"] = 143,
                     ["hp"] = 3323,
                     ["level"] = 41,
                     ["xp"] = 770,
@@ -715,7 +1237,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 276,
-                    ["gold"] = 146,
                     ["hp"] = 3446,
                     ["level"] = 42,
                     ["xp"] = 792,
@@ -723,7 +1244,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 284,
-                    ["gold"] = 149,
                     ["hp"] = 3568,
                     ["level"] = 43,
                     ["xp"] = 813,
@@ -731,7 +1251,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 292,
-                    ["gold"] = 152,
                     ["hp"] = 3691,
                     ["level"] = 44,
                     ["xp"] = 835,
@@ -739,7 +1258,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 300,
-                    ["gold"] = 155,
                     ["hp"] = 3814,
                     ["level"] = 45,
                     ["xp"] = 856,
@@ -747,7 +1265,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 308,
-                    ["gold"] = 158,
                     ["hp"] = 3937,
                     ["level"] = 46,
                     ["xp"] = 877,
@@ -755,7 +1272,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 316,
-                    ["gold"] = 161,
                     ["hp"] = 4060,
                     ["level"] = 47,
                     ["xp"] = 899,
@@ -763,7 +1279,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 324,
-                    ["gold"] = 164,
                     ["hp"] = 4182,
                     ["level"] = 48,
                     ["xp"] = 920,
@@ -771,7 +1286,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 332,
-                    ["gold"] = 167,
                     ["hp"] = 4305,
                     ["level"] = 49,
                     ["xp"] = 942,
@@ -779,7 +1293,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 340,
-                    ["gold"] = 170,
                     ["hp"] = 4428,
                     ["level"] = 50,
                     ["xp"] = 963,
@@ -787,7 +1300,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 348,
-                    ["gold"] = 173,
                     ["hp"] = 4551,
                     ["level"] = 51,
                     ["xp"] = 984,
@@ -795,7 +1307,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 356,
-                    ["gold"] = 176,
                     ["hp"] = 4674,
                     ["level"] = 52,
                     ["xp"] = 1006,
@@ -803,7 +1314,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 364,
-                    ["gold"] = 179,
                     ["hp"] = 4796,
                     ["level"] = 53,
                     ["xp"] = 1027,
@@ -811,7 +1321,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 372,
-                    ["gold"] = 182,
                     ["hp"] = 4919,
                     ["level"] = 54,
                     ["xp"] = 1049,
@@ -819,7 +1328,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 380,
-                    ["gold"] = 185,
                     ["hp"] = 5042,
                     ["level"] = 55,
                     ["xp"] = 1070,
@@ -827,7 +1335,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 388,
-                    ["gold"] = 188,
                     ["hp"] = 5165,
                     ["level"] = 56,
                     ["xp"] = 1091,
@@ -835,7 +1342,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 396,
-                    ["gold"] = 191,
                     ["hp"] = 5288,
                     ["level"] = 57,
                     ["xp"] = 1113,
@@ -843,7 +1349,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 404,
-                    ["gold"] = 194,
                     ["hp"] = 5410,
                     ["level"] = 58,
                     ["xp"] = 1134,
@@ -851,7 +1356,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 412,
-                    ["gold"] = 197,
                     ["hp"] = 5533,
                     ["level"] = 59,
                     ["xp"] = 1156,
@@ -859,7 +1363,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 420,
-                    ["gold"] = 200,
                     ["hp"] = 5656,
                     ["level"] = 60,
                     ["xp"] = 1177,
@@ -867,7 +1370,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 428,
-                    ["gold"] = 203,
                     ["hp"] = 5779,
                     ["level"] = 61,
                     ["xp"] = 1198,
@@ -875,7 +1377,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 436,
-                    ["gold"] = 206,
                     ["hp"] = 5902,
                     ["level"] = 62,
                     ["xp"] = 1220,
@@ -883,7 +1384,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 444,
-                    ["gold"] = 209,
                     ["hp"] = 6024,
                     ["level"] = 63,
                     ["xp"] = 1241,
@@ -891,7 +1391,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 452,
-                    ["gold"] = 212,
                     ["hp"] = 6147,
                     ["level"] = 64,
                     ["xp"] = 1263,
@@ -899,7 +1398,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 460,
-                    ["gold"] = 215,
                     ["hp"] = 6270,
                     ["level"] = 65,
                     ["xp"] = 1284,
@@ -907,7 +1405,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 468,
-                    ["gold"] = 218,
                     ["hp"] = 6393,
                     ["level"] = 66,
                     ["xp"] = 1305,
@@ -915,7 +1412,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 476,
-                    ["gold"] = 221,
                     ["hp"] = 6516,
                     ["level"] = 67,
                     ["xp"] = 1327,
@@ -923,7 +1419,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 484,
-                    ["gold"] = 224,
                     ["hp"] = 6638,
                     ["level"] = 68,
                     ["xp"] = 1348,
@@ -931,7 +1426,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 492,
-                    ["gold"] = 227,
                     ["hp"] = 6761,
                     ["level"] = 69,
                     ["xp"] = 1370,
@@ -939,7 +1433,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 500,
-                    ["gold"] = 230,
                     ["hp"] = 6884,
                     ["level"] = 70,
                     ["xp"] = 1391,
@@ -947,7 +1440,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 508,
-                    ["gold"] = 233,
                     ["hp"] = 7007,
                     ["level"] = 71,
                     ["xp"] = 1412,
@@ -955,7 +1447,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 516,
-                    ["gold"] = 236,
                     ["hp"] = 7130,
                     ["level"] = 72,
                     ["xp"] = 1434,
@@ -963,7 +1454,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 524,
-                    ["gold"] = 239,
                     ["hp"] = 7252,
                     ["level"] = 73,
                     ["xp"] = 1455,
@@ -971,7 +1461,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 532,
-                    ["gold"] = 242,
                     ["hp"] = 7375,
                     ["level"] = 74,
                     ["xp"] = 1477,
@@ -979,7 +1468,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 540,
-                    ["gold"] = 245,
                     ["hp"] = 7498,
                     ["level"] = 75,
                     ["xp"] = 1498,
@@ -987,7 +1475,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 548,
-                    ["gold"] = 248,
                     ["hp"] = 7621,
                     ["level"] = 76,
                     ["xp"] = 1519,
@@ -995,7 +1482,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 556,
-                    ["gold"] = 251,
                     ["hp"] = 7744,
                     ["level"] = 77,
                     ["xp"] = 1541,
@@ -1003,7 +1489,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 564,
-                    ["gold"] = 254,
                     ["hp"] = 7866,
                     ["level"] = 78,
                     ["xp"] = 1562,
@@ -1011,7 +1496,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 572,
-                    ["gold"] = 257,
                     ["hp"] = 7989,
                     ["level"] = 79,
                     ["xp"] = 1584,
@@ -1019,7 +1503,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 580,
-                    ["gold"] = 260,
                     ["hp"] = 8112,
                     ["level"] = 80,
                     ["xp"] = 1605,
@@ -1027,7 +1510,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 588,
-                    ["gold"] = 263,
                     ["hp"] = 8235,
                     ["level"] = 81,
                     ["xp"] = 1626,
@@ -1035,7 +1517,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 596,
-                    ["gold"] = 266,
                     ["hp"] = 8358,
                     ["level"] = 82,
                     ["xp"] = 1648,
@@ -1043,7 +1524,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 604,
-                    ["gold"] = 269,
                     ["hp"] = 8480,
                     ["level"] = 83,
                     ["xp"] = 1669,
@@ -1051,7 +1531,6 @@ return table.freeze({
                 table.freeze({
                     ["critChance"] = 5,
                     ["damage"] = 612,
-                    ["gold"] = 272,
                     ["hp"] = 8603,
                     ["level"] = 84,
                     ["xp"] = 1691,
@@ -1079,7 +1558,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 10,
             ["deathChase"] = true,
-            ["gold"] = 25,
             ["hp"] = 96,
             ["id"] = "monster_001",
             ["level"] = 1,
@@ -1098,7 +1576,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 12,
             ["deathChase"] = true,
-            ["gold"] = 30,
             ["hp"] = 107,
             ["id"] = "monster_002",
             ["level"] = 2,
@@ -1117,7 +1594,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 15,
             ["deathChase"] = false,
-            ["gold"] = 32,
             ["hp"] = 118,
             ["id"] = "monster_003",
             ["level"] = 3,
@@ -1136,7 +1612,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 17,
             ["deathChase"] = false,
-            ["gold"] = 35,
             ["hp"] = 137,
             ["id"] = "monster_004",
             ["level"] = 4,
@@ -1155,7 +1630,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 20,
             ["deathChase"] = false,
-            ["gold"] = 35,
             ["hp"] = 145,
             ["id"] = "monster_005",
             ["level"] = 5,
@@ -1174,7 +1648,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 23,
             ["deathChase"] = false,
-            ["gold"] = 40,
             ["hp"] = 167,
             ["id"] = "monster_006",
             ["level"] = 6,
@@ -1193,7 +1666,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 27,
             ["deathChase"] = false,
-            ["gold"] = 40,
             ["hp"] = 183,
             ["id"] = "monster_007",
             ["level"] = 7,
@@ -1212,7 +1684,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 30,
             ["deathChase"] = false,
-            ["gold"] = 45,
             ["hp"] = 200,
             ["id"] = "monster_008",
             ["level"] = 8,
@@ -1231,7 +1702,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 34,
             ["deathChase"] = false,
-            ["gold"] = 45,
             ["hp"] = 226,
             ["id"] = "monster_009",
             ["level"] = 9,
@@ -1250,7 +1720,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 37,
             ["deathChase"] = false,
-            ["gold"] = 50,
             ["hp"] = 400,
             ["id"] = "monster_010",
             ["level"] = 10,
@@ -1269,7 +1738,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 41,
             ["deathChase"] = false,
-            ["gold"] = 53,
             ["hp"] = 444,
             ["id"] = "monster_011",
             ["level"] = 11,
@@ -1288,7 +1756,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 46,
             ["deathChase"] = false,
-            ["gold"] = 56,
             ["hp"] = 499,
             ["id"] = "monster_012",
             ["level"] = 12,
@@ -1307,7 +1774,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 50,
             ["deathChase"] = false,
-            ["gold"] = 59,
             ["hp"] = 555,
             ["id"] = "monster_013",
             ["level"] = 13,
@@ -1326,7 +1792,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 55,
             ["deathChase"] = false,
-            ["gold"] = 62,
             ["hp"] = 597,
             ["id"] = "monster_014",
             ["level"] = 14,
@@ -1345,7 +1810,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 59,
             ["deathChase"] = false,
-            ["gold"] = 65,
             ["hp"] = 577,
             ["id"] = "monster_015",
             ["level"] = 15,
@@ -1364,7 +1828,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 64,
             ["deathChase"] = false,
-            ["gold"] = 68,
             ["hp"] = 619,
             ["id"] = "monster_016",
             ["level"] = 16,
@@ -1383,7 +1846,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 69,
             ["deathChase"] = false,
-            ["gold"] = 71,
             ["hp"] = 678,
             ["id"] = "monster_017",
             ["level"] = 17,
@@ -1402,7 +1864,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 73,
             ["deathChase"] = false,
-            ["gold"] = 74,
             ["hp"] = 729,
             ["id"] = "monster_018",
             ["level"] = 18,
@@ -1421,7 +1882,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 78,
             ["deathChase"] = false,
-            ["gold"] = 77,
             ["hp"] = 782,
             ["id"] = "monster_019",
             ["level"] = 19,
@@ -1440,7 +1900,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 84,
             ["deathChase"] = false,
-            ["gold"] = 80,
             ["hp"] = 966,
             ["id"] = "monster_020",
             ["level"] = 20,
@@ -1459,7 +1918,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 89,
             ["deathChase"] = false,
-            ["gold"] = 83,
             ["hp"] = 1048,
             ["id"] = "monster_021",
             ["level"] = 21,
@@ -1478,7 +1936,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 94,
             ["deathChase"] = false,
-            ["gold"] = 86,
             ["hp"] = 1134,
             ["id"] = "monster_022",
             ["level"] = 22,
@@ -1497,7 +1954,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 99,
             ["deathChase"] = false,
-            ["gold"] = 89,
             ["hp"] = 1231,
             ["id"] = "monster_023",
             ["level"] = 23,
@@ -1516,7 +1972,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 105,
             ["deathChase"] = false,
-            ["gold"] = 92,
             ["hp"] = 1331,
             ["id"] = "monster_024",
             ["level"] = 24,
@@ -1535,7 +1990,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 110,
             ["deathChase"] = false,
-            ["gold"] = 95,
             ["hp"] = 1271,
             ["id"] = "monster_025",
             ["level"] = 25,
@@ -1554,7 +2008,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 116,
             ["deathChase"] = false,
-            ["gold"] = 98,
             ["hp"] = 1356,
             ["id"] = "monster_026",
             ["level"] = 26,
@@ -1573,7 +2026,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 121,
             ["deathChase"] = false,
-            ["gold"] = 101,
             ["hp"] = 1455,
             ["id"] = "monster_027",
             ["level"] = 27,
@@ -1592,7 +2044,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 127,
             ["deathChase"] = false,
-            ["gold"] = 104,
             ["hp"] = 1565,
             ["id"] = "monster_028",
             ["level"] = 28,
@@ -1611,7 +2062,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 133,
             ["deathChase"] = false,
-            ["gold"] = 107,
             ["hp"] = 1679,
             ["id"] = "monster_029",
             ["level"] = 29,
@@ -1630,7 +2080,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 139,
             ["deathChase"] = false,
-            ["gold"] = 110,
             ["hp"] = 1793,
             ["id"] = "monster_030",
             ["level"] = 30,
@@ -1649,7 +2098,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 145,
             ["deathChase"] = false,
-            ["gold"] = 113,
             ["hp"] = 1927,
             ["id"] = "monster_031",
             ["level"] = 31,
@@ -1668,7 +2116,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 151,
             ["deathChase"] = false,
-            ["gold"] = 116,
             ["hp"] = 2073,
             ["id"] = "monster_032",
             ["level"] = 32,
@@ -1687,7 +2134,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 157,
             ["deathChase"] = false,
-            ["gold"] = 119,
             ["hp"] = 2245,
             ["id"] = "monster_033",
             ["level"] = 33,
@@ -1706,7 +2152,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 164,
             ["deathChase"] = false,
-            ["gold"] = 122,
             ["hp"] = 2403,
             ["id"] = "monster_034",
             ["level"] = 34,
@@ -1725,7 +2170,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 170,
             ["deathChase"] = false,
-            ["gold"] = 125,
             ["hp"] = 2350,
             ["id"] = "monster_035",
             ["level"] = 35,
@@ -1745,7 +2189,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 13,
             ["deathChase"] = false,
-            ["gold"] = 25,
             ["hp"] = 106,
             ["id"] = "monster_036",
             ["level"] = 1,
@@ -1765,7 +2208,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 16,
             ["deathChase"] = false,
-            ["gold"] = 30,
             ["hp"] = 117,
             ["id"] = "monster_037",
             ["level"] = 2,
@@ -1784,7 +2226,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 19,
             ["deathChase"] = false,
-            ["gold"] = 32,
             ["hp"] = 130,
             ["id"] = "monster_038",
             ["level"] = 3,
@@ -1803,7 +2244,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 22,
             ["deathChase"] = false,
-            ["gold"] = 35,
             ["hp"] = 150,
             ["id"] = "monster_039",
             ["level"] = 4,
@@ -1822,7 +2262,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 26,
             ["deathChase"] = false,
-            ["gold"] = 35,
             ["hp"] = 160,
             ["id"] = "monster_040",
             ["level"] = 5,
@@ -1841,7 +2280,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 30,
             ["deathChase"] = false,
-            ["gold"] = 40,
             ["hp"] = 184,
             ["id"] = "monster_041",
             ["level"] = 6,
@@ -1860,7 +2298,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 35,
             ["deathChase"] = false,
-            ["gold"] = 40,
             ["hp"] = 201,
             ["id"] = "monster_042",
             ["level"] = 7,
@@ -1879,7 +2316,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 39,
             ["deathChase"] = false,
-            ["gold"] = 45,
             ["hp"] = 220,
             ["id"] = "monster_043",
             ["level"] = 8,
@@ -1898,7 +2334,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 44,
             ["deathChase"] = false,
-            ["gold"] = 45,
             ["hp"] = 248,
             ["id"] = "monster_044",
             ["level"] = 9,
@@ -1917,7 +2352,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 48,
             ["deathChase"] = false,
-            ["gold"] = 50,
             ["hp"] = 440,
             ["id"] = "monster_045",
             ["level"] = 10,
@@ -1936,7 +2370,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 53,
             ["deathChase"] = false,
-            ["gold"] = 53,
             ["hp"] = 488,
             ["id"] = "monster_046",
             ["level"] = 11,
@@ -1955,7 +2388,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 60,
             ["deathChase"] = false,
-            ["gold"] = 56,
             ["hp"] = 548,
             ["id"] = "monster_047",
             ["level"] = 12,
@@ -1974,7 +2406,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 65,
             ["deathChase"] = false,
-            ["gold"] = 59,
             ["hp"] = 610,
             ["id"] = "monster_048",
             ["level"] = 13,
@@ -1993,7 +2424,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 71,
             ["deathChase"] = false,
-            ["gold"] = 62,
             ["hp"] = 656,
             ["id"] = "monster_049",
             ["level"] = 14,
@@ -2012,7 +2442,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 76,
             ["deathChase"] = false,
-            ["gold"] = 65,
             ["hp"] = 634,
             ["id"] = "monster_050",
             ["level"] = 15,
@@ -2031,7 +2460,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 83,
             ["deathChase"] = false,
-            ["gold"] = 68,
             ["hp"] = 681,
             ["id"] = "monster_051",
             ["level"] = 16,
@@ -2050,7 +2478,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 89,
             ["deathChase"] = false,
-            ["gold"] = 71,
             ["hp"] = 745,
             ["id"] = "monster_052",
             ["level"] = 17,
@@ -2069,7 +2496,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 95,
             ["deathChase"] = false,
-            ["gold"] = 74,
             ["hp"] = 802,
             ["id"] = "monster_053",
             ["level"] = 18,
@@ -2088,7 +2514,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 101,
             ["deathChase"] = false,
-            ["gold"] = 77,
             ["hp"] = 860,
             ["id"] = "monster_054",
             ["level"] = 19,
@@ -2107,7 +2532,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 109,
             ["deathChase"] = false,
-            ["gold"] = 80,
             ["hp"] = 1063,
             ["id"] = "monster_055",
             ["level"] = 20,
@@ -2126,7 +2550,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 115,
             ["deathChase"] = false,
-            ["gold"] = 83,
             ["hp"] = 1153,
             ["id"] = "monster_056",
             ["level"] = 21,
@@ -2145,7 +2568,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 122,
             ["deathChase"] = false,
-            ["gold"] = 86,
             ["hp"] = 1247,
             ["id"] = "monster_057",
             ["level"] = 22,
@@ -2164,7 +2586,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 128,
             ["deathChase"] = false,
-            ["gold"] = 89,
             ["hp"] = 1354,
             ["id"] = "monster_058",
             ["level"] = 23,
@@ -2183,7 +2604,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 136,
             ["deathChase"] = false,
-            ["gold"] = 92,
             ["hp"] = 1464,
             ["id"] = "monster_059",
             ["level"] = 24,
@@ -2202,7 +2622,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 142,
             ["deathChase"] = false,
-            ["gold"] = 95,
             ["hp"] = 1399,
             ["id"] = "monster_060",
             ["level"] = 25,
@@ -2221,7 +2640,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 150,
             ["deathChase"] = false,
-            ["gold"] = 98,
             ["hp"] = 1491,
             ["id"] = "monster_061",
             ["level"] = 26,
@@ -2240,7 +2658,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 157,
             ["deathChase"] = false,
-            ["gold"] = 101,
             ["hp"] = 1601,
             ["id"] = "monster_062",
             ["level"] = 27,
@@ -2259,7 +2676,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 164,
             ["deathChase"] = false,
-            ["gold"] = 104,
             ["hp"] = 1721,
             ["id"] = "monster_063",
             ["level"] = 28,
@@ -2278,7 +2694,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 172,
             ["deathChase"] = false,
-            ["gold"] = 107,
             ["hp"] = 1847,
             ["id"] = "monster_064",
             ["level"] = 29,
@@ -2297,7 +2712,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 180,
             ["deathChase"] = false,
-            ["gold"] = 110,
             ["hp"] = 1972,
             ["id"] = "monster_065",
             ["level"] = 30,
@@ -2316,7 +2730,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 188,
             ["deathChase"] = false,
-            ["gold"] = 113,
             ["hp"] = 2120,
             ["id"] = "monster_066",
             ["level"] = 31,
@@ -2335,7 +2748,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 196,
             ["deathChase"] = false,
-            ["gold"] = 116,
             ["hp"] = 2280,
             ["id"] = "monster_067",
             ["level"] = 32,
@@ -2354,7 +2766,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 203,
             ["deathChase"] = false,
-            ["gold"] = 119,
             ["hp"] = 2469,
             ["id"] = "monster_068",
             ["level"] = 33,
@@ -2373,7 +2784,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 212,
             ["deathChase"] = false,
-            ["gold"] = 122,
             ["hp"] = 2643,
             ["id"] = "monster_069",
             ["level"] = 34,
@@ -2392,7 +2802,6 @@ return table.freeze({
             ["critChance"] = 5,
             ["damage"] = 220,
             ["deathChase"] = false,
-            ["gold"] = 125,
             ["hp"] = 2586,
             ["id"] = "monster_070",
             ["level"] = 35,
@@ -2410,200 +2819,6 @@ return table.freeze({
         "immortal",
         "hero",
     }),
-    ["resolvedSkilledMonsters"] = table.freeze({
-        table.freeze({
-            ["aggressive"] = true,
-            ["aggroRadiusStuds"] = 24,
-            ["attackDelayMs"] = 300,
-            ["attackRange"] = 10,
-            ["attackSpeed"] = 100,
-            ["baseId"] = "monster_020",
-            ["critChance"] = 5,
-            ["damage"] = 65,
-            ["deathChase"] = false,
-            ["factor"] = 0.76993583868011,
-            ["gold"] = 80,
-            ["hp"] = 966,
-            ["id"] = "skilled_poison",
-            ["level"] = 20,
-            ["nameEn"] = "Orc Warrior",
-            ["nameRu"] = "Орк-воин",
-            ["runSpeed"] = 130,
-            ["skillBudgets"] = table.freeze({
-                ["skill_poison"] = 0.2988095238095238,
-            }),
-            ["skills"] = table.freeze({
-                table.freeze({
-                    ["downgrade"] = true,
-                    ["hpBelow"] = 50,
-                    ["skillId"] = "skill_poison",
-                    ["trigger"] = "cast",
-                }),
-            }),
-            ["type"] = "melee",
-            ["xp"] = 326,
-        }),
-        table.freeze({
-            ["aggressive"] = true,
-            ["aggroRadiusStuds"] = 24,
-            ["attackDelayMs"] = 300,
-            ["attackRange"] = 10,
-            ["attackSpeed"] = 100,
-            ["baseId"] = "monster_020",
-            ["critChance"] = 5,
-            ["damage"] = 68,
-            ["deathChase"] = false,
-            ["factor"] = 0.8070714834742505,
-            ["gold"] = 80,
-            ["hp"] = 966,
-            ["id"] = "skilled_bleed",
-            ["level"] = 20,
-            ["nameEn"] = "Orc Warrior",
-            ["nameRu"] = "Орк-воин",
-            ["runSpeed"] = 130,
-            ["skillBudgets"] = table.freeze({
-                ["skill_bleed"] = 0.2390476190476191,
-            }),
-            ["skills"] = table.freeze({
-                table.freeze({
-                    ["downgrade"] = true,
-                    ["hpBelow"] = 50,
-                    ["skillId"] = "skill_bleed",
-                    ["trigger"] = "cast",
-                }),
-            }),
-            ["type"] = "melee",
-            ["xp"] = 326,
-        }),
-        table.freeze({
-            ["aggressive"] = true,
-            ["aggroRadiusStuds"] = 24,
-            ["attackDelayMs"] = 300,
-            ["attackRange"] = 10,
-            ["attackSpeed"] = 100,
-            ["baseId"] = "monster_020",
-            ["critChance"] = 5,
-            ["damage"] = 77,
-            ["deathChase"] = false,
-            ["factor"] = 0.9202453987730062,
-            ["gold"] = 80,
-            ["hp"] = 966,
-            ["id"] = "skilled_slow",
-            ["level"] = 20,
-            ["nameEn"] = "Orc Warrior",
-            ["nameRu"] = "Орк-воин",
-            ["runSpeed"] = 130,
-            ["skillBudgets"] = table.freeze({
-                ["skill_slow"] = 0.08666666666666667,
-            }),
-            ["skills"] = table.freeze({
-                table.freeze({
-                    ["downgrade"] = true,
-                    ["hpBelow"] = 50,
-                    ["skillId"] = "skill_slow",
-                    ["trigger"] = "cast",
-                }),
-            }),
-            ["type"] = "melee",
-            ["xp"] = 326,
-        }),
-        table.freeze({
-            ["aggressive"] = true,
-            ["aggroRadiusStuds"] = 24,
-            ["attackDelayMs"] = 300,
-            ["attackRange"] = 10,
-            ["attackSpeed"] = 100,
-            ["baseId"] = "monster_020",
-            ["critChance"] = 5,
-            ["damage"] = 70,
-            ["deathChase"] = false,
-            ["factor"] = 0.8310249307479224,
-            ["gold"] = 80,
-            ["hp"] = 966,
-            ["id"] = "skilled_root",
-            ["level"] = 20,
-            ["nameEn"] = "Orc Warrior",
-            ["nameRu"] = "Орк-воин",
-            ["runSpeed"] = 130,
-            ["skillBudgets"] = table.freeze({
-                ["skill_root"] = 0.20333333333333334,
-            }),
-            ["skills"] = table.freeze({
-                table.freeze({
-                    ["downgrade"] = true,
-                    ["hpBelow"] = 50,
-                    ["skillId"] = "skill_root",
-                    ["trigger"] = "cast",
-                }),
-            }),
-            ["type"] = "melee",
-            ["xp"] = 326,
-        }),
-        table.freeze({
-            ["aggressive"] = true,
-            ["aggroRadiusStuds"] = 24,
-            ["attackDelayMs"] = 300,
-            ["attackRange"] = 10,
-            ["attackSpeed"] = 100,
-            ["baseId"] = "monster_020",
-            ["critChance"] = 5,
-            ["damage"] = 69,
-            ["deathChase"] = false,
-            ["factor"] = 0.8256880733944955,
-            ["gold"] = 80,
-            ["hp"] = 966,
-            ["id"] = "skilled_stun",
-            ["level"] = 20,
-            ["nameEn"] = "Orc Warrior",
-            ["nameRu"] = "Орк-воин",
-            ["runSpeed"] = 130,
-            ["skillBudgets"] = table.freeze({
-                ["skill_stun"] = 0.2111111111111111,
-            }),
-            ["skills"] = table.freeze({
-                table.freeze({
-                    ["downgrade"] = true,
-                    ["hpBelow"] = 50,
-                    ["skillId"] = "skill_stun",
-                    ["trigger"] = "cast",
-                }),
-            }),
-            ["type"] = "melee",
-            ["xp"] = 326,
-        }),
-        table.freeze({
-            ["aggressive"] = true,
-            ["aggroRadiusStuds"] = 24,
-            ["attackDelayMs"] = 300,
-            ["attackRange"] = 10,
-            ["attackSpeed"] = 100,
-            ["baseId"] = "monster_020",
-            ["critChance"] = 5,
-            ["damage"] = 84,
-            ["deathChase"] = false,
-            ["factor"] = 1.0,
-            ["gold"] = 80,
-            ["hp"] = 966,
-            ["id"] = "skilled_silence",
-            ["level"] = 20,
-            ["nameEn"] = "Orc Warrior",
-            ["nameRu"] = "Орк-воин",
-            ["runSpeed"] = 130,
-            ["skillBudgets"] = table.freeze({
-                ["skill_silence"] = 0,
-            }),
-            ["skills"] = table.freeze({
-                table.freeze({
-                    ["downgrade"] = true,
-                    ["hpBelow"] = 50,
-                    ["skillId"] = "skill_silence",
-                    ["trigger"] = "cast",
-                }),
-            }),
-            ["type"] = "melee",
-            ["xp"] = 326,
-        }),
-    }),
     ["rules"] = table.freeze({
         ["baseAttackSpeed"] = 180,
         ["baseDamage"] = 5,
@@ -2614,150 +2829,59 @@ return table.freeze({
         ["headshotMultiplier"] = 1.5,
         ["maxCritChance"] = 50,
         ["maxUpgrade"] = 10,
-        ["monsterCastSeconds"] = 0.7,
         ["upgradePercent"] = 6.67,
     }),
-    ["schemaVersion"] = 7,
-    ["skilledMonsters"] = table.freeze({
-        table.freeze({
-            ["id"] = "skilled_poison",
-            ["level"] = 20,
-            ["skills"] = table.freeze({
-                table.freeze({
-                    ["downgrade"] = true,
-                    ["hpBelow"] = 50,
-                    ["skillId"] = "skill_poison",
-                    ["trigger"] = "cast",
-                }),
-            }),
-            ["type"] = "melee",
-        }),
-        table.freeze({
-            ["id"] = "skilled_bleed",
-            ["level"] = 20,
-            ["skills"] = table.freeze({
-                table.freeze({
-                    ["downgrade"] = true,
-                    ["hpBelow"] = 50,
-                    ["skillId"] = "skill_bleed",
-                    ["trigger"] = "cast",
-                }),
-            }),
-            ["type"] = "melee",
-        }),
-        table.freeze({
-            ["id"] = "skilled_slow",
-            ["level"] = 20,
-            ["skills"] = table.freeze({
-                table.freeze({
-                    ["downgrade"] = true,
-                    ["hpBelow"] = 50,
-                    ["skillId"] = "skill_slow",
-                    ["trigger"] = "cast",
-                }),
-            }),
-            ["type"] = "melee",
-        }),
-        table.freeze({
-            ["id"] = "skilled_root",
-            ["level"] = 20,
-            ["skills"] = table.freeze({
-                table.freeze({
-                    ["downgrade"] = true,
-                    ["hpBelow"] = 50,
-                    ["skillId"] = "skill_root",
-                    ["trigger"] = "cast",
-                }),
-            }),
-            ["type"] = "melee",
-        }),
-        table.freeze({
-            ["id"] = "skilled_stun",
-            ["level"] = 20,
-            ["skills"] = table.freeze({
-                table.freeze({
-                    ["downgrade"] = true,
-                    ["hpBelow"] = 50,
-                    ["skillId"] = "skill_stun",
-                    ["trigger"] = "cast",
-                }),
-            }),
-            ["type"] = "melee",
-        }),
-        table.freeze({
-            ["id"] = "skilled_silence",
-            ["level"] = 20,
-            ["skills"] = table.freeze({
-                table.freeze({
-                    ["downgrade"] = true,
-                    ["hpBelow"] = 50,
-                    ["skillId"] = "skill_silence",
-                    ["trigger"] = "cast",
-                }),
-            }),
-            ["type"] = "melee",
-        }),
-    }),
+    ["schemaVersion"] = 11,
     ["skills"] = table.freeze({
         table.freeze({
-            ["cooldown"] = 12,
+            ["damagePct"] = 1,
             ["duration"] = 10,
             ["effect"] = "poison",
             ["id"] = "skill_poison",
             ["name"] = "Poison",
             ["owner"] = "shared",
-            ["power"] = 15,
-            ["tick"] = 1,
+            ["ticksPerSecond"] = 1,
         }),
         table.freeze({
-            ["cooldown"] = 15,
+            ["damagePct"] = 1,
             ["duration"] = 10,
             ["effect"] = "bleed",
             ["id"] = "skill_bleed",
             ["name"] = "Bleed",
             ["owner"] = "shared",
-            ["power"] = 15,
-            ["tick"] = 1,
+            ["ticksPerSecond"] = 1,
         }),
         table.freeze({
-            ["cooldown"] = 15,
             ["duration"] = 10,
             ["effect"] = "slow",
             ["id"] = "skill_slow",
             ["name"] = "Slow",
             ["owner"] = "shared",
             ["power"] = 40,
-            ["tick"] = 0,
         }),
         table.freeze({
-            ["cooldown"] = 15,
             ["duration"] = 5,
             ["effect"] = "root",
             ["id"] = "skill_root",
             ["name"] = "Root",
             ["owner"] = "shared",
             ["power"] = 100,
-            ["tick"] = 0,
         }),
         table.freeze({
-            ["cooldown"] = 18,
             ["duration"] = 3,
             ["effect"] = "stun",
             ["id"] = "skill_stun",
             ["name"] = "Stun",
             ["owner"] = "shared",
             ["power"] = 100,
-            ["tick"] = 0,
         }),
         table.freeze({
-            ["cooldown"] = 20,
             ["duration"] = 5,
             ["effect"] = "silence",
             ["id"] = "skill_silence",
             ["name"] = "Global Silence",
             ["owner"] = "shared",
             ["power"] = 100,
-            ["tick"] = 0,
         }),
         table.freeze({
             ["cooldown"] = 601,
@@ -2767,7 +2891,6 @@ return table.freeze({
             ["name"] = "Might",
             ["owner"] = "shared",
             ["power"] = 20,
-            ["tick"] = 0,
         }),
         table.freeze({
             ["cooldown"] = 601,
@@ -2777,7 +2900,6 @@ return table.freeze({
             ["name"] = "Earth",
             ["owner"] = "shared",
             ["power"] = 30,
-            ["tick"] = 0,
         }),
         table.freeze({
             ["cooldown"] = 601,
@@ -2787,7 +2909,6 @@ return table.freeze({
             ["name"] = "Life",
             ["owner"] = "shared",
             ["power"] = 1,
-            ["tick"] = 0,
         }),
         table.freeze({
             ["cooldown"] = 601,
@@ -2797,12 +2918,10 @@ return table.freeze({
             ["name"] = "Wind",
             ["owner"] = "shared",
             ["power"] = 20,
-            ["tick"] = 0,
         }),
     }),
     ["test"] = table.freeze({
         ["maxGroup"] = 12,
-        ["skilledEnabled"] = true,
         ["x"] = 236.646,
         ["y"] = -53.76,
         ["yaw"] = 137.647,

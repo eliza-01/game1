@@ -38,10 +38,8 @@ class DeathChase(unittest.TestCase):
     def test_catalogue_and_ui(self):
         d=balance.load()
         self.assertEqual({s['id'] for s in d['skills'] if s['effect'] in ('might','haste','earth','life','wind')},{'skill_might_d','skill_earth_d','skill_life_d','skill_wind_d'})
-        self.assertEqual(len(d['skilledMonsters']),6)
-        self.assertTrue(all(s['skillId'] in {x['id'] for x in d['skills']} for p in d['skilledMonsters'] for s in p['skills']))
         js=read('system/control-center/static/game-balance.js')
-        self.assertIn("{monsters:'Monsters',skills:'Skills',weapons:'Weapons',levels:'Levels'",js)
+        self.assertIn("monsters:'Monsters',lootTables:'Loot Tables',weapons:'Weapons'",js)
         self.assertIn("key==='aggressive'||key==='deathChase'",js)
         options=read('system/control-center/static/options.js')
         self.assertNotIn('game1-option-order',options)

@@ -25,9 +25,9 @@ FIELDS = {
                 'upgradePrice': (0, 100000000)},
     'armor': {'level': (1, 35), 'hp': (0, 1000000), 'price': (0, 100000000)},
     'monsters': {'level': (1, 35), 'hp': (1, 1000000), 'damage': (0, 1000000),
-                 'xp': (0, 100000000), 'gold': (0, 100000000), 'critChance': (0, 50), 'attackRange': (1, 100), 'attackSpeed': (1, 400), 'attackDelayMs': (0, 5000), 'runSpeed': (1, 400), 'aggroRadiusStuds': (0, 10000)},
+                 'xp': (0, 100000000), 'critChance': (0, 50), 'attackRange': (1, 100), 'attackSpeed': (1, 400), 'attackDelayMs': (0, 5000), 'runSpeed': (1, 400), 'aggroRadiusStuds': (0, 10000)},
 }
-RULES = {'baseDamage': (0, 100000), 'baseDefense': (0, 100000), 'baseAttackSpeed': (25, 400), 'baseRunSpeed': (1, 400), 'monsterCastSeconds': (0.2, 2), 'critChance': (0, 50), 'maxCritChance': (1, 50), 'upgradePercent': (0, 100),
+RULES = {'baseDamage': (0, 100000), 'baseDefense': (0, 100000), 'baseAttackSpeed': (25, 400), 'baseRunSpeed': (1, 400), 'critChance': (0, 50), 'maxCritChance': (1, 50), 'upgradePercent': (0, 100),
          'maxUpgrade': (0, 20), 'headshotMultiplier': (1, 5), 'critMultiplier': (1, 5)}
 
 
@@ -38,18 +38,17 @@ def number(v, lo, hi, label, integral=True):
 
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) != {'schemaVersion','rules','levels','weapons','armor','monsters','weaponBindings','monsterModels','monsterStub','test','skills','skilledMonsters','monsterRarityOffsets','monsterLoot'} or data['schemaVersion'] != 7:
+    if not isinstance(data, dict) or set(data) != {'schemaVersion','rules','levels','weapons','armor','monsters','weaponBindings','monsterModels','monsterStub','test','skills','monsterRarityOffsets','monsterLoot','monsterDebuffs'} or data['schemaVersion'] != 11:
         raise ValueError('Invalid balance schema')
     if not isinstance(data['rules'], dict) or set(data['rules']) != set(RULES):
         raise ValueError('Invalid rules')
     for field, (lo, hi) in RULES.items():
-        number(data['rules'][field], lo, hi, field, field not in ('upgradePercent','headshotMultiplier','critMultiplier','critChance','maxCritChance','monsterCastSeconds'))
-    if not isinstance(data['test'], dict) or set(data['test']) != {'x','y','z','yaw','maxGroup','skilledEnabled'}:
+        number(data['rules'][field], lo, hi, field, field not in ('upgradePercent','headshotMultiplier','critMultiplier','critChance','maxCritChance'))
+    if not isinstance(data['test'], dict) or set(data['test']) != {'x','y','z','yaw','maxGroup'}:
         raise ValueError('Invalid gameplay test configuration')
     for axis in ('x','y','z'): number(data['test'][axis], -100000, 100000, axis, False)
     number(data['test']['yaw'], -360, 360, 'yaw', False)
     number(data['test']['maxGroup'], 1, 12, 'maxGroup')
-    if type(data['test']['skilledEnabled']) is not bool: raise ValueError('Invalid skilledEnabled')
     counts = {'levels': 35, 'weapons': 35, 'armor': 8, 'monsters': 70}
     for group, fields in FIELDS.items():
         rows = data[group]
@@ -134,9 +133,36 @@ def validate(data):
     if not isinstance(data['monsterStub'], str) or not monster_models.REF.fullmatch(data['monsterStub']):
         raise ValueError('Invalid monster stub reference')
     skill_balance.validate(data, number)
+    validate_monster_debuffs(data)
     monster_rarity_balance.validate_offsets(data['monsterRarityOffsets'], number)
     monster_rarity_balance.curve(data, number, FIELDS['monsters'])
     return data
+
+
+def validate_monster_debuffs(data):
+    profiles = {row['id'] for row in data['monsters']}
+    skills = {row['id']: row['effect'] for row in data['skills'] if row['effect'] in skill_balance.DEBUFFS}
+    assignments = data['monsterDebuffs']
+    if not isinstance(assignments, dict) or set(assignments) - profiles:
+        raise ValueError('Monster debuffs: unknown monster profile')
+    for profile, entries in assignments.items():
+        if not isinstance(entries, list) or len(entries) > len(skill_balance.DEBUFFS):
+            raise ValueError('Monster debuffs: invalid entries for ' + profile)
+        effects, total = set(), 0
+        for row in entries:
+            if not isinstance(row, dict) or set(row) != {'skillId', 'castMs', 'useChancePct', 'applyChancePct'}:
+                raise ValueError('Monster debuffs: invalid row for ' + profile)
+            sid = row['skillId']
+            if not isinstance(sid, str) or sid not in skills or skills[sid] in effects:
+                raise ValueError('Monster debuffs: unknown or duplicate effect for ' + profile)
+            effects.add(skills[sid])
+            number(row['castMs'], 100, 30000, 'Debuff cast ms')
+            if type(row['castMs']) is not int:
+                raise ValueError('Debuff cast ms must be an integer')
+            total += number(row['useChancePct'], 0, 100, 'Debuff use chance', False)
+            number(row['applyChancePct'], 0, 100, 'Debuff apply chance', False)
+        if total > 100 + 1e-9:
+            raise ValueError('Monster debuffs: total use chance exceeds 100% for ' + profile)
 
 
 def validate_monster_loot(data):
@@ -154,8 +180,6 @@ def validate_monster_loot(data):
             item_id = number(row['itemId'], 1, 2_147_483_647, 'Monster loot item ID')
             if type(row['itemId']) is not int or item_id in seen:
                 raise ValueError('Monster loot: duplicate or invalid item ID for ' + profile_id)
-            if item_id == 61:
-                raise ValueError('Monster loot: gold is already a separate reward')
             seen.add(item_id)
             minimum = number(row['min'], 1, 9999, 'Monster loot minimum')
             maximum = number(row['max'], 1, 9999, 'Monster loot maximum')
@@ -177,7 +201,7 @@ def validate_new_loot_items(previous, draft, catalog):
     if catalog.get('options', {}).get('runtimeProjectionReady') is False:
         raise ValueError('Item runtime projection is stale; export the catalog before adding monster loot')
     active = {r['id'] for r in catalog['items'] if type(r.get('id')) is int
-              and not r.get('retired') and r.get('slug') != 'gold'
+              and not r.get('retired') and (r.get('slug') != 'gold' or (r['id'] == 61 and (r.get('kind'),r.get('subtype')) == ('currency','stack')))
               and (r.get('kind'), r.get('subtype')) != ('currency', 'wallet')}
     invalid = sorted({item_id for _, item_id in added} - active)
     if invalid:
@@ -213,7 +237,6 @@ def _lua(value, depth=0):
 def render(data):
     projection = deepcopy(validate(data))
     projection['rarityTiers'] = list(rarity_contract.TIERS)
-    projection['resolvedSkilledMonsters'] = skill_balance.resolve(data)
     projection['monsterRarityCurve'] = monster_rarity_balance.curve(data, number, FIELDS['monsters'])
     return '-- Generated from config/balance/gameplay.json. Edit Database, not this file.\nreturn '+_lua(projection)+'\n'
 
@@ -226,6 +249,27 @@ def migrate_saved_monster_delays(data):
     if normalized.get('schemaVersion') == 6:
         normalized['schemaVersion'] = 7
         normalized.setdefault('monsterLoot', {})
+    if normalized.get('schemaVersion') == 7:
+        normalized['schemaVersion'] = 8
+        normalized.pop('skilledMonsters', None)
+        normalized['test'].pop('skilledEnabled', None)
+        normalized['rules'].pop('monsterCastSeconds', None)
+    if normalized.get('schemaVersion') == 8:
+        normalized['schemaVersion'] = 9
+        for row in normalized['monsters']:
+            amount = row.pop('gold', 0)
+            if amount:
+                number(amount, 1, 9999, 'Legacy monster gold')
+                entries = normalized['monsterLoot'].setdefault(row['id'], [])
+                if any(drop['itemId'] == 61 for drop in entries):
+                    raise ValueError('Snapshot contains both monster Gold and loot Gold')
+                entries.insert(0, {'itemId':61,'min':int(amount),'max':int(amount),'chancePct':100})
+    if normalized.get('schemaVersion') == 9:
+        normalized['schemaVersion'] = 10
+        normalized['monsterDebuffs'] = {}
+    if normalized.get('schemaVersion') == 10:
+        skill_balance.migrate_periodic_rates(normalized, number)
+        normalized['schemaVersion'] = 11
     for row in normalized['monsters']:
         if not isinstance(row, dict):
             raise ValueError('Invalid monster row in balance snapshot')

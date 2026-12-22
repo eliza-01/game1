@@ -20,23 +20,10 @@
     icon.title=name||'Unknown';return icon;
   };
   const monsterTile = (data, tile) => cardFor(tile.name,window.game1MonsterPortrait(data,tile.name,64));
-  const buffTile = (data, tile) => {
-    const icon = document.createElement('span');
-    icon.style.cssText = `display:grid;place-items:center;box-sizing:border-box;width:64px;height:64px;border-radius:4px;background:#1a1d25;border:2px solid ${tile.color}`;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = data.tileSize;
-    canvas.style.cssText = 'width:72%;height:72%;image-rendering:pixelated';
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw Error('Canvas unavailable');
-    ctx.fillStyle = tile.color;
-    tile.mask.forEach((line, y) => [...line].forEach((pixel, x) => {
-      if (pixel === '#') ctx.fillRect(x, y, 1, 1);
-    }));
-    icon.append(canvas);
-    return cardFor(`${tile.name} · ${tile.grade}`, icon);
-  };
   const node = id => document.getElementById(`gameplay-atlas-${id}`);
   let gameplayBusy = false, gameplayData = null, library = null, draft = {}, selected = 'Attack', atlasName = '';
+  let sectionMode='gameplay', abilityKind='skills', abilityData={skills:[],buffs:[],debuffs:[]}, abilityGeneration=0, fallbackMasks=new Map();
+  const buffEffects=new Set(['might','haste','earth','life','wind']);
   const labels = {Attack:'Attack · mobile',Jump:'Jump · mobile',Aim:'Auto attack · mobile',WeaponMenu:'Weapon menu · desktop',dagger:'Weapon slot · dagger',sword:'Weapon slot · sword',bigsword:'Weapon slot · greatsword',bow:'Weapon slot · bow',DoorClosed:'Door · closed',DoorOpen:'Door · open',LockClosed:'Door lock · closed',LockOpen:'Door lock · open',AppearanceLockClosed:'Appearance · locked',AppearanceLockOpen:'Appearance · unlocked',Settings:'Settings',Save:'Appearance · save',Coins:'Gold · coins',wood:'Resource · wood',carrot:'Resource · carrot',onion:'Resource · onion',potato:'Resource · potato',meal:'Resource · meal',Skill1:'Skill slot 1',Skill2:'Skill slot 2',Skill3:'Skill slot 3',Skill4:'Skill slot 4'};
   Object.assign(labels,{SkillsToggle:'Skills',EmotesToggle:'Emotes',HotbarPage:'Quickbar page',FrameBadge:'Badge frame',
     InventoryToggle:'Inventory',QuestToggle:'Quest journal'});
@@ -94,28 +81,45 @@
     node('library').disabled=gameplayBusy;
     node('save').disabled=gameplayBusy||!dirty;
     node('discard').disabled=gameplayBusy||!dirty;
-    node('reset').disabled=gameplayBusy||!draft[selected];
+    node('reset').disabled=gameplayBusy||!selected||!draft[selected];
     node('dirty').textContent=dirty?`${dirty} unsaved change${dirty===1?'':'s'}`:'All changes saved';
   };
+  function assignmentSprite(key,size){
+    const ref=currentRef(key), tile=fallbackMasks.get(key);
+    if(ref||!tile)return spriteView(ref,size);
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=9;
+    canvas.className='icon-editor-sprite';canvas.style.width=canvas.style.height=size+'px';canvas.style.imageRendering='pixelated';
+    const ctx=canvas.getContext('2d');if(ctx){ctx.fillStyle=tile.color;tile.mask.forEach((line,y)=>[...line].forEach((pixel,x)=>{if(pixel==='#')ctx.fillRect(x,y,1,1)}))}
+    canvas.title='Current fallback mask';return canvas;
+  }
   function drawAssignments() {
     if(!library)return;
     const search=node('control-search').value.trim().toLowerCase();
-    const groups=Array.isArray(library.controlGroups)?library.controlGroups:[{label:'Controls',keys:Object.keys(library.defaults)}];
+    const allGroups=Array.isArray(library.controlGroups)?library.controlGroups:[{label:'Controls',keys:Object.keys(library.defaults)}];
+    const abilityKeys=new Set(abilityData.skills.map(r=>r.key));
+    const allStatus=new Set([...abilityData.buffs,...abilityData.debuffs].map(r=>r.key));
+    const orphans=Object.keys(library.assignments).filter(k=>k.startsWith('status.')&&!allStatus.has(k));
+    for(const k of orphans)labels[k]='Unlinked effect · '+k;
+    const groups=sectionMode==='buffs'?[{label:abilityKind,keys:abilityData[abilityKind].map(r=>r.key)},
+      ...(abilityKind==='buffs'&&orphans.length?[{label:'Unlinked effects',keys:orphans}]:[]) ]:
+      allGroups.map(g=>({...g,keys:(g.keys||[]).filter(k=>!abilityKeys.has(k)&&!k.startsWith('skill.'))}));
+    const allowed=groups.flatMap(g=>g.keys||[]).filter(k=>Object.hasOwn(library.defaults,k));
+    if(!allowed.includes(selected))selected=allowed[0]||'';
     const visible=groups.flatMap(group=>{
       const rows=(group.keys||[]).filter(k=>Object.hasOwn(library.defaults,k)&&
         `${labels[k]||k} ${k} ${group.label||''}`.toLowerCase().includes(search));
       return rows.length?[groupTitle(group.label),...rows.map(k=>{
       const button=document.createElement('button');button.type='button';button.className='icon-editor-row';button.setAttribute('aria-pressed',String(k===selected));
       const title=document.createElement('b');title.textContent=labels[k]||k;
-      const caption=document.createElement('small');caption.textContent=(currentRef(k)?.sprite||'Built-in / empty')+(draft[k]?' · custom':' · default')+(!equal(draft[k],library.assignments[k])?' · unsaved':'');
-      const text=document.createElement('span');text.append(title,caption);button.append(spriteView(currentRef(k),36),text);
+      const caption=document.createElement('small');caption.textContent=(currentRef(k)?.sprite||(fallbackMasks.has(k)?'Fallback mask':'Built-in / empty'))+(draft[k]?' · custom':' · default')+(!equal(draft[k],library.assignments[k])?' · unsaved':'');
+      const text=document.createElement('span');text.append(title,caption);button.append(assignmentSprite(k,36),text);
       button.onclick=()=>{selected=k;drawAssignments();drawTiles();node('controls').querySelector('[aria-pressed=true]')?.focus();};return button;
       })]:[];
     });
     node('controls').replaceChildren(...visible);
     if(!visible.length)node('controls').textContent='No matching controls';
     const title=document.createElement('div');const ref=currentRef(selected);title.textContent=`${labels[selected]||selected} · ${ref?.sprite||'Built-in / empty'}`;
-    node('selection').replaceChildren(spriteView(ref,56),title);
+    node('selection').replaceChildren(assignmentSprite(selected,56),title);
     controls();
   }
   function drawTiles() {
@@ -133,11 +137,11 @@
     const entries=[...groups].sort(([lhs],[rhs])=>lhs.localeCompare(rhs,undefined,{numeric:true}));
     node('tiles').replaceChildren(...entries.flatMap(([label,keys])=>[
       ...(grouped?[groupTitle(label)]:[]), ...keys.sort((lhs,rhs)=>lhs.localeCompare(rhs,undefined,{numeric:true})).map(k=>{
-      const button=document.createElement('button');button.type='button';button.className='icon-editor-tile';button.disabled=gameplayBusy||!canAssign(a);
+      const button=document.createElement('button');button.type='button';button.className='icon-editor-tile';button.disabled=gameplayBusy||!selected||!canAssign(a);
       button.setAttribute('aria-pressed',String(ref?.atlas===a.name&&ref.sprite===k));
       button.title=canAssign(a)?`Assign ${k} to ${labels[selected]||selected}`:blockedReason(a);
       const text=document.createElement('small');text.textContent=k;button.append(spriteView({atlas:a.name,sprite:k},48),text);
-      button.onclick=()=>{if(gameplayBusy||!canAssign(a))return;const next={atlas:a.name,sprite:k};if(equal(next,defaultRef(selected)))delete draft[selected];else draft[selected]=next;drawAssignments();drawTiles();node('tiles').querySelector('[aria-pressed=true]')?.focus();};return button;
+      button.onclick=()=>{if(gameplayBusy||!selected||!canAssign(a))return;const next={atlas:a.name,sprite:k};if(equal(next,defaultRef(selected)))delete draft[selected];else draft[selected]=next;drawAssignments();drawTiles();node('tiles').querySelector('[aria-pressed=true]')?.focus();};return button;
     })]));
     if(!node('tiles').children.length)node('tiles').textContent='No matching icons';
   }
@@ -228,24 +232,51 @@
     await post('/api/interface-icons/import',{filename:file.name,cell:Number(node('cell').value),png:url.split(',')[1]});
     node('file').value='';await refreshGameplay('Imported · inspect cells and publish when ready.',false,file.name.slice(0,-4));
   });
+  async function loadAbilities(){
+    const generation=++abilityGeneration;
+    try{
+      const [skills,balance,masks]=await Promise.all([request('/api/skills',{cache:'no-store'}),request('/api/balance',{cache:'no-store'}),
+        fetch('buff-icons/catalog.json?v=547',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)]);
+      fallbackMasks=new Map((masks?.tiles||[]).map(t=>['status.skill_'+t.effect+'_d',t]));
+      if(generation!==abilityGeneration||sectionMode!=='buffs')return;
+      abilityData.skills=(skills.skills||[]).filter(r=>r.iconKey).map(r=>({key:r.iconKey,name:r.name?.['en-us']||r.id}));
+      const rows=balance.balance?.skills||[];
+      abilityData.buffs=rows.filter(r=>buffEffects.has(r.effect)).map(r=>({key:'status.'+r.id,name:r.name}));
+      abilityData.debuffs=rows.filter(r=>!buffEffects.has(r.effect)).map(r=>({key:'status.'+r.id,name:r.name}));
+      for(const rows of Object.values(abilityData))for(const r of rows)labels[r.key]=r.name+' · '+r.key;
+      drawAssignments();drawTiles();
+    }catch(error){if(generation===abilityGeneration&&sectionMode==='buffs')node('status').textContent='Skills catalog unavailable: '+error.message}
+  }
+  const abilityHint=document.createElement('p');abilityHint.className='muted';abilityHint.hidden=true;
+  const abilityTabs=document.createElement('div');abilityTabs.className='actions';abilityTabs.hidden=true;
+  for(const [kind,title] of [['skills','Skills'],['buffs','Buffs'],['debuffs','Debuffs']]){
+    const b=document.createElement('button');b.type='button';b.textContent=title;b.dataset.kind=kind;
+    b.onclick=()=>{abilityKind=kind;abilityHint.textContent=kind==='debuffs'?'Debuff icon assignments are saved, but debuff HUD is not implemented.':kind==='buffs'?'Shop buffs use assigned icons in HUD; existing masks remain fallback. Other variants have no active HUD yet.':'Icons for registered player skills.';for(const x of abilityTabs.children)x.classList.toggle('primary',x===b);node('control-search').value='';drawAssignments();drawTiles()};
+    abilityTabs.append(b);
+  }
+  abilityTabs.firstElementChild.classList.add('primary');
+  document.getElementById('interface-gameplay-panel').insertBefore(abilityTabs,document.querySelector('#interface-gameplay-panel .icon-editor-toolbar'));
+  abilityTabs.after(abilityHint);
   const load = (section) => {
-    if (section === 'gameplay') { runGameplay(() => refreshGameplay()); return; }
+    if (section === 'gameplay' || section === 'buffs') { if(library){drawAssignments();drawTiles();if(section==='buffs')loadAbilities();}else runGameplay(async()=>{await refreshGameplay();if(sectionMode==='buffs')await loadAbilities();}); return; }
     if (section === 'hud-controls') { window.game1HudControlsOpen?.(); return; }
     if (loaded.has(section)) return;
-    const monsters = section === 'monsters';
-    const host = document.getElementById(monsters ? 'monster-icon-atlas-preview' : 'buff-icon-preview');
+    const host = document.getElementById('monster-icon-atlas-preview');
     if (!host) return;
     loaded.add(section);
-    fetch(monsters ? 'monster-icons/catalog.json' : 'buff-icons/catalog.json?v=547', {cache:'no-store'})
+    fetch('monster-icons/catalog.json', {cache:'no-store'})
       .then(r => { if (!r.ok) throw Error(r.status); return r.json(); })
-      .then(data => host.replaceChildren(...data.tiles.map(tile => monsters ? monsterTile(data, tile) : buffTile(data, tile))))
+      .then(data => host.replaceChildren(...data.tiles.map(tile => monsterTile(data, tile))))
       .catch(err => { loaded.delete(section); host.textContent = 'Icon catalog unavailable: ' + err.message; });
   };
   const open = (section) => {
+    sectionMode=section;++abilityGeneration;
+    abilityTabs.hidden=section!=='buffs';abilityHint.hidden=section!=='buffs';if(section==='buffs'&&!abilityHint.textContent)abilityHint.textContent='Icons for registered player skills.';
+    document.querySelector('#interface-gameplay-panel h3').textContent=section==='buffs'?'Skills · Buffs · Debuffs':'Gameplay icon assignments';
     for (const id of panels) {
       const active = id === section;
       const button = document.getElementById(`interface-nav-${id}`);
-      document.getElementById(`interface-${id}-panel`).hidden = !active;
+      document.getElementById(`interface-${id}-panel`).hidden = !(id==='gameplay' ? section==='gameplay'||section==='buffs' : active && id!=='buffs');
       button.classList.toggle('primary', active);
       button.setAttribute('aria-pressed', String(active));
     }

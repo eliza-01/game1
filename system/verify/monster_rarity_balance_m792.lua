@@ -6,7 +6,7 @@ local byType = {melee = {}, ranged = {}}
 for _, row in ipairs(registry.monsters) do byType[row.type][row.level] = row end
 local function baseAt(level, kind) return byType[kind][level] end
 local offsets, curve = registry.monsterRarityOffsets, registry.monsterRarityCurve
-local fields = {"hp", "damage", "critChance", "xp", "gold"}
+local fields = {"hp", "damage", "critChance", "xp"}
 local count = 0
 for _, row in ipairs(registry.monsters) do
     for tier, offset in pairs(offsets) do
@@ -29,8 +29,4 @@ assert(not pcall(resolver.Resolve, first, "hard", baseAt, offsets, curve))
 assert(not pcall(resolver.Resolve, {id="bad", level=1, type="melee"}, "uncommon", baseAt, offsets, curve))
 assert(not pcall(resolver.Resolve, {id="bad", level=36, type="melee"}, "hero", baseAt, offsets, curve))
 assert(not pcall(resolver.Resolve, {id="bad", level=1, type="unknown"}, "origin", baseAt, offsets, curve))
-for _, row in ipairs(registry.resolvedSkilledMonsters) do
-    assert(resolver.Resolve(row, "origin", baseAt, offsets, curve).damage == row.damage)
-    assert(not pcall(resolver.Resolve, row, "uncommon", baseAt, offsets, curve))
-end
 print("420 combinations PASS")

@@ -1,5 +1,7 @@
 # M529 · Skills / Skilled Monsters / Sky Test
 
+> Исторический документ. С 23.12.2026 Skilled Monsters и отдельный GP-стенд удалены; общий каталог эффектов сохранён, см. актуальную спецификацию.
+
 ## Данные и владельцы
 
 `config/balance/gameplay.json` schema 4 — единственный редактируемый источник. `skills` содержит ID, имя, owner, effect, длительность, cooldown, power и tick. `skilledMonsters` — тестовые конфигурации (уровень, melee/ranged, список ссылок на skillId, флаг downgrade, trigger и HP threshold). `test.skilledEnabled` управляет созданием секции. 70 обычных записей M527, предметы и уровни не изменены. Каталог доступен через Database → Skills (Monsters / Characters, Debuff / Buff); Characters пока пуст. Options → Debug / TestPlace → Skilled Monsters редактирует конфигурации того же API с optimistic revision. До 24 профилей по 8 разных эффектов, до 64 навыков. Сохранение через существующую пару source/registry с backup/rollback. Никаких прав на игровые мутации через каталог из клиента.

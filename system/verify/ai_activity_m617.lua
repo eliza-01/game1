@@ -14,7 +14,7 @@ local m,a=agent()
 assert(Policy.Enabled and Policy.MonsterDelay(m,0,.1)==.3)
 assert(math.abs(Policy.MonsterDelay(m,.15,.1)-.15)<1e-8)
 a.MonsterAggressive=false; assert(Policy.MonsterDelay(m,0,.1)==2)
-for _,field in ipairs({'target','attacking','returning','retaliating','homeRecall','specialCast','retreatPending','attackPursuitActive'}) do
+for _,field in ipairs({'target','attacking','returning','retaliating','homeRecall','retreatPending','attackPursuitActive'}) do
     m[field]=true; assert(Policy.MonsterDelay(m,0,.1)==.1,field); m[field]=nil
 end
 for _,state in ipairs({'Chase','Attack','Return','Aggro','Retreat','BlockedWait','Climb','Retry','RescueRoute','HomeRecall'}) do

@@ -124,7 +124,6 @@ for _,kind in ipairs({'Monster','NPC'}) do
     L.CopyTemplateMetadata(entity,source)
     assert(source.cloneCount==nil and entity:GetAttribute('Game1ModelAssetId')=='42' and entity.tags[1]=='source-tag')
     assert(entity.ModelStreamingMode=='Atomic')
-    if kind=='Monster' then entity:SetAttribute('MonsterSkillCaster',true) end
     local before=root.CFrame
     assert(not pcall(L.AttachRig,entity,root,source,surface,0,kind=="NPC" and "Monster" or "NPC"))
     assert(source.cloneCount==nil)
@@ -140,7 +139,7 @@ for _,kind in ipairs({'Monster','NPC'}) do
     near(collider.CFrame.Position.Y,-9); near(collider.Size.X,4); near(collider.Size.Y,6); near(collider.Size.Z,2)
     local weld=root:FindFirstChild('RootColliderWeld'); assert(weld.Part0==root and weld.Part1==collider)
     local vw=collider:FindFirstChild('VisualRootWeld'); assert(vw.Part0==collider and vw.Part1==visual:FindFirstChild('RootPart',true))
-    assert(vw.ClassName==(kind=='Monster' and 'Weld' or 'WeldConstraint'))
+    assert(vw.ClassName=='WeldConstraint')
     assert(not pcall(L.AttachRig,entity,root,source,surface,0,kind))
     L.Publish(entity,root,destination); assert(root.networkOwnerSet and entity.Parent==destination)
     entity:SetAttribute("CombatHitboxCount",1); L.MarkRigReady(entity); assert(entity:GetAttribute('Game1MnpcRigReady')==true)

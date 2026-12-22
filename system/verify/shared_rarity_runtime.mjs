@@ -23,6 +23,7 @@ const paths = {
     CharacterAttackCadence: 'src/shared/combat/CharacterAttackCadence.luau',
     DamageService: 'src/server/combat/DamageService.luau',
     GameplayWorldHuntingPlan: 'src/server/dev/GameplayWorldHuntingPlan.luau',
+    GameplayGuidedPlan: 'src/server/dev/GameplayGuidedPlan.luau',
     MonsterSpawnRegistry: 'src/server/monster/MonsterSpawnRegistry.luau',
     MonsterRarity: 'src/shared/monster/MonsterRarity.luau',
     WeaponRegistry: 'src/shared/weapon/WeaponRegistry.luau',
@@ -104,6 +105,19 @@ end
     + Object.entries(paths).map(([name, path]) => 'factories.' + name + '=function()\n' + read(path) + '\nend\n').join('')
     + String.raw`
 local b=require(path('Balance'))
+local trials=require(path('GameplayGuidedPlan')).Build()
+assert(#trials==30)
+local groups={}
+for _,trial in ipairs(trials) do
+    local row=assert(b.Monster(trial.monsterId))
+    assert(row.level==30 and trial.level==30 and trial.distance==36 and trial.count==1)
+    assert(trial.monsterType=='melee' or trial.monsterType=='ranged')
+    local key=trial.weaponType..':'..trial.monsterType
+    groups[key]=(groups[key] or 0)+1
+end
+for _,count in pairs(groups) do assert(count==3) end
+assert(b.Monster('skilled_poison')==nil and b.Skill('skill_poison')~=nil)
+print('PASS GP: 30 regular trials, retired profiles absent, shared skill intact')
 local palette=require(path('MonsterRarity'))
 local weapons=require(path('WeaponRegistry'))
 local tiers={'uncommon','rare','mystic','immortal','hero'}

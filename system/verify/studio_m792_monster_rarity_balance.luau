@@ -4,7 +4,7 @@ local Balance = require(balanceFolder:WaitForChild("Balance"))
 local registry = require(balanceFolder:WaitForChild("BalanceRegistry"))
 assert(Balance.MaxLevel == 35 and #Balance.Monsters == 70)
 assert(Balance.MaxMonsterEffectiveLevel == 84 and Balance.MonsterAt(36, "melee") == nil)
-local fields = {"hp", "damage", "critChance", "xp", "gold"}
+local fields = {"hp", "damage", "critChance", "xp"}
 local count = 0
 for _, row in ipairs(Balance.Monsters) do
     for tier, offset in pairs(Balance.MonsterRarityOffsets) do
@@ -27,7 +27,7 @@ for _, kind in ipairs({"melee", "ranged"}) do
     for _, tier in ipairs(tiers) do
         local result = Balance.ResolveMonsterRarity(Balance.MonsterAt(1, kind), tier)
         print("[M792]", kind, tier, "effective", result.effectiveLevel, "HP", result.hp,
-            "ATK", result.damage, "Crit", result.critChance, "XP", result.xp, "Gold", result.gold)
+            "ATK", result.damage, "Crit", result.critChance, "XP", result.xp)
     end
 end
 print("[M792] PASS: 420 rarity combinations; base cap and IDs unchanged")

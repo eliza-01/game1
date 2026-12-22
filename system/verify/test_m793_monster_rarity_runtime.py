@@ -75,11 +75,11 @@ class RarityRuntime(unittest.TestCase):
         self.assertEqual(spawn.count('MonsterInitialAttributes.Apply'), 1)
         self.assertIn('TintRuntime.Attach(model, nextVisual)', spawn)
         self.assertIn('TintRuntime.Register(model, visual, definition, template)', spawn)
-        for attribute in ('MonsterEffectiveLevel', 'MonsterRarity', 'BaseMaxHP', 'RewardXP', 'RewardGold'):
+        for attribute in ('MonsterEffectiveLevel', 'MonsterRarity', 'BaseMaxHP', 'RewardXP'):
             for name in ('MnpcDemandLifecycle', 'MnpcVisualRig', 'ActorPhysicalSleep'):
                 self.assertNotIn('SetAttribute("'+attribute+'"', read('src/server/actor/'+name+'.luau'))
         self.assertIn('spawnReserved(state)', read('src/server/monster/MonsterPopulationController.luau'))
-        for key in ('RewardXP','RewardGold'):
+        for key in ('RewardXP',):
             self.assertIn('target:GetAttribute("'+key+'")', read('src/server/character/CharacterProgressionService.luau'))
         self.assertIn('agent.model:GetAttribute("Damage")', read('src/server/actor/ActorAttackExecutor.luau'))
         self.assertIn('attacker:GetAttribute("CritChance")', read('src/server/combat/DamageService.luau'))

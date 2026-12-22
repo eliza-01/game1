@@ -24,7 +24,7 @@ class RarityBalance(unittest.TestCase):
         self.data = b.load()
 
     def test_contract_and_projection(self):
-        self.assertEqual(self.data['schemaVersion'], 7)
+        self.assertEqual(self.data['schemaVersion'], 11)
         self.assertEqual(len(self.data['levels']), 35)
         self.assertEqual(len(self.data['monsters']), 70)
         self.assertEqual(rarity.PROFILES, monster_evolution.PROFILES)
@@ -64,7 +64,7 @@ class RarityBalance(unittest.TestCase):
             self.assertEqual([r['level'] for r in rows], list(range(36, 85)))
             for i, row in enumerate(rows, 1):
                 self.assertEqual(set(row), set(rarity.STAT_FIELDS) | {'level'})
-                for key in ('hp', 'damage', 'xp', 'gold'):
+                for key in ('hp', 'damage', 'xp'):
                     # Independent expression of the documented linear growth.
                     expected = int(bases[-1][key] + max(0, bases[-1][key]-bases[-6][key])*i/5 + .5)
                     self.assertEqual(row[key], expected)

@@ -51,7 +51,7 @@ local script={Parent=obj("Folder","parent")};script.Parent.Parent=obj("Folder","
 local packages={}
 local noBone=false
 local cache={
- BalanceRegistry={rules={critChance=5,upgradePercent=6.67,maxUpgrade=10},test={},monsters={},skills={},armor={},resolvedSkilledMonsters={},
+ BalanceRegistry={rules={critChance=5,upgradePercent=6.67,maxUpgrade=10},test={},monsters={},skills={},armor={},
   monsterModels={},monsterRarityCurve={maxEffectiveLevel=70},weaponBindings={hammer=sw.id},levels={{level=1}},weapons={sw,ax,du,bow,big}},
  WeaponRegistry={weapons={hammer=visual,empty=empty,absent=absent}},
  MonsterRarityBalance={}, EquipmentGrade={ForLevel=function()return "-",1 end},

@@ -1,5 +1,6 @@
 """Monster attack delay: canonical edit, validation, CAS, and export."""
 from copy import deepcopy
+from skill_legacy_fixture import legacy_skills
 import json,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -14,12 +15,9 @@ class MonsterAttackDelay(unittest.TestCase):
     def setUp(self):
         self.data=b.load()
         self.assertEqual(len(self.data['monsters']),70)
-    def test_defaults_projection_and_skilled_inheritance(self):
+    def test_defaults_projection(self):
         self.assertTrue(all(type(r['attackDelayMs']) is int and 0<=r['attackDelayMs']<=5000 for r in self.data['monsters']))
         self.assertEqual(b.OUTPUT.read_text(encoding='utf8'),b.render(self.data))
-        for r in skills.resolve(self.data):
-            original=next(x for x in self.data['monsters'] if x['id']==r['baseId'])
-            self.assertEqual(r['attackDelayMs'],original['attackDelayMs'])
     def test_validation(self):
         for v in [-1,5001,0.5,'300',True,float('nan')]:
             draft=deepcopy(self.data);draft['monsters'][0]['attackDelayMs']=v
@@ -48,7 +46,7 @@ class MonsterAttackDelay(unittest.TestCase):
                 self.assertEqual(api.write('/api/balance',lambda:{'balance':invalid,'revision':result['revision']},deps)[0],400)
                 self.assertEqual(b.load(),draft)
     def test_legacy_recovery_is_explicit_and_stat_preserving(self):
-        old=deepcopy(self.data);old['schemaVersion']=6;old.pop('monsterLoot')
+        old=deepcopy(self.data);old['schemaVersion']=6;old['skills']=legacy_skills(old['skills']);old.pop('monsterLoot');old.pop('monsterDebuffs')
         for row in old['monsters']: row.pop('attackDelayMs')
         saved=deepcopy(old)
         with self.assertRaises(ValueError): b.validate(old)
@@ -56,8 +54,8 @@ class MonsterAttackDelay(unittest.TestCase):
         self.assertEqual(old,saved)
         self.assertTrue(all(r['attackDelayMs']==300 for r in prepared['monsters']))
         self.assertEqual([{k:v for k,v in r.items() if k!='attackDelayMs'} for r in prepared['monsters']],old['monsters'])
-        self.assertEqual({k:v for k,v in prepared.items() if k not in ('monsters','schemaVersion','monsterLoot')},{k:v for k,v in old.items() if k not in ('monsters','schemaVersion','monsterLoot')})
-        self.assertEqual(prepared['schemaVersion'],7);self.assertEqual(prepared['monsterLoot'],{})
+        self.assertEqual({k:v for k,v in prepared.items() if k not in ('monsters','schemaVersion','monsterLoot','monsterDebuffs','skills')},{k:v for k,v in old.items() if k not in ('monsters','schemaVersion','monsterLoot','monsterDebuffs','skills')})
+        self.assertEqual(prepared['schemaVersion'],11);self.assertEqual(prepared['monsterLoot'],{})
         self.assertEqual(b.migrate_saved_rarities(prepared),prepared)
         b.validate(prepared);self.assertIn('[\"attackDelayMs\"] = 300',b.render(prepared))
         prepared['monsters'][0]['attackDelayMs']=725
@@ -69,7 +67,7 @@ class MonsterAttackDelay(unittest.TestCase):
             self.assertEqual(json.loads(src.read_text(encoding='utf8')),prepared)
             with patch.object(b,'SOURCE',src),patch.object(b,'OUTPUT',out): self.assertEqual(b.load(),prepared)
     def test_legacy_rarity_and_delay_migrate_together(self):
-        old=deepcopy(self.data);old['schemaVersion']=6;old.pop('monsterLoot')
+        old=deepcopy(self.data);old['schemaVersion']=6;old['skills']=legacy_skills(old['skills']);old.pop('monsterLoot');old.pop('monsterDebuffs')
         for row in old['monsters']: row.pop('attackDelayMs')
         offsets=old['monsterRarityOffsets'];offsets['hard']=offsets.pop('uncommon')
         old['weapons'][0]['rarity']='mythical'

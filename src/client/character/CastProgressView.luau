@@ -41,6 +41,9 @@ function View.Play(player: Player, actor: Model, durationMs: number): (() -> ())
     track.BackgroundColor3 = Color3.fromRGB(20, 33, 54)
     track.BorderSizePixel = 0
     track.Parent = gui
+    local trackCorner = Instance.new("UICorner")
+    trackCorner.CornerRadius = UDim.new(0.5, 0)
+    trackCorner.Parent = track
 
     local fill = Instance.new("Frame")
     fill.Name = "Remaining"
@@ -50,6 +53,9 @@ function View.Play(player: Player, actor: Model, durationMs: number): (() -> ())
     fill.BackgroundColor3 = Color3.fromRGB(76, 174, 255)
     fill.BorderSizePixel = 0
     fill.Parent = track
+    local fillCorner = Instance.new("UICorner")
+    fillCorner.CornerRadius = UDim.new(0.5, 0)
+    fillCorner.Parent = fill
 
     -- The local tween needs no server-clock sample or per-frame Lua update.
     local tween = TweenService:Create(fill, TweenInfo.new(durationMs / 1000, Enum.EasingStyle.Linear), {

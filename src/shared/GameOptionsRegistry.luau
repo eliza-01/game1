@@ -340,8 +340,8 @@ return table.freeze({
 			quantity = 100,
 		})}),
 	startPlot = table.freeze({
-		selectionEnabled = true,
-		debugEnabled = true,
+		selectionEnabled = false,
+		debugEnabled = false,
 		debugPlotIndex = 31,
 		debugHouseSlug = "house_level2_01",
 	}),

@@ -12,7 +12,7 @@ class SharedAttackAndBlend(unittest.TestCase):
     def test_shared_runtime_boundary(self):
         npc=src('src/server/npc/NpcCombatAIService.luau');monster=src('src/server/monster/MonsterAttackExecutor.luau');core=src('src/server/actor/ActorAttackExecutor.luau')
         self.assertIn('Executor.Begin(agent, target, row, percent, timing',npc)
-        self.assertIn('Executor.Begin(agent, target, row, timing.animationSpeedPercent, timing',monster)
+        self.assertIn('Executor.Begin(agent, target, row, resolved.animationSpeedPercent, resolved',monster)
         self.assertIn('Timeline.ResolveForDuration',monster)
         for adapter in (npc,monster):
             self.assertNotIn('DamageService.Apply(',adapter)

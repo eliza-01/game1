@@ -185,6 +185,7 @@ art.Bindings = table.freeze({
     ["skill.house_teleport"] = table.freeze({Image = "rbxassetid://122568458367374", Rect = table.freeze({512, 0, 128, 128})}),
     ["skill.town_teleport"] = table.freeze({Image = "rbxassetid://122568458367374", Rect = table.freeze({512, 128, 128, 128})}),
     ["soup"] = table.freeze({Image = "rbxassetid://114337879063725", Rect = table.freeze({384, 640, 128, 128})}),
+    ["status.skill_poison"] = table.freeze({Image = "rbxassetid://114337879063725", Rect = table.freeze({0, 640, 128, 128})}),
     ["steel"] = table.freeze({Image = "rbxassetid://114337879063725", Rect = table.freeze({512, 384, 128, 128})}),
     ["strawberry"] = table.freeze({Image = "rbxassetid://114337879063725", Rect = table.freeze({512, 640, 128, 128})}),
     ["sword"] = table.freeze({Image = "rbxassetid://129750233077640", Rect = table.freeze({0, 0, 128, 128})}),

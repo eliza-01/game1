@@ -8,26 +8,15 @@ from services import game_balance as b, skill_balance as s
 def read(path): return (ROOT/path).read_text(encoding='utf8')
 
 class TargetedStatus(unittest.TestCase):
-    def test_durations_and_generated_downgrade(self):
+    def test_shared_effect_durations(self):
         data=b.load(); rows={x['effect']:x for x in data['skills']}
         self.assertEqual({k:rows[k]['duration'] for k in ('poison','bleed','slow','root','silence','stun')},dict(poison=10,bleed=10,slow=10,root=5,silence=5,stun=3))
         self.assertEqual(rows['slow']['power'],40)
         for effect in ('poison','bleed'):
-            self.assertEqual(rows[effect]['duration']/rows[effect]['tick'],10)
-        for r in s.resolve(data):
-            base=next(x for x in data['monsters'] if x['id']==r['baseId'])
-            expected={'skilled_poison':72,'skilled_bleed':74,'skilled_slow':77,'skilled_root':70,'skilled_stun':69,'skilled_silence':84,'skilled_might':81,'skilled_haste':81}
-            if r['id'] in expected: self.assertEqual(r['damage'],expected[r['id']])
-            self.assertEqual((r['hp'],r['xp'],r['gold'],r['runSpeed']),(base['hp'],base['xp'],base['gold'],base['runSpeed']))
+            self.assertEqual(rows[effect]['duration']*rows[effect]['ticksPerSecond'],10)
         self.assertEqual(b.render(data),b.OUTPUT.read_text(encoding='utf8'))
-    def test_cast_commits_without_basic_hit_test(self):
-        cast=read('src/server/monster/MonsterSkillCast.luau'); start,commit=cast.split('local committed=false',1)
-        self.assertIn('Target.CanBeginTargetedCast(agent,target)',start)
-        self.assertIn('Target.IsValid(target) and Target.AllowsTarget(agent,target) and Effects.CanCast(model)',start)
-        self.assertIn('agent.specialCast==cast and agent.target==target',start)
-        self.assertIn('while valid() do',commit); self.assertIn('Effects.Apply(model,victim,skill',commit)
-        self.assertNotIn('AttackStillConnects',cast); self.assertNotIn('CanBeginTargetedCast',commit)
-        normal=read('src/server/monster/MonsterAttackExecutor.luau'); self.assertIn('TargetPolicy.AttackStillConnects(agent, target)',normal)
+    def test_normal_hit_contract(self):
+        normal=read('src/server/actor/ActorAttackExecutor.luau'); self.assertIn('policy.target.AttackStillConnects(agent, target)',normal)
         policy=read('src/server/monster/MonsterTargetPolicy.luau'); begin,hit=policy.split('local function attackStillConnects',1)
         self.assertIn('withinAttackRange(agent, target) and hasLineOfSight(agent, target)',begin)
         # M536 removes only the normal hit's facing gate, not range/LOS.

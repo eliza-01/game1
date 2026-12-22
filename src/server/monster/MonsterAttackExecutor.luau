@@ -9,21 +9,29 @@ local TargetPolicy = require(script.Parent:WaitForChild("MonsterTargetPolicy"))
 local CombatState = require(script.Parent:WaitForChild("MonsterCombatState"))
 local Presentation = require(script.Parent:WaitForChild("MonsterCombatPresentation"))
 local Retreat = require(script.Parent:WaitForChild("MonsterRangedRetreat"))
-local Special = require(script.Parent:WaitForChild("MonsterSkillCast"))
 local Executor = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorAttackExecutor"))
+local Debuffs = require(script.Parent:WaitForChild("MonsterDebuffAttack"))
 local MonsterAttackExecutor = {}
 MonsterAttackExecutor.PursuitSpeedMultiplier = Executor.PursuitSpeedMultiplier
 local Policy = table.freeze({
     prefix = "Monster", lastDamageAttribute = "LastMonsterAttackDamage", target = TargetPolicy, trace = Trace,
     SetState = CombatState.SetState, PlayAttack = Presentation.PlayAttack, StopAttack = Presentation.StopAttack,
     PublishPursuitSpeed = Presentation.PublishAttackPursuitPlaybackSpeed,
+    BeginSpecial = Debuffs.Begin,
+    OnSpecialHit = function(agent, target, timing, connects)
+        return Debuffs.Hit(agent,target,timing,connects,timing.debuffRandom)
+    end,
     OnFinish = function(agent, target)
+        Debuffs.Cancel(agent)
         if agent.target == target and TargetPolicy.IsValid(target) and TargetPolicy.IsAggressive(agent) then
             agent.model:SetAttribute("MonsterAttackPhase", "Cooldown")
             Presentation.PlayCombatIdle(agent)
         end
     end,
 })
+
+-- Lifecycle cancellation is separate from pending attack preparation.
+MonsterAttackExecutor.CancelCast = Debuffs.Cancel
 
 -- Invalidate a waiting normal attack without affecting a live attack or skill.
 function MonsterAttackExecutor.CancelPending(agent: any)
@@ -69,7 +77,6 @@ function MonsterAttackExecutor.Begin(agent: any, target: Model, movement: any, r
     if agent.pendingNormalAttack then return end
     if not agent.active or not agent.poseBinding:IsReady() or agent.attacking
         or agent.model:GetAttribute("SkillStunned") == true or os.clock() < agent.nextAttackAt then return end
-    if Special.TryBegin(agent,target) then return end
     local row = Presentation.WeightedRow(agent.attackRows, random)
     if not row then return end
     local ranged = Retreat.IsRanged(agent.model)
@@ -86,8 +93,14 @@ function MonsterAttackExecutor.Begin(agent: any, target: Model, movement: any, r
             return
         end
         agent.pendingNormalAttack = nil
-        -- At this point only the animation/retreat budget remains in the cycle.
-        Executor.Begin(agent, target, row, timing.animationSpeedPercent, timing, movement, Policy, cadence.remaining, ranged)
+        -- Selection happens once, immediately before the attack begins.
+        local choice = Debuffs.Select(agent,target,random)
+        local special = choice and Debuffs.Timing(timing,choice)
+        local resolved = special or timing
+        if special then special.debuffRandom = random end
+        -- Keep the original post-Hit recovery and ranged-retreat budgets.
+        local remaining = resolved.duration + (cadence.remaining-timing.duration)
+        Executor.Begin(agent, target, row, resolved.animationSpeedPercent, resolved, movement, Policy, remaining, ranged)
     end
     if cadence.delay <= 0 then start() else task.delay(cadence.delay, start) end
 end

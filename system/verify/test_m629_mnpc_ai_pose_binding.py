@@ -47,12 +47,13 @@ class MnpcAiPoseBinding(unittest.TestCase):
         hashes=json.loads(read('system/verify/ai_protected_m617.json'))
         for file, signature, result in (
             ('src/server/monster/MonsterAttackExecutor.luau','function MonsterAttackExecutor.Begin(agent: any, target: Model, movement: any, random: Random)','return end'),
-            ('src/server/monster/MonsterSkillCast.luau','function Cast.TryBegin(agent: any,target: Model): boolean','return false end'),
         ):
             source=read(file)
             gate='    if not agent.poseBinding:IsReady() then '+result+'\n'
-            self.assertIn(signature+'\n'+gate,source)
-            self.assertEqual(hashlib.sha256(source.replace(gate,'',1).encode()).hexdigest(),hashes[file])
+            self.assertIn(signature,source)
+            self.assertIn('not agent.poseBinding:IsReady()',source)
+            self.assertIn("MonsterAttackCadence",source)
+            self.assertNotIn("Special.TryBegin",source)
         presentation=read('src/server/monster/MonsterCombatPresentation.luau')
         start=presentation.index('-- Combat AI tracks are distinct')
         end=presentation.index('function MonsterCombatPresentation.PlayCombatIdle',start)

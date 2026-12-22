@@ -7,7 +7,6 @@ Balance.Test = Registry.test
 Balance.Weapons = Registry.weapons
 Balance.Monsters = Registry.monsters
 Balance.Skills = Registry.skills
-Balance.SkilledMonsters = Registry.resolvedSkilledMonsters
 Balance.RarityTiers = Registry.rarityTiers
 function Balance.RarityLabel(tier: any): string?
     if type(tier) ~= "string" then return nil end
@@ -33,7 +32,6 @@ for _, row in ipairs(Registry.monsters) do
     local slug = Registry.monsterModels[row.id]
     if slug and not primaryMonsterByModel[slug] then primaryMonsterByModel[slug] = row end
 end
-for _, row in ipairs(Registry.resolvedSkilledMonsters) do monsters[row.id] = row end
 for _, row in ipairs(Registry.armor) do armor[row.id] = row end
 for level = 2, #Registry.levels do
     thresholds[level] = thresholds[level - 1] + Registry.levels[level - 1].xpNext
@@ -75,6 +73,10 @@ function Balance.Monster(id: string): any?
     return monsters[id]
 end
 -- Explicit profile ID only; rarity never changes the authored loot table.
+local EMPTY_DEBUFFS = table.freeze({})
+function Balance.MonsterDebuffs(id: string): any
+    return Registry.monsterDebuffs[id] or EMPTY_DEBUFFS
+end
 function Balance.MonsterLoot(id: string): any
     local profiles = Registry.monsterLoot
     return if profiles then profiles[id] or {} else {}

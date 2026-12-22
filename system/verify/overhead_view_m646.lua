@@ -26,7 +26,7 @@ local lang={locale='en-us',Changed=signal(),FromSource=function(s)return s end,C
 local iconCount=0
 local icons={Create=function(parent) iconCount=iconCount+1;local p=Instance.new('Frame');p.Parent=parent;return p,{} end,DangerColor=function()return 'danger' end}
 local node={};node.Parent=node;function node:WaitForChild(k) if k=='localization' or k=='Game1Shared' or k=='monster' or k=='npc' then return self end;return k end
-script={Parent=node};game={GetService=function(_,k)return ({TweenService=tween,TextService=text,ReplicatedStorage=node})[k]end};require=function(k)return ({LanguageState=lang,MonsterIconView=icons,MonsterRarity={StarColor=function()return nil end,NormalColor="red"},NpcText={ModelName=function(m)return m:GetAttribute("NpcDisplayName") end}})[k]end
+script={Parent=node};game={GetService=function(_,k)return ({TweenService=tween,TextService=text,ReplicatedStorage=node})[k]end};require=function(k)return ({LanguageState=lang,MonsterIconView=icons,MonsterDebuffCastView={Destroy=function() end,Update=function()return nil end},MonsterRarity={StarColor=function()return nil end,NormalColor="red"},NpcText={ModelName=function(m)return m:GetAttribute("NpcDisplayName") end}})[k]end
 local View=assert(loadfile(arg[1]))()
 local function model(attrs)
  local m={Name='actor',attrs=attrs,signals={}}

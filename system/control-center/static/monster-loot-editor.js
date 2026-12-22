@@ -1,11 +1,11 @@
 (() => {
  const el=(t,s)=>{let n=document.createElement(t);if(s!==undefined)n.textContent=s;return n};
  let items,art;
- async function catalog(){const [data,images]=await Promise.all([request('/api/items'),window.Game1GameplayItemIcon.library().catch(()=>null)]);if(!Array.isArray(data.items))throw Error('Item catalog unavailable');items=data.items.filter(x=>x.retired!==true&&x.id!==61&&x.slug!=='gold'&&!(x.kind==='currency'&&x.subtype==='wallet'));art=images}
+ async function catalog(){const [data,images]=await Promise.all([request('/api/items'),window.Game1GameplayItemIcon.library().catch(()=>null)]);if(!Array.isArray(data.items))throw Error('Item catalog unavailable');items=data.items.filter(x=>x.retired!==true&&(x.slug!=='gold'||(x.id===61&&x.kind==='currency'&&x.subtype==='stack'))&&!(x.kind==='currency'&&x.subtype==='wallet'));art=images}
  function icon(owner,item){return window.Game1GameplayItemIcon.sprite(owner,item?.iconKey,art,24)}
  window.game1LootOpen=async(row,balance,changed)=>{
  if(document.querySelector('dialog.monster-loot-dialog'))return;const dialog=el('dialog');dialog.className='monster-loot-dialog';
- const title=el('h3','Loot · '+(row.nameEn||row.id)+' · '+row.id),note=el('p','Apply to the shared Database draft, then use Save. XP and Gold are separate.');
+ const title=el('h3','Loot · '+(row.nameEn||row.id)+' · '+row.id),note=el('p','Apply to the shared Database draft, then use Save. XP is separate. Gold is configured like any other item. Loot applies to the base monster profile.');
  const status=el('p','Loading catalog...'),list=el('div'),select=el('select'),add=el('button','Add item'),cancel=el('button','Cancel'),apply=el('button','Apply to draft');
  for(const b of [add,cancel,apply])b.type='button';select.setAttribute('aria-label','Item');add.disabled=apply.disabled=true;
  const bar=el('div');bar.className='monster-loot-actions';bar.append(cancel,apply);

@@ -24,7 +24,7 @@ function RarityBalance.Resolve(base: any, tier: any, baseAt: (number, string) ->
         assert(stats and stats.level == effective, "Missing monster rarity stats")
     end
     return table.freeze({effectiveLevel = effective, hp = stats.hp, damage = stats.damage,
-        critChance = stats.critChance, xp = stats.xp, gold = stats.gold})
+        critChance = stats.critChance, xp = stats.xp})
 end
 
 return table.freeze(RarityBalance)

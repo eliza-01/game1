@@ -151,8 +151,19 @@ def approved(variant):
 
 
 def effective(values):
-    return {state: values.get(state, {'atlas': GAMEPLAY_ATLAS, 'sprite': sprite} if sprite else None)
-            for state, sprite in DEFAULTS.items()}
+    return {**{state: values.get(state, {'atlas': GAMEPLAY_ATLAS, 'sprite': sprite} if sprite else None)
+            for state, sprite in DEFAULTS.items()}, **{state: ref for state, ref in values.items() if state not in DEFAULTS}}
+
+
+def status_keys(root):
+    """Stable IDs from the existing balance owner; no copied skill catalogue."""
+    path = root / 'config/balance/gameplay.json'
+    if not path.exists():
+        return set()
+    data = json.loads(path.read_text(encoding='utf-8'))
+    return {'status.' + row['id'] for row in data.get('skills', [])
+            if isinstance(row, dict) and isinstance(row.get('id'), str)
+            and re.fullmatch(r'skill_[a-z0-9_]{1,40}', row['id'])}
 
 
 def assignments(root):
@@ -161,7 +172,15 @@ def assignments(root):
 
 
 def validate(root, values):
-    if not isinstance(values, dict) or set(values) - DEFAULTS.keys():
+    if not isinstance(values, dict):
+        raise ValueError('Unknown gameplay icon consumer')
+    # Preserve already-saved references if their authoring row is removed.
+    path = folder(root) / CONFIG
+    existing = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    allowed = DEFAULTS.keys() | status_keys(root) | {
+        key for key in existing if isinstance(key, str)
+        and re.fullmatch(r'status\.skill_[a-z0-9_]{1,40}', key)}
+    if set(values) - allowed:
         raise ValueError('Unknown gameplay icon consumer')
     result = {}
     maps = {}
@@ -172,7 +191,7 @@ def validate(root, values):
         if name not in maps: maps[name] = read_map(root,name)
         if ref['sprite'] not in maps[name]['sprites']:
             raise ValueError('Unknown sprite for ' + state)
-        if ref != {'atlas': GAMEPLAY_ATLAS, 'sprite': DEFAULTS[state]}:
+        if ref != {'atlas': GAMEPLAY_ATLAS, 'sprite': DEFAULTS.get(state)}:
             result[state] = ref
     return result
 
@@ -222,7 +241,7 @@ def overview(registry):
                 row['error'] = str(error)
             rows.append(row)
         from services.gameplay_icon_repack import overview as repack_overview
-        return {'atlases':rows, 'defaults':DEFAULTS, 'assignments':current,
+        return {'atlases':rows, 'defaults':{**DEFAULTS, **dict.fromkeys(status_keys(registry.root) | {k for k in current if k.startswith('status.')})}, 'assignments':current,
                 'controlGroups': [{'id': ident, 'label': label, 'keys': keys} for ident,label,keys in CONTROL_GROUPS],
                 'repack': repack_overview(registry, current),
                 'revision':hashlib.sha256(encoded(current)).hexdigest()}

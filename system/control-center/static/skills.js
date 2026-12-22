@@ -200,5 +200,6 @@
     } catch(error) { setStatus('Save failed: '+error.message+' Refresh before retrying.',true); }
     finally {busy=false;updateButtons();}
   });
-  window.game1SkillsLoad=load;
+  // Do not reload and erase an in-progress Character form when changing sections.
+  window.game1SkillsLoad=()=>{if(!snapshot)load()};
 })();

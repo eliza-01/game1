@@ -49,6 +49,9 @@
       "CharacterTemplate": {
         "$path": "modules/CharacterTemplate.luau"
       },
+      "StudioRigBounds": {
+        "$path": "modules/StudioRigBounds.luau"
+      },
       "StudioPrimitiveGeometry": {
         "$path": "modules/StudioPrimitiveGeometry.luau"
       },

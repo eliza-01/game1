@@ -1,0 +1,11 @@
+.section-icon-dialog{border:1px solid var(--line,#49515d);border-radius:12px;padding:0;width:min(520px,calc(100vw - 24px));max-height:min(640px,calc(100vh - 24px));color:var(--text,#eee);background:var(--panel,#20242b);box-shadow:0 12px 50px #0008}
+.section-icon-dialog::backdrop{background:#0009}
+.section-icon-shell{display:flex;flex-direction:column;gap:10px;padding:14px;max-height:min(640px,calc(100vh - 24px))}
+.section-icon-header{display:flex;align-items:center;justify-content:space-between;gap:12px}.section-icon-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.section-icon-close{min-width:32px}
+.section-icon-tabs{display:flex;gap:6px}.section-icon-tabs [aria-selected=true]{outline:2px solid var(--accent,#d5b16b)}
+.section-icon-search{width:100%;box-sizing:border-box}.section-icon-status{font-size:12px;color:var(--muted,#aaa);min-height:1em}
+.section-icon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:5px;overflow:auto;align-content:start;min-height:140px;max-height:360px}
+.section-icon-choice{display:grid;place-items:center;min-width:0;width:100%;height:46px;padding:4px;border:1px solid transparent;border-radius:8px;background:var(--panel2,#2a2e36);cursor:pointer}
+.section-icon-choice:hover,.section-icon-choice:focus-visible{border-color:var(--accent,#d5b16b)}.section-icon-choice[aria-pressed=true]{border:2px solid var(--accent,#d5b16b)}
+.section-icon-art{display:grid;place-items:center;flex:none;overflow:hidden}.section-icon-art img{width:100%;height:100%;object-fit:contain}
+.section-icon-bottom{display:flex;justify-content:space-between;gap:8px}.section-icon-bottom .section-icon-reset{margin-left:auto}

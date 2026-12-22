@@ -1,6 +1,6 @@
 -- Character-only attack cadence policy. Gameplay duration is determined by the
 -- authoritative AttackSpeed stat, never by the authored animation clip length.
--- NPC/monster cadence is intentionally separate.
+-- Monster basic attacks reuse this formula with their own delay/retreat policy. NPC cadence remains separate.
 local CharacterAttackCadence = {}
 
 -- Matches the historical 1.5s male 1HS clip at 50% playback (AttackSpeed 100).

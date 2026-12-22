@@ -33,6 +33,7 @@ local EntityHitboxService = require(CombatRoot:WaitForChild("EntityHitboxService
 local DeathLifecycleService = require(CombatRoot:WaitForChild("DeathLifecycleService"))
 local StudioEconomyMode = require(script.Parent.Parent:WaitForChild("inventory"):WaitForChild("StudioEconomyMode"))
 local WeaponEquipService = require(script.Parent.Parent:WaitForChild("weapon"):WaitForChild("WeaponEquipService"))
+local Inventory = script.Parent.Parent:WaitForChild("inventory")
 
 local CharacterService = {}
 local started = false
@@ -186,7 +187,7 @@ local function canReturn(player: Player, previous: Model?): boolean
 end
 
 createCharacter = function(player: Player, requestedArchetypeId: string?, reviveOnSpawn: boolean?, appearance: any?, spawnOverride: CFrame?,
-    deathReturn: DeathReturn?): (Model?, string?)
+    deathReturn: DeathReturn?, firstWorldArrival: boolean?): (Model?, string?)
     if spawning[player] then
         return nil
     end
@@ -319,6 +320,26 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
             return nil, "retry"
         end
     end
+    if player.Parent ~= Players then
+        EntityHitboxService.Detach(character)
+        character:Destroy()
+        spawning[player] = nil
+        return nil
+    end
+    local starterInventory, starterChange
+    if firstWorldArrival and StudioEconomyMode.SessionOwned and not testFrame then
+        local ok, service, change, reason = pcall(function()
+            local module = Inventory:FindFirstChild("ItemInventoryService")
+            if not module then return nil, nil, "inventory_unavailable" end
+            local items = require(module)
+            local grant, problem = items.PrepareStarter(player, character)
+            return items, grant, problem
+        end)
+        if ok then starterInventory, starterChange = service, change end
+        if not ok or reason then
+            warn("[game1][starter-items] " .. player.Name .. ": " .. tostring(if ok then reason else service))
+        end
+    end
     destroyPreviousCharacter(player)
     player:SetAttribute("SelectedCharacterArchetype", if archetype ~= "bootstrap" then archetype else "")
     character.Parent = Workspace
@@ -330,6 +351,10 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
     player.Character = character
     PlayerSpatialIndex.Invalidate()
     Progression.Attach(player, character)
+    if starterChange then
+        local ok, reason = pcall(starterInventory.Notify, player, starterChange, "starter")
+        if not ok then warn("[game1][starter-items] notify: " .. tostring(reason)) end
+    end
     if appearance then creationSelections[player] = appearance end
     require(script.Parent:WaitForChild("FaceEmotionService")).Bind(character)
     if not equipmentPlan or equipmentPlan.kind == "test" then
@@ -339,7 +364,7 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
             local ok, reason = GameplayTestLoadout.Apply(player, character)
             if not ok then warn("[game1][gameplay-test] " .. tostring(reason)) end
         elseif StudioEconomyMode.SessionOwned then
-            WeaponEquipService.Unequip(character, true)
+            if not character:GetAttribute("EquippedItemInstanceId") then WeaponEquipService.Unequip(character, true) end
         else
             WeaponEquipService.EquipStartup(character)
         end
@@ -518,7 +543,7 @@ function CharacterService.Start()
         creationSettings.enabled == true,
         CharacterService.IsAvailable,
         function(player: Player, archetype: string, selected: any?, location: CFrame?): Model?
-            return createCharacter(player, archetype, nil, selected, location)
+            return createCharacter(player, archetype, nil, selected, location, nil, true)
         end,
         function(archetype: string, selection: any, savedProfile: boolean?): (any?, string?)
             local recipe, checked, reason = CharacterCreationAppearanceService.Resolve(archetype, selection, savedProfile)

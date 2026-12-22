@@ -268,13 +268,17 @@
   const impactValue=(mode,family)=>combatValue(mode,impactSource(family),impactFamily(family));
   const impactSuggestion=(mode,family)=>{const id=`:${family}_${mode}:hit`;return env.groups.some(g=>g.id===id&&g.events.includes('hit'))?id:'';};
   const combatValue=(mode,source,family)=>combatDrafts[`${mode}:${source}:${family||''}`]??(source==='actor'?env.combat?.[mode]?.actor:env.combat?.[mode]?.[source]?.[family])??'';
-  const dirtyEnvironment=()=>interactionEditor?.dirty()||envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length||Object.keys(categoryDrafts).length||Object.keys(combatDrafts).length;
+  const dirtyEnvironment=()=>interactionEditor?.dirty()||progressionEditor?.dirty()||envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length||Object.keys(categoryDrafts).length||Object.keys(combatDrafts).length;
   const zoneDraft=()=>envDrafts.get(envZone)||{...defaults,...env?.zones[envZone]};
   const interactionPage=()=>page==='gameplay-interactions';
-  const interactionEditor=window.game1SoundInteractions?.({
-    root:el('environment-fields'),approved,isPending,preview:id=>previewLibrary(id,envStatus),stopPreview:stopAudio,
-    onChange:dirty=>{el('environment-save').disabled=!dirty;},onError:message=>envStatus(message,'error'),
+  const createBindingEditor=(root,onChange)=>window.game1SoundBindingEditor?.({
+    root,approved,isPending,preview:id=>previewLibrary(id,envStatus),stopPreview:stopAudio,
+    onChange,onError:message=>envStatus(message,'error'),
   });
+  const interactionEditor=createBindingEditor(el('environment-fields'),dirty=>{el('environment-save').disabled=!dirty;});
+  const progressionHost=document.createElement('div');
+  progressionHost.className='sound-wide sound-progression-bindings';
+  const progressionEditor=createBindingEditor(progressionHost);
   function showEnvironment(){
     if(!env)return;
     const previousEditor=el('environment-fields').querySelector('.sound-material-categories');
@@ -294,7 +298,7 @@
         envStatus('Для звуков взаимодействий обнови Control Center и Host Agent.','error');
         return;
       }
-      interactionEditor.render(env,data);
+      interactionEditor.render(env.interactions,env.interactionSections,data);
     }else if(zones){
       if(!locations.some(z=>z.id===envZone))envZone=locations[0]?.id||'';
       el('environment-zone').innerHTML=locations.map(z=>`<option value="${escape(z.id)}">${escape(z.name)}${z.ready?'':' · unavailable'}</option>`).join('');
@@ -316,7 +320,12 @@
       filterCategories();
       el('environment-save').disabled=false;
     }else{
-      el('environment-fields').innerHTML=eventList();
+      const fields=el('environment-fields');
+      fields.innerHTML=eventList();
+      if(page==='gameplay-events'&&Array.isArray(env.progressionSections)&&progressionEditor){
+        progressionEditor.render(env.progression,env.progressionSections,data);
+        fields.lastElementChild.before(progressionHost);
+      }
       el('environment-save').disabled=false;
     }
     el('environment-warnings').textContent=env.warnings.join(' · ');
@@ -325,14 +334,14 @@
   async function refreshEnvironment(){
     const latest=await api('/environment');
     // Refresh metadata after returning from Library/Zones without overwriting dirty drafts or their revision.
-    if(env&&dirtyEnvironment())env={...env,locations:latest.locations,groups:latest.groups,warnings:latest.warnings,interactionSections:latest.interactionSections};
+    if(env&&dirtyEnvironment())env={...env,locations:latest.locations,groups:latest.groups,warnings:latest.warnings,interactionSections:latest.interactionSections,progressionSections:latest.progressionSections};
     else env=latest;
     showEnvironment();
   }
   async function loadEnvironment(){
     if(interactionPage()) [env,data]=await Promise.all([api('/environment'),api()]);
     else env=await api('/environment');
-    interactionEditor?.clear();envDrafts.clear();eventDrafts={};materialDrafts={};categoryDrafts={};combatDrafts={};showEnvironment();
+    interactionEditor?.clear();progressionEditor?.clear();envDrafts.clear();eventDrafts={};materialDrafts={};categoryDrafts={};combatDrafts={};showEnvironment();
   }
   el('environment-zone').onchange=e=>{envZone=e.target.value;showEnvironment();};
   el('environment-fields').onclick=e=>{if(e.target.matches('[data-impact-suggest]')){for(const f of impactRows())for(const m of combatModes){const key=impactKey(m,f),suggestion=impactSuggestion(m,f);if(!impactValue(m,f)&&suggestion)combatDrafts[key]=suggestion;}showEnvironment();return;}if(e.target.matches('[data-category-reset]')){for(const [name,family] of Object.entries(env.materialCategoryDefaults[categorySource]))categoryDrafts[`${categorySource}:${name}`]=family;showEnvironment();}};
@@ -366,7 +375,9 @@
       const profile=Object.fromEntries(Object.keys(eventLabels).map(k=>[k,(keys.includes(k)?eventDrafts[k]:undefined)??env.events[k]??'']));
       const payload={mode:'events',profile,revision:env.revision};
       if(page==='gameplay-events')payload.equipment=Object.fromEntries(env.equipmentEvents.map(e=>[e,Object.fromEntries(env.equipmentTypes.map(k=>[k,eventDrafts[equipmentKey(e,k)]??env.equipment?.[e]?.[k]??'']))]));
+      if(page==='gameplay-events'&&progressionEditor?.dirty())payload.progression=progressionEditor.profile();
       env=await api('/environment',payload);
+      if(page==='gameplay-events')progressionEditor?.clear();
       for(const key of keys)delete eventDrafts[key];
       if(page==='gameplay-events')for(const event of env.equipmentEvents)for(const kind of env.equipmentTypes)delete eventDrafts[equipmentKey(event,kind)];
     }

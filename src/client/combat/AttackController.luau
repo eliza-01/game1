@@ -17,7 +17,7 @@ local UiInputGuard = require(script.Parent.Parent:WaitForChild("UiInputGuard"))
 local NpcModal = require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("NpcModal"))
 local RigidMount = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
     :WaitForChild("rig"):WaitForChild("RigidEquipmentMount"))
-local BowVisual = require(script.Parent:WaitForChild("BowShotVisualController"))
+local BowAmmo = require(script.Parent:WaitForChild("BowAmmoClient"))
 local PosePipeline = require(script.Parent.Parent:WaitForChild("character")
     :WaitForChild("animation"):WaitForChild("PlayerPosePipeline"))
 local AttackController = {}
@@ -41,10 +41,18 @@ function AttackController.SetAttackHeld(source: string, held: boolean)
     repeatInput.SetHeld(source, held)
 end
 
+local function blockedByAmmo(character: Model): boolean
+    local reason = BowAmmo.BlockReason(Players.LocalPlayer, character)
+    if not reason then return false end
+    repeatInput.Clear()
+    BowAmmo.Notice(reason)
+    return true
+end
+
 function AttackController.SetAutomaticAttack(enabled: boolean)
     local character = Players.LocalPlayer.Character
     local accepted = enabled and character ~= nil and character:GetAttribute("LifeState") == "Alive"
-        and character:GetAttribute("Swimming") ~= true
+        and character:GetAttribute("Swimming") ~= true and not blockedByAmmo(character)
         and cameraController and Targeting.AttackAnchor(character, cameraController.AutoAimTarget()) ~= nil
     repeatInput.SetAutomatic(accepted == true)
     return repeatInput.IsAutomatic()
@@ -142,6 +150,7 @@ local function updateAutomatic(character, now, busy): boolean
         clearApproach()
         return false
     end
+    if blockedByAmmo(character) then return false end
     local target, point = cameraController.AutoAimFocus()
     local targetRoot = Targeting.AttackAnchor(character,target)
     local root = character:FindFirstChild("RootCollider")
@@ -243,7 +252,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
         end
 
         if character:GetAttribute("SkillStunned") == true or character:GetAttribute("Swimming") == true then return end
-        if not animationController then return end
+        if not animationController or blockedByAmmo(character) then return end
         local isBow = string.lower(tostring(character:GetAttribute("EquippedWeaponType") or "")) == "bow"
         -- Bow facing starts with Draw, not with the late target snapshot.
         -- This ray is already used by AttackIntent: no additional world raycast
@@ -374,12 +383,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
                     aimDirection = direction,
                     launchOrigin = launchOrigin,
                 })
-                -- Prediction is cosmetic only; the server supplies all contact,
-                -- damage, embedding and correction data on the existing channel.
-                if launchOrigin then
-                    local ok, err = pcall(BowVisual.Predict, character, sequence, launchOrigin, origin, direction)
-                    if not ok then warn("[game1][bow] visual prediction failed: " .. tostring(err)) end
-                end
+                -- Only the server can launch a projectile, after the debit.
             end)
             return
         end

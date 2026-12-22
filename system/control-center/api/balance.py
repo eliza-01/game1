@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from mnpc_asset_naming import model_slug, species_slug, model_variant
 from services import game_balance as balance
 from services import balance_patch_logs, skill_balance, monster_models, monster_rarity_balance, rarity_contract
@@ -41,17 +42,23 @@ def write(path, body, deps):
             balance.sync_monster_aggro(payload.get('changes'),deps['weapons'].snapshot()['items'],deps['monsters'].snapshot()['items'])
             return 200, {'ok': True}
         draft = balance.validate(payload.get('balance'))
-        previous = balance.load()
-        catalog = snapshot(deps)
-        allowed = {r['slug'] for r in catalog['monsterModels']}
-        for identity, slug in draft['monsterModels'].items():
-            if slug != previous['monsterModels'].get(identity) and slug not in allowed:
-                raise ValueError('Unknown monster model: ' + slug)
-        if draft['monsterStub'] != previous['monsterStub'] and draft['monsterStub'] not in {
-                r['kind'] + ':' + r['slug'] for r in catalog['stubModels']}:
-            raise ValueError('Unknown stub model')
-        balance.save(payload.get('balance'),payload.get('revision'),deps['weapons'].snapshot()['items'],deps['monsters'].snapshot()['items'])
-        return 200, snapshot(deps)
+        items = deps.get('items')
+        with getattr(items, 'lock', nullcontext()):
+            previous = balance.load()
+            if balance.loot_references(draft) - balance.loot_references(previous):
+                if items is None:
+                    raise ValueError('Registered item catalog unavailable; cannot add monster loot')
+                balance.validate_new_loot_items(previous, draft, items.snapshot())
+            catalog = snapshot(deps)
+            allowed = {r['slug'] for r in catalog['monsterModels']}
+            for identity, slug in draft['monsterModels'].items():
+                if slug != previous['monsterModels'].get(identity) and slug not in allowed:
+                    raise ValueError('Unknown monster model: ' + slug)
+            if draft['monsterStub'] != previous['monsterStub'] and draft['monsterStub'] not in {
+                    r['kind'] + ':' + r['slug'] for r in catalog['stubModels']}:
+                raise ValueError('Unknown stub model')
+            balance.save(payload.get('balance'),payload.get('revision'),deps['weapons'].snapshot()['items'],deps['monsters'].snapshot()['items'])
+            return 200, snapshot(deps)
     except (ValueError,TypeError) as error:
         return (409 if 'changed elsewhere' in str(error) else 400), {'error': str(error)}
-    except OSError as error: return 500, {'error': str(error)}
+    except (OSError, RuntimeError) as error: return 500, {'error': str(error)}

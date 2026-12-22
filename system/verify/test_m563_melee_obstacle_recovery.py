@@ -24,10 +24,12 @@ class MeleeObstacleRecovery(unittest.TestCase):
         self.assertIn('Navigation.Enabled(agent) or not Retreat.IsRanged(agent.model)', ai)
         self.assertIn('((not Navigation.Enabled(agent) and Retreat.IsRanged(agent.model)) or TargetPolicy.CanBeginTargetedCast(agent,attacker))', ai)
         self.assertIn('not TargetPolicy.CanBeginTargetedCast(agent,target) then\n        action = "Chase"', ai)
-        executor = (BASE / 'MonsterAttackExecutor.luau').read_text()
-        self.assertIn('clear = TargetPolicy.MeleeObstacleClear(agent, target)', executor)
+        adapter = (BASE / 'MonsterAttackExecutor.luau').read_text(encoding='utf8')
+        executor = (BASE.parent / 'actor' / 'ActorAttackExecutor.luau').read_text(encoding='utf8')
+        self.assertIn('target = TargetPolicy', adapter)
+        self.assertIn('clear = policy.target.MeleeObstacleClear(agent, target)', executor)
         self.assertIn('nextObstacleCheck = now + .2', executor)
-        self.assertLess(executor.index('TargetPolicy.AttackStillConnects(agent, target)'), executor.index('DamageService.Apply('))
+        self.assertLess(executor.index('policy.target.AttackStillConnects(agent, target)'), executor.index('DamageService.Apply('))
 
     def test_return_and_navigation_diagnostics(self):
         ai = (BASE / 'MonsterAIService.luau').read_text()

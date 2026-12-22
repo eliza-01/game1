@@ -132,6 +132,29 @@ function Inventory.Create(catalog, maxSlots, newInstanceId, Kind)
         return authoredExchange(owner,costs,results,nil)
     end
 
+    -- Trusted loot credit: one staged batch, with no debits and no client intent.
+    function api.GrantLoot(owner, results)
+        if type(results) ~= "table" or next(results) == nil then return false, owner, "invalid_items" end
+        local exceedsBagCapacity = false
+        for id, quantity in pairs(results) do
+            local item = type(id) == "number" and catalog.Get(id)
+            if not item or (not Kind.IsStack(item) and not (newInstanceId and Kind.IsUnique(item)))
+                or type(quantity) ~= "number" or quantity ~= quantity or quantity < 1
+                or quantity ~= math.floor(quantity) or quantity > 9999 then return false, owner, "invalid_items" end
+            if item.retired then return false, owner, "item_retired" end
+            if quantity > maxSlots * item.maxStack then exceedsBagCapacity = true end
+        end
+        if exceedsBagCapacity then return false, owner, "inventory_full" end
+        return authoredExchange(owner, {}, results, nil)
+    end
+
+    -- Initial ownership only; one staged batch, never a refill of an existing
+    -- bag (even if all its original items were already transferred out).
+    function api.InitializeOwner(owner, results)
+        if revisions[owner] ~= nil then return false, owner, "inventory_already_initialized" end
+        return authoredExchange(owner, {}, results, nil)
+    end
+
     function api.Snapshot(owner)
         local rows = {}
         local slots = owners[owner] or {}

@@ -15,6 +15,7 @@ local Factory = require(CombatShared:WaitForChild("ArrowVisualFactory"))
 local Contact = require(CombatShared:WaitForChild("BowContactPolicy"))
 local EntityHitboxService = require(script.Parent:WaitForChild("EntityHitboxService"))
 local DamageService = require(script.Parent:WaitForChild("DamageService"))
+local Ammo = require(script.Parent:WaitForChild("BowAmmoService"))
 local CombatFeedbackService = require(script.Parent:WaitForChild("CombatFeedbackService"))
 local HitEffectService = require(script.Parent:WaitForChild("HitEffectService"))
 local ContactCues = require(Shared:WaitForChild("audio"):WaitForChild("CombatContactCues"))
@@ -254,7 +255,7 @@ end
 
 -- Server applies damage immediately at the authored Release; the visual arrow
 -- subsequently flies toward the FROZEN point with no collision polling.
-function Service.Release(player: Player, character: Model, snapshot: any, clientAttackId: number): (boolean, number)
+function Service.Release(player: Player, character: Model, snapshot: any, clientAttackId: number): (boolean, number?, string?)
     local root = character:FindFirstChild("RootCollider")
     if not root or not root:IsA("BasePart") or player.Character ~= character
         or character:GetAttribute("LifeState") ~= "Alive"
@@ -308,7 +309,11 @@ function Service.Release(player: Player, character: Model, snapshot: any, client
         localPoint = nil
     end
 
+    -- A valid shot, including a miss or world contact, consumes exactly one
+    -- arrow. No damage, visual or contact audio exists before this debit.
     local slug, arrowRow, speed = Factory.ActiveDefinition()
+    local spent, reason = Ammo.Spend(player, character)
+    if not spent then return false, nil, reason end
     shotSerial += 1
     local flightSeconds = math.max(0.02, (endPoint - from).Magnitude / speed)
     local payload = {
@@ -378,13 +383,6 @@ function Service.Release(player: Player, character: Model, snapshot: any, client
                 if hitPart then hitPart.Name else "no-embedded-arrow"))
     end
     return true, damageDealt
-end
-
-function Service.RejectVisual(player: Player, clientAttackId: number)
-    if remote and player.Parent == Players then
-        remote:FireClient(player, {schemaVersion = 1, shooterUserId = player.UserId,
-            clientAttackId = clientAttackId, rejected = true})
-    end
 end
 
 function Service.Start()

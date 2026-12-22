@@ -50,16 +50,36 @@ end
 
 function Authoring.new(services)
     local plugin, runService, http = services.plugin, services.RunService, services.HttpService
-    local markers = services.markers
+    local markers, visibility = services.markers, services.markerVisibility
     local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 360, 590, 310, 330)
     local dock = plugin:CreateDockWidgetPluginGui("Game1MonsterSpawnAuthoring_v1", info)
     dock.Title = "game1 · Monster Spawns"
     local toolbarButton = services.toolbar:CreateButton("Game1MonsterSpawnAuthoring", "Author monster spawn zones in Studio", "", "Monster Spawns")
     toolbarButton.ClickableWhenViewportHidden = true
+    local tabs = Instance.new("Frame")
+    tabs.Name = "MonsterSpawnTabs"
+    tabs.Size = UDim2.new(1, 0, 0, 38)
+    tabs.BackgroundColor3 = Color3.fromRGB(26, 31, 39)
+    tabs.BorderSizePixel = 0
+    tabs.Parent = dock
+    local tabButtons = {}
+    local function tab(key, caption, index)
+        local item = Instance.new("TextButton")
+        item.Name = caption .. "Tab"
+        item.Position = UDim2.new(index * 0.5, 9, 0, 5)
+        item.Size = UDim2.new(0.5, -12, 0, 28)
+        item.Text = caption; item.TextSize = 16; item.Font = Enum.Font.SourceSansSemibold
+        item.BorderSizePixel = 0; item.Parent = tabs
+        tabButtons[key] = item
+        return item
+    end
+    tab("spawns", "Spawns", 0)
+    tab("monsters", "Monsters", 1)
     local canvas = Instance.new("ScrollingFrame")
     canvas.BackgroundColor3 = Color3.fromRGB(26, 31, 39)
     canvas.BorderSizePixel = 0
-    canvas.Size = UDim2.fromScale(1, 1)
+    canvas.Position = UDim2.fromOffset(0, 38)
+    canvas.Size = UDim2.new(1, 0, 1, -38)
     canvas.CanvasSize = UDim2.new()
     canvas.AutomaticCanvasSize = Enum.AutomaticSize.Y
     canvas.ScrollBarThickness = 6
@@ -82,6 +102,10 @@ function Authoring.new(services)
     content.BackgroundTransparency = 1; content.Size = UDim2.new(1, 0, 0, 0)
     content.AutomaticSize = Enum.AutomaticSize.Y; content.LayoutOrder = 1; content.Parent = canvas
     local catalog, draft, group, selected = nil, nil, nil, nil
+    local page, rebindRecord, copyRecord, copying = "spawns", nil, nil, false
+    local pagePreferences = {}
+    local showAllButton
+    local eyes = {}
     local busy = false
     local searchText, sortKey, descending = "", "name", false
     local placement = nil
@@ -90,7 +114,7 @@ function Authoring.new(services)
         if placement then placement.Update(draft)
         elseif draft.position then markers.UpdatePreview(draft) end
     end
-    local renderList, renderForm
+    local renderList, renderForm, refreshMonsterControls, switchPage, beginPlacement
     local function escape(input)
         if placement and input.KeyCode == Enum.KeyCode.Escape then placement.Cancel() end
     end
@@ -117,7 +141,10 @@ function Authoring.new(services)
         if not ok then setStatus(err) end
     end
     local function clear()
+        showAllButton = nil
+        table.clear(eyes)
         content:ClearAllChildren()
+        canvas.CanvasPosition = Vector2.zero
         local list = Instance.new("UIListLayout")
         list.SortOrder = Enum.SortOrder.LayoutOrder; list.Padding = UDim.new(0, 6); list.Parent = content
         order = 0
@@ -144,6 +171,56 @@ function Authoring.new(services)
             if not busy then callback() end
         end)
         return item
+    end
+    local function updateTabs()
+        for key, item in pairs(tabButtons) do
+            item.BackgroundColor3 = if key == page then Color3.fromRGB(55, 102, 97) else Color3.fromRGB(43, 52, 63)
+            item.TextColor3 = if key == page then Color3.fromRGB(243, 250, 247) else Color3.fromRGB(187, 204, 211)
+            item.AutoButtonColor = key ~= page
+        end
+    end
+    local function eyeState(item, id)
+        local shown = visibility:IsMonsterMarkerVisible(id)
+        item.Name = if shown then "HideSpawnMarker" else "ShowSpawnMarker"
+        item.Text = if shown then "\u{1F441}" else "\u{2298}"
+        item.TextColor3 = if shown then Color3.fromRGB(128, 232, 199) else Color3.fromRGB(165, 176, 190)
+    end
+    refreshMonsterControls = function(id)
+        if showAllButton then showAllButton.Text = "Show all: " .. visibility:GetMonsterVisibilityMode() end
+        if id then
+            if eyes[id] then eyeState(eyes[id], id) end
+        else
+            for key, item in pairs(eyes) do eyeState(item, key) end
+        end
+    end
+    local function spawnControls()
+        showAllButton = button("", function()
+            visibility:SetMonsterVisible(visibility:GetMonsterVisibilityMode() ~= "On")
+        end)
+        showAllButton.Name = "ShowAllMonsterMarkers"
+        refreshMonsterControls()
+    end
+    local function spawnRow(record, caption, selectRecord, copy)
+        local row = Instance.new("Frame")
+        order += 1
+        row.LayoutOrder = order; row.Size = UDim2.new(1, 0, 0, 32)
+        row.BackgroundTransparency = 1; row.Parent = content
+        local eye = line(row, "TextButton", "", 32)
+        eye.Size = UDim2.fromOffset(34, 32); eye.TextSize = 17
+        eyes[record.spawnId] = eye; eyeState(eye, record.spawnId)
+        eye.Activated:Connect(function()
+            if busy or runService:IsRunning() then return end
+            visibility:SetMonsterMarkerVisible(record.spawnId, not visibility:IsMonsterMarkerVisible(record.spawnId))
+        end)
+        local title = line(row, "TextButton", caption, 32)
+        title.Name = "EditSpawn"; title.Size = UDim2.new(1, -86, 1, 0)
+        title.Position = UDim2.fromOffset(38, 0); title.TextTruncate = Enum.TextTruncate.AtEnd
+        title.Activated:Connect(function() if not busy and not runService:IsRunning() then selectRecord() end end)
+        local duplicate = line(row, "TextButton", "Copy", 32)
+        duplicate.Name = "CopySpawn"; duplicate.Size = UDim2.fromOffset(44, 32)
+        duplicate.Position = UDim2.new(1, -44, 0, 0)
+        duplicate.Activated:Connect(function() if not busy and not runService:IsRunning() then copy() end end)
+        return row
     end
     -- Reuse the list rows: typing only toggles visibility; sorting only changes LayoutOrder.
     -- The search field is never rebuilt while it has keyboard focus.
@@ -283,7 +360,7 @@ function Authoring.new(services)
             old.Cancel()
         end
         if draft then markers.ClearPreview(draft.spawnId) end
-        draft, group, selected = nil, nil, nil
+        draft, selected, copying = nil, nil, false
     end
     local function here(record) return tonumber(record.placeId) == game.PlaceId end
     local function refresh(restore)
@@ -297,59 +374,74 @@ function Authoring.new(services)
         end
         setStatus("Database loaded · " .. #catalog.species .. " identities")
     end
-    local function choose(row, existing)
-        selected = row
+    local function choose(row, existing, doCopy)
+        if draft then
+            switchPage("spawns")
+            setStatus("Finish or cancel the current draft first.")
+            return
+        end
+        selected = row; copying = doCopy == true
         local d = catalog.defaults
         draft = if existing then table.clone(existing) else {
             spawnId = "spawn-" .. http:GenerateGUID(false):lower(), placeId = game.PlaceId,
             mapKey = d.mapKey, spawnRadius = d.spawnRadius, maxAlive = d.maxAlive,
             respawnSeconds = d.respawnSeconds, homeRadiusStuds = d.homeRadiusStuds, enabled = d.enabled,
         }
+        if copying then
+            draft.spawnId = "spawn-" .. http:GenerateGUID(false):lower()
+            draft.position, draft.createdAtUtc, draft.updatedAtUtc = nil, nil, nil
+        end
         draft.rarity = if existing then (existing.rarity or "origin") else "origin"
         draft.balanceId = row.id; draft.level = row.level; draft.monsterName = if row.nameEn ~= "" then row.nameEn else row.id
         draft.monsterSlug = ""; draft.aggressive = if existing and type(existing.aggressive) == "boolean" then existing.aggressive else row.aggressive
         draft.deathChase = if existing and type(existing.deathChase) == "boolean" then existing.deathChase else row.deathChase
-        draft.expectedUpdatedAtUtc = if existing then existing.updatedAtUtc else nil
+        draft.expectedUpdatedAtUtc = if existing and not copying then existing.updatedAtUtc else nil
+        rebindRecord, copyRecord = nil, nil
         redrawPreview()
-        renderForm()
+        if page ~= "spawns" then switchPage("spawns") else renderForm() end
+        if copying then beginPlacement() end
     end
-    local function levels(species, existing)
+    local function levels(species)
         group = species; clear()
-        button("‹ Monster list", function() cancelDraft(); renderList() end)
-        label((if species.nameEn ~= "" then species.nameEn else species.key) .. " · " .. species.nameRu)
+        button("< Monsters", function() group = nil; renderList() end)
+        label(speciesName(species) .. "  " .. species.nameRu)
         for _, row in ipairs(species.levels) do
-            button(("Lv.%d · %s · %s"):format(row.level, row.type, if row.ready then (if row.stub then "STUB" else "READY") else "MODEL PENDING"), function() choose(row, existing) end)
+            local state = if row.ready then (if row.stub then "STUB" else "READY") else "MODEL PENDING"
+            button(("Lv.%d  %s  %s"):format(row.level, row.combatMode or row.type, state), function()
+                choose(row, rebindRecord or copyRecord, copyRecord ~= nil)
+            end)
         end
     end
+    beginPlacement = function()
+        local current = draft
+        local ok, err = pcall(function()
+            guard()
+            placement = markers.Place(current, function(point, reason)
+                if not placement or draft ~= current then return end
+                placement = nil
+                if point then
+                    draft.position, draft.yawDegrees = point.position, point.yawDegrees
+                end
+                if not dock.Enabled or runService:IsRunning() then cancelDraft(); return end
+                redrawPreview()
+                renderForm()
+                setStatus(if point then "Position selected. Apply to save to Database." else (reason or "Placement cancelled") .. ". Parameters retained.")
+            end, copying)
+            renderForm()
+            setStatus("Click a world surface. Esc or Cancel stops placement.")
+        end)
+        if not ok then setStatus(err) end
+    end
     renderForm = function()
-        clear()
-        button("‹ Levels / cancel draft", function() cancelDraft(); renderList() end)
-        label(draft.monsterName .. " · Lv." .. selected.level .. " · " .. selected.type)
+        clear(); spawnControls()
+        button(if copying then "< Cancel copy" else "< Cancel draft", function() cancelDraft(); renderList(); setStatus("Draft cancelled.") end)
+        label((if copying then "Copy: " else "") .. draft.monsterName .. "  Lv." .. selected.level .. "  " .. (selected.combatMode or selected.type))
         rarityField()
         if placement then
             button("Cancel placement · Esc", function() placement.Cancel() end)
             label("Click terrain to confirm position. All parameters remain editable.", 38)
         else
-            button(if draft.position then "Move spawn zone" else "Place spawn zone", function()
-                local current = draft
-                local ok, err = pcall(function()
-                    guard()
-                    placement = markers.Place(current, function(point, reason)
-                        if not placement or draft ~= current then return end
-                        placement = nil
-                        if point then
-                            draft.position, draft.yawDegrees = point.position, point.yawDegrees
-                        end
-                        if not dock.Enabled or runService:IsRunning() then cancelDraft(); return end
-                        redrawPreview()
-                        renderForm()
-                        setStatus(if point then "Position selected · Apply to save to Database" else (reason or "Placement cancelled") .. " · Parameters retained")
-                    end)
-                    renderForm()
-                    setStatus("Click a world surface · Esc or Cancel stops placement")
-                end)
-                if not ok then setStatus(err) end
-            end)
+            button(if draft.position then "Move spawn zone" else "Place spawn zone", beginPlacement)
         end
         label(if selected.ready then (if selected.stub then "Stub · " .. tostring(selected.effectiveModelSlug) else "Published model and clips ready") else "Planning only · runtime waits for published model and clips", 40)
         local spawnLabel = label("Spawn radius · turquoise ring")
@@ -390,56 +482,92 @@ function Authoring.new(services)
         if draft.expectedUpdatedAtUtc and not placement then
             button("Delete saved zone", function()
                 -- Separate confirm action, never delete just by opening a form.
-                clear(); label("Delete this spawn zone?", 32)
+                clear(); spawnControls(); label("Delete this spawn zone?", 32)
                 button("Confirm delete", function() run(function()
                     request("/api/monster-spawns/studio-apply", {action="delete", spawnId=draft.spawnId,
                         placeId=draft.placeId, expectedUpdatedAtUtc=draft.expectedUpdatedAtUtc})
-                    markers.Delete(draft.spawnId); cancelDraft(); refresh(false); renderList(); setStatus("Deleted from Database")
+                    markers.Delete(draft.spawnId); visibility:ForgetMonsterMarker(draft.spawnId)
+                    cancelDraft(); refresh(false); renderList(); setStatus("Deleted from Database")
                 end) end)
                 button("Cancel", renderForm)
             end)
         end
     end
-    renderList = function()
+    local function renderMonsters()
+        if group then levels(group); return end
         clear()
-        button("Refresh Database / restore markers", function() run(function() guard(); cancelDraft(); refresh(true); renderList() end) end)
-        if not catalog then return end
+        if not catalog then label("Refresh Database in Spawns to load monsters.", 38); return end
+        if rebindRecord or copyRecord then
+            label("Legacy spawn: choose its Database monster profile.", 38)
+            button("Cancel", function() rebindRecord, copyRecord = nil, nil; switchPage("spawns") end)
+        end
         local section, add, finish, update = pickerControls()
-        local speciesSection = section("MONSTERS · choose species")
+        local speciesSection = section("MONSTERS / choose species")
         for _, species in ipairs(catalog.species) do
             add(speciesSection, button(speciesCaption(species), function() levels(species) end),
                 speciesName(species), minimumLevel(species), species.key)
         end
-        finish(speciesSection)
-        local savedSection = section("SAVED ZONES · current Place")
+        finish(speciesSection); update()
+    end
+    local function selectSaved(record, doCopy)
+        for _, species in ipairs(catalog.species) do
+            for _, row in ipairs(species.levels) do
+                if row.id == record.balanceId then choose(row, record, doCopy); return end
+            end
+        end
+        -- Legacy records retain their model/binding until explicitly re-authored.
+        group = nil
+        if doCopy then copyRecord, rebindRecord = record, nil else rebindRecord, copyRecord = record, nil end
+        switchPage("monsters")
+    end
+    local function renderSpawns()
+        if draft then renderForm(); return end
+        clear(); spawnControls()
+        button("Refresh Database / restore markers", function() run(function() guard(); refresh(true); renderList() end) end)
+        if not catalog then return end
+        local section, add, finish, update = pickerControls()
+        local savedSection = section("SAVED ZONES / current Place")
         for _, record in ipairs(catalog.records) do
             if here(record) then
                 local rarity = record.rarity or "origin"
-                local item = button((record.monsterName or "Monster") .. " · " .. tostring(record.level or "?") .. " · " .. rarity:sub(1,1):upper() .. rarity:sub(2) .. " · " .. (if record.readiness and record.readiness.ready then (if record.stub then "STUB" else "READY") else "PENDING") .. " · " .. record.spawnId:sub(-8), function()
-                    for _, species in ipairs(catalog.species) do
-                        for _, row in ipairs(species.levels) do
-                            if row.id == record.balanceId then choose(row, record); return end
-                        end
-                    end
-                    -- Legacy records retain their model/binding until explicitly re-authored.
-                    clear(); label("Legacy zone · choose Database identity to edit", 40)
-                    button("Cancel", renderList)
-                    local legacySection, legacyAdd, legacyFinish, legacyUpdate = pickerControls()
-                    local choices = legacySection("MONSTERS · choose species")
-                    for _, species in ipairs(catalog.species) do
-                        legacyAdd(choices, button(speciesCaption(species), function() levels(species, record) end),
-                            speciesName(species), minimumLevel(species), species.key)
-                    end
-                    legacyFinish(choices); legacyUpdate()
-                end)
+                local status = if record.readiness and record.readiness.ready then (if record.stub then "STUB" else "READY") else "PENDING"
+                local caption = ("%s  Lv.%s  %s  %s  %s"):format(
+                    record.monsterName or "Monster", tostring(record.level or "?"), rarity:sub(1,1):upper() .. rarity:sub(2), status, record.spawnId:sub(-8))
+                local item = spawnRow(record, caption, function() selectSaved(record, false) end, function() selectSaved(record, true) end)
                 add(savedSection, item, record.monsterName or "Monster", tonumber(record.level), record.spawnId)
             end
         end
         finish(savedSection); update()
     end
+    renderList = function()
+        updateTabs()
+        if page == "monsters" then renderMonsters() else renderSpawns() end
+    end
+    switchPage = function(nextPage)
+        if page == nextPage then return end
+        if placement then
+            local old = placement
+            placement = nil -- cancel the gesture, not the draft, before leaving Spawns
+            old.Cancel()
+            redrawPreview()
+            setStatus("Placement paused. Draft retained in Spawns.")
+        end
+        pagePreferences[page] = {searchText, sortKey, descending}
+        page = nextPage
+        local preferences = pagePreferences[page] or {"", "name", false}
+        searchText, sortKey, descending = preferences[1], preferences[2], preferences[3]
+        renderList()
+    end
+    for key, item in pairs(tabButtons) do
+        item.Activated:Connect(function() if not busy then switchPage(key) end end)
+    end
+    local visibilityListener = visibility:OnMonsterVisibilityChanged(refreshMonsterControls)
     local function open()
         if runService:IsRunning() then setStatus("Stop Play before editing spawn zones"); return end
-        run(function() cancelDraft(); refresh(true); renderList() end)
+        run(function()
+            cancelDraft(); group, rebindRecord, copyRecord = nil, nil, nil
+            refresh(true); renderList()
+        end)
     end
     toolbarButton.Click:Connect(function() dock.Enabled = not dock.Enabled end)
     dock:GetPropertyChangedSignal("Enabled"):Connect(function()
@@ -449,10 +577,14 @@ function Authoring.new(services)
     runService:GetPropertyChangedSignal("RunState"):Connect(function()
         if runService:IsRunning() and not busy then cancelDraft(); renderList() end
     end)
-    plugin.Unloading:Connect(cancelDraft)
+    plugin.Unloading:Connect(function()
+        visibilityListener:Disconnect()
+        cancelDraft()
+    end)
     renderList()
     if dock.Enabled then task.defer(open) end
     return function(id)
+        visibility:ForgetMonsterMarker(id)
         if catalog then
             for i = #catalog.records, 1, -1 do
                 if catalog.records[i].spawnId == id then table.remove(catalog.records, i) end

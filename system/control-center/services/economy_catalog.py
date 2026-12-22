@@ -339,6 +339,12 @@ class EconomyCatalog:
                     db.execute('UPDATE economy_items SET published_revision = draft_revision, '
                                'draft_revision = NULL WHERE item_id = %s', (item_id,))
                 elif action == 'retire':
+                    # Same item lock order as balance editor: prevent a newly added
+                    # reference racing retirement. No active definition is changed.
+                    from . import game_balance
+                    referenced = game_balance.loot_item_usage(game_balance.load(self.root), item_id)
+                    if referenced:
+                        raise ValueError('Remove item from monster loot first: ' + ', '.join(referenced))
                     # Preserve the last registered revision for existing possessions/history.
                     db.execute('UPDATE economy_items SET retired_at = now() WHERE item_id = %s', (item_id,))
                 else:

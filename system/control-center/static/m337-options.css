@@ -70,3 +70,23 @@
 :is(#options-view,#sockets-view) .game1-option-segments small{font-size:13px;color:var(--muted);margin-top:4px}
 :is(#options-view,#sockets-view) #option-sockets-runtime-draft{font-size:14px;color:var(--text);font-weight:600}
 @media(max-width:650px){:is(#options-view,#sockets-view) .game1-option-section > .panel{padding:12px}:is(#options-view,#sockets-view) .game1-option-risk{padding:12px}:is(#options-view,#sockets-view) .game1-option-section > summary{padding:12px;gap:8px}}
+
+/* Starter Items: short quantity fields and removal on the same row. */
+#option-starter-items .starter-item-row {display:grid;grid-template-columns:minmax(0,1fr) 5rem auto 42px;gap:8px;align-items:center;margin:6px 0}
+#option-starter-items :is(.starter-item-name,.starter-item-choice) {display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;text-align:left;width:100%;padding:5px 8px}
+#option-starter-items :is(.starter-item-name,.starter-item-choice) span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#option-starter-items .gameplay-item-icon {display:inline-block;background-repeat:no-repeat;border-radius:4px;justify-self:center}
+#option-starter-items .starter-item-equip {min-height:42px;padding:4px 8px;gap:7px;line-height:1.15}
+#option-starter-items .starter-item-row input[type=number] {width:100%;min-width:0;font-variant-numeric:tabular-nums}
+#option-starter-items small {color:var(--muted)}
+#option-starter-items dialog {color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:12px;width:min(34rem,calc(100vw - 24px));max-height:85dvh;overflow:hidden;padding:14px}
+#option-starter-items dialog[open] {display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px}
+#option-starter-items dialog::backdrop {background:#0b0d13b0}
+#option-starter-items .starter-items-picker-head {display:flex;align-items:center;justify-content:space-between;gap:10px}
+#option-starter-items .starter-items-picker-head h3 {margin:0}
+#starter-items-choices {min-height:0;overflow:auto;display:grid;gap:5px;align-content:start}
+@media (max-width:480px) {
+  #option-starter-items .starter-item-row {grid-template-columns:minmax(0,1fr) 3.25rem auto 32px;gap:5px}
+  #option-starter-items .starter-item-equip span,#option-starter-items .starter-item-name small {display:none}
+  #option-starter-items .starter-item-name {grid-template-columns:28px minmax(0,1fr)}
+}

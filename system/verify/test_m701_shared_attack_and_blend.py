@@ -11,8 +11,10 @@ class SharedAttackAndBlend(unittest.TestCase):
     def test_paired_fade(self): self.run_lua('system/verify/native_player_lower_track_m696.lua')
     def test_shared_runtime_boundary(self):
         npc=src('src/server/npc/NpcCombatAIService.luau');monster=src('src/server/monster/MonsterAttackExecutor.luau');core=src('src/server/actor/ActorAttackExecutor.luau')
+        self.assertIn('Executor.Begin(agent, target, row, percent, timing',npc)
+        self.assertIn('Executor.Begin(agent, target, row, timing.animationSpeedPercent, timing',monster)
+        self.assertIn('Timeline.ResolveForDuration',monster)
         for adapter in (npc,monster):
-            self.assertIn('Executor.Begin(agent, target, row, percent, timing',adapter)
             self.assertNotIn('DamageService.Apply(',adapter)
             self.assertNotIn('RunService.Heartbeat',adapter)
         self.assertEqual(core.count('DamageService.Apply('),1)

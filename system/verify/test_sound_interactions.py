@@ -122,6 +122,36 @@ class WorldInteractions(unittest.TestCase):
         self.assertIn('Interactions',error['error'])
         self.assertEqual(tuple(file.read_bytes() for file in files), before)
 
+    def test_level_up_is_sparse_and_independent_from_old_event_saves(self):
+        self.assertEqual(self.get()['progression'], {})
+        self.env.export()
+        self.assertNotIn('progression', self.runtime())
+        profile = dict.fromkeys(EVENTS, '')
+        def save_level(level):
+            payload = dict(mode='events', profile=profile, revision=self.get()['revision'],
+                           progression={'level_up':level})
+            return sounds.write(PATH,lambda:payload,self.deps)
+        binding={'group': ':unpublished:step'}
+        code, result=save_level(binding)
+        self.assertEqual(code,200,result)
+        self.assertIn('level_up: no approved sound',result['warnings'])
+        self.assertNotIn('progression',self.runtime())
+        self.assertEqual(self.save(profile,mode='events')[0],200)
+        self.assertEqual(self.get()['progression'],{'level_up':binding})
+        self.assertEqual(save_level({'group':COMMON,'variant':self.unique['id']})[0],400)
+        self.assertEqual(save_level({'group':COMMON,'assetId':'901'})[0],400)
+        self.assertEqual(save_level({'group':COMMON,'variant':True})[0],400)
+        self.assertEqual(self.get()['progression'],{'level_up':binding})
+        sha=self.f.catalog.row(self.draft['id'])['sha']
+        self.f.catalog._set(sha,'user:10',state='published',asset_id='930',moderation='Approved')
+        ids=set();self.env.export(audio_ids=ids)
+        self.assertEqual(ids,{'930'})
+        self.assertEqual(self.runtime()['cues']['progression|level_up']['variants'][0]['assetId'],'930')
+        code,result=sounds.write('/api/sounds/reassign',
+            lambda:{'id':self.draft['id'],'owner':'','name':'other'},self.deps)
+        self.assertEqual(code,400)
+        self.assertIn('Progression',result['error'])
+
     def test_chromium_actual_sounds_entry(self):
         chrome = os.environ.get('CHROMIUM') or shutil.which('chromium') or next(
             (str(p) for p in (Path('C:/Program Files/Google/Chrome/Application/chrome.exe'),) if p.is_file()), None)
@@ -174,16 +204,22 @@ class WorldInteractions(unittest.TestCase):
                 subprocess.run([node,'system/verify/sound_interactions_browser.mjs',
                                 str(server.server_port),chrome],cwd=ROOT,check=True,timeout=44)
             finally: server.shutdown();worker.join(timeout=3)
-        self.assertEqual(calls.count(('POST', PATH)),2)
+        self.assertEqual(calls.count(('POST', PATH)),4)
         self.assertEqual(calls.count(('GET','/api/sounds/preview')),1)
         self.assertEqual({path for method,path in calls if method=='POST'}, {PATH})
-        active, cleared = projections
+        active, cleared, progressed, silent = projections
         self.assertEqual(active['cues'][active['events']['waterenter']], original_water)
         door = active['cues'][active['interactions']['door_open']]
         self.assertEqual(door['event'],'door_open')
         self.assertEqual([(v['assetId'],v['volume']) for v in door['variants']],[('906',.4)])
         self.assertNotIn('fire_ignite', active['interactions'])
         self.assertEqual(cleared,original)
+        self.assertEqual(progressed['events'], original['events'])
+        self.assertEqual(progressed['progression'], {'level_up':'progression|level_up'})
+        selected = progressed['cues']['progression|level_up']
+        self.assertEqual((selected['group'], selected['event']), (COMMON,'level_up'))
+        self.assertEqual([(v['assetId'],v['volume']) for v in selected['variants']], [('902',.7)])
+        self.assertEqual(silent, original)
         self.assertEqual(self.get()['interactions'], {})
         self.assertEqual(self.get()['events'], {'waterenter': WATER})
         self.assertEqual(self.runtime()['cues'][self.runtime()['events']['waterenter']], original_water)

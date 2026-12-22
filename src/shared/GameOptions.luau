@@ -75,6 +75,12 @@ function GameOptions.CharacterCreationSettings(): {[string]: any}
     return Registry.characterCreation or {enabled = false}
 end
 
+local EMPTY_STARTER_ITEMS = table.freeze({})
+function GameOptions.StarterItemsSettings(): {any}
+    local rows = Registry.starterItems
+    return if rows == nil then EMPTY_STARTER_ITEMS else rows
+end
+
 local LEGACY_DEBUG_HOUSE = "house_level2_01"
 
 -- An absent section is an older projection, not an explicit OFF switch.

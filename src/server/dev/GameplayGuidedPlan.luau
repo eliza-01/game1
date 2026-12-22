@@ -20,9 +20,10 @@ local function stage(kind: string, level: number, monster: any, repeatIndex: num
     for _,assignment in ipairs(monster.skills or {}) do
         local skill=assert(Balance.Skill(assignment.skillId)); table.insert(names,skill.name); table.insert(skillDefinitions,skill)
     end
-    local description=if #names>0 then table.concat(names," + ") else monster.type
+    local combatType=Balance.ResolveMonsterCombat(monster)
+    local description=if #names>0 then table.concat(names," + ") else combatType
     return {label=("%s · %s · LVL %d · #%d"):format(kind,description,level,repeatIndex),weaponType=kind,level=level,
-        weapon=weapon.id,armor=armor.id,monsterId=monster.id,monsterType=monster.type,repeatIndex=repeatIndex,
+        weapon=weapon.id,armor=armor.id,monsterId=monster.id,monsterType=combatType,repeatIndex=repeatIndex,
         upgrade=0,regen=0,vampiric=0,critPercent=0,critFlat=0,critMultiplier=Balance.Rules.critMultiplier,count=1,distance=36,skillAssignments=monster.skills,skillDefinitions=skillDefinitions,skillFactor=monster.factor}
 end
 function Plan.Build(): {any}

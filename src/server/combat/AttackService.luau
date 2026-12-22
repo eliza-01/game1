@@ -19,6 +19,7 @@ local MeleeMovingFacing = require(CombatShared:WaitForChild("MeleeMovingFacing")
 local BowAimGeometry = require(CombatShared:WaitForChild("BowAimGeometry"))
 local BowProjectileConfig = require(CombatShared:WaitForChild("BowProjectileConfig"))
 local BowHitscanService = require(script.Parent:WaitForChild("BowHitscanService"))
+local BowAmmo = require(script.Parent:WaitForChild("BowAmmoService"))
 local ContactAudio = require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("CombatContactEvents"))
 local MeleeEnvironmentContact = require(script.Parent:WaitForChild("MeleeEnvironmentContact"))
 -- Sway is an optional presentation reaction; it cannot block authoritative hits.
@@ -44,6 +45,7 @@ local WeaponBounceService = require(script.Parent:WaitForChild("WeaponBounceServ
 local Report = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("GameplayCombatReport"))
 local AttackService = {}
 local pendingBowReleases: { [Player]: any } = {}
+local lastBowIntent: {[Model]: number} = setmetatable({}, {__mode = "k"}) :: any
 
 local function rowsForEquippedAttack(character: Model): any
     local profileId = tostring(character:GetAttribute("AnimationProfileId") or character:GetAttribute("CharacterArchetype") or "")
@@ -276,6 +278,8 @@ local function validBowRelease(player: Player, pending: any): boolean
         and pending.stunEpoch == (tonumber(character:GetAttribute("SkillStunEpoch")) or 0)
         and character:GetAttribute("EquippedWeaponType") == "bow"
         and tostring(character:GetAttribute("EquippedWeaponBalanceId") or "") == pending.weaponId
+        and character:GetAttribute("EquippedWeaponSlug") == pending.weaponSlug
+        and character:GetAttribute("EquippedItemInstanceId") == pending.itemInstanceId
 end
 
 local function finishBowRelease(player: Player, pending: any): boolean
@@ -285,7 +289,6 @@ local function finishBowRelease(player: Player, pending: any): boolean
     local root = character:FindFirstChild("RootCollider")
     if not pending.sample or not validBowRelease(player, pending) or SwimmingContact.IsSwimming(character)
         or not root or not root:IsA("BasePart") then
-        BowHitscanService.RejectVisual(player, pending.clientAttackId)
         return false
     end
     local sample = pending.sample
@@ -293,20 +296,15 @@ local function finishBowRelease(player: Player, pending: any): boolean
     -- character moves during the small network-early hold.
     local launch = if sample.launchLocal then root.CFrame:PointToWorldSpace(sample.launchLocal) else nil
     local snapshot = BowHitscanService.Capture(character, sample.origin, sample.direction, launch)
-    if not snapshot then
-        BowHitscanService.RejectVisual(player, pending.clientAttackId)
-        return false
-    end
+    if not snapshot then return false end
     if RunService:IsStudio() and Config.DebugLogs then
         print(("[game1][bow] release player=%s id=%d capture=%s delay_ms=%.0f")
             :format(player.Name, pending.clientAttackId,
                 if pending.captureReceivedAt > pending.releaseAt then "late" else "on_time",
                 math.max(0, (pending.captureReceivedAt - pending.releaseAt) * 1000)))
     end
-    local released = BowHitscanService.Release(player, character, snapshot, pending.clientAttackId)
-    if not released then
-        BowHitscanService.RejectVisual(player, pending.clientAttackId)
-    end
+    local released, _, reason = BowHitscanService.Release(player, character, snapshot, pending.clientAttackId)
+    if reason then CombatFeedbackService.PublishBowUnavailable(character, reason) end
     return released
 end
 
@@ -338,13 +336,13 @@ local function beginBowRelease(player: Player, character: Model, root: BasePart,
     if not releaseTime or releaseTime < 0 or releaseTime > timing.duration then return false end
     local origin, direction = BowAimGeometry.Validate(root, payload.aimOrigin, payload.aimDirection)
     if not origin or not direction then return false end
-    local previous = pendingBowReleases[player]
-    if previous then BowHitscanService.RejectVisual(player, previous.clientAttackId) end
     local pending = {
         character = character,
         serial = serial,
         stunEpoch = tonumber(character:GetAttribute("SkillStunEpoch")) or 0,
         weaponId = tostring(character:GetAttribute("EquippedWeaponBalanceId") or ""),
+        weaponSlug = character:GetAttribute("EquippedWeaponSlug"),
+        itemInstanceId = character:GetAttribute("EquippedItemInstanceId"),
         clientAttackId = clientAttackId,
         releaseAt = startedAt + releaseTime,
         sample = nil,
@@ -360,7 +358,6 @@ local function beginBowRelease(player: Player, character: Model, root: BasePart,
         task.delay(math.max(0, pending.releaseAt + BowProjectileConfig.CaptureGraceSeconds - os.clock()), function()
             if pendingBowReleases[player] ~= pending then return end
             pendingBowReleases[player] = nil
-            BowHitscanService.RejectVisual(player, clientAttackId)
             if RunService:IsStudio() and Config.DebugLogs then
                 warn(("[game1][bow] capture_timeout player=%s id=%d; no projectile (no stale aim)")
                     :format(player.Name, clientAttackId))
@@ -380,7 +377,7 @@ local function attack(player: Player, payload: any)
 
     local clipId = tostring(payload.clipId or "")
     local clientAttackId = math.floor(tonumber(payload.clientAttackId) or 0)
-    if clientAttackId <= 0 then
+    if clientAttackId <= 0 or clientAttackId ~= clientAttackId or clientAttackId >= 2 ^ 53 then
         if Config.DebugLogs then
             print(("[game1][attack] reject player=%s reason=missing_client_attack_id"):format(player.Name))
         end
@@ -441,6 +438,14 @@ local function attack(player: Player, payload: any)
     if AttackSessionStore.IsCoolingDown(player, now) then
         return
     end
+    if isBow then
+        if clientAttackId <= (lastBowIntent[character] or 0) then return end
+        local ready, reason = BowAmmo.Check(player, character)
+        if not ready then
+            CombatFeedbackService.PublishBowUnavailable(character, reason)
+            return
+        end
+    end
 
     local attackDuration = timing.duration
     local serial = (tonumber(character:GetAttribute("AttackSerial")) or 0) + 1
@@ -460,15 +465,13 @@ local function attack(player: Player, payload: any)
     character:SetAttribute("LastAttackHeadshot", false)
     character:SetAttribute("LastAttackBounced", false)
 
-    if not isBow and pendingBowReleases[player] then
-        BowHitscanService.RejectVisual(player, pendingBowReleases[player].clientAttackId)
-        pendingBowReleases[player] = nil
-    end
+    if not isBow then pendingBowReleases[player] = nil end
     if isBow then
         if not beginBowRelease(player, character, root, clientAttackId, serial, timing, payload, now) then
             clearAttackState(player, character, serial, clientAttackId)
             return
         end
+        lastBowIntent[character] = clientAttackId
     end
     -- Only after all server validation, including bow release registration.
     if not fallback then
@@ -539,6 +542,7 @@ local function updateVisualAim(player: Player, clientAttackId: any, aimOrigin: a
 end
 
 function AttackService.Start()
+    BowAmmo.Start()
     local remotes = ReplicatedStorage:FindFirstChild("Game1Remotes") or Instance.new("Folder")
     remotes.Name = "Game1Remotes"
     remotes.Parent = ReplicatedStorage

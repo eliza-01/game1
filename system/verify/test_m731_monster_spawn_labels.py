@@ -10,12 +10,13 @@ SOURCE = ROOT / 'system/studio-plugin/modules/StudioMonsterSpawnAuthoring.luau'
 
 
 class MonsterSpawnLabels(unittest.TestCase):
-    def test_both_species_pickers_keep_existing_actions(self):
+    def test_shared_species_picker_keeps_existing_actions(self):
         source = SOURCE.read_text(encoding='utf-8')
         self.assertIn('button(speciesCaption(species), function() levels(species) end)', source)
-        self.assertIn('button(speciesCaption(species), function() levels(species, record) end)', source)
+        self.assertEqual(source.count('button(speciesCaption(species)'), 1)
+        self.assertIn('switchPage("monsters")', source)
         self.assertNotIn('#species.levels .. " levels"', source)
-        self.assertIn('function() choose(row, existing) end', source)
+        self.assertIn('choose(row, rebindRecord or copyRecord, copyRecord ~= nil)', source)
         self.assertIn('draft.balanceId = row.id; draft.level = row.level', source)
 
     def test_production_formatter(self):

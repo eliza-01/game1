@@ -1,5 +1,7 @@
 -- Studio-only representation of the published NPC while authoring a spawn point.
 -- Runtime entities are created exclusively by MnpcEntityLifecycle/NpcSpawnerService.
+local StudioRigBounds = require(script.Parent.StudioRigBounds)
+
 local NpcSpawnPreview = {}
 
 local function publishedTemplate(serverStorage: ServerStorage, slug: string): Model?
@@ -24,28 +26,9 @@ end
 
 local function geometryBounds(visual: Model): (CFrame, Vector3)
     -- Same support-surface convention as MnpcVisualRig.visibleBounds.
-    local low = Vector3.new(math.huge, math.huge, math.huge)
-    local high = Vector3.new(-math.huge, -math.huge, -math.huge)
-    local found = false
-    for _, part in ipairs(visual:GetDescendants()) do
-        if part:IsA("BasePart") and part.Name ~= "RootPart" and part.Name ~= "RootCollider" then
-            found = true
-            local half = part.Size * 0.5
-            for x = -1, 1, 2 do
-                for y = -1, 1, 2 do
-                    for z = -1, 1, 2 do
-                        local point = part.CFrame:PointToWorldSpace(Vector3.new(half.X * x, half.Y * y, half.Z * z))
-                        low = Vector3.new(math.min(low.X, point.X), math.min(low.Y, point.Y), math.min(low.Z, point.Z))
-                        high = Vector3.new(math.max(high.X, point.X), math.max(high.Y, point.Y), math.max(high.Z, point.Z))
-                    end
-                end
-            end
-        end
-    end
-    if not found then
-        return visual:GetBoundingBox()
-    end
-    return CFrame.new((low + high) * 0.5), high - low
+    local bounds, size = StudioRigBounds.World(visual)
+    if not bounds or not size then return visual:GetBoundingBox() end
+    return bounds, size
 end
 
 function NpcSpawnPreview.Attach(serverStorage: ServerStorage, marker: Model, slug: string): Model

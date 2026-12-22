@@ -37,7 +37,8 @@ class ZoneIdentityM544(unittest.TestCase):
         for row in data['weapons']:
             self.assertEqual(row['radius'], expected[row['type']], row['id'])
         for row in data['monsters'] + skill_balance.resolve(data):
-            self.assertEqual(row['attackRange'], 10 if row['type'] == 'melee' else 40, row['id'])
+            combat_type = row.get('combatType', row['type'])
+            self.assertEqual(row['attackRange'], 10 if combat_type == 'melee' else 40, row['id'])
         self.assertEqual(balance.OUTPUT.read_text(encoding='utf-8'), balance.render(data))
 
 

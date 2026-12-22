@@ -58,6 +58,7 @@ local function applyMonsterAttributes(model: Model, definition: any, record: any
     model:SetAttribute("HP", maxHP)
     model:SetAttribute("Damage", if combatStats then combatStats.damage else math.max(0, finite(stats.Damage, 10)))
     model:SetAttribute("AttackSpeed", if balance then balance.attackSpeed else math.max(1, finite(stats.AttackSpeed, 100)))
+    model:SetAttribute("AttackDelayMs", math.clamp(finite(if balance then balance.attackDelayMs else stats.AttackDelayMs, 300), 0, 5000))
     model:SetAttribute("RunSpeed", if balance then balance.runSpeed else math.max(0, finite(stats.RunSpeed, CharacterMovementConfig.DefaultRunSpeed)))
     model:SetAttribute("BaseRunSpeed", model:GetAttribute("RunSpeed"))
     model:SetAttribute("MonsterLocomotionMode", "Walk")
@@ -86,8 +87,12 @@ local function applyMonsterAttributes(model: Model, definition: any, record: any
         local change = overrides.Get(balance.nameEn)
         if change then aggressive = change.aggressive; aggroRadius = change.radius end
     end
-    local attackRadius = if balance then balance.attackRange else math.max(0, finite(behavior.attackRadiusStuds, 3))
-    model:SetAttribute("MonsterCombatType", if balance then balance.type else "melee")
+    local combatType, attackRadius = "melee", math.max(0, finite(behavior.attackRadiusStuds, 3))
+    if balance then
+        local meleeOnly = record.testOwner ~= nil and record.testKind == "zone" and record.testMeleeOnly == true
+        combatType, attackRadius = Balance.ResolveMonsterCombat(balance, meleeOnly)
+    end
+    model:SetAttribute("MonsterCombatType", combatType)
     -- Leash belongs to this spawn record, never to the monster species.
     local homeRadius = math.clamp(finite(record.homeRadiusStuds, 150), 1, 10000)
     model:SetAttribute("MonsterAuthoredAggressive", aggressive)

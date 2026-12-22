@@ -275,7 +275,8 @@ local function startGroup(s: any, row: any, count: number, stage: any?)
                 model:SetAttribute("MonsterAggressive", true)
             end
             s.groupStarting = false
-            return result(true, ("Group started: %d × %s LVL %d"):format(count, row.type, row.level))
+            local combatType = Balance.ResolveMonsterCombat(row)
+            return result(true, ("Group started: %d × %s LVL %d"):format(count, combatType, row.level))
         end
         if os.clock() >= deadline then clearGroup(s); return result(false, "Group readiness timeout") end
         task.wait(0.05)

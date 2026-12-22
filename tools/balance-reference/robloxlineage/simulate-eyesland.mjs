@@ -1,4 +1,4 @@
-// Read-only calibration: node tools/balance-reference/robloxlineage/simulate-eyesland.mjs [--json]
+// Read-only calibration: node tools/balance-reference/robloxlineage/simulate-eyesland.mjs [--mandragora] [--json]
 import {readFileSync} from 'node:fs';
 import {LuauState} from 'luau-web';
 
@@ -20,7 +20,8 @@ for (const row of catalog.weapons) {
     const saved = selectedWeapons[gameType];
     if (!saved || row.pAtk < saved.pAtk || (row.pAtk === saved.pAtk && row.id < saved.id)) selectedWeapons[gameType] = row;
 }
-const data = {levels, weapons:selectedWeapons, monsters:catalog.monsters, fighter:catalog.humanFighter};
+const mandragora = process.argv.includes('--mandragora');
+const data = {levels, weapons:selectedWeapons, monsters:catalog.monsters, fighter:catalog.humanFighter, mandragora};
 const finiteLua = value => {
     if (value === null) return 'nil';
     if (Array.isArray(value)) return '{' + value.map(finiteLua).join(',') + '}';
@@ -60,6 +61,7 @@ const paths = {
     AnimationSpeedScalingRegistry:'src/shared/animation/AnimationSpeedScalingRegistry.luau',
     ActorAttackTiming:'src/server/actor/ActorAttackTiming.luau',
     MonsterAttackExecutor:'src/server/monster/MonsterAttackExecutor.luau',
+    MonsterRangedRetreat:'src/server/monster/MonsterRangedRetreat.luau',
 };
 const fixture = String.raw`
 local function noop() end
@@ -92,11 +94,13 @@ local cache={
     MonsterTargetPolicy={},
     MonsterCombatState={},
     MonsterCombatPresentation={WeightedRow=function(rows) return rows[1] end},
-    MonsterRangedRetreat={IsRanged=function() return false end},
+    MonsterNavigationDispatch={},
     MonsterSkillCast={TryBegin=function() return false end},
     ActorAttackExecutor={Begin=function(_,_,_,_,timing,_,_,cycle,ranged)
-        assert(not ranged and cycle==timing.duration and timing.events.Hit)
-        return {cycle=cycle,hits={{time=timing.events.Hit.time,index=1,count=1}}}
+        assert(timing.events.Hit and (ranged or cycle==timing.duration))
+        -- The production executor reserves the original cycle after the ranged fit.
+        return {cycle=if ranged then math.max(cycle,timing.duration) else timing.duration,
+            hits={{time=timing.events.Hit.time,index=1,count=1}}}
     end},
 }
 local function require(ref)
@@ -117,8 +121,6 @@ local MonsterAnimations=require(path('MonsterAnimationRegistry'))
 local Damage=require(path('DamageService'))
 local stubKind,stubSlug=Balance.MonsterStub()
 assert(stubKind=='Monster','This fixture requires a registered Monster template for exact timing')
-local stubRows=assert(MonsterAnimations.profiles[stubSlug]).slots.attack
-assert(#stubRows==1,'Use an unambiguous single attack clip for this deterministic fixture')
 local monsters,fighters={},{}
 for _,row in ipairs(source.monsters) do
     assert(not monsters[row.level],'Only the catalog selected ordinary monster per level belongs here')
@@ -137,7 +139,7 @@ local function playerSchedule(player,kind)
     return {cycle=timing.duration,hits=hits}
 end
 
-local function duel(level,stock,base,foreignWeapon,foreignMob,fighter,armorApplied)
+local function duel(level,stock,base,foreignWeapon,foreignMob,fighter,armorApplied,trial)
     local player=model('fighter')
     Stats.Initialize(player,level)
     local weapon=stock
@@ -152,9 +154,15 @@ local function duel(level,stock,base,foreignWeapon,foreignMob,fighter,armorAppli
     -- Exact current weapon modifier contract from WeaponEquipService.gameplayRow.
     Stats.ApplyModifiers(player,{Damage=Balance.WeaponDamage(weapon,0),AttackSpeed=weapon.attackSpeedDelta,
         CritChance=weapon.critChance-Balance.Rules.critChance})
+    if trial and trial.playerAttackSpeed then
+        Stats.SetModifierSource(player,'offline-cadence-trial',{
+            AttackSpeed=trial.playerAttackSpeed-player:GetAttribute('AttackSpeed')})
+    end
     player:SetAttribute('HP',player:GetAttribute('MaxHP'))
     local mob=model('mob')
-    Initial.Apply(mob,{slug=stubSlug,stats={},behavior={}}, {balanceId=base.id,deathChase=false},'reference')
+    local modelSlug=if trial and trial.modelSlug then trial.modelSlug else stubSlug
+    Initial.Apply(mob,{slug=modelSlug,stats={},behavior={}}, {balanceId=base.id,deathChase=false},'reference')
+    if trial and trial.monsterDamage then mob:SetAttribute('Damage',trial.monsterDamage) end
     if foreignMob then
         assert(foreignMob.effectiveHp>0 and foreignMob.attack>0,'Missing positive source mob combat stats')
         mob:SetAttribute('Damage',foreignMob.attack)
@@ -164,7 +172,9 @@ local function duel(level,stock,base,foreignWeapon,foreignMob,fighter,armorAppli
         assert(mob:GetAttribute('Defense')==0,'Effective HP cannot be combined with monster Armor')
     end
     local pSchedule=playerSchedule(player,stock.type)
-    local mSchedule=assert(MonsterAttack.Begin({model=mob, attackRows=stubRows, nextAttackAt=0,
+    local attackRows=assert(MonsterAnimations.profiles[modelSlug]).slots.attack
+    assert(#attackRows==1,'Use an unambiguous single attack clip for this deterministic fixture')
+    local mSchedule=assert(MonsterAttack.Begin({model=mob, attackRows=attackRows, nextAttackAt=0,
         poseBinding={IsReady=function() return true end}},player,nil,nil))
     local pHP,mHP=player:GetAttribute('HP'),mob:GetAttribute('HP')
     local pRaw,mRaw=player:GetAttribute('Damage'),mob:GetAttribute('Damage')
@@ -205,32 +215,52 @@ local function duel(level,stock,base,foreignWeapon,foreignMob,fighter,armorAppli
         startPlayerHP=pHP,startMonsterHP=mHP,damageTaken=pHP-finalPlayerHP,monsterHPLeft=finalMobHP,
         playerHits=hitCount,monsterHits=received,playerDamage=pRaw,monsterDamage=mRaw,
         playerFirst=pSchedule.hits[1].time,monsterFirst=mSchedule.hits[1].time,
-        playerCycle=pSchedule.cycle,monsterCycle=mSchedule.cycle}
+        playerCycle=pSchedule.cycle,monsterCycle=mSchedule.cycle,
+        playerAfterLastContact=pSchedule.cycle-pSchedule.hits[#pSchedule.hits].time,
+        playerAttackSpeed=player:GetAttribute('AttackSpeed'),monsterAttackSpeed=mob:GetAttribute('AttackSpeed'),
+        playerHPLeft=finalPlayerHP}
 end
 
-for _,level in ipairs(source.levels) do
-    local fighter,foreignMob=fighters[level],monsters[level]
-    local nativeMob=Balance.MonsterAt(level,'melee')
-    assert(nativeMob and fighter and foreignMob,'Missing sample combat profile Lv.'..level)
-    for _,kind in ipairs({'sword','dagger','bigsword','bow','dualswords'}) do
-        local stock=nil
-        for _,w in ipairs(Balance.Weapons) do
-            if w.type==kind and w.level==level and (not stock or w.damage<stock.damage) then stock=w end
-        end
-        local weapon=source.weapons[kind]
-        if stock and weapon then
-            emit(level,kind,stock.id,weapon,nativeMob.id,foreignMob,fighter,
-                duel(level,stock,nativeMob),
-                duel(level,stock,nativeMob,weapon,foreignMob,fighter,false),
-                duel(level,stock,nativeMob,weapon,foreignMob,fighter,true))
+if source.mandragora then
+    local level=1
+    local stock=assert(Balance.Weapon('weapon_001'))
+    local base=assert(Balance.MonsterAt(level,'ranged'))
+    assert(stock.type=='sword' and stock.level==level and base.id=='monster_036','Lv1 reference rows changed')
+    local modelSlug='mandragora'
+    local foreignMob,fighter=assert(monsters[level]),assert(fighters[level])
+    local current=duel(level,stock,base,nil,nil,nil,false,{modelSlug=modelSlug})
+    emitTrial('current',current)
+    emitTrial('gameplay_test_proxy',duel(level,stock,base,nil,nil,nil,false,{modelSlug='gremlin'}))
+    emitTrial('attack_speed_220',duel(level,stock,base,nil,nil,nil,false,{modelSlug=modelSlug,playerAttackSpeed=220}))
+    emitTrial('monster_attack_10',duel(level,stock,base,nil,nil,nil,false,{modelSlug=modelSlug,monsterDamage=10}))
+    emitTrial('lineage_monster_only',duel(level,stock,base,nil,foreignMob,nil,false,{modelSlug=modelSlug}))
+    emitTrial('lineage_stats_all',duel(level,stock,base,source.weapons.sword,foreignMob,fighter,false,{modelSlug=modelSlug}))
+else
+    for _,level in ipairs(source.levels) do
+        local fighter,foreignMob=fighters[level],monsters[level]
+        local nativeMob=Balance.MonsterAt(level,'melee')
+        assert(nativeMob and fighter and foreignMob,'Missing sample combat profile Lv.'..level)
+        for _,kind in ipairs({'sword','dagger','bigsword','bow','dualswords'}) do
+            local stock=nil
+            for _,w in ipairs(Balance.Weapons) do
+                if w.type==kind and w.level==level and (not stock or w.damage<stock.damage) then stock=w end
+            end
+            local weapon=source.weapons[kind]
+            if stock and weapon then
+                emit(level,kind,stock.id,weapon,nativeMob.id,foreignMob,fighter,
+                    duel(level,stock,nativeMob),
+                    duel(level,stock,nativeMob,weapon,foreignMob,fighter,false),
+                    duel(level,stock,nativeMob,weapon,foreignMob,fighter,true))
+            end
         end
     end
 end
 `;
-const results=[];
+const results=[], trials=[];
 const plain = v => typeof v?.keys === 'function'
     ? Object.fromEntries([...v.keys()].map(k=>[k,plain(v.get(k))])) : v;
 const vm=await LuauState.createAsync({
+    emitTrial:(name,result) => trials.push({name,...plain(result)}),
     emit:(level,kind,stock,weapon,currentMonster,sourceMonster,fighter,current,isolated,withArmor) =>
         results.push({level,kind,stock,weapon:plain(weapon),currentMonster,sourceMonster:plain(sourceMonster),
             fighter:plain(fighter),current:plain(current),isolated:plain(isolated),withArmor:plain(withArmor)}),
@@ -240,21 +270,35 @@ try {
 } finally {
     vm.destroy();
 }
-if (results.length<levels.length*4) throw Error('Missing comparable class/level fixtures; do not treat as PASS');
-const sample={model:'native Eyesland timing, neutral clear-range body attacks; raw source HP and optional once-folded Armor',
-    supported:Object.keys(selectedWeapons), unsupported:[...new Set(omittedTypes)].sort(), results};
-if (process.argv.includes('--json')) {
-    console.log(JSON.stringify(sample,null,2));
-} else {
-    const metric = r => (r.winner==='player'?'win ':'loss ') + r.seconds.toFixed(2) + 's / ' + r.damageTaken.toFixed(1) + ' HP';
-    const interval = ms => Number.isFinite(ms) && ms>0 ? (ms/1000).toFixed(2) : '—';
-    console.table(results.map(r=>({
-        lvl:r.level, weapon:r.kind+' #'+r.weapon.id, monster:r.sourceMonster.name+' #'+r.sourceMonster.npcId,
-        EHP:r.sourceMonster.effectiveHp, 'Eyesland control':metric(r.current), 'reference raw HP':metric(r.isolated),
-        'reference with Armor':metric(r.withArmor),
-        'source cycle weapon/mob s':interval(r.weapon.weaponDelayMs)+' / '+interval(r.sourceMonster.baseAttackIntervalMs),
+if (mandragora) {
+    if (trials.length!==6 || trials.some(row => !Number.isFinite(row.seconds) || row.playerFirst<=0)) {
+        throw Error('Invalid Mandragora timing/result');
+    }
+    const reference=catalog.monsters.find(row=>row.level===1);
+    const sample={level:1, weapon:'weapon_001', monster:'monster_036', reference, trials};
+    if (process.argv.includes('--json')) console.log(JSON.stringify(sample,null,2));
+    else console.table(trials.map(row=>({
+        trial:row.name, hits:row.playerHits, 'kill or loss s':row.seconds.toFixed(2), 'player HP left':row.playerHPLeft,
+        'player windup / cycle / recovery s':[row.playerFirst,row.playerCycle,row.playerAfterLastContact].map(v=>v.toFixed(2)).join(' / '),
+        'mob windup / cycle s':[row.monsterFirst,row.monsterCycle].map(v=>v.toFixed(2)).join(' / '),
     })));
-    console.log('Resolved '+results.length+' matchups ('+results.length*3+' duels). No Studio Play/Published Runtime; no active balance changed.');
-    console.log('Source classes without an exact Eyesland weapon mapping: '+sample.unsupported.join(', ')+'. Eyesland Axe is not treated as Lineage Blunt.');
-}
+} else {
+    if (results.length<levels.length*4) throw Error('Missing comparable class/level fixtures; do not treat as PASS');
+    const sample={model:'native Eyesland timing, neutral clear-range body attacks; raw source HP and optional once-folded Armor',
+        supported:Object.keys(selectedWeapons), unsupported:[...new Set(omittedTypes)].sort(), results};
+    if (process.argv.includes('--json')) {
+        console.log(JSON.stringify(sample,null,2));
+    } else {
+        const metric = r => (r.winner==='player'?'win ':'loss ') + r.seconds.toFixed(2) + 's / ' + r.damageTaken.toFixed(1) + ' HP';
+        const interval = ms => Number.isFinite(ms) && ms>0 ? (ms/1000).toFixed(2) : '—';
+        console.table(results.map(r=>({
+            lvl:r.level, weapon:r.kind+' #'+r.weapon.id, monster:r.sourceMonster.name+' #'+r.sourceMonster.npcId,
+            EHP:r.sourceMonster.effectiveHp, 'Eyesland control':metric(r.current), 'reference raw HP':metric(r.isolated),
+            'reference with Armor':metric(r.withArmor),
+            'source cycle weapon/mob s':interval(r.weapon.weaponDelayMs)+' / '+interval(r.sourceMonster.baseAttackIntervalMs),
+        })));
+        console.log('Resolved '+results.length+' matchups ('+results.length*3+' duels). No Studio Play/Published Runtime; no active balance changed.');
+        console.log('Source classes without an exact Eyesland weapon mapping: '+sample.unsupported.join(', ')+'. Eyesland Axe is not treated as Lineage Blunt.');
+    }
 
+}

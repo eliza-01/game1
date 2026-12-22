@@ -26,3 +26,6 @@ game1_runtime_source.rbxlx
 .control-center/native-layers/
 
 sounds/
+
+# Apple emoji artwork is local-only; see asset provenance.
+/system/control-center/static/section-icons/ios/

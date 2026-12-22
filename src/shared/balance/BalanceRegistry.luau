@@ -262,6 +262,7 @@ return table.freeze({
             ["xpNext"] = 0,
         }),
     }),
+    ["monsterLoot"] = table.freeze({}),
     ["monsterModels"] = table.freeze({
         ["monster_011"] = "gremlin",
     }),
@@ -1072,6 +1073,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 52,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1090,6 +1092,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 52,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1108,6 +1111,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 20,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1126,6 +1130,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 20,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1144,6 +1149,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1162,6 +1168,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1180,6 +1187,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1198,6 +1206,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1216,6 +1225,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1234,6 +1244,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1252,6 +1263,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1270,6 +1282,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1288,6 +1301,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1306,6 +1320,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1324,6 +1339,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1342,6 +1358,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1360,6 +1377,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1378,6 +1396,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1396,6 +1415,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1414,6 +1434,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1432,6 +1453,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1450,6 +1472,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1468,6 +1491,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1486,6 +1510,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1504,6 +1529,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1522,6 +1548,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1540,6 +1567,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1558,6 +1586,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1576,6 +1605,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1594,6 +1624,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1612,6 +1643,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1630,6 +1662,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1648,6 +1681,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1666,6 +1700,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1684,6 +1719,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["critChance"] = 5,
@@ -1702,8 +1738,10 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
-            ["attackRange"] = 40,
+            ["attackDelayMs"] = 300,
+            ["attackRange"] = 10,
             ["attackSpeed"] = 77,
+            ["combatType"] = "melee",
             ["critChance"] = 5,
             ["damage"] = 13,
             ["deathChase"] = false,
@@ -1720,8 +1758,10 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
-            ["attackRange"] = 40,
+            ["attackDelayMs"] = 300,
+            ["attackRange"] = 10,
             ["attackSpeed"] = 77,
+            ["combatType"] = "melee",
             ["critChance"] = 5,
             ["damage"] = 16,
             ["deathChase"] = false,
@@ -1738,6 +1778,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1756,6 +1797,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1774,6 +1816,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1792,6 +1835,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1810,6 +1854,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1828,6 +1873,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1846,6 +1892,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1864,6 +1911,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1882,6 +1930,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1900,6 +1949,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1918,6 +1968,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1936,6 +1987,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1954,6 +2006,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1972,6 +2025,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -1990,6 +2044,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2008,6 +2063,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2026,6 +2082,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2044,6 +2101,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2062,6 +2120,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2080,6 +2139,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2098,6 +2158,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2116,6 +2177,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2134,6 +2196,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2152,6 +2215,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2170,6 +2234,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2188,6 +2253,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2206,6 +2272,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2224,6 +2291,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = false,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2242,6 +2310,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2260,6 +2329,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2278,6 +2348,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2296,6 +2367,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2314,6 +2386,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 30,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 40,
             ["attackSpeed"] = 77,
             ["critChance"] = 5,
@@ -2341,13 +2414,14 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["baseId"] = "monster_020",
             ["critChance"] = 5,
-            ["damage"] = 72,
+            ["damage"] = 65,
             ["deathChase"] = false,
-            ["factor"] = 0.8624229979466118,
+            ["factor"] = 0.76993583868011,
             ["gold"] = 80,
             ["hp"] = 966,
             ["id"] = "skilled_poison",
@@ -2356,7 +2430,7 @@ return table.freeze({
             ["nameRu"] = "Орк-воин",
             ["runSpeed"] = 130,
             ["skillBudgets"] = table.freeze({
-                ["skill_poison"] = 0.15952380952380954,
+                ["skill_poison"] = 0.2988095238095238,
             }),
             ["skills"] = table.freeze({
                 table.freeze({
@@ -2372,13 +2446,14 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["baseId"] = "monster_020",
             ["critChance"] = 5,
-            ["damage"] = 74,
+            ["damage"] = 68,
             ["deathChase"] = false,
-            ["factor"] = 0.8868243243243245,
+            ["factor"] = 0.8070714834742505,
             ["gold"] = 80,
             ["hp"] = 966,
             ["id"] = "skilled_bleed",
@@ -2387,7 +2462,7 @@ return table.freeze({
             ["nameRu"] = "Орк-воин",
             ["runSpeed"] = 130,
             ["skillBudgets"] = table.freeze({
-                ["skill_bleed"] = 0.12761904761904763,
+                ["skill_bleed"] = 0.2390476190476191,
             }),
             ["skills"] = table.freeze({
                 table.freeze({
@@ -2403,6 +2478,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["baseId"] = "monster_020",
@@ -2434,6 +2510,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["baseId"] = "monster_020",
@@ -2465,6 +2542,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["baseId"] = "monster_020",
@@ -2496,6 +2574,7 @@ return table.freeze({
         table.freeze({
             ["aggressive"] = true,
             ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
             ["attackRange"] = 10,
             ["attackSpeed"] = 100,
             ["baseId"] = "monster_020",
@@ -2538,7 +2617,7 @@ return table.freeze({
         ["monsterCastSeconds"] = 0.7,
         ["upgradePercent"] = 6.67,
     }),
-    ["schemaVersion"] = 6,
+    ["schemaVersion"] = 7,
     ["skilledMonsters"] = table.freeze({
         table.freeze({
             ["id"] = "skilled_poison",
@@ -2742,7 +2821,7 @@ return table.freeze({
     }),
     ["weapons"] = table.freeze({
         table.freeze({
-            ["arc"] = 108,
+            ["arc"] = 55,
             ["attackSpeedDelta"] = 0,
             ["critChance"] = 8,
             ["damage"] = 15,
@@ -2755,7 +2834,7 @@ return table.freeze({
             ["upgradePrice"] = 30,
         }),
         table.freeze({
-            ["arc"] = 80,
+            ["arc"] = 45,
             ["attackSpeedDelta"] = 26,
             ["critChance"] = 12,
             ["damage"] = 13,
@@ -2768,7 +2847,7 @@ return table.freeze({
             ["upgradePrice"] = 30,
         }),
         table.freeze({
-            ["arc"] = 125,
+            ["arc"] = 95,
             ["attackSpeedDelta"] = -26,
             ["critChance"] = 8,
             ["damage"] = 19,

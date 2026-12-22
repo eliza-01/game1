@@ -10,6 +10,7 @@ local Access = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1S
 local ProgressionView = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CharacterProgressionView"))
 local Critical = require(Shared:WaitForChild("balance"):WaitForChild("CriticalStats"))
 local BufferConfig = require(Shared:WaitForChild("dev"):WaitForChild("GameplayBufferConfig"))
+local BowAmmo = require(script.Parent:WaitForChild("BowTestAmmo"))
 local Loadout = {}
 local sessions: {[Player]: any} = {}
 
@@ -25,6 +26,10 @@ function Loadout.Set(player: Player, selection: any?)
         selection.xp = Balance.Threshold(selection.level)
         local previous = sessions[player]
         selection.gold = if previous then previous.gold else BufferConfig.StartingGold
+    end
+    if selection and not selection.bowAmmo then
+        local previous = sessions[player]
+        selection.bowAmmo = if previous and previous.bowAmmo then previous.bowAmmo else BowAmmo.New()
     end
     sessions[player] = selection
     player:SetAttribute("Game1GameplayTestActive", selection ~= nil)
@@ -132,6 +137,7 @@ function Loadout.Apply(player: Player, character: Model): (boolean, string?)
     character:SetAttribute("GameplayTestArmorId", selection.armor.id)
     character:SetAttribute("GameplayTestUpgrade", selection.upgrade)
     character:SetAttribute("WeaponLoadoutSource", "gameplay-test")
+    BowAmmo.BindGameplay(player, character, selection.bowAmmo)
     character:SetAttribute("HP", character:GetAttribute("MaxHP"))
     ProgressionView.Publish(character, selection.xp, selection.gold)
     return ok, reason

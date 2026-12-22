@@ -94,14 +94,14 @@
       "skeleton_signature": "b4cb37eb361711be583a18636cf790a4a138506e3700c6ed328b8d89747aa82d",
       "scan_root": "E:\\RobloxProjects\\RobloxExport\\game1\\animations\\toad_01",
       "created_at": 1796709810.2661226,
-      "updated_at": 1796710310.1513433
+      "updated_at": 1797974946.1788468
     },
     {
       "monster_slug": "wolf_01",
-      "skeleton_signature": "e02a1598c652780d65fa2ff5fac0e97700381edf93974ca829e377963ecaeba2",
+      "skeleton_signature": "0715cbee730fa2e5197a99c7c6c2bac50dbf842264f800ac872f45682401a530",
       "scan_root": "E:\\RobloxProjects\\RobloxExport\\game1\\animations\\wolf_01",
       "created_at": 1796689838.9756658,
-      "updated_at": 1796711164.261304
+      "updated_at": 1797971731.790038
     },
     {
       "monster_slug": "wooden_guardian",
@@ -358,7 +358,7 @@
       "moderation_state": "Approved",
       "revision": 1,
       "created_at": 1796710310.1513433,
-      "updated_at": 1796710320.2964528,
+      "updated_at": 1797974946.1788468,
       "published_at": 1796710320.2964528,
       "source_sha256": "fe47cf9a1d99745e8cbbed02164f5819fd9f640c9c38ae2c2ae837c1283359cc",
       "content_updated_at": 1796710310.1513433,
@@ -376,7 +376,7 @@
       "moderation_state": "Approved",
       "revision": 1,
       "created_at": 1796710310.1513433,
-      "updated_at": 1796710327.3115642,
+      "updated_at": 1797974946.1788468,
       "published_at": 1796710327.3115642,
       "source_sha256": "6c1891801ddf42e1a0e2788966af0832d336a764b61446e2e2f4ab8c6f3f214e",
       "content_updated_at": 1796710310.1513433,
@@ -394,7 +394,7 @@
       "moderation_state": "Approved",
       "revision": 1,
       "created_at": 1796710310.1513433,
-      "updated_at": 1796710333.6104515,
+      "updated_at": 1797974946.1788468,
       "published_at": 1796710333.6104515,
       "source_sha256": "df74bac8fc8cc6be2e758f544c8b4061c4a3e075e93d4c338a9c031b8f36725c",
       "content_updated_at": 1796710310.1513433,
@@ -406,16 +406,16 @@
       "name": "toad_01_idle",
       "source_path": "assets/source/monsters/toad_01/animations/toad_01_idle.rbxm",
       "prepared_path": "assets/source/monsters/toad_01/animations/toad_01_idle.rbxm",
-      "sha256": "ec339f61e852265f55fd9e65337a5f2ce889bf07c6a3d3a2dda051840e326f08",
+      "sha256": "1075d81df69578f1d6b499f9b56feb9b59fe6d9962322877798e80e91471828d",
       "asset_id": "134066396897855",
-      "published_sha256": "ec339f61e852265f55fd9e65337a5f2ce889bf07c6a3d3a2dda051840e326f08",
+      "published_sha256": "1075d81df69578f1d6b499f9b56feb9b59fe6d9962322877798e80e91471828d",
       "moderation_state": "Approved",
-      "revision": 1,
+      "revision": 2,
       "created_at": 1796710310.1513433,
-      "updated_at": 1796710339.700681,
-      "published_at": 1796710339.700681,
-      "source_sha256": "ec339f61e852265f55fd9e65337a5f2ce889bf07c6a3d3a2dda051840e326f08",
-      "content_updated_at": 1796710310.1513433,
+      "updated_at": 1797975188.7116446,
+      "published_at": 1797975188.7116446,
+      "source_sha256": "1075d81df69578f1d6b499f9b56feb9b59fe6d9962322877798e80e91471828d",
+      "content_updated_at": 1797974946.1788468,
       "status": "PUBLISHED"
     },
     {
@@ -430,7 +430,7 @@
       "moderation_state": "Approved",
       "revision": 1,
       "created_at": 1796710310.1513433,
-      "updated_at": 1796710345.5689955,
+      "updated_at": 1797974946.1788468,
       "published_at": 1796710345.5689955,
       "source_sha256": "672f3855eeafeb861e70056266a324600abdc7b3fa9ba8001dc48ba59ad6ddc1",
       "content_updated_at": 1796710310.1513433,
@@ -448,7 +448,7 @@
       "moderation_state": "Approved",
       "revision": 1,
       "created_at": 1796710310.1513433,
-      "updated_at": 1796710351.7499707,
+      "updated_at": 1797974946.1788468,
       "published_at": 1796710351.7499707,
       "source_sha256": "dc2c43e6c07f40811489d22cfe3640d507062e67f449937bc7331488bc554e65",
       "content_updated_at": 1796710310.1513433,
@@ -460,16 +460,16 @@
       "name": "wolf_01_attack_01",
       "source_path": "assets/source/monsters/wolf_01/animations/wolf_01_attack_01.rbxm",
       "prepared_path": "assets/source/monsters/wolf_01/animations/wolf_01_attack_01.rbxm",
-      "sha256": "8920891481d893b8fd8425f3a1e7d94edc77fadb0d786da3a3a495107e04cfd7",
+      "sha256": "b4c0002cbc45655bb106111ecd66dfb8588431c258e06c4c97124d3dc2c1ae74",
       "asset_id": "126371842690064",
-      "published_sha256": "8920891481d893b8fd8425f3a1e7d94edc77fadb0d786da3a3a495107e04cfd7",
+      "published_sha256": "b4c0002cbc45655bb106111ecd66dfb8588431c258e06c4c97124d3dc2c1ae74",
       "moderation_state": "Approved",
-      "revision": 1,
+      "revision": 2,
       "created_at": 1796689989.1617448,
-      "updated_at": 1796689996.5024307,
-      "published_at": 1796689996.5024307,
-      "source_sha256": "8920891481d893b8fd8425f3a1e7d94edc77fadb0d786da3a3a495107e04cfd7",
-      "content_updated_at": 1796689989.1617448,
+      "updated_at": 1797971910.4861934,
+      "published_at": 1797971910.4861934,
+      "source_sha256": "b4c0002cbc45655bb106111ecd66dfb8588431c258e06c4c97124d3dc2c1ae74",
+      "content_updated_at": 1797971713.4880867,
       "status": "PUBLISHED"
     },
     {
@@ -478,16 +478,16 @@
       "name": "wolf_01_combat_idle",
       "source_path": "assets/source/monsters/wolf_01/animations/wolf_01_combat_idle.rbxm",
       "prepared_path": "assets/source/monsters/wolf_01/animations/wolf_01_combat_idle.rbxm",
-      "sha256": "4235f0789282272c977c8882dd93d56046f8ed0e0c21fdd80ce90656024e93b4",
+      "sha256": "756a9fb35841acdb2dba99310de84082db4916f30efbb346f4060e46416cb233",
       "asset_id": "102862220517066",
-      "published_sha256": "4235f0789282272c977c8882dd93d56046f8ed0e0c21fdd80ce90656024e93b4",
+      "published_sha256": "756a9fb35841acdb2dba99310de84082db4916f30efbb346f4060e46416cb233",
       "moderation_state": "Approved",
-      "revision": 1,
+      "revision": 2,
       "created_at": 1796689989.1617448,
-      "updated_at": 1796690002.6293354,
-      "published_at": 1796690002.6293354,
-      "source_sha256": "4235f0789282272c977c8882dd93d56046f8ed0e0c21fdd80ce90656024e93b4",
-      "content_updated_at": 1796689989.1617448,
+      "updated_at": 1797971910.9606564,
+      "published_at": 1797971910.9606564,
+      "source_sha256": "756a9fb35841acdb2dba99310de84082db4916f30efbb346f4060e46416cb233",
+      "content_updated_at": 1797971713.4880867,
       "status": "PUBLISHED"
     },
     {
@@ -496,16 +496,16 @@
       "name": "wolf_01_death",
       "source_path": "assets/source/monsters/wolf_01/animations/wolf_01_death.rbxm",
       "prepared_path": "assets/source/monsters/wolf_01/animations/wolf_01_death.rbxm",
-      "sha256": "816e69c00a4153605e79f8713c880504ddfa5c81f9a168023a877a161706a018",
+      "sha256": "6e2a7e38464cbd0d1b8f1b36c83317769c9916fc9542e6c81bebb7e76ae78764",
       "asset_id": "76938322234464",
-      "published_sha256": "816e69c00a4153605e79f8713c880504ddfa5c81f9a168023a877a161706a018",
+      "published_sha256": "6e2a7e38464cbd0d1b8f1b36c83317769c9916fc9542e6c81bebb7e76ae78764",
       "moderation_state": "Approved",
-      "revision": 1,
+      "revision": 2,
       "created_at": 1796689989.1617448,
-      "updated_at": 1796690008.5909266,
-      "published_at": 1796690008.5909266,
-      "source_sha256": "816e69c00a4153605e79f8713c880504ddfa5c81f9a168023a877a161706a018",
-      "content_updated_at": 1796689989.1617448,
+      "updated_at": 1797971911.5044827,
+      "published_at": 1797971911.5044827,
+      "source_sha256": "6e2a7e38464cbd0d1b8f1b36c83317769c9916fc9542e6c81bebb7e76ae78764",
+      "content_updated_at": 1797971713.4880867,
       "status": "PUBLISHED"
     },
     {
@@ -514,16 +514,16 @@
       "name": "wolf_01_idle",
       "source_path": "assets/source/monsters/wolf_01/animations/wolf_01_idle.rbxm",
       "prepared_path": "assets/source/monsters/wolf_01/animations/wolf_01_idle.rbxm",
-      "sha256": "fdf485804e02eebdb7832b6dc5e01525b289d8b09e3c11fe337305f724ca11e0",
+      "sha256": "57b72653f58b31e53121b7fdb372e89413e093a146b7079658c641dcbbeaad67",
       "asset_id": "101264368011447",
-      "published_sha256": "fdf485804e02eebdb7832b6dc5e01525b289d8b09e3c11fe337305f724ca11e0",
+      "published_sha256": "57b72653f58b31e53121b7fdb372e89413e093a146b7079658c641dcbbeaad67",
       "moderation_state": "Approved",
-      "revision": 1,
+      "revision": 2,
       "created_at": 1796689989.1617448,
-      "updated_at": 1796690014.888793,
-      "published_at": 1796690014.888793,
-      "source_sha256": "fdf485804e02eebdb7832b6dc5e01525b289d8b09e3c11fe337305f724ca11e0",
-      "content_updated_at": 1796689989.1617448,
+      "updated_at": 1797971911.9668179,
+      "published_at": 1797971911.9668179,
+      "source_sha256": "57b72653f58b31e53121b7fdb372e89413e093a146b7079658c641dcbbeaad67",
+      "content_updated_at": 1797971713.4880867,
       "status": "PUBLISHED"
     },
     {
@@ -532,16 +532,16 @@
       "name": "wolf_01_run",
       "source_path": "assets/source/monsters/wolf_01/animations/wolf_01_run.rbxm",
       "prepared_path": "assets/source/monsters/wolf_01/animations/wolf_01_run.rbxm",
-      "sha256": "c53159f1ff50640c4284877b2a8a17e7b36ed25d0a25b1c955efca71ee91e33c",
+      "sha256": "719d0885ed4fe7135c6d80455ac58f4729644f843e62af22a0e5bfd72e74a00c",
       "asset_id": "84121721492891",
-      "published_sha256": "c53159f1ff50640c4284877b2a8a17e7b36ed25d0a25b1c955efca71ee91e33c",
+      "published_sha256": "719d0885ed4fe7135c6d80455ac58f4729644f843e62af22a0e5bfd72e74a00c",
       "moderation_state": "Approved",
-      "revision": 1,
+      "revision": 2,
       "created_at": 1796689989.1617448,
-      "updated_at": 1796690020.6458461,
-      "published_at": 1796690020.6458461,
-      "source_sha256": "c53159f1ff50640c4284877b2a8a17e7b36ed25d0a25b1c955efca71ee91e33c",
-      "content_updated_at": 1796689989.1617448,
+      "updated_at": 1797971912.375096,
+      "published_at": 1797971912.375096,
+      "source_sha256": "719d0885ed4fe7135c6d80455ac58f4729644f843e62af22a0e5bfd72e74a00c",
+      "content_updated_at": 1797971713.4880867,
       "status": "PUBLISHED"
     },
     {
@@ -550,16 +550,16 @@
       "name": "wolf_01_walk",
       "source_path": "assets/source/monsters/wolf_01/animations/wolf_01_walk.rbxm",
       "prepared_path": "assets/source/monsters/wolf_01/animations/wolf_01_walk.rbxm",
-      "sha256": "8a5f5d7b19fd81caac9fa4f6daa5d09355b06eec951e5d6b1cea8dbda493f2b8",
+      "sha256": "bad8a2364e78350f7ce31f364923aef480f3f03a9c7930629c8ffbf83c3fd932",
       "asset_id": "122654244693200",
-      "published_sha256": "8a5f5d7b19fd81caac9fa4f6daa5d09355b06eec951e5d6b1cea8dbda493f2b8",
+      "published_sha256": "bad8a2364e78350f7ce31f364923aef480f3f03a9c7930629c8ffbf83c3fd932",
       "moderation_state": "Approved",
-      "revision": 1,
+      "revision": 2,
       "created_at": 1796689989.1617448,
-      "updated_at": 1796690026.195514,
-      "published_at": 1796690026.195514,
-      "source_sha256": "8a5f5d7b19fd81caac9fa4f6daa5d09355b06eec951e5d6b1cea8dbda493f2b8",
-      "content_updated_at": 1796689989.1617448,
+      "updated_at": 1797971912.7852628,
+      "published_at": 1797971912.7852628,
+      "source_sha256": "bad8a2364e78350f7ce31f364923aef480f3f03a9c7930629c8ffbf83c3fd932",
+      "content_updated_at": 1797971713.4880867,
       "status": "PUBLISHED"
     },
     {
@@ -856,7 +856,7 @@
       "looped": 0,
       "priority": "Action",
       "created_at": 1796710310.1513433,
-      "updated_at": 1796710310.1513433
+      "updated_at": 1797974946.1788468
     },
     {
       "id": "binding__monster__toad_01__combat_idle__00",
@@ -868,7 +868,7 @@
       "looped": 1,
       "priority": "Idle",
       "created_at": 1796710310.1513433,
-      "updated_at": 1796710310.1513433
+      "updated_at": 1797974946.1788468
     },
     {
       "id": "binding__monster__toad_01__death__00",
@@ -880,7 +880,7 @@
       "looped": 0,
       "priority": "Action",
       "created_at": 1796710310.1513433,
-      "updated_at": 1796710310.1513433
+      "updated_at": 1797974946.1788468
     },
     {
       "id": "binding__monster__toad_01__idle__00",
@@ -892,7 +892,7 @@
       "looped": 1,
       "priority": "Idle",
       "created_at": 1796710310.1513433,
-      "updated_at": 1796710310.1513433
+      "updated_at": 1797974946.1788468
     },
     {
       "id": "binding__monster__toad_01__run__00",
@@ -904,7 +904,7 @@
       "looped": 1,
       "priority": "Movement",
       "created_at": 1796710310.1513433,
-      "updated_at": 1796710310.1513433
+      "updated_at": 1797974946.1788468
     },
     {
       "id": "binding__monster__toad_01__walk__00",
@@ -916,7 +916,7 @@
       "looped": 1,
       "priority": "Movement",
       "created_at": 1796710310.1513433,
-      "updated_at": 1796710310.1513433
+      "updated_at": 1797974946.1788468
     },
     {
       "id": "binding__monster__wolf_01__attack__01",
@@ -928,7 +928,7 @@
       "looped": 0,
       "priority": "Action",
       "created_at": 1796689989.1617448,
-      "updated_at": 1796689989.1617448
+      "updated_at": 1797971731.790038
     },
     {
       "id": "binding__monster__wolf_01__combat_idle__00",
@@ -940,7 +940,7 @@
       "looped": 1,
       "priority": "Idle",
       "created_at": 1796689989.1617448,
-      "updated_at": 1796689989.1617448
+      "updated_at": 1797971731.790038
     },
     {
       "id": "binding__monster__wolf_01__death__00",
@@ -952,7 +952,7 @@
       "looped": 0,
       "priority": "Action",
       "created_at": 1796689989.1617448,
-      "updated_at": 1796689989.1617448
+      "updated_at": 1797971731.790038
     },
     {
       "id": "binding__monster__wolf_01__idle__00",
@@ -964,7 +964,7 @@
       "looped": 1,
       "priority": "Idle",
       "created_at": 1796689989.1617448,
-      "updated_at": 1796689989.1617448
+      "updated_at": 1797971731.790038
     },
     {
       "id": "binding__monster__wolf_01__run__00",
@@ -976,7 +976,7 @@
       "looped": 1,
       "priority": "Movement",
       "created_at": 1796689989.1617448,
-      "updated_at": 1796689989.1617448
+      "updated_at": 1797971731.790038
     },
     {
       "id": "binding__monster__wolf_01__walk__00",
@@ -988,7 +988,7 @@
       "looped": 1,
       "priority": "Movement",
       "created_at": 1796689989.1617448,
-      "updated_at": 1796689989.1617448
+      "updated_at": 1797971731.790038
     },
     {
       "id": "binding__monster__wooden_guardian__attack__01",

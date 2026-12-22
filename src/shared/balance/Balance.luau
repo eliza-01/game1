@@ -74,9 +74,23 @@ end
 function Balance.Monster(id: string): any?
     return monsters[id]
 end
+-- Explicit profile ID only; rarity never changes the authored loot table.
+function Balance.MonsterLoot(id: string): any
+    local profiles = Registry.monsterLoot
+    return if profiles then profiles[id] or {} else {}
+end
 function Balance.MonsterAt(level: number, kind: string): any?
     local rows = monstersByType[kind]
     return if rows then rows[level] else nil
+end
+-- The calibration/rarity curve remains stable even when an encounter changes behavior.
+function Balance.ResolveMonsterCombat(row: any, meleeOnly: boolean?): (string, number)
+    local kind = row.combatType or row.type
+    if meleeOnly and kind == "ranged" then
+        local melee = assert(Balance.MonsterAt(row.level, "melee"), "Missing melee reference for encounter")
+        return "melee", melee.attackRange
+    end
+    return kind, row.attackRange
 end
 -- M793: resolved once when applying spawn attributes, never on a pose transition.
 Balance.MonsterRarityOffsets = Registry.monsterRarityOffsets

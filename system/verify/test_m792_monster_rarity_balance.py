@@ -24,7 +24,7 @@ class RarityBalance(unittest.TestCase):
         self.data = b.load()
 
     def test_contract_and_projection(self):
-        self.assertEqual(self.data['schemaVersion'], 6)
+        self.assertEqual(self.data['schemaVersion'], 7)
         self.assertEqual(len(self.data['levels']), 35)
         self.assertEqual(len(self.data['monsters']), 70)
         self.assertEqual(rarity.PROFILES, monster_evolution.PROFILES)

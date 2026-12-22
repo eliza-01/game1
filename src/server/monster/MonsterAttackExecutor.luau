@@ -2,8 +2,9 @@
 local Trace = require(script.Parent:WaitForChild("MonsterNavigationTrace"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
-local AttackTiming = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorAttackTiming"))
-local AnimationSpeedScaling = require(Shared:WaitForChild("animation"):WaitForChild("AnimationSpeedScaling"))
+local Timeline = require(Shared:WaitForChild("combat"):WaitForChild("AttackTimelineConfig"))
+local Cadence = require(Shared:WaitForChild("combat"):WaitForChild("MonsterAttackCadence"))
+local Navigation = require(script.Parent:WaitForChild("MonsterNavigationDispatch"))
 local TargetPolicy = require(script.Parent:WaitForChild("MonsterTargetPolicy"))
 local CombatState = require(script.Parent:WaitForChild("MonsterCombatState"))
 local Presentation = require(script.Parent:WaitForChild("MonsterCombatPresentation"))
@@ -12,11 +13,6 @@ local Special = require(script.Parent:WaitForChild("MonsterSkillCast"))
 local Executor = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorAttackExecutor"))
 local MonsterAttackExecutor = {}
 MonsterAttackExecutor.PursuitSpeedMultiplier = Executor.PursuitSpeedMultiplier
-local function finite(value: any, fallback: number): number
-    local n = tonumber(value)
-    if n == nil or n ~= n or n == math.huge or n == -math.huge then return fallback end
-    return n
-end
 local Policy = table.freeze({
     prefix = "Monster", lastDamageAttribute = "LastMonsterAttackDamage", target = TargetPolicy, trace = Trace,
     SetState = CombatState.SetState, PlayAttack = Presentation.PlayAttack, StopAttack = Presentation.StopAttack,
@@ -29,40 +25,71 @@ local Policy = table.freeze({
     end,
 })
 
+-- Invalidate a waiting normal attack without affecting a live attack or skill.
+function MonsterAttackExecutor.CancelPending(agent: any)
+    local pending = agent.pendingNormalAttack
+    if not pending then return end
+    agent.pendingNormalAttack = nil
+    if agent.model.Parent and agent.model:GetAttribute("MonsterAttackPhase") == "Prepare" then
+        agent.model:SetAttribute("MonsterAttackPhase", "")
+    end
+end
+
+local function validPending(agent, target, ticket)
+    local model = agent.model
+    if agent.pendingNormalAttack ~= ticket or not agent.active or not model.Parent
+        or model:GetAttribute("LifeState") ~= "Alive" or model:GetAttribute("SkillStunned") == true
+        or model:GetAttribute("MonsterSpawning") == true or agent.attacking or agent.target ~= target
+        or (tonumber(model:GetAttribute("SkillStunEpoch")) or 0) ~= ticket.stunEpoch
+        or not agent.poseBinding:IsReady() or not TargetPolicy.IsValid(target)
+        or not TargetPolicy.AllowsTarget(agent, target) then return false end
+    -- Ranged debug rigs without navigation historically bypass the LOS query,
+    -- but still need live range and target checks.
+    if not Navigation.Enabled(agent) and Retreat.IsRanged(model) then
+        local root = TargetPolicy.RootOf(target)
+        return root ~= nil and TargetPolicy.HorizontalDistance(agent.root.Position, root.Position) <= TargetPolicy.AttackRadius(agent)
+            and math.abs(root.Position.Y - agent.root.Position.Y) <= 5
+    end
+    return TargetPolicy.CanBeginTargetedCast(agent, target)
+end
+
+local function resolveTiming(agent, row, duration)
+    local timing = Timeline.ResolveForDuration(row.clipId, duration)
+    if timing then return timing end
+    if agent.model:GetAttribute("Game1MnpcVisualKind") ~= "NPC" then return nil end
+    local length = Presentation.AttackLength(agent, row)
+    if not length or length <= 0 or duration <= Timeline.EndGuardSeconds then return nil end
+    local playback = duration - Timeline.EndGuardSeconds
+    local speed = length / playback
+    return {duration=duration, playbackDuration=playback, playbackSpeed=speed,
+        animationSpeedPercent=speed*100, events={Hit={time=playback*0.5}}}
+end
+
 function MonsterAttackExecutor.Begin(agent: any, target: Model, movement: any, random: Random)
-    if not agent.poseBinding:IsReady() then return end
-    if agent.attacking or os.clock() < agent.nextAttackAt then return end
+    if agent.pendingNormalAttack then return end
+    if not agent.active or not agent.poseBinding:IsReady() or agent.attacking
+        or agent.model:GetAttribute("SkillStunned") == true or os.clock() < agent.nextAttackAt then return end
     if Special.TryBegin(agent,target) then return end
     local row = Presentation.WeightedRow(agent.attackRows, random)
     if not row then return end
-    local percent = AnimationSpeedScaling.ResolveForAnimation(agent.model, "attack", row.animationId)
-    -- A bound monster must consume its Database AS even when the authored
-    -- clip has no AttackSpeed scaling rule (the current Gremlin attack).
-    local rule = AnimationSpeedScaling.RuleForAnimation(agent.model, "attack", row.animationId)
-    if tostring(agent.model:GetAttribute("MonsterBalanceId") or "") ~= ""
-        and (not rule or rule.stat ~= "AttackSpeed") then
-        percent = math.clamp(percent * finite(agent.model:GetAttribute("AttackSpeed"), 100) / 100, 1, 400)
-    end
-    percent = math.clamp(percent * finite(agent.model:GetAttribute("SkillAttackSpeedMultiplier"), 1), 1, 400)
-    local nativeLength
-    if agent.model:GetAttribute("Game1MnpcVisualKind") == "NPC" then
-        nativeLength = function(clip) return Presentation.AttackLength(agent, clip) end
-    end
-    local timing = AttackTiming.Resolve(row, percent, nativeLength)
-    if not timing then return end
-
-    local cycleDuration = timing.duration
     local ranged = Retreat.IsRanged(agent.model)
-    if ranged then
-        -- Reserve a portion of the existing cycle, not a new cooldown.
-        local fittedPercent = Retreat.FitPercent(timing, percent)
-        local fittedTiming = AttackTiming.Resolve(row, fittedPercent, nativeLength)
-        if fittedTiming then
-            timing = fittedTiming
-            percent = fittedPercent
+    local cadence = Cadence.Resolve(agent.model:GetAttribute("AttackSpeed"),
+        agent.model:GetAttribute("SkillAttackSpeedMultiplier"), agent.model:GetAttribute("AttackDelayMs"), ranged)
+    local timing = resolveTiming(agent, row, cadence.attack)
+    if not timing then return end
+    local ticket = {target=target, stunEpoch=tonumber(agent.model:GetAttribute("SkillStunEpoch")) or 0}
+    agent.pendingNormalAttack = ticket
+    agent.model:SetAttribute("MonsterAttackPhase", "Prepare")
+    local function start()
+        if not validPending(agent, target, ticket) then
+            if agent.pendingNormalAttack == ticket then MonsterAttackExecutor.CancelPending(agent) end
+            return
         end
+        agent.pendingNormalAttack = nil
+        -- At this point only the animation/retreat budget remains in the cycle.
+        Executor.Begin(agent, target, row, timing.animationSpeedPercent, timing, movement, Policy, cadence.remaining, ranged)
     end
-    return Executor.Begin(agent, target, row, percent, timing, movement, Policy, cycleDuration, ranged)
+    if cadence.delay <= 0 then start() else task.delay(cadence.delay, start) end
 end
 
 MonsterAttackExecutor.NewPursuit = Executor.NewPursuit

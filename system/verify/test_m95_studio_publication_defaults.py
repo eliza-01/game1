@@ -16,7 +16,7 @@ class M95Contracts(unittest.TestCase):
         for name in ("Game1MonsterSpawnMarker", "Game1NpcSpawnMarker", "Game1LocationMarker"):
             self.assertIn(name, module)
         for item in ("LocalTransparencyModifier", '"Enabled", false', 'workspace.DescendantAdded:Connect',
-                     'plugin:SetSetting(SETTING_KEY, value)', 'self.button:SetActive(self.visible and self.npcVisible)',
+                     'plugin:SetSetting(SETTING_KEY, value)', 'self.button:SetActive(self.visible and self.npcVisible and self:GetMonsterVisibilityMode() == "On")',
                      'self.npcButton:SetActive(self.npcVisible)'):
             self.assertIn(item, module)
         self.assertIn("StudioMarkerVisibility.new(plugin, toolbar, Workspace)", main)

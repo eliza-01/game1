@@ -13,13 +13,13 @@ def src(path): return (ROOT / path).read_text(encoding='utf-8')
 
 def untype(code):
     code = re.sub(r': (?:Instance|Model|BasePart|Vector3|CFrame|Player|RemoteEvent|RaycastParams|number|string|boolean|any)\??(?=\s*[,)=\n])', '', code)
-    code = re.sub(r'\): \((?:any\??|boolean|number|Model\??)(?:, (?:any\??|boolean|number|Model\??))*\)', ')', code)
+    code = re.sub(r'\): \((?:any\??|boolean|number\??|string\??|Model\??)(?:, (?:any\??|boolean|number\??|string\??|Model\??))*\)', ')', code)
     return code
 
 
 def adapt_hitscan():
     s = src('src/server/combat/BowHitscanService.luau')
-    s = s[s.index('local Service = {}'):s.index('function Service.RejectVisual')]
+    s = s[s.index('local Service = {}'):s.index('function Service.Start()')]
     s = untype(s)
     # Luau-specific conditional expressions; boolean cases retain nil semantics.
     cases = {
@@ -52,7 +52,7 @@ def adapt_hitscan():
         if a not in s: raise AssertionError(a)
         s=s.replace(a,b)
     s=s.replace('shotSerial += 1','shotSerial = shotSerial + 1')
-    return s+'\nremote = visualRemote\n'
+    return 'local Ammo={Spend=function()return true end}\n'+s+'\nremote = visualRemote\n'
 
 
 def adapt_damage():
@@ -129,7 +129,8 @@ class BowContactM737(unittest.TestCase):
         self.assertIn('distance < bestDistance - SAT_EPSILON',q)
         vis=src('src/client/combat/BowShotVisualController.luau')
         self.assertIn('Contact.CanEmbed(part, entry.target)',vis)
-        self.assertIn('if t >= 1 and not entry.predicted then',vis)
+        self.assertIn('if t >= 1 then',vis)
+        self.assertNotIn('Controller.Predict',vis)
         self.assertNotIn('DamageService',vis)
         self.assertIn('not damage or damage < 0',src('src/client/combat/CombatFeedbackController.luau'))
         self.assertIn('math.max(0, math.floor(amount + 0.5))',src('src/client/combat/CombatFloatingText.luau'))

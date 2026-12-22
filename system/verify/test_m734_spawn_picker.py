@@ -14,9 +14,10 @@ class SpawnPicker(unittest.TestCase):
         source = SOURCE.read_text(encoding='utf8')
         self.assertIn('add(speciesSection, button(speciesCaption(species)', source)
         self.assertIn('add(savedSection, item, record.monsterName', source)
-        self.assertIn('legacyAdd(choices, button(speciesCaption(species)', source)
+        self.assertIn('switchPage("monsters")', source)
+        self.assertNotIn('legacyAdd', source)
         self.assertIn('if here(record) then', source)
-        self.assertIn('function() choose(row, existing) end', source)
+        self.assertIn('choose(row, rebindRecord or copyRecord, copyRecord ~= nil)', source)
         self.assertIn('draft.balanceId = row.id; draft.level = row.level', source)
         picker = source.split('local function pickerControls()', 1)[1].split('local function numberField', 1)[0]
         for forbidden in ('request(', 'renderList(', 'ClearAllChildren', 'task.wait', 'markers.'):

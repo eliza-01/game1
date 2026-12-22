@@ -555,6 +555,26 @@ local function acceptsAutomaticTravel(): boolean
         and character:GetAttribute("SkillStunned") ~= true and not manualMovementHeld() and isGrounded()
 end
 
+local function stopInputMotion()
+    if controllerManager then controllerManager.MovingDirection = Vector3.zero end
+    -- Publish the existing locomotion state without touching impulse, airborne
+    -- or action owners. The swimming controller still owns water locomotion.
+    if character and character.Parent and (character:GetAttribute("LifeState") or "Alive") == "Alive"
+        and character:GetAttribute("Swimming") ~= true and character:GetAttribute("MovementState") ~= "Idle" then
+        character:SetAttribute("MovementState", "Idle")
+    end
+end
+
+local function suspendWorldInput()
+    table.clear(keysDown)
+    touchAxis = Vector2.zero
+    touchMovementActive = false
+    automaticDirection = nil
+    jumpRequested = false
+    touchJumpHeld = false
+    stopInputMotion()
+end
+
 local function updateMovement(deltaTime: number)
 	if not character or not character.Parent then
 		clearCharacter()
@@ -577,13 +597,7 @@ local function updateMovement(deltaTime: number)
 	end
 
     if UiInputGuard.IsWorldSuspended() then
-        table.clear(keysDown)
-        touchAxis = Vector2.zero
-        touchMovementActive = false
-        automaticDirection = nil
-        jumpRequested = false
-        touchJumpHeld = false
-        controllerManager.MovingDirection = Vector3.zero
+        suspendWorldInput()
         if updateSwimming(Vector3.zero, deltaTime) then return end
         updateJumpDescent()
         return
@@ -591,7 +605,7 @@ local function updateMovement(deltaTime: number)
 	if UserInputService:GetFocusedTextBox() then
         automaticDirection = nil
         jumpRequested = false
-		controllerManager.MovingDirection = Vector3.zero
+        stopInputMotion()
         if updateSwimming(Vector3.zero, deltaTime) then return end
 		updateJumpDescent()
 		return
@@ -875,6 +889,11 @@ function MovementController.Start()
 		return
 	end
 	started = true
+
+    local playerGui = localPlayer:WaitForChild("PlayerGui")
+    playerGui:GetAttributeChangedSignal("Game1InventoryInputBlocked"):Connect(function()
+        if UiInputGuard.IsWorldSuspended() then suspendWorldInput() end
+    end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		if UiInputGuard.BlocksWorldInput(input, gameProcessed) then

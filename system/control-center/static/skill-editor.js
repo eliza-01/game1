@@ -14,8 +14,6 @@
   function table(parent,cols){const t=el('table'),h=el('thead'),r=el('tr'),b=el('tbody');for(const c of cols)r.append(el('th',c));h.append(r);t.append(h,b);parent.append(t);return b}
   function renderSkills(){
     root.replaceChildren();if(!snapshot)return;
-    const tabs=el('div');tabs.className='actions database-skill-tabs';
-    for(const [v,t] of [['buff','Buff'],['debuff','Debuff'],['monster','Monster'],['character','Character']]){const b=action(t,()=>{kind=v;$('balance-search').value='';renderSkills();applySearch()});b.className=v===kind?'primary':'';tabs.append(b)}root.append(tabs);
     if(kind==='monster'){renderProfiles();return}
     if(kind==='character'){root.append(el('p','No character-specific skills registered. Shared Buff / Debuff effects are listed separately.'));return}
     const samples=snapshot.balance.skills.filter(s=>buffs.has(s.effect)===(kind==='buff')).sort((a,b)=>Number(shopIds.has(b.id))-Number(shopIds.has(a.id)));
@@ -54,5 +52,5 @@
       const actions=el('div');actions.className='actions';for(const isBuff of [false,true]){const b=action(isBuff?'+ Buff':'+ Debuff',()=>{const s=data.skills.find(x=>buffs.has(x.effect)===isBuff&&!p.skills.some(a=>data.skills.find(y=>y.id===a.skillId)?.effect===x.effect));if(!s||p.skills.length>=8)return;p.skills.push({skillId:s.id,downgrade:true,trigger:isBuff?'hpBelow':'cast',hpBelow:50});change();renderSkills();applySearch()});b.disabled=p.skills.length>=8||!data.skills.some(x=>buffs.has(x.effect)===isBuff&&!p.skills.some(a=>data.skills.find(y=>y.id===a.skillId)?.effect===x.effect));actions.append(b)}panel.append(actions);profileRoot.append(panel);
     }
   }
-  window.game1RenderSkills=(parent,draft,markDirty,search)=>{root=parent;snapshot=draft;change=markDirty;applySearch=search;renderSkills()};
+  window.game1RenderSkills=(parent,draft,markDirty,search,selectedKind='monster')=>{root=parent;snapshot=draft;change=markDirty;applySearch=search;kind=selectedKind;renderSkills()};
 })();

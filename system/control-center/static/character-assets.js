@@ -74,10 +74,11 @@ function setView(view,databaseSection='main'){
   if(view==='asset-audit')view='database'; // M217 saved-view migration
   if(!ASSET_MANAGER_VIEWS.has(view))view='characters';
   if(view!=='sounds')window.game1SoundsStop?.();
+  if(view!=='skills'&&state.view==='skills')window.game1SkillWorkspace?.leave();
   state.view=view;
   $('skills-view').hidden=view!=='skills';
   $('nav-skills').classList.toggle('active',view==='skills');
-  if(view==='skills')window.game1SkillsLoad?.();
+  if(view==='skills'){window.game1SkillsLoad?.();window.game1SkillWorkspace?.enter();}
   $('quest-dialogs-view').hidden=view!=='quest-dialogs';
   $('nav-quest-dialogs').classList.toggle('active',view==='quest-dialogs');
   if(view==='quest-dialogs')window.game1QuestDialogsLoad?.();

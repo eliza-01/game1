@@ -72,5 +72,33 @@ try{
   await change(group('door_open'),'');
   await change(group('fire_ignite'),'');
   await click('#sounds-environment-save');await saved();
-  console.log('PASS: Chromium Sound Library reuse, source preview, draft navigation, binding save/reload/reset and 390px layout.');
+  await click('[data-sound-page=gameplay-events]');
+  const level=row('level_up');
+  await wait(()=>run('Boolean('+query(level)+')'));
+  assert.equal(await run(query(group('level_up'))+'.value'),'');
+  assert.equal(await run(query(level+' button')+'.disabled'),true);
+  assert.equal(await run(query(level+' b')+'.textContent'),'Level up');
+  assert.equal(await run(query(level)+'.scrollWidth<='+query(level)+'.clientWidth+1'),true);
+  await change(group('level_up'),':oak:hit'); // use an existing differently tagged Library bank
+  const levelVariant=level+' label:nth-of-type(2) select';
+  const chosen=await run(query(levelVariant)+'.options[2].value');
+  await change(levelVariant,chosen);
+  await change(level+' input','70','input');
+  await click('[data-sound-page=environment-events]');
+  await wait(()=>run(query('#sounds-environment-heading')+'.textContent==="Environment events"'));
+  assert.equal(await run('Boolean('+query(level)+')'),false);
+  await click('[data-sound-page=gameplay-events]');
+  await wait(()=>run('Boolean('+query(level)+')'));
+  assert.equal(await run(query(levelVariant)+'.value'),chosen);
+  await click('#sounds-environment-save');await saved();
+  let progression=(await (await fetch('http://127.0.0.1:'+port+'/api/sounds/environment')).json()).progression;
+  assert.deepEqual(progression,{level_up:{group:':oak:hit',variant:Number(chosen),volume:.7}});
+  await click('#sounds-environment-refresh');
+  await wait(()=>run(query('#sounds-environment-status')+'.textContent==="Ready"'));
+  assert.equal(await run(query(levelVariant)+'.value'),chosen);
+  await change(group('level_up'),'');
+  await click('#sounds-environment-save');await saved();
+  progression=(await (await fetch('http://127.0.0.1:'+port+'/api/sounds/environment')).json()).progression;
+  assert.deepEqual(progression,{});
+  console.log('PASS: Chromium existing Library groups/variant preview, both Interactions and Events/Level up, save/reload/clear, no cross-tab loss, 390px layout.');
 }finally{socket?.close();processHandle.kill();}

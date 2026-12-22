@@ -11,7 +11,7 @@ from services.camera_settings import DEFAULT_CAMERA, normalize_camera
 from services.flora_effect_settings import DEFAULTS as FLORA_DEFAULTS, normalize_flora, validate_residents
 from services.character_creation_settings import DEFAULTS as CREATION_DEFAULTS, normalize_character_creation
 from services.start_plot_settings import effective_start_plot, start_plot_choices, update_start_plot
-from services import hud_control_settings
+from services import hud_control_settings, starter_items
 from copy import deepcopy
 from pathlib import Path
 
@@ -544,6 +544,7 @@ class OptionsStore:
         normalize_character_creation(payload.get('characterCreation', CREATION_DEFAULTS))
         if 'startPlot' in payload:
             effective_start_plot(payload)
+        starter_items.normalize_starter_items(payload.get('starterItems', []))
         normalize_npc_overhead(payload.get('npcOverhead', NPC_OVERHEAD_DEFAULTS))
         normalize_monster_ai(payload.get('monsterAi', DEFAULT_PAYLOAD['monsterAi']))
         normalize_mnpc_demand(payload.get('mnpcDemand', DEFAULT_PAYLOAD['mnpcDemand']))
@@ -588,6 +589,7 @@ class OptionsStore:
             "\tassetMechanics = " + lua_literal(normalize_asset_mechanics(payload.get('assetMechanics', ASSET_MECHANICS_DEFAULTS))) + ",",
             "\tflora = " + lua_literal(normalize_flora(payload.get('flora', FLORA_DEFAULTS))) + ",",
             "\tcharacterCreation = " + lua_literal(normalize_character_creation(payload.get('characterCreation', CREATION_DEFAULTS))) + ",",
+            *(["\tstarterItems = " + lua_literal(starter_items.normalize_starter_items(payload['starterItems'])) + ","] if 'starterItems' in payload else []),
             *(["\tstartPlot = " + lua_literal(plot) + ","] if plot is not None else []),
             "\tnpcOverhead = " + lua_literal(normalize_npc_overhead(payload.get('npcOverhead', NPC_OVERHEAD_DEFAULTS))) + ",",
             "\tmonsterAi = " + lua_literal(normalize_monster_ai(payload.get('monsterAi', DEFAULT_PAYLOAD['monsterAi']))) + ",",
@@ -747,6 +749,7 @@ class OptionsStore:
     def authoring_options(self, payload: dict) -> dict:
         settings = effective_start_plot(payload)
         return {**payload, 'startPlot': settings,
+                'starterItems': starter_items.normalize_starter_items(payload.get('starterItems', [])),
                 'startPlotInherited': 'startPlot' not in payload,
                 'startPlotChoices': start_plot_choices(self.root, settings['debugHouseSlug'])}
 
@@ -834,6 +837,11 @@ class OptionsStore:
             next_flora = normalize_flora(request['flora'], payload.get('flora', FLORA_DEFAULTS))
             validate_residents(self.root, next_flora)
             payload['flora'] = next_flora
+        if 'starterItems' in request:
+            if 'starterItemsExpected' in request and starter_items.normalize_starter_items(
+                    request['starterItemsExpected']) != starter_items.normalize_starter_items(payload.get('starterItems', [])):
+                raise ValueError('Стартовый набор изменился. Обновите Options и повторите сохранение.')
+            payload['starterItems'] = starter_items.checked_save(self.root, request['starterItems'])
         if 'startPlot' in request:
             base = effective_start_plot(payload)
             payload['startPlot'] = update_start_plot(self.root, request['startPlot'], base)

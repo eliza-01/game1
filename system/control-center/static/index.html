@@ -6,12 +6,13 @@
 <link rel="icon" href="data:,">
 <title>Characters</title>
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
-<link rel="stylesheet" href="asset-manager.css?v=weapon-item-model-1">
+<link rel="stylesheet" href="asset-manager.css?v=loot-skills-workspace-1">
 <link rel="stylesheet" href="monster-tint-profiles.css?v=rarity-tiers-1">
-<link rel="stylesheet" href="m337-options.css?v=658">
+<link rel="stylesheet" href="m337-options.css?v=658-starter-items">
 <link rel="stylesheet" href="database-history.css?v=779">
 <link rel="stylesheet" href="atlas-library.css?v=817j">
 <link rel="stylesheet" href="asset-section-order.css?v=1">
+<link rel="stylesheet" href="section-icon-picker.css?v=1">
 <link rel="stylesheet" href="character-animations.css?v=8336">
 <link rel="stylesheet" href="location-assets.css?v=2">
 <link rel="stylesheet" href="location-instance-manager.css?v=353">
@@ -29,7 +30,7 @@
 <link rel="stylesheet" href="mechanics.css?v=788">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=hud-controls-6">
-<link rel="stylesheet" href="sounds.css?v=interactions-1">
+<link rel="stylesheet" href="sounds.css?v=progression-1">
 <link rel="stylesheet" href="items.css?v=npc-ux2">
 <link rel="stylesheet" href="npc-interactions.css?v=role-editor-1">
 </head>
@@ -787,6 +788,24 @@
     <div class="actions"><button id="option-start-plot-save" type="button" class="primary" disabled>Сохранить Start Plot</button></div>
   </div>
 </details>
+<details class="game1-option-section" data-option-section="starter-items" id="option-starter-items">
+  <summary><span class="game1-section-icon" aria-hidden="true">▤</span><span><strong>Starter Items</strong><small>Первые вещи персонажа</small></span></summary>
+  <div class="panel character-card">
+    <p class="hint">Выдаётся один раз при первом входе в обычную игровую сессию. После смерти не выдаётся повторно. Сохранённых персонажей и тестовые наборы не меняет.</p>
+    <p id="starter-items-mode" class="hint" role="status"></p>
+    <div id="starter-items-list" role="list" aria-label="Стартовые предметы"></div>
+    <p id="starter-items-state" class="hint" role="status"></p>
+    <div class="actions">
+      <button id="starter-items-add" type="button" disabled>+ Предмет</button>
+      <button id="starter-items-save" type="button" class="primary" disabled>Сохранить набор</button>
+    </div>
+    <dialog id="starter-items-picker" aria-labelledby="starter-items-picker-title">
+      <form method="dialog" class="starter-items-picker-head"><h3 id="starter-items-picker-title">Выберите предмет</h3><button type="submit">Закрыть</button></form>
+      <input id="starter-items-search" type="search" aria-label="Поиск по названию или ID" placeholder="Название или ID">
+      <div id="starter-items-choices"></div>
+    </dialog>
+  </div>
+</details>
 <details class="game1-option-section" data-option-section="flora"><summary><span class="game1-section-icon" aria-hidden="true">🍃</span><span><strong>Flora</strong><small>Контакт с деревьями/кустами · листья · resident assets</small></span></summary>
 <div class="panel character-card">
   <div class="section-title"><div><span>Game Runtime · client-only VFX</span><h3>Foliage contact</h3></div></div>
@@ -1527,7 +1546,9 @@
 </div>
 <div id="skills-view" hidden>
   <div class="panel hero"><div><span class="eyebrow">gameplay</span><h2>Skills</h2></div></div>
-  <section class="panel skills-editor" aria-label="Skill catalog editor">
+  <div id="skills-workspace-tabs" class="actions skills-workspace-tabs" role="tablist" aria-label="Skill categories"><button type="button" role="tab" data-skill-kind="character">Character</button><button type="button" role="tab" data-skill-kind="buff">Buffs</button><button type="button" role="tab" data-skill-kind="debuff">Debuffs</button></div>
+  <div id="skills-effects-host" hidden></div>
+  <section id="skills-character-editor" class="panel skills-editor" aria-label="Skill catalog editor">
     <div class="skills-overview">
       <label class="skills-field"><span>Skill</span><select id="skills-select" disabled></select></label>
       <dl id="skills-metadata" class="skills-metadata" hidden>
@@ -1701,21 +1722,23 @@
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
 <script src="sound-timelines.js?v=8337"></script>
-<script src="sound-interactions.js?v=1"></script>
-<script src="sounds.js?v=interactions-1"></script>
+<script src="sound-interactions.js?v=progression-1"></script>
+<script src="sounds.js?v=progression-1"></script>
 <script src="items.js?v=registered-2"></script>
-<script src="skills.js?v=cast-prop-arrival-1"></script>
+<script src="skills.js?v=skills-workspace-1"></script>
 <script src="npc-ui.js?v=npc-ux2"></script>
-<script src="npc-shop-picker.js?v=registered-2"></script>
+<script src="gameplay-item-icon.js?v=1"></script>
+<script src="npc-shop-picker.js?v=registered-3"></script>
 <script src="npc-shop-editor.js?v=compact-shop-1"></script>
 <script src="npc-shop-workspace.js?v=role-editor-1"></script>
 <script src="npc-roles.js?v=1"></script>
 <script src="quest-dialogs.js?v=quest-active-version-1"></script>
-<script src="character-assets.js?v=8334-skill-1"></script>
+<script src="character-assets.js?v=skills-workspace-1"></script>
 <script src="hud-controls.js?v=10"></script>
 <script src="interface-icons.js?v=hud-controls-1"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>
+<script src="section-icon-picker.js?v=1"></script>
 <script src="character-animation-ui.js?v=8336-common-retained"></script>
 <script src="animation-publish-queue-core.js?v=474"></script>
 <script src="animation-publish-queue.js?v=474"></script>
@@ -1758,14 +1781,17 @@
 <script src="database-table.js?v=733"></script>
 <script src="character-startup.js?v=724"></script>
 <script src="monster-model-editor.js?v=777"></script>
-<script src="game-balance.js?v=rarity-tiers-1"></script>
-<script src="skill-editor.js?v=733"></script>
+<script src="monster-loot-editor.js?v=1"></script>
+<script src="game-balance.js?v=loot-skills-workspace-1"></script>
+<script src="skill-editor.js?v=skills-workspace-1"></script>
+<script src="skills-workspace.js?v=1"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=817j"></script>
-<script src="options.js?v=808-start-plot-1"></script>
+<script src="options.js?v=808-starter-items-1"></script>
 <script src="socket-volumes.js?v=817t"></script>
 <script src="character-creation-options.js?v=505"></script>
 <script src="start-plot-options.js?v=2"></script>
+<script src="starter-items-options.js?v=1"></script>
 <script src="languages-options.js?v=npc-locale-1"></script>
 <script src="weapon-atlas-picker.js?v=309"></script>
 <script src="weapon-item-model-binding.js?v=1"></script>

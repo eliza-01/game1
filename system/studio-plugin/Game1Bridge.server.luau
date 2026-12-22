@@ -48,6 +48,7 @@ local tintLabOk, tintLabError = pcall(function()
 end)
 if not tintLabOk then warn("[game1] Tint Lab unavailable: " .. tostring(tintLabError)) end
 local markerVisibility = StudioMarkerVisibility.new(plugin, toolbar, Workspace)
+markerVisibility:BindMonsterSelection(Selection)
 local plotsVisibility = StudioPlotsVisibility.new({
     plugin = plugin,
     toolbar = toolbar,
@@ -203,6 +204,7 @@ local spawnAuthoringOk, spawnAuthoringError = pcall(function()
     spawnAuthoring = require(script.Parent.modules.StudioMonsterSpawnAuthoring).new({
         plugin = plugin, toolbar = toolbar, RunService = RunService, HttpService = HttpService,
         agentBaseUrl = AGENT_BASE_URL, agentToken = AGENT_TOKEN, markers = monsterSpawnMarkers,
+        markerVisibility = markerVisibility,
     })
 end)
 if not spawnAuthoringOk then warn("[game1 plugin] Monster Spawns: " .. tostring(spawnAuthoringError)) end

@@ -166,6 +166,9 @@ def seed_catalog(scratch, database):
     config = scratch / 'config/balance/gameplay.json'
     config.parent.mkdir(parents=True)
     shutil.copyfile(ROOT / 'config/balance/gameplay.json', config)
+    registry = scratch / 'src/shared/balance/BalanceRegistry.luau'
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / 'src/shared/balance/BalanceRegistry.luau', registry)
     catalog = EconomyCatalog(scratch, None)
     catalog.database = database
     catalog.initialize()

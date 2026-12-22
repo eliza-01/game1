@@ -1,0 +1,35 @@
+// Real Chrome smoke: no writes to project data or user browser profile.
+const {chromium}=require(process.env.USERPROFILE+'/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+(async()=>{
+ const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--disable-gpu']});
+ const page=await browser.newPage({viewport:{width:950,height:700}});
+ const errors=[],writes=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.method()!=='GET')writes.push(r.method()+' '+r.url());});
+ await page.goto('http://127.0.0.1:43820/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>document.querySelectorAll('.asset-sections .section-icon-art img').length>=27,{timeout:15000});
+ const missing=await page.evaluate(()=>[...document.querySelectorAll('.asset-sections button.asset-section,.asset-sections button.database-subnav-item')].filter(x=>!x.querySelector('.section-icon-art img')).map(x=>x.id));
+ if(missing.length)throw Error('Missing defaults: '+missing.join(','));
+ await page.locator('#nav-skills').click({button:'right'});
+ await page.locator('.section-icon-choice[aria-pressed=true]').first().waitFor();
+ await page.locator('.section-icon-search').fill('wolf');await page.locator('.section-icon-choice').first().click();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#nav-skills .section-icon-art img[src$="1f43a.png"]').waitFor();
+ await page.locator('#nav-skills').click({button:'right'});
+ await page.locator('.section-icon-choice[aria-pressed=true]').first().waitFor();
+ if(await page.locator('.section-icon-choice').first().getAttribute('aria-pressed')!=='true')throw Error('selected iOS icon not first');
+ await page.locator('[data-tab=game]').click();await page.locator('.section-icon-choice').first().waitFor({timeout:15000});
+ await page.locator('.section-icon-search').fill('sword');await page.locator('.section-icon-choice').first().click();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#nav-skills .section-icon-art span').waitFor({timeout:15000});
+ await page.locator('#nav-skills').click({button:'right'});await page.locator('.section-icon-choice').first().waitFor();
+ if(await page.locator('.section-icon-choice').first().getAttribute('aria-pressed')!=='true')throw Error('selected Game icon not first');
+ await page.locator('.section-icon-reset').click();
+ await page.locator('#nav-skills .section-icon-art img[src$="2728.png"]').waitFor();
+ await page.locator('#nav-characters').focus();await page.keyboard.press('Shift+F10');await page.locator('dialog[open]').waitFor();await page.keyboard.press('Escape');
+ if(await page.locator('dialog[open]').count())throw Error('Escape did not close');
+ await page.locator('#nav-database').click();await page.locator('#nav-balance').click({button:'right'});await page.locator('dialog[open]').waitFor();await page.keyboard.press('Escape');
+ const counts=await page.evaluate(()=>({rows:document.querySelectorAll('.asset-section-row').length,buttons:document.querySelectorAll('.asset-section-row > .asset-section').length}));
+ if(counts.rows!==24||counts.buttons!==24)throw Error('Sidebar ordering regression '+JSON.stringify(counts));
+ if(errors.length||writes.length)throw Error('Unexpected page errors or writes '+JSON.stringify({errors,writes}));
+ console.log('PASS 27 Apple defaults, iOS/game picker/search, reload, reset, keyboard, subnav, sidebar; no writes');
+ await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});

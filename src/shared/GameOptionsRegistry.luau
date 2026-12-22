@@ -325,6 +325,20 @@ return table.freeze({
 			}),
 		}),
 	}),
+	starterItems = table.freeze({table.freeze({
+			itemId = 5,
+			quantity = 1,
+			equip = true,
+		}), table.freeze({
+			itemId = 8,
+			quantity = 1,
+		}), table.freeze({
+			itemId = 61,
+			quantity = 100,
+		}), table.freeze({
+			itemId = 62,
+			quantity = 100,
+		})}),
 	startPlot = table.freeze({
 		selectionEnabled = true,
 		debugEnabled = true,

@@ -68,6 +68,22 @@ end
 -- duration is only used to fit the authored clip into that cadence; unlike
 -- ResolveRuntime, this cannot make different character clips attack at different
 -- rates.  Reserve EndGuardSeconds at the end for animation/pose cleanup.
+-- Fit a monster clip to an authoritative duration without the legacy 400%
+-- animation-speed clamp. The event fractions remain authored.
+function AttackTimelineConfig.ResolveForDuration(clipId: any, duration: number): any?
+    local source = AttackTimelineConfig.ResolveBase(clipId)
+    if not source or not duration or duration <= AttackTimelineConfig.EndGuardSeconds then return nil end
+    local sourceDuration = math.max(0.001, tonumber(source.duration) or 0)
+    local playbackDuration = duration - AttackTimelineConfig.EndGuardSeconds
+    local playbackSpeed = sourceDuration / playbackDuration
+    local events = {}
+    for eventName, event in pairs(source.events or {}) do
+        events[tostring(eventName)] = copyRuntimeEvent(event, sourceDuration, playbackSpeed)
+    end
+    return {clipId = tostring(clipId), duration = duration, playbackDuration = playbackDuration,
+        playbackSpeed = playbackSpeed, animationSpeedPercent = playbackSpeed * 100, events = events}
+end
+
 function AttackTimelineConfig.ResolveCharacterRuntime(clipId: any, attackSpeed: any): any?
     local source = AttackTimelineConfig.ResolveBase(clipId)
     if not source then

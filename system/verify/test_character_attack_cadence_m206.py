@@ -83,11 +83,15 @@ class CharacterAttackCadenceM206(unittest.TestCase):
         self.assertIn('action.durationSeconds', ATTACK_INPUT)
         self.assertIn('math.min(attackDuration, AttackConfig.FacingTurnSeconds)', ATTACK_INPUT)
 
-    def test_no_change_to_npc_monster_timing_policy(self):
-        for file in ('src/server/npc/NpcCombatAIService.luau', 'src/server/monster/MonsterAttackExecutor.luau'):
-            source = (ROOT / file).read_text(encoding='utf-8')
-            self.assertIn('AttackTimelineConfig.ResolveRuntime(', source)
-            self.assertNotIn('ResolveCharacterRuntime', source)
+    def test_npc_legacy_and_monster_stat_timing_are_separate(self):
+        npc = (ROOT / 'src/server/npc/NpcCombatAIService.luau').read_text(encoding='utf-8')
+        monster = (ROOT / 'src/server/monster/MonsterAttackExecutor.luau').read_text(encoding='utf-8')
+        actor = (ROOT / 'src/server/actor/ActorAttackTiming.luau').read_text(encoding='utf-8')
+        self.assertIn('AttackTiming.Resolve', npc)
+        self.assertIn('Config.ResolveRuntime', actor)
+        self.assertIn('Cadence.Resolve', monster)
+        self.assertIn('Timeline.ResolveForDuration', monster)
+        self.assertNotIn('ResolveCharacterRuntime', npc + monster)
         self.assertIn('function AttackTimelineConfig.ResolveRuntime(clipId: any, animationSpeedPercent: any)', TIMELINE)
 
     def test_bad_stat_is_bounded_and_clip_identity_is_preserved(self):

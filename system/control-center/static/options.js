@@ -76,6 +76,7 @@ function game1OptionsRender(){
   game1FloraRender();
   if(typeof game1CreationOptionsRender === "function")game1CreationOptionsRender(data.characterCreation);
   window.game1StartPlotOptionsRender?.(data, game1OptionsState.saving);
+  window.game1StarterItemsRender?.(data, game1OptionsState.saving);
   $('option-world-streaming-radius').value=String(data.worldStreaming?.targetRadiusStuds??150);
   $('save-combat-options').disabled=game1OptionsState.saving;
   $('option-npc-overhead-save').disabled=game1OptionsState.saving;

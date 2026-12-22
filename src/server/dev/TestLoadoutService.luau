@@ -12,6 +12,7 @@ local CharacterRegistry = require(CharacterShared:WaitForChild("CharacterRegistr
 local CharacterService = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("CharacterService"))
 local WeaponEquipService = require(script.Parent.Parent:WaitForChild("weapon"):WaitForChild("WeaponEquipService"))
 
+local BowAmmo = require(script.Parent:WaitForChild("BowTestAmmo"))
 local TestLoadoutService = {}
 local started = false
 
@@ -243,6 +244,7 @@ local function applyLoadout(player: Player, archetypeValue: any, weaponSlugValue
     end
     character:SetAttribute("WeaponLoadoutSource", "studio-test")
     player:SetAttribute("Game1TestLoadoutActive", true)
+    BowAmmo.BindLoadout(player, character, true)
     return {
         ok = true,
         archetype = archetype,
@@ -268,6 +270,7 @@ local function bindPlayer(player: Player)
             if weaponSlug == "" then
                 WeaponEquipService.Unequip(character)
                 character:SetAttribute("WeaponLoadoutSource", "studio-test")
+                BowAmmo.BindLoadout(player, character, false)
                 local radiusOverride = tonumber(player:GetAttribute("Game1TestAttackRadiusOverride"))
                 if radiusOverride ~= nil then
                     character:SetAttribute("AttackRadius", math.clamp(radiusOverride, 1, AttackConfig.MaxAimDistance))
@@ -277,6 +280,7 @@ local function bindPlayer(player: Player)
             local ok, reason = WeaponEquipService.Equip(character, weaponSlug)
             if ok then
                 character:SetAttribute("WeaponLoadoutSource", "studio-test")
+                BowAmmo.BindLoadout(player, character, false)
                 local radiusOverride = tonumber(player:GetAttribute("Game1TestAttackRadiusOverride"))
                 if radiusOverride ~= nil then
                     character:SetAttribute("AttackRadius", math.clamp(radiusOverride, 1, AttackConfig.MaxAimDistance))

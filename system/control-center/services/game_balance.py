@@ -25,7 +25,7 @@ FIELDS = {
                 'upgradePrice': (0, 100000000)},
     'armor': {'level': (1, 35), 'hp': (0, 1000000), 'price': (0, 100000000)},
     'monsters': {'level': (1, 35), 'hp': (1, 1000000), 'damage': (0, 1000000),
-                 'xp': (0, 100000000), 'gold': (0, 100000000), 'critChance': (0, 50), 'attackRange': (1, 100), 'attackSpeed': (1, 400), 'runSpeed': (1, 400), 'aggroRadiusStuds': (0, 10000)},
+                 'xp': (0, 100000000), 'gold': (0, 100000000), 'critChance': (0, 50), 'attackRange': (1, 100), 'attackSpeed': (1, 400), 'attackDelayMs': (0, 5000), 'runSpeed': (1, 400), 'aggroRadiusStuds': (0, 10000)},
 }
 RULES = {'baseDamage': (0, 100000), 'baseDefense': (0, 100000), 'baseAttackSpeed': (25, 400), 'baseRunSpeed': (1, 400), 'monsterCastSeconds': (0.2, 2), 'critChance': (0, 50), 'maxCritChance': (1, 50), 'upgradePercent': (0, 100),
          'maxUpgrade': (0, 20), 'headshotMultiplier': (1, 5), 'critMultiplier': (1, 5)}
@@ -38,7 +38,7 @@ def number(v, lo, hi, label, integral=True):
 
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) != {'schemaVersion','rules','levels','weapons','armor','monsters','weaponBindings','monsterModels','monsterStub','test','skills','skilledMonsters','monsterRarityOffsets'} or data['schemaVersion'] != 6:
+    if not isinstance(data, dict) or set(data) != {'schemaVersion','rules','levels','weapons','armor','monsters','weaponBindings','monsterModels','monsterStub','test','skills','skilledMonsters','monsterRarityOffsets','monsterLoot'} or data['schemaVersion'] != 7:
         raise ValueError('Invalid balance schema')
     if not isinstance(data['rules'], dict) or set(data['rules']) != set(RULES):
         raise ValueError('Invalid rules')
@@ -57,7 +57,9 @@ def validate(data):
             raise ValueError(f'{group}: expected {counts[group]} rows')
         for i, row in enumerate(rows, 1):
             extra = {'level'} if group == 'levels' else {'id'}
-            if group == 'monsters': extra |= {'type','nameEn','nameRu','aggressive','deathChase'}
+            if group == 'monsters':
+                extra |= {'type','nameEn','nameRu','aggressive','deathChase'}
+                if isinstance(row, dict) and 'combatType' in row: extra.add('combatType')
             if group == 'weapons':
                 extra |= {'type','rarity'}
                 if isinstance(row, dict) and row.get('type') == 'dualswords': extra.add('recipe')
@@ -82,12 +84,17 @@ def validate(data):
                 expected_type = 'melee' if i <= 35 else 'ranged'
                 if row['type'] != expected_type or row['level'] != (i - 1) % 35 + 1:
                     raise ValueError('Monster type / level sequence invalid')
-                if row['type'] == 'ranged' and row['attackRange'] < 8:
+                # Stable type is the numeric rarity/calibration lane, not the live AI behavior.
+                combat_type = row.get('combatType', row['type'])
+                if combat_type not in ('melee', 'ranged'):
+                    raise ValueError('Invalid monster combat type')
+                if combat_type == 'ranged' and row['attackRange'] < 8:
                     raise ValueError('Ranged attack range must be at least 8 studs')
             if group == 'weapons' and (row['type'] not in TYPES or row['rarity'] not in RARITIES):
                 raise ValueError('Invalid weapon type / rarity')
             if group == 'weapons' and row['type'] == 'axe':
                 number(row['gatheringPower'], 1, 100, 'gatheringPower')
+    validate_monster_loot(data)
     species = {}
     for row in data['monsters']:
         if not row['nameEn']: continue
@@ -132,6 +139,56 @@ def validate(data):
     return data
 
 
+def validate_monster_loot(data):
+    loot = data['monsterLoot']
+    profile_ids = {row['id'] for row in data['monsters']}
+    if not isinstance(loot, dict) or set(loot) - profile_ids:
+        raise ValueError('Monster loot: unknown monster profile')
+    for profile_id, entries in loot.items():
+        if not isinstance(entries, list):
+            raise ValueError('Monster loot: expected a list for ' + profile_id)
+        seen = set()
+        for row in entries:
+            if not isinstance(row, dict) or set(row) != {'itemId', 'min', 'max', 'chancePct'}:
+                raise ValueError('Monster loot: invalid row for ' + profile_id)
+            item_id = number(row['itemId'], 1, 2_147_483_647, 'Monster loot item ID')
+            if type(row['itemId']) is not int or item_id in seen:
+                raise ValueError('Monster loot: duplicate or invalid item ID for ' + profile_id)
+            if item_id == 61:
+                raise ValueError('Monster loot: gold is already a separate reward')
+            seen.add(item_id)
+            minimum = number(row['min'], 1, 9999, 'Monster loot minimum')
+            maximum = number(row['max'], 1, 9999, 'Monster loot maximum')
+            if type(row['min']) is not int or type(row['max']) is not int or minimum > maximum:
+                raise ValueError('Monster loot: invalid quantity range')
+            number(row['chancePct'], 0, 100, 'Monster loot chance', False)
+
+
+def loot_references(data):
+    return {(profile, row['itemId']) for profile, entries in data['monsterLoot'].items() for row in entries}
+
+
+def validate_new_loot_items(previous, draft, catalog):
+    added = loot_references(draft) - loot_references(previous)
+    if not added:
+        return
+    if not isinstance(catalog, dict) or not isinstance(catalog.get('items'), list):
+        raise ValueError('Registered item catalog unavailable; cannot add monster loot')
+    if catalog.get('options', {}).get('runtimeProjectionReady') is False:
+        raise ValueError('Item runtime projection is stale; export the catalog before adding monster loot')
+    active = {r['id'] for r in catalog['items'] if type(r.get('id')) is int
+              and not r.get('retired') and r.get('slug') != 'gold'
+              and (r.get('kind'), r.get('subtype')) != ('currency', 'wallet')}
+    invalid = sorted({item_id for _, item_id in added} - active)
+    if invalid:
+        raise ValueError('Monster loot: unknown or retired item ID(s): ' + ', '.join(map(str, invalid)))
+
+
+def loot_item_usage(data, item_id):
+    return sorted(profile for profile, entries in data['monsterLoot'].items()
+                  if any(row['itemId'] == item_id for row in entries))
+
+
 def check_bindings(data, models, monsters):
     registered = {r['slug'] for r in models}
     profiles = {r['id'] for r in data['weapons']}
@@ -161,9 +218,24 @@ def render(data):
     return '-- Generated from config/balance/gameplay.json. Edit Database, not this file.\nreturn '+_lua(projection)+'\n'
 
 
+def migrate_saved_monster_delays(data):
+    """Prepare a historic snapshot for explicit restore; never modify its source."""
+    if not isinstance(data, dict) or not isinstance(data.get('monsters'), list):
+        raise ValueError('Invalid balance snapshot')
+    normalized = deepcopy(data)
+    if normalized.get('schemaVersion') == 6:
+        normalized['schemaVersion'] = 7
+        normalized.setdefault('monsterLoot', {})
+    for row in normalized['monsters']:
+        if not isinstance(row, dict):
+            raise ValueError('Invalid monster row in balance snapshot')
+        row.setdefault('attackDelayMs', 300)
+    return normalized
+
+
 def migrate_saved_rarities(data):
     """Translate historical data before rendering; normal editor writes stay strict."""
-    normalized = deepcopy(data)
+    normalized = migrate_saved_monster_delays(data)
     normalized['monsterRarityOffsets'] = rarity_contract.migrate_offsets(data['monsterRarityOffsets'])
     for row in normalized['weapons']:
         row['rarity'] = rarity_contract.canonical(row['rarity'], RARITIES, rarity_contract.LEGACY_WEAPON)

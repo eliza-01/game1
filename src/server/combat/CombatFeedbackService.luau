@@ -4,11 +4,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Policy = require(ReplicatedStorage:WaitForChild("Game1Shared")
     :WaitForChild("combat"):WaitForChild("AttackFeedbackPolicy"))
 local HostilePursuitRegistry = require(script.Parent:WaitForChild("HostilePursuitRegistry"))
+local EventOrder = require(script.Parent.Parent:WaitForChild("ServerEventOrder"))
+local Ammo = require(ReplicatedStorage:WaitForChild("Game1Shared")
+    :WaitForChild("combat"):WaitForChild("WeaponAmmo"))
 
 local CombatFeedbackService = {}
 local started = false
 local remote: RemoteEvent? = nil
 local lastMeleeFar: {[Player]: number} = setmetatable({}, {__mode = "k"})
+local lastBowNotice: {[Model]: number} = setmetatable({}, {__mode = "k"})
 
 local function ensureRemote(): RemoteEvent
     local folder = ReplicatedStorage:FindFirstChild("Game1Remotes")
@@ -80,6 +84,14 @@ local function publishLabel(character: Model?, kind: string)
     })
 end
 
+function CombatFeedbackService.PublishBowUnavailable(character: Model, reason: string?)
+    if reason ~= Ammo.Empty and reason ~= Ammo.Unavailable then return end
+    local now = os.clock()
+    if now - (lastBowNotice[character] or -math.huge) < 1 then return end
+    lastBowNotice[character] = now
+    publishLabel(character, reason)
+end
+
 -- The recipient must still be pursued; attacks from NPCs/monsters do not
 -- manufacture an out-of-combat Miss after a target was lost.
 function CombatFeedbackService.PublishMissOverPlayer(character: Model?)
@@ -111,7 +123,7 @@ function CombatFeedbackService.PublishLevelUp(character: Model, level: number, h
     local player = Players:GetPlayerFromCharacter(character)
     if not player or player.Character ~= character or character:GetAttribute("LifeState") ~= "Alive" then return end
     remote:FireClient(player, {kind = "level-up", target = character, level = level,
-        hpGain = hpGain, attackGain = attackGain})
+        hpGain = hpGain, attackGain = attackGain, serial = EventOrder.Next()})
 end
 
 function CombatFeedbackService.Start()

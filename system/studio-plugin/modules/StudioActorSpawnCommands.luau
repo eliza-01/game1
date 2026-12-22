@@ -299,7 +299,7 @@ return function(services)
 
     -- Placement owns only the viewport gesture, not the form or Database save.
     -- Draft position is committed by the caller only after a world click.
-    local function beginMonsterPlacement(data, onFinish)
+    local function beginMonsterPlacement(data, onFinish, preserveYaw)
         local mouse = plugin:GetMouse()
         local position = data.position
         local chosen = if position then Vector3.new(position.x, position.y, position.z)
@@ -332,7 +332,7 @@ return function(services)
         local function move()
             if not mouse.Target or not preview.Parent then return false end
             chosen = mouse.Hit.Position
-            yaw = monsterSpawnCameraYaw()
+            if not preserveYaw then yaw = monsterSpawnCameraYaw() end
             moveMonsterSpawnMarker(preview, chosen, yaw)
             return true
         end

@@ -1730,6 +1730,36 @@
           "ja-jp": "復活できませんでした。もう一度お試しください。",
           "ko-kr": "부활하지 못했습니다. 다시 시도하세요."
         }
+      },
+      "hud.bow_no_arrows": {
+        "source": "@hud.bow_no_arrows",
+        "translations": {
+          "ru-ru": "Нет стрел",
+          "en-us": "No arrows",
+          "de-de": "Keine Pfeile",
+          "zh-cn": "没有箭矢",
+          "it-it": "Nessuna freccia",
+          "es-es": "No tienes flechas",
+          "fr-fr": "Plus de flèches",
+          "pt-br": "Sem flechas",
+          "ja-jp": "矢がありません",
+          "ko-kr": "화살이 없습니다"
+        }
+      },
+      "hud.bow_arrows_unavailable": {
+        "source": "@hud.bow_arrows_unavailable",
+        "translations": {
+          "ru-ru": "В этом режиме стрелы недоступны",
+          "en-us": "Arrows are unavailable in this mode",
+          "de-de": "In diesem Modus sind keine Pfeile verfügbar",
+          "zh-cn": "此模式下无法使用箭矢",
+          "it-it": "In questa modalità le frecce non sono disponibili",
+          "es-es": "Las flechas no están disponibles en este modo",
+          "fr-fr": "Les flèches ne sont pas disponibles dans ce mode",
+          "pt-br": "As flechas não estão disponíveis neste modo",
+          "ja-jp": "このモードでは矢を使用できません",
+          "ko-kr": "이 모드에서는 화살을 사용할 수 없습니다"
+        }
       }
     },
     "weapon": {
@@ -2438,6 +2468,13 @@
         "translations": {
           "ru-ru": "Ржавый лук",
           "en-us": "Rusty Bow"
+        }
+      },
+      "items.arrows": {
+        "source": "Arrows",
+        "translations": {
+          "ru-ru": "Стрелы",
+          "en-us": "Arrows"
         }
       }
     },

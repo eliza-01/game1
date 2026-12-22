@@ -32,8 +32,44 @@ local lastUse, lastEquip = {}, {}
 local Carry = require(script.Parent:WaitForChild("WoodCarryService"))
 local HouseKeys = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("HouseKeys"))
 local remote
+local stackAttributes = {}
+local stackObserversBound = false
+local starterPlan, starterProblem, starterParsed
 local function ownedSnapshot(player)
     return Session.Project({revision = inventory.Revision(player), items = inventory.Snapshot(player)}, Catalog, Weapons, slots)
+end
+
+-- Only the successful world-entry gateway calls this for a newly built rig,
+-- before assigning Player.Character. The regular ownership transaction is
+-- authoritative; mounting is optional presentation of the new owned instance.
+function Service.PrepareStarter(player, character)
+    if not sessionOwned or player.Parent ~= Players or player.Character or character.Parent
+        or player:GetAttribute("Game1GameplayTestActive") == true then return nil end
+    local gameOptions = require(Shared:WaitForChild("GameOptions"))
+    if gameOptions.CharacterCreationSettings().enabled then return nil end
+    if not starterParsed then
+        local starter = require(script.Parent:WaitForChild("StarterItems"))
+        starterPlan, starterProblem = starter.Plan(sessionCatalog, Kind, slots)
+        starterParsed = true
+    end
+    if not starterPlan then return nil, starterProblem end
+    if next(starterPlan.give) == nil then return nil end
+    if not remote then return nil, "inventory_unavailable" end
+    local ok, _, problem = inventory.InitializeOwner(player, starterPlan.give)
+    if not ok then
+        return nil, if problem == "inventory_already_initialized" then nil else problem
+    end
+    local change = {take = {}, give = starterPlan.give}
+    if not starterPlan.equipId then return change end
+    local view, viewProblem = ownedSnapshot(player)
+    if not view then return change, viewProblem end
+    for _, row in ipairs(view.items) do
+        if row.itemId == starterPlan.equipId then
+            local equipped, equipProblem = Session.Use(character, row.instanceId, view, Weapons, true)
+            return change, if equipped then nil else equipProblem
+        end
+    end
+    return change, "starter_equip_missing"
 end
 
 -- Only the server-side respawn flow can read this for its current corpse.
@@ -158,6 +194,25 @@ function Service.Count(player, itemId)
     return inventory.Count(player, itemId)
 end
 
+-- Trusted server consumers may mirror the count of an ordinary stack for
+-- read-only UI prediction. The authoritative transaction never reads it back.
+function Service.ObserveStack(itemId, attribute)
+    if not remote or not Kind.IsStack(sessionCatalog.Get(itemId)) then return false end
+    local existing = stackAttributes[itemId]
+    if existing then return existing == attribute end
+    stackAttributes[itemId] = attribute
+    if not stackObserversBound then
+        stackObserversBound = true
+        Players.PlayerAdded:Connect(function(player)
+            for id, name in pairs(stackAttributes) do player:SetAttribute(name, inventory.Count(player, id)) end
+        end)
+    end
+    for _, player in ipairs(Players:GetPlayers()) do
+        player:SetAttribute(attribute, inventory.Count(player, itemId))
+    end
+    return true
+end
+
 function Service.Snapshot(player)
     if sessionOwned then
         local view, reason = ownedSnapshot(player)
@@ -180,11 +235,18 @@ function Service.Notify(player, change, receiptSource)
         and ((change.take and change.take[sessionGoldId]) or (change.give and change.give[sessionGoldId])) then
         character:SetAttribute("Gold", inventory.Count(player, sessionGoldId))
     end
+    for id, name in pairs(stackAttributes) do
+        if (change.take and change.take[id]) or (change.give and change.give[id]) then
+            player:SetAttribute(name, inventory.Count(player, id))
+        end
+    end
     local materials = Service.Snapshot(player) or {}
-    local deltas = Rewards.Deltas(change.take, change.give)
+    local ammoDebit = receiptSource == "ammunition"
+    local deltas = if ammoDebit then nil else Rewards.Deltas(change.take, change.give)
     remote:FireClient(player, {items = if sessionOwned then materials else nil,
         materials = if not sessionOwned then materials else nil, deltas = deltas, revision = inventory.Revision(player)})
-    Rewards.Items(player, deltas, character, receiptSource)
+    if ammoDebit then return end -- no loot/toast or wood-carry refresh per shot
+    if receiptSource ~= "starter" then Rewards.Items(player, deltas, character, receiptSource) end
     local quantity = 0
     for _, row in ipairs(materials) do
         if row.slug == "wood" then quantity = quantity + row.quantity end
@@ -205,9 +267,14 @@ local function apply(changes, showCapacityNotice, existingTransfer, ownedExchang
     if ownedExchange then
         local player, plan = next(changes)
         local character = player.Character
-        if not character or not character.Parent or character:GetAttribute("LifeState") ~= "Alive"
-            or character:GetAttribute("AttackEndsAt") ~= nil then return false, "character_unavailable" end
-        if ownedExchange == "quest" then
+        if not character or not character.Parent then return false, "character_unavailable" end
+        -- Loot follows a validated kill even while an attack is active. Quest
+        -- and purchase retain their existing alive/attack-lock requirements.
+        if ownedExchange ~= "loot" and (character:GetAttribute("LifeState") ~= "Alive"
+            or character:GetAttribute("AttackEndsAt") ~= nil) then return false, "character_unavailable" end
+        if ownedExchange == "loot" then
+            ok, blocked, reason = inventory.GrantLoot(player, plan.give)
+        elseif ownedExchange == "quest" then
             ok, blocked, reason = inventory.QuestExchange(player,plan.take,plan.give)
         else
             local equipped = character:GetAttribute("EquippedItemInstanceId")
@@ -248,8 +315,16 @@ function Service.Grant(player, items, showCapacityNotice, receiptSource)
     return apply({[player] = {take = {}, give = items}}, showCapacityNotice == true, nil, nil, receiptSource)
 end
 
-function Service.Take(player, items)
-    return apply({[player] = {take = items, give = {}}})
+-- Trusted server-authored kill only. No client-supplied item plan.
+-- Optional PG mode intentionally has no generic synchronous mutation contract.
+function Service.GrantLoot(player, items)
+    if StudioEconomyMode.Enabled then return false, "inventory_unavailable" end
+    if player:GetAttribute("Game1GameplayTestActive") == true then return false, "inventory_unavailable" end
+    return apply({[player] = {take = {}, give = items}}, true, false, "loot")
+end
+
+function Service.Take(player, items, receiptSource)
+    return apply({[player] = {take = items, give = {}}}, nil, nil, nil, receiptSource)
 end
 
 function Service.Convert(player, cost, reward, receiptSource)

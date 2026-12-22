@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "revision": 67,
+  "revision": 68,
   "items": [
     {
       "id": 1,
@@ -1295,6 +1295,26 @@
         "depositable": false
       },
       "sku": "CUR-000001"
+    },
+    {
+      "id": 62,
+      "slug": "arrows",
+      "name": "Arrows",
+      "description": "",
+      "kind": "material",
+      "subtype": "component",
+      "iconKey": "arrow_quiver",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 9999,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "sku": "MAT-000024"
     }
   ]
 }

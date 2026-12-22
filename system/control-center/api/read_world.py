@@ -201,6 +201,12 @@ def route(parsed, sources, info):
         except (ValueError, OSError) as error:
             return 400, {"error": str(error)}
 
+    if path == "/api/options/starter-items":
+        # Load the choices only when the editor opens, not with the existing
+        # periodic camera / HUD draft snapshots.
+        from services.starter_items import authoring_view
+        return 200, authoring_view(sources["options"].root)
+
     if path == "/api/options":
         try:
             return 200, sources["options"].snapshot_with_debug()

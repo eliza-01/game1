@@ -38,9 +38,7 @@
     return atlases.length ? {atlases,assignments} : null;
   }
 
-  const assets = () => artRequest ||= request('/api/interface-icons/library').then(data=>{
-    return Array.isArray(data?.atlases) && data.atlases.length ? data : legacyArt();
-  },legacyArt).then(art=>{
+  const assets = () => artRequest ||= window.Game1GameplayItemIcon.library().catch(legacyArt).then(art=>{
     if (!art) artRequest=null;
     return art;
   });
@@ -60,28 +58,8 @@
     return all;
   }
 
-  function sprite(owner, key, library, size=34) {
-    const icon = el('span', undefined, 'npc-recipe-icon');
-    icon.style.backgroundColor = '#000';
-    icon.setAttribute('aria-hidden','true');
-    const base=library?.atlases?.[0];
-    const spriteName=library?.defaults?.[key];
-    const ref=library?.assignments?.[key] || (base && spriteName ? {atlas:base.name,sprite:spriteName} : null);
-    const atlas=library?.atlases?.find(row=>row.name===ref?.atlas);
-    const rect=atlas?.atlas?.sprites?.[ref?.sprite];
-    if (!rect || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(atlas.preview || '')) return icon;
-    const [x,y]=rect.offset, [w,h]=rect.size, aw=atlas.atlas.width, ah=atlas.atlas.height;
-    if (![x,y,w,h,aw,ah].every(Number.isFinite) || Math.min(w,h,aw,ah)<=0 || Math.min(x,y)<0) return icon;
-    const position=library.atlases.indexOf(atlas);
-    const keyName='--npc-recipe-atlas-'+position;
-    if (!owner.style.getPropertyValue(keyName)) owner.style.setProperty(keyName,'url("'+atlas.preview+'")');
-    const scale=size/Math.max(w,h);
-    icon.style.width=w*scale+'px'; icon.style.height=h*scale+'px';
-    icon.style.backgroundImage='var('+keyName+')';
-    icon.style.backgroundSize=aw*scale+'px '+ah*scale+'px';
-    icon.style.backgroundPosition=-x*scale+'px '+-y*scale+'px';
-    icon.style.backgroundColor='';
-    return icon;
+  function sprite(owner,key,library,size=34) {
+    return window.Game1GameplayItemIcon.sprite(owner,key,library,size,'npc-recipe-icon');
   }
 
   function matchesGroup(item, group) {

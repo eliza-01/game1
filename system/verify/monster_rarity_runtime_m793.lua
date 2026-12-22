@@ -14,6 +14,11 @@ function Balance.MonsterForModel(slug)
     return nil
 end
 function Balance.MonsterAt(level, kind) return byType[kind][level] end
+function Balance.ResolveMonsterCombat(row, meleeOnly)
+    local kind = row.combatType or row.type
+    if meleeOnly and kind == "ranged" then return "melee", Balance.MonsterAt(row.level, "melee").attackRange end
+    return kind, row.attackRange
+end
 function Balance.ResolveMonsterRarity(row,tier) return Resolver.Resolve(row,tier,Balance.MonsterAt,Registry.monsterRarityOffsets,Registry.monsterRarityCurve) end
 local Critical = {Chance=function(value) return math.clamp(value,0,Registry.rules.maxCritChance) end}
 -- Service/module paths are only lookup boundaries in this fixture.

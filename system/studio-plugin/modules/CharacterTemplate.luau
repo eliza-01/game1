@@ -1,3 +1,5 @@
+local StudioRigBounds = require(script.Parent.StudioRigBounds)
+
 local CharacterTemplate = {}
 
 local function chooseRigAnchor(importedRig: Model): BasePart?
@@ -123,7 +125,11 @@ function CharacterTemplate.EnsureCanonicalRoot(wrapper: Model, importedRig: Mode
         error("character rig has no BasePart anchor")
     end
 
-    local boxCFrame, boxSize = importedRig:GetBoundingBox()
+    local boxCFrame, boxSize = StudioRigBounds.World(importedRig, true)
+    if not boxCFrame or not boxSize then
+        boxCFrame, boxSize = StudioRigBounds.World(importedRig)
+    end
+    assert(boxCFrame and boxSize, "character rig has no geometry for a generated root")
     local root = Instance.new("Part")
     root.Name = "RootPart"
     configureHelperRoot(root)

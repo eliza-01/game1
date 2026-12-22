@@ -137,6 +137,7 @@ function Arena.Add(owner: Player, row: any, kind: string, point: Vector3, facing
         testOwner = owner.UserId, testKind = kind, testBalanceId = row.id,
         testNoRespawn = kind == "group", testYaw = yaw, testSurface = surface,
         testZone = if slot then slot.zone else nil,
+        testMeleeOnly = kind == "zone" and slot ~= nil and slot.meleeOnly == true,
         testZoneFrame = if slot then slot.zoneFrame else nil,
         testZoneSize = if slot then slot.zoneSize else nil,
     })

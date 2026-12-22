@@ -52,7 +52,7 @@ def validate(data, number):
 def budget(skill, base, crit_multiplier=2):
     e=skill['effect']; power=skill['power']/100; uptime=skill['duration']/skill['cooldown']
     if e in {'poison','bleed'}:
-        cycle=1.8*100/base['attackSpeed']+.03
+        cycle=300/max(25,min(400,base['attackSpeed']))
         return power*floor(skill['duration']/skill['tick']+1e-8)*min(1,cycle/skill['cooldown'])/(1+base['critChance']/100*(crit_multiplier-1))
     if e in CONTROL_WEIGHTS: return uptime*power*CONTROL_WEIGHTS[e]
     if e == 'life': return skill['power'] * skill['duration'] / max(1, base['hp']) * uptime

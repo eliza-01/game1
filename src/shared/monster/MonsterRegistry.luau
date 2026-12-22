@@ -110,7 +110,7 @@ return table.freeze({
 			status = "PUBLISHED",
 			modelAssetId = "102787795073008",
 			serverStoragePath = "ServerStorage.monsters.wolf.model.wolf_01",
-			skeletonSignature = "e02a1598c652780d65fa2ff5fac0e97700381edf93974ca829e377963ecaeba2",
+			skeletonSignature = "0715cbee730fa2e5197a99c7c6c2bac50dbf842264f800ac872f45682401a530",
 			behavior = table.freeze({
 				aggressive = false,
 				aggroRadiusStuds = 16,

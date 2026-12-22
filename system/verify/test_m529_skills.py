@@ -10,7 +10,7 @@ def read(path): return (ROOT/path).read_text(encoding='utf8')
 class SkillCatalogue(unittest.TestCase):
     def setUp(self): self.data=b.load()
     def test_catalogue_projection(self):
-        self.assertEqual(self.data['schemaVersion'],6)
+        self.assertEqual(self.data['schemaVersion'],7)
         self.assertEqual(len(self.data['monsters']),70)
         self.assertEqual({x['effect'] for x in self.data['skills']},s.DEBUFFS|(s.BUFFS-{'haste'}))
         resolved=s.resolve(self.data)
@@ -29,7 +29,7 @@ class SkillCatalogue(unittest.TestCase):
         base.update(damage=84,attackSpeed=100,critChance=5)
         data['rules']['critMultiplier']=2
         row=s.resolve(data)[0]
-        self.assertAlmostEqual(row['factor'],1/(1+max(0,.6*1.83/12/1.05-data['rules']['monsterCastSeconds']/12)))
+        self.assertAlmostEqual(row['factor'],1/(1+max(0,.6*3.0/12/1.05-data['rules']['monsterCastSeconds']/12)))
         self.assertEqual(row['damage'],math.floor(base['damage']*row['factor']+.5))
         profile['skills'][0]['downgrade']=False
         self.assertEqual(s.resolve(data)[0]['damage'],84)

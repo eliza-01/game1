@@ -2,7 +2,7 @@
   "schemaVersion": 6,
   "monsterRarityOffsets": {
     "origin": 0,
-    "hard": 9,
+    "uncommon": 9,
     "rare": 19,
     "mystic": 29,
     "immortal": 39,
@@ -240,10 +240,10 @@
       "type": "sword",
       "rarity": "common",
       "damage": 15,
-      "price": 0,
+      "price": 10,
       "attackSpeedDelta": 0,
       "radius": 9,
-      "arc": 108,
+      "arc": 45,
       "upgradePrice": 30,
       "critChance": 8
     },
@@ -1391,14 +1391,15 @@
       "gold": 25,
       "critChance": 5,
       "type": "ranged",
-      "attackRange": 40,
+      "attackRange": 10,
       "attackSpeed": 77,
       "runSpeed": 120,
       "aggressive": false,
       "aggroRadiusStuds": 24,
       "nameRu": "Мандрагора",
       "nameEn": "Mandragora",
-      "deathChase": false
+      "deathChase": false,
+      "combatType": "melee"
     },
     {
       "id": "monster_037",
@@ -1409,14 +1410,15 @@
       "gold": 30,
       "critChance": 5,
       "type": "ranged",
-      "attackRange": 40,
+      "attackRange": 10,
       "attackSpeed": 77,
       "runSpeed": 120,
       "aggressive": false,
       "aggroRadiusStuds": 24,
       "nameRu": "Мандрагора",
       "nameEn": "Mandragora",
-      "deathChase": false
+      "deathChase": false,
+      "combatType": "melee"
     },
     {
       "id": "monster_038",

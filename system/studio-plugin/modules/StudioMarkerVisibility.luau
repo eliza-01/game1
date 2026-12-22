@@ -5,6 +5,7 @@ Visibility.__index = Visibility
 
 local SETTING_KEY = "Game1AuthoringMarkersVisible_v1"
 local NPC_SETTING_KEY = "Game1NpcSpawnMarkersVisible_v1"
+local MONSTER_SETTING_KEY = "Game1MonsterSpawnMarkersVisible_v1"
 local MARKER_TAGS = {"Game1MonsterSpawnMarker", "Game1NpcSpawnMarker", "Game1LocationMarker"}
 
 local function isMarker(instance: Instance): boolean
@@ -22,16 +23,25 @@ function Visibility.new(plugin: Plugin, toolbar: PluginToolbar, workspace: Works
         destroyed = false,
         visible = true,
         npcVisible = true,
+        monsterVisible = true,
+        monsterMarkers = setmetatable({}, {__mode = "k"}),
+        monsterById = setmetatable({}, {__mode = "v"}),
+        monsterOverrides = {},
+        selectedMonsters = {},
+        monsterChanged = Instance.new("BindableEvent"),
     }, Visibility)
     local ok, saved = pcall(function() return plugin:GetSetting(SETTING_KEY) end)
     if ok and type(saved) == "boolean" then self.visible = saved end
     self.npcVisible = self.visible
+    self.monsterVisible = self.visible
+    local monsterOk, savedMonsters = pcall(function() return plugin:GetSetting(MONSTER_SETTING_KEY) end)
+    if monsterOk and type(savedMonsters) == "boolean" then self.monsterVisible = savedMonsters end
     local npcOk, savedNpc = pcall(function() return plugin:GetSetting(NPC_SETTING_KEY) end)
     if npcOk and type(savedNpc) == "boolean" then self.npcVisible = savedNpc end
     self.button = toolbar:CreateButton("Game1AuthoringMarkers", "Show / hide ALL Game1 authoring markers", "", "Markers")
     self.button.ClickableWhenViewportHidden = true
     table.insert(self.connections, self.button.Click:Connect(function()
-        self:SetVisible(not (self.visible and self.npcVisible))
+        self:SetVisible(not (self.visible and self.npcVisible and self:GetMonsterVisibilityMode() == "On"))
     end))
     self.npcButton = toolbar:CreateButton("Game1NpcSpawnMarkers", "Show / hide only NPC spawn markers", "", "NPC Spawns")
     self.npcButton.ClickableWhenViewportHidden = true
@@ -75,7 +85,7 @@ local function visualProperty(instance: Instance): (string?, any, any)
 end
 
 function Visibility:_updateButtons()
-    self.button:SetActive(self.visible and self.npcVisible)
+    self.button:SetActive(self.visible and self.npcVisible and self:GetMonsterVisibilityMode() == "On")
     self.npcButton:SetActive(self.npcVisible)
 end
 
@@ -84,7 +94,9 @@ function Visibility:_setItem(instance: Instance, marker: Instance)
     if not property then return end
     local shown = if marker:GetAttribute("Game1NpcSpawnMarker") == true
         then self.npcVisible else self.visible
-    if marker:GetAttribute("Game1MonsterSpawnMarker") == true and marker:GetAttribute("SpawnState") == "preview" then shown = true end
+    if marker:GetAttribute("Game1MonsterSpawnMarker") == true then
+        shown = marker:GetAttribute("SpawnState") == "preview" or self:IsMonsterMarkerVisible(marker:GetAttribute("SpawnId"))
+    end
     if not shown then
         if self.original[instance] == nil then
             local ok, old = pcall(function() return (instance :: any)[property] end)
@@ -106,12 +118,20 @@ function Visibility:_setItem(instance: Instance, marker: Instance)
     end
 end
 
+function Visibility:_rememberMonster(marker: Instance)
+    if marker:GetAttribute("Game1MonsterSpawnMarker") ~= true then return end
+    self.monsterMarkers[marker] = true
+    local id = marker:GetAttribute("SpawnId")
+    if type(id) == "string" and id ~= "" then self.monsterById[id] = marker end
+end
+
 function Visibility:_apply(instance: Instance): number
     local marker: Instance? = instance
     while marker and marker ~= self.workspace and not isMarker(marker) do
         marker = marker.Parent
     end
     if marker ~= nil and isMarker(marker) then
+        self:_rememberMonster(marker)
         self:_setItem(instance, marker)
         for _, child in ipairs(instance:GetDescendants()) do self:_setItem(child, marker) end
         return 1
@@ -120,6 +140,7 @@ function Visibility:_apply(instance: Instance): number
         for _, child in ipairs(self.workspace:GetDescendants()) do
             if isMarker(child) then
                 count += 1
+                self:_rememberMonster(child)
                 self:_setItem(child, child)
                 for _, descendant in ipairs(child:GetDescendants()) do self:_setItem(descendant, child) end
             end
@@ -133,7 +154,11 @@ function Visibility:SetVisible(value: boolean)
     if self.destroyed then return end
     self.visible = value
     self.npcVisible = value
+    self.monsterVisible = value
+    table.clear(self.monsterOverrides)
     self:_updateButtons()
+    pcall(function() self.plugin:SetSetting(MONSTER_SETTING_KEY, value) end)
+    self.monsterChanged:Fire()
     pcall(function() self.plugin:SetSetting(SETTING_KEY, value) end)
     pcall(function() self.plugin:SetSetting(NPC_SETTING_KEY, value) end)
     local count = self:_apply(self.workspace)
@@ -156,6 +181,92 @@ function Visibility:SetNpcVisible(value: boolean)
         :format(if value then "shown" else "hidden", count))
 end
 
+function Visibility:GetMonsterVisibilityMode(): string
+    return if next(self.monsterOverrides) then "Mixed" elseif self.monsterVisible then "On" else "Off"
+end
+
+function Visibility:IsMonsterMarkerVisible(id: any): boolean
+    if type(id) ~= "string" or id == "" then return self.monsterVisible end
+    local override = self.monsterOverrides[id]
+    if override ~= nil then return override end
+    local marker = self.monsterById[id]
+    return self.monsterVisible or (marker ~= nil and self.selectedMonsters[marker] == true)
+end
+
+function Visibility:SetMonsterMarkerVisible(id: string, value: boolean)
+    if self.destroyed or type(id) ~= "string" or id == "" then return end
+    local marker = self.monsterById[id]
+    local selected = marker ~= nil and self.selectedMonsters[marker] == true
+    if value == self.monsterVisible and not (selected and not value) then
+        self.monsterOverrides[id] = nil
+    else
+        self.monsterOverrides[id] = value
+    end
+    self:_updateButtons()
+    if marker and marker:IsDescendantOf(self.workspace) then self:_apply(marker) end
+    self.monsterChanged:Fire(id)
+end
+
+function Visibility:ForgetMonsterMarker(id: string)
+    if self.monsterOverrides[id] ~= nil then
+        self.monsterOverrides[id] = nil
+        self:_updateButtons()
+        self.monsterChanged:Fire(id)
+    end
+end
+
+function Visibility:OnMonsterVisibilityChanged(callback)
+    return self.monsterChanged.Event:Connect(callback)
+end
+
+function Visibility:SetMonsterVisible(value: boolean)
+    if self.destroyed or (self.monsterVisible == value and next(self.monsterOverrides) == nil) then return end
+    self.monsterVisible = value
+    table.clear(self.monsterOverrides)
+    self:_updateButtons()
+    pcall(function() self.plugin:SetSetting(MONSTER_SETTING_KEY, value) end)
+    -- Only touch indexed monster markers, not all descendants of the map.
+    for marker in pairs(self.monsterMarkers) do
+        if marker:IsDescendantOf(self.workspace) then self:_apply(marker) end
+    end
+    self.monsterChanged:Fire()
+end
+
+function Visibility:BindMonsterSelection(selection: Selection)
+    local queued = false
+    local function update()
+        if self.destroyed then return end
+        local selected = {}
+        for _, instance in ipairs(selection:Get()) do
+            local marker: Instance? = instance
+            while marker and marker ~= self.workspace and not isMarker(marker) do
+                marker = marker.Parent
+            end
+            if marker and marker:GetAttribute("Game1MonsterSpawnMarker") == true and marker:IsDescendantOf(self.workspace) then
+                selected[marker] = true
+            end
+        end
+        local previous = self.selectedMonsters
+        self.selectedMonsters = selected
+        if self.monsterVisible then return end
+        local changed = false
+        for marker in pairs(previous) do
+            if not selected[marker] and marker:IsDescendantOf(self.workspace) then self:_apply(marker); changed = true end
+        end
+        for marker in pairs(selected) do
+            if not previous[marker] then self:_apply(marker); changed = true end
+        end
+        if changed then self.monsterChanged:Fire() end
+    end
+    table.insert(self.connections, selection.SelectionChanged:Connect(function()
+        if queued then return end
+        queued = true
+        -- Restore can select a burst of markers; apply only the final selection.
+        task.defer(function() queued = false; update() end)
+    end))
+    update()
+end
+
 function Visibility:Destroy()
     if self.destroyed then return end
     self.destroyed = true
@@ -163,9 +274,12 @@ function Visibility:Destroy()
     -- but editor-owned marker properties must not remain hidden after unloading.
     self.visible = true
     self.npcVisible = true
+    self.monsterVisible = true
+    table.clear(self.monsterOverrides)
     pcall(function() self:_apply(self.workspace) end)
     for _, connection in ipairs(self.connections) do connection:Disconnect() end
     table.clear(self.connections)
+    self.monsterChanged:Destroy()
 end
 
 return table.freeze(Visibility)

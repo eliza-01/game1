@@ -19,6 +19,7 @@ local TintRuntime = require(script.Parent:WaitForChild("MonsterTintRuntime"))
 local MonsterSpawnGeometry = require(script.Parent:WaitForChild("MonsterSpawnGeometry"))
 local MonsterAnimationTrackFactory = require(script.Parent:WaitForChild("MonsterAnimationTrackFactory"))
 local MonsterInitialAttributes = require(script.Parent:WaitForChild("MonsterInitialAttributes"))
+local MonsterAttackOrigin = require(script.Parent:WaitForChild("MonsterAttackOrigin"))
 local MonsterWanderController = require(script.Parent:WaitForChild("MonsterWanderController"))
 local MonsterDeathLifecycle = require(script.Parent:WaitForChild("MonsterDeathLifecycle"))
 local MonsterIdlePresentation = require(script.Parent:WaitForChild("MonsterIdlePresentation"))
@@ -182,6 +183,7 @@ local function spawnOne(state: any): Model?
         if record.testOwner then state.testConstructing = nil end
         error(attributeError, 0)
     end
+    MonsterAttackOrigin.Apply(model, resolved)
     model:SetAttribute("Game1MnpcVisualKind", resolved.kind)
     model:SetAttribute("Game1MnpcVisualSlug", slug)
     model:SetAttribute("Game1MnpcVisualWeaponSet", resolved.equipment and resolved.equipment.weaponSet or nil)
@@ -229,7 +231,7 @@ local function spawnOne(state: any): Model?
         end
         local proxy = row.nameEn ~= "Gremlin" or row.skills ~= nil
         if record.testKind ~= "group" and (not record.testZone or record.testZone > 6) then
-            TestAppearance.Label(model, ("%s · %s · LVL %d\n%d HP · %d ATK"):format(title .. (if proxy then " [proxy]" else ""), row.type, row.level, row.hp, row.damage), color)
+            TestAppearance.Label(model, ("%s · %s · LVL %d\n%d HP · %d ATK"):format(title .. (if proxy then " [proxy]" else ""), model:GetAttribute("MonsterCombatType"), row.level, row.hp, row.damage), color)
         end
         model:SetAttribute("MonsterDisplayName", title)
         model:SetAttribute("GameplayTestVisualPlaceholder", proxy)

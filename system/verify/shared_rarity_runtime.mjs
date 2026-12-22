@@ -13,6 +13,16 @@ const paths = {
     MonsterDeathChasePolicy: 'src/server/monster/MonsterDeathChasePolicy.luau',
     ActorHomeLeash: 'src/server/actor/ActorHomeLeash.luau',
     MonsterInitialAttributes: 'src/server/monster/MonsterInitialAttributes.luau',
+    MonsterTargetPolicy: 'src/server/monster/MonsterTargetPolicy.luau',
+    MonsterAttackOrigin: 'src/server/monster/MonsterAttackOrigin.luau',
+    MonsterAnimationRegistry: 'src/shared/monster/MonsterAnimationRegistry.luau',
+    ActorAttackPursuit: 'src/server/actor/ActorAttackPursuit.luau',
+    ActorAttackExecutor: 'src/server/actor/ActorAttackExecutor.luau',
+    AttackTimelineData: 'src/shared/combat/AttackTimelineData.luau',
+    AttackTimelineConfig: 'src/shared/combat/AttackTimelineConfig.luau',
+    CharacterAttackCadence: 'src/shared/combat/CharacterAttackCadence.luau',
+    DamageService: 'src/server/combat/DamageService.luau',
+    GameplayWorldHuntingPlan: 'src/server/dev/GameplayWorldHuntingPlan.luau',
     MonsterSpawnRegistry: 'src/server/monster/MonsterSpawnRegistry.luau',
     MonsterRarity: 'src/shared/monster/MonsterRarity.luau',
     WeaponRegistry: 'src/shared/weapon/WeaponRegistry.luau',
@@ -41,16 +51,49 @@ local attrsMt={__eq=function(a,b) return a[1]==b[1] and a[2]==b[2] and a[3]==b[3
 local Instance={new=function(kind)
     assert(kind=='Model')
     local attrs={}
-    return {SetAttribute=function(_,k,v) attrs[k]=v end,GetAttribute=function(_,k) return attrs[k] end,
+    return {Parent={}, SetAttribute=function(_,k,v) attrs[k]=v end,GetAttribute=function(_,k) return attrs[k] end,
         GetAttributes=function() return table.clone(attrs) end,Destroy=function() end}
 end}
-local Vector3={new=function(x,y,z) return setmetatable({x,y,z},attrsMt) end}
+local function vector(x,y,z) return setmetatable({x,y,z,X=x,Y=y,Z=z},attrsMt) end
+function attrsMt.__index(v,key)
+    local length=math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z)
+    if key=='Magnitude' then return length end
+    if key=='Unit' then return vector(v.X/length,v.Y/length,v.Z/length) end
+    if key=='Dot' then return function(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end end
+end
+attrsMt.__add=function(a,b) return vector(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+attrsMt.__sub=function(a,b) return vector(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+attrsMt.__mul=function(v,n) return vector(v.X*n,v.Y*n,v.Z*n) end
+local Vector3={new=vector,zero=vector(0,0,0)}
+local Vector2={new=vector}
+local RaycastParams={new=function() return {} end}
+local Enum={RaycastFilterType={Exclude='exclude'}}
 local Color3={fromRGB=function(r,g,b) return {r,g,b} end}
 local builtinTypeof=typeof
 local function typeof(value) return if getmetatable(value)==attrsMt then 'Vector3' else builtinTypeof(value) end
-local services={CollectionService={GetTagged=function() return {} end}}
+local services={CollectionService={GetTagged=function() return {} end},Workspace={Raycast=function() return nil end}}
 local game={GetService=function(_,key) return services[key] or folder end}
-local factories, cache={}, {}
+local function noop() end
+local Random={new=function() return {NextNumber=function(_,_,upper) return upper end} end}
+local work={}
+local task={delay=function(seconds, callback) table.insert(work,{seconds=seconds,callback=callback}) end,spawn=noop}
+local obstaclesClear=true
+local factories, cache={}, {
+    ActorTargetRoot={Get=function(model) return model and model.root end},
+    GameplayTestIsolation={Allows=function() return true end},
+    PlayerSpatialIndex={},
+    MonsterRecoveryGeometry={MeleeClear=function() return obstaclesClear end},
+    MonsterBlockedPursuit={},
+    AttackConfig={DebugLogs=false},
+    CombatContactEvents={Actor=noop},
+    HitEffectService={Publish=noop},
+    CombatStateService={ActivatePair=noop},
+    CombatFeedbackService={PublishDamage=noop,PublishMissOverPlayer=noop},
+    ActorDamageSignals={Publish=noop},
+    ActorFacingTracker={Track=noop,Stop=noop},
+    CharacterHealing={OnDamage=noop},
+    GameplayCombatReport={Damage=noop},
+}
 local function require(ref)
     local name=ref.Name
     if cache[name]==nil then cache[name]=assert(factories[name],name)() end
@@ -86,7 +129,7 @@ end
 ` + [792, 793, 794].map((number, i) => {
     const suffix = ['balance', 'runtime', 'zones'][i];
     return 'do\n' + read('system/verify/studio_m' + number + '_monster_rarity_' + suffix + '.luau') + '\nend\n';
-}).join('');
+}).join('') + ['early_melee_projection','wolf_attack_origin'].map(name=>'\ndo\n'+read('system/verify/'+name+'.luau')+'\nend\n').join('');
 
 const tintSource = read('src/server/monster/MonsterTintRuntime.luau');
 const tintLod = read('src/client/actor/MnpcLodController.luau')

@@ -57,6 +57,7 @@ local tintLabOk, tintLabError = pcall(function()
 end)
 if not tintLabOk then warn("[game1] Tint Lab unavailable: " .. tostring(tintLabError)) end
 local markerVisibility = StudioMarkerVisibility.new(plugin, toolbar, Workspace)
+markerVisibility:BindMonsterSelection(Selection)
 local plotsVisibility = StudioPlotsVisibility.new({
     plugin = plugin,
     toolbar = toolbar,
@@ -212,6 +213,7 @@ local spawnAuthoringOk, spawnAuthoringError = pcall(function()
     spawnAuthoring = require(script.Parent.modules.StudioMonsterSpawnAuthoring).new({
         plugin = plugin, toolbar = toolbar, RunService = RunService, HttpService = HttpService,
         agentBaseUrl = AGENT_BASE_URL, agentToken = AGENT_TOKEN, markers = monsterSpawnMarkers,
+        markerVisibility = markerVisibility,
     })
 end)
 if not spawnAuthoringOk then warn("[game1 plugin] Monster Spawns: " .. tostring(spawnAuthoringError)) end
@@ -466,7 +468,9 @@ print("[game1 bridge] Localhost transport. Command polling is automatic in Edit;
       <Item class="ModuleScript" referent="3">
         <Properties>
           <string name="Name">CharacterTemplate</string>
-          <string name="Source"><![CDATA[local CharacterTemplate = {}
+          <string name="Source"><![CDATA[local StudioRigBounds = require(script.Parent.StudioRigBounds)
+
+local CharacterTemplate = {}
 
 local function chooseRigAnchor(importedRig: Model): BasePart?
     local fallback: BasePart? = nil
@@ -591,7 +595,11 @@ function CharacterTemplate.EnsureCanonicalRoot(wrapper: Model, importedRig: Mode
         error("character rig has no BasePart anchor")
     end
 
-    local boxCFrame, boxSize = importedRig:GetBoundingBox()
+    local boxCFrame, boxSize = StudioRigBounds.World(importedRig, true)
+    if not boxCFrame or not boxSize then
+        boxCFrame, boxSize = StudioRigBounds.World(importedRig)
+    end
+    assert(boxCFrame and boxSize, "character rig has no geometry for a generated root")
     local root = Instance.new("Part")
     root.Name = "RootPart"
     configureHelperRoot(root)
@@ -4220,6 +4228,8 @@ return table.freeze(NpcSpawnPlacement)
           <string name="Name">NpcSpawnPreview</string>
           <string name="Source"><![CDATA[-- Studio-only representation of the published NPC while authoring a spawn point.
 -- Runtime entities are created exclusively by MnpcEntityLifecycle/NpcSpawnerService.
+local StudioRigBounds = require(script.Parent.StudioRigBounds)
+
 local NpcSpawnPreview = {}
 
 local function publishedTemplate(serverStorage: ServerStorage, slug: string): Model?
@@ -4244,28 +4254,9 @@ end
 
 local function geometryBounds(visual: Model): (CFrame, Vector3)
     -- Same support-surface convention as MnpcVisualRig.visibleBounds.
-    local low = Vector3.new(math.huge, math.huge, math.huge)
-    local high = Vector3.new(-math.huge, -math.huge, -math.huge)
-    local found = false
-    for _, part in ipairs(visual:GetDescendants()) do
-        if part:IsA("BasePart") and part.Name ~= "RootPart" and part.Name ~= "RootCollider" then
-            found = true
-            local half = part.Size * 0.5
-            for x = -1, 1, 2 do
-                for y = -1, 1, 2 do
-                    for z = -1, 1, 2 do
-                        local point = part.CFrame:PointToWorldSpace(Vector3.new(half.X * x, half.Y * y, half.Z * z))
-                        low = Vector3.new(math.min(low.X, point.X), math.min(low.Y, point.Y), math.min(low.Z, point.Z))
-                        high = Vector3.new(math.max(high.X, point.X), math.max(high.Y, point.Y), math.max(high.Z, point.Z))
-                    end
-                end
-            end
-        end
-    end
-    if not found then
-        return visual:GetBoundingBox()
-    end
-    return CFrame.new((low + high) * 0.5), high - low
+    local bounds, size = StudioRigBounds.World(visual)
+    if not bounds or not size then return visual:GetBoundingBox() end
+    return bounds, size
 end
 
 function NpcSpawnPreview.Attach(serverStorage: ServerStorage, marker: Model, slug: string): Model
@@ -4998,7 +4989,7 @@ return function(services)
 
     -- Placement owns only the viewport gesture, not the form or Database save.
     -- Draft position is committed by the caller only after a world click.
-    local function beginMonsterPlacement(data, onFinish)
+    local function beginMonsterPlacement(data, onFinish, preserveYaw)
         local mouse = plugin:GetMouse()
         local position = data.position
         local chosen = if position then Vector3.new(position.x, position.y, position.z)
@@ -5031,7 +5022,7 @@ return function(services)
         local function move()
             if not mouse.Target or not preview.Parent then return false end
             chosen = mouse.Hit.Position
-            yaw = monsterSpawnCameraYaw()
+            if not preserveYaw then yaw = monsterSpawnCameraYaw() end
             moveMonsterSpawnMarker(preview, chosen, yaw)
             return true
         end
@@ -11535,6 +11526,7 @@ Visibility.__index = Visibility
 
 local SETTING_KEY = "Game1AuthoringMarkersVisible_v1"
 local NPC_SETTING_KEY = "Game1NpcSpawnMarkersVisible_v1"
+local MONSTER_SETTING_KEY = "Game1MonsterSpawnMarkersVisible_v1"
 local MARKER_TAGS = {"Game1MonsterSpawnMarker", "Game1NpcSpawnMarker", "Game1LocationMarker"}
 
 local function isMarker(instance: Instance): boolean
@@ -11552,16 +11544,25 @@ function Visibility.new(plugin: Plugin, toolbar: PluginToolbar, workspace: Works
         destroyed = false,
         visible = true,
         npcVisible = true,
+        monsterVisible = true,
+        monsterMarkers = setmetatable({}, {__mode = "k"}),
+        monsterById = setmetatable({}, {__mode = "v"}),
+        monsterOverrides = {},
+        selectedMonsters = {},
+        monsterChanged = Instance.new("BindableEvent"),
     }, Visibility)
     local ok, saved = pcall(function() return plugin:GetSetting(SETTING_KEY) end)
     if ok and type(saved) == "boolean" then self.visible = saved end
     self.npcVisible = self.visible
+    self.monsterVisible = self.visible
+    local monsterOk, savedMonsters = pcall(function() return plugin:GetSetting(MONSTER_SETTING_KEY) end)
+    if monsterOk and type(savedMonsters) == "boolean" then self.monsterVisible = savedMonsters end
     local npcOk, savedNpc = pcall(function() return plugin:GetSetting(NPC_SETTING_KEY) end)
     if npcOk and type(savedNpc) == "boolean" then self.npcVisible = savedNpc end
     self.button = toolbar:CreateButton("Game1AuthoringMarkers", "Show / hide ALL Game1 authoring markers", "", "Markers")
     self.button.ClickableWhenViewportHidden = true
     table.insert(self.connections, self.button.Click:Connect(function()
-        self:SetVisible(not (self.visible and self.npcVisible))
+        self:SetVisible(not (self.visible and self.npcVisible and self:GetMonsterVisibilityMode() == "On"))
     end))
     self.npcButton = toolbar:CreateButton("Game1NpcSpawnMarkers", "Show / hide only NPC spawn markers", "", "NPC Spawns")
     self.npcButton.ClickableWhenViewportHidden = true
@@ -11605,7 +11606,7 @@ local function visualProperty(instance: Instance): (string?, any, any)
 end
 
 function Visibility:_updateButtons()
-    self.button:SetActive(self.visible and self.npcVisible)
+    self.button:SetActive(self.visible and self.npcVisible and self:GetMonsterVisibilityMode() == "On")
     self.npcButton:SetActive(self.npcVisible)
 end
 
@@ -11614,7 +11615,9 @@ function Visibility:_setItem(instance: Instance, marker: Instance)
     if not property then return end
     local shown = if marker:GetAttribute("Game1NpcSpawnMarker") == true
         then self.npcVisible else self.visible
-    if marker:GetAttribute("Game1MonsterSpawnMarker") == true and marker:GetAttribute("SpawnState") == "preview" then shown = true end
+    if marker:GetAttribute("Game1MonsterSpawnMarker") == true then
+        shown = marker:GetAttribute("SpawnState") == "preview" or self:IsMonsterMarkerVisible(marker:GetAttribute("SpawnId"))
+    end
     if not shown then
         if self.original[instance] == nil then
             local ok, old = pcall(function() return (instance :: any)[property] end)
@@ -11636,12 +11639,20 @@ function Visibility:_setItem(instance: Instance, marker: Instance)
     end
 end
 
+function Visibility:_rememberMonster(marker: Instance)
+    if marker:GetAttribute("Game1MonsterSpawnMarker") ~= true then return end
+    self.monsterMarkers[marker] = true
+    local id = marker:GetAttribute("SpawnId")
+    if type(id) == "string" and id ~= "" then self.monsterById[id] = marker end
+end
+
 function Visibility:_apply(instance: Instance): number
     local marker: Instance? = instance
     while marker and marker ~= self.workspace and not isMarker(marker) do
         marker = marker.Parent
     end
     if marker ~= nil and isMarker(marker) then
+        self:_rememberMonster(marker)
         self:_setItem(instance, marker)
         for _, child in ipairs(instance:GetDescendants()) do self:_setItem(child, marker) end
         return 1
@@ -11650,6 +11661,7 @@ function Visibility:_apply(instance: Instance): number
         for _, child in ipairs(self.workspace:GetDescendants()) do
             if isMarker(child) then
                 count += 1
+                self:_rememberMonster(child)
                 self:_setItem(child, child)
                 for _, descendant in ipairs(child:GetDescendants()) do self:_setItem(descendant, child) end
             end
@@ -11663,7 +11675,11 @@ function Visibility:SetVisible(value: boolean)
     if self.destroyed then return end
     self.visible = value
     self.npcVisible = value
+    self.monsterVisible = value
+    table.clear(self.monsterOverrides)
     self:_updateButtons()
+    pcall(function() self.plugin:SetSetting(MONSTER_SETTING_KEY, value) end)
+    self.monsterChanged:Fire()
     pcall(function() self.plugin:SetSetting(SETTING_KEY, value) end)
     pcall(function() self.plugin:SetSetting(NPC_SETTING_KEY, value) end)
     local count = self:_apply(self.workspace)
@@ -11686,6 +11702,92 @@ function Visibility:SetNpcVisible(value: boolean)
         :format(if value then "shown" else "hidden", count))
 end
 
+function Visibility:GetMonsterVisibilityMode(): string
+    return if next(self.monsterOverrides) then "Mixed" elseif self.monsterVisible then "On" else "Off"
+end
+
+function Visibility:IsMonsterMarkerVisible(id: any): boolean
+    if type(id) ~= "string" or id == "" then return self.monsterVisible end
+    local override = self.monsterOverrides[id]
+    if override ~= nil then return override end
+    local marker = self.monsterById[id]
+    return self.monsterVisible or (marker ~= nil and self.selectedMonsters[marker] == true)
+end
+
+function Visibility:SetMonsterMarkerVisible(id: string, value: boolean)
+    if self.destroyed or type(id) ~= "string" or id == "" then return end
+    local marker = self.monsterById[id]
+    local selected = marker ~= nil and self.selectedMonsters[marker] == true
+    if value == self.monsterVisible and not (selected and not value) then
+        self.monsterOverrides[id] = nil
+    else
+        self.monsterOverrides[id] = value
+    end
+    self:_updateButtons()
+    if marker and marker:IsDescendantOf(self.workspace) then self:_apply(marker) end
+    self.monsterChanged:Fire(id)
+end
+
+function Visibility:ForgetMonsterMarker(id: string)
+    if self.monsterOverrides[id] ~= nil then
+        self.monsterOverrides[id] = nil
+        self:_updateButtons()
+        self.monsterChanged:Fire(id)
+    end
+end
+
+function Visibility:OnMonsterVisibilityChanged(callback)
+    return self.monsterChanged.Event:Connect(callback)
+end
+
+function Visibility:SetMonsterVisible(value: boolean)
+    if self.destroyed or (self.monsterVisible == value and next(self.monsterOverrides) == nil) then return end
+    self.monsterVisible = value
+    table.clear(self.monsterOverrides)
+    self:_updateButtons()
+    pcall(function() self.plugin:SetSetting(MONSTER_SETTING_KEY, value) end)
+    -- Only touch indexed monster markers, not all descendants of the map.
+    for marker in pairs(self.monsterMarkers) do
+        if marker:IsDescendantOf(self.workspace) then self:_apply(marker) end
+    end
+    self.monsterChanged:Fire()
+end
+
+function Visibility:BindMonsterSelection(selection: Selection)
+    local queued = false
+    local function update()
+        if self.destroyed then return end
+        local selected = {}
+        for _, instance in ipairs(selection:Get()) do
+            local marker: Instance? = instance
+            while marker and marker ~= self.workspace and not isMarker(marker) do
+                marker = marker.Parent
+            end
+            if marker and marker:GetAttribute("Game1MonsterSpawnMarker") == true and marker:IsDescendantOf(self.workspace) then
+                selected[marker] = true
+            end
+        end
+        local previous = self.selectedMonsters
+        self.selectedMonsters = selected
+        if self.monsterVisible then return end
+        local changed = false
+        for marker in pairs(previous) do
+            if not selected[marker] and marker:IsDescendantOf(self.workspace) then self:_apply(marker); changed = true end
+        end
+        for marker in pairs(selected) do
+            if not previous[marker] then self:_apply(marker); changed = true end
+        end
+        if changed then self.monsterChanged:Fire() end
+    end
+    table.insert(self.connections, selection.SelectionChanged:Connect(function()
+        if queued then return end
+        queued = true
+        -- Restore can select a burst of markers; apply only the final selection.
+        task.defer(function() queued = false; update() end)
+    end))
+    update()
+end
+
 function Visibility:Destroy()
     if self.destroyed then return end
     self.destroyed = true
@@ -11693,9 +11795,12 @@ function Visibility:Destroy()
     -- but editor-owned marker properties must not remain hidden after unloading.
     self.visible = true
     self.npcVisible = true
+    self.monsterVisible = true
+    table.clear(self.monsterOverrides)
     pcall(function() self:_apply(self.workspace) end)
     for _, connection in ipairs(self.connections) do connection:Disconnect() end
     table.clear(self.connections)
+    self.monsterChanged:Destroy()
 end
 
 return table.freeze(Visibility)
@@ -13360,16 +13465,36 @@ end
 
 function Authoring.new(services)
     local plugin, runService, http = services.plugin, services.RunService, services.HttpService
-    local markers = services.markers
+    local markers, visibility = services.markers, services.markerVisibility
     local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 360, 590, 310, 330)
     local dock = plugin:CreateDockWidgetPluginGui("Game1MonsterSpawnAuthoring_v1", info)
     dock.Title = "game1 · Monster Spawns"
     local toolbarButton = services.toolbar:CreateButton("Game1MonsterSpawnAuthoring", "Author monster spawn zones in Studio", "", "Monster Spawns")
     toolbarButton.ClickableWhenViewportHidden = true
+    local tabs = Instance.new("Frame")
+    tabs.Name = "MonsterSpawnTabs"
+    tabs.Size = UDim2.new(1, 0, 0, 38)
+    tabs.BackgroundColor3 = Color3.fromRGB(26, 31, 39)
+    tabs.BorderSizePixel = 0
+    tabs.Parent = dock
+    local tabButtons = {}
+    local function tab(key, caption, index)
+        local item = Instance.new("TextButton")
+        item.Name = caption .. "Tab"
+        item.Position = UDim2.new(index * 0.5, 9, 0, 5)
+        item.Size = UDim2.new(0.5, -12, 0, 28)
+        item.Text = caption; item.TextSize = 16; item.Font = Enum.Font.SourceSansSemibold
+        item.BorderSizePixel = 0; item.Parent = tabs
+        tabButtons[key] = item
+        return item
+    end
+    tab("spawns", "Spawns", 0)
+    tab("monsters", "Monsters", 1)
     local canvas = Instance.new("ScrollingFrame")
     canvas.BackgroundColor3 = Color3.fromRGB(26, 31, 39)
     canvas.BorderSizePixel = 0
-    canvas.Size = UDim2.fromScale(1, 1)
+    canvas.Position = UDim2.fromOffset(0, 38)
+    canvas.Size = UDim2.new(1, 0, 1, -38)
     canvas.CanvasSize = UDim2.new()
     canvas.AutomaticCanvasSize = Enum.AutomaticSize.Y
     canvas.ScrollBarThickness = 6
@@ -13392,6 +13517,10 @@ function Authoring.new(services)
     content.BackgroundTransparency = 1; content.Size = UDim2.new(1, 0, 0, 0)
     content.AutomaticSize = Enum.AutomaticSize.Y; content.LayoutOrder = 1; content.Parent = canvas
     local catalog, draft, group, selected = nil, nil, nil, nil
+    local page, rebindRecord, copyRecord, copying = "spawns", nil, nil, false
+    local pagePreferences = {}
+    local showAllButton
+    local eyes = {}
     local busy = false
     local searchText, sortKey, descending = "", "name", false
     local placement = nil
@@ -13400,7 +13529,7 @@ function Authoring.new(services)
         if placement then placement.Update(draft)
         elseif draft.position then markers.UpdatePreview(draft) end
     end
-    local renderList, renderForm
+    local renderList, renderForm, refreshMonsterControls, switchPage, beginPlacement
     local function escape(input)
         if placement and input.KeyCode == Enum.KeyCode.Escape then placement.Cancel() end
     end
@@ -13427,7 +13556,10 @@ function Authoring.new(services)
         if not ok then setStatus(err) end
     end
     local function clear()
+        showAllButton = nil
+        table.clear(eyes)
         content:ClearAllChildren()
+        canvas.CanvasPosition = Vector2.zero
         local list = Instance.new("UIListLayout")
         list.SortOrder = Enum.SortOrder.LayoutOrder; list.Padding = UDim.new(0, 6); list.Parent = content
         order = 0
@@ -13454,6 +13586,56 @@ function Authoring.new(services)
             if not busy then callback() end
         end)
         return item
+    end
+    local function updateTabs()
+        for key, item in pairs(tabButtons) do
+            item.BackgroundColor3 = if key == page then Color3.fromRGB(55, 102, 97) else Color3.fromRGB(43, 52, 63)
+            item.TextColor3 = if key == page then Color3.fromRGB(243, 250, 247) else Color3.fromRGB(187, 204, 211)
+            item.AutoButtonColor = key ~= page
+        end
+    end
+    local function eyeState(item, id)
+        local shown = visibility:IsMonsterMarkerVisible(id)
+        item.Name = if shown then "HideSpawnMarker" else "ShowSpawnMarker"
+        item.Text = if shown then "\u{1F441}" else "\u{2298}"
+        item.TextColor3 = if shown then Color3.fromRGB(128, 232, 199) else Color3.fromRGB(165, 176, 190)
+    end
+    refreshMonsterControls = function(id)
+        if showAllButton then showAllButton.Text = "Show all: " .. visibility:GetMonsterVisibilityMode() end
+        if id then
+            if eyes[id] then eyeState(eyes[id], id) end
+        else
+            for key, item in pairs(eyes) do eyeState(item, key) end
+        end
+    end
+    local function spawnControls()
+        showAllButton = button("", function()
+            visibility:SetMonsterVisible(visibility:GetMonsterVisibilityMode() ~= "On")
+        end)
+        showAllButton.Name = "ShowAllMonsterMarkers"
+        refreshMonsterControls()
+    end
+    local function spawnRow(record, caption, selectRecord, copy)
+        local row = Instance.new("Frame")
+        order += 1
+        row.LayoutOrder = order; row.Size = UDim2.new(1, 0, 0, 32)
+        row.BackgroundTransparency = 1; row.Parent = content
+        local eye = line(row, "TextButton", "", 32)
+        eye.Size = UDim2.fromOffset(34, 32); eye.TextSize = 17
+        eyes[record.spawnId] = eye; eyeState(eye, record.spawnId)
+        eye.Activated:Connect(function()
+            if busy or runService:IsRunning() then return end
+            visibility:SetMonsterMarkerVisible(record.spawnId, not visibility:IsMonsterMarkerVisible(record.spawnId))
+        end)
+        local title = line(row, "TextButton", caption, 32)
+        title.Name = "EditSpawn"; title.Size = UDim2.new(1, -86, 1, 0)
+        title.Position = UDim2.fromOffset(38, 0); title.TextTruncate = Enum.TextTruncate.AtEnd
+        title.Activated:Connect(function() if not busy and not runService:IsRunning() then selectRecord() end end)
+        local duplicate = line(row, "TextButton", "Copy", 32)
+        duplicate.Name = "CopySpawn"; duplicate.Size = UDim2.fromOffset(44, 32)
+        duplicate.Position = UDim2.new(1, -44, 0, 0)
+        duplicate.Activated:Connect(function() if not busy and not runService:IsRunning() then copy() end end)
+        return row
     end
     -- Reuse the list rows: typing only toggles visibility; sorting only changes LayoutOrder.
     -- The search field is never rebuilt while it has keyboard focus.
@@ -13593,7 +13775,7 @@ function Authoring.new(services)
             old.Cancel()
         end
         if draft then markers.ClearPreview(draft.spawnId) end
-        draft, group, selected = nil, nil, nil
+        draft, selected, copying = nil, nil, false
     end
     local function here(record) return tonumber(record.placeId) == game.PlaceId end
     local function refresh(restore)
@@ -13607,59 +13789,74 @@ function Authoring.new(services)
         end
         setStatus("Database loaded · " .. #catalog.species .. " identities")
     end
-    local function choose(row, existing)
-        selected = row
+    local function choose(row, existing, doCopy)
+        if draft then
+            switchPage("spawns")
+            setStatus("Finish or cancel the current draft first.")
+            return
+        end
+        selected = row; copying = doCopy == true
         local d = catalog.defaults
         draft = if existing then table.clone(existing) else {
             spawnId = "spawn-" .. http:GenerateGUID(false):lower(), placeId = game.PlaceId,
             mapKey = d.mapKey, spawnRadius = d.spawnRadius, maxAlive = d.maxAlive,
             respawnSeconds = d.respawnSeconds, homeRadiusStuds = d.homeRadiusStuds, enabled = d.enabled,
         }
+        if copying then
+            draft.spawnId = "spawn-" .. http:GenerateGUID(false):lower()
+            draft.position, draft.createdAtUtc, draft.updatedAtUtc = nil, nil, nil
+        end
         draft.rarity = if existing then (existing.rarity or "origin") else "origin"
         draft.balanceId = row.id; draft.level = row.level; draft.monsterName = if row.nameEn ~= "" then row.nameEn else row.id
         draft.monsterSlug = ""; draft.aggressive = if existing and type(existing.aggressive) == "boolean" then existing.aggressive else row.aggressive
         draft.deathChase = if existing and type(existing.deathChase) == "boolean" then existing.deathChase else row.deathChase
-        draft.expectedUpdatedAtUtc = if existing then existing.updatedAtUtc else nil
+        draft.expectedUpdatedAtUtc = if existing and not copying then existing.updatedAtUtc else nil
+        rebindRecord, copyRecord = nil, nil
         redrawPreview()
-        renderForm()
+        if page ~= "spawns" then switchPage("spawns") else renderForm() end
+        if copying then beginPlacement() end
     end
-    local function levels(species, existing)
+    local function levels(species)
         group = species; clear()
-        button("‹ Monster list", function() cancelDraft(); renderList() end)
-        label((if species.nameEn ~= "" then species.nameEn else species.key) .. " · " .. species.nameRu)
+        button("< Monsters", function() group = nil; renderList() end)
+        label(speciesName(species) .. "  " .. species.nameRu)
         for _, row in ipairs(species.levels) do
-            button(("Lv.%d · %s · %s"):format(row.level, row.type, if row.ready then (if row.stub then "STUB" else "READY") else "MODEL PENDING"), function() choose(row, existing) end)
+            local state = if row.ready then (if row.stub then "STUB" else "READY") else "MODEL PENDING"
+            button(("Lv.%d  %s  %s"):format(row.level, row.combatMode or row.type, state), function()
+                choose(row, rebindRecord or copyRecord, copyRecord ~= nil)
+            end)
         end
     end
+    beginPlacement = function()
+        local current = draft
+        local ok, err = pcall(function()
+            guard()
+            placement = markers.Place(current, function(point, reason)
+                if not placement or draft ~= current then return end
+                placement = nil
+                if point then
+                    draft.position, draft.yawDegrees = point.position, point.yawDegrees
+                end
+                if not dock.Enabled or runService:IsRunning() then cancelDraft(); return end
+                redrawPreview()
+                renderForm()
+                setStatus(if point then "Position selected. Apply to save to Database." else (reason or "Placement cancelled") .. ". Parameters retained.")
+            end, copying)
+            renderForm()
+            setStatus("Click a world surface. Esc or Cancel stops placement.")
+        end)
+        if not ok then setStatus(err) end
+    end
     renderForm = function()
-        clear()
-        button("‹ Levels / cancel draft", function() cancelDraft(); renderList() end)
-        label(draft.monsterName .. " · Lv." .. selected.level .. " · " .. selected.type)
+        clear(); spawnControls()
+        button(if copying then "< Cancel copy" else "< Cancel draft", function() cancelDraft(); renderList(); setStatus("Draft cancelled.") end)
+        label((if copying then "Copy: " else "") .. draft.monsterName .. "  Lv." .. selected.level .. "  " .. (selected.combatMode or selected.type))
         rarityField()
         if placement then
             button("Cancel placement · Esc", function() placement.Cancel() end)
             label("Click terrain to confirm position. All parameters remain editable.", 38)
         else
-            button(if draft.position then "Move spawn zone" else "Place spawn zone", function()
-                local current = draft
-                local ok, err = pcall(function()
-                    guard()
-                    placement = markers.Place(current, function(point, reason)
-                        if not placement or draft ~= current then return end
-                        placement = nil
-                        if point then
-                            draft.position, draft.yawDegrees = point.position, point.yawDegrees
-                        end
-                        if not dock.Enabled or runService:IsRunning() then cancelDraft(); return end
-                        redrawPreview()
-                        renderForm()
-                        setStatus(if point then "Position selected · Apply to save to Database" else (reason or "Placement cancelled") .. " · Parameters retained")
-                    end)
-                    renderForm()
-                    setStatus("Click a world surface · Esc or Cancel stops placement")
-                end)
-                if not ok then setStatus(err) end
-            end)
+            button(if draft.position then "Move spawn zone" else "Place spawn zone", beginPlacement)
         end
         label(if selected.ready then (if selected.stub then "Stub · " .. tostring(selected.effectiveModelSlug) else "Published model and clips ready") else "Planning only · runtime waits for published model and clips", 40)
         local spawnLabel = label("Spawn radius · turquoise ring")
@@ -13700,56 +13897,92 @@ function Authoring.new(services)
         if draft.expectedUpdatedAtUtc and not placement then
             button("Delete saved zone", function()
                 -- Separate confirm action, never delete just by opening a form.
-                clear(); label("Delete this spawn zone?", 32)
+                clear(); spawnControls(); label("Delete this spawn zone?", 32)
                 button("Confirm delete", function() run(function()
                     request("/api/monster-spawns/studio-apply", {action="delete", spawnId=draft.spawnId,
                         placeId=draft.placeId, expectedUpdatedAtUtc=draft.expectedUpdatedAtUtc})
-                    markers.Delete(draft.spawnId); cancelDraft(); refresh(false); renderList(); setStatus("Deleted from Database")
+                    markers.Delete(draft.spawnId); visibility:ForgetMonsterMarker(draft.spawnId)
+                    cancelDraft(); refresh(false); renderList(); setStatus("Deleted from Database")
                 end) end)
                 button("Cancel", renderForm)
             end)
         end
     end
-    renderList = function()
+    local function renderMonsters()
+        if group then levels(group); return end
         clear()
-        button("Refresh Database / restore markers", function() run(function() guard(); cancelDraft(); refresh(true); renderList() end) end)
-        if not catalog then return end
+        if not catalog then label("Refresh Database in Spawns to load monsters.", 38); return end
+        if rebindRecord or copyRecord then
+            label("Legacy spawn: choose its Database monster profile.", 38)
+            button("Cancel", function() rebindRecord, copyRecord = nil, nil; switchPage("spawns") end)
+        end
         local section, add, finish, update = pickerControls()
-        local speciesSection = section("MONSTERS · choose species")
+        local speciesSection = section("MONSTERS / choose species")
         for _, species in ipairs(catalog.species) do
             add(speciesSection, button(speciesCaption(species), function() levels(species) end),
                 speciesName(species), minimumLevel(species), species.key)
         end
-        finish(speciesSection)
-        local savedSection = section("SAVED ZONES · current Place")
+        finish(speciesSection); update()
+    end
+    local function selectSaved(record, doCopy)
+        for _, species in ipairs(catalog.species) do
+            for _, row in ipairs(species.levels) do
+                if row.id == record.balanceId then choose(row, record, doCopy); return end
+            end
+        end
+        -- Legacy records retain their model/binding until explicitly re-authored.
+        group = nil
+        if doCopy then copyRecord, rebindRecord = record, nil else rebindRecord, copyRecord = record, nil end
+        switchPage("monsters")
+    end
+    local function renderSpawns()
+        if draft then renderForm(); return end
+        clear(); spawnControls()
+        button("Refresh Database / restore markers", function() run(function() guard(); refresh(true); renderList() end) end)
+        if not catalog then return end
+        local section, add, finish, update = pickerControls()
+        local savedSection = section("SAVED ZONES / current Place")
         for _, record in ipairs(catalog.records) do
             if here(record) then
                 local rarity = record.rarity or "origin"
-                local item = button((record.monsterName or "Monster") .. " · " .. tostring(record.level or "?") .. " · " .. rarity:sub(1,1):upper() .. rarity:sub(2) .. " · " .. (if record.readiness and record.readiness.ready then (if record.stub then "STUB" else "READY") else "PENDING") .. " · " .. record.spawnId:sub(-8), function()
-                    for _, species in ipairs(catalog.species) do
-                        for _, row in ipairs(species.levels) do
-                            if row.id == record.balanceId then choose(row, record); return end
-                        end
-                    end
-                    -- Legacy records retain their model/binding until explicitly re-authored.
-                    clear(); label("Legacy zone · choose Database identity to edit", 40)
-                    button("Cancel", renderList)
-                    local legacySection, legacyAdd, legacyFinish, legacyUpdate = pickerControls()
-                    local choices = legacySection("MONSTERS · choose species")
-                    for _, species in ipairs(catalog.species) do
-                        legacyAdd(choices, button(speciesCaption(species), function() levels(species, record) end),
-                            speciesName(species), minimumLevel(species), species.key)
-                    end
-                    legacyFinish(choices); legacyUpdate()
-                end)
+                local status = if record.readiness and record.readiness.ready then (if record.stub then "STUB" else "READY") else "PENDING"
+                local caption = ("%s  Lv.%s  %s  %s  %s"):format(
+                    record.monsterName or "Monster", tostring(record.level or "?"), rarity:sub(1,1):upper() .. rarity:sub(2), status, record.spawnId:sub(-8))
+                local item = spawnRow(record, caption, function() selectSaved(record, false) end, function() selectSaved(record, true) end)
                 add(savedSection, item, record.monsterName or "Monster", tonumber(record.level), record.spawnId)
             end
         end
         finish(savedSection); update()
     end
+    renderList = function()
+        updateTabs()
+        if page == "monsters" then renderMonsters() else renderSpawns() end
+    end
+    switchPage = function(nextPage)
+        if page == nextPage then return end
+        if placement then
+            local old = placement
+            placement = nil -- cancel the gesture, not the draft, before leaving Spawns
+            old.Cancel()
+            redrawPreview()
+            setStatus("Placement paused. Draft retained in Spawns.")
+        end
+        pagePreferences[page] = {searchText, sortKey, descending}
+        page = nextPage
+        local preferences = pagePreferences[page] or {"", "name", false}
+        searchText, sortKey, descending = preferences[1], preferences[2], preferences[3]
+        renderList()
+    end
+    for key, item in pairs(tabButtons) do
+        item.Activated:Connect(function() if not busy then switchPage(key) end end)
+    end
+    local visibilityListener = visibility:OnMonsterVisibilityChanged(refreshMonsterControls)
     local function open()
         if runService:IsRunning() then setStatus("Stop Play before editing spawn zones"); return end
-        run(function() cancelDraft(); refresh(true); renderList() end)
+        run(function()
+            cancelDraft(); group, rebindRecord, copyRecord = nil, nil, nil
+            refresh(true); renderList()
+        end)
     end
     toolbarButton.Click:Connect(function() dock.Enabled = not dock.Enabled end)
     dock:GetPropertyChangedSignal("Enabled"):Connect(function()
@@ -13759,10 +13992,14 @@ function Authoring.new(services)
     runService:GetPropertyChangedSignal("RunState"):Connect(function()
         if runService:IsRunning() and not busy then cancelDraft(); renderList() end
     end)
-    plugin.Unloading:Connect(cancelDraft)
+    plugin.Unloading:Connect(function()
+        visibilityListener:Disconnect()
+        cancelDraft()
+    end)
     renderList()
     if dock.Enabled then task.defer(open) end
     return function(id)
+        visibility:ForgetMonsterMarker(id)
         if catalog then
             for i = #catalog.records, 1, -1 do
                 if catalog.records[i].spawnId == id then table.remove(catalog.records, i) end
@@ -20487,6 +20724,43 @@ return table.freeze(Cleanup)
       </Item>
       <Item class="ModuleScript" referent="105">
         <Properties>
+          <string name="Name">StudioRigBounds</string>
+          <string name="Source"><![CDATA[-- Authoring support bounds in WORLD axes, independent of Model/part pivots.
+local StudioRigBounds = {}
+
+function StudioRigBounds.World(visual: Model, visibleOnly: boolean?): (CFrame?, Vector3?)
+    local low = Vector3.new(math.huge, math.huge, math.huge)
+    local high = Vector3.new(-math.huge, -math.huge, -math.huge)
+    local found = false
+    for _, part in visual:GetDescendants() do
+        if not part:IsA("BasePart") or part.Name == "RootPart" or part.Name == "RootCollider"
+            or (visibleOnly and part.Transparency >= 1) then
+            continue
+        end
+        found = true
+        local transform = part.CFrame
+        local half = part.Size * 0.5
+        local x, y, z = transform.RightVector, transform.UpVector, transform.LookVector
+        -- Project local half-extents into the world axes (equivalent to eight corners).
+        local edge = Vector3.new(
+            math.abs(x.X) * half.X + math.abs(y.X) * half.Y + math.abs(z.X) * half.Z,
+            math.abs(x.Y) * half.X + math.abs(y.Y) * half.Y + math.abs(z.Y) * half.Z,
+            math.abs(x.Z) * half.X + math.abs(y.Z) * half.Y + math.abs(z.Z) * half.Z
+        )
+        local minimum, maximum = transform.Position - edge, transform.Position + edge
+        low = Vector3.new(math.min(low.X, minimum.X), math.min(low.Y, minimum.Y), math.min(low.Z, minimum.Z))
+        high = Vector3.new(math.max(high.X, maximum.X), math.max(high.Y, maximum.Y), math.max(high.Z, maximum.Z))
+    end
+    if not found then return nil, nil end
+    return CFrame.new((low + high) * 0.5), high - low
+end
+
+return table.freeze(StudioRigBounds)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="106">
+        <Properties>
           <string name="Name">StudioSkinnedMeshConnection</string>
           <string name="Source"><![CDATA[--!strict
 -- Shared skin/rigid-assembly connection used by Character and Studio Location.
@@ -20555,7 +20829,7 @@ return table.freeze(Connection)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="106">
+      <Item class="ModuleScript" referent="107">
         <Properties>
           <string name="Name">StudioSocketVolumeAuthoring</string>
           <string name="Source"><![CDATA[local SystemFolders = require(script.Parent.WorkspaceSystemFolders)
@@ -21004,7 +21278,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="107">
+      <Item class="ModuleScript" referent="108">
         <Properties>
           <string name="Name">StudioSoundTimelinePlayback</string>
           <string name="Source"><![CDATA[-- Edit-only transport for the existing timeline pose sampler. Never writes to Place.
@@ -21112,7 +21386,7 @@ return table.freeze(Playback)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="108">
+      <Item class="ModuleScript" referent="109">
         <Properties>
           <string name="Name">StudioSpawnDeletion</string>
           <string name="Source"><![CDATA[-- Stage only owned markers of the exact zone. No asset / gameplay objects are touched.
@@ -21160,7 +21434,7 @@ return Deletion
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="109">
+      <Item class="ModuleScript" referent="110">
         <Properties>
           <string name="Name">StudioSpawnSelection</string>
           <string name="Source"><![CDATA[-- Read-only lookup for Database Show. Never creates, restores or edits markers.
@@ -21207,7 +21481,7 @@ return SpawnSelection
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="110">
+      <Item class="ModuleScript" referent="111">
         <Properties>
           <string name="Name">StudioTextureAppearance</string>
           <string name="Source"><![CDATA[-- Shared Studio-side material binding for all authored MeshParts.
@@ -21470,7 +21744,7 @@ return table.freeze(StudioTextureAppearance)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="111">
+      <Item class="ModuleScript" referent="112">
         <Properties>
           <string name="Name">StudioTimelineEditorCommands</string>
           <string name="Source"><![CDATA[-- Timeline authoring session: validates requests, binds UI events and reports results.
@@ -21838,7 +22112,7 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="112">
+      <Item class="ModuleScript" referent="113">
         <Properties>
           <string name="Name">StudioTimelinePoseSampler</string>
           <string name="Source"><![CDATA[-- Offline pose extraction and interpolation for a preview rig. No UI or HTTP dependencies.
@@ -22017,7 +22291,7 @@ return table.freeze(StudioTimelinePoseSampler)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="113">
+      <Item class="ModuleScript" referent="114">
         <Properties>
           <string name="Name">StudioTimelinePreview</string>
           <string name="Source"><![CDATA[-- Owns the isolated ViewportFrame rig, camera interaction and animation-asset retrieval.
@@ -22321,7 +22595,7 @@ return table.freeze(StudioTimelinePreview)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="114">
+      <Item class="ModuleScript" referent="115">
         <Properties>
           <string name="Name">StudioTimelineTransport</string>
           <string name="Source"><![CDATA[-- HTTP boundary for the Timeline editor. No UI, animation or Studio model access.
@@ -22379,7 +22653,7 @@ return table.freeze(StudioTimelineTransport)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="115">
+      <Item class="ModuleScript" referent="116">
         <Properties>
           <string name="Name">StudioTimelineWidget</string>
           <string name="Source"><![CDATA[-- Timeline editor view. Builds the dock widget and exposes only its controls.
@@ -22580,7 +22854,7 @@ return table.freeze(StudioTimelineWidget)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="116">
+      <Item class="ModuleScript" referent="117">
         <Properties>
           <string name="Name">StudioTintAtlasProcessor</string>
           <string name="Source"><![CDATA[-- Exact Tint Lab v4 pixel transform; cancellation is supplied by the caller.
@@ -22622,7 +22896,7 @@ return pixelTransform
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="117">
+      <Item class="ModuleScript" referent="118">
         <Properties>
           <string name="Name">StudioWaterTuner</string>
           <string name="Source"><![CDATA[-- M742 · Water Tuner. Authoring owns persisted profiles; preview owns only
@@ -23137,7 +23411,7 @@ return Tuner
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="118">
+      <Item class="ModuleScript" referent="119">
         <Properties>
           <string name="Name">WaterProfile</string>
           <string name="Source"><![CDATA[-- M740: shared authoring/runtime contract. No temporary image references are saved.
@@ -23382,7 +23656,7 @@ return Profile
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="119">
+      <Item class="ModuleScript" referent="120">
         <Properties>
           <string name="Name">WaterSurfaceRenderer</string>
           <string name="Source"><![CDATA[-- Shared Edit/Play renderer. One pool of ripple states per water group; each
@@ -23612,7 +23886,7 @@ return Renderer
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="120">
+      <Item class="ModuleScript" referent="121">
         <Properties>
           <string name="Name">WaterTextures</string>
           <string name="Source"><![CDATA[-- Procedural assets, shared by matching profiles and released with the last consumer.
@@ -23773,7 +24047,7 @@ return Textures
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="121">
+      <Item class="ModuleScript" referent="122">
         <Properties>
           <string name="Name">WorkspaceSystemFolders</string>
           <string name="Source"><![CDATA[-- One Workspace path contract shared by Runtime and the local Studio plugins.

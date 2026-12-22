@@ -1,10 +1,9 @@
--- Client-only visual arrows. Local Release predicts a cosmetic flight; only
--- the server supplies authoritative contact. No per-frame raycasts or physics.
+-- Client-only presentation of server-confirmed arrows. No prediction,
+-- per-frame raycasts, or physics; an uncommitted shot creates no local part.
 -- Bone-local sticking follows the proven RobloxLineage presentation principle.
 local ContactSound = require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("CombatContactSound"))
 local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Debris = game:GetService("Debris")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -13,8 +12,6 @@ local Combat = ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("comba
 local Factory = require(Combat:WaitForChild("ArrowVisualFactory"))
 local Policy = require(Combat:WaitForChild("BowProjectileConfig"))
 local Contact = require(Combat:WaitForChild("BowContactPolicy"))
-local Range = require(Combat:WaitForChild("BowRangeGeometry"))
-local Geometry = require(Combat:WaitForChild("BowAimGeometry"))
 local Catalog = require(ReplicatedStorage:WaitForChild("Game1Shared")
     :WaitForChild("weapon"):WaitForChild("ArrowRegistry"))
 
@@ -164,21 +161,14 @@ local function step(dt: number)
     for index = #flights, 1, -1 do
         local entry = flights[index]
         local visual = entry.visual
-        if not visual.Parent or (entry.predicted and (now >= entry.expiresAt
-            or Players.LocalPlayer.Character ~= entry.character)) then
+        if not visual.Parent then
             visual:Destroy()
             table.remove(flights, index)
         else
-            if entry.firstFrame then
-                entry.firstFrame = nil
-                entry.launchedAt = now -- show the nock before advancing flight
-            end
             local t = math.clamp((now - entry.launchedAt) / entry.duration, 0, 1)
             local position = entry.origin:Lerp(entry.point, t)
             Factory.Place(visual, frameAt(position, entry.direction), entry.correction)
-            -- A predicted endpoint is never a confirmed impact. Hold briefly
-            -- there until the server confirms/rejects or the prediction expires.
-            if t >= 1 and not entry.predicted then
+            if t >= 1 then
                 table.remove(flights, index)
                 finish(entry)
             end
@@ -220,61 +210,8 @@ local function appendFlight(entry)
     end
 end
 
-local function findPrediction(id: number): (any?, number?)
-    for index, entry in ipairs(flights) do
-        if entry.predicted and entry.clientAttackId == id then return entry, index end
-    end
-    return nil, nil
-end
-
-function Controller.Predict(character: Model, id: number, launch: Vector3, cameraOrigin: Vector3, direction: Vector3)
-    if not started or Players.LocalPlayer.Character ~= character or findPrediction(id) then return end
-    local root = character:FindFirstChild("RootCollider")
-    if not root or not root:IsA("BasePart") or not Geometry.ValidateLaunch(root, launch) then return end
-    local origin, aim = Geometry.Validate(root, cameraOrigin, direction)
-    if not origin or not aim then return end
-    local range = math.clamp(tonumber(character:GetAttribute("AttackRadius")) or Policy.MaxDistance, 1, Policy.MaxDistance)
-    -- Two bounded cosmetic queries at Release only. No hitbox/target/damage
-    -- information is sent by this path or used as a confirmed impact.
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = {character}
-    params.RespectCanCollide = false
-    local hit = Workspace:Raycast(origin, aim * Range.CastDistance(root.Position, origin, range, Policy.MaxDistance), params)
-    local point = if hit and Range.Within(root.Position, hit.Position, range) then hit.Position else origin + aim * range
-    local delta = point - launch
-    if delta.Magnitude <= 0.01 then return end
-    if not Range.Within(root.Position, point, range) then
-        point = launch + delta.Unit * math.min(delta.Magnitude, range)
-    end
-    local blocker = Workspace:Raycast(launch, point - launch, params)
-    if blocker then point = blocker.Position end
-    local span = point - launch
-    if span.Magnitude <= 0.01 then return end
-    local slug, row, speed = Factory.ActiveDefinition()
-    local now = Workspace:GetServerTimeNow()
-    local visual, correction = Factory.Create(row, slug, frameAt(launch, span.Unit), visualFolder())
-    appendFlight({visual = visual, correction = correction, arrowSlug = slug,
-        origin = launch, point = point, direction = span.Unit,
-        duration = math.max(0.02, span.Magnitude / speed), launchedAt = now,
-        predicted = true, firstFrame = true, clientAttackId = id, character = character,
-        expiresAt = now + Policy.PredictionTimeoutSeconds})
-end
-
 local function accept(payload: any)
     if type(payload) ~= "table" or payload.schemaVersion ~= 1 then return end
-    local own = payload.shooterUserId == Players.LocalPlayer.UserId
-    local prediction, index
-    if own and type(payload.clientAttackId) == "number" then
-        prediction, index = findPrediction(payload.clientAttackId)
-    end
-    if payload.rejected then
-        if prediction then
-            prediction.visual:Destroy()
-            table.remove(flights, index)
-        end
-        return
-    end
     if typeof(payload.origin) ~= "Vector3" or typeof(payload.point) ~= "Vector3"
         or type(payload.duration) ~= "number" or type(payload.launchedAt) ~= "number" then return end
     local now = Workspace:GetServerTimeNow()
@@ -296,41 +233,10 @@ local function accept(payload: any)
         target = payload.target,
         penetrationStuds = payload.penetrationStuds,
     }
-    if prediction then
-        table.remove(flights, index)
-        if prediction.visual.Parent and prediction.arrowSlug == slug then
-            -- Reuse the same model. Keep the current position when it is on or
-            -- near the confirmed path; otherwise correct onto that path. Never
-            -- replay the shot from the nock after network confirmation.
-            local position = prediction.visual:GetPivot().Position
-            local axis = span.Unit
-            local progress = (position - payload.origin):Dot(axis)
-            local closest = payload.origin + axis * math.clamp(progress, 0, span.Magnitude)
-            local localAge = math.max(0, now - prediction.launchedAt)
-            local serverAge = math.max(0, now - payload.launchedAt)
-            if progress < 0 or progress > span.Magnitude
-                or (position - closest).Magnitude > Policy.PredictionCorrectionLimit then
-                local t = math.clamp(math.max(localAge, serverAge) / payload.duration, 0, 1)
-                position = payload.origin:Lerp(payload.point, t)
-            end
-            local remaining = (payload.point - position).Magnitude
-            entry.origin = position
-            entry.duration = math.max(0.02, remaining / (span.Magnitude / payload.duration))
-            entry.launchedAt = now
-            entry.direction = if remaining > 0.01 then (payload.point - position).Unit else axis
-            entry.firstFrame = prediction.firstFrame
-            entry.visual, entry.correction = prediction.visual, prediction.correction
-            Factory.Place(entry.visual, frameAt(position, entry.direction), entry.correction)
-        else
-            prediction.visual:Destroy()
-        end
-    end
-    if not entry.visual then
-        local row = Catalog.arrows and Catalog.arrows[slug] or nil
-        local t = math.clamp((now - payload.launchedAt) / payload.duration, 0, 1)
-        entry.visual, entry.correction = Factory.Create(row, slug,
-            frameAt(payload.origin:Lerp(payload.point, t), span.Unit), visualFolder())
-    end
+    local row = Catalog.arrows and Catalog.arrows[slug] or nil
+    local t = math.clamp((now - payload.launchedAt) / payload.duration, 0, 1)
+    entry.visual, entry.correction = Factory.Create(row, slug,
+        frameAt(payload.origin:Lerp(payload.point, t), span.Unit), visualFolder())
     appendFlight(entry)
 end
 

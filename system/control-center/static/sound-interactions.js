@@ -1,11 +1,11 @@
-/* Shared Sound Library catalog -> typed world-action attachments. */
+/* Shared Sound Library group, variant, preview and gain controls. */
 (() => {
   'use strict';
   const node=(name,text)=>{const el=document.createElement(name);if(text!==undefined)el.textContent=text;return el;};
   const option=(value,text)=>{const el=node('option',text);el.value=value;return el;};
   const field=(title,input)=>{const el=node('label',title);el.className='sound-field';el.append(input);return el;};
   const same=(a,b)=>a?.group===b?.group&&a?.variant===b?.variant&&a?.volume===b?.volume;
-  window.game1SoundInteractions = ({root,approved,isPending,preview,stopPreview,onChange,onError})=>{
+  window.game1SoundBindingEditor = ({root,approved,isPending,preview,stopPreview,onChange=()=>{},onError})=>{
     const draft=new Map();
     let saved={}, groups=new Map(), sections=[], catalog={};
     const effective=row=>approved(row)?row:row.previousApproved;
@@ -85,8 +85,8 @@
       row.append(name,field('Группа',select),field('Вариант',variant),field('Громкость, %',gain),actionSide);
       return row;
     }
-    function render(env,library){
-      saved=env.interactions;sections=env.interactionSections;catalog=library;
+    function render(profile,definitions,library){
+      saved=profile;sections=definitions;catalog=library;
       const bank=new Map();
       for(const item of library.items){if(!bank.has(item.group))bank.set(item.group,[]);bank.get(item.group).push(item);}
       groups=new Map([...bank].sort((a,b)=>a[0].localeCompare(b[0])));

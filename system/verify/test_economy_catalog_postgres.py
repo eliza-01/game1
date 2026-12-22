@@ -52,10 +52,10 @@ class EconomyCatalogPostgres(unittest.TestCase):
         shutil.copyfile(ROOT / item_catalog.MANIFEST, manifest)
         config = self.root / 'config/balance/gameplay.json'
         config.parent.mkdir(parents=True)
-        profile = dict(id='weapon_001', type='sword', level=1, rarity='common',
-                       damage=1, price=0, attackSpeedDelta=0, radius=4, arc=60,
-                       upgradePrice=0, critChance=0)
-        config.write_text(json.dumps({'weapons': [profile]}), encoding='utf-8')
+        shutil.copyfile(ROOT / 'config/balance/gameplay.json', config)
+        registry = self.root / 'src/shared/balance/BalanceRegistry.luau'
+        registry.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / 'src/shared/balance/BalanceRegistry.luau', registry)
         model = dict(slug='fixture_blade', weapon_type='sword', model_asset_id='123',
                      moderation_state='Approved', model_sha256='fixture', model_published_sha256='fixture')
         self.catalog = EconomyCatalog(self.root, SimpleNamespace(list=lambda: [model]))

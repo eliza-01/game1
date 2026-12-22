@@ -33,6 +33,7 @@ class LocalizationCatalog:
             self._insert_npc_dialog_text(db)
             seed = json.loads(Path(__file__).with_name('death-respawn-text-v1.json').read_text(encoding='utf-8'))
             self._insert_text(db, 'hud', seed)
+            self._insert_bow_ammo_text(db)
         self.export()
 
     def add_npc_dialog_text(self):
@@ -44,6 +45,16 @@ class LocalizationCatalog:
     def _insert_npc_dialog_text(self, db):
         seed = json.loads(Path(__file__).with_name('npc-dialog-text-v1.json').read_text(encoding='utf-8'))
         return self._insert_text(db, 'quests', seed)
+
+    def add_bow_ammo_text(self):
+        """Install the three missing ammo keys only, preserving edited translations."""
+        with self.database.connect() as db:
+            db.execute('SELECT pg_advisory_xact_lock(1748022)')
+            return self._insert_bow_ammo_text(db)
+
+    def _insert_bow_ammo_text(self, db):
+        seed = json.loads(Path(__file__).with_name('bow-ammo-text-v1.json').read_text(encoding='utf-8'))
+        return tuple(key for category, rows in seed.items() for key in self._insert_text(db, category, rows))
 
     def _insert_text(self, db, category, seed):
         present = {row['text_key'] for row in db.execute(

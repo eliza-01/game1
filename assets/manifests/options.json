@@ -556,5 +556,24 @@
         "frameEnabled": true
       }
     }
-  }
+  },
+  "starterItems": [
+    {
+      "itemId": 5,
+      "quantity": 1,
+      "equip": true
+    },
+    {
+      "itemId": 8,
+      "quantity": 1
+    },
+    {
+      "itemId": 61,
+      "quantity": 100
+    },
+    {
+      "itemId": 62,
+      "quantity": 100
+    }
+  ]
 }

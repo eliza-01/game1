@@ -1,11 +1,11 @@
 --!strict
 -- Graybox hunting pockets in entry-local studs. +Z is the entrance; -Z is deeper.
--- Each pair is melee/ranged for a level, never a shared aggro group.
+-- Each level keeps two distinct calibration slots, never a shared aggro group.
 -- Separate ecological pockets, safe approach, lateral optional elites, visible onward route.
 local Plan = {}
 local pockets = {
     -- Valley: safe central lane, first optional toad, flower beds off the road.
-    {yaw=0, points={
+    {yaw=0, meleeOnly=true, points={
         {-60,112}, {132,100}, {-130,48}, {65,48},
         {130,-48}, {-65,-48}, {-132,-60}, {65,-120},
     }},
@@ -41,12 +41,16 @@ local pockets = {
     }},
 }
 -- More than one level-one melee target lets a new player gain XP without
--- camping one respawn or pulling a level-two ranged monster.
+-- camping one respawn or pulling a neighboring higher-level monster.
 function Plan.Extra(index: number, low: number, row: any): {Vector2}
     if index == 1 and row.level == low and row.type == "melee" then
         return {Vector2.new(-130,130), Vector2.new(62,145)}
     end
     return {}
+end
+function Plan.MeleeOnly(index: number): boolean
+    local pocket = pockets[index]
+    return pocket ~= nil and pocket.meleeOnly == true
 end
 function Plan.EntryFrame(index: number, top: CFrame): CFrame
     local pocket = pockets[index]

@@ -6,18 +6,11 @@ local TargetPolicy = require(script.Parent:WaitForChild("MonsterTargetPolicy"))
 local Presentation = require(script.Parent:WaitForChild("MonsterCombatPresentation"))
 local DeathChase = require(script.Parent:WaitForChild("MonsterDeathChasePolicy"))
 local Retreat = {}
-local WINDOW = 0.4
 local MAX_DISTANCE = 4
 local STOP_DISTANCE = 0.5
 
 function Retreat.IsRanged(model: Model): boolean
     return model:GetAttribute("MonsterCombatType") == "ranged"
-end
-
-function Retreat.FitPercent(timing: any, percent: number): number
-    local playback = timing.playbackDuration
-    local reserve = math.min(WINDOW, playback * 0.25)
-    return math.clamp(percent * playback / math.max(0.001, playback - reserve), 1, 400)
 end
 
 -- Freeze the away direction at the beginning of recovery. If no legal space

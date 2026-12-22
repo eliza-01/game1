@@ -574,3 +574,13 @@ details.socket-record>summary .socket-row-identity::before{content:'›';color:v
 @media(max-width:680px){
   #weapons-view .weapon-binding-pickers,#weapons-view .weapon-binding-current{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Skills category controls; the effects editor is the same Database draft. */
+.skills-workspace-tabs{margin:0 0 10px;gap:6px;flex-wrap:wrap}
+.skills-shared-note{font-size:12px;margin:0 0 8px}
+#skills-effects-host[hidden],#skills-character-editor[hidden]{display:none!important}
+.skills-effects-embedded #balance-tabs{display:none!important}
+.skills-effects-embedded>.section-title>div:first-child{display:none}
+.skills-effects-embedded>.section-title{justify-content:flex-end;margin-bottom:8px}
+.skills-effects-embedded #balance-search{max-width:360px}
+.monster-loot-dialog{max-width:min(760px,94vw);max-height:90vh;overflow:auto;background:#20212a;color:#eee;border:1px solid #8a764a;border-radius:8px;padding:16px}.monster-loot-dialog::backdrop{background:#0009}.monster-loot-dialog h3{margin:0 0 8px}.monster-loot-dialog p{margin:6px 0}.monster-loot-row{display:flex;align-items:end;gap:6px;flex-wrap:wrap;margin:6px 0}.monster-loot-name{display:flex;align-items:center;gap:6px;min-width:145px;flex:1}.monster-loot-row label{display:grid;font-size:11px;gap:2px}.monster-loot-row input{width:62px}.monster-loot-actions,.monster-loot-pick{display:flex;gap:8px;margin-top:12px}.monster-loot-pick select{min-width:0;flex:1}.monster-loot-actions{justify-content:end}.monster-loot-button img{width:20px;height:20px;object-fit:contain;vertical-align:middle}.monster-loot-blocks{display:flex;flex-wrap:wrap;gap:4px}.monster-loot-block{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;background:#282c32;border-radius:4px;white-space:nowrap}

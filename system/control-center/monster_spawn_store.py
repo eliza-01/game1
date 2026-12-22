@@ -371,7 +371,8 @@ class MonsterSpawnStore:
                                                 "key": key, "levels": []})
                 model = resolver.direct(row)
                 effective, kind, stub, ready = resolver.resolve(row)
-                group["levels"].append({**row, "modelSlug": model["slug"] if model else "",
+                group["levels"].append({**row, "type": row.get("combatType", row["type"]),
+                                        "modelSlug": model["slug"] if model else "",
                                         "effectiveModelSlug": effective["slug"] if effective else "",
                                         "modelKind": kind, "stub": stub, "ready": ready["ready"]})
             catalog = sorted(groups.values(), key=lambda g: (not bool(g["nameEn"]), g["key"].lower()))

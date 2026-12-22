@@ -84,8 +84,11 @@ def check_actor_runtime_contracts(
 
     shared_attack = (root / "src/server/actor/ActorAttackExecutor.luau").read_text(encoding="utf-8")
     npc_attack = (root / "src/server/npc/NpcCombatAIService.luau").read_text(encoding="utf-8")
-    for name, adapter in (("monster", monster_attack_m103), ("NPC", npc_attack)):
-        for required in ["AttackTiming.Resolve", "Executor.Begin(agent, target, row, percent, timing"]:
+    for name, adapter, required_tokens in (
+        ("monster", monster_attack_m103, ("Timeline.ResolveForDuration", "Cadence.Resolve", "validPending", "Executor.Begin(agent, target, row, timing.animationSpeedPercent, timing")),
+        ("NPC", npc_attack, ("AttackTiming.Resolve", "Executor.Begin(agent, target, row, percent, timing")),
+    ):
+        for required in required_tokens:
             if required not in adapter:
                 report_error(f"{name} attack adapter contract missing {required}")
     for required in ["maintainPursuit", 'policy.prefix .. "AttackPursuitActive"', "policy.target.AttackStillConnects", "DamageService.Apply("]:

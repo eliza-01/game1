@@ -7,6 +7,7 @@ local Profiles = require(script.Parent:WaitForChild("CharacterCreationProfileSto
 local View = require(script.Parent:WaitForChild("CharacterProgressionView"))
 local Loadout = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("GameplayTestLoadout"))
 local DamageSignals = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("ActorDamageSignals"))
+local MonsterLoot = require(script.Parent.Parent:WaitForChild("monster"):WaitForChild("MonsterLoot"))
 local inventory = script.Parent.Parent:WaitForChild("inventory")
 local Rewards = require(inventory:WaitForChild("RewardReceipts"))
 local Mode = require(inventory:WaitForChild("StudioEconomyMode"))
@@ -16,7 +17,7 @@ local Service = {}
 local GameOptions = require(Shared:WaitForChild("GameOptions"))
 local profileIds: {[Model]: string} = setmetatable({}, {__mode = "k"}) :: any
 local sessionGoldReceipts: {[Player]: {[string]: boolean}} = setmetatable({}, {__mode = "k"}) :: any
-local stackRewardedKills: {[Model]: boolean} = setmetatable({}, {__mode = "k"}) :: any
+local rewardedKills: {[Model]: boolean} = setmetatable({}, {__mode = "k"}) :: any
 local SESSION_OWNER = "@session"
 local started = false
 local function values(player: Player): (number, number, boolean)
@@ -113,20 +114,30 @@ function Service.Start()
             Loadout.Reward(player, attacker, target)
             return
         end
+        if rewardedKills[target] then return end
+        -- Consume once before XP, gold or loot. A full bag never rerolls the kill.
+        rewardedKills[target] = true
         local xp, gold, goldFromItems = values(player)
         xp = Balance.NormalizeXP(xp + Balance.NormalizeXP(target:GetAttribute("RewardXP")))
         local earnedGold = Balance.NormalizeGold(target:GetAttribute("RewardGold"))
         if goldFromItems and Items and itemGoldId then
-            if stackRewardedKills[target] then return end
-            stackRewardedKills[target] = true -- matches this spawned monster, not its reusable definition
             publish(player, attacker, xp, gold, true, true)
             if earnedGold > 0 then Items.Grant(player, {[itemGoldId] = earnedGold}, true) end
-            return
+        else
+            gold = Balance.NormalizeGold(gold + earnedGold)
+            local record = Profiles.Get(player)
+            if record then record.xp = xp; record.gold = gold end
+            publish(player, attacker, xp, gold, true)
         end
-        gold = Balance.NormalizeGold(gold + earnedGold)
-        local record = Profiles.Get(player)
-        if record then record.xp = xp; record.gold = gold end
-        publish(player, attacker, xp, gold, true)
+        -- Loot is separate from the existing gold/XP award; failure does not
+        -- re-emit the kill or reverse either reward.
+        local profileId = tostring(target:GetAttribute("MonsterBalanceId") or "")
+        if profileId ~= "" then
+            local ran, ok, reason = pcall(MonsterLoot.Award, player, profileId)
+            if not ran or not ok then
+                warn("[game1][monster-loot] " .. tostring(if ran then reason else ok))
+            end
+        end
     end)
 end
 return table.freeze(Service)

@@ -7,8 +7,6 @@ return table.freeze({
     -- Early arrival is network jitter, not an earlier gameplay capture.
     CaptureWindowSeconds = 0.20,
     CaptureGraceSeconds = 0.35,
-    PredictionTimeoutSeconds = 1.0,
-    PredictionCorrectionLimit = 3.0,
     MaxLaunchOffset = 6,
     MaxLaunchSocketError = 4,
     ReleaseEvent = "Release",

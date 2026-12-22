@@ -1,11 +1,16 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local player = game:GetService("Players").LocalPlayer
 
 local CombatFloatingText = require(script.Parent:WaitForChild("CombatFloatingText"))
+local BowAmmo = require(script.Parent:WaitForChild("BowAmmoClient"))
+local Ammo = require(ReplicatedStorage:WaitForChild("Game1Shared"):WaitForChild("combat"):WaitForChild("WeaponAmmo"))
 
 local LevelUpPresentation = require(script.Parent:WaitForChild("LevelUpPresentation"))
+local LevelUpSound = require(script.Parent.Parent:WaitForChild("audio"):WaitForChild("LevelUpSound"))
 
 local CombatFeedbackController = {}
 local started = false
+local lastLevelUpSerial = 0
 
 function CombatFeedbackController.Start()
     if started then
@@ -18,10 +23,21 @@ function CombatFeedbackController.Start()
         return
     end
 
+    LevelUpSound.Warm()
     remote.OnClientEvent:Connect(function(payload: any)
         if type(payload) ~= "table" then return end
         if payload.kind == "level-up" then
+            local character, serial, level = player.Character, payload.serial, payload.level
+            if not character or payload.target ~= character
+                or type(level) ~= "number" or level < 1 or level % 1 ~= 0
+                or type(serial) ~= "number" or serial <= lastLevelUpSerial or serial % 1 ~= 0 then return end
+            lastLevelUpSerial = serial
             LevelUpPresentation.Show(payload)
+            LevelUpSound.Play()
+            return
+        end
+        if payload.kind == Ammo.Empty or payload.kind == Ammo.Unavailable then
+            if payload.target == player.Character then BowAmmo.Notice(payload.kind) end
             return
         end
         if payload.kind == "miss" or payload.kind == "far" then

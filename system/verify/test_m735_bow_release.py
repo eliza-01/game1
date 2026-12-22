@@ -1,4 +1,4 @@
-"""M735: execute production Release state and prediction reconciliation under
+"""M735: execute production Release state and confirmed-arrow presentation under
 Lua engine doubles (only Luau annotations/if expressions are adapted).
 Native Bone/Animator/Roblox network behavior still requires Studio/DEV.
 """
@@ -32,7 +32,7 @@ class BowReleaseM735(unittest.TestCase):
         code = code.replace('if launch then root.CFrame:PointToObjectSpace(launch) else nil',
                             'launch and root.CFrame:PointToObjectSpace(launch) or nil')
         fixture = r'''
-local now, jobs, shots, captures, rejects, lastAim = 0, {}, 0, 0, {}, nil
+local now, jobs, shots, captures, lastAim = 0, {}, 0, 0, nil
 os.clock = function() return now end
 math.clamp = function(n,a,b) return math.max(a,math.min(b,n)) end
 local task={delay=function(d,f) jobs[#jobs+1]={at=now+d,f=f} end}
@@ -58,8 +58,8 @@ local character={Parent=true,FindFirstChild=function(_,n) if n=='RootCollider' t
 local player={Character=character,Name='test'}
 local BowAimGeometry={Validate=function(_,o,d) return o,d end,ValidateLaunch=function(_,x) return x end}
 local BowHitscanService={Capture=function(_,o,d,launch) captures=captures+1;lastAim=d;return {launch=launch} end,
- Release=function(_,_,snapshot,id) shots=shots+1;assert(snapshot.launch==12);return true,1 end,
- RejectVisual=function(_,id) rejects[#rejects+1]=id end}
+ Release=function(_,_,snapshot,id) shots=shots+1;assert(snapshot.launch==12);return true,1 end}
+local SwimmingContact={IsSwimming=function()return false end}
 local RunService={IsStudio=function() return false end}
 -- PRODUCTION
 local function begin(id)
@@ -76,7 +76,7 @@ begin(3);advance(5.36);sample(3,'expired');assert(shots==2 and rejects[#rejects]
 advance(6);begin(4);advance(6.9);sample(4,'switch');attrs.EquippedWeaponBalanceId='bow2';advance(7);assert(shots==2 and rejects[#rejects]==4)
 advance(8);begin(5);advance(8.9);sample(5,'stun');attrs.SkillStunEpoch=1;advance(9);assert(shots==2 and rejects[#rejects]==5)
 advance(10);begin(6);advance(10.9);sample(6,'death');attrs.LifeState='Dead';advance(11);assert(shots==2 and rejects[#rejects]==6)
-attrs.LifeState='Alive';advance(12);begin(7);advance(12.9);sample(7,'old');begin(8);assert(rejects[#rejects]==7)
+attrs.LifeState='Alive';advance(12);begin(7);advance(12.9);sample(7,'old');begin(8);assert(shots==2)
 advance(13.9);sample(8,'replacement');assert(shots==3 and captures==3 and lastAim=='replacement')
 advance(15);assert(shots==3)
 print('M735 production server release: early hold, late, duplicate, timeout, switch, stun, death, replacement PASS')
@@ -105,13 +105,11 @@ print('M735 production post-pose release ordering and cancellation PASS')
 '''
         self.run_lua(code,fixture)
 
-    def test_visual_confirmation_reuses_model(self):
+    def test_only_confirmed_visuals_mount(self):
         text=src('src/client/combat/BowShotVisualController.luau')
-        code=text[text.index('local function appendFlight'):text.index('function Controller.Predict')]+text[text.index('local function accept(payload:'):text.index('function Controller.Start()')]
-        code=code.replace('id: number): (any?, number?)','id)').replace('payload: any','payload')
-        code=code.replace('if remaining > 0.01 then (payload.point - position).Unit else axis','remaining > 0.01 and (payload.point - position).Unit or axis')
-        fixture=r'''
-local now, created, destroyed = 1.1, 0, 0
+        code=text[text.index('local function appendFlight'):text.index('function Controller.Start()')]
+        code=code.replace('payload: any','payload')
+        fixture=r"""\nlocal now, created, destroyed = 1.1, 0, 0
 local mt={}
 local function v(x,y,z) return setmetatable({x=x,y=y or 0,z=z or 0},mt) end
 mt.__add=function(a,b) return v(a.x+b.x,a.y+b.y,a.z+b.z) end
@@ -125,9 +123,8 @@ mt.__index=function(a,k)
 end
 typeof=function(x) return getmetatable(x)==mt and 'Vector3' or type(x) end
 math.clamp=function(x,a,b) return math.max(a,math.min(b,x)) end
-local Players={LocalPlayer={UserId=1}}
 local Workspace={GetServerTimeNow=function() return now end}
-local Policy={MaxClientVisuals=64,StuckLifetime=2.5,PredictionCorrectionLimit=3}
+local Policy={MaxClientVisuals=64,StuckLifetime=2.5}
 local flights,attachedBones={},{}
 local renderConnection=true
 local function frameAt(p,d) return {Position=p} end
@@ -140,25 +137,23 @@ end
 local Factory={Create=function(_,_,frame) created=created+1;return model(frame.Position),true end,
  Place=function(m,frame) m.position=frame.Position end}
 -- PRODUCTION
-local arrow=model(v(3));flights[1]={predicted=true,clientAttackId=5,visual=arrow,arrowSlug='arrow',launchedAt=1,correction=true}
 local payload={schemaVersion=1,shooterUserId=1,clientAttackId=5,origin=v(0),point=v(10),duration=1,launchedAt=1,arrowSlug='arrow'}
-accept(payload);assert(#flights==1 and flights[1].visual==arrow and not flights[1].predicted and created==0 and destroyed==0)
-assert(flights[1].origin.x==3 and math.abs(flights[1].duration-.7)<.00001)
-local pred=model(v(2));flights[#flights+1]={predicted=true,clientAttackId=6,visual=pred,arrowSlug='arrow',launchedAt=1}
-payload.clientAttackId=6;payload.shooterUserId=2;accept(payload);assert(#flights==3 and pred.Parent and created==1)
-accept({schemaVersion=1,shooterUserId=1,clientAttackId=6,rejected=true});assert(#flights==2 and not pred.Parent)
-local off=model(v(3,10));flights[#flights+1]={predicted=true,clientAttackId=7,visual=off,arrowSlug='arrow',launchedAt=1,correction=true}
-payload.clientAttackId=7;payload.shooterUserId=1;accept(payload);assert(#flights==3 and flights[3].visual==off and off.position.y==0 and created==1)
-print('M735 production visual confirmation: identity, reuse, observer separation, reject, correction PASS')
-'''
+accept({schemaVersion=1,shooterUserId=1,clientAttackId=5,rejected=true})
+assert(#flights==0 and created==0)
+accept(payload)
+assert(#flights==1 and created==1 and math.abs(flights[1].visual.position.x-1)<.00001)
+payload.shooterUserId=2;payload.clientAttackId=6;accept(payload)
+assert(#flights==2 and created==2)
+now=10;accept(payload);assert(#flights==2 and created==2)
+print('M735 confirmed arrow for shooter/observer, no reject visual, late records discarded PASS')
+"""
         self.run_lua(code,fixture)
 
-    def test_predicted_first_frame_and_expiration(self):
+    def test_confirmed_flight_finish_and_idle_disconnect(self):
         text=src('src/client/combat/BowShotVisualController.luau')
         code=text[text.index('local function step(dt:'):text.index('local function appendFlight')]
         code=code.replace('dt: number','dt').replace('boneElapsed += dt','boneElapsed = boneElapsed + dt').replace('boneElapsed %= Policy.BoneFollowStep','boneElapsed = boneElapsed % Policy.BoneFollowStep')
-        fixture=r'''local now=1.1;local boneElapsed=0
-local playerCharacter={};local Players={LocalPlayer={Character=playerCharacter}}
+        fixture=r"""local now=1.1;local boneElapsed=0
 local Workspace={GetServerTimeNow=function() return now end}
 local Policy={BoneFollowStep=1/30};local attachedBones,flights={},{}
 local disconnects,finished=0,0
@@ -170,13 +165,12 @@ local function frameAt(p) return p end
 local Factory={Place=function(m,p) m.position=p end}
 local function finish(entry) finished=finished+1 end
 -- PRODUCTION
-flights[1]={visual=visual,origin=origin,point=10,duration=.1,launchedAt=1,
- predicted=true,firstFrame=true,expiresAt=2,character=playerCharacter}
-step(.016);assert(visual.position==0 and #flights==1)
-now=1.3;step(.016);assert(visual.position==10 and #flights==1 and finished==0)
-now=2;step(.016);assert(#flights==0 and not visual.Parent and finished==0 and disconnects==1)
-print('M735 first displayed nock frame, predicted endpoint hold, timeout and idle disconnect PASS')
-'''
+flights[1]={visual=visual,origin=origin,point=10,duration=.2,launchedAt=1}
+step(.016);assert(math.abs(visual.position-5)<.000001 and #flights==1 and finished==0)
+now=1.3;step(.016);assert(visual.position==10 and #flights==0 and finished==1 and disconnects==1)
+now=2;step(.016);assert(finished==1 and disconnects==1)
+print('M735 confirmed flight finishes only once and stops renderer PASS')
+"""
         self.run_lua(code,fixture)
 
     def test_authority_and_no_new_frame_loops(self):
@@ -193,8 +187,11 @@ print('M735 first displayed nock frame, predicted endpoint hold, timeout and idl
         self.assertEqual(server.count('BowHitscanService.Release('),1)
         self.assertEqual(hitscan.count('DamageService.Apply('),1)
         self.assertIn('if player == shooter then',hitscan)
-        self.assertIn('if t >= 1 and not entry.predicted then',visual)
-        self.assertIn('now >= entry.expiresAt',visual)
+        self.assertIn('if t >= 1 then',visual)
+        self.assertNotIn('Controller.Predict',visual)
+        self.assertNotIn('BowVisual.Predict',client)
+        self.assertLess(hitscan.index('Ammo.Spend('),hitscan.index('DamageService.Apply('))
+        self.assertLess(hitscan.index('Ammo.Spend('),hitscan.index('publish(payload, player)'))
         self.assertEqual(visual.count('RunService.RenderStepped:Connect('),1)
         step=visual.split('local function step(dt:',1)[1].split('local function appendFlight',1)[0]
         self.assertNotIn('Raycast',step)

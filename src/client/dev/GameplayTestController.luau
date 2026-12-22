@@ -130,8 +130,17 @@ function Controller.Start()
         body.CanvasSize = UDim2.fromOffset(0, 0); body.ScrollBarThickness = 5; body.BackgroundTransparency = 1; body.BorderSizePixel = 0; body.Active = true; body.Parent = panel
         local layout = Instance.new("UIListLayout"); layout.Padding = UDim.new(0, 4); layout.SortOrder = Enum.SortOrder.LayoutOrder; layout.Parent = body
         local status = label(panel, "Enter test to begin", UDim2.new(1, -20, 0, 26)); status.Position = UDim2.new(0, 10, 1, -27); status.TextColor3 = colors.muted
-        local level, monsterLevel, count, upgrade = 1, 1, 1, 0
+        local level, count, upgrade = 1, 1, 0
         local monsterType = "melee"
+        local monsterIndex = {melee=1, ranged=1}
+        local monsterChoices: {[string]: {any}} = {melee={}, ranged={}}
+        for _, entry in ipairs(Balance.Monsters) do
+            local combatType = Balance.ResolveMonsterCombat(entry)
+            table.insert(monsterChoices[combatType], entry)
+        end
+        for _, choices in pairs(monsterChoices) do
+            table.sort(choices, function(a,b) if a.level == b.level then return a.id < b.id end return a.level < b.level end)
+        end
         local skilledIndex = 1
         local weapons = {{id="", level=1, type="hands", damage=0}}
         for _, entry in ipairs(Balance.Weapons) do table.insert(weapons, entry) end
@@ -173,7 +182,7 @@ function Controller.Start()
         local monsterCell = cell(third, "Monster")
         local function selectedMonster()
             if monsterType == "skilled" then return Balance.SkilledMonsters[skilledIndex] end
-            return assert(Balance.MonsterAt(monsterLevel, monsterType))
+            return assert(monsterChoices[monsterType][monsterIndex[monsterType]])
         end
         local refreshMonster = picker(monsterCell, "Monster", function()
             local m=selectedMonster()
@@ -184,7 +193,7 @@ function Controller.Start()
             return ("%s · LVL %d\n%d HP · %d ATK"):format(if m.nameEn and m.nameEn~="" then m.nameEn else m.id,m.level,m.hp,m.damage)
         end, function(d)
             if monsterType=="skilled" then skilledIndex=wrap(skilledIndex,d,#Balance.SkilledMonsters)
-            else monsterLevel=wrap(monsterLevel,d,Balance.MaxLevel) end
+            else monsterIndex[monsterType]=wrap(monsterIndex[monsterType],d,#monsterChoices[monsterType]) end
         end)
         local kindButton = contentButton(monsterCell, "Skilled", 15)
         kindButton.Text = "Melee"; kindButton.TextSize = 11

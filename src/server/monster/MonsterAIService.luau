@@ -52,6 +52,7 @@ local AttackMovement = table.freeze({
 })
 
 local function leaveCombat(agent: any)
+    AttackExecutor.CancelPending(agent)
     Special.Cancel(agent)
     Retreat.Clear(agent)
     Facing.Stop(agent.model)
@@ -73,6 +74,7 @@ local function beginReturn(agent: any, reason: string)
     Trace.Event(agent,"RETURN",reason)
     agent.model:SetAttribute("MonsterLastReturnReason", reason)
     agent.model:SetAttribute("MonsterLastReturnRecoveryMode", agent.model:GetAttribute("MonsterRecoveryMode") or "None")
+    AttackExecutor.CancelPending(agent)
     Special.Cancel(agent)
     Retreat.Clear(agent)
     -- Invalidate pending attack hit events BEFORE clearing the target.
@@ -142,6 +144,7 @@ local function onDamaged(attacker: Model?, monster: Model, attempted: number, ap
     if not agent or not agent.active or HomeRecall.Active(agent) or not TargetPolicy.AllowsTarget(agent, attacker) then return end
     Demand.WakePhysical(monster)
     if agent.target ~= attacker or agent.returning then
+        AttackExecutor.CancelPending(agent)
         Retreat.Clear(agent)
         CombatState.Enter(agent, attacker)
         agent.lastDamageAt = os.clock() -- New encounter starts an inactivity clock.
@@ -226,7 +229,7 @@ local function stepAgent(agent: any)
         setState(agent, "Retreat")
         return
     end
-    if target and not agent.attacking and Special.TryBegin(agent,target) then return end
+    if target and not agent.attacking and not agent.pendingNormalAttack and Special.TryBegin(agent,target) then return end
     local action = CombatState.Decide(agent.attacking, targetRoot ~= nil, distance, attackRadius(agent))
     if action == "BeginAttack" and (Navigation.Enabled(agent) or not Retreat.IsRanged(agent.model)) and not TargetPolicy.CanBeginTargetedCast(agent,target) then
         action = "Chase"
@@ -243,6 +246,7 @@ local function stepAgent(agent: any)
         Presentation.PlayCombatIdle(agent)
         AttackExecutor.Begin(agent, target, AttackMovement, random)
     elseif action == "Chase" then
+        AttackExecutor.CancelPending(agent)
         setState(agent, "Chase")
         if not Navigation.Enabled(agent) or agent.attackPursuitActive then AttackExecutor.ClearPursuit(agent) end
         if navigateTo(agent, targetRoot.Position, runSpeedStuds(agent)) == "StuckTimeout" then

@@ -224,7 +224,7 @@ if source.mandragora then
     local level=1
     local stock=assert(Balance.Weapon('weapon_001'))
     local base=assert(Balance.MonsterAt(level,'ranged'))
-    assert(stock.type=='sword' and stock.level==level and base.id=='monster_036','Lv1 reference rows changed')
+    assert(stock.type=='sword' and stock.level==level and base.id=='monster_0036','Lv1 reference rows changed')
     local modelSlug='mandragora'
     local foreignMob,fighter=assert(monsters[level]),assert(fighters[level])
     local current=duel(level,stock,base,nil,nil,nil,false,{modelSlug=modelSlug})
@@ -274,7 +274,7 @@ if (mandragora) {
         throw Error('Invalid Mandragora timing/result');
     }
     const reference=catalog.monsters.find(row=>row.level===1);
-    const sample={level:1, weapon:'weapon_001', monster:'monster_036', reference, trials};
+    const sample={level:1, weapon:'weapon_001', monster:'monster_0036', reference, trials};
     if (process.argv.includes('--json')) console.log(JSON.stringify(sample,null,2));
     else console.table(trials.map(row=>({
         trial:row.name, hits:row.playerHits, 'kill or loss s':row.seconds.toFixed(2), 'player HP left':row.playerHPLeft,

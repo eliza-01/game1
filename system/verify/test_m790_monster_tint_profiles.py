@@ -17,7 +17,7 @@ evolution = m760.evolution
 class TintProfiles(unittest.TestCase):
     setUp = m760.EvolutionDrafts.setUp
 
-    def payload_for(self, tier='origin', **kw):
+    def payload_for(self, tier='common', **kw):
         payload=deepcopy(self.payload)
         payload['tier']=tier
         payload['appearance']['processorVersion']='tint-lab-v4-exact'
@@ -40,11 +40,11 @@ class TintProfiles(unittest.TestCase):
                 self.assertEqual(saved['status'],'DRAFT')
             model.assert_not_called();image.assert_not_called()
         catalog=evolution.catalog(self.store)
-        self.assertEqual(catalog['profiles'],['origin','uncommon','rare','mystic','immortal','hero'])
+        self.assertEqual(catalog['profiles'],['common','uncommon','rare','mystic','immortal','hero'])
         self.assertEqual(len(catalog['items']),6)
         by_tier={r['tier']:r for r in catalog['items']}
         self.assertEqual(by_tier['hero']['appearance']['atlases']['body']['parameters']['hue'],150)
-        self.assertEqual(by_tier['origin']['appearance']['atlases']['body']['parameters']['hue'],0)
+        self.assertEqual(by_tier['common']['appearance']['atlases']['body']['parameters']['hue'],0)
         self.assertEqual(self.store.get('guardian'),before)
         self.assertEqual(self.store.list(),[before])
         self.assertEqual(registry.read_bytes(),before_registry)
@@ -128,7 +128,7 @@ class TintProfiles(unittest.TestCase):
             result=tuple(db.execute('SELECT variant_id,base_slug,tier,revision,appearance_json,source_signature,updated_at,enabled,preview_json FROM monster_evolution_drafts').fetchone())
             self.assertEqual(result,row+(1,'{}'))
         self.assertEqual(evolution.catalog(self.store)['items'][0],saved)
-        self.assertEqual(evolution.save(self.store,self.payload_for())['tier'],'origin')
+        self.assertEqual(evolution.save(self.store,self.payload_for())['tier'],'common')
 
     def test_filtered_api_only_exposes_previews_for_selected_base(self):
         evolution.save(self.store,self.payload_for(previews={'456':{'width':1,'height':1,'before':'ffffffff','after':'ffffffff'}}))
@@ -151,8 +151,8 @@ class TintProfiles(unittest.TestCase):
         static=ROOT/'system/control-center/static'
         html=(static/'index.html').read_text(encoding='utf-8')
         js=(static/'monster-tint-profiles.js').read_text(encoding='utf-8')
-        self.assertIn('monster-tint-profiles.js?v=rarity-tiers-1',html)
-        self.assertIn('monster-tint-profiles.css?v=rarity-tiers-1',html)
+        self.assertIn('monster-tint-profiles.js?v=shared-tier-palette-1',html)
+        self.assertIn('monster-tint-profiles.css?v=shared-tier-palette-1',html)
         self.assertIn('data-mtp-toggle',js)
         self.assertIn('catalog?.profiles',js)
         self.assertIn('expectedRevision:row.revision',js)

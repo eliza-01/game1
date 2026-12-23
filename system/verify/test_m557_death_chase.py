@@ -11,7 +11,7 @@ def read(path): return (ROOT/path).read_text(encoding='utf8')
 class DeathChase(unittest.TestCase):
     def test_default_and_species_validation(self):
         data=balance.load()
-        self.assertEqual(len(data['monsters']),70)
+        self.assertGreaterEqual(len(data['monsters']),70)
         self.assertTrue(all(type(row['deathChase']) is bool for row in data['monsters']))
         rows=[row for row in data['monsters'] if row['nameEn']=='Toad']
         self.assertGreater(len(rows),1)

@@ -258,7 +258,7 @@ local function spawnOne(state: any): Model?
     population:RegisterInstance(state, model, entry)
     if not record.testOwner and not resolved.stub and resolved.kind == "Monster" then
         TintRuntime.Register(model, visual, definition, template)
-    elseif not record.testOwner and model:GetAttribute("MonsterRarity") ~= "origin" then
+    elseif not record.testOwner and model:GetAttribute("MonsterRarity") ~= "common" then
         model:SetAttribute("MonsterTintState", "FALLBACK")
         model:SetAttribute("MonsterTintError", "Direct monster template unavailable")
     end

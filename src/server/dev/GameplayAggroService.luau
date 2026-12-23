@@ -12,7 +12,7 @@ local function allowed(player)
     return RunService:IsStudio() and Access.GameplayTestEnabled() and Access.ServerAllowed(player) and player:GetAttribute("Game1GameplayTestActive") == true
 end
 local species = {}
-for _, row in ipairs(Balance.Monsters) do
+for _, row in ipairs(Balance.ReferenceMonsters) do
     if row.nameEn ~= "" then species[row.nameEn] = row end
 end
 local function validRadius(value)

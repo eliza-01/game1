@@ -13,19 +13,19 @@ class MonsterDebuffData(unittest.TestCase):
         self.base=b.load()
         self.draft=deepcopy(self.base)
         self.row=dict(skillId='skill_poison',castMs=2000,useChancePct=25,applyChancePct=55)
-        self.draft['monsterDebuffs']={'monster_001':[self.row]}
+        self.draft['monsterDebuffs']={'monster_0001':[self.row]}
     def test_exact_validation(self):
         b.validate(self.draft)
         for key,vals in {'skillId':['skill_might_d','missing',None], 'castMs':[0,99,30001,1.5,2000.0,True], 'useChancePct':[-1,101,float('nan'),True], 'applyChancePct':[-1,101,None]}.items():
             for value in vals:
-                d=deepcopy(self.draft);d['monsterDebuffs']['monster_001'][0][key]=value
+                d=deepcopy(self.draft);d['monsterDebuffs']['monster_0001'][0][key]=value
                 with self.assertRaises(ValueError): b.validate(d)
         for other in [dict(self.row),dict(self.row,skillId='skill_bleed',useChancePct=76)]:
-            d=deepcopy(self.draft);d['monsterDebuffs']['monster_001'].append(other)
+            d=deepcopy(self.draft);d['monsterDebuffs']['monster_0001'].append(other)
             with self.assertRaises(ValueError): b.validate(d)
-        d=deepcopy(self.draft);d['monsterDebuffs']['monster_999']=d['monsterDebuffs'].pop('monster_001')
+        d=deepcopy(self.draft);d['monsterDebuffs']['monster_0999']=d['monsterDebuffs'].pop('monster_0001')
         with self.assertRaises(ValueError): b.validate(d)
-        d=deepcopy(self.draft);d['monsterDebuffs']['monster_001'].append(dict(self.row,skillId='skill_bleed',useChancePct=75))
+        d=deepcopy(self.draft);d['monsterDebuffs']['monster_0001'].append(dict(self.row,skillId='skill_bleed',useChancePct=75))
         b.validate(d)
     def test_migration(self):
         old=deepcopy(self.base);old['schemaVersion']=9;old['skills']=legacy_skills(old['skills']);old.pop('monsterDebuffs')

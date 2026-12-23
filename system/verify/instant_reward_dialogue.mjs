@@ -167,7 +167,7 @@ legacy.title="stale shortened title"
 legacy.description="do not show this stale generated text"
 legacy.dialogs={offer=string.rep(contentDefinition.dialogs.offer.." ",8)}
 local plain={version=1,id="plain",title="Different quest name",description="Author's other details",giverNpcId="plain_npc",
-    objectives={{id="fight",type="kill",targetId="monster_001",count=2}},rewards={items={{itemId=2,count=1}}},
+    objectives={{id="fight",type="kill",targetId="monster_0001",count=2}},rewards={items={{itemId=2,count=1}}},
     dialogs={offer="Separate NPC greeting."}}
 local unsupported=table.clone(contentDefinition);unsupported.id="blank";unsupported.giverNpcId="blank_npc"
 unsupported.dialogs={offer="   "};unsupported.title="old name can't rescue an empty replica"
@@ -756,7 +756,7 @@ local journal=mod("QuestJournalController")
 local reads={snapshot=0,detail=0,track=0}
 local a={id="quest_2",title="Test chain",status="active",objectiveIndex=1,objectiveTotal=3,currentCount=0,currentGoal=1}
 local part={id=a.id,title=a.title,status="active",description="Walk to the guard.",turnInNpc={actorKey="actors.guard_02"},
-    objectives={{type="kill",status="active",targetId="monster_001",current=0,count=1},
+    objectives={{type="kill",status="active",targetId="monster_0001",current=0,count=1},
     {type="obtain",status="pending",itemId=2,current=0,count=2},
     {type="talk",status="pending",npc={actorKey="actors.guard_02"},current=0,count=1}},rewards={{itemId=61,count=1}}}
 local function preset(status,rev)

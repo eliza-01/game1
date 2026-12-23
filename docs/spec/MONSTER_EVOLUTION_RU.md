@@ -1,3 +1,7 @@
+# Current contract: profile-owned monster rarity (schema 13)
+
+Database → Monsters: Common / Uncommon / Rare / Mystic / Immortal / Hero, no automatic stat or level modifiers. Every spawn inherits its authored Database row. Tint Lab chooses by model and rarity; missing/disabled recipe falls back to source. Existing recipes retain opaque ID, revision and atlas source; Origin migrates to Common. Historical M792–M794 offset/zone authoring references below are superseded.
+
 # Eyesland · Monster Evolution — техническое задание
 
 > Актуализация 23.12.2026: Gold перенесён в таблицу дропа; редкость больше не масштабирует Gold. Профиль лута один на Database ID. Ниже исторические этапы развития системы.

@@ -184,7 +184,7 @@ function Controller.Start()
         end
         local refreshMonster = picker(monsterCell, "Monster", function()
             local m=selectedMonster()
-            return ("%s · LVL %d\n%d HP · %d ATK"):format(if m.nameEn and m.nameEn~="" then m.nameEn else m.id,m.level,m.hp,m.damage)
+            return ("%s · LVL %d · %s\n%d HP · %d ATK"):format(if m.nameEn and m.nameEn~="" then m.nameEn else m.id,m.level,m.id,m.hp,m.damage)
         end, function(d)
             monsterIndex[monsterType]=wrap(monsterIndex[monsterType],d,#monsterChoices[monsterType])
         end)

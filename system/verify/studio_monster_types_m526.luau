@@ -4,10 +4,10 @@ local Shared=game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local Balance=require(Shared.balance.Balance)
 local Layout=require(dev.GameplayTestLayout)
 local origin=CFrame.new(236.646,46.24,49.04)*CFrame.Angles(0,math.rad(137.647),0)
-local layout=Layout.Build(origin,Balance.Monsters,Balance.MaxLevel,40,Vector3.new(3,5,3),12)
+local layout=Layout.Build(origin,Balance.ReferenceMonsters,Balance.MaxLevel,40,Vector3.new(3,5,3),12)
 assert(Balance.MaxLevel==35)
 local count=0
-for _,row in ipairs(Balance.Monsters) do
+for _,row in ipairs(Balance.ReferenceMonsters) do
     local slot=assert(layout.slots[row.id]); count+=1
     local box=assert(layout.boxes[slot.zone]); assert(row.level>=box.low and row.level<=box.high)
     local p=box.top:PointToObjectSpace(slot.point)

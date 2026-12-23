@@ -1,6 +1,5 @@
 --!strict
 local Registry = require(script.Parent:WaitForChild("BalanceRegistry"))
-local RarityBalance = require(script.Parent:WaitForChild("MonsterRarityBalance"))
 local Balance = {}
 Balance.Rules = Registry.rules
 Balance.Test = Registry.test
@@ -10,7 +9,7 @@ Balance.Skills = Registry.skills
 Balance.RarityTiers = Registry.rarityTiers
 function Balance.RarityLabel(tier: any): string?
     if type(tier) ~= "string" then return nil end
-    if tier ~= "common" and tier ~= "origin" and not table.find(Balance.RarityTiers, tier) then return nil end
+    if tier ~= "common" and not table.find(Balance.RarityTiers, tier) then return nil end
     return string.upper(string.sub(tier, 1, 1)) .. string.sub(tier, 2)
 end
 local skills: {[string]: any} = {}
@@ -23,15 +22,21 @@ local weapons: {[string]: any} = {}
 local monsters: {[string]: any} = {}
 local primaryMonsterByModel: {[string]: any} = {}
 local monstersByType: {[string]: {[number]: any}} = {melee={}, ranged={}}
+local referenceMonsters: {any} = {}
 local armor: {[string]: any} = {}
 local thresholds: {number} = {0}
 for _, row in ipairs(Registry.weapons) do weapons[row.id] = row end
-for _, row in ipairs(Registry.monsters) do
+for index, row in ipairs(Registry.monsters) do
     monsters[row.id] = row
-    monstersByType[row.type][row.level] = row
+    -- Database keeps the original melee/ranged calibration matrix as the first 2*MaxLevel rows.
+    if index <= 2 * Balance.MaxLevel then
+        monstersByType[row.type][row.level] = row
+        table.insert(referenceMonsters, row)
+    end
     local slug = Registry.monsterModels[row.id]
     if slug and not primaryMonsterByModel[slug] then primaryMonsterByModel[slug] = row end
 end
+Balance.ReferenceMonsters = table.freeze(referenceMonsters)
 for _, row in ipairs(Registry.armor) do armor[row.id] = row end
 for level = 2, #Registry.levels do
     thresholds[level] = thresholds[level - 1] + Registry.levels[level - 1].xpNext
@@ -85,7 +90,7 @@ function Balance.MonsterAt(level: number, kind: string): any?
     local rows = monstersByType[kind]
     return if rows then rows[level] else nil
 end
--- The calibration/rarity curve remains stable even when an encounter changes behavior.
+-- The calibration curve remains stable even when an encounter changes behavior.
 function Balance.ResolveMonsterCombat(row: any, meleeOnly: boolean?): (string, number)
     local kind = row.combatType or row.type
     if meleeOnly and kind == "ranged" then
@@ -93,12 +98,6 @@ function Balance.ResolveMonsterCombat(row: any, meleeOnly: boolean?): (string, n
         return "melee", melee.attackRange
     end
     return kind, row.attackRange
-end
--- M793: resolved once when applying spawn attributes, never on a pose transition.
-Balance.MonsterRarityOffsets = Registry.monsterRarityOffsets
-Balance.MaxMonsterEffectiveLevel = Registry.monsterRarityCurve.maxEffectiveLevel
-function Balance.ResolveMonsterRarity(base: any, rarity: string?): any
-    return RarityBalance.Resolve(base, rarity, Balance.MonsterAt, Registry.monsterRarityOffsets, Registry.monsterRarityCurve)
 end
 function Balance.WeaponDamage(row: any, upgrade: number): number
     local rank = math.clamp(math.floor(upgrade), 0, Registry.rules.maxUpgrade)

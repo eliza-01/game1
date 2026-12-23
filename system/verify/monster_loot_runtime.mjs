@@ -83,7 +83,7 @@ local levelups=0
 loaded.CharacterProgressionView={Publish=function(...)levelups+=1 end}
 local testReward=0
 loaded.GameplayTestLoadout={Get=function()return nil end,Reward=function()testReward+=1 end}
-local tables={monster_001={{itemId=1,min=2,max=2,chancePct=100},{itemId=5,min=1,max=1,chancePct=100},{itemId=61,min=2,max=7,chancePct=100}}}
+local tables={monster_0001={{itemId=1,min=2,max=2,chancePct=100},{itemId=5,min=1,max=1,chancePct=100},{itemId=61,min=2,max=7,chancePct=100}}}
 loaded.Balance={MonsterLoot=function(id)return tables[id] or {} end,NormalizeXP=function(x)return tonumber(x)or 0 end,
  NormalizeGold=function(x)return tonumber(x)or 0 end,LevelForXP=function()return 1 end}
 `;
@@ -91,26 +91,26 @@ const post=`
 local inventory=require("ItemInventoryService");inventory.Start()
 local loot=require("MonsterLoot")
 local rollRng={NextNumber=function()return 49 end,NextInteger=function(_,lo,hi)return hi end}
-tables.monster_002={{itemId=1,min=2,max=4,chancePct=50},{itemId=5,min=1,max=1,chancePct=0}}
-local result=assert(loot.Roll("monster_002",rollRng));assert(result[1]==4 and result[5]==nil)
+tables.monster_0002={{itemId=1,min=2,max=4,chancePct=50},{itemId=5,min=1,max=1,chancePct=0}}
+local result=assert(loot.Roll("monster_0002",rollRng));assert(result[1]==4 and result[5]==nil)
 local edgeRng={NextNumber=function()return 50 end,NextInteger=function(_,lo)return lo end}
-local edge=assert(loot.Roll("monster_002",edgeRng));assert(next(edge)==nil)
+local edge=assert(loot.Roll("monster_0002",edgeRng));assert(next(edge)==nil)
 local noChanceCall={NextNumber=function()error("chance boundary must not draw")end,
     NextInteger=function(_,lo)return lo end}
-tables.monster_006={{itemId=1,min=1,max=3,chancePct=100},{itemId=5,min=1,max=1,chancePct=0}}
-local boundaries=assert(loot.Roll("monster_006",noChanceCall));assert(boundaries[1]==1 and boundaries[5]==nil)
-tables.monster_002={{itemId=1,min=1,max=1,chancePct=100},{itemId=99,min=1,max=1,chancePct=100}}
-local invalid,reason=loot.Roll("monster_002",rollRng);assert(invalid==nil and reason=="invalid_loot_item")
-tables.monster_007={{itemId=61,min=1,max=1,chancePct=100}}
-local goldRoll=assert(loot.Roll("monster_007",rollRng));assert(goldRoll[61]==1)
-tables.monster_007[1].chancePct=50;assert(loot.Roll("monster_007",rollRng)[61]==1 and loot.Roll("monster_007",edgeRng)[61]==nil)
+tables.monster_0006={{itemId=1,min=1,max=3,chancePct=100},{itemId=5,min=1,max=1,chancePct=0}}
+local boundaries=assert(loot.Roll("monster_0006",noChanceCall));assert(boundaries[1]==1 and boundaries[5]==nil)
+tables.monster_0002={{itemId=1,min=1,max=1,chancePct=100},{itemId=99,min=1,max=1,chancePct=100}}
+local invalid,reason=loot.Roll("monster_0002",rollRng);assert(invalid==nil and reason=="invalid_loot_item")
+tables.monster_0007={{itemId=61,min=1,max=1,chancePct=100}}
+local goldRoll=assert(loot.Roll("monster_0007",rollRng));assert(goldRoll[61]==1)
+tables.monster_0007[1].chancePct=50;assert(loot.Roll("monster_0007",rollRng)[61]==1 and loot.Roll("monster_0007",edgeRng)[61]==nil)
 local progression=require("CharacterProgressionService");progression.Start();progression.Attach(p,p.Character)
 local signals=require("ActorDamageSignals")
 local function monster(id)
  return actor({Game1MonsterRuntime=true,MonsterBalanceId=id,RewardXP=10})
 end
 if mode=="pg" then
- local first=monster("monster_001")
+ local first=monster("monster_0001")
  signals.Publish(p.Character,first,10,10,true)
  assert(pattrs.CharacterXP==10 and pattrs.CharacterGold==7 and inventory.Count(p,61)==0 and inventory.Count(p,1)==0 and inventory.Count(p,5)==0)
  signals.Publish(p.Character,first,10,10,true);assert(pattrs.CharacterXP==10 and pattrs.CharacterGold==7)
@@ -118,21 +118,21 @@ if mode=="pg" then
  return
 end
 if mode=="legacy" then
- tables.monster_001={{itemId=1,min=2,max=2,chancePct=100},{itemId=61,min=2,max=7,chancePct=100}}
- local first=monster("monster_001")
+ tables.monster_0001={{itemId=1,min=2,max=2,chancePct=100},{itemId=61,min=2,max=7,chancePct=100}}
+ local first=monster("monster_0001")
  signals.Publish(p.Character,first,10,10,true)
  assert(pattrs.CharacterXP==10 and pattrs.CharacterGold==7 and inventory.Count(p,61)==0 and inventory.Count(p,1)==2)
  signals.Publish(p.Character,first,10,10,true);assert(pattrs.CharacterXP==10 and pattrs.CharacterGold==7 and inventory.Count(p,61)==0 and inventory.Count(p,1)==2)
- tables.monster_004={{itemId=5,min=1,max=1,chancePct=100}}
- signals.Publish(p.Character,monster("monster_004"),10,10,true)
+ tables.monster_0004={{itemId=5,min=1,max=1,chancePct=100}}
+ signals.Publish(p.Character,monster("monster_0004"),10,10,true)
  assert(pattrs.CharacterXP==20 and inventory.Count(p,5)==0)
- tables.monster_005={{itemId=1,min=301,max=301,chancePct=100}}
- signals.Publish(p.Character,monster("monster_005"),10,10,true)
+ tables.monster_0005={{itemId=1,min=301,max=301,chancePct=100}}
+ signals.Publish(p.Character,monster("monster_0005"),10,10,true)
  assert(pattrs.CharacterXP==30 and notices[#notices].full==true and inventory.Count(p,1)==2)
  print("PASS legacy stack, unique fail-closed and oversized capacity")
  return
 end
-local first=monster("monster_001")
+local first=monster("monster_0001")
 signals.Publish(p.Character,first,10,10,true)
 local snapshot=inventory.Snapshot(p)
 assert(#snapshot==3 and inventory.Count(p,1)==2 and inventory.Count(p,5)==1 and inventory.Count(p,61)==7 and p.Character:GetAttribute("Gold")==7)
@@ -142,21 +142,21 @@ assert(pattrs.CharacterXP==10)
 signals.Publish(p.Character,first,10,10,true)
 assert(inventory.Count(p,1)==2 and inventory.Count(p,61)==7 and pattrs.CharacterXP==10 and #receipts==1)
 -- Full bag and atomicity: existing stack has capacity but unique sword doesn't.
-local second=monster("monster_001")
+local second=monster("monster_0001")
 signals.Publish(p.Character,second,10,10,true)
 assert(inventory.Count(p,1)==2 and inventory.Count(p,5)==1 and inventory.Count(p,61)==7 and pattrs.CharacterXP==20)
 assert(notices[#notices].full==true and #receipts==1)
 signals.Publish(p.Character,second,10,10,true)
 assert(pattrs.CharacterXP==20)
-tables.monster_003={{itemId=5,min=3,max=3,chancePct=100}}
-local oversized=monster("monster_003")
+tables.monster_0003={{itemId=5,min=3,max=3,chancePct=100}}
+local oversized=monster("monster_0003")
 signals.Publish(p.Character,oversized,10,10,true)
 assert(notices[#notices].full==true and inventory.Count(p,5)==1 and pattrs.CharacterXP==30)
-local gp=actor({Game1MonsterRuntime=true,Game1GameplayTestOwner=123,MonsterBalanceId="monster_001"})
+local gp=actor({Game1MonsterRuntime=true,Game1GameplayTestOwner=123,MonsterBalanceId="monster_0001"})
 signals.Publish(p.Character,gp,10,10,true);assert(testReward==1 and pattrs.CharacterXP==30)
-local npc=actor({Game1MonsterRuntime=false,MonsterBalanceId="monster_001",RewardXP=10})
+local npc=actor({Game1MonsterRuntime=false,MonsterBalanceId="monster_0001",RewardXP=10})
 signals.Publish(p.Character,npc,10,10,true);assert(pattrs.CharacterXP==30)
-local noKill=monster("monster_001");signals.Publish(p.Character,noKill,10,10,false)
+local noKill=monster("monster_0001");signals.Publish(p.Character,noKill,10,10,false)
 assert(pattrs.CharacterXP==30)
 print("PASS kill->loot actual stack+unique inventory, full atomic, duplicate, receipt, GP/NPC and chance")
 `;

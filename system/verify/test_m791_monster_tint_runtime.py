@@ -23,7 +23,7 @@ class TintRuntimeExport(unittest.TestCase):
             payload['appearance']['atlases']['body']['parameters']['hue']=hue
             saved=evolution.save(self.store,payload)
             self.assertEqual((saved['revision'],saved['runtimeState']),(rev,'EXPORTED'))
-            projected=evolution.read_runtime(self.root)['guardian']['origin']
+            projected=evolution.read_runtime(self.root)['guardian']['common']
             self.assertEqual(projected['atlases']['body']['parameters']['hue'],hue)
             self.assertEqual(projected['revision'],rev)
             self.assertTrue(projected['atlases']['body']['adjusted'])
@@ -31,16 +31,16 @@ class TintRuntimeExport(unittest.TestCase):
         self.assertEqual(evolution.save(self.store,payload)['revision'],3)
         self.assertEqual((self.root/'src/shared/monster/MonsterRegistry.luau').read_bytes(),base_registry)
         self.assertNotIn('previews',projected)
-        off=evolution.set_enabled(self.store,{'variantId':'guardian_origin','expectedRevision':3,'enabled':False})
+        off=evolution.set_enabled(self.store,{'variantId':'guardian_common','expectedRevision':3,'enabled':False})
         self.assertEqual(off['runtimeState'],'OFF')
-        self.assertFalse(evolution.read_runtime(self.root)['guardian']['origin']['enabled'])
-        evolution.remove(self.store,{'variantId':'guardian_origin','expectedRevision':4})
+        self.assertFalse(evolution.read_runtime(self.root)['guardian']['common']['enabled'])
+        evolution.remove(self.store,{'variantId':'guardian_common','expectedRevision':4})
         self.assertEqual(evolution.read_runtime(self.root),{})
 
     def test_stale_source_not_exported_and_legacy_not_eligible(self):
         evolution.save(self.store,self.payload_for(enabled=True))
         evolution.save(self.store,self.payload)
-        self.assertEqual(set(evolution.read_runtime(self.root)['guardian']),{'origin'})
+        self.assertEqual(set(evolution.read_runtime(self.root)['guardian']),{'common'})
         with self.store.connect() as db:
             db.execute("UPDATE monster_textures SET asset_id='999',revision=revision+1")
         self.store.export()
@@ -70,17 +70,20 @@ class TintRarity(unittest.TestCase):
     def test_explicit_rarity_independent_of_current_profile(self):
         import json
         self.models.rows['toad']={'slug':'toad','name_en':'Toad','status':'PUBLISHED','model_asset_id':'456'}
-        initial=self.store.studio_apply({**self.payload,'rarity':'rare'})['record']
+        self.toad['rarity']='rare'
+        self.source.write_text(json.dumps(self.data),encoding='utf8')
+        (self.root/'src/shared/balance/BalanceRegistry.luau').write_text(evolution.game_balance.render(self.data),encoding='utf8')
+        initial=self.store.studio_apply(self.payload)['record']
         self.assertEqual(initial['rarity'],'rare')
         path=self.root/'src/server/monster/MonsterTintRegistry.luau';path.parent.mkdir(parents=True,exist_ok=True)
         projection={'schemaVersion':1,'profiles':{'toad':{'rare':{'modelAssetId':'456','enabled':False,'revision':1}}}}
         path.write_text('JSONDecode([==['+json.dumps(projection)+']==])',encoding='utf-8')
-        saved=self.store.studio_apply({**self.payload,'expectedUpdatedAtUtc':initial['updatedAtUtc'],'rarity':'rare'})['record']
+        saved=self.store.studio_apply({**self.payload,'expectedUpdatedAtUtc':initial['updatedAtUtc']})['record']
         self.assertEqual(saved['rarity'],'rare')
-        self.assertIn('"rarity":"rare"',self.store.registry_path.read_text())
+        self.assertNotIn('"rarity"',self.store.registry_path.read_text())
         self.assertFalse(evolution.read_runtime(self.root)['toad']['rare']['enabled'])
         self.assertEqual(self.store.studio_catalog()['records'][0]['rarity'],'rare')
-        self.assertEqual(self.store._fingerprint(saved),self.store._fingerprint({**saved,'rarity':'origin'}))
+        self.assertEqual(self.store._fingerprint(saved),self.store._fingerprint({**saved,'rarity':'common'}))
 
 class NativeBoundaryDoubles(unittest.TestCase):
     def test_actual_policy_and_lod(self):

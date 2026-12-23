@@ -7,8 +7,8 @@ from api import balance
 class RemovedSkilled(unittest.TestCase):
     def test_projection_and_shared_catalog(self):
         data=b.load()
-        self.assertEqual(data['schemaVersion'],11)
-        self.assertEqual(len(data['monsters']),70)
+        self.assertEqual(data['schemaVersion'],13)
+        self.assertGreaterEqual(len(data['monsters']),70)
         self.assertEqual(len(data['skills']),10)
         self.assertTrue(all('gold' not in row for row in data['monsters']))
         self.assertTrue(all(k not in data for k in ('skilledMonsters','resolvedSkilledMonsters')))

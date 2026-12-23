@@ -17,12 +17,12 @@ def read(path):
 class MonsterTypes(unittest.TestCase):
     def test_two_complete_branches(self):
         data = b.load()
-        self.assertEqual(data['schemaVersion'], 11)
+        self.assertEqual(data['schemaVersion'], 13)
         self.assertEqual(len(data['levels']), 35)
         for kind, offset in [('melee', 0), ('ranged', 35)]:
-            rows = [r for r in data['monsters'] if r['type'] == kind]
+            rows = [r for r in data['monsters'][:70] if r['type'] == kind]
             self.assertEqual([r['level'] for r in rows], list(range(1, 36)))
-            self.assertEqual([r['id'] for r in rows], [f'monster_{i:03}' for i in range(1+offset, 36+offset)])
+            self.assertEqual([r['id'] for r in rows], [f'monster_{i:04d}' for i in range(1+offset, 36+offset)])
         for field, value in [('level', 2), ('type', 'ranged'), ('attackRange', 0), ('attackRange', 101)]:
             draft = deepcopy(data)
             draft['monsters'][0][field] = value
@@ -35,10 +35,10 @@ class MonsterTypes(unittest.TestCase):
         draft['monsters'][35]['combatType'] = 'magic'
         with self.assertRaisesRegex(ValueError, 'Invalid monster combat type'): b.validate(draft)
         self.assertEqual([(r['id'], r['type'], r['combatType']) for r in data['monsters'] if 'combatType' in r],
-                         [('monster_036','ranged','melee'), ('monster_037','ranged','melee')])
+                         [('monster_0036','ranged','melee'), ('monster_0037','ranged','melee')])
         draft = deepcopy(data)
-        draft['monsterModels']['monster_036'] = 'gremlin'
-        self.assertEqual(b.validate(draft)['monsterModels']['monster_036'], 'gremlin')
+        draft['monsterModels']['monster_0036'] = 'gremlin'
+        self.assertEqual(b.validate(draft)['monsterModels']['monster_0036'], 'gremlin')
         self.assertTrue(any(r['patch'] == 526 for r in logs.load()['entries']))
 
     def test_player_cap_and_selection(self):

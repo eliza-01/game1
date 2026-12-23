@@ -1,13 +1,5 @@
 {
-  "schemaVersion": 11,
-  "monsterRarityOffsets": {
-    "origin": 0,
-    "uncommon": 9,
-    "rare": 19,
-    "mystic": 29,
-    "immortal": 39,
-    "hero": 49
-  },
+  "schemaVersion": 13,
   "rules": {
     "baseDamage": 5,
     "baseDefense": 0,
@@ -752,7 +744,7 @@
   ],
   "monsters": [
     {
-      "id": "monster_001",
+      "id": "monster_0001",
       "level": 1,
       "hp": 96,
       "damage": 10,
@@ -767,10 +759,11 @@
       "nameRu": "Жаба",
       "nameEn": "Toad",
       "deathChase": true,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_002",
+      "id": "monster_0002",
       "level": 2,
       "hp": 107,
       "damage": 12,
@@ -785,10 +778,11 @@
       "nameRu": "Жаба",
       "nameEn": "Toad",
       "deathChase": true,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_003",
+      "id": "monster_0003",
       "level": 3,
       "hp": 118,
       "damage": 15,
@@ -803,10 +797,11 @@
       "nameRu": "Деревянный страж",
       "nameEn": "Wooden Guardian",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_004",
+      "id": "monster_0004",
       "level": 4,
       "hp": 137,
       "damage": 17,
@@ -821,10 +816,11 @@
       "nameRu": "Живое пугало",
       "nameEn": "Living Scarecrow",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_005",
+      "id": "monster_0005",
       "level": 5,
       "hp": 145,
       "damage": 20,
@@ -839,10 +835,11 @@
       "nameRu": "Волк",
       "nameEn": "Wolf",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_006",
+      "id": "monster_0006",
       "level": 6,
       "hp": 167,
       "damage": 23,
@@ -857,10 +854,11 @@
       "nameRu": "Зомби",
       "nameEn": "Zombie",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_007",
+      "id": "monster_0007",
       "level": 7,
       "hp": 183,
       "damage": 27,
@@ -875,10 +873,11 @@
       "nameRu": "Гигантский паук",
       "nameEn": "Giant Spider",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_008",
+      "id": "monster_0008",
       "level": 8,
       "hp": 200,
       "damage": 30,
@@ -893,10 +892,11 @@
       "nameRu": "Зомби",
       "nameEn": "Zombie",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_009",
+      "id": "monster_0009",
       "level": 9,
       "hp": 226,
       "damage": 34,
@@ -911,10 +911,11 @@
       "nameRu": "Медведь гризли",
       "nameEn": "Grizzly",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_010",
+      "id": "monster_0010",
       "level": 10,
       "hp": 400,
       "damage": 37,
@@ -929,10 +930,11 @@
       "nameRu": "Скарабей",
       "nameEn": "Scarab",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_011",
+      "id": "monster_0011",
       "level": 11,
       "hp": 444,
       "damage": 41,
@@ -947,10 +949,11 @@
       "nameRu": "Гремлин",
       "nameEn": "Gremlin",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_012",
+      "id": "monster_0012",
       "level": 12,
       "hp": 499,
       "damage": 46,
@@ -965,10 +968,11 @@
       "nameRu": "Каменный голем",
       "nameEn": "Stone Golem",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_013",
+      "id": "monster_0013",
       "level": 13,
       "hp": 555,
       "damage": 50,
@@ -983,10 +987,11 @@
       "nameRu": "Каменный голем",
       "nameEn": "Stone Golem",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_014",
+      "id": "monster_0014",
       "level": 14,
       "hp": 597,
       "damage": 55,
@@ -1001,10 +1006,11 @@
       "nameRu": "Большой голем",
       "nameEn": "Greater Golem",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_015",
+      "id": "monster_0015",
       "level": 15,
       "hp": 577,
       "damage": 59,
@@ -1019,10 +1025,11 @@
       "nameRu": "Тигр",
       "nameEn": "Tiger",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_016",
+      "id": "monster_0016",
       "level": 16,
       "hp": 619,
       "damage": 64,
@@ -1037,10 +1044,11 @@
       "nameRu": "Тигр",
       "nameEn": "Tiger",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_017",
+      "id": "monster_0017",
       "level": 17,
       "hp": 678,
       "damage": 69,
@@ -1055,10 +1063,11 @@
       "nameRu": "Тигр",
       "nameEn": "Tiger",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_018",
+      "id": "monster_0018",
       "level": 18,
       "hp": 729,
       "damage": 73,
@@ -1073,10 +1082,11 @@
       "nameRu": "Тигр",
       "nameEn": "Tiger",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_019",
+      "id": "monster_0019",
       "level": 19,
       "hp": 782,
       "damage": 78,
@@ -1091,10 +1101,11 @@
       "nameRu": "Древень",
       "nameEn": "Ancient Treant",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_020",
+      "id": "monster_0020",
       "level": 20,
       "hp": 966,
       "damage": 84,
@@ -1109,10 +1120,11 @@
       "nameRu": "Орк-воин",
       "nameEn": "Orc Warrior",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_021",
+      "id": "monster_0021",
       "level": 21,
       "hp": 1048,
       "damage": 89,
@@ -1127,10 +1139,11 @@
       "nameRu": "Орк-воин",
       "nameEn": "Orc Warrior",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_022",
+      "id": "monster_0022",
       "level": 22,
       "hp": 1134,
       "damage": 94,
@@ -1145,10 +1158,11 @@
       "nameRu": "Орк-воин",
       "nameEn": "Orc Warrior",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_023",
+      "id": "monster_0023",
       "level": 23,
       "hp": 1231,
       "damage": 99,
@@ -1163,10 +1177,11 @@
       "nameRu": "Орк-воин",
       "nameEn": "Orc Warrior",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_024",
+      "id": "monster_0024",
       "level": 24,
       "hp": 1331,
       "damage": 105,
@@ -1181,10 +1196,11 @@
       "nameRu": "Орк-воин",
       "nameEn": "Orc Warrior",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_025",
+      "id": "monster_0025",
       "level": 25,
       "hp": 1271,
       "damage": 110,
@@ -1199,10 +1215,11 @@
       "nameRu": "Малый дракон",
       "nameEn": "Drake",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_026",
+      "id": "monster_0026",
       "level": 26,
       "hp": 1356,
       "damage": 116,
@@ -1217,10 +1234,11 @@
       "nameRu": "Малый дракон",
       "nameEn": "Drake",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_027",
+      "id": "monster_0027",
       "level": 27,
       "hp": 1455,
       "damage": 121,
@@ -1235,10 +1253,11 @@
       "nameRu": "Малый дракон",
       "nameEn": "Drake",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_028",
+      "id": "monster_0028",
       "level": 28,
       "hp": 1565,
       "damage": 127,
@@ -1253,10 +1272,11 @@
       "nameRu": "Малый дракон",
       "nameEn": "Drake",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_029",
+      "id": "monster_0029",
       "level": 29,
       "hp": 1679,
       "damage": 133,
@@ -1271,10 +1291,11 @@
       "nameRu": "Малый дракон",
       "nameEn": "Drake",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_030",
+      "id": "monster_0030",
       "level": 30,
       "hp": 1793,
       "damage": 139,
@@ -1289,10 +1310,11 @@
       "nameRu": "Древний дракон",
       "nameEn": "Wyrm",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_031",
+      "id": "monster_0031",
       "level": 31,
       "hp": 1927,
       "damage": 145,
@@ -1307,10 +1329,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_032",
+      "id": "monster_0032",
       "level": 32,
       "hp": 2073,
       "damage": 151,
@@ -1325,10 +1348,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_033",
+      "id": "monster_0033",
       "level": 33,
       "hp": 2245,
       "damage": 157,
@@ -1343,10 +1367,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_034",
+      "id": "monster_0034",
       "level": 34,
       "hp": 2403,
       "damage": 164,
@@ -1361,10 +1386,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_035",
+      "id": "monster_0035",
       "level": 35,
       "hp": 2350,
       "damage": 170,
@@ -1379,10 +1405,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_036",
+      "id": "monster_0036",
       "level": 1,
       "hp": 106,
       "damage": 13,
@@ -1398,10 +1425,11 @@
       "nameEn": "Mandragora",
       "deathChase": false,
       "combatType": "melee",
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_037",
+      "id": "monster_0037",
       "level": 2,
       "hp": 117,
       "damage": 16,
@@ -1417,10 +1445,11 @@
       "nameEn": "Mandragora",
       "deathChase": false,
       "combatType": "melee",
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_038",
+      "id": "monster_0038",
       "level": 3,
       "hp": 130,
       "damage": 19,
@@ -1435,10 +1464,11 @@
       "nameRu": "Мандрагора",
       "nameEn": "Mandragora",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_039",
+      "id": "monster_0039",
       "level": 4,
       "hp": 150,
       "damage": 22,
@@ -1453,10 +1483,11 @@
       "nameRu": "Мандрагора",
       "nameEn": "Mandragora",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_040",
+      "id": "monster_0040",
       "level": 5,
       "hp": 160,
       "damage": 26,
@@ -1471,10 +1502,11 @@
       "nameRu": "Скелет-лучник",
       "nameEn": "Skeleton Archer",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_041",
+      "id": "monster_0041",
       "level": 6,
       "hp": 184,
       "damage": 30,
@@ -1489,10 +1521,11 @@
       "nameRu": "Скелет-лучник",
       "nameEn": "Skeleton Archer",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_042",
+      "id": "monster_0042",
       "level": 7,
       "hp": 201,
       "damage": 35,
@@ -1507,10 +1540,11 @@
       "nameRu": "Скелет-лучник",
       "nameEn": "Skeleton Archer",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_043",
+      "id": "monster_0043",
       "level": 8,
       "hp": 220,
       "damage": 39,
@@ -1525,10 +1559,11 @@
       "nameRu": "Скелет-лучник",
       "nameEn": "Skeleton Archer",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_044",
+      "id": "monster_0044",
       "level": 9,
       "hp": 248,
       "damage": 44,
@@ -1543,10 +1578,11 @@
       "nameRu": "Ледяная парящая нежить",
       "nameEn": "Ice Vale Master",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_045",
+      "id": "monster_0045",
       "level": 10,
       "hp": 440,
       "damage": 48,
@@ -1561,10 +1597,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_046",
+      "id": "monster_0046",
       "level": 11,
       "hp": 488,
       "damage": 53,
@@ -1579,10 +1616,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_047",
+      "id": "monster_0047",
       "level": 12,
       "hp": 548,
       "damage": 60,
@@ -1597,10 +1635,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_048",
+      "id": "monster_0048",
       "level": 13,
       "hp": 610,
       "damage": 65,
@@ -1615,10 +1654,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_049",
+      "id": "monster_0049",
       "level": 14,
       "hp": 656,
       "damage": 71,
@@ -1633,10 +1673,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_050",
+      "id": "monster_0050",
       "level": 15,
       "hp": 634,
       "damage": 76,
@@ -1651,10 +1692,11 @@
       "nameRu": "Споровик",
       "nameEn": "Spore Spitter",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_051",
+      "id": "monster_0051",
       "level": 16,
       "hp": 681,
       "damage": 83,
@@ -1669,10 +1711,11 @@
       "nameRu": "Споровик",
       "nameEn": "Spore Spitter",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_052",
+      "id": "monster_0052",
       "level": 17,
       "hp": 745,
       "damage": 89,
@@ -1687,10 +1730,11 @@
       "nameRu": "Споровик",
       "nameEn": "Spore Spitter",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_053",
+      "id": "monster_0053",
       "level": 18,
       "hp": 802,
       "damage": 95,
@@ -1705,10 +1749,11 @@
       "nameRu": "Споровик",
       "nameEn": "Spore Spitter",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_054",
+      "id": "monster_0054",
       "level": 19,
       "hp": 860,
       "damage": 101,
@@ -1723,10 +1768,11 @@
       "nameRu": "Споровик",
       "nameEn": "Spore Spitter",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_055",
+      "id": "monster_0055",
       "level": 20,
       "hp": 1063,
       "damage": 109,
@@ -1741,10 +1787,11 @@
       "nameRu": "Орк-лучник",
       "nameEn": "Orc Archer",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_056",
+      "id": "monster_0056",
       "level": 21,
       "hp": 1153,
       "damage": 115,
@@ -1759,10 +1806,11 @@
       "nameRu": "Орк-лучник",
       "nameEn": "Orc Archer",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_057",
+      "id": "monster_0057",
       "level": 22,
       "hp": 1247,
       "damage": 122,
@@ -1777,10 +1825,11 @@
       "nameRu": "Орк-лучник",
       "nameEn": "Orc Archer",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_058",
+      "id": "monster_0058",
       "level": 23,
       "hp": 1354,
       "damage": 128,
@@ -1795,10 +1844,11 @@
       "nameRu": "Орк-шаман",
       "nameEn": "Orc Shaman",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_059",
+      "id": "monster_0059",
       "level": 24,
       "hp": 1464,
       "damage": 136,
@@ -1813,10 +1863,11 @@
       "nameRu": "Суккуб",
       "nameEn": "Succubus",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_060",
+      "id": "monster_0060",
       "level": 25,
       "hp": 1399,
       "damage": 142,
@@ -1831,10 +1882,11 @@
       "nameRu": "Парящая голова",
       "nameEn": "Magical Weaver",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_061",
+      "id": "monster_0061",
       "level": 26,
       "hp": 1491,
       "damage": 150,
@@ -1849,10 +1901,11 @@
       "nameRu": "Парящая голова",
       "nameEn": "Magical Weaver",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_062",
+      "id": "monster_0062",
       "level": 27,
       "hp": 1601,
       "damage": 157,
@@ -1867,10 +1920,11 @@
       "nameRu": "Огненная парящая нежить",
       "nameEn": "Fire Vale Master",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_063",
+      "id": "monster_0063",
       "level": 28,
       "hp": 1721,
       "damage": 164,
@@ -1885,10 +1939,11 @@
       "nameRu": "Парящая голова",
       "nameEn": "Magical Weaver",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_064",
+      "id": "monster_0064",
       "level": 29,
       "hp": 1847,
       "damage": 172,
@@ -1903,10 +1958,11 @@
       "nameRu": "Огненная парящая нежить",
       "nameEn": "Fire Vale Master",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_065",
+      "id": "monster_0065",
       "level": 30,
       "hp": 1972,
       "damage": 180,
@@ -1921,10 +1977,11 @@
       "nameRu": "Парящая голова",
       "nameEn": "Magical Weaver",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_066",
+      "id": "monster_0066",
       "level": 31,
       "hp": 2120,
       "damage": 188,
@@ -1939,10 +1996,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_067",
+      "id": "monster_0067",
       "level": 32,
       "hp": 2280,
       "damage": 196,
@@ -1957,10 +2015,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_068",
+      "id": "monster_0068",
       "level": 33,
       "hp": 2469,
       "damage": 203,
@@ -1975,10 +2034,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_069",
+      "id": "monster_0069",
       "level": 34,
       "hp": 2643,
       "damage": 212,
@@ -1993,10 +2053,11 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
     },
     {
-      "id": "monster_070",
+      "id": "monster_0070",
       "level": 35,
       "hp": 2586,
       "damage": 220,
@@ -2011,7 +2072,27 @@
       "nameRu": "",
       "nameEn": "",
       "deathChase": false,
-      "attackDelayMs": 300
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_0071",
+      "level": 6,
+      "hp": 200,
+      "damage": 20,
+      "xp": 54,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Волк",
+      "nameEn": "Wolf",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "uncommon"
     }
   ],
   "weaponBindings": {
@@ -2121,11 +2202,11 @@
     }
   ],
   "monsterModels": {
-    "monster_011": "gremlin"
+    "monster_0011": "gremlin"
   },
   "monsterStub": "monster:gremlin",
   "monsterLoot": {
-    "monster_001": [
+    "monster_0001": [
       {
         "itemId": 61,
         "min": 25,
@@ -2139,7 +2220,7 @@
         "chancePct": 50
       }
     ],
-    "monster_002": [
+    "monster_0002": [
       {
         "itemId": 61,
         "min": 30,
@@ -2147,7 +2228,7 @@
         "chancePct": 100
       }
     ],
-    "monster_003": [
+    "monster_0003": [
       {
         "itemId": 61,
         "min": 32,
@@ -2155,7 +2236,7 @@
         "chancePct": 100
       }
     ],
-    "monster_004": [
+    "monster_0004": [
       {
         "itemId": 61,
         "min": 35,
@@ -2163,7 +2244,7 @@
         "chancePct": 100
       }
     ],
-    "monster_005": [
+    "monster_0005": [
       {
         "itemId": 61,
         "min": 35,
@@ -2171,7 +2252,7 @@
         "chancePct": 100
       }
     ],
-    "monster_006": [
+    "monster_0006": [
       {
         "itemId": 61,
         "min": 40,
@@ -2179,7 +2260,7 @@
         "chancePct": 100
       }
     ],
-    "monster_007": [
+    "monster_0007": [
       {
         "itemId": 61,
         "min": 40,
@@ -2187,7 +2268,7 @@
         "chancePct": 100
       }
     ],
-    "monster_008": [
+    "monster_0008": [
       {
         "itemId": 61,
         "min": 45,
@@ -2195,7 +2276,7 @@
         "chancePct": 100
       }
     ],
-    "monster_009": [
+    "monster_0009": [
       {
         "itemId": 61,
         "min": 45,
@@ -2203,7 +2284,7 @@
         "chancePct": 100
       }
     ],
-    "monster_010": [
+    "monster_0010": [
       {
         "itemId": 61,
         "min": 50,
@@ -2211,7 +2292,7 @@
         "chancePct": 100
       }
     ],
-    "monster_011": [
+    "monster_0011": [
       {
         "itemId": 61,
         "min": 53,
@@ -2219,7 +2300,7 @@
         "chancePct": 100
       }
     ],
-    "monster_012": [
+    "monster_0012": [
       {
         "itemId": 61,
         "min": 56,
@@ -2227,7 +2308,7 @@
         "chancePct": 100
       }
     ],
-    "monster_013": [
+    "monster_0013": [
       {
         "itemId": 61,
         "min": 59,
@@ -2235,7 +2316,7 @@
         "chancePct": 100
       }
     ],
-    "monster_014": [
+    "monster_0014": [
       {
         "itemId": 61,
         "min": 62,
@@ -2243,7 +2324,7 @@
         "chancePct": 100
       }
     ],
-    "monster_015": [
+    "monster_0015": [
       {
         "itemId": 61,
         "min": 65,
@@ -2251,7 +2332,7 @@
         "chancePct": 100
       }
     ],
-    "monster_016": [
+    "monster_0016": [
       {
         "itemId": 61,
         "min": 68,
@@ -2259,7 +2340,7 @@
         "chancePct": 100
       }
     ],
-    "monster_017": [
+    "monster_0017": [
       {
         "itemId": 61,
         "min": 71,
@@ -2267,7 +2348,7 @@
         "chancePct": 100
       }
     ],
-    "monster_018": [
+    "monster_0018": [
       {
         "itemId": 61,
         "min": 74,
@@ -2275,7 +2356,7 @@
         "chancePct": 100
       }
     ],
-    "monster_019": [
+    "monster_0019": [
       {
         "itemId": 61,
         "min": 77,
@@ -2283,7 +2364,7 @@
         "chancePct": 100
       }
     ],
-    "monster_020": [
+    "monster_0020": [
       {
         "itemId": 61,
         "min": 80,
@@ -2291,7 +2372,7 @@
         "chancePct": 100
       }
     ],
-    "monster_021": [
+    "monster_0021": [
       {
         "itemId": 61,
         "min": 83,
@@ -2299,7 +2380,7 @@
         "chancePct": 100
       }
     ],
-    "monster_022": [
+    "monster_0022": [
       {
         "itemId": 61,
         "min": 86,
@@ -2307,7 +2388,7 @@
         "chancePct": 100
       }
     ],
-    "monster_023": [
+    "monster_0023": [
       {
         "itemId": 61,
         "min": 89,
@@ -2315,7 +2396,7 @@
         "chancePct": 100
       }
     ],
-    "monster_024": [
+    "monster_0024": [
       {
         "itemId": 61,
         "min": 92,
@@ -2323,7 +2404,7 @@
         "chancePct": 100
       }
     ],
-    "monster_025": [
+    "monster_0025": [
       {
         "itemId": 61,
         "min": 95,
@@ -2331,7 +2412,7 @@
         "chancePct": 100
       }
     ],
-    "monster_026": [
+    "monster_0026": [
       {
         "itemId": 61,
         "min": 98,
@@ -2339,7 +2420,7 @@
         "chancePct": 100
       }
     ],
-    "monster_027": [
+    "monster_0027": [
       {
         "itemId": 61,
         "min": 101,
@@ -2347,7 +2428,7 @@
         "chancePct": 100
       }
     ],
-    "monster_028": [
+    "monster_0028": [
       {
         "itemId": 61,
         "min": 104,
@@ -2355,7 +2436,7 @@
         "chancePct": 100
       }
     ],
-    "monster_029": [
+    "monster_0029": [
       {
         "itemId": 61,
         "min": 107,
@@ -2363,7 +2444,7 @@
         "chancePct": 100
       }
     ],
-    "monster_030": [
+    "monster_0030": [
       {
         "itemId": 61,
         "min": 110,
@@ -2371,7 +2452,7 @@
         "chancePct": 100
       }
     ],
-    "monster_031": [
+    "monster_0031": [
       {
         "itemId": 61,
         "min": 113,
@@ -2379,7 +2460,7 @@
         "chancePct": 100
       }
     ],
-    "monster_032": [
+    "monster_0032": [
       {
         "itemId": 61,
         "min": 116,
@@ -2387,7 +2468,7 @@
         "chancePct": 100
       }
     ],
-    "monster_033": [
+    "monster_0033": [
       {
         "itemId": 61,
         "min": 119,
@@ -2395,7 +2476,7 @@
         "chancePct": 100
       }
     ],
-    "monster_034": [
+    "monster_0034": [
       {
         "itemId": 61,
         "min": 122,
@@ -2403,7 +2484,7 @@
         "chancePct": 100
       }
     ],
-    "monster_035": [
+    "monster_0035": [
       {
         "itemId": 61,
         "min": 125,
@@ -2411,7 +2492,7 @@
         "chancePct": 100
       }
     ],
-    "monster_036": [
+    "monster_0036": [
       {
         "itemId": 61,
         "min": 25,
@@ -2419,7 +2500,7 @@
         "chancePct": 100
       }
     ],
-    "monster_037": [
+    "monster_0037": [
       {
         "itemId": 61,
         "min": 30,
@@ -2427,7 +2508,7 @@
         "chancePct": 100
       }
     ],
-    "monster_038": [
+    "monster_0038": [
       {
         "itemId": 61,
         "min": 32,
@@ -2435,7 +2516,7 @@
         "chancePct": 100
       }
     ],
-    "monster_039": [
+    "monster_0039": [
       {
         "itemId": 61,
         "min": 35,
@@ -2443,7 +2524,7 @@
         "chancePct": 100
       }
     ],
-    "monster_040": [
+    "monster_0040": [
       {
         "itemId": 61,
         "min": 35,
@@ -2451,7 +2532,7 @@
         "chancePct": 100
       }
     ],
-    "monster_041": [
+    "monster_0041": [
       {
         "itemId": 61,
         "min": 40,
@@ -2459,7 +2540,7 @@
         "chancePct": 100
       }
     ],
-    "monster_042": [
+    "monster_0042": [
       {
         "itemId": 61,
         "min": 40,
@@ -2467,7 +2548,7 @@
         "chancePct": 100
       }
     ],
-    "monster_043": [
+    "monster_0043": [
       {
         "itemId": 61,
         "min": 45,
@@ -2475,7 +2556,7 @@
         "chancePct": 100
       }
     ],
-    "monster_044": [
+    "monster_0044": [
       {
         "itemId": 61,
         "min": 45,
@@ -2483,7 +2564,7 @@
         "chancePct": 100
       }
     ],
-    "monster_045": [
+    "monster_0045": [
       {
         "itemId": 61,
         "min": 50,
@@ -2491,7 +2572,7 @@
         "chancePct": 100
       }
     ],
-    "monster_046": [
+    "monster_0046": [
       {
         "itemId": 61,
         "min": 53,
@@ -2499,7 +2580,7 @@
         "chancePct": 100
       }
     ],
-    "monster_047": [
+    "monster_0047": [
       {
         "itemId": 61,
         "min": 56,
@@ -2507,7 +2588,7 @@
         "chancePct": 100
       }
     ],
-    "monster_048": [
+    "monster_0048": [
       {
         "itemId": 61,
         "min": 59,
@@ -2515,7 +2596,7 @@
         "chancePct": 100
       }
     ],
-    "monster_049": [
+    "monster_0049": [
       {
         "itemId": 61,
         "min": 62,
@@ -2523,7 +2604,7 @@
         "chancePct": 100
       }
     ],
-    "monster_050": [
+    "monster_0050": [
       {
         "itemId": 61,
         "min": 65,
@@ -2531,7 +2612,7 @@
         "chancePct": 100
       }
     ],
-    "monster_051": [
+    "monster_0051": [
       {
         "itemId": 61,
         "min": 68,
@@ -2539,7 +2620,7 @@
         "chancePct": 100
       }
     ],
-    "monster_052": [
+    "monster_0052": [
       {
         "itemId": 61,
         "min": 71,
@@ -2547,7 +2628,7 @@
         "chancePct": 100
       }
     ],
-    "monster_053": [
+    "monster_0053": [
       {
         "itemId": 61,
         "min": 74,
@@ -2555,7 +2636,7 @@
         "chancePct": 100
       }
     ],
-    "monster_054": [
+    "monster_0054": [
       {
         "itemId": 61,
         "min": 77,
@@ -2563,7 +2644,7 @@
         "chancePct": 100
       }
     ],
-    "monster_055": [
+    "monster_0055": [
       {
         "itemId": 61,
         "min": 80,
@@ -2571,7 +2652,7 @@
         "chancePct": 100
       }
     ],
-    "monster_056": [
+    "monster_0056": [
       {
         "itemId": 61,
         "min": 83,
@@ -2579,7 +2660,7 @@
         "chancePct": 100
       }
     ],
-    "monster_057": [
+    "monster_0057": [
       {
         "itemId": 61,
         "min": 86,
@@ -2587,7 +2668,7 @@
         "chancePct": 100
       }
     ],
-    "monster_058": [
+    "monster_0058": [
       {
         "itemId": 61,
         "min": 89,
@@ -2595,7 +2676,7 @@
         "chancePct": 100
       }
     ],
-    "monster_059": [
+    "monster_0059": [
       {
         "itemId": 61,
         "min": 92,
@@ -2603,7 +2684,7 @@
         "chancePct": 100
       }
     ],
-    "monster_060": [
+    "monster_0060": [
       {
         "itemId": 61,
         "min": 95,
@@ -2611,7 +2692,7 @@
         "chancePct": 100
       }
     ],
-    "monster_061": [
+    "monster_0061": [
       {
         "itemId": 61,
         "min": 98,
@@ -2619,7 +2700,7 @@
         "chancePct": 100
       }
     ],
-    "monster_062": [
+    "monster_0062": [
       {
         "itemId": 61,
         "min": 101,
@@ -2627,7 +2708,7 @@
         "chancePct": 100
       }
     ],
-    "monster_063": [
+    "monster_0063": [
       {
         "itemId": 61,
         "min": 104,
@@ -2635,7 +2716,7 @@
         "chancePct": 100
       }
     ],
-    "monster_064": [
+    "monster_0064": [
       {
         "itemId": 61,
         "min": 107,
@@ -2643,7 +2724,7 @@
         "chancePct": 100
       }
     ],
-    "monster_065": [
+    "monster_0065": [
       {
         "itemId": 61,
         "min": 110,
@@ -2651,7 +2732,7 @@
         "chancePct": 100
       }
     ],
-    "monster_066": [
+    "monster_0066": [
       {
         "itemId": 61,
         "min": 113,
@@ -2659,7 +2740,7 @@
         "chancePct": 100
       }
     ],
-    "monster_067": [
+    "monster_0067": [
       {
         "itemId": 61,
         "min": 116,
@@ -2667,7 +2748,7 @@
         "chancePct": 100
       }
     ],
-    "monster_068": [
+    "monster_0068": [
       {
         "itemId": 61,
         "min": 119,
@@ -2675,7 +2756,7 @@
         "chancePct": 100
       }
     ],
-    "monster_069": [
+    "monster_0069": [
       {
         "itemId": 61,
         "min": 122,
@@ -2683,17 +2764,25 @@
         "chancePct": 100
       }
     ],
-    "monster_070": [
+    "monster_0070": [
       {
         "itemId": 61,
         "min": 125,
         "max": 125,
         "chancePct": 100
       }
+    ],
+    "monster_0071": [
+      {
+        "itemId": 61,
+        "min": 35,
+        "max": 35,
+        "chancePct": 100
+      }
     ]
   },
   "monsterDebuffs": {
-    "monster_001": [
+    "monster_0001": [
       {
         "skillId": "skill_poison",
         "castMs": 1500,

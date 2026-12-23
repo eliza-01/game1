@@ -1,0 +1,2767 @@
+{
+  "schemaVersion": 12,
+  "rules": {
+    "baseDamage": 5,
+    "baseDefense": 0,
+    "baseAttackSpeed": 180,
+    "critChance": 1,
+    "upgradePercent": 6.67,
+    "maxUpgrade": 10,
+    "headshotMultiplier": 1.5,
+    "critMultiplier": 2,
+    "maxCritChance": 50,
+    "baseRunSpeed": 160
+  },
+  "levels": [
+    {
+      "level": 1,
+      "hp": 100,
+      "xpNext": 60,
+      "attackBonus": 0
+    },
+    {
+      "level": 2,
+      "hp": 120,
+      "xpNext": 125,
+      "attackBonus": 1
+    },
+    {
+      "level": 3,
+      "hp": 145,
+      "xpNext": 220,
+      "attackBonus": 2.18
+    },
+    {
+      "level": 4,
+      "hp": 170,
+      "xpNext": 335,
+      "attackBonus": 3.57
+    },
+    {
+      "level": 5,
+      "hp": 200,
+      "xpNext": 480,
+      "attackBonus": 5.21
+    },
+    {
+      "level": 6,
+      "hp": 230,
+      "xpNext": 650,
+      "attackBonus": 7.02
+    },
+    {
+      "level": 7,
+      "hp": 265,
+      "xpNext": 845,
+      "attackBonus": 9.02
+    },
+    {
+      "level": 8,
+      "hp": 300,
+      "xpNext": 1065,
+      "attackBonus": 11.23
+    },
+    {
+      "level": 9,
+      "hp": 335,
+      "xpNext": 1310,
+      "attackBonus": 13.67
+    },
+    {
+      "level": 10,
+      "hp": 370,
+      "xpNext": 1585,
+      "attackBonus": 16.37
+    },
+    {
+      "level": 11,
+      "hp": 410,
+      "xpNext": 1885,
+      "attackBonus": 19.31
+    },
+    {
+      "level": 12,
+      "hp": 445,
+      "xpNext": 2220,
+      "attackBonus": 22.52
+    },
+    {
+      "level": 13,
+      "hp": 485,
+      "xpNext": 2580,
+      "attackBonus": 26.02
+    },
+    {
+      "level": 14,
+      "hp": 530,
+      "xpNext": 2970,
+      "attackBonus": 29.84
+    },
+    {
+      "level": 15,
+      "hp": 570,
+      "xpNext": 3380,
+      "attackBonus": 34.01
+    },
+    {
+      "level": 16,
+      "hp": 615,
+      "xpNext": 3825,
+      "attackBonus": 38.42
+    },
+    {
+      "level": 17,
+      "hp": 660,
+      "xpNext": 4290,
+      "attackBonus": 43.09
+    },
+    {
+      "level": 18,
+      "hp": 705,
+      "xpNext": 4790,
+      "attackBonus": 48.03
+    },
+    {
+      "level": 19,
+      "hp": 750,
+      "xpNext": 5310,
+      "attackBonus": 53.26
+    },
+    {
+      "level": 20,
+      "hp": 800,
+      "xpNext": 5860,
+      "attackBonus": 58.79
+    },
+    {
+      "level": 21,
+      "hp": 850,
+      "xpNext": 6435,
+      "attackBonus": 64.66
+    },
+    {
+      "level": 22,
+      "hp": 900,
+      "xpNext": 7040,
+      "attackBonus": 70.89
+    },
+    {
+      "level": 23,
+      "hp": 950,
+      "xpNext": 7670,
+      "attackBonus": 77.5
+    },
+    {
+      "level": 24,
+      "hp": 1005,
+      "xpNext": 8330,
+      "attackBonus": 84.51
+    },
+    {
+      "level": 25,
+      "hp": 1060,
+      "xpNext": 9010,
+      "attackBonus": 91.94
+    },
+    {
+      "level": 26,
+      "hp": 1115,
+      "xpNext": 9725,
+      "attackBonus": 99.7
+    },
+    {
+      "level": 27,
+      "hp": 1170,
+      "xpNext": 10460,
+      "attackBonus": 107.81
+    },
+    {
+      "level": 28,
+      "hp": 1230,
+      "xpNext": 11230,
+      "attackBonus": 116.28
+    },
+    {
+      "level": 29,
+      "hp": 1290,
+      "xpNext": 12020,
+      "attackBonus": 125.13
+    },
+    {
+      "level": 30,
+      "hp": 1350,
+      "xpNext": 12840,
+      "attackBonus": 134.38
+    },
+    {
+      "level": 31,
+      "hp": 1410,
+      "xpNext": 13685,
+      "attackBonus": 143.97
+    },
+    {
+      "level": 32,
+      "hp": 1475,
+      "xpNext": 14560,
+      "attackBonus": 153.91
+    },
+    {
+      "level": 33,
+      "hp": 1540,
+      "xpNext": 15460,
+      "attackBonus": 164.21
+    },
+    {
+      "level": 34,
+      "hp": 1605,
+      "xpNext": 16390,
+      "attackBonus": 174.89
+    },
+    {
+      "level": 35,
+      "hp": 1670,
+      "xpNext": 0,
+      "attackBonus": 185.96
+    }
+  ],
+  "weapons": [
+    {
+      "id": "weapon_001",
+      "level": 1,
+      "type": "sword",
+      "rarity": "common",
+      "damage": 15,
+      "price": 10,
+      "attackSpeedDelta": 0,
+      "radius": 9,
+      "arc": 55,
+      "upgradePrice": 30,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_002",
+      "level": 1,
+      "type": "dagger",
+      "rarity": "common",
+      "damage": 13,
+      "price": 0,
+      "attackSpeedDelta": 26,
+      "radius": 9,
+      "arc": 45,
+      "upgradePrice": 30,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_003",
+      "level": 1,
+      "type": "bigsword",
+      "rarity": "common",
+      "damage": 19,
+      "price": 0,
+      "attackSpeedDelta": -26,
+      "radius": 10,
+      "arc": 95,
+      "upgradePrice": 30,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_004",
+      "level": 1,
+      "type": "bow",
+      "rarity": "common",
+      "damage": 21,
+      "price": 0,
+      "attackSpeedDelta": -41,
+      "radius": 40,
+      "arc": 108,
+      "upgradePrice": 30,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_005",
+      "level": 10,
+      "type": "sword",
+      "rarity": "common",
+      "damage": 40,
+      "price": 1000,
+      "attackSpeedDelta": 0,
+      "radius": 9,
+      "arc": 108,
+      "upgradePrice": 300,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_006",
+      "level": 10,
+      "type": "dagger",
+      "rarity": "common",
+      "damage": 34,
+      "price": 1000,
+      "attackSpeedDelta": 26,
+      "radius": 9,
+      "arc": 80,
+      "upgradePrice": 300,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_007",
+      "level": 10,
+      "type": "bigsword",
+      "rarity": "common",
+      "damage": 50,
+      "price": 1000,
+      "attackSpeedDelta": -26,
+      "radius": 10,
+      "arc": 125,
+      "upgradePrice": 300,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_008",
+      "level": 10,
+      "type": "bow",
+      "rarity": "common",
+      "damage": 53,
+      "price": 1000,
+      "attackSpeedDelta": -41,
+      "radius": 40,
+      "arc": 108,
+      "upgradePrice": 300,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_009",
+      "level": 20,
+      "type": "sword",
+      "rarity": "common",
+      "damage": 75,
+      "price": 2000,
+      "attackSpeedDelta": 0,
+      "radius": 9,
+      "arc": 108,
+      "upgradePrice": 600,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_010",
+      "level": 20,
+      "type": "dagger",
+      "rarity": "common",
+      "damage": 65,
+      "price": 2000,
+      "attackSpeedDelta": 26,
+      "radius": 9,
+      "arc": 80,
+      "upgradePrice": 600,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_011",
+      "level": 20,
+      "type": "bigsword",
+      "rarity": "common",
+      "damage": 92,
+      "price": 2000,
+      "attackSpeedDelta": -26,
+      "radius": 10,
+      "arc": 125,
+      "upgradePrice": 600,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_012",
+      "level": 20,
+      "type": "bow",
+      "rarity": "common",
+      "damage": 99,
+      "price": 2000,
+      "attackSpeedDelta": -41,
+      "radius": 40,
+      "arc": 108,
+      "upgradePrice": 600,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_013",
+      "level": 30,
+      "type": "sword",
+      "rarity": "common",
+      "damage": 120,
+      "price": 3000,
+      "attackSpeedDelta": 0,
+      "radius": 9,
+      "arc": 108,
+      "upgradePrice": 900,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_014",
+      "level": 30,
+      "type": "dagger",
+      "rarity": "common",
+      "damage": 104,
+      "price": 3000,
+      "attackSpeedDelta": 26,
+      "radius": 9,
+      "arc": 80,
+      "upgradePrice": 900,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_015",
+      "level": 30,
+      "type": "bigsword",
+      "rarity": "common",
+      "damage": 147,
+      "price": 3000,
+      "attackSpeedDelta": -26,
+      "radius": 10,
+      "arc": 125,
+      "upgradePrice": 900,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_016",
+      "level": 30,
+      "type": "bow",
+      "rarity": "common",
+      "damage": 157,
+      "price": 3000,
+      "attackSpeedDelta": -41,
+      "radius": 40,
+      "arc": 108,
+      "upgradePrice": 900,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_017",
+      "level": 5,
+      "type": "sword",
+      "rarity": "common",
+      "damage": 26,
+      "price": 500,
+      "attackSpeedDelta": 0,
+      "radius": 9,
+      "arc": 108,
+      "upgradePrice": 150,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_018",
+      "level": 5,
+      "type": "dagger",
+      "rarity": "common",
+      "damage": 22,
+      "price": 500,
+      "attackSpeedDelta": 26,
+      "radius": 9,
+      "arc": 80,
+      "upgradePrice": 150,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_019",
+      "level": 5,
+      "type": "bigsword",
+      "rarity": "common",
+      "damage": 33,
+      "price": 500,
+      "attackSpeedDelta": -26,
+      "radius": 10,
+      "arc": 125,
+      "upgradePrice": 150,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_020",
+      "level": 5,
+      "type": "bow",
+      "rarity": "common",
+      "damage": 35,
+      "price": 500,
+      "attackSpeedDelta": -41,
+      "radius": 40,
+      "arc": 108,
+      "upgradePrice": 150,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_021",
+      "level": 15,
+      "type": "sword",
+      "rarity": "common",
+      "damage": 58,
+      "price": 1500,
+      "attackSpeedDelta": 0,
+      "radius": 9,
+      "arc": 108,
+      "upgradePrice": 450,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_022",
+      "level": 15,
+      "type": "dagger",
+      "rarity": "common",
+      "damage": 50,
+      "price": 1500,
+      "attackSpeedDelta": 26,
+      "radius": 9,
+      "arc": 80,
+      "upgradePrice": 450,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_023",
+      "level": 15,
+      "type": "bigsword",
+      "rarity": "common",
+      "damage": 72,
+      "price": 1500,
+      "attackSpeedDelta": -26,
+      "radius": 10,
+      "arc": 125,
+      "upgradePrice": 450,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_024",
+      "level": 15,
+      "type": "bow",
+      "rarity": "common",
+      "damage": 77,
+      "price": 1500,
+      "attackSpeedDelta": -41,
+      "radius": 40,
+      "arc": 108,
+      "upgradePrice": 450,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_025",
+      "level": 25,
+      "type": "sword",
+      "rarity": "common",
+      "damage": 98,
+      "price": 2500,
+      "attackSpeedDelta": 0,
+      "radius": 9,
+      "arc": 108,
+      "upgradePrice": 750,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_026",
+      "level": 25,
+      "type": "dagger",
+      "rarity": "common",
+      "damage": 85,
+      "price": 2500,
+      "attackSpeedDelta": 26,
+      "radius": 9,
+      "arc": 80,
+      "upgradePrice": 750,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_027",
+      "level": 25,
+      "type": "bigsword",
+      "rarity": "common",
+      "damage": 120,
+      "price": 2500,
+      "attackSpeedDelta": -26,
+      "radius": 10,
+      "arc": 125,
+      "upgradePrice": 750,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_028",
+      "level": 25,
+      "type": "bow",
+      "rarity": "common",
+      "damage": 128,
+      "price": 2500,
+      "attackSpeedDelta": -41,
+      "radius": 40,
+      "arc": 108,
+      "upgradePrice": 750,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_029",
+      "level": 35,
+      "type": "sword",
+      "rarity": "common",
+      "damage": 142,
+      "price": 3500,
+      "attackSpeedDelta": 0,
+      "radius": 9,
+      "arc": 108,
+      "upgradePrice": 1050,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_030",
+      "level": 35,
+      "type": "dagger",
+      "rarity": "common",
+      "damage": 124,
+      "price": 3500,
+      "attackSpeedDelta": 26,
+      "radius": 9,
+      "arc": 80,
+      "upgradePrice": 1050,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_031",
+      "level": 35,
+      "type": "bigsword",
+      "rarity": "common",
+      "damage": 174,
+      "price": 3500,
+      "attackSpeedDelta": -26,
+      "radius": 10,
+      "arc": 125,
+      "upgradePrice": 1050,
+      "critChance": 8
+    },
+    {
+      "id": "weapon_032",
+      "level": 35,
+      "type": "bow",
+      "rarity": "common",
+      "damage": 185,
+      "price": 3500,
+      "attackSpeedDelta": -41,
+      "radius": 40,
+      "arc": 108,
+      "upgradePrice": 1050,
+      "critChance": 12
+    },
+    {
+      "id": "weapon_033",
+      "level": 30,
+      "type": "dualswords",
+      "rarity": "common",
+      "damage": 136,
+      "price": 7500,
+      "attackSpeedDelta": 0,
+      "radius": 8,
+      "arc": 108,
+      "upgradePrice": 900,
+      "critChance": 8,
+      "recipe": {
+        "swordId": "weapon_013",
+        "quantity": 2,
+        "fee": 1500
+      }
+    },
+    {
+      "id": "weapon_034",
+      "level": 35,
+      "type": "dualswords",
+      "rarity": "common",
+      "damage": 160,
+      "price": 8750,
+      "attackSpeedDelta": 0,
+      "radius": 8,
+      "arc": 108,
+      "upgradePrice": 1050,
+      "critChance": 8,
+      "recipe": {
+        "swordId": "weapon_029",
+        "quantity": 2,
+        "fee": 1750
+      }
+    },
+    {
+      "id": "weapon_035",
+      "level": 1,
+      "type": "axe",
+      "rarity": "common",
+      "damage": 10,
+      "price": 0,
+      "attackSpeedDelta": 30,
+      "radius": 9,
+      "arc": 108,
+      "upgradePrice": 30,
+      "critChance": 8,
+      "gatheringPower": 1
+    }
+  ],
+  "armor": [
+    {
+      "id": "armor_001",
+      "level": 1,
+      "hp": 0,
+      "price": 0
+    },
+    {
+      "id": "armor_002",
+      "level": 5,
+      "hp": 70,
+      "price": 250
+    },
+    {
+      "id": "armor_003",
+      "level": 10,
+      "hp": 130,
+      "price": 500
+    },
+    {
+      "id": "armor_004",
+      "level": 15,
+      "hp": 200,
+      "price": 750
+    },
+    {
+      "id": "armor_005",
+      "level": 20,
+      "hp": 280,
+      "price": 1000
+    },
+    {
+      "id": "armor_006",
+      "level": 25,
+      "hp": 370,
+      "price": 1250
+    },
+    {
+      "id": "armor_007",
+      "level": 30,
+      "hp": 470,
+      "price": 1500
+    },
+    {
+      "id": "armor_008",
+      "level": 35,
+      "hp": 585,
+      "price": 1750
+    }
+  ],
+  "monsters": [
+    {
+      "id": "monster_001",
+      "level": 1,
+      "hp": 96,
+      "damage": 10,
+      "xp": 30,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 52,
+      "nameRu": "Жаба",
+      "nameEn": "Toad",
+      "deathChase": true,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_002",
+      "level": 2,
+      "hp": 107,
+      "damage": 12,
+      "xp": 36,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 52,
+      "nameRu": "Жаба",
+      "nameEn": "Toad",
+      "deathChase": true,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_003",
+      "level": 3,
+      "hp": 118,
+      "damage": 15,
+      "xp": 42,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 20,
+      "nameRu": "Деревянный страж",
+      "nameEn": "Wooden Guardian",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_004",
+      "level": 4,
+      "hp": 137,
+      "damage": 17,
+      "xp": 48,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 20,
+      "nameRu": "Живое пугало",
+      "nameEn": "Living Scarecrow",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_005",
+      "level": 5,
+      "hp": 145,
+      "damage": 20,
+      "xp": 54,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Волк",
+      "nameEn": "Wolf",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_006",
+      "level": 6,
+      "hp": 167,
+      "damage": 23,
+      "xp": 65,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Зомби",
+      "nameEn": "Zombie",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_007",
+      "level": 7,
+      "hp": 183,
+      "damage": 27,
+      "xp": 77,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Гигантский паук",
+      "nameEn": "Giant Spider",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_008",
+      "level": 8,
+      "hp": 200,
+      "damage": 30,
+      "xp": 89,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Зомби",
+      "nameEn": "Zombie",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_009",
+      "level": 9,
+      "hp": 226,
+      "damage": 34,
+      "xp": 110,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Медведь гризли",
+      "nameEn": "Grizzly",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_010",
+      "level": 10,
+      "hp": 400,
+      "damage": 37,
+      "xp": 133,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Скарабей",
+      "nameEn": "Scarab",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_011",
+      "level": 11,
+      "hp": 444,
+      "damage": 41,
+      "xp": 150,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Гремлин",
+      "nameEn": "Gremlin",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_012",
+      "level": 12,
+      "hp": 499,
+      "damage": 46,
+      "xp": 168,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Каменный голем",
+      "nameEn": "Stone Golem",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_013",
+      "level": 13,
+      "hp": 555,
+      "damage": 50,
+      "xp": 187,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Каменный голем",
+      "nameEn": "Stone Golem",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_014",
+      "level": 14,
+      "hp": 597,
+      "damage": 55,
+      "xp": 206,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Большой голем",
+      "nameEn": "Greater Golem",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_015",
+      "level": 15,
+      "hp": 577,
+      "damage": 59,
+      "xp": 225,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Тигр",
+      "nameEn": "Tiger",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_016",
+      "level": 16,
+      "hp": 619,
+      "damage": 64,
+      "xp": 245,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Тигр",
+      "nameEn": "Tiger",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_017",
+      "level": 17,
+      "hp": 678,
+      "damage": 69,
+      "xp": 265,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Тигр",
+      "nameEn": "Tiger",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_018",
+      "level": 18,
+      "hp": 729,
+      "damage": 73,
+      "xp": 285,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Тигр",
+      "nameEn": "Tiger",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_019",
+      "level": 19,
+      "hp": 782,
+      "damage": 78,
+      "xp": 305,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Древень",
+      "nameEn": "Ancient Treant",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_020",
+      "level": 20,
+      "hp": 966,
+      "damage": 84,
+      "xp": 326,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Орк-воин",
+      "nameEn": "Orc Warrior",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_021",
+      "level": 21,
+      "hp": 1048,
+      "damage": 89,
+      "xp": 346,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Орк-воин",
+      "nameEn": "Orc Warrior",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_022",
+      "level": 22,
+      "hp": 1134,
+      "damage": 94,
+      "xp": 367,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Орк-воин",
+      "nameEn": "Orc Warrior",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_023",
+      "level": 23,
+      "hp": 1231,
+      "damage": 99,
+      "xp": 387,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Орк-воин",
+      "nameEn": "Orc Warrior",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_024",
+      "level": 24,
+      "hp": 1331,
+      "damage": 105,
+      "xp": 408,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Орк-воин",
+      "nameEn": "Orc Warrior",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_025",
+      "level": 25,
+      "hp": 1271,
+      "damage": 110,
+      "xp": 429,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Малый дракон",
+      "nameEn": "Drake",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_026",
+      "level": 26,
+      "hp": 1356,
+      "damage": 116,
+      "xp": 450,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Малый дракон",
+      "nameEn": "Drake",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_027",
+      "level": 27,
+      "hp": 1455,
+      "damage": 121,
+      "xp": 471,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Малый дракон",
+      "nameEn": "Drake",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_028",
+      "level": 28,
+      "hp": 1565,
+      "damage": 127,
+      "xp": 493,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Малый дракон",
+      "nameEn": "Drake",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_029",
+      "level": 29,
+      "hp": 1679,
+      "damage": 133,
+      "xp": 514,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Малый дракон",
+      "nameEn": "Drake",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_030",
+      "level": 30,
+      "hp": 1793,
+      "damage": 139,
+      "xp": 535,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Древний дракон",
+      "nameEn": "Wyrm",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_031",
+      "level": 31,
+      "hp": 1927,
+      "damage": 145,
+      "xp": 556,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_032",
+      "level": 32,
+      "hp": 2073,
+      "damage": 151,
+      "xp": 578,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_033",
+      "level": 33,
+      "hp": 2245,
+      "damage": 157,
+      "xp": 599,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_034",
+      "level": 34,
+      "hp": 2403,
+      "damage": 164,
+      "xp": 621,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_035",
+      "level": 35,
+      "hp": 2350,
+      "damage": 170,
+      "xp": 642,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_036",
+      "level": 1,
+      "hp": 106,
+      "damage": 13,
+      "xp": 30,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 10,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Мандрагора",
+      "nameEn": "Mandragora",
+      "deathChase": false,
+      "combatType": "melee",
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_037",
+      "level": 2,
+      "hp": 117,
+      "damage": 16,
+      "xp": 36,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 10,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Мандрагора",
+      "nameEn": "Mandragora",
+      "deathChase": false,
+      "combatType": "melee",
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_038",
+      "level": 3,
+      "hp": 130,
+      "damage": 19,
+      "xp": 42,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Мандрагора",
+      "nameEn": "Mandragora",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_039",
+      "level": 4,
+      "hp": 150,
+      "damage": 22,
+      "xp": 48,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Мандрагора",
+      "nameEn": "Mandragora",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_040",
+      "level": 5,
+      "hp": 160,
+      "damage": 26,
+      "xp": 54,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Скелет-лучник",
+      "nameEn": "Skeleton Archer",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_041",
+      "level": 6,
+      "hp": 184,
+      "damage": 30,
+      "xp": 65,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Скелет-лучник",
+      "nameEn": "Skeleton Archer",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_042",
+      "level": 7,
+      "hp": 201,
+      "damage": 35,
+      "xp": 77,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Скелет-лучник",
+      "nameEn": "Skeleton Archer",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_043",
+      "level": 8,
+      "hp": 220,
+      "damage": 39,
+      "xp": 89,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Скелет-лучник",
+      "nameEn": "Skeleton Archer",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_044",
+      "level": 9,
+      "hp": 248,
+      "damage": 44,
+      "xp": 110,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Ледяная парящая нежить",
+      "nameEn": "Ice Vale Master",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_045",
+      "level": 10,
+      "hp": 440,
+      "damage": 48,
+      "xp": 133,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_046",
+      "level": 11,
+      "hp": 488,
+      "damage": 53,
+      "xp": 150,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_047",
+      "level": 12,
+      "hp": 548,
+      "damage": 60,
+      "xp": 168,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_048",
+      "level": 13,
+      "hp": 610,
+      "damage": 65,
+      "xp": 187,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_049",
+      "level": 14,
+      "hp": 656,
+      "damage": 71,
+      "xp": 206,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_050",
+      "level": 15,
+      "hp": 634,
+      "damage": 76,
+      "xp": 225,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Споровик",
+      "nameEn": "Spore Spitter",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_051",
+      "level": 16,
+      "hp": 681,
+      "damage": 83,
+      "xp": 245,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Споровик",
+      "nameEn": "Spore Spitter",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_052",
+      "level": 17,
+      "hp": 745,
+      "damage": 89,
+      "xp": 265,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Споровик",
+      "nameEn": "Spore Spitter",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_053",
+      "level": 18,
+      "hp": 802,
+      "damage": 95,
+      "xp": 285,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Споровик",
+      "nameEn": "Spore Spitter",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_054",
+      "level": 19,
+      "hp": 860,
+      "damage": 101,
+      "xp": 305,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Споровик",
+      "nameEn": "Spore Spitter",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_055",
+      "level": 20,
+      "hp": 1063,
+      "damage": 109,
+      "xp": 326,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Орк-лучник",
+      "nameEn": "Orc Archer",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_056",
+      "level": 21,
+      "hp": 1153,
+      "damage": 115,
+      "xp": 346,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Орк-лучник",
+      "nameEn": "Orc Archer",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_057",
+      "level": 22,
+      "hp": 1247,
+      "damage": 122,
+      "xp": 367,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Орк-лучник",
+      "nameEn": "Orc Archer",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_058",
+      "level": 23,
+      "hp": 1354,
+      "damage": 128,
+      "xp": 387,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Орк-шаман",
+      "nameEn": "Orc Shaman",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_059",
+      "level": 24,
+      "hp": 1464,
+      "damage": 136,
+      "xp": 408,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Суккуб",
+      "nameEn": "Succubus",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_060",
+      "level": 25,
+      "hp": 1399,
+      "damage": 142,
+      "xp": 429,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Парящая голова",
+      "nameEn": "Magical Weaver",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_061",
+      "level": 26,
+      "hp": 1491,
+      "damage": 150,
+      "xp": 450,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Парящая голова",
+      "nameEn": "Magical Weaver",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_062",
+      "level": 27,
+      "hp": 1601,
+      "damage": 157,
+      "xp": 471,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Огненная парящая нежить",
+      "nameEn": "Fire Vale Master",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_063",
+      "level": 28,
+      "hp": 1721,
+      "damage": 164,
+      "xp": 493,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Парящая голова",
+      "nameEn": "Magical Weaver",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_064",
+      "level": 29,
+      "hp": 1847,
+      "damage": 172,
+      "xp": 514,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "Огненная парящая нежить",
+      "nameEn": "Fire Vale Master",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_065",
+      "level": 30,
+      "hp": 1972,
+      "damage": 180,
+      "xp": 535,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": false,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Парящая голова",
+      "nameEn": "Magical Weaver",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_066",
+      "level": 31,
+      "hp": 2120,
+      "damage": 188,
+      "xp": 556,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_067",
+      "level": 32,
+      "hp": 2280,
+      "damage": 196,
+      "xp": 578,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_068",
+      "level": 33,
+      "hp": 2469,
+      "damage": 203,
+      "xp": 599,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_069",
+      "level": 34,
+      "hp": 2643,
+      "damage": 212,
+      "xp": 621,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    },
+    {
+      "id": "monster_070",
+      "level": 35,
+      "hp": 2586,
+      "damage": 220,
+      "xp": 642,
+      "critChance": 5,
+      "type": "ranged",
+      "attackRange": 40,
+      "attackSpeed": 77,
+      "runSpeed": 120,
+      "aggressive": true,
+      "aggroRadiusStuds": 30,
+      "nameRu": "",
+      "nameEn": "",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "common"
+    }
+  ],
+  "weaponBindings": {
+    "newbie_bow": "weapon_004",
+    "newbie_dagger": "weapon_002",
+    "newbie_axe": "weapon_035",
+    "newbie_saber_01": "weapon_001",
+    "newbie_sword_01": "weapon_001",
+    "newbie_slayer_01": "weapon_003",
+    "dragon_divider": "weapon_009",
+    "guards_sword_01": "weapon_001",
+    "warsmiths_hummer_01": "weapon_001"
+  },
+  "test": {
+    "x": 236.646,
+    "y": -53.76,
+    "z": 49.04,
+    "yaw": 137.647,
+    "maxGroup": 12
+  },
+  "skills": [
+    {
+      "id": "skill_poison",
+      "name": "Poison",
+      "owner": "shared",
+      "effect": "poison",
+      "duration": 10,
+      "damagePct": 1,
+      "ticksPerSecond": 1
+    },
+    {
+      "id": "skill_bleed",
+      "name": "Bleed",
+      "owner": "shared",
+      "effect": "bleed",
+      "duration": 10,
+      "damagePct": 1,
+      "ticksPerSecond": 1
+    },
+    {
+      "id": "skill_slow",
+      "name": "Slow",
+      "owner": "shared",
+      "effect": "slow",
+      "duration": 10,
+      "power": 40
+    },
+    {
+      "id": "skill_root",
+      "name": "Root",
+      "owner": "shared",
+      "effect": "root",
+      "duration": 5,
+      "power": 100
+    },
+    {
+      "id": "skill_stun",
+      "name": "Stun",
+      "owner": "shared",
+      "effect": "stun",
+      "duration": 3,
+      "power": 100
+    },
+    {
+      "id": "skill_silence",
+      "name": "Global Silence",
+      "owner": "shared",
+      "effect": "silence",
+      "duration": 5,
+      "power": 100
+    },
+    {
+      "id": "skill_might_d",
+      "name": "Might",
+      "owner": "shared",
+      "effect": "might",
+      "duration": 600,
+      "cooldown": 601,
+      "power": 20
+    },
+    {
+      "id": "skill_earth_d",
+      "name": "Earth",
+      "owner": "shared",
+      "effect": "earth",
+      "duration": 600,
+      "cooldown": 601,
+      "power": 30
+    },
+    {
+      "id": "skill_life_d",
+      "name": "Life",
+      "owner": "shared",
+      "effect": "life",
+      "duration": 600,
+      "cooldown": 601,
+      "power": 1
+    },
+    {
+      "id": "skill_wind_d",
+      "name": "Wind",
+      "owner": "shared",
+      "effect": "wind",
+      "duration": 600,
+      "cooldown": 601,
+      "power": 20
+    }
+  ],
+  "monsterModels": {
+    "monster_011": "gremlin"
+  },
+  "monsterStub": "monster:gremlin",
+  "monsterLoot": {
+    "monster_001": [
+      {
+        "itemId": 61,
+        "min": 25,
+        "max": 25,
+        "chancePct": 100
+      },
+      {
+        "itemId": 1,
+        "min": 1,
+        "max": 1,
+        "chancePct": 50
+      }
+    ],
+    "monster_002": [
+      {
+        "itemId": 61,
+        "min": 30,
+        "max": 30,
+        "chancePct": 100
+      }
+    ],
+    "monster_003": [
+      {
+        "itemId": 61,
+        "min": 32,
+        "max": 32,
+        "chancePct": 100
+      }
+    ],
+    "monster_004": [
+      {
+        "itemId": 61,
+        "min": 35,
+        "max": 35,
+        "chancePct": 100
+      }
+    ],
+    "monster_005": [
+      {
+        "itemId": 61,
+        "min": 35,
+        "max": 35,
+        "chancePct": 100
+      }
+    ],
+    "monster_006": [
+      {
+        "itemId": 61,
+        "min": 40,
+        "max": 40,
+        "chancePct": 100
+      }
+    ],
+    "monster_007": [
+      {
+        "itemId": 61,
+        "min": 40,
+        "max": 40,
+        "chancePct": 100
+      }
+    ],
+    "monster_008": [
+      {
+        "itemId": 61,
+        "min": 45,
+        "max": 45,
+        "chancePct": 100
+      }
+    ],
+    "monster_009": [
+      {
+        "itemId": 61,
+        "min": 45,
+        "max": 45,
+        "chancePct": 100
+      }
+    ],
+    "monster_010": [
+      {
+        "itemId": 61,
+        "min": 50,
+        "max": 50,
+        "chancePct": 100
+      }
+    ],
+    "monster_011": [
+      {
+        "itemId": 61,
+        "min": 53,
+        "max": 53,
+        "chancePct": 100
+      }
+    ],
+    "monster_012": [
+      {
+        "itemId": 61,
+        "min": 56,
+        "max": 56,
+        "chancePct": 100
+      }
+    ],
+    "monster_013": [
+      {
+        "itemId": 61,
+        "min": 59,
+        "max": 59,
+        "chancePct": 100
+      }
+    ],
+    "monster_014": [
+      {
+        "itemId": 61,
+        "min": 62,
+        "max": 62,
+        "chancePct": 100
+      }
+    ],
+    "monster_015": [
+      {
+        "itemId": 61,
+        "min": 65,
+        "max": 65,
+        "chancePct": 100
+      }
+    ],
+    "monster_016": [
+      {
+        "itemId": 61,
+        "min": 68,
+        "max": 68,
+        "chancePct": 100
+      }
+    ],
+    "monster_017": [
+      {
+        "itemId": 61,
+        "min": 71,
+        "max": 71,
+        "chancePct": 100
+      }
+    ],
+    "monster_018": [
+      {
+        "itemId": 61,
+        "min": 74,
+        "max": 74,
+        "chancePct": 100
+      }
+    ],
+    "monster_019": [
+      {
+        "itemId": 61,
+        "min": 77,
+        "max": 77,
+        "chancePct": 100
+      }
+    ],
+    "monster_020": [
+      {
+        "itemId": 61,
+        "min": 80,
+        "max": 80,
+        "chancePct": 100
+      }
+    ],
+    "monster_021": [
+      {
+        "itemId": 61,
+        "min": 83,
+        "max": 83,
+        "chancePct": 100
+      }
+    ],
+    "monster_022": [
+      {
+        "itemId": 61,
+        "min": 86,
+        "max": 86,
+        "chancePct": 100
+      }
+    ],
+    "monster_023": [
+      {
+        "itemId": 61,
+        "min": 89,
+        "max": 89,
+        "chancePct": 100
+      }
+    ],
+    "monster_024": [
+      {
+        "itemId": 61,
+        "min": 92,
+        "max": 92,
+        "chancePct": 100
+      }
+    ],
+    "monster_025": [
+      {
+        "itemId": 61,
+        "min": 95,
+        "max": 95,
+        "chancePct": 100
+      }
+    ],
+    "monster_026": [
+      {
+        "itemId": 61,
+        "min": 98,
+        "max": 98,
+        "chancePct": 100
+      }
+    ],
+    "monster_027": [
+      {
+        "itemId": 61,
+        "min": 101,
+        "max": 101,
+        "chancePct": 100
+      }
+    ],
+    "monster_028": [
+      {
+        "itemId": 61,
+        "min": 104,
+        "max": 104,
+        "chancePct": 100
+      }
+    ],
+    "monster_029": [
+      {
+        "itemId": 61,
+        "min": 107,
+        "max": 107,
+        "chancePct": 100
+      }
+    ],
+    "monster_030": [
+      {
+        "itemId": 61,
+        "min": 110,
+        "max": 110,
+        "chancePct": 100
+      }
+    ],
+    "monster_031": [
+      {
+        "itemId": 61,
+        "min": 113,
+        "max": 113,
+        "chancePct": 100
+      }
+    ],
+    "monster_032": [
+      {
+        "itemId": 61,
+        "min": 116,
+        "max": 116,
+        "chancePct": 100
+      }
+    ],
+    "monster_033": [
+      {
+        "itemId": 61,
+        "min": 119,
+        "max": 119,
+        "chancePct": 100
+      }
+    ],
+    "monster_034": [
+      {
+        "itemId": 61,
+        "min": 122,
+        "max": 122,
+        "chancePct": 100
+      }
+    ],
+    "monster_035": [
+      {
+        "itemId": 61,
+        "min": 125,
+        "max": 125,
+        "chancePct": 100
+      }
+    ],
+    "monster_036": [
+      {
+        "itemId": 61,
+        "min": 25,
+        "max": 25,
+        "chancePct": 100
+      }
+    ],
+    "monster_037": [
+      {
+        "itemId": 61,
+        "min": 30,
+        "max": 30,
+        "chancePct": 100
+      }
+    ],
+    "monster_038": [
+      {
+        "itemId": 61,
+        "min": 32,
+        "max": 32,
+        "chancePct": 100
+      }
+    ],
+    "monster_039": [
+      {
+        "itemId": 61,
+        "min": 35,
+        "max": 35,
+        "chancePct": 100
+      }
+    ],
+    "monster_040": [
+      {
+        "itemId": 61,
+        "min": 35,
+        "max": 35,
+        "chancePct": 100
+      }
+    ],
+    "monster_041": [
+      {
+        "itemId": 61,
+        "min": 40,
+        "max": 40,
+        "chancePct": 100
+      }
+    ],
+    "monster_042": [
+      {
+        "itemId": 61,
+        "min": 40,
+        "max": 40,
+        "chancePct": 100
+      }
+    ],
+    "monster_043": [
+      {
+        "itemId": 61,
+        "min": 45,
+        "max": 45,
+        "chancePct": 100
+      }
+    ],
+    "monster_044": [
+      {
+        "itemId": 61,
+        "min": 45,
+        "max": 45,
+        "chancePct": 100
+      }
+    ],
+    "monster_045": [
+      {
+        "itemId": 61,
+        "min": 50,
+        "max": 50,
+        "chancePct": 100
+      }
+    ],
+    "monster_046": [
+      {
+        "itemId": 61,
+        "min": 53,
+        "max": 53,
+        "chancePct": 100
+      }
+    ],
+    "monster_047": [
+      {
+        "itemId": 61,
+        "min": 56,
+        "max": 56,
+        "chancePct": 100
+      }
+    ],
+    "monster_048": [
+      {
+        "itemId": 61,
+        "min": 59,
+        "max": 59,
+        "chancePct": 100
+      }
+    ],
+    "monster_049": [
+      {
+        "itemId": 61,
+        "min": 62,
+        "max": 62,
+        "chancePct": 100
+      }
+    ],
+    "monster_050": [
+      {
+        "itemId": 61,
+        "min": 65,
+        "max": 65,
+        "chancePct": 100
+      }
+    ],
+    "monster_051": [
+      {
+        "itemId": 61,
+        "min": 68,
+        "max": 68,
+        "chancePct": 100
+      }
+    ],
+    "monster_052": [
+      {
+        "itemId": 61,
+        "min": 71,
+        "max": 71,
+        "chancePct": 100
+      }
+    ],
+    "monster_053": [
+      {
+        "itemId": 61,
+        "min": 74,
+        "max": 74,
+        "chancePct": 100
+      }
+    ],
+    "monster_054": [
+      {
+        "itemId": 61,
+        "min": 77,
+        "max": 77,
+        "chancePct": 100
+      }
+    ],
+    "monster_055": [
+      {
+        "itemId": 61,
+        "min": 80,
+        "max": 80,
+        "chancePct": 100
+      }
+    ],
+    "monster_056": [
+      {
+        "itemId": 61,
+        "min": 83,
+        "max": 83,
+        "chancePct": 100
+      }
+    ],
+    "monster_057": [
+      {
+        "itemId": 61,
+        "min": 86,
+        "max": 86,
+        "chancePct": 100
+      }
+    ],
+    "monster_058": [
+      {
+        "itemId": 61,
+        "min": 89,
+        "max": 89,
+        "chancePct": 100
+      }
+    ],
+    "monster_059": [
+      {
+        "itemId": 61,
+        "min": 92,
+        "max": 92,
+        "chancePct": 100
+      }
+    ],
+    "monster_060": [
+      {
+        "itemId": 61,
+        "min": 95,
+        "max": 95,
+        "chancePct": 100
+      }
+    ],
+    "monster_061": [
+      {
+        "itemId": 61,
+        "min": 98,
+        "max": 98,
+        "chancePct": 100
+      }
+    ],
+    "monster_062": [
+      {
+        "itemId": 61,
+        "min": 101,
+        "max": 101,
+        "chancePct": 100
+      }
+    ],
+    "monster_063": [
+      {
+        "itemId": 61,
+        "min": 104,
+        "max": 104,
+        "chancePct": 100
+      }
+    ],
+    "monster_064": [
+      {
+        "itemId": 61,
+        "min": 107,
+        "max": 107,
+        "chancePct": 100
+      }
+    ],
+    "monster_065": [
+      {
+        "itemId": 61,
+        "min": 110,
+        "max": 110,
+        "chancePct": 100
+      }
+    ],
+    "monster_066": [
+      {
+        "itemId": 61,
+        "min": 113,
+        "max": 113,
+        "chancePct": 100
+      }
+    ],
+    "monster_067": [
+      {
+        "itemId": 61,
+        "min": 116,
+        "max": 116,
+        "chancePct": 100
+      }
+    ],
+    "monster_068": [
+      {
+        "itemId": 61,
+        "min": 119,
+        "max": 119,
+        "chancePct": 100
+      }
+    ],
+    "monster_069": [
+      {
+        "itemId": 61,
+        "min": 122,
+        "max": 122,
+        "chancePct": 100
+      }
+    ],
+    "monster_070": [
+      {
+        "itemId": 61,
+        "min": 125,
+        "max": 125,
+        "chancePct": 100
+      }
+    ]
+  },
+  "monsterDebuffs": {
+    "monster_001": [
+      {
+        "skillId": "skill_poison",
+        "castMs": 1500,
+        "useChancePct": 100,
+        "applyChancePct": 100
+      }
+    ]
+  }
+}

@@ -21,7 +21,9 @@ class MonsterTargetLock(unittest.TestCase):
         self.assertEqual(tracker.count('RunService.Heartbeat:Connect(step)'), 1)
         self.assertNotIn('root.CFrame =', tracker)
         self.assertIn('Facing.Track(agent.model, agent.root, agent.humanoid, target, policy.target.RootOf, true)', normal)
-        self.assertIn('Facing.Track(agent.model, agent.root, agent.humanoid, target, Queries.Root)', npc)
+        self.assertIn('Executor.Begin(agent, target, row, percent, timing, AttackMovement, AttackPolicy', npc)
+        self.assertIn('target = TargetPolicy', npc)
+        self.assertNotIn('NormalHitConnects =', npc)
         self.assertIn('Facing.Stop(agent.model)', normal)
 
     def test_normal_hit_retains_live_checks_and_single_damage_owner(self):
@@ -34,7 +36,11 @@ class MonsterTargetLock(unittest.TestCase):
         distance = policy.split('local function withinAttackRange', 1)[1].split('\nend', 1)[0]
         for check in ('not targetIsValid(target)', 'not allowsTarget(agent, target)', 'delta.Magnitude > attackRadius(agent)', '> VERTICAL_TOLERANCE'):
             self.assertIn(check, distance)
+        committed = policy.split('local function committedAttackConnects',1)[1].split('\nend',1)[0]
+        self.assertNotIn('withinAttackRange',committed)
+        for check in ('targetIsValid','allowsTarget','hasLineOfSight'):self.assertIn(check,committed)
         normal = source('src/server/actor/ActorAttackExecutor.luau')
+        self.assertIn('policy.NormalHitConnects',normal)
         hit = normal.split('task.delay(hitTime, function()', 1)[1].split('task.delay(duration, function()', 1)[0]
         self.assertIn('if not valid(agent, target, serial) then return end', hit)
         self.assertIn('agent.target == target', normal)

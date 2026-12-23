@@ -17,6 +17,7 @@ local Policy = table.freeze({
     prefix = "Monster", lastDamageAttribute = "LastMonsterAttackDamage", target = TargetPolicy, trace = Trace,
     SetState = CombatState.SetState, PlayAttack = Presentation.PlayAttack, StopAttack = Presentation.StopAttack,
     PublishPursuitSpeed = Presentation.PublishAttackPursuitPlaybackSpeed,
+    NormalHitConnects = TargetPolicy.CommittedAttackConnects,
     BeginSpecial = Debuffs.Begin,
     OnSpecialHit = function(agent, target, timing, connects)
         return Debuffs.Hit(agent,target,timing,connects,timing.debuffRandom)
@@ -38,12 +39,13 @@ function MonsterAttackExecutor.CancelPending(agent: any)
     local pending = agent.pendingNormalAttack
     if not pending then return end
     agent.pendingNormalAttack = nil
+    if not agent.attacking then Executor.ClearPursuit(agent, Policy) end
     if agent.model.Parent and agent.model:GetAttribute("MonsterAttackPhase") == "Prepare" then
         agent.model:SetAttribute("MonsterAttackPhase", "")
     end
 end
 
-local function validPending(agent, target, ticket)
+local function validPending(agent, target, ticket, checkRange)
     local model = agent.model
     if agent.pendingNormalAttack ~= ticket or not agent.active or not model.Parent
         or model:GetAttribute("LifeState") ~= "Alive" or model:GetAttribute("SkillStunned") == true
@@ -51,6 +53,7 @@ local function validPending(agent, target, ticket)
         or (tonumber(model:GetAttribute("SkillStunEpoch")) or 0) ~= ticket.stunEpoch
         or not agent.poseBinding:IsReady() or not TargetPolicy.IsValid(target)
         or not TargetPolicy.AllowsTarget(agent, target) then return false end
+    if not checkRange then return true end
     -- Ranged debug rigs without navigation historically bypass the LOS query,
     -- but still need live range and target checks.
     if not Navigation.Enabled(agent) and Retreat.IsRanged(model) then
@@ -59,6 +62,29 @@ local function validPending(agent, target, ticket)
             and math.abs(root.Position.Y - agent.root.Position.Y) <= 5
     end
     return TargetPolicy.CanBeginTargetedCast(agent, target)
+end
+
+-- The existing AI tick owns preparation movement. Reuse the same pursuit
+-- controller as the attack animation, but keep normal run/idle presentation.
+function MonsterAttackExecutor.StepPreparation(agent, target, movement): boolean
+    local ticket = agent.pendingNormalAttack
+    if not ticket or Retreat.IsRanged(agent.model) then return false end
+    if not validPending(agent, target, ticket, false) then
+        MonsterAttackExecutor.CancelPending(agent)
+        return true
+    end
+    local root = TargetPolicy.RootOf(target)
+    if root and TargetPolicy.MeleeObstacleClear(agent, target) then
+        local runSpeed = movement.RunSpeedStuds(agent)
+        local moving, speed = agent.attackPursuit:Step(root, TargetPolicy.AttackRadius(agent), runSpeed)
+        if moving then
+            Presentation.PlayRun(agent, speed / math.max(.001, runSpeed))
+            return true
+        end
+    end
+    Executor.ClearPursuit(agent, Policy)
+    Presentation.PlayCombatIdle(agent)
+    return true
 end
 
 local function resolveTiming(agent, row, duration)
@@ -88,7 +114,7 @@ function MonsterAttackExecutor.Begin(agent: any, target: Model, movement: any, r
     agent.pendingNormalAttack = ticket
     agent.model:SetAttribute("MonsterAttackPhase", "Prepare")
     local function start()
-        if not validPending(agent, target, ticket) then
+        if not validPending(agent, target, ticket, true) then
             if agent.pendingNormalAttack == ticket then MonsterAttackExecutor.CancelPending(agent) end
             return
         end
@@ -102,7 +128,12 @@ function MonsterAttackExecutor.Begin(agent: any, target: Model, movement: any, r
         local remaining = resolved.duration + (cadence.remaining-timing.duration)
         Executor.Begin(agent, target, row, resolved.animationSpeedPercent, resolved, movement, Policy, remaining, ranged)
     end
-    if cadence.delay <= 0 then start() else task.delay(cadence.delay, start) end
+    if cadence.delay <= 0 then
+        start()
+    else
+        if not ranged then MonsterAttackExecutor.StepPreparation(agent, target, movement) end
+        task.delay(cadence.delay, start)
+    end
 end
 
 MonsterAttackExecutor.NewPursuit = Executor.NewPursuit

@@ -135,12 +135,12 @@ local function makeRecord(id, name, balanceId)
         rarity="rare", aggressive=true, deathChase=false, enabled=false, maxAlive=3, homeRadiusStuds=85,
         spawnRadius=20, respawnSeconds=14, yawDegrees=37.5, position={x=10,y=20,z=30}, updatedAtUtc="old"}
 end
-local source=makeRecord(saved,"Toad","monster_001")
-local beta=makeRecord(second,"Wolf","monster_005")
-local outside=makeRecord("spawn-other-place","Other","monster_004"); outside.placeId=8
+local source=makeRecord(saved,"Toad","monster_0001")
+local beta=makeRecord(second,"Wolf","monster_0005")
+local outside=makeRecord("spawn-other-place","Other","monster_0004"); outside.placeId=8
 local records={source,beta,outside}
-local row={id="monster_001",nameEn="Toad",level=1,type="melee",ready=true}
-local wolf={id="monster_005",nameEn="Wolf",level=1,type="melee",ready=true}
+local row={id="monster_0001",nameEn="Toad",level=1,type="melee",ready=true}
+local wolf={id="monster_0005",nameEn="Wolf",level=1,type="melee",ready=true}
 local species={{nameEn="Toad",nameRu="Toad",key="toad",levels={row}},{nameEn="Wolf",nameRu="Wolf",key="wolf",levels={wolf}}}
 local defaults={mapKey="main", spawnRadius=15, maxAlive=2, respawnSeconds=6, homeRadiusStuds=50, enabled=true}
 local guid,restores=0,0
@@ -151,7 +151,7 @@ function http:RequestAsync(options)
     table.insert(calls,options)
     if options.Method=="GET" then
         return {Success=true,Body={species=species,records=table.clone(records),defaults=defaults,
-            monsterRarityLimits={tiers={"origin","rare"}},monsterRarityOffsets={origin=0,rare=19}}}
+            monsterRarities={"common","rare"}}}
     end
     assert(options.Url:match("studio%-apply$"))
     local body=options.Body
@@ -221,8 +221,8 @@ click(name("CopySpawn",caption("Toad  Lv.").Parent))
 local first=placementAttempt.data
 assert(placementAttempt.preserveYaw and caption("< Cancel copy") and caption("Cancel placement"))
 assert(first.spawnId~=saved and first.spawnId:match("^spawn%-generated%-new%-"))
-assert(first.position==nil and first.updatedAtUtc==nil and first.expectedUpdatedAtUtc==nil and posts()==0)
-for _, key in ipairs({"mapKey","placeId","balanceId","rarity","homeRadiusStuds","yawDegrees","aggressive","deathChase","enabled","maxAlive","spawnRadius","respawnSeconds"}) do
+assert(first.rarity==nil and first.position==nil and first.updatedAtUtc==nil and first.expectedUpdatedAtUtc==nil and posts()==0)
+for _, key in ipairs({"mapKey","placeId","balanceId","homeRadiusStuds","yawDegrees","aggressive","deathChase","enabled","maxAlive","spawnRadius","respawnSeconds"}) do
     assert(first[key]==source[key],key)
 end
 click(name("MonstersTab"))

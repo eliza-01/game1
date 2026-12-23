@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "project": "game1",
+  "records": {
+    "spawn-5a432a48-cfb2-46ef-a816-daf0405cef7e": {
+      "spawnId": "spawn-5a432a48-cfb2-46ef-a816-daf0405cef7e",
+      "monsterSlug": "",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 490.9173278808594,
+        "y": -53.999996185302734,
+        "z": -324.0257873535156
+      },
+      "yawDegrees": 111.17435030976075,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 70.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-02T13:14:13.896472Z",
+      "updatedAtUtc": "2026-12-02T16:26:28.296972Z",
+      "spawnRadius": 30.0,
+      "maxAlive": 7,
+      "balanceId": "monster_036",
+      "aggressive": false,
+      "deathChase": false
+    },
+    "spawn-bbd6ba01-2233-4f5e-a605-79880e3b5b07": {
+      "spawnId": "spawn-bbd6ba01-2233-4f5e-a605-79880e3b5b07",
+      "monsterSlug": "",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 383.1665954589844,
+        "y": -53.999996185302734,
+        "z": -353.6280822753906
+      },
+      "yawDegrees": 167.3163564584865,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 40.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-04T01:04:45.494652Z",
+      "updatedAtUtc": "2026-12-21T22:45:06.407275Z",
+      "spawnRadius": 15.0,
+      "maxAlive": 3,
+      "balanceId": "monster_003",
+      "aggressive": false,
+      "deathChase": false
+    },
+    "spawn-f4d5a7a2-a982-480a-9745-a159aa3851f8": {
+      "spawnId": "spawn-f4d5a7a2-a982-480a-9745-a159aa3851f8",
+      "monsterSlug": "",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 463.5594482421875,
+        "y": -42.0,
+        "z": -832.9779663085938
+      },
+      "yawDegrees": 17.786881906012752,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 150.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-07T22:43:54.640559Z",
+      "updatedAtUtc": "2026-12-21T22:45:26.404334Z",
+      "spawnRadius": 15.0,
+      "maxAlive": 3,
+      "balanceId": "monster_003",
+      "aggressive": true,
+      "deathChase": false
+    },
+    "spawn-89c37523-16f8-449d-994d-c2156545406c": {
+      "spawnId": "spawn-89c37523-16f8-449d-994d-c2156545406c",
+      "monsterSlug": "",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 481.8632507324219,
+        "y": -42.0,
+        "z": -631.8668212890625
+      },
+      "yawDegrees": 17.786881906012752,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 150.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-08T00:38:25.639274Z",
+      "updatedAtUtc": "2026-12-21T22:45:37.453467Z",
+      "spawnRadius": 15.0,
+      "maxAlive": 3,
+      "balanceId": "monster_005",
+      "aggressive": false,
+      "deathChase": false
+    },
+    "spawn-5ccf8bf6-5348-43f0-862a-9f329f93b5cf": {
+      "spawnId": "spawn-5ccf8bf6-5348-43f0-862a-9f329f93b5cf",
+      "monsterSlug": "",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 500.71630859375,
+        "y": -46.0,
+        "z": -764.671875
+      },
+      "yawDegrees": 282.0141006063523,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 150.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-08T06:38:41.612762Z",
+      "updatedAtUtc": "2026-12-21T22:44:58.307237Z",
+      "spawnRadius": 15.0,
+      "maxAlive": 3,
+      "balanceId": "monster_003",
+      "aggressive": false,
+      "deathChase": false
+    },
+    "spawn-143ed507-f726-420d-8f99-e18b954e97da": {
+      "spawnId": "spawn-143ed507-f726-420d-8f99-e18b954e97da",
+      "monsterSlug": "",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 569.7789306640625,
+        "y": -41.99998474121094,
+        "z": -697.1751098632812
+      },
+      "yawDegrees": 26.495750663458626,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 150.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-08T06:38:59.281139Z",
+      "updatedAtUtc": "2026-12-21T22:44:49.971694Z",
+      "spawnRadius": 15.0,
+      "maxAlive": 3,
+      "balanceId": "monster_001",
+      "aggressive": false,
+      "deathChase": true
+    },
+    "spawn-9fd99801-8d7c-4604-81a1-800a090a8062": {
+      "spawnId": "spawn-9fd99801-8d7c-4604-81a1-800a090a8062",
+      "monsterSlug": "",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 387.5854187011719,
+        "y": -46.000003814697266,
+        "z": -717.9851684570312
+      },
+      "yawDegrees": 282.0141006063523,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 150.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-08T06:39:45.462947Z",
+      "updatedAtUtc": "2026-12-08T06:39:45.462947Z",
+      "spawnRadius": 15.0,
+      "maxAlive": 3,
+      "balanceId": "monster_036",
+      "aggressive": false,
+      "deathChase": false
+    },
+    "spawn-bd6f8b2f-8a45-4007-88cc-b0560438dcfe": {
+      "spawnId": "spawn-bd6f8b2f-8a45-4007-88cc-b0560438dcfe",
+      "monsterSlug": "",
+      "mapKey": "main",
+      "placeId": 0,
+      "position": {
+        "x": 345.97967529296875,
+        "y": -42.0,
+        "z": -663.22607421875
+      },
+      "yawDegrees": 38.535795923288696,
+      "respawnSeconds": 10.0,
+      "homeRadiusStuds": 150.0,
+      "enabled": true,
+      "createdAtUtc": "2026-12-22T14:09:50.896314Z",
+      "updatedAtUtc": "2026-12-22T14:09:50.896314Z",
+      "spawnRadius": 80.0,
+      "maxAlive": 2,
+      "balanceId": "monster_036",
+      "aggressive": false,
+      "deathChase": false
+    }
+  }
+}

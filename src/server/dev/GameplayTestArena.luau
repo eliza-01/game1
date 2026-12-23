@@ -65,7 +65,7 @@ local function deck(parent: Instance, name: string, top: CFrame, width: number, 
 end
 
 function Arena.BuildZonePlatform(parent: Instance, origin: CFrame, spacing: number, size: Vector3): any
-    local layout=Layout.Build(origin,Balance.Monsters,Balance.MaxLevel,spacing,size,Balance.Test.maxGroup)
+    local layout=Layout.Build(origin,Balance.ReferenceMonsters,Balance.MaxLevel,spacing,size,Balance.Test.maxGroup)
     for _,platform in ipairs(layout.platforms) do
         deck(parent,platform.name,platform.top,platform.size.X,platform.size.Z,platform.color)
     end

@@ -16,8 +16,8 @@ from io import BytesIO
 
 from PIL import Image
 
-from . import monster_mesh_appearance, game_balance, rarity_contract
-from .monster_rarity_balance import TIERS, PROFILES
+from . import monster_mesh_appearance, game_balance, rarity_contract, monster_models
+from .rarity_contract import TIERS, MONSTER_PROFILES as PROFILES
 
 mutation_lock = RLock()  # serializes authoring across the single Host Agent
 KEY = re.compile(r'[A-Za-z][A-Za-z0-9_]{0,63}\Z')
@@ -297,14 +297,21 @@ def _view(store, db, row, previews=False, base=None, projection=None):
 
 def catalog(store, slug=None, previews=False):
     with store.connect() as db:
-        bases, decorated = [], {}
+        bases, decorated, usage = [], {}, {}
+        if (store.root / 'config/balance/gameplay.json').is_file():
+            data = game_balance.load(store.root)
+            index = monster_models.ModelIndex([dict(m) for m in db.execute('SELECT slug,name_en FROM monsters')])
+            for profile in data['monsters']:
+                model = index.direct(data, profile)
+                if model:
+                    usage.setdefault(model['slug'], []).append({k: profile[k] for k in ('id','level','nameEn','rarity','type')})
         query = 'SELECT * FROM monsters'
         where, args = (' WHERE slug=?', (slug,)) if slug else ('', ())
         for row in db.execute(query+where+' ORDER BY name_en,slug', args).fetchall():
             base = store._decorate(db, row)
             decorated[base['slug']] = base
             bases.append({'baseMonsterId': base['slug'], 'nameEn': base['name_en'], 'nameRu': base['name_ru'],
-                          'baseRevision': base['revision'], 'status': base['status'], 'modelAssetId': str(base['model_asset_id']), 'sources': _sources(base)})
+                          'baseRevision': base['revision'], 'status': base['status'], 'modelAssetId': str(base['model_asset_id']), 'sources': _sources(base), 'databaseProfiles': sorted(usage.get(base['slug'], []), key=lambda x:(x['level'],x['id']))})
         where = ' WHERE base_slug=?' if slug else ''
         rows = db.execute('SELECT * FROM monster_evolution_drafts'+where+' ORDER BY base_slug,tier', args).fetchall()
         projection = read_runtime(store.root)
@@ -341,8 +348,8 @@ def _save(store, payload):
         if type(enabled) is not bool:
             raise ValueError('enabled must be boolean')
         appearance = _appearance(payload['appearance'], _sources(base))
-        if (tier == 'origin' or ('enabled' in payload and enabled)) and (appearance['processorVersion'] != 'tint-lab-v4-exact' or set(appearance['atlases']) != set(_sources(base))):
-            raise ValueError('Enabled profiles and Origin require the exact v4 recipe for all published source slots')
+        if (tier == 'common' or ('enabled' in payload and enabled)) and (appearance['processorVersion'] != 'tint-lab-v4-exact' or set(appearance['atlases']) != set(_sources(base))):
+            raise ValueError('Enabled profiles and Common require the exact v4 recipe for all published source slots')
         encoded, signature = _json(appearance), _signature(base)
         unchanged = old and old['appearance_json'] == encoded and old['source_signature'] == signature
         preview_json = _json(_previews(payload['previews'], appearance)) if 'previews' in payload else (old['preview_json'] if unchanged else '{}')

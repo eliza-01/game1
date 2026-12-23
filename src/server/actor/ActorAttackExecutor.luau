@@ -112,7 +112,8 @@ function Executor.Begin(agent, target, row, percent, timing, movement, policy, c
             return
         end
         if not valid(agent, target, serial) then return end
-        if policy.target.AttackStillConnects(agent, target) then
+        local connects = if policy.NormalHitConnects then policy.NormalHitConnects(agent, target) else policy.target.AttackStillConnects(agent, target)
+        if connects then
             local damage, killed, accepted = DamageService.Apply(agent.model, target, finite(agent.model:GetAttribute("Damage"), 0) * finite(agent.model:GetAttribute("SkillDamageMultiplier"), 1))
             local root = policy.target.RootOf(target)
             if accepted and root then ContactAudio.Actor(root.Position, weaponType) end

@@ -25,7 +25,7 @@ class BalanceDatabase(unittest.TestCase):
     def test_registry_projection_and_ids(self):
         self.assertEqual(b.OUTPUT.read_text(encoding='utf8'),b.render(self.data))
         self.assertEqual(len(self.data['levels']),35)
-        self.assertEqual(len(self.data['monsters']),70)
+        self.assertGreaterEqual(len(self.data['monsters']),70)
         # Individual values are editable; do not pin the user's balance.
         self.assertEqual(len(self.data['weapons']),35)
         self.assertEqual(len(self.data['armor']),8)
@@ -54,13 +54,13 @@ class BalanceDatabase(unittest.TestCase):
             source.write_text(json.dumps(baseline),encoding='utf8');output.write_text(b.render(baseline),encoding='utf8')
             with patch.object(b,'SOURCE',source),patch.object(b,'OUTPUT',output):
                 code,initial=api.read('/api/balance',self.deps);self.assertEqual(code,200)
-                changed=deepcopy(initial['balance']);old=changed['monsterLoot']['monster_001'][0]['max'];new=old+1 if old<9999 else old-1;changed['monsterLoot']['monster_001'][0]['max']=new
+                changed=deepcopy(initial['balance']);old=changed['monsterLoot']['monster_0001'][0]['max'];new=old+1 if old<9999 else old-1;changed['monsterLoot']['monster_0001'][0]['max']=new
                 payload={'balance':changed,'revision':initial['revision']}
                 code,result=api.write('/api/balance',lambda:payload,self.deps);self.assertEqual(code,200)
                 self.assertEqual(initial['weaponRarities'],list(b.RARITIES))
                 self.assertEqual(result['weaponRarities'],initial['weaponRarities'])
                 self.assertEqual(result['rarityTiers'],initial['rarityTiers'])
-                self.assertEqual(b.load()['monsterLoot']['monster_001'][0]['max'],new)
+                self.assertEqual(b.load()['monsterLoot']['monster_0001'][0]['max'],new)
                 self.assertEqual(json.loads(source.with_name('gameplay.previous.json').read_text()),baseline)
                 self.assertEqual(api.write('/api/balance',lambda:payload,self.deps)[0],409)
                 # Fail output write once, ensure pair restored.
@@ -69,10 +69,10 @@ class BalanceDatabase(unittest.TestCase):
                     nonlocal failed
                     if path==output and not failed: failed=True;raise OSError('simulated failure')
                     atomic(path,content)
-                changed['monsterLoot']['monster_001'][0]['max']=old
+                changed['monsterLoot']['monster_0001'][0]['max']=old
                 with patch.object(b,'atomic',flaky):
                     self.assertEqual(api.write('/api/balance',lambda:{'balance':changed,'revision':result['revision']},self.deps)[0],500)
-                self.assertEqual(b.load()['monsterLoot']['monster_001'][0]['max'],new)
+                self.assertEqual(b.load()['monsterLoot']['monster_0001'][0]['max'],new)
 
     def test_runtime_is_wired(self):
         def src(path): return (ROOT/path).read_text(encoding='utf8')

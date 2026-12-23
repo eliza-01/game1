@@ -11,7 +11,7 @@ local template={GetScale=function() return 1 end}
 local resolved={definition=definition,kind='Monster',profile=profile,template=template}
 local function actor()
     local model=Instance.new('Model')
-    Initial.Apply(model,definition,{balanceId='monster_005',deathChase=false},'wolf-fixture')
+    Initial.Apply(model,definition,{balanceId='monster_0005',deathChase=false},'wolf-fixture')
     model:SetAttribute('Game1MnpcKind','Monster')
     return model
 end
@@ -71,19 +71,21 @@ local timing=assert(Timeline.ResolveRuntime(attack.clipId,100))
 local function begin()
     table.clear(work)
     return Executor.Begin(pinned,target,attack,100,timing,{StopNavigation=noop},
-        {prefix='Monster',lastDamageAttribute='LastMonsterAttackDamage',target=Target,SetState=noop,
+        {prefix='Monster',lastDamageAttribute='LastMonsterAttackDamage',target=Target,NormalHitConnects=Target.CommittedAttackConnects,SetState=noop,
             PlayAttack=noop,StopAttack=noop,OnFinish=noop},timing.duration,false)
 end
 assert(begin() and #work==2 and timing.events.Hit.time==work[1].seconds and target:GetAttribute('HP')==100)
 target.root.Position=Vector3.new(10.76,0,0)
 work[1].callback()
-assert(target:GetAttribute('HP')==100 and after:GetAttribute('MonsterAttackPhase')=='Miss')
+assert(target:GetAttribute('HP')==100-after:GetAttribute('Damage') and after:GetAttribute('MonsterAttackPhase')=='Hit')
+assert(not Target.CanBeginTargetedCast(pinned,target),'Cannot START outside reach')
 work[2].callback()
 target.root.Position=Vector3.new(10.5,0,0)
 pinned.nextAttackAt=0
 assert(begin())
 work[1].callback()
-assert(target:GetAttribute('HP')==100-after:GetAttribute('Damage') and after:GetAttribute('MonsterAttackPhase')=='Hit')
+assert(target:GetAttribute('HP')==100-2*after:GetAttribute('Damage') and after:GetAttribute('MonsterAttackPhase')=='Hit')
 work[2].callback()
-print('PASS calibrated wolf: 8.75 → 9.50 chase separation, no inward pursuit at 10.2, authoritative miss/hit at authored contact; other actors unchanged')
+pinned.nextAttackAt=0;assert(begin());obstaclesClear=false;target.root.Position=Vector3.new(20,0,0);work[1].callback();assert(after:GetAttribute('MonsterAttackPhase')=='Miss' and target:GetAttribute('HP')==100-2*after:GetAttribute('Damage'));obstaclesClear=true;work[2].callback()
+print('PASS calibrated wolf: 8.75 → 9.50 chase separation, no inward pursuit at 10.2, committed attack outside reach hits; blocked contact misses; other actors unchanged')
 

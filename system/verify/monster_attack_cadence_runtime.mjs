@@ -35,11 +35,11 @@ local cache={
  MonsterNavigationTrace={},
  MonsterNavigationDispatch={Enabled=function()return true end},
  MonsterTargetPolicy={IsValid=function(t)return validTarget end,AllowsTarget=function()return true end,
-  CanBeginTargetedCast=function()return inRange end,IsAggressive=function()return true end,
+  CanBeginTargetedCast=function()return inRange end,MeleeObstacleClear=function()return true end,IsAggressive=function()return true end,
   RootOf=function()return {Position={Y=0}} end, HorizontalDistance=function()return 0 end,AttackRadius=function()return 10 end},
  MonsterCombatState={SetState=function()end},
  MonsterCombatPresentation={WeightedRow=function(rows)return rows[1] end,PlayAttack=function()end,
-  StopAttack=function()end,PublishAttackPursuitPlaybackSpeed=function()end,PlayCombatIdle=function()end,
+  StopAttack=function()end,PublishAttackPursuitPlaybackSpeed=function()end,PlayCombatIdle=function()end,PlayRun=function()end,
   AttackLength=function()return 4 end},
  MonsterRangedRetreat={IsRanged=function(m)return m:GetAttribute("MonsterCombatType")=="ranged" end},
  ActorAttackExecutor={PursuitSpeedMultiplier=1.65,NewPursuit=function()end,ClearPursuit=function()end,
@@ -75,9 +75,15 @@ function model:GetAttribute(n)return attrs[n]end
 function model:SetAttribute(n,v)attrs[n]=v end
 local target={}
 local agent={model=model,active=true,attacking=false,nextAttackAt=0,target=target,poseBinding={IsReady=function()return true end},attackRows={{clipId=key}}}
-local movement={}
+local prepSteps=0
+agent.attackPursuit={Step=function(_,r,reach,speed)prepSteps+=1;assert(reach==10 and speed==13);return true,8 end, Stop=function()end}
+local movement={RunSpeedStuds=function()return 13 end}
 executor.Begin(agent,target,movement,{})
-assert(#calls==0 and attrs.MonsterAttackPhase=="Prepare")
+assert(#calls==0 and attrs.MonsterAttackPhase=="Prepare" and prepSteps==1)
+-- Range can fluctuate throughout preparation without resetting the ticket.
+local originalTicket=agent.pendingNormalAttack
+inRange=false;assert(executor.StepPreparation(agent,target,movement) and agent.pendingNormalAttack==originalTicket and prepSteps==2)
+inRange=true
 executor.Begin(agent,target,movement,{})
 advance(0.299);assert(#calls==0)
 advance(0.3);assert(#calls==1 and calls[1].percent>350)

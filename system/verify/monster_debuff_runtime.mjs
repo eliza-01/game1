@@ -58,14 +58,14 @@ local cache={
  MonsterNavigationTrace={Event=function()end},
  MonsterNavigationDispatch={Enabled=function()return true end},
  MonsterTargetPolicy={IsValid=function(t)return t.Parent and t:GetAttribute("LifeState")=="Alive" end,AllowsTarget=function()return true end,
-  CanBeginTargetedCast=function()return connects end,AttackStillConnects=function()return connects end,IsAggressive=function()return true end,
+  CanBeginTargetedCast=function()return connects end,AttackStillConnects=function()return connects end,MeleeObstacleClear=function()return connects end,CommittedAttackConnects=function()return true end,IsAggressive=function()return true end,
   RootOf=function()return {Position={Y=0}} end, HorizontalDistance=function()return 0 end,AttackRadius=function()return 10 end},
  MonsterCombatState={SetState=function()end},
  MonsterCombatPresentation={WeightedRow=function(rows)return rows[1] end,
   PlayAttack=function(a,r,p)a.percent=p end,AdjustAttackSpeed=function(a,s)a.percent=s*100 end,
-  StopAttack=function()end,PublishAttackPursuitPlaybackSpeed=function()end,PlayCombatIdle=function()end,AttackLength=function()return 4 end},
+  StopAttack=function()end,PublishAttackPursuitPlaybackSpeed=function()end,PlayCombatIdle=function()end,PlayRun=function()end,AttackLength=function()return 4 end},
  MonsterRangedRetreat={IsRanged=function(m)return m:GetAttribute("MonsterCombatType")=="ranged" end},
- ActorAttackPursuit={new=function()return {Stop=function()end}end},
+ ActorAttackPursuit={new=function()return {Stop=function()end,Step=function()return false,0 end}end},
  ActorFacingTracker={Track=function()end,Stop=function()end},
  AttackConfig={DebugLogs=false},
  CriticalStats={Chance=function()return 0 end,Multiplier=function()return 1.5 end},
@@ -103,10 +103,10 @@ function random:NextNumber(a,b)
  assert(v~=nil,"unexpected roll")
  return v
 end
-local movement={StopNavigation=function()end}
+local movement={StopNavigation=function()end,RunSpeedStuds=function()return 13 end}
 local function new(ranged)
  local target=model({LifeState="Alive",HP=100,MaxHP=100,Damageable=true});target.player=true
- local m=model({LifeState="Alive",MonsterBalanceId="monster_001",AttackSpeed=100,AttackDelayMs=300,Damage=20,MonsterCombatType=if ranged then "ranged" else "melee"})
+ local m=model({LifeState="Alive",MonsterBalanceId="monster_0001",AttackSpeed=100,AttackDelayMs=300,Damage=20,MonsterCombatType=if ranged then "ranged" else "melee"})
  local a={model=m,active=true,attacking=false,attackSerial=0,nextAttackAt=now,target=target,poseBinding={IsReady=function()return true end},attackRows={{clipId=key}}}
  a.attackPursuit=executor.NewPursuit()
  return a,target
@@ -130,7 +130,7 @@ advance(now+plain.events.Hit.time);near(damage,20)
 advance(a.attackEndsAt);assert(not a.attacking)
 -- Cast is an exclusive attack replacement; 2s to authored Hit, then
 -- exactly the ordinary post-Hit recovery speed/duration.
-profiles.monster_001={row("skill_slow",100,100,2000)}
+profiles.monster_0001={row("skill_slow",100,100,2000)}
 a,t=new(false);start(a,{0});local begun=now
 near(a.percent,plain.events.Hit.sourceTime/2*100)
 near(a.attackEndsAt,begun+2+plain.duration-plain.events.Hit.time)
@@ -156,19 +156,19 @@ advance(a.attackEndsAt)
 start(a,{0});assert(a.model:GetAttribute("MonsterDebuffCast")==nil)
 advance(now+plain.events.Hit.time);near(damage,40);advance(a.attackEndsAt)
 -- Chance of success is independent, checked at Hit, not at selection.
-profiles.monster_001={row("skill_root",100,25,2000)}
+profiles.monster_0001={row("skill_root",100,25,2000)}
 a,t=new(false);start(a,{0,25});begun=now
 assert(#random.queue==1);advance(begun+2)
 assert(not effects.IsActive(t,"root"));near(damage,40);near(a.percent,plain.animationSpeedPercent)
 advance(a.attackEndsAt)
 -- Cumulative mutually exclusive choices and unselected ordinary attack.
-profiles.monster_001={row("skill_slow",25,100,2000),row("skill_root",25,100,2000)}
+profiles.monster_0001={row("skill_slow",25,100,2000),row("skill_root",25,100,2000)}
 a,t=new(false);start(a,{25});assert(view.Read(a.model,now).id=="skill_root")
 advance(now+2);assert(effects.IsActive(t,"root"));advance(a.attackEndsAt)
 a,t=new(false);start(a,{50});assert(a.model:GetAttribute("MonsterDebuffCast")==nil)
 advance(now+plain.events.Hit.time);near(damage,60);advance(a.attackEndsAt)
 -- Recheck range, cast state, and active effect at Hit.
-profiles.monster_001={row("skill_slow",100,100,2000)}
+profiles.monster_0001={row("skill_slow",100,100,2000)}
 a,t=new(false);start(a,{0});connects=false;advance(now+2);assert(not effects.IsActive(t,"slow"));near(damage,60);advance(a.attackEndsAt);connects=true
 a,t=new(false);start(a,{0});effects.Apply(a.model,t,skills.skill_slow);advance(now+2);assert(a.model:GetAttribute("MonsterAttackPhase")=="Miss");near(damage,60);advance(a.attackEndsAt)
 a,t=new(false);start(a,{0});a.model:SetAttribute("SkillStunEpoch",1);executor.CancelCast(a);assert(view.Read(a.model,now)==nil);advance(now+2);assert(not effects.IsActive(t,"slow"));advance(a.attackEndsAt)
@@ -179,7 +179,7 @@ near(a.attackEndsAt,begun+2+rangeNormal.duration-rangeNormal.events.Hit.time)
 near(a.nextAttackAt-a.attackEndsAt,.4);advance(begun+2);near(a.percent,rangeNormal.animationSpeedPercent)
 assert(effects.IsActive(t,"slow"));advance(a.nextAttackAt)
 -- Max HP snapshot, not current HP or attacker damage. 2 ticks/sec.
-profiles.monster_001={row("skill_poison",100,100,2000)}
+profiles.monster_0001={row("skill_poison",100,100,2000)}
 a,t=new(false);a.model:SetAttribute("Damage",999);t:SetAttribute("HP",50)
 start(a,{0});advance(now+2);assert(effects.IsActive(t,"poison"));near(damage,60)
 local poisonAt=now

@@ -21,7 +21,7 @@ local animations={gremlin=profile()}
 local npcs={guard=npc}
 local npcAnimations={guard=profile()}
 local stubKind,stubSlug='Monster','gremlin'
-local balance={Monster=function(id)return {id=id,nameEn=id=='monster_011' and 'Gremlin' or 'Toad'}end,MonsterModel=function(id)if id=='monster_011' then return 'gremlin'end end,MonsterStub=function()return stubKind,stubSlug end}
+local balance={Monster=function(id)return {id=id,nameEn=id=='monster_0011' and 'Gremlin' or 'Toad'}end,MonsterModel=function(id)if id=='monster_0011' then return 'gremlin'end end,MonsterStub=function()return stubKind,stubSlug end}
 local shared=obj({monster=obj({MonsterRegistry=mod({monsters=monsters}),MonsterAnimationRegistry=mod({profiles=animations})}),npc=obj({NpcRegistry=mod({npcs=npcs}),NpcAnimationRegistry=mod({profiles=npcAnimations})}),balance=obj({Balance=mod(balance)}),animation=obj({AnimationCompatibility=mod({Allowed=function(row,set)return row.compatibleWith[1]==set end})})})
 local storage=obj({gremlin={IsA=function(_,kind)return kind=='Model'end},guard={IsA=function(_,kind)return kind=='Model'end}})
 local world=obj({});shared.world=world;world.Parent=shared
@@ -32,11 +32,11 @@ local parent=obj({npc=obj({NpcEquipmentService=mod({Resolve=function()return {we
 script={Parent={Parent=parent}}
 game={GetService=function(_,k)if k=='ServerStorage'then return storage end return obj({Game1Shared=shared})end}
 local resolver=dofile(root..'/src/server/monster/MonsterVisualResolver.luau')
-assert(resolver.Resolve({balanceId='monster_011'}).definition==gremlin)
-assert(resolver.Resolve({balanceId='monster_001'}).stub)
+assert(resolver.Resolve({balanceId='monster_0011'}).definition==gremlin)
+assert(resolver.Resolve({balanceId='monster_0001'}).stub)
 stubKind,stubSlug='NPC','guard'
-local result=resolver.Resolve({balanceId='monster_001'});assert(result.kind=='NPC' and result.stub and result.equipment.weaponSet=='1hs')
-storage.guard=nil;assert(not resolver.Resolve({balanceId='monster_001'}))
+local result=resolver.Resolve({balanceId='monster_0001'});assert(result.kind=='NPC' and result.stub and result.equipment.weaponSet=='1hs')
+storage.guard=nil;assert(not resolver.Resolve({balanceId='monster_0001'}))
 assert(resolver.Resolve({testOwner=1,monsterSlug='gremlin'}).definition==gremlin)
 print('M725 resolver direct, NPC stub, missing template and GP passed')
 shared.combat=obj({AttackTimelineConfig=mod({EndGuardSeconds=.03,ResolveRuntime=function(id)if id=='authored' then return {duration=1}end end})})

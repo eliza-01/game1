@@ -6,7 +6,6 @@ const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'ut
 const paths = {
     Balance: 'src/shared/balance/Balance.luau',
     BalanceRegistry: 'src/shared/balance/BalanceRegistry.luau',
-    MonsterRarityBalance: 'src/shared/balance/MonsterRarityBalance.luau',
     EquipmentGrade: 'src/shared/balance/EquipmentGrade.luau',
     CriticalStats: 'src/shared/balance/CriticalStats.luau',
     CharacterMovementConfig: 'src/shared/character/CharacterMovementConfig.luau',
@@ -124,7 +123,7 @@ local tiers={'uncommon','rare','mystic','immortal','hero'}
 local labels={'Uncommon','Rare','Mystic','Immortal','Hero'}
 local colors={{101,182,107},{88,155,245},{182,122,241},{230,106,96},{233,188,85}}
 assert(#b.RarityTiers==5 and table.isfrozen(b.RarityTiers))
-assert(b.RarityLabel('common')=='Common' and b.RarityLabel('origin')=='Origin')
+assert(b.RarityLabel('common')=='Common' and b.RarityLabel('origin')==nil)
 assert(b.RarityLabel('hard')==nil and b.RarityLabel('mythical')==nil and b.RarityLabel('legendary')==nil)
 assert(b.RarityLabel(false)==nil and b.RarityLabel(nil)==nil)
 assert(palette.StarColor('origin')==nil and palette.StarColor('common')==nil and palette.StarColor('hard')==nil)
@@ -133,15 +132,15 @@ for i,tier in ipairs(tiers) do
     local color=assert(palette.StarColor(tier),tier)
     assert(color[1]==colors[i][1] and color[2]==colors[i][2] and color[3]==colors[i][3])
 end
-assert(b.MonsterRarityOffsets.hard==nil and b.MonsterRarityOffsets.origin==0)
+assert(b.MonsterRarityOffsets==nil)
 for slug,row in pairs(weapons.weapons) do
     assert(row.rarity=='common' or table.find(tiers,row.rarity),slug..' weapon model tier')
 end
 for _,row in ipairs(b.Weapons) do
     assert(row.rarity=='common' or table.find(tiers,row.rarity),row.id..' weapon balance tier')
 end
-` + [792, 793, 794].map((number, i) => {
-    const suffix = ['balance', 'runtime', 'zones'][i];
+` + [793, 794].map((number, i) => {
+    const suffix = ['runtime', 'zones'][i];
     return 'do\n' + read('system/verify/studio_m' + number + '_monster_rarity_' + suffix + '.luau') + '\nend\n';
 }).join('') + ['early_melee_projection','wolf_attack_origin'].map(name=>'\ndo\n'+read('system/verify/'+name+'.luau')+'\nend\n').join('');
 
@@ -157,6 +156,16 @@ const tintFixture = read('system/verify/monster_tint_runtime_m791.lua')
 const state = await LuauState.createAsync({print: (...text) => console.log(...text)});
 try {
     await state.loadstring(fixture, 'shared-rarity-runtime', true)();
+    for (const tier of ['common','uncommon','rare','mystic','immortal','hero']) {
+        const projected=fixture.replace(/(\["rarity"\] = ")[a-z]+(",)/g, '$1'+tier+'$2');
+        await state.loadstring(projected, 'rarity-'+tier, true)();
+    }
+    const originalRegistry=read(paths.BalanceRegistry);
+    const expandedRegistry='local base=(function()\n'+originalRegistry+'\nend)()\n'+
+        'local expanded=table.clone(base); expanded.monsters=table.clone(base.monsters); local custom=table.clone(base.monsters[1]); custom.id="fixture_extra"; custom.damage=999999; table.insert(expanded.monsters,table.freeze(custom)); return table.freeze(expanded)';
+    const expanded=fixture.replace(originalRegistry,expandedRegistry)+
+        '\nassert(#b.ReferenceMonsters==70 and b.MonsterAt(1,"melee").id=="monster_0001" and b.Monster("fixture_extra").damage==999999)\nprint("PASS: new same-level profile leaves reference lookup intact")';
+    await state.loadstring(expanded,'profile-creation-runtime',true)();
     await state.loadstring(tintFixture, 'shared-rarity-tint', true)();
 } finally {
     state.destroy();

@@ -134,3 +134,25 @@
 
 #balance-content .spawn-row-actions{display:inline-flex;gap:4px;align-items:center}
 #balance-content .spawn-row-actions button{margin:0;padding:3px 7px;min-height:26px;white-space:nowrap}
+
+/* compact profile authoring */
+.monster-profile-controls{display:flex;gap:6px;flex-shrink:0}
+.monster-profile-dialog{width:min(720px,94vw);max-height:90vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:18px}
+.monster-profile-dialog::backdrop{background:#0009}
+.monster-profile-dialog header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.monster-profile-dialog h3{margin:0}.monster-profile-dialog header small,.monster-profile-info{font-size:12px;color:var(--muted)}
+.monster-profile-selectors,.monster-profile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.monster-profile-selectors{grid-template-columns:repeat(2,minmax(0,1fr))}
+.monster-profile-dialog label{display:grid;gap:4px;min-width:0;margin:0;font-size:12px}
+.monster-profile-dialog input:not([type=checkbox]),.monster-profile-dialog select{width:100%;min-width:0}
+.monster-profile-dialog .monster-profile-check{display:flex;align-items:center;justify-content:space-between;padding:3px 4px}
+.monster-profile-dialog input[type=checkbox]{width:auto;margin:0}
+.monster-profile-links{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:12px}
+.monster-profile-status{font-size:12px;color:var(--muted);min-height:18px}
+.monster-profile-dialog footer{display:flex;justify-content:flex-end;gap:8px}
+.monster-profile-dialog .db-rarity[data-rarity-tier],.monster-profile-dialog .db-rarity option[data-rarity-tier]{color:var(--tier);font-weight:600}
+@media(max-width:550px){.monster-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Monster row selection is visual only, separate from inline editing. */
+#balance-content[data-tab=monsters] tbody tr.monster-row-selected td{background:color-mix(in srgb,var(--mint) 17%,var(--panel2))}
+#balance-content[data-tab=monsters] tbody tr.monster-row-selected td:first-child{box-shadow:inset 3px 0 var(--mint)}

@@ -139,7 +139,7 @@ loaded.NpcSpawnRegistry={definitions={shop={assetSlug="warsmith",name="Smith"},t
     records={{npcDefinitionId="shop",monsterSlug="warsmith"},{npcDefinitionId="talker",monsterSlug="guard"}}}
 loaded.LanguageContract={Translate=function(_,key) if key=="smith" then return "Smith" end; return key end}
 catalog.questDefinitions.test=def("test","giver","shop",{
-    {id="kill_a",type="kill",targetId="monster_001",count=2},
+    {id="kill_a",type="kill",targetId="monster_0001",count=2},
     {id="obtain_a",type="obtain",itemId=1,count=2},
     {id="talk_a",type="talk",targetId="talker",count=1},
 },{{itemId=2,count=2},{itemId=61,count=1}})
@@ -214,7 +214,7 @@ local function viewQuest()
     end
     error("missing quest")
 end
-loaded.Balance={Monster=function(id)if id=="monster_001" then return {nameEn="Ash beast",nameRu="Dust"} end end}
+loaded.Balance={Monster=function(id)if id=="monster_0001" then return {nameEn="Ash beast",nameRu="Dust"} end end}
 loaded.LanguageState={Current=function() return "en-us" end}
 loaded.NpcText={Phrase=function(_,alt)return alt end,Name=function(_,_,alt)return alt or "NPC" end}
 loaded.ShopUi={frame=function(parent,name)local o={};parent[name]=o;return o end,itemIcon=function()return {}end,text=function(parent)local o={};parent.nameLabel=o;return o end}
@@ -240,7 +240,7 @@ assert(blank.ready and blank.revision==0 and blank.activeTotal==0 and blank.comp
 assert(not journal("detail","test").quest and not journal("track","test").ok and #journalSignals==0)
 assert(journal("detail","test",other).error=="quest_unavailable")
 prompt(shop);assert(shopCount==1)
-killed(p,monster("monster_001"));assert(grant(p,{[1]=2}))
+killed(p,monster("monster_0001"));assert(grant(p,{[1]=2}))
 prompt(giver)
 assert(view().authoredQuest.status=="offer" and view().authoredQuest.objectives[1].current==0)
 assert(view().authoredQuest.rewards[2].itemId==61 and inventory.Count(p,61)==0)
@@ -260,10 +260,10 @@ assert(startedJournal.quests[1].id=="test" and startedJournal.quests[1].status==
 assert(startedJournal.quests[1].objectiveIndex==1 and startedJournal.quests[1].objectiveTotal==3)
 assert(startedJournal.quests[1].currentCount==0 and startedJournal.quests[1].currentGoal==2)
 local nextKill=startedJournal.quests[1].currentObjective
-assert(nextKill.type=="kill" and nextKill.targetId=="monster_001" and nextKill.current==0 and nextKill.count==2)
+assert(nextKill.type=="kill" and nextKill.targetId=="monster_0001" and nextKill.current==0 and nextKill.count==2)
 assert(not startedJournal.quests[1].objectives and #journal("snapshot",nil,other).quests==0)
 local firstDetail=journal("detail","test")
-assert(firstDetail.revision==startedJournal.revision and firstDetail.quest.objectives[1].targetId=="monster_001")
+assert(firstDetail.revision==startedJournal.revision and firstDetail.quest.objectives[1].targetId=="monster_0001")
 assert(firstDetail.quest.objectives[3].status=="pending" and firstDetail.quest.objectives[3].text==nil)
 assert(journalSignals[#journalSignals].owner==p and journalSignals[#journalSignals].view.revision==startedJournal.revision)
 local cardAfterAccept=cardTexts(view().authoredQuest)
@@ -273,9 +273,9 @@ assert(cardAfterAccept.QuestNextObjective.Text:find("Do: Defeat: Ash beast",1,tr
 assert(cardAfterAccept.QuestReward_2.nameLabel.Text:find("Gold",1,true)
     and cardAfterAccept.QuestExchangeGive==nil)
 click(accept);assert(view().authoredQuest.status=="active")
-killed(other,monster("monster_001"));killed(p,monster("monster_003"));killed(p,monster("visual_placeholder"))
-killed(p,monster("monster_001"),0)
-local repeated=monster("monster_001")
+killed(other,monster("monster_0001"));killed(p,monster("monster_0003"));killed(p,monster("visual_placeholder"))
+killed(p,monster("monster_0001"),0)
+local repeated=monster("monster_0001")
 killed(p,repeated);killed(p,repeated)
 local progressedJournal=journal("snapshot")
 assert(progressedJournal.revision==startedJournal.revision+1 and progressedJournal.quests[1].currentCount==1)
@@ -285,7 +285,7 @@ prompt(giver)
 assert(view().authoredQuest.objectives[1].current==1)
 assert(view().authoredQuest.objectives[2].current==0)
 local count=#history;prompt(talker);assert(#history==count) -- wrong step
-killed(p,monster("monster_001"))
+killed(p,monster("monster_0001"))
 itemsCommitted:Fire(p,p.Character,{[1]=2},preAccept) -- deferred delivery of a pre-Accept grant
 assert(grant(p,{[1]=2}))
 prompt(giver)
@@ -470,7 +470,7 @@ local stop=guidance[#guidance].view
 assert(#guidance==navBefore+3 and stop.muted and not stop.tracking and not stop.target and stop.revision==off.revision)
 local retry=journal("untrack","test",nil,onTest.trackingRevision)
 assert(retry.ok and retry.revision==off.revision and #guidance==navBefore+3)
-killed(p,monster("monster_001"))
+killed(p,monster("monster_0001"))
 assert(journal("detail","test").quest.objectives[1].current==1 and #guidance==navBefore+3)
 prompt(starter);click(intent("claim"))
 assert(journal("detail","starter").quest.status=="completed")

@@ -31,7 +31,7 @@ assert(speciesCaption({nameEn="Gremlin", key="gremlin", levels=rows}) == "Gremli
 assert(#rows == 5 and rows[1].level == 10 and rows[2].level == 2)
 assert(speciesCaption({nameEn="Gremlin", key="gremlin", levels={{level=1},{level=2},{level=4}}}) == "Gremlin Lvl 1/2/4")
 assert(speciesCaption({nameEn="Toad", key="toad", levels={{level=7}}}) == "Toad Lvl 7")
-assert(speciesCaption({nameEn="", key="monster_001", levels={{level=3}}}) == "monster_001 Lvl 3")
+assert(speciesCaption({nameEn="", key="monster_0001", levels={{level=3}}}) == "monster_0001 Lvl 3")
 assert(speciesCaption({nameEn="Gremlin", key="gremlin", levels={}}) == "Gremlin")
 '''
         with tempfile.TemporaryDirectory() as temp:

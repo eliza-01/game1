@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'system/control-center'))
-from services import game_balance, monster_evolution, monster_rarity_balance, rarity_contract
+from services import game_balance, monster_evolution, rarity_contract
 from monster_spawn_store import MonsterSpawnStore
 from weapon_store import WeaponStore
 
@@ -29,11 +29,11 @@ class RarityContract(unittest.TestCase):
     def test_exact_vocabulary_and_stat_preserving_balance_export(self):
         self.assertEqual(rarity_contract.TIERS, EXPECTED)
         self.assertEqual(game_balance.RARITIES, ('common', *EXPECTED))
-        self.assertEqual(monster_rarity_balance.PROFILES, ('origin', *EXPECTED))
+        self.assertEqual(rarity_contract.MONSTER_PROFILES, ('common', *EXPECTED))
         old = json.loads((ROOT / 'config/balance/gameplay.json').read_text(encoding='utf-8'))
-        offsets = old['monsterRarityOffsets']
-        if 'uncommon' in offsets:
-            offsets['hard'] = offsets.pop('uncommon')
+        old['schemaVersion']=11
+        old['monsterRarityOffsets']={'origin':0,'hard':9}
+        for row in old['monsters']: row.pop('rarity')
         old['weapons'][0]['rarity'] = 'mythical'
         old['weapons'][1]['rarity'] = 'legendary'
         old['weapons'][2]['rarity'] = 'immortal'
@@ -41,9 +41,10 @@ class RarityContract(unittest.TestCase):
         new = game_balance.migrate_saved_rarities(old)
         self.assertEqual(old, untouched)
         self.assertEqual([row['rarity'] for row in new['weapons'][:3]], ['mystic','hero','immortal'])
-        self.assertEqual(new['monsterRarityOffsets']['uncommon'], old['monsterRarityOffsets']['hard'])
-        self.assertEqual({k:v for k,v in new.items() if k not in ('monsterRarityOffsets','weapons')},
-                         {k:v for k,v in old.items() if k not in ('monsterRarityOffsets','weapons')})
+        self.assertNotIn('monsterRarityOffsets',new)
+        self.assertTrue(all(r['rarity']=='common' for r in new['monsters']))
+        self.assertEqual({k:v for k,v in new.items() if k not in ('monsterRarityOffsets','weapons','monsters','schemaVersion')},
+                         {k:v for k,v in old.items() if k not in ('monsterRarityOffsets','weapons','monsters','schemaVersion')})
         self.assertEqual([{k:v for k,v in row.items() if k!='rarity'} for row in old['weapons']],
                          [{k:v for k,v in row.items() if k!='rarity'} for row in new['weapons']])
         exported = game_balance.render(new)
@@ -52,8 +53,7 @@ class RarityContract(unittest.TestCase):
         self.assertEqual(game_balance.migrate_saved_rarities(new), new)
         with self.assertRaises(ValueError):
             game_balance.validate(old)
-        with self.assertRaisesRegex(ValueError, 'Duplicate monster rarity'):
-            rarity_contract.migrate_offsets({'hard':9,'uncommon':9})
+
 
     def test_weapon_model_migration_preserves_publication_and_revisions(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -136,15 +136,15 @@ class RarityContract(unittest.TestCase):
             p=path/'assets/manifests/monster-spawns.json'
             p.parent.mkdir(parents=True)
             data={'schemaVersion':1,'project':'game1','records':{'one':{
-                'spawnId':'one','monsterSlug':'goblin','rarity':'hard','homeRadiusStuds':150,
+                'spawnId':'one','monsterSlug':'goblin','rarity':'origin','homeRadiusStuds':150,
                 'placeId':41,'position':{'x':10,'y':20,'z':30},'yawDegrees':45,'enabled':True,
             }}}
             raw=json.dumps(data,indent=2).encode()
             p.write_bytes(raw)
             store=MonsterSpawnStore(path,None,None,None)
             new=json.loads(p.read_bytes())
-            self.assertEqual(new['records']['one'],{**data['records']['one'],'rarity':'uncommon'})
-            self.assertEqual(p.with_suffix('.rarity.backup.json').read_bytes(),raw)
+            self.assertEqual(new['records']['one'],{k:v for k,v in data['records']['one'].items() if k!='rarity'})
+            self.assertEqual(p.with_suffix('.profile-rarity.backup.json').read_bytes(),raw)
             self.assertEqual(store._fingerprint(data['records']['one']),store._fingerprint(new['records']['one']))
             before=p.read_bytes()
             store._ensure()

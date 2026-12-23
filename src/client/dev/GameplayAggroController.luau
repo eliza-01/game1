@@ -82,7 +82,7 @@ function Controller.Start()
     body.Size=UDim2.new(1,-20,1,-110); body.AutomaticCanvasSize=Enum.AutomaticSize.Y; body.CanvasSize=UDim2.new(); body.ScrollBarThickness=5; body.Parent=panel
     local layout=Instance.new("UIListLayout"); layout.Padding=UDim.new(0,3); layout.Parent=body
     local entries,names={},{}
-    for _,row in ipairs(Balance.Monsters) do
+    for _,row in ipairs(Balance.ReferenceMonsters) do
         if row.nameEn~="" and not entries[row.nameEn] then
             entries[row.nameEn]={nameEn=row.nameEn,oldRadius=row.aggroRadiusStuds,oldAggressive=row.aggressive,radius=row.aggroRadiusStuds,aggressive=row.aggressive}
             table.insert(names,row.nameEn)

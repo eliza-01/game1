@@ -1,5 +1,5 @@
 {
-  "revision": 17,
+  "revision": 18,
   "drafts": [
     {
       "startItems": [
@@ -18,7 +18,7 @@
           "id": "step_1",
           "type": "kill",
           "count": 3,
-          "targetId": "monster_036"
+          "targetId": "monster_0036"
         }
       ],
       "dialogs": {

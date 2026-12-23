@@ -36,7 +36,7 @@ function Registration.new(services)
     local function inspect()
         local slug,model=selectedBase()
         local catalog=request(nil,"?base="..services.HttpService:UrlEncode(slug))
-        assert(type(catalog.profiles)=="table" and catalog.profiles[1]=="origin","Update Control Center to load the rarity catalog")
+        assert(type(catalog.profiles)=="table" and catalog.profiles[1]=="common","Update Control Center to load the rarity catalog")
         local base
         for _,row in ipairs(catalog.bases) do if row.baseMonsterId==slug then base=row; break end end
         assert(base,"Selected monster is not in the Asset Manager registry: "..slug)

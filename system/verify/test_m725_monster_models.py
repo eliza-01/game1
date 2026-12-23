@@ -41,7 +41,7 @@ class MonsterModelsM725(unittest.TestCase):
     def resolver(self):return monster_models.Resolver(self.data,self.monster.visual_stores)
     def test_direct_and_stub_resolution(self):
         toad=self.data['monsters'][0];gremlin=self.data['monsters'][10]
-        self.assertEqual(monster_models.primary(self.data,'gremlin')['id'],'monster_011')
+        self.assertEqual(monster_models.primary(self.data,'gremlin')['id'],'monster_0011')
         result=self.resolver().resolve(toad);self.assertEqual((result[0]['slug'],result[1],result[2],result[3]['ready']),('gremlin','monster',True,True))
         self.assertFalse(self.resolver().resolve(gremlin)[2])
         self.data['monsterStub']='npc:guard_01'

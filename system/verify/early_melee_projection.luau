@@ -29,7 +29,7 @@ for level=1,4 do
     assert(Plan.MeleeOnly(1) and not Plan.MeleeOnly(2))
     local native=assert(Balance.MonsterAt(level,'melee'))
     local row=assert(Balance.MonsterAt(level,'ranged'))
-    assert(row.id==('monster_%03d'):format(level+35) and row.type=='ranged')
+    assert(row.id==('monster_%04d'):format(level+35) and row.type=='ranged')
     for _,profile in ipairs({native,row}) do
         local point=assert(Plan.Point(1,1,profile))
         local key=point.X..':'..point.Y
@@ -70,9 +70,9 @@ for _,record in ipairs(zones.records) do
             Initial.Apply(model,{slug=record.monsterSlug or '',stats={},behavior={}},record,'saved-zone')
             total+=1
             if model:GetAttribute('MonsterCombatType')=='ranged' then ranged+=1 end
-            if record.balanceId=='monster_036' or record.balanceId=='monster_037' then
+            if record.balanceId=='monster_0036' or record.balanceId=='monster_0037' then
                 early+=1
-                assert(model:GetAttribute('MonsterRarity')==(record.rarity or 'origin'))
+                assert(model:GetAttribute('MonsterRarity')==row.rarity)
                 assert(model:GetAttribute('MonsterCombatType')=='melee' and model:GetAttribute('MonsterAttackRadius')==10)
             end
         end

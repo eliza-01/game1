@@ -169,7 +169,7 @@ local function enter(player: Player, selection: any)
     if replacement:GetAttribute("GameplayTestError") then return result(false, "Weapon unavailable; change loadout or Exit") end
     Arena.ShowWeapons(folder, s.layout.weaponOrigin, replacement)
     local count = 0
-    local rows = table.clone(Balance.Monsters)
+    local rows = Balance.ReferenceMonsters
     for _, row in ipairs(rows) do
         if not active(s) then return result(false, "Test cancelled") end
         local slot = s.layout.slots[row.id]
@@ -409,7 +409,6 @@ local function dispatch(player: Player, action: any, request: any)
         return result(true, "Returned to Hub")
     end
     local monster = if type(request.monsterId) == "string" then Balance.Monster(request.monsterId) else nil
-    if monster and not s.layout.slots[monster.id] then return result(false,"Monster not enabled on test stand") end
     if action == "apply" or action == "start" then
         local selection, reason = Loadout.Validate(request)
         if not selection then return result(false, tostring(reason)) end

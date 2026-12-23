@@ -14,7 +14,7 @@ class FakeStore:
 class MonsterAttackDelay(unittest.TestCase):
     def setUp(self):
         self.data=b.load()
-        self.assertEqual(len(self.data['monsters']),70)
+        self.assertGreaterEqual(len(self.data['monsters']),70)
     def test_defaults_projection(self):
         self.assertTrue(all(type(r['attackDelayMs']) is int and 0<=r['attackDelayMs']<=5000 for r in self.data['monsters']))
         self.assertEqual(b.OUTPUT.read_text(encoding='utf8'),b.render(self.data))
@@ -55,7 +55,7 @@ class MonsterAttackDelay(unittest.TestCase):
         self.assertTrue(all(r['attackDelayMs']==300 for r in prepared['monsters']))
         self.assertEqual([{k:v for k,v in r.items() if k!='attackDelayMs'} for r in prepared['monsters']],old['monsters'])
         self.assertEqual({k:v for k,v in prepared.items() if k not in ('monsters','schemaVersion','monsterLoot','monsterDebuffs','skills')},{k:v for k,v in old.items() if k not in ('monsters','schemaVersion','monsterLoot','monsterDebuffs','skills')})
-        self.assertEqual(prepared['schemaVersion'],11);self.assertEqual(prepared['monsterLoot'],{})
+        self.assertEqual(prepared['schemaVersion'],13);self.assertEqual(prepared['monsterLoot'],{})
         self.assertEqual(b.migrate_saved_rarities(prepared),prepared)
         b.validate(prepared);self.assertIn('[\"attackDelayMs\"] = 300',b.render(prepared))
         prepared['monsters'][0]['attackDelayMs']=725
@@ -69,11 +69,11 @@ class MonsterAttackDelay(unittest.TestCase):
     def test_legacy_rarity_and_delay_migrate_together(self):
         old=deepcopy(self.data);old['schemaVersion']=6;old['skills']=legacy_skills(old['skills']);old.pop('monsterLoot');old.pop('monsterDebuffs')
         for row in old['monsters']: row.pop('attackDelayMs')
-        offsets=old['monsterRarityOffsets'];offsets['hard']=offsets.pop('uncommon')
+        old['monsterRarityOffsets']={'origin':0,'hard':9}
         old['weapons'][0]['rarity']='mythical'
         prepared=b.migrate_saved_rarities(old)
         self.assertEqual(prepared['weapons'][0]['rarity'],'mystic')
-        self.assertEqual(prepared['monsterRarityOffsets']['uncommon'],offsets['hard'])
+        self.assertNotIn('monsterRarityOffsets',prepared)
         self.assertTrue(all(row['attackDelayMs']==300 for row in prepared['monsters']))
         b.validate(prepared)
     def test_browser_control_contract(self):

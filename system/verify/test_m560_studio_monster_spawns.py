@@ -25,7 +25,7 @@ class StudioSpawnTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.data = balance.load(ROOT)
-        self.data['monsterModels'] = {'monster_011': 'gremlin'}
+        self.data['monsterModels'] = {'monster_0011': 'gremlin'}
         self.data['monsterStub'] = 'monster:missing'
         self.source = self.root / 'config/balance/gameplay.json'
         self.source.parent.mkdir(parents=True)
@@ -43,7 +43,7 @@ class StudioSpawnTests(unittest.TestCase):
         catalog = self.store.studio_catalog()
         rows = [r for group in catalog['species'] for r in group['levels']]
         self.assertEqual({r['id'] for r in rows}, {r['id'] for r in self.data['monsters']})
-        self.assertEqual(len(rows), 70)
+        self.assertEqual(len(rows), len(self.data["monsters"]))
         self.assertFalse(next(r for r in rows if r['id'] == self.toad['id'])['ready'])
         self.assertTrue(next(r for r in rows if r['nameEn'] == 'Gremlin')['ready'])
     def test_apply_edit_delete_and_pending_resolution(self):

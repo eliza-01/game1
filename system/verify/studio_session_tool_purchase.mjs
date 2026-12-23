@@ -103,7 +103,7 @@ local cashNotices,questWindow = {},nil
 local m,cache={},{
  NpcCatalog=shopData,ItemCatalog=catalog,GameOptions={CharacterCreationSettings=function()return {enabled=${hasRoster}}end},DevInventoryConfig={InventorySlots=30,StarterTypes={"axe","sword"}},
  HouseKeys={Snapshot=function()return {}end},WoodCarryService={Start=function()end,SetCount=function()end},CharacterHealing={OnDamage=function()end,Restore=function()end},
- Balance={Rules={critMultiplier=1},MonsterLoot=function(id)return if id=="monster_001" then {{itemId=61,min=3,max=3,chancePct=100}} else {} end,NormalizeGold=function(v)return math.max(0,math.floor(v or 0))end,
+ Balance={Rules={critMultiplier=1},MonsterLoot=function(id)return if id=="monster_0001" then {{itemId=61,min=3,max=3,chancePct=100}} else {} end,NormalizeGold=function(v)return math.max(0,math.floor(v or 0))end,
   NormalizeXP=function(v)return v or 0 end,LevelForXP=function()return 1 end,Threshold=function()return 0 end,Level=function()return {xpNext=100} end},
  CharacterStatsService={SetProgressionLevel=function(c,level)c:SetAttribute("Level",level)end},
  CharacterCreationProfileStore={Get=function(p)return profiles[p]end,GrantQuestGold=function(p,_,id,n)
@@ -150,7 +150,7 @@ assert(ronId and shopData.quests.greetings.purchase.rewardGold==2)
 local function accept(p)return quest.Accept(p,p.Character,ronId,"greetings")end
 local function kill(p)
  local target=obj("Model");target:SetAttribute("Game1MonsterRuntime",true);target:SetAttribute("LifeState","Alive")
- target:SetAttribute("Damageable",true);target:SetAttribute("HP",10);target:SetAttribute("RewardXP",7);target:SetAttribute("MonsterBalanceId","monster_001")
+ target:SetAttribute("Damageable",true);target:SetAttribute("HP",10);target:SetAttribute("RewardXP",7);target:SetAttribute("MonsterBalanceId","monster_0001")
  local _,died=damage.Apply(p.Character,target,10);assert(died==true)
  assert(not select(2,damage.Apply(p.Character,target,10)))
  return target

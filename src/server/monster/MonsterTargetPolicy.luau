@@ -143,6 +143,12 @@ local function canBeginTargetedCast(agent: any, target: Model): boolean
     return withinAttackRange(agent, target) and hasLineOfSight(agent, target)
 end
 
+-- Ordinary committed monster strikes are target-locked after a verified start.
+-- A moving target may leave the launch radius; walls, death and isolation still apply.
+local function committedAttackConnects(agent: any, target: Model): boolean
+    return targetIsValid(target) and allowsTarget(agent, target) and hasLineOfSight(agent, target)
+end
+
 local function attackStillConnects(agent: any, target: Model): boolean
     -- Normal monster attacks lock a single server-selected target. Physics yaw
     -- may lag the goal for a simulation step; it must not become an evasion roll.
@@ -166,5 +172,6 @@ MonsterTargetPolicy.AttackRadius = attackRadius
 MonsterTargetPolicy.DirectChaseGoal = directChaseGoal
 MonsterTargetPolicy.AcquireNearestTarget = acquireNearestTarget
 MonsterTargetPolicy.AttackStillConnects = attackStillConnects
+MonsterTargetPolicy.CommittedAttackConnects = committedAttackConnects
 
 return table.freeze(MonsterTargetPolicy)

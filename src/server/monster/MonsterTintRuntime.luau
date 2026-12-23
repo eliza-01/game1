@@ -171,12 +171,12 @@ local function drain()
 end
 
 local function register(model, visual, definition, template)
-    local tier=model:GetAttribute("MonsterRarity") or "origin"
+    local tier=model:GetAttribute("MonsterRarity") or "common"
     local family=profiles[definition.slug]
     local profile=family and family[tier]
     model:SetAttribute("MonsterTintProfile",nil)
     if not profile then
-        if tier~="origin" then mark(model,"FALLBACK","No current saved profile: "..tier) end
+        if tier~="common" then mark(model,"FALLBACK","No current saved profile: "..tier) end
         return
     end
     model:SetAttribute("MonsterTintProfile",profile.variantId)

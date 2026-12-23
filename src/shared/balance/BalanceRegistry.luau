@@ -263,7 +263,7 @@ return table.freeze({
         }),
     }),
     ["monsterDebuffs"] = table.freeze({
-        ["monster_001"] = table.freeze({
+        ["monster_0001"] = table.freeze({
             table.freeze({
                 ["applyChancePct"] = 100,
                 ["castMs"] = 1500,
@@ -273,7 +273,7 @@ return table.freeze({
         }),
     }),
     ["monsterLoot"] = table.freeze({
-        ["monster_001"] = table.freeze({
+        ["monster_0001"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -287,7 +287,7 @@ return table.freeze({
                 ["min"] = 1,
             }),
         }),
-        ["monster_002"] = table.freeze({
+        ["monster_0002"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -295,7 +295,7 @@ return table.freeze({
                 ["min"] = 30,
             }),
         }),
-        ["monster_003"] = table.freeze({
+        ["monster_0003"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -303,7 +303,7 @@ return table.freeze({
                 ["min"] = 32,
             }),
         }),
-        ["monster_004"] = table.freeze({
+        ["monster_0004"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -311,7 +311,7 @@ return table.freeze({
                 ["min"] = 35,
             }),
         }),
-        ["monster_005"] = table.freeze({
+        ["monster_0005"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -319,7 +319,7 @@ return table.freeze({
                 ["min"] = 35,
             }),
         }),
-        ["monster_006"] = table.freeze({
+        ["monster_0006"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -327,7 +327,7 @@ return table.freeze({
                 ["min"] = 40,
             }),
         }),
-        ["monster_007"] = table.freeze({
+        ["monster_0007"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -335,7 +335,7 @@ return table.freeze({
                 ["min"] = 40,
             }),
         }),
-        ["monster_008"] = table.freeze({
+        ["monster_0008"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -343,7 +343,7 @@ return table.freeze({
                 ["min"] = 45,
             }),
         }),
-        ["monster_009"] = table.freeze({
+        ["monster_0009"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -351,7 +351,7 @@ return table.freeze({
                 ["min"] = 45,
             }),
         }),
-        ["monster_010"] = table.freeze({
+        ["monster_0010"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -359,7 +359,7 @@ return table.freeze({
                 ["min"] = 50,
             }),
         }),
-        ["monster_011"] = table.freeze({
+        ["monster_0011"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -367,7 +367,7 @@ return table.freeze({
                 ["min"] = 53,
             }),
         }),
-        ["monster_012"] = table.freeze({
+        ["monster_0012"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -375,7 +375,7 @@ return table.freeze({
                 ["min"] = 56,
             }),
         }),
-        ["monster_013"] = table.freeze({
+        ["monster_0013"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -383,7 +383,7 @@ return table.freeze({
                 ["min"] = 59,
             }),
         }),
-        ["monster_014"] = table.freeze({
+        ["monster_0014"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -391,7 +391,7 @@ return table.freeze({
                 ["min"] = 62,
             }),
         }),
-        ["monster_015"] = table.freeze({
+        ["monster_0015"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -399,7 +399,7 @@ return table.freeze({
                 ["min"] = 65,
             }),
         }),
-        ["monster_016"] = table.freeze({
+        ["monster_0016"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -407,7 +407,7 @@ return table.freeze({
                 ["min"] = 68,
             }),
         }),
-        ["monster_017"] = table.freeze({
+        ["monster_0017"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -415,7 +415,7 @@ return table.freeze({
                 ["min"] = 71,
             }),
         }),
-        ["monster_018"] = table.freeze({
+        ["monster_0018"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -423,7 +423,7 @@ return table.freeze({
                 ["min"] = 74,
             }),
         }),
-        ["monster_019"] = table.freeze({
+        ["monster_0019"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -431,7 +431,7 @@ return table.freeze({
                 ["min"] = 77,
             }),
         }),
-        ["monster_020"] = table.freeze({
+        ["monster_0020"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -439,7 +439,7 @@ return table.freeze({
                 ["min"] = 80,
             }),
         }),
-        ["monster_021"] = table.freeze({
+        ["monster_0021"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -447,7 +447,7 @@ return table.freeze({
                 ["min"] = 83,
             }),
         }),
-        ["monster_022"] = table.freeze({
+        ["monster_0022"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -455,7 +455,7 @@ return table.freeze({
                 ["min"] = 86,
             }),
         }),
-        ["monster_023"] = table.freeze({
+        ["monster_0023"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -463,7 +463,7 @@ return table.freeze({
                 ["min"] = 89,
             }),
         }),
-        ["monster_024"] = table.freeze({
+        ["monster_0024"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -471,7 +471,7 @@ return table.freeze({
                 ["min"] = 92,
             }),
         }),
-        ["monster_025"] = table.freeze({
+        ["monster_0025"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -479,7 +479,7 @@ return table.freeze({
                 ["min"] = 95,
             }),
         }),
-        ["monster_026"] = table.freeze({
+        ["monster_0026"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -487,7 +487,7 @@ return table.freeze({
                 ["min"] = 98,
             }),
         }),
-        ["monster_027"] = table.freeze({
+        ["monster_0027"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -495,7 +495,7 @@ return table.freeze({
                 ["min"] = 101,
             }),
         }),
-        ["monster_028"] = table.freeze({
+        ["monster_0028"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -503,7 +503,7 @@ return table.freeze({
                 ["min"] = 104,
             }),
         }),
-        ["monster_029"] = table.freeze({
+        ["monster_0029"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -511,7 +511,7 @@ return table.freeze({
                 ["min"] = 107,
             }),
         }),
-        ["monster_030"] = table.freeze({
+        ["monster_0030"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -519,7 +519,7 @@ return table.freeze({
                 ["min"] = 110,
             }),
         }),
-        ["monster_031"] = table.freeze({
+        ["monster_0031"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -527,7 +527,7 @@ return table.freeze({
                 ["min"] = 113,
             }),
         }),
-        ["monster_032"] = table.freeze({
+        ["monster_0032"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -535,7 +535,7 @@ return table.freeze({
                 ["min"] = 116,
             }),
         }),
-        ["monster_033"] = table.freeze({
+        ["monster_0033"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -543,7 +543,7 @@ return table.freeze({
                 ["min"] = 119,
             }),
         }),
-        ["monster_034"] = table.freeze({
+        ["monster_0034"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -551,7 +551,7 @@ return table.freeze({
                 ["min"] = 122,
             }),
         }),
-        ["monster_035"] = table.freeze({
+        ["monster_0035"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -559,7 +559,7 @@ return table.freeze({
                 ["min"] = 125,
             }),
         }),
-        ["monster_036"] = table.freeze({
+        ["monster_0036"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -567,7 +567,7 @@ return table.freeze({
                 ["min"] = 25,
             }),
         }),
-        ["monster_037"] = table.freeze({
+        ["monster_0037"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -575,7 +575,7 @@ return table.freeze({
                 ["min"] = 30,
             }),
         }),
-        ["monster_038"] = table.freeze({
+        ["monster_0038"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -583,7 +583,7 @@ return table.freeze({
                 ["min"] = 32,
             }),
         }),
-        ["monster_039"] = table.freeze({
+        ["monster_0039"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -591,7 +591,7 @@ return table.freeze({
                 ["min"] = 35,
             }),
         }),
-        ["monster_040"] = table.freeze({
+        ["monster_0040"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -599,7 +599,7 @@ return table.freeze({
                 ["min"] = 35,
             }),
         }),
-        ["monster_041"] = table.freeze({
+        ["monster_0041"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -607,7 +607,7 @@ return table.freeze({
                 ["min"] = 40,
             }),
         }),
-        ["monster_042"] = table.freeze({
+        ["monster_0042"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -615,7 +615,7 @@ return table.freeze({
                 ["min"] = 40,
             }),
         }),
-        ["monster_043"] = table.freeze({
+        ["monster_0043"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -623,7 +623,7 @@ return table.freeze({
                 ["min"] = 45,
             }),
         }),
-        ["monster_044"] = table.freeze({
+        ["monster_0044"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -631,7 +631,7 @@ return table.freeze({
                 ["min"] = 45,
             }),
         }),
-        ["monster_045"] = table.freeze({
+        ["monster_0045"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -639,7 +639,7 @@ return table.freeze({
                 ["min"] = 50,
             }),
         }),
-        ["monster_046"] = table.freeze({
+        ["monster_0046"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -647,7 +647,7 @@ return table.freeze({
                 ["min"] = 53,
             }),
         }),
-        ["monster_047"] = table.freeze({
+        ["monster_0047"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -655,7 +655,7 @@ return table.freeze({
                 ["min"] = 56,
             }),
         }),
-        ["monster_048"] = table.freeze({
+        ["monster_0048"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -663,7 +663,7 @@ return table.freeze({
                 ["min"] = 59,
             }),
         }),
-        ["monster_049"] = table.freeze({
+        ["monster_0049"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -671,7 +671,7 @@ return table.freeze({
                 ["min"] = 62,
             }),
         }),
-        ["monster_050"] = table.freeze({
+        ["monster_0050"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -679,7 +679,7 @@ return table.freeze({
                 ["min"] = 65,
             }),
         }),
-        ["monster_051"] = table.freeze({
+        ["monster_0051"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -687,7 +687,7 @@ return table.freeze({
                 ["min"] = 68,
             }),
         }),
-        ["monster_052"] = table.freeze({
+        ["monster_0052"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -695,7 +695,7 @@ return table.freeze({
                 ["min"] = 71,
             }),
         }),
-        ["monster_053"] = table.freeze({
+        ["monster_0053"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -703,7 +703,7 @@ return table.freeze({
                 ["min"] = 74,
             }),
         }),
-        ["monster_054"] = table.freeze({
+        ["monster_0054"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -711,7 +711,7 @@ return table.freeze({
                 ["min"] = 77,
             }),
         }),
-        ["monster_055"] = table.freeze({
+        ["monster_0055"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -719,7 +719,7 @@ return table.freeze({
                 ["min"] = 80,
             }),
         }),
-        ["monster_056"] = table.freeze({
+        ["monster_0056"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -727,7 +727,7 @@ return table.freeze({
                 ["min"] = 83,
             }),
         }),
-        ["monster_057"] = table.freeze({
+        ["monster_0057"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -735,7 +735,7 @@ return table.freeze({
                 ["min"] = 86,
             }),
         }),
-        ["monster_058"] = table.freeze({
+        ["monster_0058"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -743,7 +743,7 @@ return table.freeze({
                 ["min"] = 89,
             }),
         }),
-        ["monster_059"] = table.freeze({
+        ["monster_0059"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -751,7 +751,7 @@ return table.freeze({
                 ["min"] = 92,
             }),
         }),
-        ["monster_060"] = table.freeze({
+        ["monster_0060"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -759,7 +759,7 @@ return table.freeze({
                 ["min"] = 95,
             }),
         }),
-        ["monster_061"] = table.freeze({
+        ["monster_0061"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -767,7 +767,7 @@ return table.freeze({
                 ["min"] = 98,
             }),
         }),
-        ["monster_062"] = table.freeze({
+        ["monster_0062"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -775,7 +775,7 @@ return table.freeze({
                 ["min"] = 101,
             }),
         }),
-        ["monster_063"] = table.freeze({
+        ["monster_0063"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -783,7 +783,7 @@ return table.freeze({
                 ["min"] = 104,
             }),
         }),
-        ["monster_064"] = table.freeze({
+        ["monster_0064"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -791,7 +791,7 @@ return table.freeze({
                 ["min"] = 107,
             }),
         }),
-        ["monster_065"] = table.freeze({
+        ["monster_0065"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -799,7 +799,7 @@ return table.freeze({
                 ["min"] = 110,
             }),
         }),
-        ["monster_066"] = table.freeze({
+        ["monster_0066"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -807,7 +807,7 @@ return table.freeze({
                 ["min"] = 113,
             }),
         }),
-        ["monster_067"] = table.freeze({
+        ["monster_0067"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -815,7 +815,7 @@ return table.freeze({
                 ["min"] = 116,
             }),
         }),
-        ["monster_068"] = table.freeze({
+        ["monster_0068"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -823,7 +823,7 @@ return table.freeze({
                 ["min"] = 119,
             }),
         }),
-        ["monster_069"] = table.freeze({
+        ["monster_0069"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -831,7 +831,7 @@ return table.freeze({
                 ["min"] = 122,
             }),
         }),
-        ["monster_070"] = table.freeze({
+        ["monster_0070"] = table.freeze({
             table.freeze({
                 ["chancePct"] = 100,
                 ["itemId"] = 61,
@@ -839,713 +839,17 @@ return table.freeze({
                 ["min"] = 125,
             }),
         }),
-    }),
-    ["monsterModels"] = table.freeze({
-        ["monster_011"] = "gremlin",
-    }),
-    ["monsterRarityCurve"] = table.freeze({
-        ["baseLevelCap"] = 35,
-        ["extension"] = table.freeze({
-            ["melee"] = table.freeze({
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 176,
-                    ["hp"] = 2461,
-                    ["level"] = 36,
-                    ["xp"] = 663,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 182,
-                    ["hp"] = 2573,
-                    ["level"] = 37,
-                    ["xp"] = 685,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 189,
-                    ["hp"] = 2684,
-                    ["level"] = 38,
-                    ["xp"] = 706,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 195,
-                    ["hp"] = 2796,
-                    ["level"] = 39,
-                    ["xp"] = 728,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 201,
-                    ["hp"] = 2907,
-                    ["level"] = 40,
-                    ["xp"] = 749,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 207,
-                    ["hp"] = 3018,
-                    ["level"] = 41,
-                    ["xp"] = 770,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 213,
-                    ["hp"] = 3130,
-                    ["level"] = 42,
-                    ["xp"] = 792,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 220,
-                    ["hp"] = 3241,
-                    ["level"] = 43,
-                    ["xp"] = 813,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 226,
-                    ["hp"] = 3353,
-                    ["level"] = 44,
-                    ["xp"] = 835,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 232,
-                    ["hp"] = 3464,
-                    ["level"] = 45,
-                    ["xp"] = 856,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 238,
-                    ["hp"] = 3575,
-                    ["level"] = 46,
-                    ["xp"] = 877,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 244,
-                    ["hp"] = 3687,
-                    ["level"] = 47,
-                    ["xp"] = 899,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 251,
-                    ["hp"] = 3798,
-                    ["level"] = 48,
-                    ["xp"] = 920,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 257,
-                    ["hp"] = 3910,
-                    ["level"] = 49,
-                    ["xp"] = 942,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 263,
-                    ["hp"] = 4021,
-                    ["level"] = 50,
-                    ["xp"] = 963,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 269,
-                    ["hp"] = 4132,
-                    ["level"] = 51,
-                    ["xp"] = 984,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 275,
-                    ["hp"] = 4244,
-                    ["level"] = 52,
-                    ["xp"] = 1006,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 282,
-                    ["hp"] = 4355,
-                    ["level"] = 53,
-                    ["xp"] = 1027,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 288,
-                    ["hp"] = 4467,
-                    ["level"] = 54,
-                    ["xp"] = 1049,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 294,
-                    ["hp"] = 4578,
-                    ["level"] = 55,
-                    ["xp"] = 1070,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 300,
-                    ["hp"] = 4689,
-                    ["level"] = 56,
-                    ["xp"] = 1091,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 306,
-                    ["hp"] = 4801,
-                    ["level"] = 57,
-                    ["xp"] = 1113,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 313,
-                    ["hp"] = 4912,
-                    ["level"] = 58,
-                    ["xp"] = 1134,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 319,
-                    ["hp"] = 5024,
-                    ["level"] = 59,
-                    ["xp"] = 1156,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 325,
-                    ["hp"] = 5135,
-                    ["level"] = 60,
-                    ["xp"] = 1177,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 331,
-                    ["hp"] = 5246,
-                    ["level"] = 61,
-                    ["xp"] = 1198,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 337,
-                    ["hp"] = 5358,
-                    ["level"] = 62,
-                    ["xp"] = 1220,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 344,
-                    ["hp"] = 5469,
-                    ["level"] = 63,
-                    ["xp"] = 1241,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 350,
-                    ["hp"] = 5581,
-                    ["level"] = 64,
-                    ["xp"] = 1263,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 356,
-                    ["hp"] = 5692,
-                    ["level"] = 65,
-                    ["xp"] = 1284,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 362,
-                    ["hp"] = 5803,
-                    ["level"] = 66,
-                    ["xp"] = 1305,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 368,
-                    ["hp"] = 5915,
-                    ["level"] = 67,
-                    ["xp"] = 1327,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 375,
-                    ["hp"] = 6026,
-                    ["level"] = 68,
-                    ["xp"] = 1348,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 381,
-                    ["hp"] = 6138,
-                    ["level"] = 69,
-                    ["xp"] = 1370,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 387,
-                    ["hp"] = 6249,
-                    ["level"] = 70,
-                    ["xp"] = 1391,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 393,
-                    ["hp"] = 6360,
-                    ["level"] = 71,
-                    ["xp"] = 1412,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 399,
-                    ["hp"] = 6472,
-                    ["level"] = 72,
-                    ["xp"] = 1434,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 406,
-                    ["hp"] = 6583,
-                    ["level"] = 73,
-                    ["xp"] = 1455,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 412,
-                    ["hp"] = 6695,
-                    ["level"] = 74,
-                    ["xp"] = 1477,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 418,
-                    ["hp"] = 6806,
-                    ["level"] = 75,
-                    ["xp"] = 1498,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 424,
-                    ["hp"] = 6917,
-                    ["level"] = 76,
-                    ["xp"] = 1519,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 430,
-                    ["hp"] = 7029,
-                    ["level"] = 77,
-                    ["xp"] = 1541,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 437,
-                    ["hp"] = 7140,
-                    ["level"] = 78,
-                    ["xp"] = 1562,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 443,
-                    ["hp"] = 7252,
-                    ["level"] = 79,
-                    ["xp"] = 1584,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 449,
-                    ["hp"] = 7363,
-                    ["level"] = 80,
-                    ["xp"] = 1605,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 455,
-                    ["hp"] = 7474,
-                    ["level"] = 81,
-                    ["xp"] = 1626,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 461,
-                    ["hp"] = 7586,
-                    ["level"] = 82,
-                    ["xp"] = 1648,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 468,
-                    ["hp"] = 7697,
-                    ["level"] = 83,
-                    ["xp"] = 1669,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 474,
-                    ["hp"] = 7809,
-                    ["level"] = 84,
-                    ["xp"] = 1691,
-                }),
-            }),
-            ["ranged"] = table.freeze({
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 228,
-                    ["hp"] = 2709,
-                    ["level"] = 36,
-                    ["xp"] = 663,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 236,
-                    ["hp"] = 2832,
-                    ["level"] = 37,
-                    ["xp"] = 685,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 244,
-                    ["hp"] = 2954,
-                    ["level"] = 38,
-                    ["xp"] = 706,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 252,
-                    ["hp"] = 3077,
-                    ["level"] = 39,
-                    ["xp"] = 728,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 260,
-                    ["hp"] = 3200,
-                    ["level"] = 40,
-                    ["xp"] = 749,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 268,
-                    ["hp"] = 3323,
-                    ["level"] = 41,
-                    ["xp"] = 770,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 276,
-                    ["hp"] = 3446,
-                    ["level"] = 42,
-                    ["xp"] = 792,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 284,
-                    ["hp"] = 3568,
-                    ["level"] = 43,
-                    ["xp"] = 813,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 292,
-                    ["hp"] = 3691,
-                    ["level"] = 44,
-                    ["xp"] = 835,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 300,
-                    ["hp"] = 3814,
-                    ["level"] = 45,
-                    ["xp"] = 856,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 308,
-                    ["hp"] = 3937,
-                    ["level"] = 46,
-                    ["xp"] = 877,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 316,
-                    ["hp"] = 4060,
-                    ["level"] = 47,
-                    ["xp"] = 899,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 324,
-                    ["hp"] = 4182,
-                    ["level"] = 48,
-                    ["xp"] = 920,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 332,
-                    ["hp"] = 4305,
-                    ["level"] = 49,
-                    ["xp"] = 942,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 340,
-                    ["hp"] = 4428,
-                    ["level"] = 50,
-                    ["xp"] = 963,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 348,
-                    ["hp"] = 4551,
-                    ["level"] = 51,
-                    ["xp"] = 984,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 356,
-                    ["hp"] = 4674,
-                    ["level"] = 52,
-                    ["xp"] = 1006,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 364,
-                    ["hp"] = 4796,
-                    ["level"] = 53,
-                    ["xp"] = 1027,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 372,
-                    ["hp"] = 4919,
-                    ["level"] = 54,
-                    ["xp"] = 1049,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 380,
-                    ["hp"] = 5042,
-                    ["level"] = 55,
-                    ["xp"] = 1070,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 388,
-                    ["hp"] = 5165,
-                    ["level"] = 56,
-                    ["xp"] = 1091,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 396,
-                    ["hp"] = 5288,
-                    ["level"] = 57,
-                    ["xp"] = 1113,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 404,
-                    ["hp"] = 5410,
-                    ["level"] = 58,
-                    ["xp"] = 1134,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 412,
-                    ["hp"] = 5533,
-                    ["level"] = 59,
-                    ["xp"] = 1156,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 420,
-                    ["hp"] = 5656,
-                    ["level"] = 60,
-                    ["xp"] = 1177,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 428,
-                    ["hp"] = 5779,
-                    ["level"] = 61,
-                    ["xp"] = 1198,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 436,
-                    ["hp"] = 5902,
-                    ["level"] = 62,
-                    ["xp"] = 1220,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 444,
-                    ["hp"] = 6024,
-                    ["level"] = 63,
-                    ["xp"] = 1241,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 452,
-                    ["hp"] = 6147,
-                    ["level"] = 64,
-                    ["xp"] = 1263,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 460,
-                    ["hp"] = 6270,
-                    ["level"] = 65,
-                    ["xp"] = 1284,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 468,
-                    ["hp"] = 6393,
-                    ["level"] = 66,
-                    ["xp"] = 1305,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 476,
-                    ["hp"] = 6516,
-                    ["level"] = 67,
-                    ["xp"] = 1327,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 484,
-                    ["hp"] = 6638,
-                    ["level"] = 68,
-                    ["xp"] = 1348,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 492,
-                    ["hp"] = 6761,
-                    ["level"] = 69,
-                    ["xp"] = 1370,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 500,
-                    ["hp"] = 6884,
-                    ["level"] = 70,
-                    ["xp"] = 1391,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 508,
-                    ["hp"] = 7007,
-                    ["level"] = 71,
-                    ["xp"] = 1412,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 516,
-                    ["hp"] = 7130,
-                    ["level"] = 72,
-                    ["xp"] = 1434,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 524,
-                    ["hp"] = 7252,
-                    ["level"] = 73,
-                    ["xp"] = 1455,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 532,
-                    ["hp"] = 7375,
-                    ["level"] = 74,
-                    ["xp"] = 1477,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 540,
-                    ["hp"] = 7498,
-                    ["level"] = 75,
-                    ["xp"] = 1498,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 548,
-                    ["hp"] = 7621,
-                    ["level"] = 76,
-                    ["xp"] = 1519,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 556,
-                    ["hp"] = 7744,
-                    ["level"] = 77,
-                    ["xp"] = 1541,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 564,
-                    ["hp"] = 7866,
-                    ["level"] = 78,
-                    ["xp"] = 1562,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 572,
-                    ["hp"] = 7989,
-                    ["level"] = 79,
-                    ["xp"] = 1584,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 580,
-                    ["hp"] = 8112,
-                    ["level"] = 80,
-                    ["xp"] = 1605,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 588,
-                    ["hp"] = 8235,
-                    ["level"] = 81,
-                    ["xp"] = 1626,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 596,
-                    ["hp"] = 8358,
-                    ["level"] = 82,
-                    ["xp"] = 1648,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 604,
-                    ["hp"] = 8480,
-                    ["level"] = 83,
-                    ["xp"] = 1669,
-                }),
-                table.freeze({
-                    ["critChance"] = 5,
-                    ["damage"] = 612,
-                    ["hp"] = 8603,
-                    ["level"] = 84,
-                    ["xp"] = 1691,
-                }),
+        ["monster_0071"] = table.freeze({
+            table.freeze({
+                ["chancePct"] = 100,
+                ["itemId"] = 61,
+                ["max"] = 35,
+                ["min"] = 35,
             }),
         }),
-        ["maxEffectiveLevel"] = 84,
     }),
-    ["monsterRarityOffsets"] = table.freeze({
-        ["hero"] = 49,
-        ["immortal"] = 39,
-        ["mystic"] = 29,
-        ["origin"] = 0,
-        ["rare"] = 19,
-        ["uncommon"] = 9,
+    ["monsterModels"] = table.freeze({
+        ["monster_0011"] = "gremlin",
     }),
     ["monsterStub"] = "monster:gremlin",
     ["monsters"] = table.freeze({
@@ -1559,10 +863,11 @@ return table.freeze({
             ["damage"] = 10,
             ["deathChase"] = true,
             ["hp"] = 96,
-            ["id"] = "monster_001",
+            ["id"] = "monster_0001",
             ["level"] = 1,
             ["nameEn"] = "Toad",
             ["nameRu"] = "Жаба",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 30,
@@ -1577,10 +882,11 @@ return table.freeze({
             ["damage"] = 12,
             ["deathChase"] = true,
             ["hp"] = 107,
-            ["id"] = "monster_002",
+            ["id"] = "monster_0002",
             ["level"] = 2,
             ["nameEn"] = "Toad",
             ["nameRu"] = "Жаба",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 36,
@@ -1595,10 +901,11 @@ return table.freeze({
             ["damage"] = 15,
             ["deathChase"] = false,
             ["hp"] = 118,
-            ["id"] = "monster_003",
+            ["id"] = "monster_0003",
             ["level"] = 3,
             ["nameEn"] = "Wooden Guardian",
             ["nameRu"] = "Деревянный страж",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 42,
@@ -1613,10 +920,11 @@ return table.freeze({
             ["damage"] = 17,
             ["deathChase"] = false,
             ["hp"] = 137,
-            ["id"] = "monster_004",
+            ["id"] = "monster_0004",
             ["level"] = 4,
             ["nameEn"] = "Living Scarecrow",
             ["nameRu"] = "Живое пугало",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 48,
@@ -1631,10 +939,11 @@ return table.freeze({
             ["damage"] = 20,
             ["deathChase"] = false,
             ["hp"] = 145,
-            ["id"] = "monster_005",
+            ["id"] = "monster_0005",
             ["level"] = 5,
             ["nameEn"] = "Wolf",
             ["nameRu"] = "Волк",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 54,
@@ -1649,10 +958,11 @@ return table.freeze({
             ["damage"] = 23,
             ["deathChase"] = false,
             ["hp"] = 167,
-            ["id"] = "monster_006",
+            ["id"] = "monster_0006",
             ["level"] = 6,
             ["nameEn"] = "Zombie",
             ["nameRu"] = "Зомби",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 65,
@@ -1667,10 +977,11 @@ return table.freeze({
             ["damage"] = 27,
             ["deathChase"] = false,
             ["hp"] = 183,
-            ["id"] = "monster_007",
+            ["id"] = "monster_0007",
             ["level"] = 7,
             ["nameEn"] = "Giant Spider",
             ["nameRu"] = "Гигантский паук",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 77,
@@ -1685,10 +996,11 @@ return table.freeze({
             ["damage"] = 30,
             ["deathChase"] = false,
             ["hp"] = 200,
-            ["id"] = "monster_008",
+            ["id"] = "monster_0008",
             ["level"] = 8,
             ["nameEn"] = "Zombie",
             ["nameRu"] = "Зомби",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 89,
@@ -1703,10 +1015,11 @@ return table.freeze({
             ["damage"] = 34,
             ["deathChase"] = false,
             ["hp"] = 226,
-            ["id"] = "monster_009",
+            ["id"] = "monster_0009",
             ["level"] = 9,
             ["nameEn"] = "Grizzly",
             ["nameRu"] = "Медведь гризли",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 110,
@@ -1721,10 +1034,11 @@ return table.freeze({
             ["damage"] = 37,
             ["deathChase"] = false,
             ["hp"] = 400,
-            ["id"] = "monster_010",
+            ["id"] = "monster_0010",
             ["level"] = 10,
             ["nameEn"] = "Scarab",
             ["nameRu"] = "Скарабей",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 133,
@@ -1739,10 +1053,11 @@ return table.freeze({
             ["damage"] = 41,
             ["deathChase"] = false,
             ["hp"] = 444,
-            ["id"] = "monster_011",
+            ["id"] = "monster_0011",
             ["level"] = 11,
             ["nameEn"] = "Gremlin",
             ["nameRu"] = "Гремлин",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 150,
@@ -1757,10 +1072,11 @@ return table.freeze({
             ["damage"] = 46,
             ["deathChase"] = false,
             ["hp"] = 499,
-            ["id"] = "monster_012",
+            ["id"] = "monster_0012",
             ["level"] = 12,
             ["nameEn"] = "Stone Golem",
             ["nameRu"] = "Каменный голем",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 168,
@@ -1775,10 +1091,11 @@ return table.freeze({
             ["damage"] = 50,
             ["deathChase"] = false,
             ["hp"] = 555,
-            ["id"] = "monster_013",
+            ["id"] = "monster_0013",
             ["level"] = 13,
             ["nameEn"] = "Stone Golem",
             ["nameRu"] = "Каменный голем",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 187,
@@ -1793,10 +1110,11 @@ return table.freeze({
             ["damage"] = 55,
             ["deathChase"] = false,
             ["hp"] = 597,
-            ["id"] = "monster_014",
+            ["id"] = "monster_0014",
             ["level"] = 14,
             ["nameEn"] = "Greater Golem",
             ["nameRu"] = "Большой голем",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 206,
@@ -1811,10 +1129,11 @@ return table.freeze({
             ["damage"] = 59,
             ["deathChase"] = false,
             ["hp"] = 577,
-            ["id"] = "monster_015",
+            ["id"] = "monster_0015",
             ["level"] = 15,
             ["nameEn"] = "Tiger",
             ["nameRu"] = "Тигр",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 225,
@@ -1829,10 +1148,11 @@ return table.freeze({
             ["damage"] = 64,
             ["deathChase"] = false,
             ["hp"] = 619,
-            ["id"] = "monster_016",
+            ["id"] = "monster_0016",
             ["level"] = 16,
             ["nameEn"] = "Tiger",
             ["nameRu"] = "Тигр",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 245,
@@ -1847,10 +1167,11 @@ return table.freeze({
             ["damage"] = 69,
             ["deathChase"] = false,
             ["hp"] = 678,
-            ["id"] = "monster_017",
+            ["id"] = "monster_0017",
             ["level"] = 17,
             ["nameEn"] = "Tiger",
             ["nameRu"] = "Тигр",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 265,
@@ -1865,10 +1186,11 @@ return table.freeze({
             ["damage"] = 73,
             ["deathChase"] = false,
             ["hp"] = 729,
-            ["id"] = "monster_018",
+            ["id"] = "monster_0018",
             ["level"] = 18,
             ["nameEn"] = "Tiger",
             ["nameRu"] = "Тигр",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 285,
@@ -1883,10 +1205,11 @@ return table.freeze({
             ["damage"] = 78,
             ["deathChase"] = false,
             ["hp"] = 782,
-            ["id"] = "monster_019",
+            ["id"] = "monster_0019",
             ["level"] = 19,
             ["nameEn"] = "Ancient Treant",
             ["nameRu"] = "Древень",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 305,
@@ -1901,10 +1224,11 @@ return table.freeze({
             ["damage"] = 84,
             ["deathChase"] = false,
             ["hp"] = 966,
-            ["id"] = "monster_020",
+            ["id"] = "monster_0020",
             ["level"] = 20,
             ["nameEn"] = "Orc Warrior",
             ["nameRu"] = "Орк-воин",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 326,
@@ -1919,10 +1243,11 @@ return table.freeze({
             ["damage"] = 89,
             ["deathChase"] = false,
             ["hp"] = 1048,
-            ["id"] = "monster_021",
+            ["id"] = "monster_0021",
             ["level"] = 21,
             ["nameEn"] = "Orc Warrior",
             ["nameRu"] = "Орк-воин",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 346,
@@ -1937,10 +1262,11 @@ return table.freeze({
             ["damage"] = 94,
             ["deathChase"] = false,
             ["hp"] = 1134,
-            ["id"] = "monster_022",
+            ["id"] = "monster_0022",
             ["level"] = 22,
             ["nameEn"] = "Orc Warrior",
             ["nameRu"] = "Орк-воин",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 367,
@@ -1955,10 +1281,11 @@ return table.freeze({
             ["damage"] = 99,
             ["deathChase"] = false,
             ["hp"] = 1231,
-            ["id"] = "monster_023",
+            ["id"] = "monster_0023",
             ["level"] = 23,
             ["nameEn"] = "Orc Warrior",
             ["nameRu"] = "Орк-воин",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 387,
@@ -1973,10 +1300,11 @@ return table.freeze({
             ["damage"] = 105,
             ["deathChase"] = false,
             ["hp"] = 1331,
-            ["id"] = "monster_024",
+            ["id"] = "monster_0024",
             ["level"] = 24,
             ["nameEn"] = "Orc Warrior",
             ["nameRu"] = "Орк-воин",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 408,
@@ -1991,10 +1319,11 @@ return table.freeze({
             ["damage"] = 110,
             ["deathChase"] = false,
             ["hp"] = 1271,
-            ["id"] = "monster_025",
+            ["id"] = "monster_0025",
             ["level"] = 25,
             ["nameEn"] = "Drake",
             ["nameRu"] = "Малый дракон",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 429,
@@ -2009,10 +1338,11 @@ return table.freeze({
             ["damage"] = 116,
             ["deathChase"] = false,
             ["hp"] = 1356,
-            ["id"] = "monster_026",
+            ["id"] = "monster_0026",
             ["level"] = 26,
             ["nameEn"] = "Drake",
             ["nameRu"] = "Малый дракон",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 450,
@@ -2027,10 +1357,11 @@ return table.freeze({
             ["damage"] = 121,
             ["deathChase"] = false,
             ["hp"] = 1455,
-            ["id"] = "monster_027",
+            ["id"] = "monster_0027",
             ["level"] = 27,
             ["nameEn"] = "Drake",
             ["nameRu"] = "Малый дракон",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 471,
@@ -2045,10 +1376,11 @@ return table.freeze({
             ["damage"] = 127,
             ["deathChase"] = false,
             ["hp"] = 1565,
-            ["id"] = "monster_028",
+            ["id"] = "monster_0028",
             ["level"] = 28,
             ["nameEn"] = "Drake",
             ["nameRu"] = "Малый дракон",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 493,
@@ -2063,10 +1395,11 @@ return table.freeze({
             ["damage"] = 133,
             ["deathChase"] = false,
             ["hp"] = 1679,
-            ["id"] = "monster_029",
+            ["id"] = "monster_0029",
             ["level"] = 29,
             ["nameEn"] = "Drake",
             ["nameRu"] = "Малый дракон",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 514,
@@ -2081,10 +1414,11 @@ return table.freeze({
             ["damage"] = 139,
             ["deathChase"] = false,
             ["hp"] = 1793,
-            ["id"] = "monster_030",
+            ["id"] = "monster_0030",
             ["level"] = 30,
             ["nameEn"] = "Wyrm",
             ["nameRu"] = "Древний дракон",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 535,
@@ -2099,10 +1433,11 @@ return table.freeze({
             ["damage"] = 145,
             ["deathChase"] = false,
             ["hp"] = 1927,
-            ["id"] = "monster_031",
+            ["id"] = "monster_0031",
             ["level"] = 31,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 556,
@@ -2117,10 +1452,11 @@ return table.freeze({
             ["damage"] = 151,
             ["deathChase"] = false,
             ["hp"] = 2073,
-            ["id"] = "monster_032",
+            ["id"] = "monster_0032",
             ["level"] = 32,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 578,
@@ -2135,10 +1471,11 @@ return table.freeze({
             ["damage"] = 157,
             ["deathChase"] = false,
             ["hp"] = 2245,
-            ["id"] = "monster_033",
+            ["id"] = "monster_0033",
             ["level"] = 33,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 599,
@@ -2153,10 +1490,11 @@ return table.freeze({
             ["damage"] = 164,
             ["deathChase"] = false,
             ["hp"] = 2403,
-            ["id"] = "monster_034",
+            ["id"] = "monster_0034",
             ["level"] = 34,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 621,
@@ -2171,10 +1509,11 @@ return table.freeze({
             ["damage"] = 170,
             ["deathChase"] = false,
             ["hp"] = 2350,
-            ["id"] = "monster_035",
+            ["id"] = "monster_0035",
             ["level"] = 35,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 130,
             ["type"] = "melee",
             ["xp"] = 642,
@@ -2190,10 +1529,11 @@ return table.freeze({
             ["damage"] = 13,
             ["deathChase"] = false,
             ["hp"] = 106,
-            ["id"] = "monster_036",
+            ["id"] = "monster_0036",
             ["level"] = 1,
             ["nameEn"] = "Mandragora",
             ["nameRu"] = "Мандрагора",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 30,
@@ -2209,10 +1549,11 @@ return table.freeze({
             ["damage"] = 16,
             ["deathChase"] = false,
             ["hp"] = 117,
-            ["id"] = "monster_037",
+            ["id"] = "monster_0037",
             ["level"] = 2,
             ["nameEn"] = "Mandragora",
             ["nameRu"] = "Мандрагора",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 36,
@@ -2227,10 +1568,11 @@ return table.freeze({
             ["damage"] = 19,
             ["deathChase"] = false,
             ["hp"] = 130,
-            ["id"] = "monster_038",
+            ["id"] = "monster_0038",
             ["level"] = 3,
             ["nameEn"] = "Mandragora",
             ["nameRu"] = "Мандрагора",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 42,
@@ -2245,10 +1587,11 @@ return table.freeze({
             ["damage"] = 22,
             ["deathChase"] = false,
             ["hp"] = 150,
-            ["id"] = "monster_039",
+            ["id"] = "monster_0039",
             ["level"] = 4,
             ["nameEn"] = "Mandragora",
             ["nameRu"] = "Мандрагора",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 48,
@@ -2263,10 +1606,11 @@ return table.freeze({
             ["damage"] = 26,
             ["deathChase"] = false,
             ["hp"] = 160,
-            ["id"] = "monster_040",
+            ["id"] = "monster_0040",
             ["level"] = 5,
             ["nameEn"] = "Skeleton Archer",
             ["nameRu"] = "Скелет-лучник",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 54,
@@ -2281,10 +1625,11 @@ return table.freeze({
             ["damage"] = 30,
             ["deathChase"] = false,
             ["hp"] = 184,
-            ["id"] = "monster_041",
+            ["id"] = "monster_0041",
             ["level"] = 6,
             ["nameEn"] = "Skeleton Archer",
             ["nameRu"] = "Скелет-лучник",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 65,
@@ -2299,10 +1644,11 @@ return table.freeze({
             ["damage"] = 35,
             ["deathChase"] = false,
             ["hp"] = 201,
-            ["id"] = "monster_042",
+            ["id"] = "monster_0042",
             ["level"] = 7,
             ["nameEn"] = "Skeleton Archer",
             ["nameRu"] = "Скелет-лучник",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 77,
@@ -2317,10 +1663,11 @@ return table.freeze({
             ["damage"] = 39,
             ["deathChase"] = false,
             ["hp"] = 220,
-            ["id"] = "monster_043",
+            ["id"] = "monster_0043",
             ["level"] = 8,
             ["nameEn"] = "Skeleton Archer",
             ["nameRu"] = "Скелет-лучник",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 89,
@@ -2335,10 +1682,11 @@ return table.freeze({
             ["damage"] = 44,
             ["deathChase"] = false,
             ["hp"] = 248,
-            ["id"] = "monster_044",
+            ["id"] = "monster_0044",
             ["level"] = 9,
             ["nameEn"] = "Ice Vale Master",
             ["nameRu"] = "Ледяная парящая нежить",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 110,
@@ -2353,10 +1701,11 @@ return table.freeze({
             ["damage"] = 48,
             ["deathChase"] = false,
             ["hp"] = 440,
-            ["id"] = "monster_045",
+            ["id"] = "monster_0045",
             ["level"] = 10,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 133,
@@ -2371,10 +1720,11 @@ return table.freeze({
             ["damage"] = 53,
             ["deathChase"] = false,
             ["hp"] = 488,
-            ["id"] = "monster_046",
+            ["id"] = "monster_0046",
             ["level"] = 11,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 150,
@@ -2389,10 +1739,11 @@ return table.freeze({
             ["damage"] = 60,
             ["deathChase"] = false,
             ["hp"] = 548,
-            ["id"] = "monster_047",
+            ["id"] = "monster_0047",
             ["level"] = 12,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 168,
@@ -2407,10 +1758,11 @@ return table.freeze({
             ["damage"] = 65,
             ["deathChase"] = false,
             ["hp"] = 610,
-            ["id"] = "monster_048",
+            ["id"] = "monster_0048",
             ["level"] = 13,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 187,
@@ -2425,10 +1777,11 @@ return table.freeze({
             ["damage"] = 71,
             ["deathChase"] = false,
             ["hp"] = 656,
-            ["id"] = "monster_049",
+            ["id"] = "monster_0049",
             ["level"] = 14,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 206,
@@ -2443,10 +1796,11 @@ return table.freeze({
             ["damage"] = 76,
             ["deathChase"] = false,
             ["hp"] = 634,
-            ["id"] = "monster_050",
+            ["id"] = "monster_0050",
             ["level"] = 15,
             ["nameEn"] = "Spore Spitter",
             ["nameRu"] = "Споровик",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 225,
@@ -2461,10 +1815,11 @@ return table.freeze({
             ["damage"] = 83,
             ["deathChase"] = false,
             ["hp"] = 681,
-            ["id"] = "monster_051",
+            ["id"] = "monster_0051",
             ["level"] = 16,
             ["nameEn"] = "Spore Spitter",
             ["nameRu"] = "Споровик",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 245,
@@ -2479,10 +1834,11 @@ return table.freeze({
             ["damage"] = 89,
             ["deathChase"] = false,
             ["hp"] = 745,
-            ["id"] = "monster_052",
+            ["id"] = "monster_0052",
             ["level"] = 17,
             ["nameEn"] = "Spore Spitter",
             ["nameRu"] = "Споровик",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 265,
@@ -2497,10 +1853,11 @@ return table.freeze({
             ["damage"] = 95,
             ["deathChase"] = false,
             ["hp"] = 802,
-            ["id"] = "monster_053",
+            ["id"] = "monster_0053",
             ["level"] = 18,
             ["nameEn"] = "Spore Spitter",
             ["nameRu"] = "Споровик",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 285,
@@ -2515,10 +1872,11 @@ return table.freeze({
             ["damage"] = 101,
             ["deathChase"] = false,
             ["hp"] = 860,
-            ["id"] = "monster_054",
+            ["id"] = "monster_0054",
             ["level"] = 19,
             ["nameEn"] = "Spore Spitter",
             ["nameRu"] = "Споровик",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 305,
@@ -2533,10 +1891,11 @@ return table.freeze({
             ["damage"] = 109,
             ["deathChase"] = false,
             ["hp"] = 1063,
-            ["id"] = "monster_055",
+            ["id"] = "monster_0055",
             ["level"] = 20,
             ["nameEn"] = "Orc Archer",
             ["nameRu"] = "Орк-лучник",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 326,
@@ -2551,10 +1910,11 @@ return table.freeze({
             ["damage"] = 115,
             ["deathChase"] = false,
             ["hp"] = 1153,
-            ["id"] = "monster_056",
+            ["id"] = "monster_0056",
             ["level"] = 21,
             ["nameEn"] = "Orc Archer",
             ["nameRu"] = "Орк-лучник",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 346,
@@ -2569,10 +1929,11 @@ return table.freeze({
             ["damage"] = 122,
             ["deathChase"] = false,
             ["hp"] = 1247,
-            ["id"] = "monster_057",
+            ["id"] = "monster_0057",
             ["level"] = 22,
             ["nameEn"] = "Orc Archer",
             ["nameRu"] = "Орк-лучник",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 367,
@@ -2587,10 +1948,11 @@ return table.freeze({
             ["damage"] = 128,
             ["deathChase"] = false,
             ["hp"] = 1354,
-            ["id"] = "monster_058",
+            ["id"] = "monster_0058",
             ["level"] = 23,
             ["nameEn"] = "Orc Shaman",
             ["nameRu"] = "Орк-шаман",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 387,
@@ -2605,10 +1967,11 @@ return table.freeze({
             ["damage"] = 136,
             ["deathChase"] = false,
             ["hp"] = 1464,
-            ["id"] = "monster_059",
+            ["id"] = "monster_0059",
             ["level"] = 24,
             ["nameEn"] = "Succubus",
             ["nameRu"] = "Суккуб",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 408,
@@ -2623,10 +1986,11 @@ return table.freeze({
             ["damage"] = 142,
             ["deathChase"] = false,
             ["hp"] = 1399,
-            ["id"] = "monster_060",
+            ["id"] = "monster_0060",
             ["level"] = 25,
             ["nameEn"] = "Magical Weaver",
             ["nameRu"] = "Парящая голова",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 429,
@@ -2641,10 +2005,11 @@ return table.freeze({
             ["damage"] = 150,
             ["deathChase"] = false,
             ["hp"] = 1491,
-            ["id"] = "monster_061",
+            ["id"] = "monster_0061",
             ["level"] = 26,
             ["nameEn"] = "Magical Weaver",
             ["nameRu"] = "Парящая голова",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 450,
@@ -2659,10 +2024,11 @@ return table.freeze({
             ["damage"] = 157,
             ["deathChase"] = false,
             ["hp"] = 1601,
-            ["id"] = "monster_062",
+            ["id"] = "monster_0062",
             ["level"] = 27,
             ["nameEn"] = "Fire Vale Master",
             ["nameRu"] = "Огненная парящая нежить",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 471,
@@ -2677,10 +2043,11 @@ return table.freeze({
             ["damage"] = 164,
             ["deathChase"] = false,
             ["hp"] = 1721,
-            ["id"] = "monster_063",
+            ["id"] = "monster_0063",
             ["level"] = 28,
             ["nameEn"] = "Magical Weaver",
             ["nameRu"] = "Парящая голова",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 493,
@@ -2695,10 +2062,11 @@ return table.freeze({
             ["damage"] = 172,
             ["deathChase"] = false,
             ["hp"] = 1847,
-            ["id"] = "monster_064",
+            ["id"] = "monster_0064",
             ["level"] = 29,
             ["nameEn"] = "Fire Vale Master",
             ["nameRu"] = "Огненная парящая нежить",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 514,
@@ -2713,10 +2081,11 @@ return table.freeze({
             ["damage"] = 180,
             ["deathChase"] = false,
             ["hp"] = 1972,
-            ["id"] = "monster_065",
+            ["id"] = "monster_0065",
             ["level"] = 30,
             ["nameEn"] = "Magical Weaver",
             ["nameRu"] = "Парящая голова",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 535,
@@ -2731,10 +2100,11 @@ return table.freeze({
             ["damage"] = 188,
             ["deathChase"] = false,
             ["hp"] = 2120,
-            ["id"] = "monster_066",
+            ["id"] = "monster_0066",
             ["level"] = 31,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 556,
@@ -2749,10 +2119,11 @@ return table.freeze({
             ["damage"] = 196,
             ["deathChase"] = false,
             ["hp"] = 2280,
-            ["id"] = "monster_067",
+            ["id"] = "monster_0067",
             ["level"] = 32,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 578,
@@ -2767,10 +2138,11 @@ return table.freeze({
             ["damage"] = 203,
             ["deathChase"] = false,
             ["hp"] = 2469,
-            ["id"] = "monster_068",
+            ["id"] = "monster_0068",
             ["level"] = 33,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 599,
@@ -2785,10 +2157,11 @@ return table.freeze({
             ["damage"] = 212,
             ["deathChase"] = false,
             ["hp"] = 2643,
-            ["id"] = "monster_069",
+            ["id"] = "monster_0069",
             ["level"] = 34,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 621,
@@ -2803,13 +2176,33 @@ return table.freeze({
             ["damage"] = 220,
             ["deathChase"] = false,
             ["hp"] = 2586,
-            ["id"] = "monster_070",
+            ["id"] = "monster_0070",
             ["level"] = 35,
             ["nameEn"] = "",
             ["nameRu"] = "",
+            ["rarity"] = "common",
             ["runSpeed"] = 120,
             ["type"] = "ranged",
             ["xp"] = 642,
+        }),
+        table.freeze({
+            ["aggressive"] = true,
+            ["aggroRadiusStuds"] = 24,
+            ["attackDelayMs"] = 300,
+            ["attackRange"] = 10,
+            ["attackSpeed"] = 100,
+            ["critChance"] = 5,
+            ["damage"] = 20,
+            ["deathChase"] = false,
+            ["hp"] = 200,
+            ["id"] = "monster_0071",
+            ["level"] = 6,
+            ["nameEn"] = "Wolf",
+            ["nameRu"] = "Волк",
+            ["rarity"] = "uncommon",
+            ["runSpeed"] = 130,
+            ["type"] = "melee",
+            ["xp"] = 54,
         }),
     }),
     ["rarityTiers"] = table.freeze({
@@ -2831,7 +2224,7 @@ return table.freeze({
         ["maxUpgrade"] = 10,
         ["upgradePercent"] = 6.67,
     }),
-    ["schemaVersion"] = 11,
+    ["schemaVersion"] = 13,
     ["skills"] = table.freeze({
         table.freeze({
             ["damagePct"] = 1,

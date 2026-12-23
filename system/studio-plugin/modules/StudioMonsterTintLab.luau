@@ -352,8 +352,8 @@ local registryStatus = note(pixelPage,"Select a complete registered monster in E
 registryStatus.AutomaticSize=Enum.AutomaticSize.Y
 registryStatus.TextYAlignment=Enum.TextYAlignment.Top
 local function rarityName(key) return key:sub(1,1):upper()..key:sub(2) end
-local tierColors={origin=rgb(200,206,216),uncommon=rgb(101,182,107),rare=rgb(88,155,245),mystic=rgb(182,122,241),immortal=rgb(230,106,96),hero=rgb(233,188,85)}
-local tier = "origin"
+local tierColors={common=rgb(200,206,216),uncommon=rgb(101,182,107),rare=rgb(88,155,245),mystic=rgb(182,122,241),immortal=rgb(230,106,96),hero=rgb(233,188,85)}
+local tier = "common"
 local cards={}
 for i=1,3 do
     local line=row(pixelPage,48)
@@ -370,7 +370,7 @@ end
 local profileActions=row(pixelPage,30)
 local loadVariant=btn(profileActions,"Refresh / load",UDim2.fromScale(0,0),UDim2.new(.5,-3,1,0))
 local sourceToggle=btn(profileActions,"Atlas details ▸",UDim2.new(.5,3,0,0),UDim2.new(.5,-3,1,0))
-local profileState=note(pixelPage,"Choose a profile. Origin is the normal monster's color recipe.",0)
+local profileState=note(pixelPage,"Choose a profile. Common is the normal monster's color recipe.",0)
 profileState.AutomaticSize=Enum.AutomaticSize.Y
 profileState.TextYAlignment=Enum.TextYAlignment.Top
 local sourceDetails=note(pixelPage,"No source atlas loaded.",0)
@@ -384,7 +384,7 @@ end)
 local function registryReport(message) registryStatus.Text = tostring(message) end
 local function clearVariant()
     loadedVariant=nil; profileInfo=nil; previewError=nil; pendingSave=nil
-    tier="origin"
+    tier="common"
     local ok, slug=pcall(registry.selectedBase)
     registryReport(if ok then slug .. " · loading profiles" else tostring(slug))
     if refreshProfileUI then refreshProfileUI() end
@@ -406,7 +406,11 @@ refreshProfileUI=function()
         if index%2==1 then card.line.Visible=key~=nil end
         card.tile.Visible=key~=nil
         if not key then continue end
-        card.open.Text=rarityName(key)
+        local usage=0
+        for _,profile in ipairs(profileInfo and profileInfo.base.databaseProfiles or {}) do
+            if profile.rarity==key then usage+=1 end
+        end
+        card.open.Text=rarityName(key)..(usage>0 and (" · DB "..usage) or "")
         card.open.TextColor3=tierColors[key] or fg
         local item=profileInfo.items[key]
         local current=loadedVariant and loadedVariant.tier==key
@@ -711,6 +715,14 @@ local function loadProfile(key,discard)
         assert(discard or not profileDirty(),"Unsaved recipe · Save profile or Discard / reload first")
         local epoch=selectionEpoch
         local info=registry.inspect()
+        if not key then
+            local used={}
+            for _,profile in ipairs(info.base.databaseProfiles or {}) do used[profile.rarity]=true end
+            key="common"
+            for _,candidate in ipairs(info.profiles) do
+                if used[candidate] then key=candidate; break end
+            end
+        end
         assert(epoch==selectionEpoch and widget.Enabled and pixelPage.Visible and not unloading,"Selection changed; load again")
         local ok,snapshot,recipe=pcall(registry.load,key,info)
         if not ok then
@@ -800,7 +812,7 @@ refreshSelectionProfiles=function()
     task.defer(function()
         if epoch~=selectionEpoch or unloading or not widget.Enabled or not pixelPage.Visible or registryBusy or busy then return end
         local ok=pcall(registry.selectedBase)
-        if ok then loadProfile("origin",true) else refreshProfileUI() end
+        if ok then loadProfile(nil,true) else refreshProfileUI() end
     end)
 end
 nativeTab.Activated:Connect(function()

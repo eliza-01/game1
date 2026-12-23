@@ -1,0 +1,159 @@
+{
+  "revision": 17,
+  "drafts": [
+    {
+      "startItems": [
+        {
+          "itemId": 61,
+          "count": 1
+        }
+      ],
+      "title": "Зачистка",
+      "id": "quest_2",
+      "description": "",
+      "giverNpcId": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "turnInNpcId": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "objectives": [
+        {
+          "id": "step_1",
+          "type": "kill",
+          "count": 3,
+          "targetId": "monster_036"
+        }
+      ],
+      "dialogs": {
+        "offer": "Корни бродят тут понимаешь. Надо вырвать их с корнем. Штуки 3. Приступай. Вот тебе аванс.",
+        "active": "",
+        "ready": "",
+        "completed": "Молодчик!"
+      },
+      "rewards": {
+        "gold": 0,
+        "xp": 0,
+        "items": [
+          {
+            "itemId": 61,
+            "count": 10
+          }
+        ]
+      }
+    },
+    {
+      "title": "Построй дом!",
+      "id": "quest_3",
+      "description": "",
+      "giverNpcId": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "turnInNpcId": "npc_6de4624d878b4e7b9e7a4d77406b071b",
+      "objectives": [
+        {
+          "id": "step_1",
+          "type": "talk",
+          "count": 1,
+          "targetId": "npc_6de4624d878b4e7b9e7a4d77406b071b",
+          "dialogText": "Твои инструменты! ",
+          "itemActions": {
+            "give": [
+              {
+                "itemId": 39,
+                "count": 1
+              },
+              {
+                "itemId": 41,
+                "count": 1
+              },
+              {
+                "itemId": 61,
+                "count": 100
+              }
+            ]
+          },
+          "endsQuest": true
+        }
+      ],
+      "dialogs": {
+        "offer": "Джимм сделает тебе инструменты.",
+        "active": "",
+        "ready": "",
+        "completed": "Построй лачугу!"
+      },
+      "rewards": {
+        "gold": 0,
+        "xp": 0,
+        "items": []
+      }
+    },
+    {
+      "completionMode": "instant",
+      "authorTitle": "Получить меч",
+      "id": "quest_4",
+      "description": "",
+      "giverNpcId": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "turnInNpcId": "npc_7b6f92b8a5734282b50bde01ef420933",
+      "objectives": [],
+      "dialogs": {
+        "offer": "Ржавый. Надеюсь поможет.",
+        "active": "",
+        "ready": "",
+        "completed": ""
+      },
+      "rewards": {
+        "gold": 0,
+        "xp": 0,
+        "items": [
+          {
+            "itemId": 5,
+            "count": 1
+          },
+          {
+            "itemId": 1,
+            "count": 100
+          },
+          {
+            "itemId": 39,
+            "count": 1
+          },
+          {
+            "itemId": 61,
+            "count": 1000
+          },
+          {
+            "itemId": 49,
+            "count": 100
+          },
+          {
+            "itemId": 50,
+            "count": 100
+          },
+          {
+            "itemId": 51,
+            "count": 100
+          },
+          {
+            "itemId": 52,
+            "count": 100
+          },
+          {
+            "itemId": 53,
+            "count": 100
+          },
+          {
+            "itemId": 55,
+            "count": 100
+          },
+          {
+            "itemId": 57,
+            "count": 100
+          },
+          {
+            "itemId": 56,
+            "count": 100
+          },
+          {
+            "itemId": 58,
+            "count": 100
+          }
+        ]
+      }
+    }
+  ]
+}

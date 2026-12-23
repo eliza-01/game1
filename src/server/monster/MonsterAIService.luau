@@ -2,7 +2,7 @@ local Trace=require(script.Parent:WaitForChild("MonsterNavigationTrace"))
 -- Server-authoritative monster combat AI adapted from RobloxLineage.
 -- Contract: Aggro -> Chase -> Attack. While an authored attack is still active,
 -- a target that leaves weapon range is pursued directly without cancelling the
--- attack; the live target position is validated again on the Hit timeline event.
+-- attack; ordinary strikes keep their target lock at Hit, while special casts recheck range.
 local Demand = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("MnpcDemandLifecycle"))
 local Facing = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("ActorFacingTracker"))
 local TargetPolicy = require(script.Parent:WaitForChild("MonsterTargetPolicy"))
@@ -155,7 +155,7 @@ local function onDamaged(attacker: Model?, monster: Model, attempted: number, ap
     if applied > 0 then
         Navigation.NotifyDamage(agent,attacker)
     end
-    if agent.model:GetAttribute("MonsterSpawning") == true or agent.attacking or Retreat.Waiting(agent) then return end
+    if agent.model:GetAttribute("MonsterSpawning") == true or agent.attacking or agent.pendingNormalAttack or Retreat.Waiting(agent) then return end
     local targetRoot = rootOf(attacker)
     if not targetRoot then return end
     if horizontalDistance(agent.root.Position, targetRoot.Position) <= attackRadius(agent)
@@ -223,6 +223,7 @@ local function stepAgent(agent: any)
     end
     local targetRoot = rootOf(target)
     local distance = if targetRoot then horizontalDistance(agent.root.Position, targetRoot.Position) else 0
+    if targetRoot and AttackExecutor.StepPreparation(agent, target, AttackMovement) then return end
     if not agent.attacking and targetRoot and Retreat.Step(agent, targetRoot, now) then
         setState(agent, "Retreat")
         return

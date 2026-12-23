@@ -9,7 +9,7 @@ import math
 import re
 import uuid
 import threading
-from services import game_balance, monster_models, monster_rarity_balance, rarity_contract
+from services import game_balance, monster_models, rarity_contract
 import npc_definitions
 from services.npc_roles import placement_revision, valid_role_id
 from datetime import datetime, timezone
@@ -65,11 +65,18 @@ class MonsterSpawnStore:
         removed_aggro = renamed_rarity = False
         for record in manifest["records"].values():
             if self.kind == "monster" and "rarity" in record:
-                tier = rarity_contract.canonical(record["rarity"], rarity_contract.MONSTER_PROFILES,
+                tier = rarity_contract.canonical(record["rarity"] if record["rarity"] is not None else "common", rarity_contract.MONSTER_PROFILES,
                                                  rarity_contract.LEGACY_MONSTER)
-                if tier != record["rarity"]:
-                    record["rarity"] = tier
-                    changed = renamed_rarity = True
+                # Old spawn-specific rarity is retired. Never silently flatten
+                # a non-Common historical zone that disagrees with its profile.
+                if tier != "common":
+                    data = game_balance.load(self.root)
+                    row = (self._balance_row(record["balanceId"], data) if record.get("balanceId")
+                           else monster_models.primary(data, record.get("monsterSlug")))
+                    if not row or row["rarity"] != tier:
+                        raise ValueError("Migrate conflicting spawn rarity to its Database profile: " + record["spawnId"])
+                record.pop("rarity")
+                changed = renamed_rarity = True
             # M732: species owns aggro radius; retire old per-zone overrides.
             if self.kind == "monster" and "aggroRadiusStuds" in record:
                 del record["aggroRadiusStuds"]
@@ -87,7 +94,7 @@ class MonsterSpawnStore:
             if not backup.exists():
                 backup.write_bytes(self.manifest_path.read_bytes())
         if changed:
-            suffix = ".rarity.backup.json" if renamed_rarity else ".m732.backup.json" if removed_aggro else ".m396.backup.json"
+            suffix = ".profile-rarity.backup.json" if renamed_rarity else ".m732.backup.json" if removed_aggro else ".m396.backup.json"
             backup = self.manifest_path.with_suffix(suffix)
             if not backup.exists():
                 backup.write_bytes(self.manifest_path.read_bytes())
@@ -130,8 +137,6 @@ class MonsterSpawnStore:
             # Old records without an override inherit the current Database row.
             if record.get("balanceId"):
                 result["balanceId"] = record["balanceId"]
-            if record.get("rarity", "origin") != "origin":
-                result["rarity"] = record["rarity"]
             if "deathChase" in record:
                 result["deathChase"] = record["deathChase"]
             if "aggressive" in record:
@@ -143,7 +148,6 @@ class MonsterSpawnStore:
         marker.pop("npcDefinitionId", None)  # identity edits do not move a Studio marker
         marker.pop("homeRadiusStuds", None)
         marker.pop("aggressive", None)
-        marker.pop("rarity", None)  # gameplay setting, not marker geometry
         source = json.dumps(marker, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(source.encode("utf-8")).hexdigest()
 
@@ -270,16 +274,7 @@ class MonsterSpawnStore:
             result["spawnRadius"] = radius
             result["maxAlive"] = int(max_alive)
             if "rarity" in payload:
-                rarity = payload["rarity"]
-                if rarity not in monster_rarity_balance.PROFILES:
-                    raise ValueError("Invalid monster rarity")
-                # Legacy slug zones can only scale when the runtime has the same
-                # explicitly assigned primary Database row. No inferred level.
-                if rarity != "origin" and balance_row is None:
-                    data = game_balance.load(self.root)
-                    if monster_models.primary(data, monster["slug"]) is None:
-                        raise ValueError("Non-Origin spawn requires a Database balance row")
-                result["rarity"] = rarity
+                raise ValueError("Monster rarity is owned by the Database profile, not a spawn")
             if balance_row is not None:
                 result["balanceId"] = balance_row["id"]
                 for key in ("aggressive", "deathChase"):
@@ -311,6 +306,7 @@ class MonsterSpawnStore:
             name = row["nameEn"] or row["id"]
             value["monsterName"] = name
             value["level"] = row["level"]
+            value["rarity"] = row["rarity"]
             value["monster"] = {"slug": model["slug"] if model else "", "name": name,
                                 "nameRu": row["nameRu"], "status": model["status"] if model else "UNREGISTERED"}
             value["readiness"] = ready
@@ -341,6 +337,7 @@ class MonsterSpawnStore:
             binding = row["id"] if row else None
             value["legacyBalanceId"] = binding
             value["level"] = row["level"] if row else None
+            value["rarity"] = row["rarity"] if row else "common"
             value["monsterName"] = value["monster"]["name"]
             value.setdefault("deathChase", bool(row and row["deathChase"]))
         studio_sync = record.get("studioSync") or {}
@@ -380,8 +377,7 @@ class MonsterSpawnStore:
                 group["levels"].sort(key=lambda r: (r["level"], r["type"], r["id"]))
             records = [self._record_view(r, data, resolver) for r in self._load()["records"].values()]
             return {"species": catalog, "records": records,
-                    "monsterRarityLimits": monster_rarity_balance.limits(),
-                    "monsterRarityOffsets": data["monsterRarityOffsets"],
+                    "monsterRarities": list(rarity_contract.MONSTER_PROFILES),
                     "defaults": dict(MONSTER_SPAWN_DEFAULTS)}
 
     def studio_apply(self, payload):
@@ -410,7 +406,7 @@ class MonsterSpawnStore:
             merged = {**MONSTER_SPAWN_DEFAULTS, **(existing or {}), **payload}
             if type(merged["enabled"]) is not bool:
                 raise ValueError("Enabled must be a boolean")
-            # Fixed rarity belongs to the zone, not the chosen visual/base row.
+            # Rarity belongs to the Database profile; zone authoring owns placement.
             record = self._validate(merged)
             view = self._record_view(record)
             # Only a successful HTTP save projects the record; no reverse bridge
@@ -457,7 +453,7 @@ class MonsterSpawnStore:
         if not isinstance(updates, list) or not updates:
             raise ValueError("No zone changes")
         editable = {"balanceId", "spawnRadius", "maxAlive", "aggressive",
-                    "deathChase", "homeRadiusStuds", "respawnSeconds", "enabled", "rarity"}
+                    "deathChase", "homeRadiusStuds", "respawnSeconds", "enabled"}
         with self._lock:
             manifest = self._load()
             records = dict(manifest["records"])
@@ -480,9 +476,6 @@ class MonsterSpawnStore:
                     if key in {"aggressive", "deathChase", "enabled"}:
                         if type(value) is not bool:
                             raise ValueError(f"{key} must be a boolean")
-                    elif key == "rarity":
-                        if value not in monster_rarity_balance.PROFILES:
-                            raise ValueError("Invalid monster rarity")
                     elif key == "balanceId":
                         if not isinstance(value, str) or not value:
                             raise ValueError("Select a Database monster and level")

@@ -3,7 +3,7 @@ JSON is the editable source; the immutable Luau registry is its projection.
 """
 from __future__ import annotations
 from copy import deepcopy
-from services import skill_balance, monster_models, monster_rarity_balance, rarity_contract
+from services import skill_balance, monster_models, rarity_contract
 import hashlib
 import json
 import math
@@ -38,7 +38,7 @@ def number(v, lo, hi, label, integral=True):
 
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) != {'schemaVersion','rules','levels','weapons','armor','monsters','weaponBindings','monsterModels','monsterStub','test','skills','monsterRarityOffsets','monsterLoot','monsterDebuffs'} or data['schemaVersion'] != 11:
+    if not isinstance(data, dict) or set(data) != {'schemaVersion','rules','levels','weapons','armor','monsters','weaponBindings','monsterModels','monsterStub','test','skills','monsterLoot','monsterDebuffs'} or data['schemaVersion'] != 13:
         raise ValueError('Invalid balance schema')
     if not isinstance(data['rules'], dict) or set(data['rules']) != set(RULES):
         raise ValueError('Invalid rules')
@@ -49,15 +49,20 @@ def validate(data):
     for axis in ('x','y','z'): number(data['test'][axis], -100000, 100000, axis, False)
     number(data['test']['yaw'], -360, 360, 'yaw', False)
     number(data['test']['maxGroup'], 1, 12, 'maxGroup')
-    counts = {'levels': 35, 'weapons': 35, 'armor': 8, 'monsters': 70}
+    counts = {'levels': 35, 'weapons': 35, 'armor': 8}
+    reference_count = 2 * counts['levels']
     for group, fields in FIELDS.items():
         rows = data[group]
-        if not isinstance(rows, list) or len(rows) != counts[group]:
+        if not isinstance(rows, list): raise ValueError(f'{group}: expected rows')
+        if group == 'monsters':
+            if not reference_count <= len(rows) <= 9999:
+                raise ValueError('Monsters: 70 reference profiles required; max 9999 profiles')
+        elif len(rows) != counts[group]:
             raise ValueError(f'{group}: expected {counts[group]} rows')
         for i, row in enumerate(rows, 1):
             extra = {'level'} if group == 'levels' else {'id'}
             if group == 'monsters':
-                extra |= {'type','nameEn','nameRu','aggressive','deathChase'}
+                extra |= {'type','nameEn','nameRu','aggressive','deathChase','rarity'}
                 if isinstance(row, dict) and 'combatType' in row: extra.add('combatType')
             if group == 'weapons':
                 extra |= {'type','rarity'}
@@ -70,10 +75,11 @@ def validate(data):
                     raise ValueError('Level sequence / cap invalid')
             else:
                 prefix = {'weapons':'weapon','armor':'armor','monsters':'monster'}[group]
-                if row['id'] != f'{prefix}_{i:03d}': raise ValueError(f'{group}: stable ID required')
+                if row['id'] != (f'monster_{i:04d}' if group == 'monsters' else f'{prefix}_{i:03d}'): raise ValueError(f'{group}: stable ID required')
             for field, (lo, hi) in fields.items():
                 number(row[field], lo, hi, f'{group}.{i}.{field}', field not in ('radius','arc','critChance','aggroRadiusStuds','attackBonus'))
             if group == 'monsters':
+                if row['rarity'] not in rarity_contract.MONSTER_PROFILES: raise ValueError('Invalid monster rarity')
                 if type(row['aggressive']) is not bool: raise ValueError('Invalid monster aggressive flag')
                 if type(row['deathChase']) is not bool: raise ValueError('Invalid monster Death Chase flag')
                 for field in ('nameEn','nameRu'):
@@ -81,9 +87,11 @@ def validate(data):
                     if not isinstance(name,str) or len(name)>100 or name != name.strip() or any(ord(c)<32 for c in name):
                         raise ValueError('Invalid monster name')
                 expected_type = 'melee' if i <= 35 else 'ranged'
-                if row['type'] != expected_type or row['level'] != (i - 1) % 35 + 1:
+                if row['type'] not in ('melee','ranged'):
+                    raise ValueError('Invalid monster type')
+                if i <= reference_count and (row['type'] != expected_type or row['level'] != (i - 1) % 35 + 1):
                     raise ValueError('Monster type / level sequence invalid')
-                # Stable type is the numeric rarity/calibration lane, not the live AI behavior.
+                # Stable type is the numeric calibration lane, not the live AI behavior.
                 combat_type = row.get('combatType', row['type'])
                 if combat_type not in ('melee', 'ranged'):
                     raise ValueError('Invalid monster combat type')
@@ -134,8 +142,6 @@ def validate(data):
         raise ValueError('Invalid monster stub reference')
     skill_balance.validate(data, number)
     validate_monster_debuffs(data)
-    monster_rarity_balance.validate_offsets(data['monsterRarityOffsets'], number)
-    monster_rarity_balance.curve(data, number, FIELDS['monsters'])
     return data
 
 
@@ -237,7 +243,6 @@ def _lua(value, depth=0):
 def render(data):
     projection = deepcopy(validate(data))
     projection['rarityTiers'] = list(rarity_contract.TIERS)
-    projection['monsterRarityCurve'] = monster_rarity_balance.curve(data, number, FIELDS['monsters'])
     return '-- Generated from config/balance/gameplay.json. Edit Database, not this file.\nreturn '+_lua(projection)+'\n'
 
 
@@ -270,6 +275,14 @@ def migrate_saved_monster_delays(data):
     if normalized.get('schemaVersion') == 10:
         skill_balance.migrate_periodic_rates(normalized, number)
         normalized['schemaVersion'] = 11
+    if normalized.get('schemaVersion') == 11:
+        for row in normalized['monsters']: row['rarity'] = 'common'
+        normalized.pop('monsterRarityOffsets', None)
+        normalized['schemaVersion'] = 12
+    if normalized.get('schemaVersion') == 12:
+        from services.monster_identity import migrate_balance
+        normalized = migrate_balance(normalized)
+        normalized['schemaVersion'] = 13
     for row in normalized['monsters']:
         if not isinstance(row, dict):
             raise ValueError('Invalid monster row in balance snapshot')
@@ -280,7 +293,6 @@ def migrate_saved_monster_delays(data):
 def migrate_saved_rarities(data):
     """Translate historical data before rendering; normal editor writes stay strict."""
     normalized = migrate_saved_monster_delays(data)
-    normalized['monsterRarityOffsets'] = rarity_contract.migrate_offsets(data['monsterRarityOffsets'])
     for row in normalized['weapons']:
         row['rarity'] = rarity_contract.canonical(row['rarity'], RARITIES, rarity_contract.LEGACY_WEAPON)
     return validate(normalized)
@@ -323,6 +335,8 @@ def save(data, expected, models, monsters):
         previous = load()
         if digest(previous) != expected: raise ValueError('Balance changed elsewhere; refresh')
         data = validate(data)
+        if len(data['monsters']) < len(previous['monsters']):
+            raise ValueError('Monster deletion is not supported; existing IDs must be preserved')
         check_bindings(data, models, monsters)
         old_source = SOURCE.read_text(encoding='utf-8')
         old_output = OUTPUT.read_text(encoding='utf-8')

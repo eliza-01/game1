@@ -33,6 +33,8 @@
   }
   function card(tier,sourceRow){
     const row=profile(tier), sources=sourceRow?.sources||{}, n=Object.keys(sources).length;
+    const profiles=(sourceRow?.databaseProfiles||[]).filter(p=>p.rarity===tier);
+    const assigned=profiles.length?'Database: '+profiles.map(p=>'Lv.'+p.level+' '+(p.nameEn||p.id)).join(', '):'Not assigned in Database';
     const count=Object.keys(row?.appearance?.atlases||{}).length;
     const review=!!row&&(!row.canEnable||row.status==='REVIEW');
     const disabled=busy||!row||(!row.enabled&&!row.canEnable);
@@ -45,8 +47,8 @@
     const key=slug+'|'+tier;
     const runtimeLabels={EXPORTED:'Exported · next Play / native not verified',SOURCE:'Source · neutral recipe',OFF:'Source · processing OFF',REVIEW:'Review required',PENDING_EXPORT:'Saved · export pending'};
     const runtimeLabel=row?runtimeLabels[row.runtimeState]||'Recipe saved · refresh agent':'No runtime recipe';
-    return `<article class="mtp-card mtp-${tier}">
-      <div class="mtp-card-head"><div><h4><span class="mtp-dot" aria-hidden="true"></span>${rarityName(tier)}</h4><small>${tier==='origin'?'Normal monster · base color':'Rarity · independent color'}</small></div><span class="mtp-state ${review?'mtp-warn':''}">${html(state)}</span></div>
+    return `<article class="mtp-card mtp-${tier}" data-rarity-tier="${tier}">
+      <div class="mtp-card-head"><div><h4><span class="mtp-dot" aria-hidden="true"></span>${rarityName(tier)}</h4><small>${html(assigned)}</small></div><span class="mtp-state ${review?'mtp-warn':''}">${html(state)}</span></div>
       <label class="mtp-switch"><input type="checkbox" data-mtp-toggle="${tier}" ${row?.enabled?'checked':''} ${disabled?'disabled':''}><span>Atlas processing</span><strong>${row?.enabled?'ON':'OFF'}</strong></label>
       <div class="mtp-recipe"><b>${html(summary)}</b><small>${html(runtimeLabel)}</small><small>${row?`${count} saved / ${n} current source slots · ${row.previewCount||0} preview(s)`:'Select this profile in Studio and save a recipe.'}</small>${review?'<small class="mtp-warn">Saved recipe requires review; it is not runtime-ready.</small>':''}</div>
       ${sample?`<div class="mtp-preview-slot"><small>Atlas · ${html(first[0])}</small>${sample}</div>`:`<div class="mtp-preview-empty">${row?'No saved preview · re-save in Tint Lab':'No atlas processing saved'}</div>`}

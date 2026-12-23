@@ -87,9 +87,9 @@ assert(wolf.Visible and toad.Visible and gremlin.Visible and unknown.Visible and
 nameButton.Activated.fire(); nameButton.Activated.fire()
 assert(wolf.LayoutOrder < toad.LayoutOrder and toad.LayoutOrder < gremlin.LayoutOrder)
 assert(sortKey=="name" and descending)
-local species={nameEn="",key="monster_001",levels={{level=10},{level=2},{level=4}}}
+local species={nameEn="",key="monster_0001",levels={{level=10},{level=2},{level=4}}}
 assert(minimumLevel(species)==2 and species.levels[1].level==10)
-assert(speciesName(species)=="monster_001" and minimumLevel({levels={}})==nil)
+assert(speciesName(species)=="monster_0001" and minimumLevel({levels={}})==nil)
 query("toad")
 local section2, add2, finish2, update2=pickerControls()
 local choices=section2("Legacy")

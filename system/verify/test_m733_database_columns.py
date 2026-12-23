@@ -69,10 +69,10 @@ class DatabaseColumnsM733(unittest.TestCase):
         ids=['balance-tabs','balance-content','balance-save','balance-status','balance-reload','balance-movement-disclosure','database-view','balance-panel','database-history-panel','balance-logs-panel','nav-balance','nav-asset-audit','nav-balance-logs','balance-logs-refresh']
         p.set_content(''.join(f'<button id="{i}"></button>' if i in ['balance-save','balance-reload'] else f'<div id="{i}"></div>' for i in ids)+'<input id="balance-search">')
         data=json.loads((ROOT/'config/balance/gameplay.json').read_text(encoding='utf8'))
-        snap={'balance':data,'revision':'test','monsterModels':[],'stubModels':[],'weaponModels':[], 'weaponRarities':['common','uncommon','rare','mystic','immortal','hero'], 'monsterRarityLimits':{'tiers':['origin','uncommon','rare','mystic','immortal','hero'],'baseLevelCap':35,'maxOffset':49,'maxEffectiveLevel':84}}
-        spawn={'records':[dict(spawnId='spawn-123456789abc',placeId=42,mapKey='main',position=dict(x=1,y=2,z=3),balanceId=data['monsters'][0]['id'],spawnRadius=20,maxAlive=3,aggressive=True,deathChase=False,homeRadiusStuds=140,respawnSeconds=10,enabled=True)],'species':[dict(key='toad',nameEn='Toad',levels=[data['monsters'][0]])], 'monsterRarityLimits':snap['monsterRarityLimits'], 'monsterRarityOffsets':data['monsterRarityOffsets']}
-        p.evaluate('''([s,z])=>{window.$=id=>document.getElementById(id);window.snap=s;window.zones=z;window.saved=null;window.game1RenderCharacterStartup=()=>{};window.request=async(url,opt)=>{if(url==='/api/balance'){if(opt){saved=JSON.parse(opt.body);snap.balance=saved.balance;zones.monsterRarityOffsets=snap.balance.monsterRarityOffsets}return snap}if(url==='/api/monster-spawns/catalog')return zones;if(url==='/api/rescue-routes')return {maps:{}};throw Error(url)}}''',[snap,spawn])
-        for name in ['database-table.js','monster-model-editor.js','skill-editor.js','game-balance.js']:self.load(name)
+        snap={'balance':data,'revision':'test','monsterModels':[],'stubModels':[],'weaponModels':[], 'weaponRarities':['common','uncommon','rare','mystic','immortal','hero'], 'monsterRarities':['common','uncommon','rare','mystic','immortal','hero']}
+        spawn={'records':[dict(spawnId='spawn-123456789abc',placeId=42,mapKey='main',position=dict(x=1,y=2,z=3),balanceId=data['monsters'][0]['id'],spawnRadius=20,maxAlive=3,aggressive=True,deathChase=False,homeRadiusStuds=140,respawnSeconds=10,enabled=True)],'species':[dict(key='toad',nameEn='Toad',levels=[data['monsters'][0]])], 'monsterRarities':snap['monsterRarities']}
+        p.evaluate('''([s,z])=>{window.$=id=>document.getElementById(id);window.snap=s;window.zones=z;window.saved=null;window.game1RenderCharacterStartup=()=>{};window.request=async(url,opt)=>{if(url==='/api/balance'){if(opt){saved=JSON.parse(opt.body);snap.balance=saved.balance}return snap}if(url==='/api/monster-spawns/catalog')return zones;if(url==='/api/rescue-routes')return {maps:{}};throw Error(url)}}''',[snap,spawn])
+        for name in ['database-table.js','monster-model-editor.js','monster-profile-editor.js','skill-editor.js','game-balance.js']:self.load(name)
         p.evaluate('game1BalanceOpen()')
         def tab(name):
             p.locator('#balance-tabs').get_by_role('button',name=name,exact=True).click()
@@ -89,7 +89,7 @@ class DatabaseColumnsM733(unittest.TestCase):
         self.assertIn('Lv. 9–43',p.locator('.balance-rarity').inner_text())
         self.assertTrue(p.locator('[data-rarity-offset=origin]').is_disabled())
         p.locator('#balance-save').click();p.wait_for_function('saved.balance.monsterRarityOffsets.uncommon===8')
-        self.assertEqual(p.evaluate('saved.balance.monsters.length'),70)
+        self.assertEqual(p.evaluate('saved.balance.monsters.length'),len(data['monsters']))
         for name in ['Monsters','Weapons','Armor','Weapon bindings','Skills','Spawn Zones','Rescue Routes']:tab(name)
         tab('Skills');p.locator('.database-skill-tabs').get_by_role('button',name='Debuff',exact=True).click();p.locator('th[data-column=duration]').wait_for();p.locator('.database-skill-tabs').get_by_role('button',name='Monster',exact=True).click();p.locator('th[data-column=skill]').first.wait_for()
         tab('Levels');self.assertEqual(p.locator('th[data-column=level]').get_attribute('aria-sort'),'descending');self.assertEqual(p.locator('th[data-column]').evaluate_all('(hs)=>hs.map(h=>h.dataset.column)'),['level','hp','attackBonus','totalXp','xpNext'])

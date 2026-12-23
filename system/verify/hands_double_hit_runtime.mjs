@@ -7,7 +7,7 @@ const paths={
  AttackService:'server/combat',AttackDamageResolver:'server/combat',AttackSessionStore:'server/combat',DamageService:'server/combat',
  MeleeHitPlan:'shared/combat',AttackTimelineData:'shared/combat',AttackTimelineConfig:'shared/combat',
  CharacterAttackCadence:'shared/combat',CharacterAttackHitEnd:'shared/combat',
- CharacterAnimationRegistry:'shared/character',CharacterAnimationVariantMerge:'shared/character',CriticalStats:'shared/balance',
+ CharacterAnimationRegistry:'shared/character',CharacterAnimationVariantMerge:'shared/character',CriticalStats:'shared/balance', HeldEquipmentPolicy:'shared/weapon',
 };
 const pre=`
 local function signal()
@@ -59,7 +59,7 @@ local cache={
  GameplayAttackFallback={ClipId="disabled",Allowed=function()return false end},
  AttackAimGeometry={Normalize=function()return nil,nil end,HeadshotSegment=function()return nil,nil end},
  MeleeMovingFacing={Resolve=function(look)return look end},
- BowAimGeometry={},BowProjectileConfig={},BowHitscanService={},
+ BowAimGeometry={},BowProjectileConfig={},BowHitscanService={},BowAmmoService={Start=noop},
  CombatContactEvents={HasWorld=function()return false end,Actor=noop},MeleeEnvironmentContact={},
  LandscapeSwayService={MeleeArc=noop},GatheringService={},EntityHitboxService={},HostilePursuitRegistry={},
  AttackFeedbackTargeting={Evaluate=function()return "valid" end},
@@ -160,6 +160,16 @@ for _,set in ipairs({"1hs","2hs"}) do
  waitUntil(start+t.duration)
  assert(#events==1 and events[1].applied==17)
 end
+local blockedPlayer={Name="Fishing fixture"}
+local rodActor=actor("human_male");blockedPlayer.Character=rodActor
+local rodRoot=obj("BasePart","RootCollider");rodRoot.CFrame={LookVector={}};rodRoot.Parent=rodActor
+rodActor:SetAttribute("AnimationProfileId","human_male")
+rodActor:SetAttribute("AnimationWeaponSet","1hs")
+rodActor:SetAttribute("EquippedWeaponType","fishing_rod")
+rodActor:SetAttribute("AttackSpeed",100);rodActor:SetAttribute("Damage",25)
+local prior=#events
+intent:Fire(blockedPlayer,{clipId="human_male__weapon__1hs__attack__01",clientAttackId=999})
+assert(rodActor:GetAttribute("AttackEndsAt")==nil and #events==prior,"valid combat clip rejected while holding rod")
 return true
 `;
 const vm=await LuauState.createAsync();

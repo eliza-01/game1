@@ -12,6 +12,7 @@ const sources = {
   View: 'src/client/inventory/RewardReceiptView.luau',
   ProgressionToastView: 'src/client/combat/ProgressionToastView.luau',
   Feedback: 'src/client/inventory/ItemInventoryFeedback.luau',
+  RarityPalette: 'src/shared/balance/RarityPalette.luau', ItemRarity: 'src/shared/items/ItemRarity.luau',
 };
 const view = read(sources.View);
 const layer = Number(view.match(/DISPLAY_ORDER = (\d+)/)[1]);
@@ -61,10 +62,10 @@ local game={GetService=function(_,name) return ({Players=Players, ReplicatedStor
 local script=child(nil,"script")
 script.Parent=child(nil,"parent")
 script.Parent.Parent=child(nil,"client")
-local task={delay=function(seconds,fn) assert(seconds > .5 and seconds < 1.5);table.insert(timers,fn) end}
+local task={delay=function(seconds,fn) assert(math.abs(seconds-2.95)<.00001);table.insert(timers,fn) end}
 local UDim,UDim2,Vector2,Color3={new=function(a,b)return {a,b}end},{fromScale=function(x,y)return {x=x,y=y}end,
     fromOffset=function(x,y)return {x=x,y=y}end},{new=function(x,y)return {x=x,y=y}end},{fromRGB=function(...)return {...}end}
-local Enum={Font={GothamBold="bold"},ScreenInsets={DeviceSafeInsets="safe"}}
+local Enum={Font={GothamBold="bold"},ScreenInsets={DeviceSafeInsets="safe"},TextTruncate={AtEnd="end"}}
 local Instance={}
 function Instance.new(class)
     local propertySignals={}
@@ -111,12 +112,14 @@ local modules = {
     HudIcons={Has=function(key) return key=="wood" or key=="Coins" or key=="axe" end,
         Mount=function(_,icon) table.insert(mounted,icon) end},
     LanguageState=language,
+    FishSpecies={Get=function(slug) if slug=="fish_salmon" then return {rarity="rare"} end end},
     ItemCatalog={Get=function(id)
         return ({[1]={slug="wood",name="Wood",iconKey="wood",kind="material",maxStack=8},
             [2]={slug="planks",name="Planks",iconKey="planks",kind="material",maxStack=8},
-            [39]={slug="newbie_axe",name="Axe",iconKey="axe",kind="tool",maxStack=1}})[id]
+            [39]={slug="newbie_axe",name="Axe",iconKey="axe",kind="tool",maxStack=1,balanceId="weapon_035"},
+            [76]={slug="fish_salmon",name="Salmon",iconKey="",kind="material",maxStack=100}})[id]
     end},
-    Balance={LevelForXP=function()return 1 end,Threshold=function()return 0 end, Level=function()return {xpNext=60} end},
+    Balance={Weapon=function(id) if id=="weapon_035" then return {rarity="uncommon"} end end,LevelForXP=function()return 1 end,Threshold=function()return 0 end, Level=function()return {xpNext=60} end},
     DevInventoryConfig={InventorySlots=3,StarterTypes={1}}, StudioEconomyMode={Enabled=false},
     ConsumableUse={Resolve=function() return nil end}, WoodCarryService={Start=function()end,SetCount=function()end},
     ServerEventOrder={Next=function()return 1 end}, HouseKeys={Snapshot=function() return {} end},
@@ -127,6 +130,9 @@ modules.FloatingResourceFeedback={Show=function(rows) losses+=#rows end,Notice=f
 local function require(ref) return assert(modules[ref.Name],ref.Name) end
 local mods={}
 ${modules}
+modules.RarityPalette=mods.RarityPalette()
+-- Our fixture node hierarchy stands in for the shared root used in the real module.
+modules.ItemRarity=mods.ItemRarity()
 local rewards=mods.Rewards()
 modules.RewardReceipts=rewards
 modules.ProgressionToastView=mods.ProgressionToastView()
@@ -137,13 +143,13 @@ modules.ItemStackInventory=mods.Stack()
 local inventory=mods.Inventory();inventory.Start()
 local previous=remotes.ItemInventoryChanged
 local controller=mods.Feedback();controller.Start();controller.Start()
-local screen,box,caption,count=named("Game1RewardReceipt"),named("Receipt"),named("Received"),named("Quantity")
+local screen,box,nameLabel,count=named("Game1RewardReceipt"),named("Receipt"),named("ItemName"),named("Quantity")
 local small,tiny=named("InventoryReceipt"),named("AcquiredQuantity")
 local function runTimer() local run=table.remove(timers,1);assert(run);run() end
 local function changed(object,key)object:GetPropertyChangedSignal(key):Fire()end
 assert(screen.DisplayOrder==${layer} and screen.DisplayOrder>1000 and screen.ScreenInsets=="safe" and screen.WorldInputPassthrough)
 assert(box.AnchorPoint.x==.5 and box.AnchorPoint.y==0 and not box.Visible)
-assert(not screen.Enabled and not box.Active and not box.Selectable and not caption.AutoLocalize)
+assert(not screen.Enabled and not box.Active and not box.Selectable and not nameLabel.AutoLocalize)
 assert(small.BackgroundTransparency==1 and not small.Active and not tiny.Interactable and tiny.TextSize==14)
 local progression=mods.Progress()
 progression.Publish(character,10,25,false)
@@ -186,10 +192,11 @@ assert(not inventory.GrantBatch(1,{[player]=16}))
 assert(full==2 and #packets==2)
 -- Same material in both routes is not merged across provenance.
 assert(inventory.Grant(player,{[1]=1},false,"quest"))
-assert(box.Visible and small.Visible and count.Text=="x1" and tiny.Text=="x7" and packets[3].source=="quest")
-assert(box.Position.x==160 and box.Position.y==8 and small.Position.y~=box.Position.y) -- XP hidden/unavailable: safe fallback only for the big toast.
+assert(box.Visible and small.Visible and count.Text=="+1" and nameLabel.Text=="Wood" and tiny.Text=="x7" and packets[3].source=="quest")
+assert(box.Position.x==160 and box.Position.y==10 and small.Position.y~=box.Position.y) -- XP hidden/unavailable: safe fallback only for the big toast.
 locale="en-us";language.Changed:Fire()
-assert(caption.Text=="Received" and box.Size.x<=296)
+assert(box.Size.x<=296 and box.BackgroundColor3[1]==0 and box.BackgroundTransparency==0 and not nameLabel.TextScaled and not nameLabel.TextWrapped)
+assert(count.Position.x<named("RewardIcon").Position.x and named("RewardIcon").Position.x<nameLabel.Position.x)
 progression.Publish(character,15,28,true)
 progression.Publish(character,20,30,true)
 progression.Publish(character,20,29,false)
@@ -197,12 +204,12 @@ rewards.Items(player,{{itemId=39,amount=1},{itemId=1,amount=-2}})
 rewards.Gold(character,2,"quest")
 assert(#packets==7 and packets[4].source==nil and packets[5].source==nil and packets[7].source=="quest")
 runTimer();assert(tiny.Text=="x5")
-runTimer();assert(count.Text=="x2" and caption.Text=="Received" and box.Visible)
+runTimer();assert(count.Text=="+2" and nameLabel.Text=="Gold" and box.Visible)
 runTimer();assert(tiny.Text=="x1" and small.Visible)
 runTimer();assert(not box.Visible and small.Visible and screen.Enabled)
 runTimer();assert(not screen.Enabled and #timers==0)
 assert(inventory.Convert(player,{[1]=1},{[2]=2}))
-assert(screen.Enabled and small.Visible and not box.Visible and tiny.Text=="Boards x2" and not named("AcquiredIcon").Visible)
+assert(screen.Enabled and small.Visible and not box.Visible and tiny.Text=="x2" and named("AcquiredName").Text=="Boards" and not named("AcquiredIcon").Visible)
 runTimer();assert(not screen.Enabled and #timers==0)
 assert(inventory.Take(player,{[2]=1}) and not screen.Enabled)
 local beforePurchase=#packets
@@ -210,13 +217,30 @@ assert(not inventory.Convert(player,{[1]=7},{[2]=1},"purchase"))
 assert(#packets==beforePurchase and not screen.Enabled)
 assert(inventory.Convert(player,{[1]=1},{[2]=1},"purchase"))
 assert(#packets==beforePurchase+1 and packets[#packets].source=="purchase")
-assert(screen.Enabled and box.Visible and not small.Visible and count.Text=="x1")
+assert(screen.Enabled and box.Visible and not small.Visible and count.Text=="+1" and nameLabel.Text=="Boards")
+runTimer();assert(not screen.Enabled and #timers==0)
+rewards.Items(player,{{itemId=2,amount=1}},nil,"fishing")
+assert(box.Visible and not small.Visible and count.Text=="+1" and nameLabel.Text=="Boards" and nameLabel.TextColor3[1]==200 and not named("RewardIcon").Visible and packets[#packets].source=="fishing")
+runTimer();assert(not screen.Enabled and #timers==0)
+local beforeMiss=#packets
+locale="ru-ru"
+rewards.FishingMiss(player,character)
+assert(#packets==beforeMiss+1 and packets[#packets].outcome=="escaped" and packets[#packets].items==nil)
+assert(box.Visible and not small.Visible and not count.Visible and not named("RewardIcon").Visible and nameLabel.Text=="Рыба уплыла")
+locale="en-us";language.Changed:Fire()
+assert(nameLabel.Text=="The fish got away" and not count.Visible)
+rewards.FishingMiss(player,character)
+runTimer();assert(box.Visible and not count.Visible and nameLabel.Text=="The fish got away")
+runTimer();assert(not screen.Enabled and #timers==0)
+rewards.Items(player,{{itemId=76,amount=5}},nil,"fishing")
+assert(box.Visible and count.Visible and count.Text=="+5" and nameLabel.Text=="Salmon" and nameLabel.TextColor3[1]==88 and nameLabel.TextColor3[2]==155)
 runTimer();assert(not screen.Enabled and #timers==0)
 rewards.Items(player,{{itemId=39,amount=1}})
 rewards.Items(player,{{itemId=1,amount=1}},nil,"quest")
 player.CharacterRemoving:Fire(character);assert(not screen.Enabled)
 player.Character=model()
 runTimer();runTimer()
+rewards.FishingMiss(player,character)
 rewards.Items(player,{{itemId=1,amount=1}},character)
 remotes.RewardReceipt.OnClientEvent:Fire({character=character, gold=200, source="quest"})
 assert(not screen.Enabled and #timers==0)

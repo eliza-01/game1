@@ -179,7 +179,7 @@ function Controller.Attach(wallet, plate)
         local key = watched and watched:GetAttribute(equipmentKey)
         return if key == "" then nil else key
     end
-    local function identity(item) return item and (item.instanceId or item.itemId or item.slug) end
+    local identity = Bindings.Identity
     local function actionFor(row)
         if not row then return nil end
         if row.skillId then return "skill" end
@@ -417,7 +417,7 @@ function Controller.Attach(wallet, plate)
             or (inspectionClick and (inspectionClick.id~=id or inspectionClick.index~=index)) then
             inspectionClick=nil
         end
-        local assignable=open and action~=nil
+        local assignable=row~=nil and (open or shortcut)
         drag={kind=kind,index=index,button=button,input=input,device=device,row=row,id=id,
             origin=position,moving=false,assignable=assignable,
             threshold=if device==Enum.UserInputType.Touch then 9 else 4}
@@ -504,7 +504,7 @@ function Controller.Attach(wallet, plate)
         if identity(row)~=state.id then inspectionClick=nil; return end
         if state.moving or (position-state.origin).Magnitude>=state.threshold then
             inspectionClick=nil
-            if open and state.assignable and state.device~=Enum.UserInputType.MouseButton2 then
+            if state.assignable and state.device~=Enum.UserInputType.MouseButton2 then
                 local target,toDock=view.ShortcutAt(position)
                 if target then
                     -- A visible foreground shortcut owns drops over a hand
@@ -515,10 +515,14 @@ function Controller.Attach(wallet, plate)
                     elseif row.skillId then bindings.AssignSkill(target,row,toDock)
                     elseif not toDock then bindings.Assign(target,row.slot) end
                     render()
-                elseif view.IsHandTarget(position) then
+                elseif open and view.IsHandTarget(position) and (actionFor(row)=="equip" or actionFor(row)=="unequip") then
                     -- Either slot requests the same main loadout. Its server-confirmed
                     -- weapon profile chooses the hands; a drop never toggles or consumes.
                     if state.kind~="hand" and actionFor(row)=="equip" then useRow(row,false) end
+                elseif state.kind=="hotbar" or state.kind=="dock" then
+                    -- A shortcut dragged away is only unbound; no inventory mutation.
+                    bindings.Clear(state.index,state.kind=="dock")
+                    render()
                 end
             end
             return
@@ -528,7 +532,9 @@ function Controller.Attach(wallet, plate)
         if state.kind=="hotbar" or state.kind=="dock" then
             local inDock=state.kind=="dock"
             if secondary and open then bindings.Clear(state.index,inDock); render()
-            elseif not secondary and (not inDock or not open) then useRow(row,not inDock) end
+            elseif not secondary and (not inDock or not open) then
+                if row and not actionFor(row) then inspect(row) else useRow(row,not inDock) end
+            end
         elseif open then
             if secondary then useRow(row,state.kind=="hand")
             elseif state.kind=="social" or state.kind=="skill" then useRow(row,false)
@@ -550,7 +556,8 @@ function Controller.Attach(wallet, plate)
         if not index then return Enum.ContextActionResult.Pass end
         if state == Enum.UserInputState.Begin then
             inspectionClick=nil
-            useRow(rowAt("hotbar",index),true)
+            local row=rowAt("hotbar",index)
+            if row and not actionFor(row) then inspect(row) else useRow(row,true) end
         end
         return Enum.ContextActionResult.Sink
     end, false, Enum.ContextActionPriority.High.Value + 1, table.unpack(KEYS)) end

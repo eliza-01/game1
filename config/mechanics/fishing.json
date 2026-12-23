@@ -1,0 +1,23 @@
+{
+  "MaxDistanceStuds": 20,
+  "CastDistanceStuds": 40,
+  "TugCountMin": 2,
+  "TugCountMax": 4,
+  "TugIntervalMs": 2500,
+  "CatchChancePercent": 85,
+  "FirstBiteDelayMinMs": 3000,
+  "FirstBiteDelayMaxMs": 6000,
+  "NextCastDelayMs": 700,
+  "DisplaySeconds": 5,
+  "CommonWeight": 70,
+  "UncommonWeight": 20,
+  "RareWeight": 7,
+  "MysticWeight": 2,
+  "ImmortalWeight": 0.8,
+  "HeroWeight": 0.2,
+  "Quality1Weight": 45,
+  "Quality2Weight": 30,
+  "Quality3Weight": 15,
+  "Quality4Weight": 8,
+  "Quality5Weight": 2
+}

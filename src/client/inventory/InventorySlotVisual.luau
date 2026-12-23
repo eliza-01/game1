@@ -1,4 +1,4 @@
--- A shared visual slot. Hotbar key overlays never read inventory quantities.
+-- Shared visual slot: independent hotbar key and item count overlays.
 local TextService = game:GetService("TextService")
 local CooldownOverlay = require(script.Parent:WaitForChild("SkillCooldownOverlay"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
@@ -7,7 +7,11 @@ local Visual = {}
 local ICON_INSET = 3 -- screen pixels, independent of the inventory UIScale
 local BADGE_FONT = Enum.Font.BuilderSansExtraBold
 local KEY_FONT_SIZE = 20 -- half the previous 39 px key label, rounded
+local QUALITY_STAR = utf8.char(0x2605)
+local QUALITY_GOLD = Color3.fromRGB(255,217,102)
+local QUALITY_EMPTY = Color3.fromRGB(107,101,112)
 local COUNT_FONT_SIZE = 33 -- round(2.5 × 13 px)
+local SHORTCUT_COUNT_FONT_SIZE = math.round(COUNT_FONT_SIZE / 1.5)
 local UNWRAPPED = Vector2.new(10000, 10000)
 
 local function textLabel(parent, name)
@@ -96,11 +100,41 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
         end
     end
 
+    local shortcutCount
+    if isShortcut and not dragPreview then
+        shortcutCount = textLabel(button, "ItemCount")
+        shortcutCount.Font = BADGE_FONT
+        shortcutCount.Text = ""
+        shortcutCount.Visible = false
+        shortcutCount.ZIndex = z + 5
+        shortcutCount.BackgroundTransparency = 1
+        shortcutCount.TextColor3 = theme.Badge.Background
+        shortcutCount.TextStrokeColor3 = theme.Badge.Text
+        shortcutCount.TextStrokeTransparency = .45
+        shortcutCount.AnchorPoint = Vector2.new(0,0)
+        shortcutCount.Position = UDim2.fromOffset(0,0)
+        shortcutCount.TextXAlignment = Enum.TextXAlignment.Left
+        shortcutCount.TextYAlignment = Enum.TextYAlignment.Top
+    end
+
     local size, scale, iconLimit, fitSocialArt = 0, 1, nil, nil
     local icon, currentIcon, placeholder, socialIcon, currentSocial
     local cooldownView, iconSize = nil, 0
-    local badgeHeight = 0
+    local qualityRow, qualityStars, qualityValue, qualityHeight = nil, nil, nil, 0
+    local badgeHeight, countHeight = 0, 0
     local function layoutBadge()
+        if shortcutCount then
+            local fontSize, bounds
+            if shortcutCount.Text ~= "" and size > 0 then
+                fontSize,bounds=fitText(shortcutCount.Text,SHORTCUT_COUNT_FONT_SIZE,size,math.floor(size*.5))
+            end
+            shortcutCount.Visible=fontSize~=nil
+            countHeight=if bounds then math.ceil(bounds.Y) else 0
+            if fontSize and bounds then
+                shortcutCount.TextSize=fontSize
+                shortcutCount.Size=UDim2.fromOffset(math.ceil(bounds.X),countHeight)
+            end
+        end
         if not badge then return end
         local margin = if equipmentSlot then math.ceil(2 / scale) else 0
         local padX = if equipmentSlot then math.ceil(2 / scale) else 0
@@ -134,10 +168,32 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
         if socialIcon then
             socialIcon.Size = if iconLimit or fitSocialArt then UDim2.fromOffset(artSize,artSize) else UDim2.fromScale(1,1)
         end
+        qualityHeight = if qualityValue then math.max(1, math.min(18, math.floor(size*.27))) else 0
+        if qualityRow then
+            local keyWidth = if isShortcut and badge and badge.Visible then badge.Size.X.Offset else 0
+            local width = math.max(0, size - 2 - keyWidth)
+            qualityRow.Visible = qualityValue ~= nil and width >= 5 and qualityHeight > 0
+            qualityRow.Position = UDim2.fromOffset(1, if isShortcut then size-qualityHeight else 0)
+            qualityRow.Size = UDim2.fromOffset(width, qualityHeight)
+            if qualityRow.Visible then
+                local cellWidth = math.floor(width / 5)
+                local fontSize = fitText(QUALITY_STAR, qualityHeight, cellWidth, qualityHeight)
+                for i, star in ipairs(qualityStars) do
+                    star.Position = UDim2.fromOffset((i-1)*cellWidth, 0)
+                    star.Size = UDim2.fromOffset(cellWidth, qualityHeight)
+                    star.TextSize = fontSize or 1
+                    star.Visible = fontSize ~= nil
+                end
+            end
+        end
         if placeholder then
             local bottom = if badgeHeight > 0 then badgeHeight + (if equipmentSlot then inset + 1 else 1) else inset
-            local usableWidth, usableHeight = math.max(0, size - 2 * inset), math.max(0, size - inset - bottom)
-            placeholder.Position = UDim2.fromOffset(inset, inset)
+            local top = if isShortcut then math.max(inset,countHeight) else inset+qualityHeight
+            if isShortcut then bottom=math.max(bottom,qualityHeight) end
+            local usableWidth, usableHeight = math.max(0, size - 2 * inset), math.max(0, size - top - bottom)
+            -- Unillustrated items still have a visible name even in the smallest slot.
+            if isShortcut and usableHeight < 6 then usableHeight=math.max(6,size-top); bottom=0 end
+            placeholder.Position = UDim2.fromOffset(inset, top)
             placeholder.Size = UDim2.fromOffset(usableWidth, usableHeight)
             placeholder.Visible = placeholder.Text ~= "" and usableWidth > 0 and usableHeight > 0
         end
@@ -183,13 +239,48 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
             if cooldownView then cooldownView.Draw(remaining, duration) end
         end,
         Draw = function(item, linked)
+            local q=item and item.quality
+            qualityValue=if type(q)=="number" and q>=1 and q<=5 and q%1==0 then q else nil
+            -- Five independent glyphs, no RichText/TextScaled rendering dependency.
+            if qualityValue and not qualityRow then
+                qualityRow = Instance.new("Frame")
+                qualityRow.Name = "FishQuality"
+                qualityRow.BackgroundTransparency = 1
+                qualityRow.BorderSizePixel = 0
+                qualityRow.Active = false
+                qualityRow.Interactable = false
+                qualityRow.ZIndex = button.ZIndex + 6
+                qualityRow.Parent = button
+                qualityStars = {}
+                for i=1,5 do
+                    local star = textLabel(qualityRow, "Star"..i)
+                    star.BackgroundTransparency = 1
+                    star.Text = QUALITY_STAR
+                    star.Font = BADGE_FONT
+                    star.TextScaled = false
+                    star.TextStrokeColor3 = Color3.fromRGB(0,0,0)
+                    star.TextStrokeTransparency = .2
+                    star.ZIndex = button.ZIndex + 7
+                    star.Interactable = false
+                    qualityStars[i] = star
+                end
+            end
+            if qualityStars and qualityValue then
+                for i,star in ipairs(qualityStars) do
+                    star.TextColor3 = if i <= qualityValue then QUALITY_GOLD else QUALITY_EMPTY
+                end
+            end
             local badgeValue = if isShortcut then (if showShortcut then shortcutKey else "")
                 elseif equipmentSlot then (if linked then (if Language.Current() == "ru-ru" then "Занята" else "In use") else "")
                 elseif item and item.itemId and type(item.quantity) == "number" then tostring(item.quantity) else ""
-            if badge and badge.Text ~= badgeValue then
-                badge.Text = badgeValue
-                layoutBadge()
+            local countValue = if item and item.itemId and type(item.quantity)=="number" then tostring(item.quantity) else ""
+            local changed = badge and badge.Text ~= badgeValue
+            if changed then badge.Text=badgeValue end
+            if shortcutCount and shortcutCount.Text~=countValue then
+                shortcutCount.Text=countValue
+                changed=true
             end
+            if changed then layoutBadge() end
             local registered = item and (item.itemId ~= nil or item.skillId ~= nil)
             local key = registered and item.iconKey
             if dragPreview and item and not registered then

@@ -157,10 +157,11 @@ modules.LanguageState=function()return {
 local notices={}
 modules.FloatingResourceFeedback=function()return {Notice=function(message)table.insert(notices,message)end}end
 -- AMMO_MODULES
+local HeldEquipment=mod("HeldEquipmentPolicy")
 local Inventory=mod("ItemInventoryService");Inventory.Start()
 local rules=mod("WeaponAmmo")
 local arrow=mod("ItemCatalog").GetBySlug("arrows")
-assert(arrow.id==62 and arrow.maxStack==9999 and arrow.iconKey=="arrow_quiver" and arrow.permissions.droppable and arrow.permissions.tradeable)
+assert(arrow.id==62 and arrow.maxStack==200 and arrow.iconKey=="arrow_quiver" and arrow.permissions.droppable and arrow.permissions.tradeable)
 local BowHitscanService=mod("BowHitscanService");BowHitscanService.Start()
 mod("BowShotVisualController").Start()
 remotes.children.BowShotVisual.OnClientEvent:Fire({schemaVersion=1,rejected=true})
@@ -229,15 +230,15 @@ qty(1);assert(shotCount==2)
 advance(11.5);intent(7);advance(13.01);qty(1);assert(shotCount==2) -- no capture
 advance(13.7);intent(8);advance(14.55);aim(8);take(1);qty(0);advance(14.72)
 assert(shotCount==2 and damage==40 and last("CombatFeedback").kind==rules.Empty) -- stock drained before Release
-advance(16);grant(10000);qty(10000)
+advance(16);grant(201);qty(201)
 local stacks={}
 for _,row in ipairs(Inventory.Snapshot(player)) do
     if row.itemId==arrow.id then table.insert(stacks,row.quantity) end
 end
-assert(#stacks==2 and stacks[1]==9999 and stacks[2]==1) -- independent of the wood used for purchase
+assert(#stacks==2 and stacks[1]==200 and stacks[2]==1) -- independent of the wood used for purchase
 block=wall;intent(9);advance(16.95);aim(9);advance(17.01)
-qty(9999);assert(shotCount==3 and damage==40 and last("BowShotVisual").contactAudio=="wall")
-block=nil;take(9999);qty(0)
+qty(200);assert(shotCount==3 and damage==40 and last("BowShotVisual").contactAudio=="wall")
+block=nil;take(200);qty(0)
 local old=c;c=actor(player,"replacement")
 advance(18.5);grant(1);intent(1);advance(19.45);aim(1);player.Character=old;advance(19.51);player.Character=c
 qty(1);assert(shotCount==3) -- replacement invalidates pending shot, even with ammo

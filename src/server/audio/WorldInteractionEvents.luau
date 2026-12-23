@@ -22,11 +22,10 @@ function WorldAudio.Start(folder)
     remote = channel
 end
 
-function WorldAudio.Emit(name, socket)
+function WorldAudio.EmitAt(name, position)
     if not remote then return end
     local row = Cues.Shot(name)
-    if not row or not socket.Parent then return end
-    local position = if socket:IsA("Bone") then socket.TransformedWorldCFrame.Position else socket.WorldPosition
+    if not row then return end
     -- Camera offset can make a listener audible beyond the player's root.
     -- The shared client pool still applies the exact mix range at the camera.
     local range = row.radius + 16
@@ -36,6 +35,12 @@ function WorldAudio.Emit(name, socket)
             remote:FireClient(player, name, position)
         end
     end
+end
+
+function WorldAudio.Emit(name, socket)
+    if not remote or not Cues.Shot(name) or not socket.Parent then return end
+    local position = if socket:IsA("Bone") then socket.TransformedWorldCFrame.Position else socket.WorldPosition
+    WorldAudio.EmitAt(name, position)
 end
 
 function WorldAudio.SetFireSource(socket, active)

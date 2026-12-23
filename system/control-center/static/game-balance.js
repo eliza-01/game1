@@ -2,8 +2,8 @@
 (() => {
   let snapshot=null, tab='rules', busy=false, dirty=false, skillsKind=null, selectedMonsterId=null;
   const gradeNames=['Newbie','D','C','B','A','S','SS','SSS'];
-  window.game1EquipmentGrade=level=>{const band=Math.max(0,Math.min(7,Math.floor(level/10)));return {name:gradeNames[band]+(level%10>=5?'+':''),required:Math.max(1,band*10)}};
-  const groups={rules:'Character',levels:'Levels',monsters:'Monsters',lootTables:'Loot Tables',monsterDebuffs:'Monster Debuffs',weapons:'Weapons',armor:'Armor',bindings:'Weapon bindings',spawnZones:'Spawn Zones',rescueRoutes:'Rescue Routes'};
+  window.game1EquipmentGrade=level=>{const band=Math.max(0,Math.min(7,Math.floor(level/10)));return {name:gradeNames[band]+(band>=5&&level%10>=5?'+':''),required:Math.max(1,band*10)}};
+  const groups={rules:'Character',levels:'Levels',monsters:'Monsters',lootTables:'Loot Tables',monsterDebuffs:'Monster Debuffs',weapons:'Weapons',armor:'Armor',fish:'Fish',bindings:'Weapon bindings',spawnZones:'Spawn Zones',rescueRoutes:'Rescue Routes'};
   const fields={levels:['level','hp','attackBonus','xpNext'],weapons:['id','type','level','damage','price','attackSpeedDelta','critChance','radius','arc','rarity','upgradePrice','gatheringPower'],armor:['id','level','hp','price'],monsters:['id','nameEn','nameRu','model','type','level','rarity','hp','damage','critChance','xp','attackRange','attackSpeed','attackDelayMs','runSpeed','aggroRadiusStuds','aggressive','deathChase']};
   const names={model:'Model',nameEn:'EN',nameRu:'RU',aggroRadiusStuds:'Aggro · studs',aggressive:'Aggressive',deathChase:'Death Chase',runSpeed:'RunSpeed · /10 studs/s',attackSpeed:'ASPD',attackDelayMs:'Attack Delay · ms',attackRange:'Range · studs',level:'LVL',hp:'HP',attackBonus:'Level ATK bonus',xpNext:'XP → next',damage:'ATK bonus',price:'Price',attackSpeedDelta:'ASPD Δ',critChance:'Crit %',radius:'Radius',arc:'Arc °',rarity:'Rarity',upgradePrice:'Upgrade cost',gatheringPower:'Gathering power',xp:'XP',id:'ID',type:'Type'};
   const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el};
@@ -156,6 +156,7 @@
     if(tab==='spawnZones'){if(spawnData)drawSpawnZones();renderSpawnZones();return;}
     if(tab==='rescueRoutes'){renderRescueRoutes();return;}
     if(skillsKind){window.game1RenderSkills($('balance-content'),snapshot,change,applySearch,skillsKind);return;}
+    if(tab==='fish'){window.game1RenderFish($('balance-content'),applySearch);return;}
     const d=snapshot.balance;
     if(tab==='monsterDebuffs'){window.game1MonsterDebuffs($('balance-content'),d,()=>{change();render()},applySearch);return;}
     if(tab==='lootTables'){const content=$('balance-content');window.game1LootComparison(content,d,()=>{change();render()},applySearch);return;}

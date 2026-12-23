@@ -8,6 +8,7 @@ from .npc import ITEMS as NPC_ITEMS
 from .monster import ITEMS as MONSTER_ITEMS
 from .character import ITEMS as CHARACTER_ITEMS
 from .gathering import ITEMS as GATHERING_ITEMS
+from .fishing import ITEMS as FISHING_ITEMS
 
 DOMAINS = (
     {'id': 'house', 'label': 'House', 'description': 'Сокеты, взаимодействия и правила домов', 'items': HOUSE_ITEMS},
@@ -17,12 +18,18 @@ DOMAINS = (
     {'id': 'lod', 'label': 'LOD', 'description': 'Клиентский Runtime LOD и границы серверной физики', 'items': LOD_ITEMS},
     {'id': 'character', 'label': 'Character', 'description': 'Механики персонажа и общий контракт управления', 'items': CHARACTER_ITEMS},
     {'id': 'gathering', 'label': 'Farm', 'description': 'Resources, tools, rewards, respawn and hit reactions', 'items': GATHERING_ITEMS},
+    {'id':'fishing','label':'Fishing','description':'Water, rods, catch and timing','items':FISHING_ITEMS},
 )
 
 # Keys are the only legal way to read source text through this API. Future
 # actor-specific scripts belong to a distinct item's sources list, never an
 # arbitrary file path supplied by the browser.
 SOURCES = {
+    'fishing-profile': ('src/shared/fishing/FishingProfile.luau', 'Fishing settings'),
+    'fishing-service': ('src/server/fishing/FishingService.luau', 'Fishing server lifecycle'),
+    'fishing-water': ('src/shared/fishing/FishingWater.luau', 'Indexed water geometry'),
+    'fishing-catch': ('src/shared/fishing/FishingCatchPolicy.luau', 'Rod and catch rules'),
+    'fishing-models': ('src/shared/fishing/FishModels.luau', 'Fish stub models'),
     'gathering-profile': ('src/shared/gathering/GatheringProfile.luau', 'Gathering profile'),
     'gathering-service': ('src/server/gathering/GatheringService.luau', 'Server contacts / lifecycle'),
     'gathering-state': ('src/server/gathering/GatheringState.luau', 'Shared progress / rewards'),

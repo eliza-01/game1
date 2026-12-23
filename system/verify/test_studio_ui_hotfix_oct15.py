@@ -46,7 +46,7 @@ class StudioDebugDockTests(unittest.TestCase):
                 console,document:{createElement:()=>({innerHTML:''})}};
             vm.createContext(context);
             vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),context);
-            vm.runInContext("weaponState.data={options:{weaponTypes:['sword','dagger','1hs']},items:[{slug:'z',weapon_type:'sword',name_en:'Zed'},{slug:'a',weapon_type:'dagger',name_en:'Dagger'},{slug:'b',weapon_type:'sword',name_en:'Blade'}]};weaponRenderLibrary();",context);
+            vm.runInContext("weaponState.data={options:{modelTypes:['sword','dagger','1hs']},items:[{slug:'z',weapon_type:'sword',name_en:'Zed'},{slug:'a',weapon_type:'dagger',name_en:'Dagger'},{slug:'b',weapon_type:'sword',name_en:'Blade'}]};weaponRenderLibrary();",context);
             const tree=elem('weapon-tree');
             if(tree.children.length!==3||!tree.children[0].innerHTML.includes('Dagger')||
                !tree.children[1].innerHTML.includes('Blade'))throw Error('type/name order wrong');

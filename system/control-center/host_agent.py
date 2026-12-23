@@ -78,6 +78,7 @@ from services.native_pickers import (
     choose_location_asset_texture, choose_monster_fbx, choose_monster_textures,
     choose_weapon_fbx, choose_weapon_textures, choose_real_estate_fbx, choose_real_estate_texture,
 )
+from services import fish_species
 from api.read_dispatch import dispatch as dispatch_read_request
 from api.write_dispatch import dispatch_post as dispatch_write_request, dispatch_delete as dispatch_delete_request
 from kanban_store import KanbanStore
@@ -276,6 +277,7 @@ READ_SOURCES = MappingProxyType({
     "quest_dialogs": quest_dialogs,
     "items": items,
     "skills": skills,
+    "fish_species": lambda: fish_species.load(ROOT),
     "sounds": sounds,
     "sound_timelines": sound_timelines,
     "characters": store, "animations": animations, "character_components": character_components, "armor": armor, "character_assemblies": character_assemblies, "character_publications": character_publications,

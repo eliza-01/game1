@@ -7,6 +7,7 @@ local GuiService = game:GetService("GuiService")
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local CharacterShared = Shared:WaitForChild("character")
 local CombatShared = Shared:WaitForChild("combat")
+local HeldEquipment = require(Shared:WaitForChild("weapon"):WaitForChild("HeldEquipmentPolicy"))
 local CharacterConfig = require(CharacterShared:WaitForChild("CharacterConfig"))
 local AttackConfig = require(CombatShared:WaitForChild("AttackConfig"))
 local PresentationPhase = require(CombatShared:WaitForChild("AttackPresentationPhase"))
@@ -38,7 +39,7 @@ end)
 local attemptAttack: () -> () = function() end
 
 function AttackController.SetAttackHeld(source: string, held: boolean)
-    repeatInput.SetHeld(source, held)
+    repeatInput.SetHeld(source, held and HeldEquipment.CanAttack(Players.LocalPlayer.Character))
 end
 
 local function blockedByAmmo(character: Model): boolean
@@ -51,7 +52,7 @@ end
 
 function AttackController.SetAutomaticAttack(enabled: boolean)
     local character = Players.LocalPlayer.Character
-    local accepted = enabled and character ~= nil and character:GetAttribute("LifeState") == "Alive"
+    local accepted = enabled and HeldEquipment.CanAttack(character) and character:GetAttribute("LifeState") == "Alive"
         and character:GetAttribute("Swimming") ~= true and not blockedByAmmo(character)
         and cameraController and Targeting.AttackAnchor(character, cameraController.AutoAimTarget()) ~= nil
     repeatInput.SetAutomatic(accepted == true)
@@ -196,7 +197,13 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
         local isBowPresentation = bowCaptureSequence > 0
         local sequence = if isBowPresentation then bowCaptureSequence else meleePresentationSequence
         local now = os.clock()
-        local automaticReady = updateAutomatic(Players.LocalPlayer.Character, now, sequence > 0)
+        local actor = Players.LocalPlayer.Character
+        if (sequence > 0 or repeatInput.IsActive()) and actor and not HeldEquipment.CanAttack(actor) then
+            if repeatInput.IsActive() then repeatInput.Clear() end
+            if sequence > 0 then finishPresentation(sequence) end
+            return
+        end
+        local automaticReady = updateAutomatic(actor, now, sequence > 0)
         if sequence <= 0 then
             if not repeatInput.IsActive() then return end
             local c = Players.LocalPlayer.Character
@@ -251,6 +258,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
             return
         end
 
+        if not HeldEquipment.CanAttack(character) then repeatInput.Clear(); return end
         if character:GetAttribute("SkillStunned") == true or character:GetAttribute("Swimming") == true then return end
         if not animationController or blockedByAmmo(character) then return end
         local isBow = string.lower(tostring(character:GetAttribute("EquippedWeaponType") or "")) == "bow"

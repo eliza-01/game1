@@ -42,3 +42,13 @@
 .mx-setting input[type=checkbox]{width:18px;height:18px;padding:0;margin:0;justify-self:end}
 .mx-setting-group{grid-column:1/-1;font-size:10px;color:var(--muted)}
 .mx-settings-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}.mx-settings-actions button{font-size:12px}
+
+/* Fishing: separate gameplay delays, intrinsic clip times and independent loot weights. */
+.mx-fishing-sections{display:grid;gap:12px}.mx-fishing-section{min-width:0;border-bottom:1px solid var(--line);padding-bottom:10px}
+.mx-fishing-section h4{margin:0 0 7px;font-size:13px;font-weight:650;color:var(--text)}.mx-fishing-field{align-items:start;padding:7px 9px}
+.mx-fishing-hint{grid-column:1/-1;color:var(--muted);font-size:11px;line-height:1.35}.mx-fishing-weights{grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:5px}
+.mx-fishing-weights .mx-setting{padding:5px 7px}.mx-fishing-weights input{width:53px;padding:4px}.mx-fishing-stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:5px}
+.mx-fishing-stage{display:grid;gap:3px;padding:6px 8px;background:var(--panel2);border:1px solid var(--line);border-radius:7px;font-size:11px;color:var(--muted)}
+.mx-fishing-stage strong{color:var(--text);font-size:12px;font-variant-numeric:tabular-nums}.mx-fishing-total{margin:8px 0 0;font-weight:600;font-size:12px;color:var(--text)}
+
+.mx-fishing-range{grid-template-columns:1fr}.mx-fishing-bounds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.mx-fishing-bound{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px;color:var(--muted);font-size:11px}.mx-fishing-bound input{width:100%;min-width:0;box-sizing:border-box;padding:5px}

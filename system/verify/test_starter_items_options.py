@@ -16,7 +16,7 @@ from services.starter_items import BAG_SLOTS
 PATH = '/api/options'
 CHOICES = PATH + '/starter-items'
 FILES = ('assets/manifests/options.json', 'assets/manifests/items.json',
-         'assets/manifests/weapons.json', 'config/balance/gameplay.json')
+         'assets/manifests/weapons.json', 'config/balance/gameplay.json', 'src/shared/balance/ToolProfileData.model.json')
 STARTER = [{'itemId': 5, 'quantity': 1, 'equip': True},
            {'itemId': 1, 'quantity': 3},
            {'itemId': 61, 'quantity': 2},
@@ -85,6 +85,21 @@ class StarterItemsOptions(unittest.TestCase):
         self.assertTrue(rows[8]['canEquip'])  # A regular two-handed bow can equip through its usual sockets.
         self.assertTrue(rows[39]['canEquip'])
 
+    def test_bound_rod_is_a_valid_noncombat_starter_equipment(self):
+        path = self.root / 'assets/manifests/items.json'
+        data = json.loads(path.read_text(encoding='utf-8'))
+        rod = next(row for row in data['items'] if row['id'] == 63)
+        rod['modelSlug'] = 'fixture_rod'
+        path.write_text(json.dumps(data), encoding='utf-8')
+        path = self.root / 'assets/manifests/weapons.json'
+        data = json.loads(path.read_text(encoding='utf-8'))
+        data['items'].append(dict(slug='fixture_rod', status='PUBLISHED', model_asset_id='123456',
+                                  server_storage_path='ServerStorage.weapons.fishing_rod.fixture_rod.model.fixture_rod'))
+        path.write_text(json.dumps(data), encoding='utf-8')
+        choice = next(row for row in api(self.store, path=CHOICES)[1]['items'] if row['itemId'] == 63)
+        self.assertTrue(choice['canEquip'])
+        self.assertEqual(self.save(dict(itemId=63, quantity=1, equip=True))[0], 200)
+
     def test_response_manifest_and_generated_luau_round_trip(self):
         self.assertEqual(self.save(*STARTER, expected=[])[0], 200)
         reopened = OptionsStore(self.root)
@@ -100,7 +115,7 @@ class StarterItemsOptions(unittest.TestCase):
     def test_arrows_are_ordinary_stock_for_options(self):
         choice = next(row for row in api(self.store, path=CHOICES)[1]['items'] if row['itemId'] == 62)
         self.assertEqual(choice, {'itemId': 62, 'name': 'Arrows', 'iconKey': 'arrow_quiver',
-                                  'maxStack': 9999, 'canEquip': False})
+                                  'maxStack': 200, 'canEquip': False})
         arrows = [{'itemId': 62, 'quantity': 20}]
         self.assertEqual(self.save(*arrows)[0], 200)
         self.assertEqual(api(self.store)[1]['starterItems'], arrows)

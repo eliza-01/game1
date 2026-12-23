@@ -1,7 +1,7 @@
 /* One catalog owner. The editor never writes inventory or gameplay state. */
 (() => {
   const el = id => document.getElementById('items-' + id);
-  let snapshot = null, selected = null, busy = false, dirty = false;
+  let snapshot = null, selected = null, busy = false, dirty = false, fishSpecies = new Map();
   const form = el('form');
   const field = name => form.elements.namedItem(name);
   const current = () => snapshot?.items.find(row => row.id === selected);
@@ -85,8 +85,8 @@
     if (!el('filter-combat-type')) {
       const select = document.createElement('select');
       select.id = 'items-filter-combat-type';
-      select.setAttribute('aria-label', 'Filter by weapon type');
-      select.innerHTML = '<option value="">All weapon types</option>';
+      select.setAttribute('aria-label', 'Filter by equipment type');
+      select.innerHTML = '<option value="">All equipment types</option>';
       select.onchange = () => { if (snapshot) render(); };
       toolbar.insertBefore(select, el('filter-status'));
     }
@@ -108,6 +108,12 @@
     const kind = field('kind').value;
     const equipment = kind === 'weapon' || kind === 'tool';
     const currency = kind === 'currency';
+    if (equipment) {
+      const previous = field('balanceId').value;
+      const avail = (snapshot?.options?.profiles || []).filter(id => kind === 'tool' || snapshot?.options?.profileKinds?.[id] !== 'tool');
+      options('balanceId', ['', ...avail], id => id ? [id, snapshot.options.profileTypes?.[id], snapshot.options.profileGrades?.[id]].filter(Boolean).join(' / ') : 'No balance profile selected');
+      field('balanceId').value = avail.includes(previous) ? previous : '';
+    }
     el('subtype').hidden = equipment || currency;
     el('model').hidden = !equipment;
     el('balance').hidden = !equipment;
@@ -153,7 +159,7 @@
     el('editor-title').textContent = row ? `Edit · ${row.sku}` : 'Register item';
     field('slug').readOnly = !!row;
     for (const name of ['slug','name','description','kind','subtype','modelSlug','balanceId','iconKey','weightGrams','referencePrice','maxStack']) {
-      const defaults = {kind:'material',subtype:'raw',iconKey:'',weightGrams:100,referencePrice:1,maxStack:9999};
+      const defaults = {kind:'material',subtype:'raw',iconKey:'',weightGrams:100,referencePrice:1,maxStack:200};
       field(name).value = row?.[name] ?? defaults[name] ?? '';
     }
     if (row?.kind !== 'material') field('subtype').value = 'raw';
@@ -177,15 +183,16 @@
     for (const item of [...snapshot.items].sort((a, b) => a.sku.localeCompare(b.sku, undefined, {numeric:true}))) {
       const state = publicationOf(item);
       if (state === 'unpublished') unpublished++;
-      if ((kind && kind !== item.kind) || (publication && publication !== state)) continue;
+      const fish = fishSpecies.get(item.slug);
+      if ((kind && (kind === 'fish' ? !fish : kind !== item.kind)) || (publication && publication !== state)) continue;
       if (combatType && profileType(item) !== combatType) continue;
       if (query && !`${item.sku} ${item.id} ${item.name} ${item.slug} ${item.subtype}`.toLowerCase().includes(query)) continue;
       const tr = document.createElement('tr');
       tr.classList.toggle('active', item.id === selected);
       const values = {
         sku: item.sku, kind: item.kind === 'currency' ? (isWallet(item) ? 'Currency / Wallet' : 'Currency / Stack')
-          : item.kind === 'material' ? `Material / ${item.subtype}` : item.kind,
-        weaponType: profileType(item) || '- ', status: state !== 'retired' && registeredView()
+          : fish ? 'Fish' : item.kind === 'material' ? `Material / ${item.subtype}` : item.kind,
+        weaponType: profileType(item) || '- ', grade: item.balance?.grade?.code || '-', status: state !== 'retired' && registeredView()
           ? (isWallet(item) ? 'Historical reference' : registeredReady() ? 'Registered' : 'Export pending') : statuses[state], weight: `${item.weightGrams} g`,
         value: isWallet(item) ? '-' : item.referencePrice,
         stack: isWallet(item) ? '-' : item.maxStack, icon: item.iconKey || '-',
@@ -253,11 +260,13 @@
     locked(true);
     try {
       ensureWeaponTypeUi();
-      snapshot = await request('/api/items');
+      const [catalog, species] = await Promise.all([request('/api/items'), request('/api/fish-species').catch(()=>null)]);
+      snapshot = catalog;
+      if (species) fishSpecies = new Map(species.species.map(row=>[row.id,row]));
       const types = [...new Set(snapshot.items.map(profileType).filter(Boolean))].sort();
       const typeFilter = el('filter-combat-type');
       const activeType = typeFilter.value;
-      typeFilter.replaceChildren(new Option('All weapon types', ''), ...types.map(type => new Option(type, type)));
+      typeFilter.replaceChildren(new Option('All equipment types', ''), ...types.map(type => new Option(type, type)));
       if (types.includes(activeType)) typeFilter.value = activeType;
       const kinds = new Set(snapshot.options.kinds);
       if (snapshot.items.some(row => row.kind === 'currency')) kinds.add('currency');

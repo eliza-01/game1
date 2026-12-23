@@ -137,8 +137,10 @@ function GuiService:GetPropertyChangedSignal(key)
  if not guiSignals[key] then guiSignals[key]=sig() end
  return guiSignals[key]
 end
-local TextService={GetTextSize=function(_,text,size)
- return Vector2.new(math.ceil((utf8.len(text) or #text)*size*.62),math.ceil(size*1.04))
+local TextService={GetTextSize=function(_,text,size,_,bounds)
+ local w=math.ceil((utf8.len(text) or #text)*size*.62)
+ local maxW=if bounds then math.max(1,bounds.X) else 10000
+ return Vector2.new(math.min(w,maxW),math.ceil(size*1.04)*math.max(1,math.ceil(w/maxW)))
 end}
 local revision=1
 local rows={
@@ -235,7 +237,8 @@ local cache={GameOptionsRegistry={hudControls=profiles},HealthUiSettings={
  Current=function() return {screen={enabled=true,width=214}} end, Changed=function() return {Disconnect=function() end} end},SkillCatalog={skills={
  {id="town_teleport",iconKey="skill.town_teleport",name={["en-us"]="Town Teleport"},cooldownMs=30000},
  {id="house_teleport",iconKey="skill.house_teleport",name={["en-us"]="House Teleport"},cooldownMs=8000},
-}},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function(slot) lastEmote=slot;return true end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health"} else nil end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else (tabNames[locale] and tabNames[locale][key]) or key end,
+}},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function(slot) lastEmote=slot;return true end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health"} elseif id==76 then {slug="fish_herring",kind="material"} else nil end},
+ ItemRarity={DefinedTier=function(item)return if item and item.slug=="fish_herring" then "rare" else nil end,Color=function()return Color3.fromRGB(88,155,245)end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else (tabNames[locale] and tabNames[locale][key]) or key end,
  Has=function(key)return key=="items.blank_tool"end,Current=function()return locale end,Changed=sig()},
  HudIconArt={HotbarPage={{4,10,8,6,12,4,17,6,20,9}},DefaultSprites=sprites,Bindings={sample_art={Image="rbxassetid://777",Rect={4,2,60,30}},
  Coins={Image="rbxassetid://779",Rect={28,21,60,30}},Aim={Image="rbxassetid://779",Rect={192,256,128,128}},
@@ -252,10 +255,10 @@ const post=`
 local function mod(name)return require({Name=name})end
 local realBindings=mod("HotbarBindings")
 local bindings
-cache.HotbarBindings={Create=function(...)bindings=realBindings.Create(...);return bindings end}
+cache.HotbarBindings={Identity=realBindings.Identity,Create=function(...)bindings=realBindings.Create(...);return bindings end}
 mod("DevInventoryController").Attach(wallet,plate,coin)
 assert(wallet:GetAttribute("DevInventoryState")=="ready" and #Actions.keys==10 and Actions.keys[1]==codes.One and Actions.keys[10]==codes.Zero)
-assert(bindings.Assign(1,1) and bindings.Assign(2,3) and not bindings.Assign(3,2))
+assert(bindings.Assign(1,1) and bindings.Assign(2,3) and bindings.Assign(3,2));bindings.Clear(3)
 local skillRow={slug="town_teleport",skillId="town_teleport",iconKey="skill.town_teleport"}
 assert(bindings.AssignSkill(3,skillRow) and bindings.BoundItem(3)==skillRow)
 assert(bindings.Move(3,4) and bindings.BoundItem(4)==skillRow)
@@ -289,7 +292,7 @@ end
 for _,i in {1,2,3}do cornerBadge(amount(i),item(i)) end
 for _,i in {1,2,10}do cornerBadge(key(i),assert(bar:FindFirstChild("Shortcut"..i))) end
 local hot1=assert(bar:FindFirstChild("Shortcut1"));local hot2=assert(bar:FindFirstChild("Shortcut2"));local hot10=assert(bar:FindFirstChild("Shortcut10"))
-assert(hot1.Text=="" and hot2.Text=="" and not hot1:FindFirstChild("ItemCount") and not hot2:FindFirstChild("ItemCount"))
+assert(hot1.Text=="" and hot2.Text=="" and hot1:FindFirstChild("ItemCount").Text=="1" and hot2:FindFirstChild("ItemCount").Text=="1")
 local function assignmentFrame(button)
  local rim=button:FindFirstChild("AssignmentFrame")
  return rim and rim.Enabled==true
@@ -422,6 +425,44 @@ do
  changes.OnClientEvent:Fire({items=rows,revision=revision})
 end
 local function art(b)return b:FindFirstChild("MaterialIcon") end
+do
+ local fish3={slot=9,itemId=76,slug="fish_herring",name="Herring",iconKey="",quantity=12,quality=3,kind="material"}
+ local fish5=table.clone(fish3);fish5.slot=10;fish5.quality=5
+ local testRows=table.clone(rows);table.insert(testRows,fish3);table.insert(testRows,fish5)
+ changes.OnClientEvent:Fire({items=testRows,revision=revision})
+ all.Activated:Fire()
+ place(item(9),800,230);place(item(10),870,230)
+ click(item(9),M1);assert(info.Visible and name.Text=="Herring" and not action.Visible)
+ local quality=info:FindFirstChild("ItemQuality")
+ assert(quality.Visible and info.BackgroundColor3=="0e0f12" and name.TextColor3=="589bf5"
+  and quality:FindFirstChild("Star3").TextColor3=="ffd966" and quality:FindFirstChild("Star4").TextColor3=="6b6570")
+ assert(info.Size.Y.Offset<165 and info:FindFirstChild("DescriptionScroll").Visible and desc.Text=="-")
+ assert(info:FindFirstChild("RarityValue").Visible and info:FindFirstChild("RarityValue").Text=="Rare")
+ assert(quality.Position.Y.Offset<info:FindFirstChild("RarityLabel").Position.Y.Offset and info:FindFirstChild("RarityLabel").Position.Y.Offset<desc.Parent.Position.Y.Offset)
+ assert(info:FindFirstChild("ItemSummary").Position.Y.Offset<quality.Position.Y.Offset)
+ assert(not info:FindFirstChild("DescriptionDivider"))
+ assert(info:FindFirstChild("RarityLabel").Position.Y.Offset<desc.Parent.Position.Y.Offset)
+ assert(info:FindFirstChild("ItemSummary").Text=="Количество: 12")
+ assert(info:FindFirstChild("ItemSummary").Font==Enum.Font.GothamBold and info:FindFirstChild("ItemSummary").TextColor3=="ddbb73")
+ info:FindFirstChild("Dismiss").Activated:Fire()
+ local beforeEquip,beforeEat=#equipped,eaten
+ local target=bar:FindFirstChild("Shortcut9")
+ drop(item(9),target,M1);assert(bindings.BoundItem(9).quality==3)
+ local badge=target:FindFirstChild("ItemCount")
+ assert(badge.Visible and badge.Text=="12" and badge.TextSize<=22 and badge.AnchorPoint.X==0 and badge.AnchorPoint.Y==0
+  and badge.TextXAlignment==Enum.TextXAlignment.Left and badge.TextYAlignment==Enum.TextYAlignment.Top and badge.ZIndex>target.ZIndex)
+ click(target,M1);assert(info.Visible and name.Text=="Herring");info:FindFirstChild("Dismiss").Activated:Fire()
+ fish3.quantity=9;changes.OnClientEvent:Fire({items=testRows,revision=revision});assert(badge.Text=="9")
+ local off=point(M1,950,720);target.InputBegan:Fire(point(M1,target.AbsolutePosition.X+2,target.AbsolutePosition.Y+2))
+ Input.InputChanged:Fire(point(MOVE,950,720));Input.InputEnded:Fire(off)
+ assert(not bindings.BoundItem(9) and bindings.Item(9)==fish3 and not badge.Visible and #equipped==beforeEquip and eaten==beforeEat)
+ drop(item(10),target,M1);assert(bindings.BoundItem(9).quality==5)
+ -- Moving the selected quality must never retarget the other fish with the same item ID.
+ local moved=table.clone(fish5);moved.slot=11;testRows[#testRows]=moved
+ changes.OnClientEvent:Fire({items=testRows,revision=revision})
+ assert(bindings.BoundItem(9).quality==5 and bindings.Bound(9)==11)
+ bindings.Clear(9);changes.OnClientEvent:Fire({items=rows,revision=revision})
+end
 function assertInventoryTone(window, popup)
  local tabs=assert(window:FindFirstChild("Tab_all"))
  local idle=assert(window:FindFirstChild("Tab_keys"))
@@ -488,6 +529,8 @@ all.Activated:Fire()
 click(item(6),M1);click(item(6),M1);advance(.31)
 assert(info.Visible and name.Text=="Meal" and eaten==0)
 click(item(6),TOUCH);assert(info.Visible and name.Text=="Meal" and desc.Text=="Restores health" and eaten==0)
+assert(info:FindFirstChild("DescriptionScroll").Visible and not info:FindFirstChild("ItemQuality").Visible and not info:FindFirstChild("RarityLabel").Visible and action.Visible)
+assert(info.Size.Y.Offset<185 and action.Position.Y.Offset+action.Size.Y.Offset<info.Size.Y.Offset)
 -- A popup overlapping another slot must not use a hidden item behind it.
 place(info,620,87)
 click(item(6),M2);assert(eaten==0)
@@ -1175,6 +1218,23 @@ do
   advance(30)
   assert(not shown(phoneShort1) and not shown(dock1))
   click(dock1,TOUCH);assert(skillRequest.last[1]=="town_teleport")
+  local before=skillRequest.last
+  local away={AbsolutePosition=Vector2.new(20,120)}
+  drop(dock1,away,TOUCH)
+  assert(not bindings.BoundItem(1,true) and skillRequest.last==before)
+  local catch={slot=9,itemId=76,slug="fish_herring",name="Herring",iconKey="",quantity=8,quality=4,kind="material"}
+  setRows({ax5,tool1,gold13,catch})
+  mobileToggle.Activated:Fire()
+  phoneBag:FindFirstChild("Tab_all").Activated:Fire()
+  local caught=pocket:FindFirstChild("Item9")
+  place(caught,245,225);place(phoneShort1,180,650)
+  click(caught,TOUCH);assert(hint.Visible and hint:FindFirstChild("ItemName").Text=="Herring")
+  hint:FindFirstChild("Dismiss").Activated:Fire()
+  drop(caught,phoneShort1,TOUCH)
+  assert(bindings.BoundItem(1).quality==4 and phoneShort1:FindFirstChild("ItemCount").Text=="8")
+  phoneBag:FindFirstChild("Close").Activated:Fire()
+  drop(phoneShort1,away,TOUCH)
+  assert(not bindings.BoundItem(1) and bindings.Item(9)==catch and skillRequest.last==before)
  end
  checkTouchCooldowns()
 end
@@ -1585,6 +1645,40 @@ end
 print("PASS: real HUD owners translate signed offsets independently for both profiles; mobile journal converts screen pixels under UIScale; background-only and active Aim ring verified.")
 print("PASS: Roblox and classic Settings share the same untinted atlas sprite; black circle, Core-safe position, and style-specific sizing remain distinct.")
 print("PASS: frameless HUD glyphs fill fitted button sizes; framed percentages are restored and baked controls retain their settings; hitboxes and input unchanged.")
+local FishSlot=require(node("InventorySlotVisual")).Create(ui,"FishQualityProbe",3,
+ {Empty="black",Unillustrated="black",Ink="white",Badge={Background="gold",Text="black"},FillTransparency=0},{})
+FishSlot.Resize(64,1)
+-- InventoryPanel is raised by 30 before a newly caught fish creates its lazy decoration.
+FishSlot.Button.ZIndex=33
+FishSlot.Draw({itemId=76,slug="fish_herring",name="Herring",iconKey="",quantity=1,quality=3})
+local stars=assert(FishSlot.Button:FindFirstChild("FishQuality"))
+assert(stars.Visible and #stars:GetChildren()==5 and stars.ZIndex==FishSlot.Button.ZIndex+6)
+for i=1,5 do local star=assert(stars:FindFirstChild("Star"..i));assert(star.Visible and star.Text==utf8.char(0x2605) and star.TextSize>1 and star.ZIndex==FishSlot.Button.ZIndex+7 and star.TextColor3==(if i<=3 then Color3.fromRGB(255,217,102) else Color3.fromRGB(107,101,112))) end
+assert(FishSlot.Button:FindFirstChild("ItemPlaceholder").Position.Y.Offset>3)
+FishSlot.Draw({itemId=76,slug="fish_herring",name="Herring",iconKey="",quantity=1,quality=5})
+assert(stars.Visible)
+for _,star in ipairs(stars:GetChildren())do assert(star.TextColor3==Color3.fromRGB(255,217,102)) end
+FishSlot.Resize(44,.65)
+assert(stars.Visible and stars.Size.Y.Offset>0)
+assert(stars:FindFirstChild("Star5").TextSize>1)
+FishSlot.Draw(nil);assert(not stars.Visible)
+FishSlot.Button:Destroy()
+do
+ local oldGet=cache.ItemCatalog.Get
+ cache.ItemCatalog.Get=function(id)if id==999 then return {description=string.rep("A very long description with details. ",100)} end return oldGet(id) end
+ local popup=mod("InventoryItemPopup").Create(ui,mod("InventoryPanel").ButtonStyle)
+ popup.Resize(390,240,1,true)
+ popup.Render({itemId=999,slug="long_item",name="A long item name",quantity=2,kind="material"},"use",false)
+ local box=popup.Root
+ local scroll=box:FindFirstChild("DescriptionScroll")
+ assert(box.Visible and box.Size.X.Offset<=370 and box.Size.Y.Offset<=216 and box.Position.Y.Offset>=8
+  and box.Position.Y.Offset+box.Size.Y.Offset<=240-8 and scroll.CanvasSize.Y.Offset>scroll.Size.Y.Offset and scroll.ScrollBarThickness==4)
+ assert(popup.Use.Position.Y.Offset+popup.Use.Size.Y.Offset<=box.Size.Y.Offset-10)
+ popup.Render({itemId=76,slug="fish_herring",name="Herring",quantity=5,quality=2,kind="material"},nil,false)
+ assert(box.Size.Y.Offset<165 and scroll.Visible and not popup.Use.Visible)
+ cache.ItemCatalog.Get=oldGet
+ box:Destroy()
+end
 return true
 `;
 try {

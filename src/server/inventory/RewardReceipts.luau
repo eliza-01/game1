@@ -1,5 +1,5 @@
 --!strict
--- Presentation only: called after an authoritative mutation has succeeded.
+-- Presentation only: confirmed grants and authoritative non-grant outcomes.
 local Players = game:GetService("Players")
 local Rewards = {}
 local remote: RemoteEvent?
@@ -48,8 +48,15 @@ function Rewards.Items(player: Player, deltas: {Delta}, expectedCharacter: Model
     end
     if #gains > 0 then
         event:FireClient(player, {character = character, items = gains,
-            source = if source == "quest" or source == "purchase" then source else nil})
+            source = if source == "quest" or source == "purchase" or source == "fishing" then source else nil})
     end
+end
+
+-- An unsuccessful completed cast is not an inventory mutation or a reward.
+function Rewards.FishingMiss(player: Player, expectedCharacter: Model)
+    local event = remote
+    if not event or player.Parent ~= Players or player.Character ~= expectedCharacter then return end
+    event:FireClient(player, {character=expectedCharacter, source="fishing", outcome="escaped"})
 end
 
 function Rewards.Gold(character: Model, amount: number, source: string?)

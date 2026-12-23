@@ -127,6 +127,26 @@ return table.freeze({
 		}),
 	}),
 	catalog = table.freeze({
+		["139088458194168"] = table.freeze({
+			label = "character / human_common / fishing_control_01",
+			channel = "control",
+		}),
+		["104936643066118"] = table.freeze({
+			label = "character / human_common / fishing_end_01",
+			channel = "end",
+		}),
+		["133187709180636"] = table.freeze({
+			label = "character / human_common / fishing_fly_01",
+			channel = "fly",
+		}),
+		["113042391742821"] = table.freeze({
+			label = "character / human_common / fishing_pull_01",
+			channel = "pull",
+		}),
+		["124306731926760"] = table.freeze({
+			label = "character / human_common / fishing_wait_01",
+			channel = "wait",
+		}),
 		["73897461851448"] = table.freeze({
 			label = "character / human_common / skill_cast_01",
 			channel = "cast",

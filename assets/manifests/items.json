@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "revision": 68,
+  "revision": 137,
   "items": [
     {
       "id": 1,
@@ -12,7 +12,7 @@
       "iconKey": "wood",
       "weightGrams": 100,
       "referencePrice": 1,
-      "maxStack": 9999,
+      "maxStack": 200,
       "permissions": {
         "tradeable": true,
         "droppable": true,
@@ -32,7 +32,7 @@
       "iconKey": "planks",
       "weightGrams": 100,
       "referencePrice": 1,
-      "maxStack": 9999,
+      "maxStack": 200,
       "permissions": {
         "tradeable": true,
         "droppable": true,
@@ -52,7 +52,7 @@
       "iconKey": "iron_ore",
       "weightGrams": 100,
       "referencePrice": 1,
-      "maxStack": 9999,
+      "maxStack": 200,
       "permissions": {
         "tradeable": true,
         "droppable": true,
@@ -72,7 +72,7 @@
       "iconKey": "steel",
       "weightGrams": 100,
       "referencePrice": 1,
-      "maxStack": 9999,
+      "maxStack": 200,
       "permissions": {
         "tradeable": true,
         "droppable": true,
@@ -906,7 +906,7 @@
       "iconKey": "blueberry",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -926,7 +926,7 @@
       "iconKey": "chicken_roasted",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -946,7 +946,7 @@
       "iconKey": "fried_eggs",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -966,7 +966,7 @@
       "iconKey": "soup",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -986,7 +986,7 @@
       "iconKey": "strawberry",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1006,7 +1006,7 @@
       "iconKey": "vegetable_salad",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1026,7 +1026,7 @@
       "iconKey": "white_berry",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 1,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1046,7 +1046,7 @@
       "iconKey": "cabbage",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 100,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1066,7 +1066,7 @@
       "iconKey": "carrot",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 100,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1086,7 +1086,7 @@
       "iconKey": "chicken_raw",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 100,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1106,7 +1106,7 @@
       "iconKey": "cucumber",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 100,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1146,7 +1146,7 @@
       "iconKey": "meat",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 100,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1166,7 +1166,7 @@
       "iconKey": "onion",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 100,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1186,7 +1186,7 @@
       "iconKey": "pumpkin",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 100,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1206,7 +1206,7 @@
       "iconKey": "radish",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 100,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1226,7 +1226,7 @@
       "iconKey": "tomato",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 100,
+      "maxStack": 200,
       "permissions": {
         "tradeable": false,
         "droppable": false,
@@ -1306,7 +1306,7 @@
       "iconKey": "arrow_quiver",
       "weightGrams": 0,
       "referencePrice": 0,
-      "maxStack": 9999,
+      "maxStack": 200,
       "permissions": {
         "tradeable": true,
         "droppable": true,
@@ -1315,6 +1315,608 @@
         "depositable": true
       },
       "sku": "MAT-000024"
+    },
+    {
+      "id": 63,
+      "slug": "fishing_rod_newbie",
+      "name": "Fishing Rod (Newbie)",
+      "description": "",
+      "kind": "tool",
+      "subtype": "equipment",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 1,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "modelSlug": "fishing_rod_01",
+      "balanceId": "tool_fishing_rod_newbie",
+      "sku": "TOOL-000004"
+    },
+    {
+      "id": 64,
+      "slug": "fishing_rod_d",
+      "name": "Fishing Rod (D)",
+      "description": "",
+      "kind": "tool",
+      "subtype": "equipment",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 1,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "modelSlug": "",
+      "balanceId": "tool_fishing_rod_d",
+      "sku": "TOOL-000005"
+    },
+    {
+      "id": 65,
+      "slug": "fishing_rod_c",
+      "name": "Fishing Rod (C)",
+      "description": "",
+      "kind": "tool",
+      "subtype": "equipment",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 1,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "modelSlug": "",
+      "balanceId": "tool_fishing_rod_c",
+      "sku": "TOOL-000006"
+    },
+    {
+      "id": 66,
+      "slug": "fishing_rod_b",
+      "name": "Fishing Rod (B)",
+      "description": "",
+      "kind": "tool",
+      "subtype": "equipment",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 1,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "modelSlug": "",
+      "balanceId": "tool_fishing_rod_b",
+      "sku": "TOOL-000007"
+    },
+    {
+      "id": 67,
+      "slug": "fishing_rod_a",
+      "name": "Fishing Rod (A)",
+      "description": "",
+      "kind": "tool",
+      "subtype": "equipment",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 1,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "modelSlug": "",
+      "balanceId": "tool_fishing_rod_a",
+      "sku": "TOOL-000008"
+    },
+    {
+      "id": 68,
+      "slug": "fishing_rod_s",
+      "name": "Fishing Rod (S)",
+      "description": "",
+      "kind": "tool",
+      "subtype": "equipment",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 1,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "modelSlug": "",
+      "balanceId": "tool_fishing_rod_s",
+      "sku": "TOOL-000009"
+    },
+    {
+      "id": 69,
+      "slug": "fishing_rod_s_plus",
+      "name": "Fishing Rod (S+)",
+      "description": "",
+      "kind": "tool",
+      "subtype": "equipment",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 1,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "modelSlug": "",
+      "balanceId": "tool_fishing_rod_s_plus",
+      "sku": "TOOL-000010"
+    },
+    {
+      "id": 70,
+      "slug": "fishing_rod_ss",
+      "name": "Fishing Rod (SS)",
+      "description": "",
+      "kind": "tool",
+      "subtype": "equipment",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 1,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "modelSlug": "",
+      "balanceId": "tool_fishing_rod_ss",
+      "sku": "TOOL-000011"
+    },
+    {
+      "id": 71,
+      "slug": "fishing_rod_ss_plus",
+      "name": "Fishing Rod (SS+)",
+      "description": "",
+      "kind": "tool",
+      "subtype": "equipment",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 1,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "modelSlug": "",
+      "balanceId": "tool_fishing_rod_ss_plus",
+      "sku": "TOOL-000012"
+    },
+    {
+      "id": 72,
+      "slug": "fishing_rod_sss",
+      "name": "Fishing Rod (SSS)",
+      "description": "",
+      "kind": "tool",
+      "subtype": "equipment",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 1,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "modelSlug": "",
+      "balanceId": "tool_fishing_rod_sss",
+      "sku": "TOOL-000013"
+    },
+    {
+      "id": 73,
+      "slug": "fishing_rod_sss_plus",
+      "name": "Fishing Rod (SSS+)",
+      "description": "",
+      "kind": "tool",
+      "subtype": "equipment",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 1,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "modelSlug": "",
+      "balanceId": "tool_fishing_rod_sss_plus",
+      "sku": "TOOL-000014"
+    },
+    {
+      "id": 74,
+      "slug": "fish_carp",
+      "name": "Carp",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000025"
+    },
+    {
+      "id": 75,
+      "slug": "fish_perch",
+      "name": "Perch",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000026"
+    },
+    {
+      "id": 76,
+      "slug": "fish_herring",
+      "name": "Herring",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000027"
+    },
+    {
+      "id": 77,
+      "slug": "fish_pike",
+      "name": "Pike",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000028"
+    },
+    {
+      "id": 78,
+      "slug": "fish_trout",
+      "name": "Trout",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000029"
+    },
+    {
+      "id": 79,
+      "slug": "fish_catfish",
+      "name": "Catfish",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000030"
+    },
+    {
+      "id": 80,
+      "slug": "fish_salmon",
+      "name": "Salmon",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000031"
+    },
+    {
+      "id": 81,
+      "slug": "fish_tuna",
+      "name": "Tuna",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000032"
+    },
+    {
+      "id": 82,
+      "slug": "fish_flounder",
+      "name": "Flounder",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000033"
+    },
+    {
+      "id": 83,
+      "slug": "fish_clownfish",
+      "name": "Clownfish",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000034"
+    },
+    {
+      "id": 84,
+      "slug": "fish_pufferfish",
+      "name": "Pufferfish",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000035"
+    },
+    {
+      "id": 85,
+      "slug": "fish_hammerhead_shark",
+      "name": "Hammerhead Shark",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000036"
+    },
+    {
+      "id": 86,
+      "slug": "fish_swordfish",
+      "name": "Swordfish",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000037"
+    },
+    {
+      "id": 87,
+      "slug": "fish_electric_eel",
+      "name": "Electric Eel",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000038"
+    },
+    {
+      "id": 88,
+      "slug": "fish_anglerfish",
+      "name": "Anglerfish",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000039"
+    },
+    {
+      "id": 89,
+      "slug": "fish_great_white_shark",
+      "name": "Great White Shark",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000040"
+    },
+    {
+      "id": 90,
+      "slug": "fish_whale_shark",
+      "name": "Whale Shark",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000041"
+    },
+    {
+      "id": 91,
+      "slug": "fish_goldfish",
+      "name": "Goldfish",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000042"
     }
   ]
 }

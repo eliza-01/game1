@@ -30,8 +30,11 @@ def check_weapon_registration(
     sys.path.insert(0, str(ROOT / 'system/control-center'))
     try:
         from services.rarity_contract import WEAPON_RARITIES
+        from weapon_store import MODEL_TYPES
     finally:
         sys.path.pop(0)
+    if weapon_options.get("modelTypes") != list(MODEL_TYPES):
+        err("visual model type pool must match the registration contract")
     if weapon_options.get("rarities") != list(WEAPON_RARITIES):
         err("weapon rarity pool must match the shared ordered contract")
 

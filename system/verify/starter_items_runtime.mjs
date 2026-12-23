@@ -102,6 +102,7 @@ function functions.GameOptionsRegistry()
     return result
 end
 function functions.ItemCatalog()return {Get=lookup}end
+function functions.FishQuality()return {Valid=function(item,q)return item and item.slug=="fish_herring" and type(q)=="number" and q%1==0 and q>=1 and q<=5 end}end
 function functions.WeaponEquipService()return Weapons end
 function functions.WoodCarryService()return {Start=function()end,SetCount=function(_,n) wood=n end}end
 function functions.HouseKeys()return {Snapshot=function() return {} end}end
@@ -281,7 +282,16 @@ for _,rows in ipairs({
     local absent,_,version=snapshot(rejected)
     assert(not next(absent) and version==0 and notes==0 and warning:find("starter%-items"))
 end
-print("starter items: actual published/session spawn, Gold, unique gear, ordinary respawn, mode gates and atomic denial PASS")
+local angler=testEnvironment("studio",{})
+assert(enter(angler))
+assert(InventoryApi.GrantFish(angler,76,3))
+assert(InventoryApi.GrantFish(angler,76,5))
+assert(InventoryApi.GrantFish(angler,76,3))
+assert(not InventoryApi.GrantFish(angler,76,0))
+local caught=remotes.GetItemInventory.OnServerInvoke(angler)
+assert(caught.ready and #caught.items==2 and caught.items[1].quality==3 and caught.items[1].quantity==2 and caught.items[2].quality==5 and caught.items[2].quantity==1)
+assert(caught.items[1].itemId==76 and caught.items[2].itemId==76)
+print("starter items: actual published/session spawn, Gold, unique gear, ordinary respawn, mode gates and atomic denial; real GrantFish to GetItemInventory quality projection PASS")
 `
     ].join('\n');
     await vm.loadstring(code,'starter-items actual services',true)();

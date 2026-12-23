@@ -7,6 +7,7 @@ import re
 
 from .common import PROJECT, SCHEMA_VERSION, WEAPON_SETS, skill_animation_asset_published
 from .documents import get_document
+from .fishing_timing import published_durations
 
 def lua_data(value):
     if value is None:return 'nil'
@@ -28,6 +29,7 @@ class AnimationRegistryMixin:
         for row in clips:
             row["status"] = self._status(row)
         shared = self.shared_rows()
+        fishing_durations = published_durations(self.root, clips, bindings)
 
         manifest_profiles = [
             {
@@ -68,6 +70,8 @@ class AnimationRegistryMixin:
             }
             for row in bindings
         ]
+        for clip in manifest_clips:
+            if clip["id"] in fishing_durations: clip["durationMs"] = fishing_durations[clip["id"]]
         payload = {
             "schemaVersion": SCHEMA_VERSION,
             "project": PROJECT,
@@ -119,6 +123,8 @@ class AnimationRegistryMixin:
                 "looped": bool(binding["looped"]),
                 "priority": str(binding["priority"]),
             }
+            if binding["scope"] == "fishing" and str(clip["id"]) in fishing_durations:
+                descriptor["durationMs"] = fishing_durations[str(clip["id"])]
             procedural=str(clip.get('source_path') or '').endswith('.animation.json')
             if procedural:descriptor.update(assetId='',animationId='')
             with self.connect() as documents:
@@ -127,7 +133,7 @@ class AnimationRegistryMixin:
                 profile["base"].setdefault(str(binding["slot"]), []).append(descriptor)
             elif str(binding['scope']) == 'emotions':
                 profile['emotions'].setdefault(str(binding['slot']), []).append(descriptor)
-            elif binding['scope'] in {'social', 'skill'}:
+            elif binding['scope'] in {'social', 'skill', 'fishing'}:
                 profile.setdefault(binding['scope'], {}).setdefault(str(binding['slot']), []).append(descriptor)
             else:
                 weapon = profile["weapons"].setdefault(str(binding["weapon_set"]), {})
@@ -138,7 +144,7 @@ class AnimationRegistryMixin:
                 rows.sort(key=lambda row: row["variant"])
             for rows in profile['emotions'].values():
                 rows.sort(key=lambda row: row['variant'])
-            for scope in ('social', 'skill'):
+            for scope in ('social', 'skill', 'fishing'):
                 for rows in profile.get(scope, {}).values():
                     rows.sort(key=lambda row: row['variant'])
             for weapon in profile["weapons"].values():
@@ -159,6 +165,8 @@ class AnimationRegistryMixin:
                               animationId='rbxassetid://'+str(row['asset_id']),variant=int(row['variant']),
                               weight=int(row['weight']),looped=bool(row['looped']),priority=row['priority'],document=document,
                               authoritative=str(row['source_character']).endswith('_common'))
+            if row['scope']=='fishing' and row['clip_id'] in fishing_durations:
+                descriptor['durationMs'] = fishing_durations[row['clip_id']]
             if row['scope']=='weapon':
                 family_data['weapons'].setdefault(row['weapon_set'],{}).setdefault(row['slot'],[]).append(descriptor)
             else:
@@ -178,6 +186,7 @@ class AnimationRegistryMixin:
                 indent + f"\tlooped = {'true' if row['looped'] else 'false'},",
                 indent + f"\tpriority = {lua_string(row['priority'])},",
                 indent + '\tdocument = '+lua_data(row.get('document'))+',',
+                *([indent + f"\tdurationMs = {row['durationMs']},"] if row.get('durationMs') else []),
                 indent + "}),",
             ]
 
@@ -213,9 +222,11 @@ class AnimationRegistryMixin:
                 for row in profile['social'][slot]: lines.extend(emit_descriptor(row, "\t\t\t\t\t"))
                 lines.append("\t\t\t\t}),")
             lines.append("\t\t\t}),")
-            if profile.get('skill'):
-                lines.append("\t\t\tskill = table.freeze({")
-                for slot, rows in sorted(profile['skill'].items()):
+            for scope in ('skill', 'fishing'):
+                if not profile.get(scope):
+                    continue
+                lines.append(f"\t\t\t{scope} = table.freeze({{")
+                for slot, rows in sorted(profile[scope].items()):
                     lines.append(f"\t\t\t\t[{lua_string(slot)}] = table.freeze({{")
                     for row in rows:
                         lines.extend(emit_descriptor(row, "\t\t\t\t\t"))

@@ -82,8 +82,8 @@ class SharedAnimationM468(unittest.TestCase):
             self.assertEqual(snapshot['items'],[])
             self.assertEqual(len(snapshot['inherited']),1)
             self.assertEqual(snapshot['inherited'][0]['asset_id'],'124331685465753')
-            self.assertIn('"shared"', (root/'assets/manifests/character-animations.json').read_text())
-            luau=(root/'src/shared/character/CharacterAnimationRegistry.luau').read_text()
+            self.assertIn('"shared"', (root/'assets/manifests/character-animations.json').read_text(encoding='utf-8'))
+            luau=(root/'src/shared/character/CharacterAnimationRegistry.luau').read_text(encoding='utf-8')
             self.assertIn('rbxassetid://124331685465753',luau)
             self.assertIn('family = "human"',luau)
             with store.connect() as c:
@@ -100,12 +100,15 @@ class SharedAnimationM468(unittest.TestCase):
 
     def test_runtime_and_ui_source_references(self):
         root=Path(__file__).resolve().parents[2]
-        resolver=(root/'src/client/character/animation/AnimationResolver.luau').read_text()
+        resolver=(root/'src/client/character/animation/AnimationResolver.luau').read_text(encoding='utf-8')
         self.assertIn('Registry.shared',resolver)
         self.assertIn('if type(rows) ~= "table" or #rows == 0',resolver)
-        ui=(root/'system/control-center/static/index.html').read_text()
+        ui=(root/'system/control-center/static/index.html').read_text(encoding='utf-8')
         self.assertIn('data-animation-gender="male"',ui)
         self.assertIn('data-animation-gender="female"',ui)
-        self.assertIn('animation-shared-rows',ui)
+        self.assertIn('id="animation-common-tab"',ui)
+        self.assertIn('data-animation-section="fishing"',ui)
+        js=(root/'system/control-center/static/character-animation-ui.js').read_text(encoding='utf-8')
+        self.assertIn('function commonRows(data)',js)
 
 if __name__=='__main__':unittest.main()

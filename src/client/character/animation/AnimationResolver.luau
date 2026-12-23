@@ -57,7 +57,7 @@ function AnimationResolver.Resolve(character: Model, scope: string, weaponSet: s
         weaponSet = TestPolicy.WeaponSet(character, tostring(weaponSet or ""), slot)
 		local weapon = profile.weapons and profile.weapons[tostring(weaponSet or "")]
 		rows = weapon and weapon[slot]
-	elseif scope == "emotions" or scope == "social" or scope == "skill" then
+	elseif scope == "emotions" or scope == "social" or scope == "skill" or scope == "fishing" then
 		local group = profile[scope]
 		rows = group and group[slot]
 	else
@@ -70,7 +70,7 @@ function AnimationResolver.Resolve(character: Model, scope: string, weaponSet: s
             local group = shared.weapons and shared.weapons[tostring(weaponSet or "")]
             commonRows = group and group[slot]
         else
-            local group = shared[if scope == "emotions" or scope == "social" or scope == "skill" then scope else "base"]
+            local group = shared[if scope == "emotions" or scope == "social" or scope == "skill" or scope == "fishing" then scope else "base"]
             commonRows = group and group[slot]
         end
     end

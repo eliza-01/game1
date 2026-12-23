@@ -3,8 +3,10 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Shared = RS:WaitForChild("Game1Shared")
 local Catalog = require(Shared:WaitForChild("items"):WaitForChild("ItemCatalog"))
+local Rarity = require(Shared:WaitForChild("items"):WaitForChild("ItemRarity"))
 local Feedback = require(script.Parent.Parent:WaitForChild("world"):WaitForChild("FloatingResourceFeedback"))
 local View = require(script.Parent:WaitForChild("RewardReceiptView"))
+local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Controller = {}
 local started = false
 
@@ -33,14 +35,20 @@ function Controller.Start()
     reward.OnClientEvent:Connect(function(payload)
         if type(payload) ~= "table" or not payload.character or payload.character == leaving
             or payload.character ~= player.Character then return end
-        local large = payload.source == "quest" or payload.source == "purchase"
-        if positive(payload.gold) then view.Push("currency:gold", "Coins", payload.gold, large) end
+        if payload.source == "fishing" and payload.outcome == "escaped" then
+            view.Notice("notice:fishing_escaped",function()
+                return if Language.Current()=="ru-ru" then "Рыба уплыла" else "The fish got away"
+            end)
+            return
+        end
+        local large = payload.source == "quest" or payload.source == "purchase" or payload.source == "fishing"
+        if positive(payload.gold) then view.Push("currency:gold", "Coins", payload.gold, large, "Gold", Rarity.Color(nil)) end
         if type(payload.items) ~= "table" then return end
         for _, delta in ipairs(payload.items) do
             if type(delta) ~= "table" or not positive(delta.itemId) or not positive(delta.amount) then continue end
             local item = Catalog.Get(delta.itemId)
             if item then view.Push("item:" .. item.slug, item.iconKey, delta.amount, large,
-                if type(item.name) == "string" and item.name ~= "" then item.name else item.slug) end
+                if type(item.name) == "string" and item.name ~= "" then item.name else item.slug, Rarity.Color(item)) end
         end
     end)
 

@@ -92,7 +92,7 @@ class AnimationSharedMixin:
 
     def _require_shareable(self, row: dict, rigs: dict[str, list[dict]]) -> str:
         """Identical validation for picker and mutation; no optimistic UI approvals."""
-        if row['scope'] not in ('base', 'social', 'emotions', 'weapon', 'skill'):
+        if row['scope'] not in ('base', 'social', 'emotions', 'weapon', 'skill', 'fishing'):
             raise ValueError('unsupported shared animation scope')
         if (not str(row.get('asset_id') or '').isdigit()
                 or self._status(row) != 'PUBLISHED'

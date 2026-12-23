@@ -24,6 +24,7 @@ const paths = {
     GameplayWorldHuntingPlan: 'src/server/dev/GameplayWorldHuntingPlan.luau',
     GameplayGuidedPlan: 'src/server/dev/GameplayGuidedPlan.luau',
     MonsterSpawnRegistry: 'src/server/monster/MonsterSpawnRegistry.luau',
+    RarityPalette: 'src/shared/balance/RarityPalette.luau',
     MonsterRarity: 'src/shared/monster/MonsterRarity.luau',
     WeaponRegistry: 'src/shared/weapon/WeaponRegistry.luau',
 };

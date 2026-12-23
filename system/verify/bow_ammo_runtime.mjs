@@ -5,7 +5,7 @@ const {LuauState}=await import(process.env.LUAU_WEB_MODULE||'luau-web');
 const root=new URL('../../',import.meta.url), read=p=>readFileSync(new URL(p,root),'utf8');
 const inventory='src/server/inventory/', combat='src/server/combat/', shared='src/shared/combat/';
 const source={
-    WeaponAmmo:shared+'WeaponAmmo.luau', BowRangeGeometry:shared+'BowRangeGeometry.luau',
+    HeldEquipmentPolicy:'src/shared/weapon/HeldEquipmentPolicy.luau', WeaponAmmo:shared+'WeaponAmmo.luau', BowRangeGeometry:shared+'BowRangeGeometry.luau',
     BowContactPolicy:shared+'BowContactPolicy.luau', BowProjectileConfig:shared+'BowProjectileConfig.luau',
     AttackSessionStore:combat+'AttackSessionStore.luau', BowAmmoService:combat+'BowAmmoService.luau',
     BowHitscanService:combat+'BowHitscanService.luau', CombatFeedbackService:combat+'CombatFeedbackService.luau',

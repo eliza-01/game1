@@ -7,6 +7,7 @@
   const state = {catalog: null, domain: 'house', query: '', open: null, mode: new Map(), sources: new Map(), errors: new Map(), fireplaceSettings: null, fireplaceLimits: null, fireplaceBusy: false};
   state.mode.set('chest','settings');
   state.mode.set('woodcutting','settings');
+  state.mode.set('fishing','settings');
   state.mode.set('windmill-02','settings');
   state.mode.set('gates-01','settings');
   state.mode.set('grass-02','settings');
@@ -300,11 +301,98 @@
       void renderWoodCarry(host);
     } catch(error){host.append(element('p','mx-error',error.message));}
   }
+  async function renderFishing(host) {
+    try {
+      const response=await fetch('/api/mechanics/fishing-settings'),data=await response.json();
+      if(!response.ok)throw Error(data.error);
+      if(!host.isConnected)return;
+      const form=element('form','mx-settings mx-fishing-settings'), sections=element('div','mx-fishing-sections');
+      const labels={
+        MaxDistanceStuds:['Дальность до воды · studs','От ног персонажа до доступной точки воды перед ним.'],
+        CastDistanceStuds:['Дальность заброса · studs','Желаемая дальность от персонажа. Автоматически ограничена первым берегом и препятствиями.'],
+        CatchChancePercent:['Шанс улова · %','Одна проверка после всех подсечек. Не шанс каждой подсечки.'],
+        FirstBiteDelayMs:['Ожидание первой поклёвки · мс','Начинается после полного заброса и появления поплавка.'],
+        TugCount:['Подсечек за цикл','Сколько полных анимаций control до вытягивания.'],
+        TugIntervalMs:['Пауза между подсечками · мс','От конца одной подсечки до начала следующей.'],
+        NextCastDelayMs:['Пауза до нового заброса · мс','После полного вытягивания и завершающей анимации.'],
+        DisplaySeconds:['Рыба на земле · сек','Только время визуального отображения; в инвентаре она с момента улова.'],
+      };
+      const ranges={FirstBiteDelayMs:['FirstBiteDelayMinMs','FirstBiteDelayMaxMs'],TugCount:['TugCountMin','TugCountMax']};
+      const rangeKeys=new Set(Object.values(ranges).flat());
+      const fields={},inputs={};
+      const makeInput=key=>{
+        const input=element('input'),[min,max]=data.limits[key],weight=key.endsWith('Weight');
+        input.type='number';input.name=key;input.required=true;input.step=weight||key==='CatchChancePercent'?'any':'1';input.min=min;input.max=max;input.value=data.settings[key];
+        inputs[key]=input;
+        return input;
+      };
+      for(const key of Object.keys(data.settings)){
+        if(rangeKeys.has(key))continue;
+        const field=element('label','mx-setting mx-fishing-field'),input=makeInput(key);
+        let title,desc; if(labels[key]) [title,desc]=labels[key]; else title=key.startsWith('Quality')?key.match(/\d+/)[0]+' ★':key.replace('Weight','');
+        field.append(element('span','mx-setting-name',title),input);
+        if(desc)field.append(element('small','mx-fishing-hint',desc));
+        fields[key]=field;
+      }
+      for(const [key,[min,max]] of Object.entries(ranges)){
+        const [title,desc]=labels[key], group=element('div','mx-setting mx-fishing-field mx-fishing-range'),bounds=element('div','mx-fishing-bounds');
+        for(const [bound,caption] of [[min,'Min'],[max,'Max']]){
+          const label=element('label','mx-fishing-bound'),input=makeInput(bound);
+          input.setAttribute('aria-label',title+' '+caption);
+          label.append(element('span','',caption),input);bounds.append(label);
+        }
+        group.append(element('span','mx-setting-name',title),bounds,element('small','mx-fishing-hint',desc+' Случайное значение для каждого заброса.'));fields[key]=group;
+      }
+      function section(title,keys,description,compact=false){
+        const section=element('section','mx-fishing-section'),grid=element('div','mx-setting-grid'+(compact?' mx-fishing-weights':''));
+        section.append(element('h4','',title));if(description)section.append(element('p','mx-footnote',description));
+        for(const key of keys)if(fields[key])grid.append(fields[key]);section.append(grid);return section;
+      }
+      const timing=element('section','mx-fishing-section mx-fishing-timing');
+      timing.append(element('h4','','Анимации · автоматически'),element('p','mx-footnote','Длительность берётся из опубликованных клипов. Время подготовки не заменяет и не обрывает анимацию.'));
+      const stages=element('div','mx-fishing-stages'),time=data.animationTiming||{}, names={fly:'Заброс',wait:'Ожидание (loop)',control:'Подсечка',pull:'Вытягивание',end:'Завершение'};
+      const number=ms=>typeof ms==='number'?String(ms)+' мс':'нет клипа';
+      for(const [key,title] of Object.entries(names)){
+        const row=element('div','mx-fishing-stage');row.append(element('span','',title),element('strong','',time[key]?.minMs===time[key]?.maxMs?number(time[key]?.maxMs):number(time[key]?.minMs)+' – '+number(time[key]?.maxMs)));stages.append(row);
+      }
+      const estimate=element('p','mx-fishing-total');timing.append(stages,estimate);
+      const updateEstimate=()=>{
+        const val=key=>inputs[key].valueAsNumber;
+        let ordered=true;
+        for(const [min,max] of Object.values(ranges)){
+          const inverted=val(min)>val(max);
+          inputs[max].setCustomValidity(inverted?'Максимум должен быть не меньше минимума.':'');
+          if(inverted)ordered=false;
+        }
+        const calculate=(bound,bite,count)=>time.fly?.[bound]+val(bite)+val(count)*time.control?.[bound]+Math.max(0,val(count)-1)*val('TugIntervalMs')+time.pull?.[bound]+time.end?.[bound]+val('NextCastDelayMs');
+        const ready=['fly','control','pull','end'].every(p=>time[p]?.minMs>0);
+        const low=calculate('minMs','FirstBiteDelayMinMs','TugCountMin'),high=calculate('maxMs','FirstBiteDelayMaxMs','TugCountMax');
+        if(!ordered||!Object.values(inputs).every(input=>input.validity.valid)){
+          estimate.textContent='Полный цикл: проверь настройки.';return;
+        }
+        estimate.textContent=ready&&Number.isFinite(low)&&Number.isFinite(high)?'Полный цикл ≈ '+(low===high?(high/1000).toFixed(2):(low/1000).toFixed(2)+'–'+(high/1000).toFixed(2))+' сек':'Полный цикл: сначала опубликуй все клипы рыбалки.';
+      };
+      form.addEventListener('input',updateEstimate);
+      sections.append(section('Условия',['MaxDistanceStuds','CastDistanceStuds','CatchChancePercent']),section('Цикл рыбалки',['FirstBiteDelayMs','TugCount','TugIntervalMs','NextCastDelayMs']),timing,section('Отображение улова',['DisplaySeconds']),
+          section('Редкость рыбы',['CommonWeight','UncommonWeight','RareWeight','MysticWeight','ImmortalWeight','HeroWeight'],'Относительные веса. Доступные редкости ограничены грейдом удочки.',true),
+          section('Качество рыбы',['Quality1Weight','Quality2Weight','Quality3Weight','Quality4Weight','Quality5Weight'],'Относительные веса. Независимы от редкости.',true));
+      const actions=element('div','mx-settings-actions'),save=element('button','primary','Сохранить');save.type='submit';actions.append(save);
+      form.append(sections,actions);host.append(form);updateEstimate();
+      form.onsubmit=async event=>{
+        event.preventDefault();if(!form.reportValidity()||save.disabled)return;save.disabled=true;
+        try{const settings=Object.fromEntries(Object.keys(data.settings).map(k=>[k,Number(form.elements.namedItem(k).value)]));
+          const response=await fetch('/api/mechanics/fishing-settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings,expected:data.settings})});
+          const result=await response.json();if(!response.ok)throw Error(result.error);
+          data.settings=result.settings;state.sources.delete('fishing:fishing-profile');status('Fishing saved · restart Play after Sync.');
+        }catch(error){status(error.message,true)}finally{save.disabled=false}
+      };
+    }catch(error){host.append(element('p','mx-error',error.message));}
+  }
   function renderBody(item, body) {
     const mode = state.mode.get(item.id) || 'brief';
     body.replaceChildren();
     const switcher = element('div', 'mx-switcher');
-    for (const [key, label] of [['brief','Кратко'], ['full','Полная карта'], ['scripts','Скрипты'], ...((item.id === 'fireplace' || item.id === 'woodcutting' || ASSET_SETTINGS[item.id]) ? [['settings','Настройки']] : [])]) {
+    for (const [key, label] of [['brief','Кратко'], ['full','Полная карта'], ['scripts','Скрипты'], ...((item.id === 'fireplace' || item.id === 'woodcutting' || item.id === 'fishing' || ASSET_SETTINGS[item.id]) ? [['settings','Настройки']] : [])]) {
       switcher.append(makeButton(label, mode === key, () => selectMode(item, body, key)));
     }
     body.append(switcher);
@@ -330,6 +418,8 @@
       }
       const references = element('p', 'mx-footnote', 'Источники: действующие Luau-модули и техническая документация проекта. Полный текст доступен во вкладке «Скрипты».');
       content.append(references);
+    } else if (mode === 'settings' && item.id === 'fishing') {
+      void renderFishing(content);
     } else if (mode === 'settings' && item.id === 'woodcutting') {
       void renderGathering(content);
     } else if (mode === 'settings' && item.id === 'fireplace') {

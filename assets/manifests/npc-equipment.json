@@ -45,6 +45,12 @@
       "status": "PUBLISHED"
     },
     {
+      "slug": "fishing_rod_01",
+      "nameEn": "Fishing Rod 01",
+      "weaponType": "fishing_rod",
+      "status": "PUBLISHED"
+    },
+    {
       "slug": "newbie_saber_01",
       "nameEn": "Newbie Saber 01",
       "weaponType": "sword",

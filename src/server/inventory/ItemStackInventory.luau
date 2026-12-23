@@ -8,7 +8,7 @@ local function orderedIds(entries)
     return ids
 end
 
-function Inventory.Create(catalog, maxSlots, newInstanceId, Kind)
+function Inventory.Create(catalog, maxSlots, newInstanceId, Kind, qualityAllowed)
     local owners, revisions = {}, {}
     local api = {}
 
@@ -44,7 +44,7 @@ function Inventory.Create(catalog, maxSlots, newInstanceId, Kind)
         return false, locked >= remaining and "owned_items_locked" or "insufficient_items"
     end
 
-    local function give(rows, id, remaining)
+    local function give(rows, id, remaining, quality)
         local item = catalog.Get(id)
         if Kind.IsUnique(item) then
             for slot = 1, maxSlots do
@@ -59,7 +59,7 @@ function Inventory.Create(catalog, maxSlots, newInstanceId, Kind)
         local limit = item.maxStack
         for slot = 1, maxSlots do
             local row = rows[slot]
-            if row and row.itemId == id then
+            if row and row.itemId == id and row.quality == quality then
                 local quantity = math.min(remaining, limit - row.quantity)
                 row.quantity = row.quantity + quantity
                 remaining = remaining - quantity
@@ -69,7 +69,7 @@ function Inventory.Create(catalog, maxSlots, newInstanceId, Kind)
         for slot = 1, maxSlots do
             if not rows[slot] then
                 local quantity = math.min(remaining, limit)
-                rows[slot] = {slot = slot, itemId = id, quantity = quantity}
+                rows[slot] = {slot = slot, itemId = id, quantity = quantity, quality = quality}
                 remaining = remaining - quantity
                 if remaining == 0 then return true end
             end
@@ -84,8 +84,19 @@ function Inventory.Create(catalog, maxSlots, newInstanceId, Kind)
                 or (next(change.take) == nil and next(change.give) == nil) then
                 return false, owner, "invalid_items"
             end
+            local qualities = change.qualities
+            if qualities~=nil then
+                if type(qualities)~="table" or not qualityAllowed or existingTransfer then return false,owner,"invalid_quality" end
+                for id,quality in pairs(qualities) do
+                    if not change.give[id] or not qualityAllowed(catalog.Get(id),quality) then return false,owner,"invalid_quality" end
+                end
+            end
             local rows = {}
-            for slot, row in pairs(owners[owner] or {}) do rows[slot] = table.clone(row) end
+            for slot, row in pairs(owners[owner] or {}) do
+                -- Generic transfers cannot strip or relabel catch properties.
+                if existingTransfer and row.quality~=nil and change.take[row.itemId] then return false,owner,"variant_transfer_unsupported" end
+                rows[slot] = table.clone(row)
+            end
             for _, id in ipairs(orderedIds(change.take)) do
                 local ok, reason = take(rows, id, change.take[id], canSpend)
                 if not ok then return false, owner, reason end
@@ -94,7 +105,7 @@ function Inventory.Create(catalog, maxSlots, newInstanceId, Kind)
                 if catalog.Get(id).retired and not existingTransfer then
                     return false, owner, "item_retired"
                 end
-                if not give(rows, id, change.give[id]) then return false, owner, "inventory_full" end
+                if not give(rows, id, change.give[id], qualities and qualities[id]) then return false, owner, "inventory_full" end
             end
             staged[owner] = rows
         end

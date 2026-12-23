@@ -58,7 +58,7 @@ window.game1WeaponWorkflow = (() => {
       `<div class="weapon-edit-fields">`+
       `<label>Name EN<input data-ww-name value="${e(item.name_en)}"></label>`+
       `<label>Name RU<input data-ww-name-ru value="${e(item.name_ru)}"></label>`+
-      `<label>Model type<select data-ww-type>${(weaponState.data?.options?.weaponTypes||[]).map(v=>`<option value="${e(v)}" ${v===item.weapon_type?'selected':''}>${e(v)}</option>`).join('')}</select></label>`+
+      `<label>Model type<select data-ww-type>${weaponModelTypes().map(v=>`<option value="${e(v)}" ${v===item.weapon_type?'selected':''}>${e(v)}</option>`).join('')}</select></label>`+
       `<small class="muted">Model metadata only. The bound item’s combat profile and type are not edited here.</small>`+
       `<label>Stable slug<input value="${e(item.slug)}" readonly></label></div>`+
       `<div class="actions">${button('save','Apply model metadata',busy)}${button('delete','Delete registration',busy||!canDelete)}</div>`,'Revision '+Number(item.revision||1));

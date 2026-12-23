@@ -19,7 +19,10 @@ local sessionCatalog = {Get = function(id)
     if item and item.kind == "currency" and not sessionGoldId then return nil end
     return item
 end}
-local inventory = StackInventory.Create(sessionCatalog, slots, if Http then function() return Http:GenerateGUID(false) end else nil, Kind)
+local function qualityAllowed(item,quality)
+    return require(Shared:WaitForChild("fishing"):WaitForChild("FishQuality")).Valid(item,quality)
+end
+local inventory = StackInventory.Create(sessionCatalog, slots, if Http then function() return Http:GenerateGUID(false) end else nil, Kind, qualityAllowed)
 local Service = {}
 local Order = require(script.Parent.Parent:WaitForChild("ServerEventOrder"))
 local committed = Instance.new("BindableEvent")
@@ -36,7 +39,7 @@ local stackAttributes = {}
 local stackObserversBound = false
 local starterPlan, starterProblem, starterParsed
 local function ownedSnapshot(player)
-    return Session.Project({revision = inventory.Revision(player), items = inventory.Snapshot(player)}, Catalog, Weapons, slots)
+    return Session.Project({revision = inventory.Revision(player), items = inventory.Snapshot(player)}, Catalog, Weapons, slots, qualityAllowed)
 end
 
 -- Only the successful world-entry gateway calls this for a newly built rig,
@@ -80,32 +83,36 @@ function Service.RespawnSnapshot(player, previous)
     return ownedSnapshot(player)
 end
 
+-- Trusted server callers and the inventory RemoteFunction share one owner/identity gate.
+function Service.EquipOwnedItem(player, character, instanceId, expectedEquipped)
+    if not sessionOwned or player.Parent ~= Players or not character or player.Character ~= character or not character.Parent
+        or character:GetAttribute("LifeState") ~= "Alive" or character:GetAttribute("AttackEndsAt") ~= nil
+        or player:GetAttribute("Game1GameplayTestActive") == true then
+        return false, "character_unavailable"
+    end
+    if type(instanceId) ~= "string" or #instanceId > 36 then return false, "invalid_item" end
+    local now = os.clock()
+    local wait = .10 - (now - (lastEquip[player] or -math.huge))
+    if wait > 0 then return false, "economy_busy", wait end
+    lastEquip[player] = now
+    if instanceId == "" then
+        if expectedEquipped ~= nil and character:GetAttribute("EquippedItemInstanceId") ~= expectedEquipped then
+            return false, "equipment_changed"
+        end
+        Session.Clear(character, Weapons)
+        return true
+    end
+    local view, reason = ownedSnapshot(player)
+    if not view then return false, reason end
+    return Session.Use(character, instanceId, view, Weapons)
+end
+
 local function bindEquip(remotes)
     local use = Instance.new("RemoteFunction")
     use.Name = "UseOwnedInventoryItem"
     use.OnServerInvoke = function(player, instanceId, expectedCharacter, expectedEquipped)
-        local character = player.Character
-        if player.Parent ~= Players or not character or expectedCharacter ~= character or not character.Parent
-            or character:GetAttribute("LifeState") ~= "Alive" or character:GetAttribute("AttackEndsAt") ~= nil
-            or player:GetAttribute("Game1GameplayTestActive") == true then
-            return {ok = false, error = "character_unavailable"}
-        end
-        if type(instanceId) ~= "string" or #instanceId > 36 then return {ok = false, error = "invalid_item"} end
-        local now = os.clock()
-        local wait = .10 - (now - (lastEquip[player] or -math.huge))
-        if wait > 0 then return {ok = false, error = "economy_busy", retryAfter = wait} end
-        lastEquip[player] = now
-        if instanceId == "" then
-            if expectedEquipped ~= nil and character:GetAttribute("EquippedItemInstanceId") ~= expectedEquipped then
-                return {ok = false, error = "equipment_changed"}
-            end
-            Session.Clear(character, Weapons)
-            return {ok = true}
-        end
-        local view, reason = ownedSnapshot(player)
-        if not view then return {ok = false, error = reason} end
-        local ok, failure = Session.Use(character, instanceId, view, Weapons)
-        return {ok = ok, error = failure}
+        local ok, failure, retry = Service.EquipOwnedItem(player, expectedCharacter, instanceId, expectedEquipped)
+        return {ok = ok, error = failure, retryAfter = retry}
     end
     use.Parent = remotes
 end
@@ -313,6 +320,13 @@ end
 -- Trusted server callers validate entitlement and consume their own event receipt.
 function Service.Grant(player, items, showCapacityNotice, receiptSource)
     return apply({[player] = {take = {}, give = items}}, showCapacityNotice == true, nil, nil, receiptSource)
+end
+
+-- Catch quality is authored only by the authoritative server fishing roll.
+function Service.GrantFish(player,id,quality)
+    if not sessionOwned or player:GetAttribute("Game1GameplayTestActive")==true
+        or not qualityAllowed(Catalog.Get(id),quality) then return false,"invalid_quality" end
+    return apply({[player]={take={},give={[id]=1},qualities={[id]=quality}}},true,nil,nil,"fishing")
 end
 
 -- Trusted server-authored kill only. No client-supplied item plan.

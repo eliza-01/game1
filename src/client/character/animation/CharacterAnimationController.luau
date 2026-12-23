@@ -34,6 +34,10 @@ local animator: Animator? = nil
 local cache = nil
 local socialPlayback = nil
 local skillCastTrack = nil
+local fishingTrack: AnimationTrack? = nil
+local function stopFishing()
+    if fishingTrack then fishingTrack:Stop(.08);fishingTrack=nil end
+end
 local function stopSkillCast(fade: number)
     local session = skillCastTrack
     skillCastTrack = nil
@@ -115,6 +119,7 @@ local function clearCharacter()
     stopSocial()
     if socialPlayback then socialPlayback:Destroy(); socialPlayback = nil end
     stopSkillCast(0)
+    stopFishing()
 	if cache then
 		cache:Destroy()
 	end
@@ -1127,6 +1132,38 @@ function CharacterAnimationController.PlaySkillCast(model: Model, row, serial: n
         return playback.Reverse()
     end
     return stop, if terminalGrace then reverse else nil
+end
+
+-- On-demand only: no fishing asset cost for ordinary character spawn.
+function CharacterAnimationController.PrepareFishing(model: Model): boolean
+    if model~=character or not cache then return false end
+    local FishingPlan=require(Shared:WaitForChild("fishing"):WaitForChild("FishingAnimationPlan"))
+    local descriptors=FishingPlan.Descriptors(model)
+    if not descriptors then return false end
+    local current=cache
+    local tracks={}
+    for _,descriptor in descriptors do
+        local track=current:Get(descriptor)
+        if not track then return false end
+        table.insert(tracks,track)
+    end
+    local deadline=os.clock()+4
+    for _,track in tracks do
+        if not current:WaitUntilLoaded(track,math.max(0,deadline-os.clock())) then return false end
+    end
+    return character==model and cache==current
+end
+function CharacterAnimationController.PlayFishing(model: Model, slot: string?, variant: number?)
+    stopFishing()
+    if not slot or model~=character or not cache or lifeTransition or model:GetAttribute("LifeState")~="Alive" then return end
+    local descriptor=AnimationResolver.Resolve(model,"fishing",nil,slot,variant)
+    if not descriptor or not descriptor.durationMs then return end
+    local track=cache:Get(descriptor)
+    if not cache:IsLoaded(track) then return end
+    fishingTrack=track
+    -- Align the loaded length with the server's published millisecond duration.
+    local speed=if descriptor.looped then 1 else track.Length/(descriptor.durationMs/1000)
+    track:Play(.08,1,speed)
 end
 
 function CharacterAnimationController.PlaySocial(slot: string): boolean

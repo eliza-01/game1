@@ -7,6 +7,8 @@ local CombatShared = Shared:WaitForChild("combat")
 local AttackConfig = require(CombatShared:WaitForChild("AttackConfig"))
 local WeaponRegistry = require(WeaponShared:WaitForChild("WeaponRegistry"))
 local Balance = require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
+local Tools = require(Shared:WaitForChild("balance"):WaitForChild("ToolProfiles"))
+local HeldEquipment = require(WeaponShared:WaitForChild("HeldEquipmentPolicy"))
 
 -- Only the Database owns gameplay stats. Asset rows supply geometry and sockets.
 local function gameplayRow(slug: string, profile: any?, upgrade: number?): any?
@@ -203,8 +205,22 @@ function WeaponEquipService.ResolveItem(item: any): (any?, Model?, string?)
         return nil, nil, "invalid item equipment references"
     end
     local stats = Balance.Weapon(item.balanceId)
-    if not stats then return nil, nil, "item balance profile not found: " .. item.balanceId end
-    local row = gameplayRow(item.modelSlug, stats)
+    local tool = if item.kind == "tool" then Tools.Get(item.balanceId) else nil
+    local row
+    if tool and HeldEquipment.NonCombat(tool.type) then
+        local model = WeaponRegistry.weapons and WeaponRegistry.weapons[item.modelSlug]
+        if model then
+            row = table.clone(model)
+            row.visualType, row.weaponType = model.weaponType, tool.type
+            row.balanceId, row.grade, row.requiredLevel = tool.id, tool.grade, tool.requiredLevel
+            row.statModifiers = {} -- no weapon ATK/AS/critical modifiers
+            row.attackRadiusStuds, row.meleeArcAngleDegrees = nil, nil
+        end
+    elseif stats then
+        row = gameplayRow(item.modelSlug, stats)
+    else
+        return nil, nil, "item balance profile not found: " .. item.balanceId
+    end
     if not row or row.status ~= "PUBLISHED" or not tonumber(row.modelAssetId) then
         return nil, nil, "item visual is not published: " .. item.modelSlug
     end
@@ -220,6 +236,10 @@ end
 
 local function equipRow(character: Model, slug: string, row: any, testOverride: boolean,
     silentAudio: boolean?, resolvedTemplate: Model?): (boolean, string?)
+    local toolMode = HeldEquipment.NonCombat(row.weaponType)
+    if toolMode and (tonumber(character:GetAttribute("Level")) or 1) < row.requiredLevel then
+        return false, "Tool requires LVL " .. row.requiredLevel
+    end
     local isDual = row.weaponType == "dualswords"
     local dualReady = isDual and dualAnimationReady(character)
     if isDual and (tonumber(character:GetAttribute("Level")) or 1) < row.requiredLevel then
@@ -284,7 +304,7 @@ local function equipRow(character: Model, slug: string, row: any, testOverride: 
     character:SetAttribute("EquippedWeaponSlug", slug)
     character:SetAttribute("EquippedWeaponType", tostring(row.weaponType or ""))
     character:SetAttribute("EquippedWeaponRarity", tostring(row.rarity or ""))
-    local attackMovement = WeaponAttackMovement.Resolve(row.weaponType)
+    local attackMovement = toolMode or WeaponAttackMovement.Resolve(row.weaponType)
     character:SetAttribute("AttackRadius", attackRadiusFor(row))
     character:SetAttribute("MeleeArcAngle", meleeArcFor(row))
     character:SetAttribute("AnimationWeaponSet", if isDual then "dualswords" else attackMovement.animationSet)

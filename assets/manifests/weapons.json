@@ -11,6 +11,15 @@
       "dualswords",
       "axe"
     ],
+    "modelTypes": [
+      "dagger",
+      "sword",
+      "bigsword",
+      "bow",
+      "dualswords",
+      "axe",
+      "fishing_rod"
+    ],
     "rarities": [
       "common",
       "uncommon",
@@ -316,6 +325,92 @@
       "server_storage_path": "ServerStorage.weapons.dagger.newbie_dagger.model.newbie_dagger"
     },
     {
+      "slug": "fishing_rod_01",
+      "name_en": "Fishing Rod 01",
+      "name_ru": "Удочка 01",
+      "weapon_type": "fishing_rod",
+      "rarity": "common",
+      "model_source_path": "assets/source/weapons/fishing_rod/fishing_rod_01/model/fishing_rod_01.fbx",
+      "model_prepared_path": "assets/source/weapons/fishing_rod/fishing_rod_01/model/fishing_rod_01.fbx",
+      "model_sha256": "f1e503205654beae37914792b36d11dbbe3b25c67a71fdb812dd84d919a81f57",
+      "model_asset_id": "78724149137794",
+      "model_published_sha256": "f1e503205654beae37914792b36d11dbbe3b25c67a71fdb812dd84d919a81f57",
+      "moderation_state": "Approved",
+      "revision": 2,
+      "created_at": 1798048162.033924,
+      "updated_at": 1798048475.5168905,
+      "published_at": 1798048475.5168905,
+      "grip_rot_x": 0.0,
+      "grip_rot_y": 0.0,
+      "grip_rot_z": 0.0,
+      "attack_radius_studs": 7.0,
+      "melee_arc_angle_degrees": 108.0,
+      "textures": [],
+      "atlas_binding": {
+        "revision": 1,
+        "synced_revision": 1,
+        "changed_at": 1798048494.5867503,
+        "variant_id": 81,
+        "family_id": 58,
+        "width": 512,
+        "height": 512,
+        "filename": "npc_guard_02_gradient_512x512atlas_512x512_atlas.png",
+        "original_filename": "gradient_512x512atlas.png",
+        "source_path": "assets/source/texture-atlases/npc_guard_02_gradient_512x512atlas/512x512/npc_guard_02_gradient_512x512atlas_512x512_atlas.png",
+        "source_sha256": "5c9930aba1b78f18551c2df4d9c250d0a7d72eafa6ca72d0d856aec62124ed04",
+        "uses_alpha": true,
+        "published_id": "121111101046810",
+        "published_sha256": "5c9930aba1b78f18551c2df4d9c250d0a7d72eafa6ca72d0d856aec62124ed04",
+        "moderation_state": "INDEXED_LEGACY",
+        "published_at": 1795024686.8596692,
+        "atlas_key": "npc_guard_02_gradient_512x512atlas",
+        "favorite": true,
+        "retired": false,
+        "current": true,
+        "replacementPending": false,
+        "resolution": "512x512",
+        "baseKey": "npc_guard_02_gradient_512x512atlas",
+        "version": "",
+        "syncStatus": "synced",
+        "id": 81
+      },
+      "atlas_variants": [
+        {
+          "id": 81,
+          "family_id": 58,
+          "width": 512,
+          "height": 512,
+          "filename": "npc_guard_02_gradient_512x512atlas_512x512_atlas.png",
+          "original_filename": "gradient_512x512atlas.png",
+          "source_path": "assets/source/texture-atlases/npc_guard_02_gradient_512x512atlas/512x512/npc_guard_02_gradient_512x512atlas_512x512_atlas.png",
+          "source_sha256": "5c9930aba1b78f18551c2df4d9c250d0a7d72eafa6ca72d0d856aec62124ed04",
+          "uses_alpha": true,
+          "published_id": "121111101046810",
+          "published_sha256": "5c9930aba1b78f18551c2df4d9c250d0a7d72eafa6ca72d0d856aec62124ed04",
+          "moderation_state": "INDEXED_LEGACY",
+          "published_at": 1795024686.8596692,
+          "created_at": 1795024686.8596692,
+          "retired_at": null,
+          "atlas_key": "npc_guard_02_gradient_512x512atlas",
+          "replacement_sha256": null,
+          "favorite": true,
+          "retired": false,
+          "current": true,
+          "replacementPending": false,
+          "resolution": "512x512",
+          "baseKey": "npc_guard_02_gradient_512x512atlas",
+          "version": ""
+        }
+      ],
+      "stat_modifiers": {
+        "AttackSpeed": 0,
+        "Damage": 0
+      },
+      "status": "PUBLISHED",
+      "storage_type": "fishing_rod",
+      "server_storage_path": "ServerStorage.weapons.fishing_rod.fishing_rod_01.model.fishing_rod_01"
+    },
+    {
       "slug": "newbie_saber_01",
       "name_en": "Newbie Saber 01",
       "name_ru": "Сабля Новичка 01",
@@ -595,8 +690,8 @@
     }
   ],
   "summary": {
-    "registered": 9,
-    "published": 9,
+    "registered": 10,
+    "published": 10,
     "active": 1
   }
 }

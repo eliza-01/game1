@@ -91,6 +91,9 @@ function ServiceCatalog.Build(root: Instance)
         {name = "CharacterService", critical = true, dependsOn = {"EntityHitboxService", "AttackService"}, start = function()
             require(character:WaitForChild("CharacterService")).Start()
         end},
+        {name = "FishingService", critical = false, dependsOn = {"CharacterService", "ItemInventoryService"}, start = function()
+            if inventoryOwnsEquipment and not owned then require(root:WaitForChild("fishing"):WaitForChild("FishingService")).Start() end
+        end},
         {name = "SkillService", critical = false, dependsOn = {"CharacterService"}, start = function()
             require(character:WaitForChild("SkillService")).Start()
         end},

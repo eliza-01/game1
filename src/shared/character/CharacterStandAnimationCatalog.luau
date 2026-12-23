@@ -36,7 +36,7 @@ function Catalog.List(registry: any, profileId: string): {any}
         end
     end
     local shared = registry.shared and registry.shared[profile.family or ""] or {}
-    for _, scope in {"base", "emotions", "social", "skill"} do
+    for _, scope in {"base", "emotions", "social", "skill", "fishing"} do
         local own = profile[scope] or {}
         local inherited = shared[scope] or {}
         local keys = {}

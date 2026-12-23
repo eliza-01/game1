@@ -1,5 +1,10 @@
 -- Shortcuts reference owned rows; slot compaction must not retarget a bind.
 local Bindings = {}
+-- One identity for inspection, drag validation, and binding reconciliation.
+function Bindings.Identity(item)
+    if item and item.quality~=nil then return tostring(item.itemId)..":quality:"..tostring(item.quality) end
+    return item and (item.instanceId or item.itemId or item.slug)
+end
 function Bindings.Create(config, actionSlots)
     local items, shortcuts = {}, {}
     local page = 1
@@ -7,9 +12,7 @@ function Bindings.Create(config, actionSlots)
     local function valid(index, limit)
         return type(index) == "number" and index >= 1 and index <= limit and index == math.floor(index)
     end
-    local function identity(item)
-        return item and (item.instanceId or item.itemId or item.slug)
-    end
+    local identity = Bindings.Identity
     function self.Find(value, preferred)
         local item = preferred and items[preferred]
         if value == nil or identity(item) == value then return item end
@@ -64,11 +67,6 @@ function Bindings.Create(config, actionSlots)
     function self.Assign(index, slot)
         local item = items[slot]
         if not valid(index, config.HotbarSlots) or not valid(slot, config.InventorySlots) or not item then return false end
-        if not item.consumable then
-            if item.instanceId then
-                if not item.equippable then return false end
-            elseif not config.StubLetters[item.weaponType] then return false end
-        end
         shortcuts[absolute(index)] = slot
         return true
     end

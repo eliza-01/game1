@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local CharacterShared = Shared:WaitForChild("character")
 local SwimmingContact = require(CharacterShared:WaitForChild("SurfaceSwimmingContact"))
 local CombatShared = Shared:WaitForChild("combat")
+local HeldEquipment = require(Shared:WaitForChild("weapon"):WaitForChild("HeldEquipmentPolicy"))
 local Config = require(CombatShared:WaitForChild("AttackConfig"))
 local AttackTimelineConfig = require(CombatShared:WaitForChild("AttackTimelineConfig"))
 local GameplayFallback = require(CombatShared:WaitForChild("GameplayAttackFallback"))
@@ -393,7 +394,7 @@ local function attack(player: Player, payload: any)
         return
     end
 
-    if character:GetAttribute("SkillStunned") == true or SwimmingContact.IsSwimming(character) then return end
+    if not HeldEquipment.CanAttack(character) or character:GetAttribute("SkillStunned") == true or SwimmingContact.IsSwimming(character) then return end
     local descriptor = allowedAttackDescriptor(character, clipId)
     local fallback = clipId == GameplayFallback.ClipId and GameplayFallback.Allowed(character)
         and character:GetAttribute("Game1GameplayTestOwner") == player.UserId

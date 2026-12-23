@@ -3,13 +3,16 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 from mechanics.catalog import snapshot, permitted_source
-from mechanics import settings as fireplace_settings, gathering, wood_carry
+from mechanics import settings as fireplace_settings, gathering, wood_carry, fishing
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 MAX_SOURCE_BYTES = 256_000
 
 
 def route(parsed):
+    if parsed.path == '/api/mechanics/fishing-settings':
+        try: return 200, {'settings':fishing.load(),'limits':fishing.LIMITS,'animationTiming':fishing.animation_timing()}
+        except (ValueError,OSError) as error: return 500, {'error':str(error)}
     if parsed.path == '/api/mechanics':
         return 200, snapshot()
     if parsed.path == '/api/mechanics/wood-carry-settings':
@@ -52,6 +55,13 @@ def route(parsed):
 
 
 def write(path, body, _deps):
+    if path == '/api/mechanics/fishing-settings':
+        try:
+            payload=body()
+            if not isinstance(payload,dict): raise ValueError('settings payload must be an object')
+            return 200, {'settings':fishing.save(payload.get('settings'),payload.get('expected')),'studioSyncRequired':True}
+        except ValueError as error: return (409 if 'changed elsewhere' in str(error) else 400), {'error':str(error)}
+        except OSError as error: return 500, {'error':str(error)}
     if path == '/api/mechanics/wood-carry-settings':
         try:
             payload = body()

@@ -338,6 +338,9 @@ return table.freeze({
 		}), table.freeze({
 			itemId = 62,
 			quantity = 100,
+		}), table.freeze({
+			itemId = 63,
+			quantity = 1,
 		})}),
 	startPlot = table.freeze({
 		selectionEnabled = false,

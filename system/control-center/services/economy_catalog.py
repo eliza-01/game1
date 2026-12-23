@@ -5,7 +5,7 @@ from threading import RLock
 
 from . import item_catalog as templates
 from .economy_postgres import EconomyDatabase
-from . import rarity_contract
+from . import rarity_contract, tool_profiles
 from .sound_timelines import atomic_text
 from .registered_item_projection import REGISTERED_SCHEMA, registered_rows
 
@@ -124,7 +124,7 @@ class EconomyCatalog:
     def _grade(level):
         names = ('Newbie', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS')
         band = max(0, min(7, level // 10))
-        return names[band] + ('+' if level % 10 >= 5 else ''), max(1, band * 10)
+        return names[band] + ('+' if band >= 5 and level % 10 >= 5 else ''), max(1, band * 10)
 
     @staticmethod
     def _state(db, lock=False):
@@ -176,6 +176,15 @@ class EconomyCatalog:
         source = json.loads((self.root / 'config/balance/gameplay.json').read_text(encoding='utf-8'))
         return {row['id']: row for row in source['weapons']}
 
+    def _equipment_profiles(self):
+        return {**self._balance_profiles(), **tool_profiles.load(self.root)}
+
+    def _check_profile_kind(self, item):
+        if item['kind'] in templates.EQUIPMENT_KINDS and item['balanceId']:
+            profile = self._equipment_profiles().get(item['balanceId'])
+            if profile is not None and item['kind'] == 'weapon' and profile['type'] == 'fishing_rod':
+                raise ValueError('Fishing rods require Tool, not Weapon')
+
     def _models(self):
         return {row['slug']: row for row in self.weapons.list()}
 
@@ -207,6 +216,9 @@ class EconomyCatalog:
         if profile is None:
             return None
         grade, required = cls._grade(profile['level'])
+        if profile['type'] == 'fishing_rod':
+            return dict(id=profile['id'], level=profile['level'], type=profile['type'],
+                        grade=dict(code=grade, requiredLevel=required))
         fields = ('id', 'level', 'type', 'rarity', 'damage', 'price', 'attackSpeedDelta',
                   'radius', 'arc', 'upgradePrice', 'critChance')
         return dict({key: profile[key] for key in fields},
@@ -235,7 +247,7 @@ class EconomyCatalog:
             runtime_ready = exported['revision'] == state['revision']
         except (OSError,ValueError):
             runtime_ready = False
-        models, profiles = self._models(), self._balance_profiles()
+        models, profiles = self._models(), self._equipment_profiles()
         return {
             'revision': state['revision'],
             'items': [dict(self._item(row), id=row['item_id'], sku=row['sku'],
@@ -251,7 +263,9 @@ class EconomyCatalog:
                         'permissions': templates.FLAGS, 'maxRestoreHp': templates.MAX_RESTORE_HP,
                         'models': sorted(models), 'profiles': sorted(profiles),
                         'modelTypes': {slug: row.get('weapon_type') for slug, row in models.items()},
-                        'profileTypes': {identity: row['type'] for identity, row in profiles.items()},
+                         'profileTypes': {identity: row['type'] for identity, row in profiles.items()},
+                        'profileKinds': {identity: 'tool' if row['type']=='fishing_rod' else 'weapon' for identity,row in profiles.items()},
+                        'profileGrades': {identity: self._grade(row['level'])[0] for identity,row in profiles.items()},
                         'assignableModels': sorted(slug for slug, row in models.items() if self._model_ready(row))},
         }
 
@@ -277,6 +291,8 @@ class EconomyCatalog:
         if not isinstance(payload, dict) or set(payload) != required:
             raise ValueError('Invalid catalog operation')
         item = templates.normalize(payload['item']) if draft else None
+        if item is not None:
+            self._check_profile_kind(item)
         model_slug = None
         if action == 'model':
             model_slug = templates.text(payload['modelSlug'], 'modelSlug', 64)
@@ -335,7 +351,8 @@ class EconomyCatalog:
                     templates.require_publishable(definition)
                     if definition['kind'] == 'currency':
                         raise ValueError('Registered currency stacks do not need Publish')
-                    self._check_assets(definition, self._models(), self._balance_profiles())
+                    self._check_profile_kind(definition)
+                    self._check_assets(definition, self._models(), self._equipment_profiles())
                     db.execute('UPDATE economy_items SET published_revision = draft_revision, '
                                'draft_revision = NULL WHERE item_id = %s', (item_id,))
                 elif action == 'retire':

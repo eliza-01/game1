@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 
 from .item_catalog import ItemCatalog, EQUIPMENT_KINDS, MAX_ID, integer
+from .tool_profiles import load as tool_profiles
 
 # The editor owns no capacity setting. Runtime also enforces DevInventoryConfig's
 # exact InventorySlots in its real staged transaction.
@@ -55,6 +56,7 @@ def authoring_view(root):
               and str(r.get('server_storage_path', '')).startswith('ServerStorage.')}
     profiles = {r['id'] for r in _rows(root, 'config/balance/gameplay.json', 'weapons')
                 if isinstance(r, dict) and isinstance(r.get('id'), str)}
+    noncombat_profiles = tool_profiles(root)
     rows = []
     for row in items:
         if row.get('retired') or row['kind'] == 'currency' and row['subtype'] != 'stack':
@@ -62,7 +64,7 @@ def authoring_view(root):
         rows.append(dict(itemId=row['id'], name=row['name'], iconKey=row['iconKey'],
                          maxStack=row['maxStack'],
                          canEquip=row['kind'] in EQUIPMENT_KINDS and row['modelSlug'] in models
-                         and row['balanceId'] in profiles))
+                         and (row['balanceId'] in profiles or (row['kind'] == 'tool' and row['balanceId'] in noncombat_profiles))))
     return {'items': rows, 'slots': BAG_SLOTS, 'available': True}
 
 

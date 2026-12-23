@@ -128,6 +128,29 @@ return table.freeze({
 				}),
 			}),
 		}),
+		["fishing_rod_01"] = table.freeze({
+			slug = "fishing_rod_01",
+			nameEn = "Fishing Rod 01",
+			nameRu = "Удочка 01",
+			weaponType = "fishing_rod",
+			rarity = "common",
+			attackRadiusStuds = 7,
+			meleeArcAngleDegrees = 108,
+			status = "PUBLISHED",
+			modelAssetId = "78724149137794",
+			serverStoragePath = "ServerStorage.weapons.fishing_rod.fishing_rod_01.model.fishing_rod_01",
+			statModifiers = table.freeze({
+				["AttackSpeed"] = 0,
+				["Damage"] = 0,
+			}),
+			atlasVariantId = 81,
+			textures = table.freeze({
+				["atlas"] = table.freeze({
+					assetId = "121111101046810",
+					sha256 = "5c9930aba1b78f18551c2df4d9c250d0a7d72eafa6ca72d0d856aec62124ed04",
+				}),
+			}),
+		}),
 		["newbie_saber_01"] = table.freeze({
 			slug = "newbie_saber_01",
 			nameEn = "Newbie Saber 01",

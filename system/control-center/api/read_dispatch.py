@@ -3,6 +3,11 @@ from . import read_catalog, read_world, real_estate, kanban, mechanics, balance,
 
 
 def dispatch(parsed, sources, info):
+    if parsed.path == "/api/fish-species":
+        try:
+            return 200, sources["fish_species"]()
+        except (ValueError, OSError, KeyError) as exc:
+            return 500, {"error": str(exc)}
     response = skills.read(parsed, sources)
     if response is not None:
         return response

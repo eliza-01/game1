@@ -10,7 +10,7 @@ from sqlite_connection import connect as open_database
 from .documents import ensure_schema, is_animation_source, read_document, document_path, document_digest, save_document, get_document
 
 from .common import (
-    ANIMATION_EXTENSIONS, BASE_SLOT_CATALOG, BOW_EXTRA_SLOTS, EMOTION_SLOT_CATALOG, SOCIAL_SLOT_CATALOG, social_slots_for, MAX_SCAN_FILES, NAMING_EXAMPLES, PROJECT, filename_rule_catalog,
+    ANIMATION_EXTENSIONS, BASE_SLOT_CATALOG, BOW_EXTRA_SLOTS, EMOTION_SLOT_CATALOG, FISHING_SLOT_CATALOG, SOCIAL_SLOT_CATALOG, social_slots_for, MAX_SCAN_FILES, NAMING_EXAMPLES, PROJECT, filename_rule_catalog,
     SCHEMA_VERSION, WEAPON_SETS, WEAPON_SLOT_CATALOG, _binding_id, _canonical_file_stem,
     _catalog_for_weapon, _clip_id, _now, classify_animation, normalize_manual_binding,
 )
@@ -267,7 +267,7 @@ class AnimationStorageMixin:
             relative = Path("characters") / race / gender / character_id / "animations" / "base" / f"{stem}{suffix}"
         elif scope == 'emotions':
             relative = Path('characters') / race / gender / character_id / 'animations' / 'emotions' / f'{stem}{suffix}'
-        elif scope in {'social', 'skill'}:
+        elif scope in {'social', 'skill', 'fishing'}:
             relative = Path('characters') / race / gender / character_id / 'animations' / scope / f'{stem}{suffix}'
         else:
             relative = Path("characters") / race / gender / character_id / "animations" / "weapons" / weapon_set / f"{stem}{suffix}"
@@ -277,8 +277,8 @@ class AnimationStorageMixin:
     def _register_source(self, connection, character: dict, source: Path, binding: dict, now: float) -> tuple[str, dict]:
         procedural=source.name.endswith('.animation.json')
         document=read_document(source,None if procedural else self._sha256(source))
-        if binding['scope'] == 'skill' and (procedural or (document and document['mode'] == 'procedural')):
-            raise ValueError('skill cast requires a skeletal animation')
+        if binding['scope'] in {'skill', 'fishing'} and (procedural or (document and document['mode'] == 'procedural')):
+            raise ValueError('skill cast or fishing requires a skeletal animation')
         if procedural and (not document or document['mode']!='procedural'):
             raise ValueError('standalone animation document must be procedural')
         doc_sha=document_digest(source) if document else ''
@@ -557,6 +557,7 @@ class AnimationStorageMixin:
                 "base": BASE_SLOT_CATALOG,
                 "emotions": EMOTION_SLOT_CATALOG,
                 "social": social_slots_for(selected, str((character or {}).get("gender") or "")),
+                "fishing": FISHING_SLOT_CATALOG,
                 "weapon": {weapon_set: list(_catalog_for_weapon(weapon_set).values()) for weapon_set in WEAPON_SETS},
             },
             "items": items,

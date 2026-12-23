@@ -11,7 +11,7 @@ local function guid(value: any): boolean
     return type(value) == "string" and #value == 36 and value:match("^[%da-f]+%-[%da-f]+%-[%da-f]+%-[%da-f]+%-[%da-f]+$") ~= nil
 end
 
-function Session.Project(data: any, catalog: any, weapons: any, capacity: number): (any?, string?)
+function Session.Project(data: any, catalog: any, weapons: any, capacity: number, qualityAllowed: any?): (any?, string?)
     if type(data) ~= "table" or type(data.items) ~= "table" or #data.items > capacity
         or type(data.revision) ~= "number" or data.revision < 0 or data.revision % 1 ~= 0 then
         return nil, "economy_snapshot_invalid"
@@ -35,6 +35,7 @@ function Session.Project(data: any, catalog: any, weapons: any, capacity: number
         elseif id ~= nil or record.quantity > item.maxStack then
             return nil, "economy_snapshot_invalid"
         end
+        if record.quality~=nil and (gear or not qualityAllowed or not qualityAllowed(item,record.quality)) then return nil,"economy_snapshot_invalid" end
         slots[record.slot] = true
         local weapon = visuals[record.itemId]
         if weapon == nil and gear then
@@ -44,7 +45,7 @@ function Session.Project(data: any, catalog: any, weapons: any, capacity: number
         local usable = weapon ~= false and weapon ~= nil
         local view = {slot = record.slot, itemId = record.itemId, instanceId = id,
             slug = item.slug, name = item.name, iconKey = item.iconKey, quantity = record.quantity,
-            kind = item.kind, weaponType = if usable then weapon.weaponType else nil, equippable = usable}
+            kind = item.kind, weaponType = if usable then weapon.weaponType else nil, equippable = usable, quality = record.quality}
         if gear then
             instances[id] = {view = view, item = item}
         end

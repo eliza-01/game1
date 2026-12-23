@@ -56,7 +56,8 @@ sys.path.insert(0, str(ROOT / 'system/control-center'))
 try:
     from services.item_catalog import ItemCatalog
     ItemCatalog(ROOT).verify()
-    from mechanics import gathering, wood_carry
+    from mechanics import gathering, wood_carry, fishing
+    fishing.verify(ROOT)
     gathering.verify(ROOT)
     wood_carry.verify(ROOT)
     from mechanics import settings as fireplace_settings

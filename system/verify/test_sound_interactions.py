@@ -152,6 +152,35 @@ class WorldInteractions(unittest.TestCase):
         self.assertEqual(code,400)
         self.assertIn('Progression',result['error'])
 
+    def test_fishing_bindings_remain_independent_and_silent_until_approved(self):
+        before = self.get()
+        self.assertEqual(before['fishing'], {})
+        ids = [row['id'] for section in before['fishingSections'] for row in section['actions']]
+        self.assertEqual(len(set(ids)), 9)
+        self.assertEqual(self.save({'door_open': {'group': COMMON}})[0], 200)
+        fishing = {'fishing_cast': {'group': COMMON, 'variant': self.two['id'], 'volume': .5},
+                   'fishing_wait': {'group': COMMON, 'volume': 0},
+                   'fishing_miss': {'group': ':unpublished:step'}}
+        code, result = self.save(fishing, mode='fishing')
+        self.assertEqual(code, 200, result)
+        self.assertEqual(result['fishing'], fishing)
+        self.assertEqual(result['interactions'], {'door_open': {'group': COMMON}})
+        self.assertEqual(self.runtime()['fishing'], {'fishing_cast': 'fishing|fishing_cast'})
+        cue = self.runtime()['cues']['fishing|fishing_cast']
+        self.assertEqual([(v['assetId'], v['volume']) for v in cue['variants']], [('902', .5)])
+        self.assertIn('fishing_miss: no approved sound', result['warnings'])
+        self.assertEqual(self.save({'door_open': {'group':COMMON}}, mode='fishing')[0],400)
+        self.assertEqual(self.save({'fishing_miss':{'group':COMMON,'variant':self.unique['id']}},mode='fishing')[0],400)
+        self.assertEqual(self.get()['fishing'],fishing)
+        sha=self.f.catalog.row(self.draft['id'])['sha']
+        self.f.catalog._set(sha,'user:10',state='published',asset_id='930',moderation='Approved')
+        ids=set();self.env.export(audio_ids=ids)
+        self.assertEqual(ids,{'901','902','930'})
+        self.assertIn('fishing_miss',self.runtime()['fishing'])
+        self.assertEqual(self.save({},mode='fishing')[0],200)
+        self.assertNotIn('fishing',self.runtime())
+        self.assertEqual(self.get()['interactions'],{'door_open':{'group':COMMON}})
+
     def test_chromium_actual_sounds_entry(self):
         chrome = os.environ.get('CHROMIUM') or shutil.which('chromium') or next(
             (str(p) for p in (Path('C:/Program Files/Google/Chrome/Application/chrome.exe'),) if p.is_file()), None)
@@ -204,10 +233,10 @@ class WorldInteractions(unittest.TestCase):
                 subprocess.run([node,'system/verify/sound_interactions_browser.mjs',
                                 str(server.server_port),chrome],cwd=ROOT,check=True,timeout=44)
             finally: server.shutdown();worker.join(timeout=3)
-        self.assertEqual(calls.count(('POST', PATH)),4)
+        self.assertEqual(calls.count(('POST', PATH)),6)
         self.assertEqual(calls.count(('GET','/api/sounds/preview')),1)
         self.assertEqual({path for method,path in calls if method=='POST'}, {PATH})
-        active, cleared, progressed, silent = projections
+        active, cleared, progressed, silent, fished, reset = projections
         self.assertEqual(active['cues'][active['events']['waterenter']], original_water)
         door = active['cues'][active['interactions']['door_open']]
         self.assertEqual(door['event'],'door_open')
@@ -220,6 +249,9 @@ class WorldInteractions(unittest.TestCase):
         self.assertEqual((selected['group'], selected['event']), (COMMON,'level_up'))
         self.assertEqual([(v['assetId'],v['volume']) for v in selected['variants']], [('902',.7)])
         self.assertEqual(silent, original)
+        self.assertEqual(fished['fishing'], {'fishing_cast':'fishing|fishing_cast'})
+        self.assertEqual([(v['assetId'],v['volume']) for v in fished['cues']['fishing|fishing_cast']['variants']],[('902',.6)])
+        self.assertEqual(reset,original)
         self.assertEqual(self.get()['interactions'], {})
         self.assertEqual(self.get()['events'], {'waterenter': WATER})
         self.assertEqual(self.runtime()['cues'][self.runtime()['events']['waterenter']], original_water)

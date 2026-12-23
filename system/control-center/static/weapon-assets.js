@@ -1,10 +1,10 @@
 /* Model registry and registration. The item binding UI is separate. */
 const weaponState={data:null,registration:null,listType:localStorage.getItem("game1.weapon.listType")||"all",loading:0};
 function weaponSlugify(value){return String(value||"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").replace(/_+/g,"_").slice(0,64)}
-function weaponTypes(){return weaponState.data?.options?.weaponTypes||[];}
+function weaponModelTypes(){return weaponState.data?.options?.modelTypes||[];}
 function weaponModels(){return weaponState.data?.items||[];}
 function weaponRenderLibrary(){
-  const all=weaponModels(), types=[...new Set([...weaponTypes(),...all.map(row=>row.weapon_type).filter(Boolean)])].sort();
+  const all=weaponModels(), types=[...new Set([...weaponModelTypes(),...all.map(row=>row.weapon_type).filter(Boolean)])].sort();
   if(weaponState.listType!=="all"&&!types.includes(weaponState.listType))weaponState.listType="all";
   const filter=$("weapon-list-type");
   filter.replaceChildren(new Option("All model types","all"),...types.map(type=>new Option(type,type)));
@@ -27,7 +27,7 @@ function weaponRenderRegistration(){
   form.hidden=!draft;
   $("picked-weapon-model").textContent=draft?.modelPath||"FBX not selected.";
   $("picked-weapon-textures").textContent=draft?.texturePaths.join(" · ")||"No legacy textures selected.";
-  $("register-weapon").disabled=!draft||busy||!draft.modelPath||!$("weapon-slug").value||!weaponTypes().includes($("weapon-type").value);
+  $("register-weapon").disabled=!draft||busy||!draft.modelPath||!$("weapon-slug").value||!weaponModelTypes().includes($("weapon-type").value);
   for(const id of ["weapon-name-en","weapon-name-ru","weapon-type","choose-weapon-model","choose-weapon-textures"])$(id).disabled=busy;
 }
 function weaponRegistrationStatus(text,error=false){
@@ -49,7 +49,7 @@ function weaponOpenRegistration(item){
   weaponCancelRegistration();
   weaponState.registration={itemId:item.id,modelPath:"",texturePaths:[],busy:false};
   $("weapon-registration-target").textContent="For "+(item.sku||"#"+item.id)+" · "+(item.name||item.slug)+". Registration does not change this item.";
-  const types=weaponTypes();
+  const types=weaponModelTypes();
   $("weapon-type").value=types.includes(item.balance?.type)?item.balance.type:types[0]||"";
   $("weapon-register-disclosure").open=true;
   weaponRenderRegistration();
@@ -74,7 +74,7 @@ async function weaponPickFile(textures){
 async function weaponRegister(){
   const draft=weaponState.registration;
   const nameEn=$("weapon-name-en").value.trim(), slug=weaponSlugify(nameEn), weaponType=$("weapon-type").value;
-  if(!draft||draft.busy||!slug||!draft.modelPath||!weaponTypes().includes(weaponType))return;
+  if(!draft||draft.busy||!slug||!draft.modelPath||!weaponModelTypes().includes(weaponType))return;
   if(weaponModels().some(row=>row.slug===slug)){weaponRegistrationStatus("This model slug already exists. Choose the existing model or give the new model another name.",true);return;}
   draft.busy=true;weaponRegistrationStatus("Registering model…");weaponRenderRegistration();
   try{
@@ -99,7 +99,7 @@ function weaponRenderPublication(){
 }
 function weaponRender(){
   if(!weaponState.data)return;
-  const type=$("weapon-type"), prior=type.value, types=weaponTypes();
+  const type=$("weapon-type"), prior=type.value, types=weaponModelTypes();
   type.replaceChildren(...types.map(value=>new Option(value,value)));
   type.value=types.includes(prior)?prior:types[0]||"";
   $("weapon-metric-total").textContent=weaponState.data.summary?.registered||0;

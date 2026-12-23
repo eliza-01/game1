@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="deco-assets.css?v=453">
 <link rel="stylesheet" href="real-estate.css?v=423&physics=205&placement=817c">
 <link rel="stylesheet" href="kanban.css?v=539">
-<link rel="stylesheet" href="mechanics.css?v=788">
+<link rel="stylesheet" href="mechanics.css?v=fishing-ranges-1">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=hud-controls-6">
 <link rel="stylesheet" href="sounds.css?v=progression-1">
@@ -268,7 +268,7 @@
   </div>
   <ol id="animation-publish-queue-items" class="animation-publish-queue-items"></ol>
 </div>
-<div class="animation-context-filters" role="group" aria-label="Animation filters"><button type="button" data-animation-section="all" aria-pressed="true">All</button><button type="button" data-animation-section="base" aria-pressed="false">Base</button><button type="button" data-animation-section="weapon" aria-pressed="false">Weapon</button><button type="button" data-animation-section="emotions" aria-pressed="false">Emotions</button><button type="button" data-animation-section="social" aria-pressed="false">Social</button><button type="button" data-animation-section="skill" aria-pressed="false">Skill</button><button type="button" id="animation-variants-only" aria-pressed="false" title="Only additional variants (#02 and above)">Variants</button></div>
+<div class="animation-context-filters" role="group" aria-label="Animation filters"><button type="button" data-animation-section="all" aria-pressed="true">All</button><button type="button" data-animation-section="base" aria-pressed="false">Base</button><button type="button" data-animation-section="weapon" aria-pressed="false">Weapon</button><button type="button" data-animation-section="emotions" aria-pressed="false">Emotions</button><button type="button" data-animation-section="social" aria-pressed="false">Social</button><button type="button" data-animation-section="skill" aria-pressed="false">Skill</button><button type="button" data-animation-section="fishing" aria-pressed="false">Fishing</button><button type="button" id="animation-variants-only" aria-pressed="false" title="Only additional variants (#02 and above)">Variants</button></div>
 <div class="animation-column-tools"><button id="animation-column-reset" type="button">Сбросить ширину</button></div>
 <div class="table-wrap animation-table-wrap"><table id="animation-main-table"><colgroup><col data-animation-width="slot"><col data-animation-width="variant"><col data-animation-width="clip"><col data-animation-width="asset"><col data-animation-width="status"><col data-animation-width="weight"><col data-animation-width="actions"></colgroup><thead><tr><th scope="col"><button class="animation-sort-button" type="button" data-animation-sort="slot">slot</button><span class="animation-column-handle" data-animation-column="slot" role="separator" aria-orientation="vertical" aria-label="Ширина столбца slot" aria-controls="animation-main-table" tabindex="0"></span></th><th scope="col"><button class="animation-sort-button" type="button" data-animation-sort="variant">variant</button><span class="animation-column-handle" data-animation-column="variant" role="separator" aria-orientation="vertical" aria-label="Ширина столбца variant" aria-controls="animation-main-table" tabindex="0"></span></th><th scope="col">clip<span class="animation-column-handle" data-animation-column="clip" role="separator" aria-orientation="vertical" aria-label="Ширина столбца clip" aria-controls="animation-main-table" tabindex="0"></span></th><th scope="col">asset<span class="animation-column-handle" data-animation-column="asset" role="separator" aria-orientation="vertical" aria-label="Ширина столбца asset" aria-controls="animation-main-table" tabindex="0"></span></th><th scope="col"><button class="animation-sort-button" type="button" data-animation-sort="status">status</button><span class="animation-column-handle" data-animation-column="status" role="separator" aria-orientation="vertical" aria-label="Ширина столбца status" aria-controls="animation-main-table" tabindex="0"></span></th><th scope="col">weight<span class="animation-column-handle" data-animation-column="weight" role="separator" aria-orientation="vertical" aria-label="Ширина столбца weight" aria-controls="animation-main-table" tabindex="0"></span></th><th scope="col">actions<span class="animation-column-handle" data-animation-column="actions" role="separator" aria-orientation="vertical" aria-label="Ширина столбца actions" aria-controls="animation-main-table" tabindex="0"></span></th></tr></thead><tbody id="animation-rows"></tbody></table></div>
 <div id="animation-details" class="details"><span class="muted">select a clip.</span></div>
@@ -436,7 +436,7 @@
 <div class="sound-nav-group"><button data-sound-page="library" type="button" aria-pressed="true">Library</button></div>
 <div class="sound-nav-group"><span>Animations</span><button data-sound-page="animations-characters" type="button" aria-pressed="false">Characters</button><button data-sound-page="animations-npcs" type="button" aria-pressed="false">NPCs</button><button data-sound-page="animations" type="button" aria-pressed="false">Monsters</button></div>
 <div class="sound-nav-group"><span>Environment</span><button data-sound-page="environment-events" type="button" aria-pressed="false">Events</button><button data-sound-page="environment-zones" type="button" aria-pressed="false">Zones</button><button type="button" disabled title="Planned · M799">Assets</button><button data-sound-page="environment-materials" type="button" aria-pressed="false">Materials</button></div>
-<div class="sound-nav-group"><span>Gameplay</span><button data-sound-page="gameplay-events" type="button" aria-pressed="false">Events</button><button data-sound-page="gameplay" type="button" aria-pressed="false">Monsters</button><button data-sound-page="environment-combat" type="button" aria-pressed="false">Combat contacts</button><button data-sound-page="gameplay-interactions" type="button" aria-pressed="false">Interactions</button></div>
+<div class="sound-nav-group"><span>Gameplay</span><button data-sound-page="gameplay-events" type="button" aria-pressed="false">Events</button><button data-sound-page="gameplay" type="button" aria-pressed="false">Monsters</button><button data-sound-page="environment-combat" type="button" aria-pressed="false">Combat contacts</button><button data-sound-page="gameplay-interactions" type="button" aria-pressed="false">Interactions</button><button data-sound-page="gameplay-fishing" type="button" aria-pressed="false">Fishing</button></div>
 <div class="sound-nav-group"><button type="button" disabled title="Planned · M800">Interface</button><button data-sound-page="mixer" type="button" aria-pressed="false">Mixer</button></div>
 </nav><small class="sound-hint">Disabled sections are planned, not active yet.</small>
 <div id="sounds-binding-owner-row" hidden><label class="sound-field">Animated actor<select id="sounds-binding-owner"></select></label></div>
@@ -1642,7 +1642,7 @@
   <div class="items-toolbar">
     <button id="items-unpublished" type="button" aria-controls="items-rows" aria-pressed="false" disabled>Unpublished</button>
     <input id="items-search" type="search" placeholder="SKU / name / slug / ID" aria-label="Search items">
-    <select id="items-filter-kind" aria-label="Filter by item type"><option value="">All types</option><option value="material">Material</option><option value="weapon">Weapon</option><option value="tool">Tool</option><option value="currency">Currency</option></select>
+    <select id="items-filter-kind" aria-label="Filter by item type"><option value="">All types</option><option value="material">Material</option><option value="weapon">Weapon</option><option value="tool">Tool</option><option value="currency">Currency</option><option value="fish">Fish</option></select>
     <select id="items-filter-status" aria-label="Filter by publication status">
       <option value="">All statuses</option><option value="unpublished">Unpublished</option><option value="changes">Published with draft changes</option><option value="published">Published</option><option value="retired">Retired</option>
     </select>
@@ -1660,7 +1660,7 @@
       <th scope="col" data-column="sku">SKU</th>
       <th scope="col" data-column="item">Item</th>
       <th scope="col" data-column="kind">Catalog kind</th>
-      <th scope="col" data-column="weaponType">Weapon type</th>
+      <th scope="col" data-column="weaponType">Equipment type</th><th scope="col" data-column="grade">Grade</th>
       <th scope="col" data-column="status">Status</th>
       <th scope="col" data-column="weight">Weight</th>
       <th scope="col" data-column="value">Reference value · gold</th>
@@ -1715,10 +1715,10 @@
 <div id="app-busy-overlay" class="app-busy-overlay" hidden><div class="app-busy-card"><div class="app-busy-spinner" aria-hidden="true"></div><div id="app-busy-text">Processing…</div></div></div>
 <script src="publication-descriptions.js?v=1"></script>
 <script src="asset-name-defaults.js?v=437"></script>
-<script src="sound-timelines.js?v=8337"></script>
+<script src="sound-timelines.js?v=fishing-1"></script>
 <script src="sound-interactions.js?v=progression-1"></script>
-<script src="sounds.js?v=progression-1"></script>
-<script src="items.js?v=registered-2"></script>
+<script src="sounds.js?v=fishing-1"></script>
+<script src="items.js?v=fish-items-2"></script>
 <script src="skills.js?v=skills-workspace-1"></script>
 <script src="npc-ui.js?v=npc-ux2"></script>
 <script src="gameplay-item-icon.js?v=1"></script>
@@ -1728,13 +1728,14 @@
 <script src="npc-roles.js?v=2"></script>
 <script src="npc-buffer-workspace.js?v=1"></script>
 <script src="quest-dialogs.js?v=direct-services-1"></script>
-<script src="character-assets.js?v=skills-workspace-1"></script>
+<script src="fish-species.js?v=2"></script>
+<script src="character-assets.js?v=fish-species-2"></script>
 <script src="hud-controls.js?v=10"></script>
 <script src="interface-icons.js?v=abilities-2"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>
 <script src="section-icon-picker.js?v=1"></script>
-<script src="character-animation-ui.js?v=8336-common-retained"></script>
+<script src="character-animation-ui.js?v=fishing-1"></script>
 <script src="animation-publish-queue-core.js?v=474"></script>
 <script src="animation-publish-queue.js?v=474"></script>
 <script src="native-animation-layers.js?v=688"></script>
@@ -1779,7 +1780,7 @@
 <script src="monster-profile-editor.js?v=2"></script>
 <script src="monster-loot-editor.js?v=gold-loot-1"></script>
 <script src="monster-debuff-editor.js?v=4"></script>
-<script src="game-balance.js?v=monster-row-selection-1"></script>
+<script src="game-balance.js?v=fish-database-1"></script>
 <script src="skill-editor.js?v=hp-tick-rate-1"></script>
 <script src="skills-workspace.js?v=1"></script>
 <script src="gameplay-test.js?v=515"></script>
@@ -1792,8 +1793,8 @@
 <script src="languages-options.js?v=npc-locale-1"></script>
 <script src="weapon-atlas-picker.js?v=309"></script>
 <script src="weapon-item-model-binding.js?v=1"></script>
-<script src="weapon-assets.js?v=item-model-2"></script>
-<script src="weapon-workflow.js?v=556"></script>
+<script src="weapon-assets.js?v=item-model-3"></script>
+<script src="weapon-workflow.js?v=557"></script>
 <script src="arrow-assets.js?v=437"></script>
 <script src="monster-registry-view.js?v=777"></script>
 <script src="monster-mesh-appearance.js?v=817n"></script>
@@ -1807,6 +1808,6 @@
 <script src="real-estate-placement.js?v=3"></script>
 <script src="kanban-design-map.js?v=539"></script>
 <script src="kanban.js?v=539"></script>
-<script src="mechanics.js?v=m817g"></script>
+<script src="mechanics.js?v=fishing-ranges-1"></script>
 </body>
 </html>

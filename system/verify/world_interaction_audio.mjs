@@ -765,6 +765,32 @@ prompt.Enabled=true;interact(near,nil,nil);expect("door_open")
 interact(near,nil,nil);assert(#shots==windmillStart+1)
 cooldowns[near]=-math.huge;interact(near,nil,nil);expect("door_close")
 timers[#timers]();assert(#shots==windmillStart+2)
+-- Fishing can run alone without any house-bound cue. Its shots use the
+-- exact same instance remote and pool, not additional client handlers per cast.
+modules.SoundEnvironmentData={fishing={
+ fishing_cast="fishing|fishing_cast",
+ fishing_land="fishing|fishing_land",
+},cues={
+ ["fishing|fishing_cast"]={group=":cast:hit",event="fishing_cast",variants={{assetId="901",volume=.5,distance=32}}},
+ ["fishing|fishing_land"]={group=":land:hit",event="fishing_land",variants={{assetId="902",volume=.5,distance=32}}},
+}}
+modules.WorldInteractionCues=CuesSource()
+assert(modules.WorldInteractionCues.HasShots() and not modules.WorldInteractionCues.HasLoops())
+local fishingAudio=EventsSource()
+fishingAudio.Start(folder)
+assert(folder:FindFirstChild("WorldInteractionSound")==remote)
+ControllerSource().Start()
+assert(warm[#warm]==2)
+WS.CurrentCamera.CFrame={Position=v(0,0,0)}
+local count,received,other=#shots,#near.received,#tied.received
+fishingAudio.EmitAt("fishing_wait",v(2,0,0)) -- blank event entirely silent
+fishingAudio.EmitAt("fishing_catch",v(2,0,0))
+assert(#shots==count and #near.received==received and #tied.received==other)
+fishingAudio.EmitAt("fishing_cast",v(1,0,0))
+assert(#shots==count+1 and shots[#shots][1]=="fishing_cast" and shots[#shots][2]==1)
+fishingAudio.EmitAt("fishing_land",v(10,0,0))
+assert(#shots==count+2 and shots[#shots][1]=="fishing_land" and shots[#shots][2]==10)
+assert(#near.received==received+2 and #tied.received==other+2 and #distant.received==0)
 return true`,
 ].join('\n');
  try{assert.deepEqual(await vm.loadstring(source,'world-interaction-audio',true)(),[true]);}

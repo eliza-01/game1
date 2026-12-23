@@ -51,7 +51,7 @@ const setup=()=>{
       f.warning=f.exportFails?"Projection is waiting":"";
       return items({savedId:item.id,exportWarning:f.warning});
    }
-   if(url==="/api/weapons"&&method==="GET")return structuredClone({items:f.models,options:{weaponTypes:["sword","axe"]},
+   if(url==="/api/weapons"&&method==="GET")return structuredClone({items:f.models,options:{weaponTypes:["sword","axe"],modelTypes:["sword","axe","fishing_rod"]},
      activeWeaponSlug:"old_blade",summary:{registered:f.models.length,published:2},publication:{configured:true}});
    if(url==="/api/files/choose-weapon-model")return f.picker?new Promise(resolve=>{f.finishPicker=resolve;}):{path:f.file};
    if(url==="/api/files/choose-weapon-textures")return {paths:["E:/fixture/old.png"]};
@@ -130,6 +130,15 @@ const exercise=async()=>{
  dlg.querySelector('[data-ww-action="sync"]').click();await tick();dlg.close();await tick();
  bind.click();await tick();
  assert(fixture.items.find(row=>row.id===40).modelSlug==="new_pick"&&fixture.items.find(row=>row.id===40).balanceId===""&&fixture.revision===19,"model alone binds to a material-free draft weapon/tool item");
+ fixture.items.push({id:63,sku:"TOOL-000004",slug:"rod",name:"Fishing Rod",kind:"tool",modelSlug:"",balanceId:"tool_fishing_rod_newbie",balance:{type:"fishing_rod"}});
+ fixture.file="E:/fixture/rod.fbx";
+ await window.game1WeaponsLoad();choose("weapon-item-choice","63");$("new-weapon").click();
+ assert($("weapon-type").value==="fishing_rod","rod model type selected from the noncombat item profile");
+ $("choose-weapon-model").click();await tick();$("register-weapon").click();await tick();
+ assert(fixture.post.some(row=>row.url==="/api/weapons"&&row.payload.slug==="rod"&&row.payload.weaponType==="fishing_rod"),"rod registration submits model type");
+ assert(fixture.items.find(row=>row.id===63).modelSlug===""&&bind.disabled,"rod registration does not bind or publish");
+ $("manage-weapon-model").click();dlg.querySelector('[data-ww-tab="identity"]').click();
+ assert(dlg.querySelector('[data-ww-type]').value==="fishing_rod","rod type retained in Manage model");dlg.close();await tick();
  const panel=$("weapon-binding-details").getBoundingClientRect();
  const box=$("weapon-model-choice").getBoundingClientRect();
  assert(box.width>0&&box.right<=panel.right+1&&bind.getBoundingClientRect().right<=panel.right+1,"compact narrow layout");

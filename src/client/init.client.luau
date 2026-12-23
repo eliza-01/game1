@@ -156,6 +156,10 @@ local waterOk,waterError = pcall(function()
     require(script:WaitForChild("world"):WaitForChild("WaterSurfaceController")).Start()
 end)
 if not waterOk then warn("[game1][water] startup failed: "..tostring(waterError)) end
+task.spawn(function()
+    local ok,err=pcall(function() require(CharacterRoot:WaitForChild("FishingController")).Start() end)
+    if not ok then warn("[game1][fishing] client startup failed: "..tostring(err)) end
+end)
 -- Debug modules are optional: Studio or global published debug enabled.
 -- GP shares the authorized published debug policy; AG stays Studio-only.
 local DebugAccess = require(Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))

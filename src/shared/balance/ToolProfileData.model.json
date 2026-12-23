@@ -1,0 +1,6 @@
+{
+  "className": "StringValue",
+  "properties": {
+    "Value": "{\"schemaVersion\":1,\"profiles\":[{\"id\":\"tool_fishing_rod_newbie\",\"type\":\"fishing_rod\",\"level\":1},{\"id\":\"tool_fishing_rod_d\",\"type\":\"fishing_rod\",\"level\":10},{\"id\":\"tool_fishing_rod_c\",\"type\":\"fishing_rod\",\"level\":20},{\"id\":\"tool_fishing_rod_b\",\"type\":\"fishing_rod\",\"level\":30},{\"id\":\"tool_fishing_rod_a\",\"type\":\"fishing_rod\",\"level\":40},{\"id\":\"tool_fishing_rod_s\",\"type\":\"fishing_rod\",\"level\":50},{\"id\":\"tool_fishing_rod_s_plus\",\"type\":\"fishing_rod\",\"level\":55},{\"id\":\"tool_fishing_rod_ss\",\"type\":\"fishing_rod\",\"level\":60},{\"id\":\"tool_fishing_rod_ss_plus\",\"type\":\"fishing_rod\",\"level\":65},{\"id\":\"tool_fishing_rod_sss\",\"type\":\"fishing_rod\",\"level\":70},{\"id\":\"tool_fishing_rod_sss_plus\",\"type\":\"fishing_rod\",\"level\":75}]}"
+  }
+}

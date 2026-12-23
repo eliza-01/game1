@@ -11,9 +11,16 @@ local events = {
     "lock", "unlock", "fire_ignite", "fire_extinguish", "pot_place", "pot_remove",
     "cook_start", "cook_ready", "meal_collect", Cues.FireLoop, Cues.CookLoop,
 }
+-- Fishing shares the existing spatial one-shot transport and voice pool.
+local fishing = {
+    "fishing_cast", "fishing_land", "fishing_wait", "fishing_tug", "fishing_pull",
+    "fishing_catch", "fishing_miss", "fishing_end", "fishing_stop",
+}
 local rows, shots, warm = {}, {}, {}
+for _, name in ipairs(fishing) do events[#events + 1] = name end
 for _, name in ipairs(events) do
-    local ref = (Data.interactions or {})[name]
+    local bank = if name:sub(1,8) == "fishing_" then Data.fishing else Data.interactions
+    local ref = (bank or {})[name]
     local cue = type(ref) == "string" and (Data.cues or {})[ref]
     if type(cue) ~= "table" or type(cue.variants) ~= "table" then continue end
     local radius = 0

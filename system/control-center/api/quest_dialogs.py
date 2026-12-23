@@ -17,7 +17,7 @@ def read(path, sources):
 
 
 def write(path, body, deps):
-    if path not in ('/api/quest-dialogs/destination', '/api/quest-dialogs/route/open', '/api/quest-dialogs/route/save', '/api/quest-dialogs/shop/save', '/api/quest-dialogs/bindings/save', '/api/quest-dialogs/draft/save', '/api/quest-dialogs/draft/delete', '/api/quest-dialogs/draft/activate', '/api/quest-dialogs/draft/apply', '/api/quest-dialogs/catalog/rollback', '/api/quest-dialogs/catalog/remove', '/api/quest-dialogs/catalog/restore', '/api/quest-dialogs/roles/save', '/api/quest-dialogs/roles/assign'):
+    if path not in ('/api/quest-dialogs/buffer/save', '/api/quest-dialogs/buffer-bindings/save', '/api/quest-dialogs/shop/save', '/api/quest-dialogs/bindings/save', '/api/quest-dialogs/draft/save', '/api/quest-dialogs/draft/delete', '/api/quest-dialogs/draft/activate', '/api/quest-dialogs/draft/apply', '/api/quest-dialogs/catalog/rollback', '/api/quest-dialogs/catalog/remove', '/api/quest-dialogs/catalog/restore', '/api/quest-dialogs/roles/save', '/api/quest-dialogs/roles/assign'):
         return None
     try:
         catalog = deps['quest_dialogs']
@@ -38,8 +38,6 @@ def write(path, body, deps):
             return 200, catalog.activate_quest(payload)
         if path.endswith('/draft/delete'):
             return 200, catalog.drafts.delete(payload)
-        if path.endswith('/open'):
-            return 200, catalog.open_route(payload['quest'])
         if path.endswith('/save'):
             if path.endswith('/draft/save'):
                 if isinstance(payload, dict) and 'catalogRevision' in payload:
@@ -49,8 +47,11 @@ def write(path, body, deps):
                 return 200, catalog.save_shop(payload)
             if path.endswith('/bindings/save'):
                 return 200, catalog.save_bindings(payload)
-            return 200, catalog.save_route(payload)
-        return 200, catalog.save_destination(payload)
+            if path.endswith('/buffer/save'):
+                return 200, catalog.save_buffer(payload)
+            if path.endswith('/buffer-bindings/save'):
+                return 200, catalog.save_buffer_bindings(payload)
+        return 400, {'error': 'Unknown NPC operation'}
     except (ValueError, KeyError, TypeError, RuntimeError) as error:
         return 400, {'error': str(error)}
     except OSError as error:

@@ -21,7 +21,6 @@
     const row = catalog.texts?.[key];
     return row?.translations?.['ru-ru'] || row?.source || row?.translations?.['en-us'] || (key ? 'Нет перевода: '+key : '—');
   };
-  const actions = (dialog, role) => (dialog?.actions ?? role?.actions ?? []).filter(a => a && a.type);
   const nextId = (rows, prefix) => {
     const keys = new Set(rows.map(r => r.id));
     let n = 1; while (keys.has(prefix + n)) n++;
@@ -32,5 +31,5 @@
   const chosen = (b, yes) => {
     b.classList.toggle('active', yes); b.setAttribute('aria-pressed', String(yes));
   };
-  window.Game1NpcUi = {el, button, label, card, text, actions, nextId, post, chosen};
+  window.Game1NpcUi = {el, button, label, card, text, nextId, post, chosen};
 })();

@@ -14,7 +14,7 @@ local Loadout = require(script.Parent:WaitForChild("GameplayTestLoadout"))
 local Arena = require(script.Parent:WaitForChild("GameplayTestArena"))
 local Panels = require(script.Parent:WaitForChild("GameplayTestPanels"))
 local Buffer = require(script.Parent:WaitForChild("GameplayBufferDummy"))
-local Buffs = require(Shared:WaitForChild("combat"):WaitForChild("BuffDefinitions"))
+local BufferEffects = require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("BufferEffects"))
 local BufferConfig = require(Shared:WaitForChild("dev"):WaitForChild("GameplayBufferConfig"))
 local Effects = require(script.Parent.Parent:WaitForChild("combat"):WaitForChild("SkillEffects"))
 local Report = require(script.Parent:WaitForChild("GameplayCombatReport"))
@@ -210,7 +210,7 @@ local function enter(player: Player, selection: any)
     end)
     s.buffer=Buffer.Build(folder,s.layout,function(actor,part)
         if not bufferCharacter(s,actor,part) then return end
-        if bufferOpen then bufferOpen:FireClient(actor,s.buffer.model) end
+        if bufferOpen then bufferOpen:FireClient(actor,s.buffer.model,BufferConfig.Price) end
     end)
     return result(count == expectedCount, ("Zone map: %d/%d spawns · %d studs per zone"):format(count, expectedCount, s.layout.zoneSize))
 end
@@ -381,13 +381,13 @@ local function dispatch(player: Player, action: any, request: any)
         local fixture=s.buffer
         local character=if fixture then bufferCharacter(s,player,fixture.root) else nil
         if not character then return result(false,"Move closer to the buffer") end
-        if character:GetAttribute("AttackEndsAt")~=nil or not Effects.CanCast(character) then return result(false,"Cannot receive buffs now") end
-        local definition=if type(request.effect)=="string" then Buffs.ByEffect[request.effect] else nil
+        if not BufferEffects.CanReceive(character) then return result(false,"Cannot receive buffs now") end
+        local definition=BufferEffects.Resolve(request.effect)
         if not definition then return result(false,"Unknown buff") end
         local selection=Loadout.Get(player)
         if not selection or selection.gold<BufferConfig.Price then return result(false,"Not enough gold") end
         if not Loadout.PurchaseBuff(player,character,function()
-            return Effects.Apply(character,character,definition,true)
+            return BufferEffects.Apply(character,definition)
         end) then return result(false,"Buff not applied") end
         fixture.lift()
         return result(true,"Buff received")

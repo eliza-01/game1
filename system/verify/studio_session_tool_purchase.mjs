@@ -117,7 +117,7 @@ local m,cache={},{
   end,Items=function(p,ds)for _,d in ipairs(ds)do if d.amount>0 then table.insert(receives,{p,d.itemId,d.amount})end end end,
   Gold=function(c,amount)table.insert(cashNotices,{character=c,amount=amount})end},
  ConsumableUse={Resolve=function()return nil end},
- LanguageContract={Translate=function(_,key)return key end},QuestService={Route=function(q)return q.route.path,q.route.path[#q.route.path]end},
+ LanguageContract={Translate=function(_,key)return key end},
  NpcInteractionPresentation={ContinueKey="quests.continue"},
  StudioEconomyHttp={NpcPurchase=function()pgCalls+=1;error("test must not use PostgreSQL") end},
  NpcInteractionService={Start=function()end,IsAllowed=function()return true end,

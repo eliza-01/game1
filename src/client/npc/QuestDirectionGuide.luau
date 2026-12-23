@@ -2,15 +2,12 @@
 -- One horizontal compass arrow, using the original route chevron artwork.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local Mode = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
-    :WaitForChild("world"):WaitForChild("QuestRouteMode"))
 local Chevron = require(script.Parent:WaitForChild("QuestChevronTrail"))
 local Guide = {}
 local ORBIT_RADIUS, BOB_DISTANCE, BOB_PERIOD = 4.3, 0.45, 1.15
 local NEAR_RADIUS = 5
 local connection: RBXScriptConnection?
 local markers: any
-local legacy: any
 local destination: Vector3?
 local distanceArrival = false
 
@@ -21,19 +18,11 @@ end
 function Guide.Stop()
     if connection then connection:Disconnect(); connection = nil end
     if markers then markers.Destroy(); markers = nil end
-    if legacy then legacy.Stop(); legacy = nil end
     destination = nil
 end
 
-function Guide.Start(target: Vector3, points: {Vector3}?, requiresInteraction: boolean?, legacyRoute: boolean?)
+function Guide.Start(target: Vector3, requiresInteraction: boolean?)
     if not finite(target.X) or not finite(target.Y) or not finite(target.Z) then Guide.Stop(); return end
-    if legacyRoute and Mode.LegacyTrailEnabled then
-        Guide.Stop()
-        legacy = require(script.Parent:WaitForChild("QuestLegacyTrail"))
-        legacy.Start(target,points,requiresInteraction)
-        return
-    end
-    if legacy then Guide.Stop() end
     destination = target
     distanceArrival = requiresInteraction == false
     if connection then return end

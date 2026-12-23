@@ -4,7 +4,7 @@ local RunService=game:GetService("RunService")
 local Coins={}
 function Coins.Play(character: Model, npc: Model, amount: number)
     local root=character:FindFirstChild("RootCollider")
-    local torso=npc:FindFirstChild("Torso")
+    local torso=npc:FindFirstChild("Torso") or npc.PrimaryPart or npc:FindFirstChild("HumanoidRootPart")
     if not root or not root:IsA("BasePart") or not torso or not torso:IsA("BasePart") then return end
     local folder=Instance.new("Folder"); folder.Name="BufferPaymentVisual"; folder.Parent=workspace
     local origin=root.Position+Vector3.new(0,1.3,0)

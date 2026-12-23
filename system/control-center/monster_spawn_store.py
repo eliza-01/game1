@@ -594,9 +594,6 @@ class MonsterSpawnStore:
             # Never take role authority from the placement/Studio input payload.
             if "roleId" in existing:
                 record["roleId"] = existing["roleId"]
-            if (not existing or existing.get("inheritLegacyDialog") is False
-                    or record.get("npcDefinitionId") != existing.get("npcDefinitionId")):
-                record["inheritLegacyDialog"] = False
         ready = self.readiness(record["monsterSlug"])
         if not ready["ready"]:
             raise ValueError("Monster Spawn is blocked: " + " ".join(ready["reasons"]))
@@ -778,8 +775,6 @@ class MonsterSpawnStore:
                     if role_id is not False and not valid_role_id(role_id):
                         raise ValueError("Invalid placed NPC role")
                     projected["roleId"] = role_id
-                if row.get("inheritLegacyDialog") is False:
-                    projected["inheritLegacyDialog"] = False
             records.append(projected)
         identities = ({"definitions": manifest["npcDefinitions"], "profiles": manifest["npcProfiles"]}
                       if self.kind == "npc" else {})

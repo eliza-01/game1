@@ -1,5 +1,4 @@
--- Compatibility facade for the legacy module name.
--- Ownership is split across Interaction, Dialog, Quest and Shop domains.
+-- Authorized NPC service selection and authored quest presentation.
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -13,15 +12,7 @@ local Catalog = require(script.Parent:WaitForChild("NpcCatalog"))
 local PlacedRole = require(script.Parent:WaitForChild("NpcPlacedRole"))
 local AuthoredQuest = require(script.Parent:WaitForChild("NpcQuestRuntime"))
 
-local Presentation = require(ReplicatedStorage:WaitForChild("Game1Shared")
-    :WaitForChild("npc"):WaitForChild("NpcInteractionPresentation"))
 local Service = {}
-local destinations: {[string]: boolean} = {}
-for _, quest in pairs(Catalog.quests or {}) do
-    if type(quest.targetNpcId) == "string" and quest.targetNpcId ~= "" then
-        destinations[quest.targetNpcId] = true
-    end
-end
 local remote: RemoteEvent?
 local selectRemote: RemoteEvent?
 local journalRemote: RemoteFunction?
@@ -71,13 +62,6 @@ local function selectionEvent(): RemoteEvent
                 action.questId, token, reason)
             return
         end
-        if action.type == "quest_continue" then
-            local payload = session.payload
-            Dialog.WithRoute(payload, session.origin)
-            event():FireClient(player, {kind = "quest_result", id = token, status = "navigation",
-                path = payload.path, target = payload.target, targetNpcId = payload.targetNpcId})
-            return
-        end
         Capabilities.Dispatch(player, session.npc, action)
     end)
     return item
@@ -94,8 +78,9 @@ present = function(player, npc, definitionId, origin, current, questId, replyId,
         if type(action) == "table" and action.type == "open_shop" then
             local title, iconKey = Shop.GetTitle(action.shopId)
             if title then table.insert(actions, action);shopTitles[action] = title;shopIcons[action] = iconKey end
-        else
-            table.insert(actions,action)
+        elseif type(action) == "table" and action.type == "open_buffer" then
+            local buffer = Catalog.buffers and Catalog.buffers[action.bufferId]
+            if buffer then table.insert(actions,action);shopTitles[action]=buffer.title end
         end
     end
     local questViews = AuthoredQuest.Options(player, definitionId)
@@ -123,7 +108,7 @@ present = function(player, npc, definitionId, origin, current, questId, replyId,
     if not quest and #questViews == 0 and decision.mode == "dialog" then
         basics.npcDefinitionId=definitionId
         basics.character=player.Character
-        send(Dialog.WithRoute(basics, origin))
+        if replyId then event():FireClient(player,{kind="authored_quest_reply",id=replyId,close=true}) end
         return
     end
     local offered = {}
@@ -134,7 +119,6 @@ present = function(player, npc, definitionId, origin, current, questId, replyId,
         end
         if #actions > 0 or #questViews > 1 then table.insert(offered,{type="authored_quest_back"}) end
     else
-        if current.questId ~= nil then table.insert(offered,{type="quest_continue",labelKey=Presentation.ContinueKey}) end
         for _, view in ipairs(questViews) do table.insert(offered,authoredChoice(view,"authored_quest_view")) end
         for _, action in ipairs(decision.options) do table.insert(offered,action) end
     end
@@ -151,8 +135,7 @@ present = function(player, npc, definitionId, origin, current, questId, replyId,
     end
     local public = {npcDefinitionId=definitionId, interactionId=sessionToken, character=player.Character,
         nameKey=current.nameKey, actorKey=current.actorKey, displayName=current.displayName,
-        textKey=current.textKey, questId=current.questId, targetNpcId=current.targetNpcId,
-        toolKeys=current.toolKeys, options=options, authoredQuest=quest, questFailure=reason}
+        options=options, authoredQuest=quest, questFailure=reason}
     sessions[player] = {character=player.Character, origin=origin, npc=npc, definitionId=definitionId,
         payload=current, view=public, actions=indexed, questRevision=AuthoredQuest.Revision(player),
         expiresAt=os.clock()+30}
@@ -161,7 +144,7 @@ end
 
 function Service.Bind(npc: Model, root: BasePart, definitionId: string?, record: any?): boolean
     local identity = PlacedRole.Resolve(definitionId,npc:GetAttribute("NpcSlug"),record)
-    local roleId = identity.dialogRoleId
+    local roleId = identity.roleId
     -- Replace any inherited wrapper metadata before publishing this actor.
     npc:SetAttribute("NpcRoleId", roleId)
     npc:SetAttribute("NpcDisplayNameKey", identity.nameKey)
@@ -170,26 +153,16 @@ function Service.Bind(npc: Model, root: BasePart, definitionId: string?, record:
     npc:SetAttribute("NpcTitleKey", identity.titleKey)
     npc:SetAttribute("NpcTitle", identity.title)
 
-    if not definitionId or (not roleId and not AuthoredQuest.HasNpc(definitionId)) then return false end
+    local rolePayload = Dialog.Payload(roleId, identity.actorKey)
+    if not definitionId or ((not rolePayload or #rolePayload.actions == 0) and not AuthoredQuest.HasNpc(definitionId)) then return false end
     Interaction.Bind(npc, root, identity.nameKey or identity.actorKey or "", function(context)
-        local current
-        if roleId then
-            local payload, currentRole = Dialog.Payload(definitionId, identity.actorKey)
-            if currentRole ~= roleId then return end
-            current = payload
-        end
+        local current = Dialog.Payload(roleId, identity.actorKey)
         if not current then
             if #AuthoredQuest.Options(context.player, definitionId) == 0 then return end
             current = {actions={}}
         end
         current.nameKey, current.actorKey, current.displayName = identity.nameKey, identity.actorKey, identity.fallback
         local previous=sessions[context.player]
-        if destinations[definitionId] then
-            -- Reaching the authorized prompt ends the route even if the NPC
-            -- offers a choice. Shop opening still exclusively completes the quest.
-            event():FireClient(context.player, {kind = "quest_route_reached",
-                targetNpcId = definitionId, character = context.player.Character})
-        end
         if previous and previous.npc==context.npc and previous.character==context.player.Character
             and previous.expiresAt>os.clock() and previous.questRevision==AuthoredQuest.Revision(context.player) then
             -- An engine re-trigger must not replace the live option tokens.

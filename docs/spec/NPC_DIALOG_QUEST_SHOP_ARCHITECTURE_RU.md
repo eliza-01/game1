@@ -1,53 +1,17 @@
-# NPC Interaction, Dialog, Quest и Shop
+# NPC Interactions: Roles, Quests, Buffer, Shops
 
-## Границы
+## Current contract (schema 3)
 
-- `NpcInteractionService` создаёт ProximityPrompt и проверяет дистанцию, жизнь NPC и игрока.
-- `DialogService` разрешает роль, реплики, локализационные ключи и доступные действия.
-- `QuestService` разрешает цели и маршрут квеста. Он не создаёт UI и не выдаёт награды.
-- `ShopService` публикует снимок магазина. Он не доверяет цене из клиента и не изменяет инвентарь напрямую.
-- `EconomyService` остаётся единственным владельцем покупки, списания валюты и выдачи предмета.
+- `NpcPlacedRole` resolves one explicit placement `roleId`. Roles own name/title localization and optional `shopId` and `bufferId`. The same role may be assigned to several placements.
+- `DialogService` projects the role's service capabilities without storing authored dialog/action records. `NpcDialogService` adds active authored quest choices (`NpcQuestRuntime`). A single service without relevant quests opens directly; multiple services or quests produce server-issued option tokens. `NpcInteractionService` checks range and actor state, including on selection.
+- `ShopService` owns published offer validation and inventory transactions. `NpcBufferService` owns authored buff offers, server-authorized session, current price, Gold (#61) inventory charge and effect application. Gold is refunded if effect application fails. Paid offers fail closed when no transactional inventory is available. `BufferEffects` and `NpcBufferController` are shared with GP through the existing test adapter; GP currency is not gameplay authority.
+- `QuestDialogData` schema 3 contains `roles`, `buffers`, `shops`, `questDefinitions`, `questPresentation`, previous/inactive versions. The web catalog enforces revision checks, unique supported buff effects and nonnegative integral prices. `Skills` retains effect power and duration ownership; Buffer profiles specify offers only.
+- Active authored quests keep the direct compass `QuestDirectionGuide`; the previous quest-route acquisition, API and Studio route editor are removed. Rescue Routes remain independent and unchanged.
 
-## Контракт действия
+## Authoring
 
-## Правило первого взаимодействия
+NPC Interactions > Roles / Quests / Buffer / Shops. Save a Buffer profile, then bind it to a role in either Roles or Buffer. Assign that role to an NPC placement. The default unbound profile has the four prior GP buffs, each 5 Gold. Existing shop bindings and all active/archived quest content were preserved by schema migration.
 
-Решение принимает серверный `NpcInteractionPolicy`, а не клиент и не отдельный
-скрипт конкретного NPC:
+## Acceptance
 
-- `dialog.kind = "service"`, нет `quest`, ровно одно валидное действие — действие
-  выполняется сразу (`direct`). Так кузнец без квеста сразу открывает кузницу.
-- есть квест или больше одного действия — сервер публикует `choice`; игрок видит
-  реплику и варианты, например «продолжить квест» и «открыть кузницу».
-- действий нет — используется обычный диалог (`dialog`).
-
-Исторические записи без `kind` считаются `story`, поэтому существующая квестовая
-реплика никогда не будет молча пропущена. Выбор хранится на сервере 30 секунд и
-повторно проверяет дистанцию, жизнь NPC и доступ игрока; клиент отправляет только
-одноразовый opaque option id. Прямая ветка не создаёт диалоговое окно.
-
-Диалог может вернуть действие:
-
-```json
-{"type":"open_shop","shopId":"village_blacksmith"}
-```
-
-`shopId` — стабильный идентификатор опубликованной редакции магазина. Отсутствие опубликованного каталога даёт пустой снимок и не создаёт покупку.
-
-## Окна NPC
-
-Сервер публикует общий envelope `NpcInteractionOpened`:
-
-```json
-{"windowType":"blacksmith","npc":"smith_01","payload":{}}
-```
-
-Клиентский `InteractionWindowRouter` маршрутизирует envelope по `windowType`. Каждый домен регистрирует собственный renderer. Поэтому кузнец, лекарь, склад, мастерская и будущий аукцион не добавляют ветки в общий диалоговый контроллер и не делят один монолитный UI.
-
-## Правила покупки
-
-Клиент отправляет только `shopId`, `offerId`, quantity и idempotency key. Сервер заново проверяет NPC/session access, опубликованную offer revision, цену, валюту, ownership/capacity и выполняет одну economy transaction. UI не является источником цены или результата.
-
-## Совместимость
-
-`NpcDialogService` сохранён как фасад для существующего `NpcSpawnerService`. Новые consumers должны зависеть от узких сервисов, а не от фасада. `NpcQuestDestination` оставлен read-only фасадом к `QuestService` для старых импортов.
+Live Control Center schema 3, browser edit payload, isolated catalog persistence/CAS, buffer transaction scenarios, direct/mixed role dispatch, authored quest and compass scenarios, Rescue Routes tests, verify.py and Rojo build passed. Native Studio Edit sync and one Studio Play startup verified: placed roles, inventory, buffer remotes and client panel loaded. Native paid purchase through a bound ordinary NPC and published Runtime remain unverified; no Place publication was performed.

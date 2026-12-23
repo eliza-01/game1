@@ -668,7 +668,7 @@ class RuntimePlaceBuilder:
             SkillsCatalog(self.root).verify()
             authored_quests = QuestDialogCatalog(self.root).read()
             placed_npcs = npc_roles.read_placements(self.root)
-            reachability = (set(npc_roles.legacy_behaviors(authored_quests, placed_npcs).values())
+            reachability = (npc_roles.reachable_roles(authored_quests, placed_npcs)
                             if placed_npcs is not None else None)
             validate_npc_shop_release(tree, authored_quests, items, reachable_roles=reachability)
             from localization.postgres_catalog import LocalizationCatalog

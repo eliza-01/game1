@@ -19,10 +19,8 @@ end
 
 function Policy.Resolve(payload: any): Result
     local actions = actionsOf(payload)
-    local hasQuest = type(payload.questId) == "string" and payload.questId ~= ""
-    -- Service dialogs must opt in explicitly. A narrative line must never be
-    -- skipped merely because it currently has one action.
-    if not hasQuest and payload.dialogKind == "service" and #actions == 1 then
+    -- Only authored role services enter this policy. Quest options are handled separately.
+    if #actions == 1 then
         return {mode = "direct", options = actions}
     end
     if #actions > 0 then

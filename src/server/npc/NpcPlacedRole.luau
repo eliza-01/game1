@@ -1,6 +1,6 @@
 --!strict
 -- A visual role belongs to one placement, not to all copies of its asset.
--- Existing dialog/shop associations remain a separate legacy capability.
+-- The assigned role owns presentation and its configured services.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Language = require(ReplicatedStorage:WaitForChild("Game1Shared")
     :WaitForChild("localization"):WaitForChild("LanguageContract"))
@@ -9,8 +9,7 @@ local Spawns = require(script.Parent:WaitForChild("NpcSpawnRegistry"))
 local Placement = {}
 
 local definitions = Spawns.definitions or {}
-local roles, assignments, dialogs = Catalog.roles or {}, Catalog.assignments or {}, Catalog.dialogs or {}
-local legacyCounts: {[string]: number} = {}
+local roles = Catalog.roles or {}
 local unique: {[string]: any} = {}
 
 function Placement.IsActive(record: any): boolean
@@ -25,7 +24,6 @@ for _, record in ipairs(Spawns.records or {}) do
     local definition = definitions[id]
     if type(id) == "string" and definition and definition.assetSlug == record.monsterSlug and Placement.IsActive(record) then
         unique[id] = if unique[id] == nil then record else false
-        if record.inheritLegacyDialog ~= false then legacyCounts[id] = (legacyCounts[id] or 0) + 1 end
     end
 end
 
@@ -43,12 +41,8 @@ end
 function Placement.Resolve(definitionId: string?, slug: any, record: any?): any
     local definition = definitions[definitionId]
     if record and (record.npcDefinitionId ~= definitionId or record.monsterSlug ~= slug) then record = nil end
-    local legacyId = if definitionId and record and record.inheritLegacyDialog ~= false and legacyCounts[definitionId] == 1
-        then assignments[definitionId] else nil
-    local legacyRole = if type(legacyId) == "string" then roles[legacyId] else nil
-    local dialog = if type(legacyRole) == "table" and type(legacyRole.dialog) == "string" then dialogs[legacyRole.dialog] else nil
     local explicitRole = if record then record.roleId else nil
-    local role = if explicitRole == nil then legacyRole elseif type(explicitRole) == "string" then roles[explicitRole] else nil
+    local role = if type(explicitRole) == "string" then roles[explicitRole] else nil
     local nameKey = if type(role) == "table" then role.nameKey else nil
     local roleName = localized(nameKey)
     local placedName = definition and nonblank(definition.name)
@@ -64,7 +58,7 @@ function Placement.Resolve(definitionId: string?, slug: any, record: any?): any
         fallback = roleName or placedName,
         titleKey = if title then nonblank(titleKey) else nil,
         title = title,
-        dialogRoleId = if type(dialog) == "table" then legacyId else nil,
+        roleId = if type(role) == "table" then explicitRole else nil,
     }
 end
 

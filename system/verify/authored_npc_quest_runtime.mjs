@@ -9,7 +9,7 @@ const read = p => { try { return readFileSync(new URL(p,checkout),'utf8') }
 const modules = {};
 const vm = await LuauState.createAsync();
 for (const [name, dir] of Object.entries({
-  NpcQuestFlow:'server/npc',NpcQuestRuntime:'server/npc',NpcDialogService:'server/npc',NpcPlacedRole:'server/npc',
+  DialogService:'server/npc',NpcQuestFlow:'server/npc',NpcQuestRuntime:'server/npc',NpcDialogService:'server/npc',NpcPlacedRole:'server/npc',
   QuestGuideDestination:'server/npc',
   NpcInteractionPolicy:'server/npc',NpcCapabilityRegistry:'server/npc',ItemInventoryService:'server/inventory',
   ItemStackInventory:'server/inventory',OwnershipKind:'shared/items',ActorDamageSignals:'server/combat',ServerEventOrder:'server'
@@ -123,20 +123,14 @@ loaded.NpcInteractionPresentation={ContinueKey="go"}
 local allow=true
 loaded.NpcInteractionService={Start=function()end,IsAllowed=function()return allow end,
   Bind=function(npc,root,key,callback)bound[npc]={callback=callback,root=root} end}
-loaded.DialogService={
-    Role=function(id) if id=="shop" then return "smith",{nameKey="smith"} end end,
-    Payload=function(id)
-        if id=="shop" then return {actions={{type="open_shop",shopId="main"}},dialogKind="service"},"smith" end
-    end,DisplayName=function()return "Smith" end,WithRoute=function(d)return d end,
-}
 local function def(id,giver,ender,steps,rewards)
     return {id=id,version=1,giverNpcId=giver,turnInNpcId=ender,title=id,description="",dialogs={offer="Offer"},objectives=steps,
         rewards={items=rewards or {}}}
 end
-local catalog={quests={},questDefinitions={},questPresentation={menu_named={title="Starter Supplies"}},
-    assignments={shop="smith"},roles={smith={nameKey="smith",dialog="smith"}},dialogs={smith={}}}
+local catalog={schemaVersion=3,questDefinitions={},questPresentation={menu_named={title="Starter Supplies"}},
+    roles={smith={nameKey="smith",shopId="main"},buffer={nameKey="buffer",bufferId="buffer_001"},mixed={nameKey="mixed",shopId="main",bufferId="buffer_001"}},buffers={buffer_001={title="Buffs"}}}
 loaded.NpcSpawnRegistry={definitions={shop={assetSlug="warsmith",name="Smith"},talker={assetSlug="guard",name="Guard"}},
-    records={{npcDefinitionId="shop",monsterSlug="warsmith"},{npcDefinitionId="talker",monsterSlug="guard"}}}
+    records={{npcDefinitionId="shop",monsterSlug="warsmith",roleId="smith"},{npcDefinitionId="talker",monsterSlug="guard"}}}
 loaded.LanguageContract={Translate=function(_,key) if key=="smith" then return "Smith" end; return key end}
 catalog.questDefinitions.test=def("test","giver","shop",{
     {id="kill_a",type="kill",targetId="monster_0001",count=2},
@@ -167,6 +161,8 @@ catalog.questDefinitions.starter=def("starter","starter_npc",nil,{{id="first",ty
 catalog.questDefinitions.starter.startItems={{itemId=1,count=1},{itemId=61,count=1}}
 loaded.NpcCatalog=catalog
 require("NpcCapabilityRegistry").Register("open_shop",function()shopCount+=1 end)
+local bufferCount=0
+require("NpcCapabilityRegistry").Register("open_buffer",function(_,_,action) assert(action.bufferId=="buffer_001");bufferCount+=1 end)
 local service=require("NpcDialogService")
 service.Start()
 local function npc(id)
@@ -327,6 +323,14 @@ assert(back); click(back)
 assert(view().options[1].type=="open_shop");click(view().options[1].id)
 assert(shopCount==2)
 prompt(shop);assert(shopCount==3)
+local records=loaded.NpcSpawnRegistry.records
+for _,role in ipairs({"buffer","mixed"}) do loaded.NpcSpawnRegistry.definitions[role]={assetSlug="guard",name=role};table.insert(records,{npcDefinitionId=role,monsterSlug="guard",roleId=role}) end
+local onlyBuffer,bufBound=npc("buffer");local mixed,mixedBound=npc("mixed");assert(bufBound and mixedBound)
+local prior=#history;prompt(onlyBuffer);assert(bufferCount==1 and #history==prior)
+prompt(mixed);assert(#view().options==2 and view().options[1].type=="open_shop" and view().options[2].type=="open_buffer")
+click(view().options[2].id);assert(bufferCount==2)
+prompt(mixed);click(view().options[1].id);assert(shopCount==4)
+
 Players.PlayerRemoving:Fire(p)
 assert(inventory.Count(p,2)==0 and inventory.Count(p,61)==0)
 prompt(giver);assert(view().authoredQuest.status=="offer")
@@ -525,7 +529,6 @@ function activationTest() {
     'function t:WaitForChild(n) return if n=="QuestDialogData" then {Value=serialized} else find(self,n) end',
     'loaded.NpcSpawnRegistry={definitions='+lua(spawn.npcDefinitions)+',records='+lua(Object.values(spawn.records))+'}',
     'loaded.LanguageContract={Translate=function(_,key) return key end}',
-    'loaded.QuestService={Route=function() return {},nil end}',
     'loaded.DialogService=nil',
     'modules.DialogService=function()\n'+read('src/server/npc/DialogService.luau')+'\nend',
     'local catalog=require("NpcCatalog")',
@@ -539,7 +542,7 @@ function activationTest() {
   assert.ok(authoredTalk&&authoredTurnIn);
   const setup=defs.split('-- A giver preview is not AddQuest.')[0]
     .replace('loaded.MonsterSpawnRegistry={records={}}',useMonster)
-    .replace(/local catalog=\{quests=.*?\nloaded\.NpcCatalog=catalog/s,published)
+    .replace(/local catalog=\{schemaVersion=3.*?\nloaded\.NpcCatalog=catalog/s,published)
     .replaceAll('"giver"',lua(started.giverNpcId))
     .replaceAll('"talker"',lua(talk.targetId))
     .replaceAll('"shop"',lua(started.turnInNpcId))
@@ -595,7 +598,7 @@ function quickTest() {
   const first=requirements[0], second=requirements[1];
   assert.ok(starter.startItems.some(row=>row.itemId===first.itemId));
   const spawn=JSON.parse(readFileSync(resolve(quickFile,'..','npc-spawns.json'),'utf8'));
-  const jimm=Object.keys(snapshot.assignments).find(key=>snapshot.assignments[key]==='jimm');
+  const jimm=Object.values(spawn.records).find(record=>snapshot.roles[record.roleId]?.shopId)?.npcDefinitionId;
   const incoming=[
     'local serialized = '+lua(serialized),
     'local published = '+lua(snapshot),
@@ -604,13 +607,12 @@ function quickTest() {
     'function t:WaitForChild(n) return if n=="QuestDialogData" then {Value=serialized} else find(self,n) end',
     'loaded.NpcSpawnRegistry={definitions='+lua(spawn.npcDefinitions)+',records='+lua(Object.values(spawn.records))+'}',
     'loaded.LanguageContract={Translate=function(_,key) return key end}',
-    'loaded.QuestService={Route=function() return {},nil end}',
     'loaded.DialogService=nil',
     'modules.DialogService=function()\n'+read('src/server/npc/DialogService.luau')+'\nend',
     'local catalog=require("NpcCatalog")',
   ].join('\n');
   const setup=defs.split('-- A giver preview is not AddQuest.')[0]
-    .replace(/local catalog=\{quests=.*?\nloaded\.NpcCatalog=catalog/s,incoming)
+    .replace(/local catalog=\{schemaVersion=3.*?\nloaded\.NpcCatalog=catalog/s,incoming)
     .replaceAll('"giver"',lua(direct.giverNpcId))
     .replaceAll('"shop"',lua(jimm))
     .replace('assert(a and b and c and not d)','assert(a and b and not d)')
@@ -687,7 +689,6 @@ function exchangeRuntime(declarations) {
     'Agent.JSONDecode=function(_,text)assert(text==literalQuestData);return liveCatalog end',
     'loaded.NpcSpawnRegistry={definitions='+lua(spawn.npcDefinitions)+',records='+lua(Object.values(spawn.records))+'}',
     'loaded.LanguageContract={Translate=function(_,key) return key end}',
-    'loaded.QuestService={Route=function() return {},nil end}',
     'loaded.DialogService=nil',
     'local catalog=require("NpcCatalog")',
     'local id='+lua(terminal.giverNpcId),
@@ -710,7 +711,7 @@ function exchangeRuntime(declarations) {
    .replace(/local templates = \{.*?\nmodules.ItemCatalog=/s,
      'local templates={};for _,row in ipairs('+lua(items)+') do templates[row.id]=row end\nmodules.ItemCatalog=')
    .replace(/local inventory=require.*?\nloaded\.ItemInventoryService=\{Committed=itemsCommitted,Grant=grant\}/s,actualBag)
-   .replace(/local catalog=\{quests=.*?\nloaded\.NpcCatalog=catalog/s,fromAsset)
+   .replace(/local catalog=\{schemaVersion=3.*?\nloaded\.NpcCatalog=catalog/s,fromAsset)
    .replace('assert(id=="main")','assert(id=="village_blacksmith")')
    .replaceAll('"giver"',lua(terminal.giverNpcId)).replaceAll('"shop"',lua(terminal.turnInNpcId))
    .replace('assert(a and b and c and not d)','assert(a and b and not d)');

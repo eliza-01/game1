@@ -11,6 +11,8 @@ local NpcSpawnRegistry = require(script.Parent:WaitForChild("NpcSpawnRegistry"))
 local NpcDialogService = require(script.Parent:WaitForChild("NpcDialogService"))
 local PlacedRole = require(script.Parent:WaitForChild("NpcPlacedRole"))
 local ShopService = require(script.Parent:WaitForChild("ShopService"))
+local BufferService = require(script.Parent:WaitForChild("NpcBufferService"))
+local Capabilities = require(script.Parent:WaitForChild("NpcCapabilityRegistry"))
 local CombatRoot = script.Parent.Parent:WaitForChild("combat")
 local EntityHitboxService = require(CombatRoot:WaitForChild("EntityHitboxService"))
 local DeathLifecycleService = require(CombatRoot:WaitForChild("DeathLifecycleService"))
@@ -317,12 +319,12 @@ local function fill(state: any)
 end
 
 function NpcSpawnerService.Start()
-    NpcDialogService.Start()
-    ShopService.Start()
-    if started then
-        return
-    end
+    if started then return end
     started = true
+    ShopService.Start()
+    BufferService.Start()
+    Capabilities.Register("open_buffer", function(player,npc,action) BufferService.Open(player,npc,action.bufferId) end)
+    NpcDialogService.Start()
     NpcCombatAIService.Start()
     folder()
     RunService.PreAnimation:Connect(function(delta)

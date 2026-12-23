@@ -59,16 +59,13 @@ function Controller.Start()
     if not opened or not opened:IsA("RemoteEvent") or not selected or not selected:IsA("RemoteEvent") then return end
 
     local pending: {id: string, apply: (any) -> ()}? = nil
-    local activeTarget: string? = nil
     local authoredTracking, authoredRevision, navigationMuted = false, 0, false
     local activeDialog: ScreenGui? = nil
     local activeNpc: string? = nil
     local activeInteraction: string? = nil
     local questPosition = {} -- One local position for quest pages, never the NPC shop.
-    local arrivals: {[string]: number} = {}
     player.CharacterRemoving:Connect(function()
-        pending, activeTarget = nil, nil
-        table.clear(arrivals)
+        pending = nil
         if not authoredTracking then Guide.Stop() end
     end)
     local function present(data: any, accepted: boolean?)
@@ -76,9 +73,6 @@ function Controller.Start()
         local npcId=if type(data.npcDefinitionId)=="string" then data.npcDefinitionId else nil
         local interactionId=if type(data.interactionId)=="string" then data.interactionId else nil
         if activeDialog and npcId and activeNpc==npcId and activeInteraction==interactionId then return end
-        local destination = if type(data.targetNpcId) == "string" and data.targetNpcId ~= "" then data.targetNpcId else nil
-        local arrivalAtOpen = if destination then arrivals[destination] or 0 else 0
-        local revisionAtOpen = authoredRevision
         local gui = Instance.new("ScreenGui")
         gui.Name = "Game1NpcDialog"
         gui.ResetOnSpawn = false
@@ -166,7 +160,7 @@ function Controller.Start()
             end
         end
         local header: Frame? = nil
-        if quest or data.questId ~= nil or questChoices then
+        if quest or questChoices then
             header = Instance.new("Frame")
             header.Name = "QuestDragHeader"
             header.Position = UDim2.fromOffset(0,0)
@@ -226,7 +220,7 @@ function Controller.Start()
             gui.Destroying:Once(function() watch:Disconnect() end)
         end
 
-        if quest or data.questId ~= nil then footer = Footer.Create(card,content,stack,fitContent) end
+        if quest then footer = Footer.Create(card,content,stack,fitContent) end
         local hint = if not footer then autoText("QuestStatus",13,901) else nil
         local choices = ShopUi.frame(content,"Options")
         choices.LayoutOrder = 902
@@ -239,9 +233,8 @@ function Controller.Start()
 
         local actions: {[TextButton]: any} = {}
         local count = 0
-        local status: string?
         local questFailure = data.questFailure
-        local routeUnavailable, waiting = false, false
+        local waiting = false
         local replyId: string? = nil
         local function translate()
             title.Text = Text.Name(data.nameKey, data.actorKey, data.displayName)
@@ -253,25 +246,11 @@ function Controller.Start()
                 button.Text = if option.localOkay then Copy.Get("ok") elseif option.quest then QuestCard.Label(option.quest)
                     else option.literal or Text.Phrase(option.key, Text.Phrase(Presentation.ContinueKey, "Continue"))
             end
-            local message = if questFailure then QuestCard.Failure(questFailure)
-                elseif routeUnavailable then Text.Phrase("quests.route_unavailable")
-                elseif status == "failed" then (if Language.Current()=="ru-ru" then "Действие недоступно" else "Action unavailable") else ""
+            local message = if questFailure then QuestCard.Failure(questFailure) else ""
             if footer then footer.SetStatus(message)
             elseif hint then hint.Text, hint.Visible = message, message ~= "" end
             fitContent()
         end
-        local function showRoute(target: any, path: any): boolean
-            if typeof(target) ~= "Vector3" then return false end
-            gui:Destroy()
-            -- A prompt reached while this card or its reply was pending must
-            -- not relight the same guide when the older route arrives.
-            if navigationMuted or authoredTracking or authoredRevision ~= revisionAtOpen
-                or (destination and (arrivals[destination] or 0) > arrivalAtOpen) then return true end
-            activeTarget = destination
-            Guide.Start(target, path, destination ~= nil, true)
-            return true
-        end
-
         local function addAction(option: any?, localOkay: boolean?)
             count += 1
             local button = Instance.new("TextButton")
@@ -301,7 +280,7 @@ function Controller.Start()
             button.TextSize = 15
             button.TextColor3 = Color3.fromRGB(28, 25, 19)
             button.BackgroundColor3 = GOLD
-            if activeQuestChoice and option and option.type=="open_shop" then
+            if activeQuestChoice and option and (option.type=="open_shop" or option.type=="open_buffer") then
                 button.BackgroundColor3,button.TextColor3=ShopUi.Raised,ShopUi.Ink
             end
             Text.Manual(button)
@@ -309,7 +288,7 @@ function Controller.Start()
             actions[button] = {key = option and option.labelKey or Presentation.ContinueKey,
                 literal = option and option.label, quest = if questAction then option else nil,localOkay=localOkay}
             local back = option ~= nil and option.type == "authored_quest_back"
-            if footer and (localOkay or not option or back or option.type=="authored_quest_act" or option.type=="quest_continue") then
+            if footer and (localOkay or not option or back or option.type=="authored_quest_act") then
                 footer.Add(button,back)
             else
                 button.Parent = choices
@@ -318,7 +297,7 @@ function Controller.Start()
                 if waiting then return end
                 if localOkay then gui:Destroy();return end
                 if not option then
-                    if not showRoute(data.target, data.path) then gui:Destroy() end
+                    gui:Destroy()
                     return
                 end
                 if questAction then
@@ -346,29 +325,7 @@ function Controller.Start()
                     selected:FireServer(option.id)
                     return
                 end
-                if option.type ~= "quest_continue" then
-                    gui:Destroy()
-                    selected:FireServer(option.id)
-                    return
-                end
-                waiting = true
-                replyId = option.id
-                for action in pairs(actions) do action.Interactable = false end
-                local request = {
-                    id = option.id,
-                    apply = function(result: any)
-                        if showRoute(result.target, result.path) then return end
-                        status = result.status
-                        routeUnavailable = status == "accepted" or status == "navigation"
-                        translate()
-                    end,
-                }
-                pending = request
-                task.delay(6, function()
-                    if pending ~= request then return end
-                    pending = nil
-                    request.apply({status = "failed"})
-                end)
+                gui:Destroy()
                 selected:FireServer(option.id)
             end)
         end
@@ -377,12 +334,11 @@ function Controller.Start()
         else
             for _, option in ipairs(data.options or {}) do
                 if type(option) ~= "table" or type(option.id) ~= "string" then continue end
-                if option.type == "open_shop" and (type(option.label) ~= "string" or not option.label:find("%S")) then continue end
+                if (option.type == "open_shop" or option.type == "open_buffer") and (type(option.label) ~= "string" or not option.label:find("%S")) then continue end
                 addAction(option)
             end
         end
         if count == 0 and not quest then
-            routeUnavailable = data.questId ~= nil and typeof(data.target) ~= "Vector3"
             addAction()
         end
         local changed = Language.Changed:Connect(translate)
@@ -402,24 +358,12 @@ function Controller.Start()
             -- Authored progress is scoped to the player session, not a respawn.
             -- One visual follows the new root; legacy dialog replies cannot recapture it.
             authoredRevision, authoredTracking, navigationMuted = revision, data.tracking == true, data.muted == true
-            activeTarget = nil
-            if not navigationMuted and authoredTracking and typeof(data.target) == "Vector3" then Guide.Start(data.target,nil,true)
+            if not navigationMuted and authoredTracking and typeof(data.target) == "Vector3" then Guide.Start(data.target,true)
             else Guide.Stop() end
             return
         end
         if player:GetAttribute("CharacterCreationPending") then return end
-        if data.kind == "quest_route_reached" then
-            local id = data.targetNpcId
-            if data.character == player.Character and type(id) == "string" then
-                arrivals[id] = (arrivals[id] or 0) + 1
-                if activeTarget == id then
-                    activeTarget = nil
-                    Guide.Stop()
-                end
-            end
-            return
-        end
-        if data.kind == "quest_result" or data.kind == "authored_quest_reply" then
+        if data.kind == "authored_quest_reply" then
             local request = pending
             if request and request.id == data.id then
                 pending = nil

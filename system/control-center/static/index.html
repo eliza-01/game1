@@ -32,7 +32,7 @@
 <link rel="stylesheet" href="interface-icons.css?v=hud-controls-6">
 <link rel="stylesheet" href="sounds.css?v=progression-1">
 <link rel="stylesheet" href="items.css?v=npc-ux2">
-<link rel="stylesheet" href="npc-interactions.css?v=role-editor-1">
+<link rel="stylesheet" href="npc-interactions.css?v=direct-services-1">
 </head>
 <body>
 <header>
@@ -1526,10 +1526,8 @@
     <div class="npc-catalog-bar"><span id="quest-dialog-revision">Каталог</span><span id="quest-dialog-dirty" hidden>Есть несохранённые изменения</span><button type="button" id="quest-dialog-reload">Обновить</button></div>
     <div class="npc-interaction-tabs" role="tablist" aria-label="Разделы NPC">
         <button id="npc-tab-roles" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="roles">Роли</button>
-        <button id="npc-tab-dialogs" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="dialogs">Диалоги</button>
         <button id="npc-tab-quests" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="quests">Квесты</button>
-        <button id="npc-tab-routes" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="routes">Маршруты</button>
-        <button id="npc-tab-capabilities" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="capabilities">Действия</button>
+        <button id="npc-tab-buffers" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="buffers">Баффер</button>
         <button id="npc-tab-shop" type="button" role="tab" aria-controls="quest-dialog-content" data-npc-tab="shop">Магазины</button>
     </div>
     <p id="quest-dialog-status" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -1726,9 +1724,10 @@
 <script src="gameplay-item-icon.js?v=1"></script>
 <script src="npc-shop-picker.js?v=registered-3"></script>
 <script src="npc-shop-editor.js?v=compact-shop-1"></script>
-<script src="npc-shop-workspace.js?v=role-editor-1"></script>
-<script src="npc-roles.js?v=1"></script>
-<script src="quest-dialogs.js?v=quest-active-version-1"></script>
+<script src="npc-shop-workspace.js?v=direct-services-1"></script>
+<script src="npc-roles.js?v=2"></script>
+<script src="npc-buffer-workspace.js?v=1"></script>
+<script src="quest-dialogs.js?v=direct-services-1"></script>
 <script src="character-assets.js?v=skills-workspace-1"></script>
 <script src="hud-controls.js?v=10"></script>
 <script src="interface-icons.js?v=abilities-2"></script>

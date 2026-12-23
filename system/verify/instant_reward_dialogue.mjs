@@ -152,8 +152,8 @@ local current="ru-ru"
 local starts,stops={},0
 local cache={UiInputMode={IsTouchLayout=function()return portable end,WatchLayout=function(cb)return layoutChanged:Connect(cb) end},LanguageState={Changed=signal(),Current=function()return current end,Has=function(key)return locale[key]~=nil end,
     Translate=function(key)return locale[key][current] end},NpcPromptController={Start=function() end},
-    QuestDirectionGuide={Start=function(p,points,npc,legacy)table.insert(starts,{p=p,points=points,npc=npc,legacy=legacy})end,
-        Stop=function()stops+=1 end},Balance={Monster=function()return nil end},HudPressFeedback={Bind=function()end}}
+    QuestDirectionGuide={Start=function(p,npc)table.insert(starts,{p=p,npc=npc})end,
+        Stop=function()stops+=1 end},Balance={Monster=function()return nil end},HudPressFeedback={Bind=function()end},HudButtonTheme={Apply=function()end},HudControlView={FramePx=function()return 0 end,Position=function(_,p)return p end,Apply=function()end}}
 local function require(ref)local name=ref.Name;if not cache[name] then cache[name]=assert(modules[name],name)()end;return cache[name]end
 local function mod(name)return require({Name=name})end
 `,
@@ -470,39 +470,19 @@ mobileCard:WaitForChild("Close").Activated:Fire()
 assert(not pg:FindFirstChild("Game1NpcDialog") and not orphan.Parent)
 portable=false
 local old,new=vector(20,0),vector(0,20)
-local legacySent
-function selected:FireServer(value)legacySent=value end
-local function arriveLegacy(token)
-    opened.OnClientEvent:Fire({character=player.Character,npcDefinitionId="giver",targetNpcId="legacy_target",questId="older",
-        interactionId=token,options={{id=token,type="quest_continue"}}})
-    local card,content=surfaces()
-    optionsAt(card,content):WaitForChild("Option_1").Activated:Fire()
-    assert(legacySent==token)
-end
 local function guide(revision, tracking, target)
     opened.OnClientEvent:Fire({kind="authored_quest_guide",revision=revision,tracking=tracking,target=target})
 end
-arriveLegacy("late")
 guide(10,true,new)
-assert(#starts==1 and starts[1].p==new and starts[1].npc and not starts[1].legacy)
-opened.OnClientEvent:Fire({kind="quest_result",id="late",status="navigation",target=old})
-guide(9,true,old) -- stale authoritative revision
+assert(#starts==1 and starts[1].p==new and starts[1].npc)
+guide(9,true,old)
 assert(#starts==1)
-opened.OnClientEvent:Fire({kind="quest_route_reached",character=player.Character,targetNpcId="legacy_target"})
-assert(stops==0)
 player.CharacterRemoving:Fire();player.Character=obj("Model")
-assert(stops==0) -- PreRender hides/reuses the one authored arrow through respawn
-guide(11,true,nil) -- a locationless objective suppresses old guidance
+assert(stops==0)
+guide(11,true,nil)
 assert(stops==1)
-arriveLegacy("still_late")
-guide(12,false,nil) -- finishing a tracked quest cannot resurrect a pending legacy route
-opened.OnClientEvent:Fire({kind="quest_result",id="still_late",status="navigation",target=old})
+guide(12,false,nil)
 assert(#starts==1 and stops==2)
-arriveLegacy("fresh")
-opened.OnClientEvent:Fire({kind="quest_result",id="fresh",status="navigation",target=old})
-assert(#starts==2 and starts[2].p==old and starts[2].legacy)
-opened.OnClientEvent:Fire({kind="quest_route_reached",character=player.Character,targetNpcId="legacy_target"})
-assert(stops==3)
 if next(exchangeCases) then
     local function prepare(def)
         flow.Remove(player);inventory.Remove(player)
@@ -967,10 +947,6 @@ if eyeWire then
     assert(not eye:GetAttribute("QuestTrackingOpen") and eye.Text=="Track" and requests==2 and #starts==prior and stops==priorStops+1)
     obsolete.Activated:Fire();flushJobs();assert(requests==2)
     win:WaitForChild("Close").Activated:Fire()
-    opened.OnClientEvent:Fire({npcDefinitionId="late-guide",interactionId="muted-guide",questId="older",target=old})
-    local legacyCard,legacyScroll=surfaces()
-    optionsAt(legacyCard,legacyScroll):WaitForChild("Continue").Activated:Fire()
-    assert(#starts==prior and stops==priorStops+1 and not pg:FindFirstChild("Game1NpcDialog"))
     nav(W.startedGuide);assert(#starts==prior) -- A stale guide cannot reactivate it.
     state=W.both
     current="ru-ru"

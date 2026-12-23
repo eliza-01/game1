@@ -1,6 +1,6 @@
 (() => {
   const ui=window.Game1NpcUi;
-  const {el,button,card,actions,post}=ui;
+  const {el,button,card,post}=ui;
   const root=document.getElementById('quest-dialogs-view');
   const get=id=>document.getElementById('quest-dialog-'+id);
   const picker=get('role'), flow=get('flow'), status=get('status'), assignment=get('assignment');
@@ -20,9 +20,10 @@
   let previousRole='';
   const shop=ui.shopWorkspace({catalog:()=>catalog,accept,render,tell,setBusy,refresh,
     dirtyChanged:()=>syncDirty()});
-  function syncDirty(){get('dirty').hidden=!(shop.dirty() || questDirty || roleEditor.dirty());syncApplyAvailability();}
+  const buffer=ui.bufferWorkspace({catalog:()=>catalog,accept,render,tell,setBusy,dirtyChanged:()=>syncDirty()});
+  function syncDirty(){get('dirty').hidden=!(shop.dirty() || questDirty || roleEditor.dirty() || buffer.dirty());syncApplyAvailability();}
   function accept(data){
-    catalog=data;shop.update(data);
+    catalog=data;shop.update(data);buffer.update(data);
     const previous=picker.value;
     picker.replaceChildren(...Object.entries(data.roles || {}).map(([id,r])=>
       new Option(text(r.nameKey)+(r.titleKey ? ' · '+text(r.titleKey) : ''),id)));
@@ -36,95 +37,44 @@
     try{
       const data=await request('/api/quest-dialogs',{cache:'no-store'});
       if(typeof onSuccess==='function')onSuccess();
-      accept(data);render();tell((shop.dirty() || questDirty || roleEditor.dirty())?'Каталог обновлён. Несохранённые изменения остались в этой вкладке.':'');
+      accept(data);render();tell((shop.dirty() || questDirty || roleEditor.dirty() || buffer.dirty())?'Каталог обновлён. Несохранённые изменения остались в этой вкладке.':'');
     }catch(error){tell('Не удалось загрузить каталог: '+error.message+'. Нажмите «Обновить», чтобы повторить.','error');}
     finally{setBusy(false);}
   }
   const descriptions={
     roles:'Создайте роль с именем и титулом, затем выберите размещённого NPC ниже.',
-    dialogs:'Содержание диалогов и их связи с ролями. Тексты показаны на русском, если есть перевод.',
     quests:'Черновики квестов: настройте начало, промежуточные этапы и завершение.',
-    routes:'Посмотрите, куда ведёт каждый квест. Редактирование и сохранение маршрута выполняются в Roblox Studio.',
-    capabilities:'Действия, указанные в каталоге, и связанные с ними магазины.',
+    buffers:'Настрой баффы и цены, затем назначь баффера роли NPC.',
     shop:'Редактируйте рецепты и отдельно назначайте сохранённые магазины ролям.'
   };
-  const linkedRoles=id=>Object.entries(catalog.roles || {}).filter(([,r])=>r.dialog===id);
-  function openShop(id, preview=false){
-    const title=catalog.shops?.[id]?.title;
-    if(typeof title!=='string' || !title.trim())return el('p','Магазин не найден или без названия: '+(id || 'без ID'),'shop-item-problem');
-    return button(preview?title:'Открыть магазин: '+title,()=>{shop.open(id);activate('shop',true);});
-  }
-  function showActions(container,list){
-    if(!list.length){container.append(el('p','Нет действий','muted'));return;}
-    for(const a of list) {
-      if(a.type==='open_shop'){container.append(openShop(a.shopId,true));continue;}
-      const row=el('div');
-      if(a.labelKey) row.append(el('p','В игре: '+text(a.labelKey)),el('small',a.labelKey,'muted'));
-      row.append(el('p',a.type));container.append(row);
-    }
-  }
-  function routeInfo(q){
-    const points=q.route?.points?.length || 0, path=q.route?.path?.length || 0;
-    if(path>=2)return 'Маршрут: '+points+' опорных точек, '+path+' точек пути';
-    if(Array.isArray(q.destination) && q.destination.length===3)return 'Прямой путь к координатам: '+q.destination.join(', ');
-    if(q.targetNpcId)return 'Прямой путь к NPC: '+q.targetNpcId;
-    return 'Цель маршрута не задана';
-  }
-  function routeButton(id){
-    return button('Открыть маршрут в Studio',async event=>{
-      if(busy)return;
-      const initiator=event.currentTarget;
-      setBusy(true);tell('Открываем маршрут '+id+' в Studio…');
-      try{await post('route/open',{quest:id});tell('Маршрут '+id+' открыт. После сохранения в Studio нажмите «Обновить».');}
-      catch(e){tell('Маршрут '+id+' не открыт: '+e.message,'error');}
-      finally{setBusy(false);if(initiator.isConnected && !root.hidden)initiator.focus({preventScroll:true});}
-    });
-  }
+
   function roles(){
     const id=picker.value,r=catalog.roles?.[id];
     if(catalog.roleEditor)roleEditor.draw(flow,id);
     if(!r)return;
-    const ids=Object.entries(catalog.assignments || {}).filter(([,value])=>value===id).map(([k])=>k);
-    const role=card('Роль: '+text(r.nameKey),ids.length?'Назначено NPC: '+ids.length:'Не назначена ни одному NPC',id);
-    if(r.nameKey) role.append(el('small','Ключ имени: '+r.nameKey,'muted'));
-    if(ids.length){
-      const d=el('details'), list=el('ul');
-      d.append(el('summary','Модель и определение NPC'));
-      for(const identity of ids) {
-        const info=catalog.npcIdentityPreview?.[identity];
-        const description=info ? info.assetSlug+' · '+text(info.assetNameKey)+' ('+info.assetNameKey+')' : identity;
-        const row=el('li',description);
-        if(info) row.append(el('small',identity,'muted'));
-        list.append(row);
-      }
-      d.append(list);role.append(d);
+    const services=el('section',undefined,'npc-interaction-card');
+    services.append(el('h3','Услуги роли'));
+    function binding(title,field,profiles,endpoint,open){
+      const line=el('div',undefined,'shop-binding-row'),choice=el('select');
+      choice.append(new Option('Не назначено',''));
+      for(const [key,p] of Object.entries(profiles||{}))choice.append(new Option(p.title||key,key));
+      choice.value=r[field]||'';
+      choice.setAttribute('aria-label',title);
+      const save=button('Применить',async()=>{
+        setBusy(true);
+        try{const data=await post(endpoint,{revision:catalog.revision,bindings:[{roleId:id,[field]:choice.value||null}]});accept(data);render();tell('Услуга роли сохранена.')}
+        catch(e){tell(e.message,'error')}finally{setBusy(false)}
+      });
+      save.disabled=true;choice.onchange=()=>{save.disabled=choice.value===(r[field]||'')||roleEditor.dirty()};
+      line.append(ui.label(title,choice),save);
+      if(r[field]&&profiles?.[r[field]])line.append(button('Открыть',()=>open(r[field])));
+      services.append(line);
     }
-    if(!catalog.roleEditor)flow.append(role);
-    const dialog=catalog.dialogs?.[r.dialog];
-    if(!dialog){if(r.dialog)flow.append(card('Диалог не найден','Проверьте ссылку роли на диалог.',r.dialog));return;}
-    flow.append(card('Диалог',text(dialog.textKey),(dialog.kind==='service'?'Сервисный':'Сюжетный')+' · '+r.dialog+' · '+(dialog.textKey || 'без ключа')));
-    const q=catalog.quests?.[dialog.quest];
-    const quest=card('Квест',q?text(q.titleKey):dialog.quest?'Не найден: '+dialog.quest:'Квест не назначен',q?text(q.objectiveKey):'');
-    if(q)quest.append(routeButton(dialog.quest));
-    const caps=card('Действия NPC','Что доступно в этом взаимодействии');showActions(caps,actions(dialog,r));flow.append(quest,caps);
+    binding('Магазин','shopId',catalog.shops,'bindings/save',id=>{shop.open(id);activate('shop',true)});
+    binding('Баффер','bufferId',catalog.buffers,'buffer-bindings/save',id=>{buffer.open(id);activate('buffers',true)});
+    flow.append(services);
   }
-  function dialogs(){
-    for(const [id,d] of Object.entries(catalog.dialogs || {})){
-      const roles=linkedRoles(id);
-      const box=card(text(d.textKey),roles.length?'Роли: '+roles.map(([,r])=>text(r.nameKey)).join(', '):'Нет связанных ролей',id);
-      if(d.quest)box.append(el('p',catalog.quests?.[d.quest]?'Квест: '+text(catalog.quests[d.quest].titleKey):'Квест не найден: '+d.quest));
-      const all=d.actions ?? roles.flatMap(([,r])=>actions(null,r));
-      showActions(box,[...new Map(all.filter(Boolean).map(a=>[JSON.stringify(a),a])).values()]);flow.append(box);
-    }
-  }
-  function quests(routes){
-    if(!routes){drawDrafts();return;}
-    for(const [id,q] of Object.entries(catalog.quests || {})){
-      const box=card(text(q.titleKey),routes?routeInfo(q):text(q.objectiveKey),id);
-      if(!routes){box.append(el('p',routeInfo(q)));}
-      box.append(routeButton(id));flow.append(box);
-    }
-  }
+  function quests(){drawDrafts();}
   const questKinds=[['kill','Убить'],['obtain','Получить предмет'],['talk','Диалог с NPC']];
   const legacyQuestKind=['possess','Иметь предмет (старое условие)'];
   const itemObjective=kind=>kind==='obtain' || kind==='possess';
@@ -907,14 +857,6 @@
       finally{setBusy(false);focusQuest(savedSuccessfully?(instant?'create-dialogue':'create'):'save');}
     };
   }
-  function capabilities(){
-    for(const type of catalog.capabilities || [])flow.append(card(type,type==='open_shop'?'Открывает окно назначенного магазина.':'Тип действия из каталога NPC.'));
-    for(const [id,s] of Object.entries(catalog.shops || {})){
-      const bound=catalog.shopBindings?.[id]?.roles || [];
-      const box=card(s.title,bound.length?'Роли: '+bound.join(', '):'Нет связанных ролей',id);box.append(openShop(id));flow.append(box);
-    }
-    for(const issue of catalog.shopPublication?.bindingIssues || [])flow.append(card('Отсутствует магазин',issue.shopId || 'Магазин не указан','Роль: '+issue.roleId));
-  }
   function render(){
     const current=tabs.find(t=>t.dataset.npcTab===active);
     for(const t of tabs){const on=t===current;t.classList.toggle('active',on);t.setAttribute('aria-selected',String(on));t.tabIndex=on?0:-1;}
@@ -922,7 +864,7 @@
     picker.parentElement.hidden=active!=='roles';assignment.hidden=active==='quests';assignment.textContent=descriptions[active];
     flow.replaceChildren();flow.className=active==='shop'?'npc-shop-workspace':active==='quests'?'npc-quest-workspace':'npc-interaction-flow';
     if(!catalog)return;
-    ({roles,dialogs,quests:()=>quests(false),routes:()=>quests(true),capabilities,shop:()=>shop.draw(flow)})[active]();
+    ({roles,quests,buffers:()=>buffer.draw(flow),shop:()=>shop.draw(flow)})[active]();
     if(!flow.children.length)flow.append(card('Нет записей','В сохранённом каталоге для этого раздела пока нет данных.'));
   }
   function activate(key,focus){
@@ -939,7 +881,7 @@
     if(!roleEditor.choose(()=>{previousRole=picker.value;render();},picker.value,previousRole))picker.value=previousRole;
   };
   get('reload').onclick=()=>refresh();
-  const guard=e=>{if(shop.dirty() || questDirty || roleEditor.dirty()){e.preventDefault();e.returnValue='';}};
+  const guard=e=>{if(shop.dirty() || questDirty || roleEditor.dirty() || buffer.dirty()){e.preventDefault();e.returnValue='';}};
   window.addEventListener('beforeunload',guard);
   window.game1QuestDialogsLoad=()=>{
     if(matchMedia('(max-width: 1050px)').matches && root.getBoundingClientRect().top>innerHeight)

@@ -32,11 +32,7 @@ end
 local function bound(npc, shopId)
     local roleId = npc:GetAttribute("NpcRoleId")
     local role = roleId and catalog.roles[roleId]
-    local dialog = role and catalog.dialogs[role.dialog]
-    for _, action in ipairs(dialog and (dialog.actions or role.actions) or {}) do
-        if action.type == "open_shop" and action.shopId == shopId then return true end
-    end
-    return false
+    return role ~= nil and role.shopId == shopId
 end
 
 function Service.GetTitle(shopId)

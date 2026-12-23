@@ -1,12 +1,10 @@
 (() => {
   const ui = window.Game1NpcUi;
-  const {el, label, button, card, text, actions, chosen, nextId, post} = ui;
+  const {el, label, button, card, text, chosen, nextId, post} = ui;
   const copy = v=>JSON.parse(JSON.stringify(v));
   const equal = (a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const caption=(id, title, dirty, duplicate)=> (title || id)+(duplicate?' · '+id:'')+(dirty?' *':'');
-  const bindings = c=>Object.entries(c.roles || {}).filter(([,r])=>r.dialog && c.dialogs?.[r.dialog]).map(([id,r])=>({
-    roleId:id,dialog:r.dialog,shops:actions(c.dialogs?.[r.dialog],r).filter(a=>a.type==='open_shop').map(a=>a.shopId)
-  }));
+  const bindings = c=>Object.entries(c.roles || {}).map(([id,r])=>({roleId:id,shops:r.shopId?[r.shopId]:[]}));
   function publication(c, id, isNew) {
     const box=el('section',undefined,'shop-publication');
     box.setAttribute('aria-label','Готовность к сборке');
@@ -32,14 +30,7 @@
   ui.shopWorkspace=({catalog, accept, render, tell, setBusy, refresh, dirtyChanged})=>{
     const drafts=new Map();
     let selected=null,mode='multisell',bind=null;
-    const needsUpgrade=(kind,entry)=>{
-      const c=catalog();
-      if(c.shopPublication) return false;
-      if(kind==='shop') return true;
-      return entry.value.some((row,i)=>!equal(row.shops,entry.baseline[i].shops) &&
-        (entry.value.filter(v=>v.dialog===row.dialog).length>1 ||
-         (!c.dialogs?.[row.dialog]?.actions && c.roles?.[row.roleId]?.actions?.length)));
-    };
+    const needsUpgrade=()=>!catalog().shopPublication;
     const dirty=()=>[...drafts.values(),bind].some(e=>e?.dirty);
     function make(value,previous,revision) {return {value:copy(value),baseline:previous==null?null:copy(previous),revision,page:0,dirty:previous==null};}
     function update(c){
@@ -100,7 +91,7 @@
       shell.append(el('h3','Какой магазин открывает NPC'),el('p','Выбирайте только сохранённые магазины. Роли с общим диалогом меняются вместе.','muted'));
       if(!bind){const rows=bindings(c);bind=make(rows,rows,c.revision);}
       const groups=new Map();
-      bind.value.forEach(v=>{if(!groups.has(v.dialog))groups.set(v.dialog,[]);groups.get(v.dialog).push(v);});
+      bind.value.forEach(v=>{if(!groups.has(v.roleId))groups.set(v.roleId,[]);groups.get(v.roleId).push(v);});
       if(!groups.size) shell.append(card('Нет ролей','Для привязки магазина нужна роль с диалогом.'));
       for(const [id,rows] of groups){
         const names=rows.map(v=>text(c,c.roles[v.roleId]?.nameKey)+' ('+v.roleId+')').join(', ');
@@ -111,9 +102,9 @@
         if(current && !c.shops?.[current])field.append(new Option('Отсутствует: '+current,current));
         field.value=current;
         const ambiguous=rows.some(v=>!equal(v.shops,shops)) || shops.length>1;
-        field.disabled=ambiguous || !c.dialogs?.[id];
+        field.disabled=ambiguous;
         field.onchange=()=>{rows.forEach(v=>{v.shops=field.value?[field.value]:[];}); edit(bind);};
-        row.append(label('Магазин для '+names,field),el('small',ambiguous?'Несовместимые действия в общем диалоге; автоматическая замена отключена.':!c.dialogs?.[id]?'Диалог отсутствует: '+id:'Диалог: '+id,'muted'));
+        row.append(label('Магазин для '+names,field));
         shell.append(row);
       }
       for(const issue of c.shopPublication?.bindingIssues || []) shell.append(el('p','Привязка роли '+issue.roleId+': отсутствует магазин '+(issue.shopId || 'без ID')+'.','shop-item-problem'));

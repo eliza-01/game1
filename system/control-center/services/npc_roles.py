@@ -26,19 +26,15 @@ def placement_revision(record):
     return hashlib.sha256(encoded).hexdigest()
 
 
-def legacy_behaviors(data, placed):
+def reachable_roles(data, placed):
     if placed is None:
-        return {}
-    # Do not let a new/recreated placement inherit behavior authored for the old one.
-    candidates = {key: row.get('npcDefinitionId') for key, row in placed.get('records', {}).items()
-                  if row.get('enabled') is not False and row.get('inheritLegacyDialog') is not False}
-    usages = Counter(candidates.values())
-    assignments, roles = data.get('assignments', {}), data.get('roles', {})
-    return {key: role_id for key, definition in candidates.items() if usages[definition] == 1
-            if (role_id := assignments.get(definition)) in roles}
+        return set(data.get('roles', {}))
+    return {row['roleId'] for row in placed.get('records', {}).values()
+            if row.get('enabled') is not False and isinstance(row.get('roleId'),str)
+            and row['roleId'] in data.get('roles', {})}
 
 
-def placement_views(data, placed, behavior):
+def placement_views(data, placed):
     if placed is None:
         return [], {}
     records = placed.get('records', {})
@@ -49,15 +45,14 @@ def placement_views(data, placed, behavior):
         definition_id = record.get('npcDefinitionId')
         definition = definitions.get(definition_id, {})
         slug = record.get('monsterSlug') or definition.get('assetSlug') or ''
-        behavior_id = behavior.get(spawn_id)
-        role_id = record.get('roleId', behavior_id)
+        role_id = record.get('roleId')
         known = role_id if isinstance(role_id, str) and role_id in roles else None
         enabled = record.get('enabled') is not False
         if known and enabled and usages[definition_id] == 1:
             by_definition[definition_id] = known
         rows.append({'spawnId': spawn_id, 'revision': placement_revision(record), 'definitionId': definition_id,
                      'assetSlug': slug, 'assetNameKey': 'actors.' + slug if slug else '', 'nameOverride': definition.get('name') or '',
-                     'roleId': known, 'hasExplicitRole': 'roleId' in record, 'behaviorRoleId': behavior_id,
+                     'roleId': known, 'hasExplicitRole': 'roleId' in record,
                      'enabled': enabled, 'mapKey': record.get('mapKey') or '',
                      'position': {axis: record.get('position', {}).get(axis) for axis in ('x', 'y', 'z')}})
     return rows, by_definition
@@ -94,7 +89,7 @@ def prepare_edit(data, payload):
         raise ValueError('Укажите имя на английском: оно используется, если перевода нет.')
     if title_ru and not title_en:
         raise ValueError('Если нужен титул, укажите его английский вариант.')
-    # The catalog already holds behavior on old roles. Keep all their other fields.
+    # Service bindings belong to the same role and survive presentation edits.
     prefix = 'actors.npc_role_' + role_id
     role = {**roles.get(role_id, {}), 'nameKey': prefix + '_name', 'titleKey': prefix + '_title' if title_en else ''}
     labels = {role['nameKey']: {'en-us': name_en, 'ru-ru': name_ru}}

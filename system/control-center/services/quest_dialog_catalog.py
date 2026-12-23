@@ -1,17 +1,15 @@
 """Authoring access to the same role catalog mounted by Rojo."""
 import json
-import math
 import os
 import re
 from pathlib import Path
 import tempfile
 from threading import RLock
 from localization.catalog import read_catalog
-from services.mnpc_capture_bridge import request_studio
 from services.item_catalog import ICON_GROUPS, ICON_KEYS, ItemCatalog
 from services.npc_shop_publication import publication_view
 from services.quest_drafts import QuestDrafts, instant_author_title, validate_draft
-from services import quest_definitions, quest_revision_updates, npc_roles
+from services import quest_definitions, quest_revision_updates, npc_roles, npc_buffers
 
 
 SHOP_ICON_GROUPS = {**ICON_GROUPS, 'Shops': ('WeaponShop','Forge','Woodworking','SickleAndHammer')}
@@ -32,7 +30,7 @@ class QuestDialogCatalog:
         with self.lock:
             model = json.loads(self.path.read_text(encoding='utf-8'))
             data = json.loads(model['properties']['Value'])
-            if model['className'] != 'StringValue' or data['schemaVersion'] != 2:
+            if model['className'] != 'StringValue' or data['schemaVersion'] != 3:
                 raise ValueError('Unsupported quest catalog')
             return data
 
@@ -43,30 +41,23 @@ class QuestDialogCatalog:
     def _snapshot_locked(self):
         data = self.read()
         shops = data.get('shops') or {}
-        capabilities, shop_views = set(), {key: {'shopId': key, 'roles': []} for key in shops}
+        shop_views = {key: {'shopId': key, 'roles': []} for key in shops}
         for role_id, role in data.get('roles', {}).items():
-            dialog = data.get('dialogs', {}).get(role.get('dialog'), {})
-            bound = set()
-            for action in dialog.get('actions', role.get('actions', [])):
-                if not isinstance(action, dict) or not isinstance(action.get('type'), str):
-                    continue
-                capabilities.add(action['type'])
-                shop_id = action.get('shopId')
-                if action['type'] == 'open_shop' and isinstance(shop_id, str) and shop_id in shop_views and shop_id not in bound:
-                    bound.add(shop_id)
-                    shop_views[shop_id]['roles'].append(role_id)
+            shop_id = role.get('shopId')
+            if shop_id in shop_views:
+                shop_views[shop_id]['roles'].append(role_id)
         placed = npc_roles.read_placements(self.root)
-        behavior = npc_roles.legacy_behaviors(data, placed)
+        behavior = npc_roles.reachable_roles(data, placed)
         try:
             items = ItemCatalog(self.root).load()
         except (OSError, ValueError, KeyError, TypeError):
             # A missing or unreadable item projection must not break draft, role or route editing.
             publication = {'available': False, 'items': [], 'retiredSlugs': [], 'bindingIssues': [], 'shops': {}}
         else:
-            publication = publication_view(data, items, reachable_roles=set(behavior.values()) if placed is not None else None)
+            publication = publication_view(data, items, reachable_roles=behavior)
         groups = self.localization()['groups']
         identities, actor_keys = self._identity_preview(data)
-        role_placements, effective = npc_roles.placement_views(data, placed, behavior)
+        role_placements, effective = npc_roles.placement_views(data, placed)
         role_keys = {role.get(field) for role in data.get('roles', {}).values() for field in ('nameKey', 'titleKey')}
         texts = {**groups.get('quests', {}), **{key: groups['actors'][key] for key in actor_keys | role_keys |
                                               {row['assetNameKey'] for row in role_placements}
@@ -78,7 +69,7 @@ class QuestDialogCatalog:
                 if label:
                     legacy_labels[ident] = label
         return {**data, 'texts': texts, 'npcIdentityPreview': identities, 'instantLegacyAuthorTitles': legacy_labels,
-                'capabilities': sorted(capabilities), 'shops': shops, 'shopBindings': shop_views,
+                'bufferEffects': list(npc_buffers.EFFECTS), 'shops': shops, 'shopBindings': shop_views,
                 'shopPublication': publication, 'shopIconGroups': SHOP_ICON_GROUPS,
                 'roleEditor': self.role_localization is not None and self.npc_spawns is not None,
                 'rolePlacements': role_placements, 'presentationByDefinition': effective}
@@ -122,7 +113,7 @@ class QuestDialogCatalog:
         except (OSError, ValueError):
             return {}, set()
         identities, keys = {}, set()
-        for ident in data.get('assignments', {}):
+        for ident in {r.get('npcDefinitionId') for r in manifest.get('records',{}).values()}:
             row = definitions.get(ident, {})
             slug = row.get('assetSlug')
             if isinstance(slug, str) and slug:
@@ -466,111 +457,53 @@ class QuestDialogCatalog:
             self._persist(data)
             return self.snapshot()
 
-    def save_bindings(self, payload):
+    def _save_service_binding(self, payload, field, collection):
         with self.lock:
             data = self.read()
             if payload.get('revision') != data['revision']:
                 raise ValueError('Catalog changed. Reload before saving.')
             bindings = payload.get('bindings')
-            if not isinstance(bindings, list):
-                raise ValueError('Bindings must be a list')
-            shop_ids = set(data.get('shops', {}))
-            requested = {}
+            if not isinstance(bindings,list):raise ValueError('Bindings must be a list')
+            requested={}
             for binding in bindings:
-                role_id = binding.get('roleId') if isinstance(binding, dict) else None
-                shop_id = binding.get('shopId') if isinstance(binding, dict) else None
-                if role_id not in data.get('roles', {}):
-                    raise ValueError('Binding role does not exist')
-                if shop_id not in shop_ids and shop_id not in (None, ''):
-                    raise ValueError('Binding shop does not exist')
-                if role_id in requested:
-                    raise ValueError('Duplicate role binding')
-                requested[role_id] = shop_id or None
-            # A dialog can be shared: reject divergent edits before writing rather than letting the last role win.
-            proposals, unchanged = {}, set()
-            for role_id, role in data['roles'].items():
-                dialog_id = role.get('dialog')
-                dialog = data.get('dialogs', {}).get(dialog_id)
-                if dialog is None:
-                    if role_id in requested:
-                        raise ValueError(f'Role {role_id} references missing dialog: {dialog_id}')
-                    continue
-                previous = dialog.get('actions', role.get('actions', []))
-                shops = [action.get('shopId') for action in previous
-                         if isinstance(action, dict) and action.get('type') == 'open_shop']
-                shop_id = requested.get(role_id)
-                if role_id not in requested or shops == ([shop_id] if shop_id else []):
-                    unchanged.add(dialog_id)
-                    continue
-                actions = [action for action in previous
-                           if not (isinstance(action, dict) and action.get('type') == 'open_shop')]
-                if shop_id:
-                    actions.append({'type': 'open_shop', 'shopId': shop_id})
-                if dialog_id in proposals and proposals[dialog_id] != actions:
-                    raise ValueError('Cannot assign different shops to roles sharing a dialog')
-                proposals[dialog_id] = actions
-            if unchanged.intersection(proposals):
-                raise ValueError('Cannot change a shared dialog for only one role')
-            if not proposals:
-                return self.snapshot()
-            for dialog_id, actions in proposals.items():
-                data['dialogs'][dialog_id]['actions'] = actions
-            data['revision'] += 1
-            self._persist(data)
+                if not isinstance(binding,dict) or set(binding)!={'roleId',field}:
+                    raise ValueError('Invalid role service binding')
+                role_id, service_id = binding['roleId'], binding[field]
+                if role_id not in data['roles'] or role_id in requested:
+                    raise ValueError('Unknown or duplicate role')
+                if service_id is not None and service_id not in data[collection]:
+                    raise ValueError('Unknown service profile')
+                requested[role_id]=service_id
+            changed=False
+            for role_id,service_id in requested.items():
+                role=data['roles'][role_id]
+                if role.get(field)==service_id:continue
+                if service_id:role[field]=service_id
+                else:role.pop(field,None)
+                changed=True
+            if changed:
+                data['revision']+=1
+                self._persist(data)
             return self.snapshot()
 
-    def save_destination(self, payload):
-        return self._save(payload, 'destination', self._point(payload['destination'], optional=True))
+    def save_bindings(self,payload):
+        return self._save_service_binding(payload,'shopId','shops')
 
-    @staticmethod
-    def _point(point, *, optional=False):
-        if optional and point == []:
-            return point
-        if not isinstance(point, list) or len(point) != 3 or any(
-            type(value) not in (int, float) or not math.isfinite(value) or abs(value) > 100_000
-            for value in point
-        ):
-            raise ValueError('Enter three valid world coordinates.')
-        return point
+    def save_buffer_bindings(self,payload):
+        return self._save_service_binding(payload,'bufferId','buffers')
 
-    def open_route(self, quest_id):
-        data = self.read()
-        quest = data['quests'][quest_id]
-        result = request_studio(
-            {'quest': quest_id, 'revision': data['revision'], 'points': (quest.get('route') or {}).get('points', [])},
-            command_name='quest-route-open', result_path='/quest-route-open-result',
-            identity_keys=('quest', 'revision'), result_key='opened', timeout_seconds=12)
-        if result is not True:
-            raise ValueError('Studio did not open the quest route editor')
-        return {'opened': True}
-
-    def save_route(self, payload):
-        points, path = payload['points'], payload['path']
-        if points == [] and path == []:
-            return self._save(payload, 'route', None)
-        for values, limit in ((points, 96), (path, 672)):
-            if not isinstance(values, list) or not 2 <= len(values) <= limit:
-                raise ValueError('Invalid quest route point count')
-            for point in values:
-                self._point(point)
-            if any(math.dist(a, b) < 0.001 for a, b in zip(values, values[1:])):
-                raise ValueError('Adjacent route points must be distinct')
-        if any(math.dist(a, b) > 1 for a, b in ((points[0], path[0]), (points[-1], path[-1]))):
-            raise ValueError('Baked route endpoints do not match the authored points')
-        return self._save(payload, 'route', {'points': points, 'path': path})
-
-    def _save(self, payload, field, value):
+    def save_buffer(self,payload):
         with self.lock:
-            data = self.read()
-            if payload['revision'] != data['revision']:
+            data=self.read()
+            if payload.get('revision')!=data['revision']:
                 raise ValueError('Catalog changed. Reload before saving.')
-            quest = data['quests'][payload['quest']]
-            if quest.get(field) == value:
-                return self.snapshot()
-            if value is None:
-                quest.pop(field, None)
-            else:
-                quest[field] = value
-            data['revision'] += 1
-            self._persist(data)
+            profile=payload.get('buffer')
+            identity=profile.get('id') if isinstance(profile,dict) else None
+            if not isinstance(identity,str) or not re.fullmatch(r'buffer_[0-9]{3,4}',identity):
+                raise ValueError('Invalid buffer ID')
+            npc_buffers.validate(profile,identity)
+            if data['buffers'].get(identity)!=profile:
+                data['buffers'][identity]=profile
+                data['revision']+=1
+                self._persist(data)
             return self.snapshot()

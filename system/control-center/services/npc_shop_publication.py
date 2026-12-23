@@ -8,19 +8,16 @@ from .registered_item_projection import REGISTERED_SCHEMA
 def _assigned_bindings(data, reachable_roles=None):
     shops = data.get('shops') or {}
     active, missing = set(), []
-    roles = set(data.get('assignments', {}).values()) if reachable_roles is None else reachable_roles
+    roles = set(data.get('roles', {})) if reachable_roles is None else reachable_roles
     for role_id in sorted(roles):
         role = data.get('roles', {}).get(role_id, {})
-        dialog = data.get('dialogs', {}).get(role.get('dialog'), {})
-        for action in dialog.get('actions', role.get('actions', [])):
-            if not isinstance(action, dict) or action.get('type') != 'open_shop':
-                continue
-            shop_id = action.get('shopId')
-            if isinstance(shop_id, str) and shop_id in shops:
-                active.add(shop_id)
-            else:
-                missing.append({'roleId': role_id, 'shopId': shop_id if isinstance(shop_id, str) else '',
-                                'code': 'missing_shop'})
+        shop_id = role.get('shopId')
+        if not shop_id: continue
+        if isinstance(shop_id, str) and shop_id in shops:
+            active.add(shop_id)
+        else:
+            missing.append({'roleId': role_id, 'shopId': shop_id if isinstance(shop_id, str) else '',
+                            'code': 'missing_shop'})
     return active, missing
 
 

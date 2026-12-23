@@ -51,9 +51,6 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.split("?", 1)[0] in ("/api/monster-spawns/studio-apply", "/api/rescue-routes/studio-sync"):
             self.send_error(403, "Monster spawn zones are authored in Studio")
             return
-        if self.path.split("?", 1)[0] == "/api/quest-dialogs/route/save":
-            self.send_error(403, "Quest routes are authored in Studio")
-            return
         if self.path.split("?", 1)[0] == "/api/sounds/register" and not 0 < int(self.headers.get("Content-Length", "0")) <= 28 * 1024 * 1024:
             self.send_error(413, "WAV request too large or empty")
             return

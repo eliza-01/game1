@@ -26,7 +26,8 @@
         "markerPath": "Workspace.Game1Authoring.NpcSpawns.Warsmith_6de4624d",
         "syncedAtUtc": "2026-11-20T16:53:50.609288Z"
       },
-      "npcDefinitionId": "npc_6de4624d878b4e7b9e7a4d77406b071b"
+      "npcDefinitionId": "npc_6de4624d878b4e7b9e7a4d77406b071b",
+      "roleId": "jimm"
     },
     "spawn-7b6f92b8a5734282b50bde01ef420933": {
       "spawnId": "spawn-7b6f92b8a5734282b50bde01ef420933",

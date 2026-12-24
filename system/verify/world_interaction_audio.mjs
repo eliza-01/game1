@@ -8,6 +8,7 @@ const paths={
  Cues:'src/shared/audio/WorldInteractionCues.luau',
  Events:'src/server/audio/WorldInteractionEvents.luau',
  Loops:'src/client/audio/WorldInteractionLoops.luau',
+ Torches:'src/server/world/TorchAudioSourceService.luau',
  Controller:'src/client/audio/WorldInteractionSoundController.luau',
  Actions:'src/server/world/HouseDoorActions.luau',
  Padlock:'src/server/world/HousePadlockService.luau',
@@ -137,12 +138,13 @@ local near=player(0,true)
 local distant=player(500,false)
 local tied=player(20,false)
 local players={near,distant,tied}
-local tags,added,removed={},signal(),signal()
+local tags,added,removed={},{},{}
+local function tagSignal(bank,k) if not bank[k] then bank[k]=signal() end;return bank[k] end
 local Collection={
- GetInstanceAddedSignal=function()return added end, GetInstanceRemovedSignal=function()return removed end,
- GetTagged=function()local list={};for q in pairs(tags)do table.insert(list,q)end;return list end,
- AddTag=function(_,o,k)if not tags[o] then tags[o]=k;added:Fire(o)end end,
- RemoveTag=function(_,o,k)if tags[o]==k then tags[o]=nil;removed:Fire(o)end end,
+ GetInstanceAddedSignal=function(_,k)return tagSignal(added,k) end, GetInstanceRemovedSignal=function(_,k)return tagSignal(removed,k) end,
+ GetTagged=function(_,k)local list={};for q,t in pairs(tags)do if t==k then table.insert(list,q) end end;return list end,
+ AddTag=function(_,o,k)if not tags[o] then tags[o]=k;tagSignal(added,k):Fire(o)end end,
+ RemoveTag=function(_,o,k)if tags[o]==k then tags[o]=nil;tagSignal(removed,k):Fire(o)end end,
 }
 local game={GetService=function(_,k)return ({Workspace=WS,Players={LocalPlayer=near},ReplicatedStorage=RS,CollectionService=Collection})[k]end}
 local modules,shots,startedLoops,stoppedLoops,warm,live={},{},{},{},{},{}
@@ -791,6 +793,53 @@ assert(#shots==count+1 and shots[#shots][1]=="fishing_cast" and shots[#shots][2]
 fishingAudio.EmitAt("fishing_land",v(10,0,0))
 assert(#shots==count+2 and shots[#shots][1]=="fishing_land" and shots[#shots][2]==10)
 assert(#near.received==received+2 and #tied.received==other+2 and #distant.received==0)
+-- Real server registration and client loops, including Family + fire_bone gates.
+local function testTorch()
+modules.SoundEnvironmentData={assetLoops={torch_burn_loop="asset-loop|torch_burn_loop"},cues={
+ ["asset-loop|torch_burn_loop"]={event="torch_burn_loop",variants={{assetId="903",volume=.3,distance=18}}}
+}}
+modules.WorldInteractionCues=CuesSource()
+assert(not modules.WorldInteractionCues.HasShots() and modules.WorldInteractionCues.HasLoops())
+local observe
+modules.EnvironmentAssetService={Observe=function(cb)observe=cb end}
+TorchesSource().Start()
+assert(observe)
+modules.WorldInteractionLoops=LoopsSource()
+ControllerSource().Start()
+local function torch(slug,x,flameClass,enabled,boneName)
+ local model=mount("Model");model.Parent=WS;model.DescendantAdded=signal();model.DescendantRemoving=signal()
+ local carrier=mount("BasePart");carrier.Parent=model
+ local bone=mount("Bone");bone.Name=boneName or "fire_bone";bone.Parent=carrier;bone.WorldPosition=v(x,0,0)
+ local attachment=mount("Attachment");attachment.Parent=bone
+ local flame=mount(flameClass);flame.Parent=attachment;flame.Enabled=enabled
+ if flameClass=="ParticleEmitter" then flame:SetAttribute("Game1BlockFire",true) end
+ function model:GetDescendants()return {carrier,bone,attachment,flame} end
+ observe(model,{slug=slug})
+ return model,bone,flame
+end
+local camp,camBone=torch("campfire_01",1,"Fire",true)
+local house,houseBone=torch("fireplace_01",1,"Fire",true)
+local falseTorch,otherBone=torch("ground_torch_04",1,"Fire",true,"other_bone")
+local a,abone,aflame=torch("ground_torch_01",4,"Fire",true)
+local b,bbone,bflame=torch("wall_torch_02",10,"ParticleEmitter",true)
+flush()
+assert(not tags[camBone] and not tags[houseBone] and not tags[otherBone])
+assert(tags[abone]=="Game1WorldTorchAudio" and tags[bbone]=="Game1WorldTorchAudio")
+assert(live["world:torch_burn_loop"]==abone, "initial nearest torch")
+WS.CurrentCamera.CFrame={Position=v(10,0,0)};flush()
+assert(live["world:torch_burn_loop"]==bbone, "nearest switched to wall torch")
+bflame.Enabled=false;flush()
+assert(not tags[bbone] and live["world:torch_burn_loop"]==abone)
+aflame:SetAttribute("Game1GameplayFireEnabled",false);flush()
+assert(not tags[abone] and not live["world:torch_burn_loop"])
+aflame:SetAttribute("Game1GameplayFireEnabled",true);flush()
+assert(live["world:torch_burn_loop"]==abone)
+WS.CurrentCamera.CFrame={Position=v(40,0,0)};flush()
+assert(not live["world:torch_burn_loop"])
+observe(a,nil);observe(b,nil);flush()
+assert(not tags[abone] and not tags[bbone])
+end
+testTorch()
 return true`,
 ].join('\n');
  try{assert.deepEqual(await vm.loadstring(source,'world-interaction-audio',true)(),[true]);}

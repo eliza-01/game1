@@ -5,6 +5,7 @@ local Catalog = require(Shared:WaitForChild("items"):WaitForChild("ItemCatalog")
 local Rarity=require(Shared:WaitForChild("items"):WaitForChild("ItemRarity"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Bindings=require(script.Parent:WaitForChild("HotbarBindings"))
+local Quantity=require(script.Parent:WaitForChild("ItemQuantity"))
 local Popup = {}
 local SURFACE = Color3.fromRGB(14,15,18)
 local BORDER = Color3.fromRGB(87,73,48)
@@ -135,11 +136,13 @@ function Popup.Create(gui, buttonStyle)
         title.Position=UDim2.fromOffset(PAD,PAD)
         title.Size=UDim2.fromOffset(titleWidth,titleHeight)
         local y=PAD+titleHeight+GAP
-        local _,summaryHeight=measure(summary.Text,summary.TextSize,bodyWidth)
-        summaryHeight=math.min(summaryHeight,36)
-        summary.Position=UDim2.fromOffset(PAD,y)
-        summary.Size=UDim2.fromOffset(bodyWidth,summaryHeight)
-        y+=summaryHeight+GAP
+        if summary.Visible then
+            local _,summaryHeight=measure(summary.Text,summary.TextSize,bodyWidth)
+            summaryHeight=math.min(summaryHeight,36)
+            summary.Position=UDim2.fromOffset(PAD,y)
+            summary.Size=UDim2.fromOffset(bodyWidth,summaryHeight)
+            y+=summaryHeight+GAP
+        end
         if quality.Visible then
             local labelWidth=measure(qualityLabel.Text,qualityLabel.TextSize)
             local columns=math.min(17,math.max(1,math.floor((bodyWidth-labelWidth-GAP)/5)))
@@ -201,8 +204,9 @@ function Popup.Create(gui, buttonStyle)
         rarityLabel.Text=if lang==2 then "Редкость:" else "Rarity:"
         rarityValue.Text=if tier then tier:sub(1,1):upper()..tier:sub(2) else ""
         rarityValue.TextColor3=Rarity.Color(template)
-        local amount=if type(item.quantity)=="number" then item.quantity else 1
-        summary.Text=(if lang==2 then "Количество: " else "Quantity: ")..tostring(amount)
+        local amount=Quantity.VisibleCount(item)
+        summary.Visible=amount~=nil
+        summary.Text=if amount then (if lang==2 then "Количество: " else "Quantity: ")..tostring(amount) else ""
         qualityLabel.Text=if lang==2 then "Качество:" else "Quality:"
         local q=item.quality
         quality.Visible=type(q)=="number" and q%1==0 and q>=1 and q<=5

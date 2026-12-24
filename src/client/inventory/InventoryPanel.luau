@@ -12,6 +12,12 @@ local DARK = Color3.fromRGB(22,31,38)
 local TILE = Color3.fromRGB(25,27,31)
 local WIDTH, HEIGHT = 720, 486
 local CORNER_X, CORNER_Y, CLOSE_WIDTH = 18, 15, 34
+local TITLE_STRIP, CONTENT_TOP_PX = 34, 5
+local EQUIPMENT_PX, EQUIPMENT_GAP = 67, 8
+local EQUIPMENT_ROW_GAP = 5
+local HEADING_HEIGHT, HEADING_GAP = 26, 3
+local HAND_LABEL_GAP, HAND_LABEL_HEIGHT = 1, 16
+local STATS_ROW_HEIGHT, STATS_ROW_PITCH = 21, 22
 local DESKTOP_TABS = {"all","gear","materials","keys"}
 local TOUCH_TABS = {"all","keys","social","skills"}
 local TAB_GAP = 3
@@ -28,7 +34,7 @@ function Panel.MobileSlotSize(scale)
     return Panel.GearIconSize + 4/scale
 end
 Panel.AccentStyle = table.freeze({Background = GOLD, Text = DARK})
-Panel.StatAttributes = table.freeze({"Level","HP","MaxHP","Damage","CritChance"})
+Panel.StatAttributes = table.freeze({"Level","MaxHP","Damage","CritChance"})
 
 local function place(item, parent, name, x, y, w, h, z)
     item.Name = name
@@ -75,16 +81,16 @@ local function number(value)
     return if typeof(value) == "number" then string.format("%.0f",value) else "—"
 end
 
--- Only the decorative top padding may cross the Core safe edge; the title,
--- Close and drag grip must stay accessible even while Roblox's own topbar
--- mounts or changes. Insets and the window both use Core viewport coordinates.
-local function safeOpeningTop(window,left,size,title,close,header)
+-- The transparent header strip owns both the close hit target and drag grip.
+-- The painted card starts below it; no negative child coordinates can clip
+-- or put Close under CoreUI even on initial short-landscape openings.
+local function safeOpeningTop(window,left,size,close,header)
     local origin=GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets).Min
     local device=GuiService:GetInsetArea(Enum.ScreenInsets.DeviceSafeInsets)
     local x=origin.X+left
     if x<device.Min.X-1 or x+size.X>device.Max.X+1 then return 0 end
     local scale=size.X/math.max(1,window.Size.X.Offset)
-    local padding=math.min(title.Position.Y.Offset,close.Position.Y.Offset)*scale
+    local padding=close.Position.Y.Offset*scale
     local grip=header.Size.Y.Offset*scale
     -- Some Roblox devices report a full-width TopbarSafeInsets during startup.
     -- Do not use it as evidence that required controls are unobstructed.
@@ -93,7 +99,11 @@ end
 
 function Panel.Create(gui, config)
     local root = place(Instance.new("Frame"),gui,"InventoryPanel",0,0,WIDTH,HEIGHT,2)
-    shape(root,DARK,14,Color3.fromRGB(77,90,93))
+    root.BackgroundTransparency = 1
+    local surface=place(Instance.new("Frame"),root,"InventorySurface",0,TITLE_STRIP,WIDTH,HEIGHT-TITLE_STRIP,2)
+    surface.Size=UDim2.new(1,0,1,-TITLE_STRIP)
+    shape(surface,DARK,14,Color3.fromRGB(77,90,93))
+    surface.Active=false
     root.AnchorPoint = Vector2.new(.5,.5)
     root.Position = UDim2.fromScale(.5,.46)
     root.Active = true
@@ -101,7 +111,7 @@ function Panel.Create(gui, config)
     local scale = Instance.new("UIScale")
     scale.Parent = root
     local pitch = Panel.SlotSize + Panel.SlotGap
-    local grid = place(Instance.new("Frame"),root,"Inventory",267,106,
+    local grid = place(Instance.new("Frame"),root,"Inventory",267,TITLE_STRIP+CONTENT_TOP_PX+42,
         pitch*config.InventoryColumns-Panel.SlotGap,pitch*config.InventoryRows-Panel.SlotGap,2)
     grid.BackgroundTransparency = 1
     local toggle = place(Instance.new("TextButton"),gui,"InventoryToggle",0,0,44,44,4)
@@ -124,51 +134,60 @@ function Panel.Create(gui, config)
     mobileJournal.Position = UDim2.new(0,CORNER_X,1,-CORNER_Y)
     mobileJournal.Visible = false
     Controls.Apply(mobileJournal,"QuestToggle",{frame=false,iconScale=1,touchOnly=true})
-    local close = button(root,"Close",WIDTH-CORNER_X-CLOSE_WIDTH,CORNER_Y,CLOSE_WIDTH,32)
+    local close = button(root,"Close",WIDTH-CORNER_X-CLOSE_WIDTH,0,CLOSE_WIDTH,32)
     close.Text = "×"
     close.TextSize = 23
-    local title = label(root,"Title",20,13,340,36,23,INK,true)
-    local status = label(root,"InventoryStatus",380,14,277,32,12,MUTED,false)
+    local status = label(root,"InventoryStatus",380,0,277,32,12,MUTED,false)
     status.TextXAlignment = Enum.TextXAlignment.Right
-    local header = place(Instance.new("Frame"),root,"InventoryDragHeader",0,0,0,56,5)
-    header.Size = UDim2.new(1,-57,0,56) -- Excludes the close button and everything below the header.
+    local header = place(Instance.new("Frame"),root,"InventoryDragHeader",0,0,0,TITLE_STRIP,5)
+    header.Size = UDim2.new(1,-57,0,TITLE_STRIP) -- Excludes Close and all card controls.
     header.BackgroundTransparency = 1
+    local grip=place(Instance.new("Frame"),header,"DragGrip",0,0,34,4,5)
+    grip.AnchorPoint=Vector2.new(.5,.5)
+    grip.Position=UDim2.fromScale(.5,.5)
+    shape(grip,MUTED,2)
+    grip.BackgroundTransparency=.45
+    grip.Active,grip.Interactable=false,false
     local setDragBase = HeaderDrag.Bind(header,root,gui,root.Position,nil,false,{
         liftPx=30,
-        topFloor=function(left,size) return safeOpeningTop(root,left,size,title,close,header) end,
+        topFloor=function(left,size) return safeOpeningTop(root,left,size,close,header) end,
     })
-    local equipment = label(root,"EquipmentHeading",20,65,240,26,15,GOLD,true)
-    local gearIcons = {"GearHead","GearShoulders","GearUpper","GearGloves","GearLower","GearBoots"}
+    local equipment = label(root,"EquipmentHeading",20,TITLE_STRIP+CONTENT_TOP_PX,240,HEADING_HEIGHT,15,GOLD,true)
+    local gear = {{"head","GearHead"},{"shoulders","GearShoulders"},{"upper","GearUpper"},
+        {"gloves","GearGloves"},{"lower","GearLower"},{"boots","GearBoots"},
+        {"amulet","GearAmulet"},{"ring_left","GearRing"},{"ring_right","GearRing"}}
     local gearSlots = {}
-    for i, key in ipairs({"head","shoulders","upper","gloves","lower","boots"}) do
-        local x,y = 20 + ((i-1)%3)*75, 98 + math.floor((i-1)/3)*75
-        local box = place(Instance.new("Frame"),root,"Equipment_"..key,x,y,67,67,3)
+    for i, entry in ipairs(gear) do
+        local x,y = 20 + ((i-1)%3)*(EQUIPMENT_PX+EQUIPMENT_GAP), TITLE_STRIP+CONTENT_TOP_PX+HEADING_HEIGHT+HEADING_GAP + math.floor((i-1)/3)*(EQUIPMENT_PX+EQUIPMENT_ROW_GAP)
+        local box = place(Instance.new("Frame"),root,"Equipment_"..entry[1],x,y,EQUIPMENT_PX,EQUIPMENT_PX,3)
         shape(box,Panel.EquipmentStyle.Fill,Panel.EquipmentStyle.CornerPx,Panel.EquipmentStyle.Border)
-        local _, icon = Icons.Mount(box,gearIcons[i],MUTED,.60,nil,.60)
-        gearSlots[i] = {box=box, icon=icon, x=x, y=y, stroke=box:FindFirstChildOfClass("UIStroke"), corner=box:FindFirstChildOfClass("UICorner")}
+        -- Jewelry is display-only until its equipment domain exists. Both ring
+        -- slots share the same semantic art and do not accept inventory drops.
+        local _, icon = Icons.Mount(box,entry[2],MUTED,.60,nil,.60)
+        gearSlots[i] = {box=box, icon=icon, stroke=box:FindFirstChildOfClass("UIStroke"), corner=box:FindFirstChildOfClass("UICorner")}
     end
-    local hands = place(Instance.new("Frame"),root,"WeaponHands",20,246,217,76,3)
+    local hands = place(Instance.new("Frame"),root,"WeaponHands",20,0,217,Panel.SlotSize+HAND_LABEL_GAP+HAND_LABEL_HEIGHT,3)
     hands.BackgroundTransparency = 1
     local handLabels = {}
     local handX = (217 - (2 * Panel.SlotSize + 9)) / 2
     for i, hand in ipairs({"left", "right"}) do
-        handLabels[hand] = label(hands,hand,handX+(i-1)*(Panel.SlotSize+9),Panel.SlotSize+1,Panel.SlotSize,16,11,MUTED,true)
+        handLabels[hand] = label(hands,hand,handX+(i-1)*(Panel.SlotSize+9),Panel.SlotSize+HAND_LABEL_GAP,Panel.SlotSize,HAND_LABEL_HEIGHT,11,MUTED,true)
         handLabels[hand].TextXAlignment = Enum.TextXAlignment.Center
     end
-    local statsHeading = label(root,"StatsHeading",20,339,236,22,15,GOLD,true)
+    local statsHeading = label(root,"StatsHeading",20,0,236,22,15,GOLD,true)
     local stats = {}
     for i, key in ipairs({"level","hp","damage","crit"}) do
-        local y = 364 + (i-1)*23
+        local y = (i-1)*STATS_ROW_PITCH
         local info = label(root,"Stat_"..key,20,y,151,21,13,MUTED,false)
         local value = label(root,"Value_"..key,166,y,70,21,13,INK,true)
         value.TextXAlignment = Enum.TextXAlignment.Right
         stats[key] = {label=info,value=value}
     end
-    local divider = place(Instance.new("Frame"),root,"Divider",250,64,1,400,3)
+    local divider = place(Instance.new("Frame"),root,"Divider",250,TITLE_STRIP+CONTENT_TOP_PX,1,400,3)
     divider.BackgroundColor3 = Color3.fromRGB(57,68,71)
     local tabs = {}
     for i,key in ipairs({"all","gear","materials","keys","social","skills"}) do
-        tabs[key] = button(root,"Tab_"..key,267+(i-1)*73,64,70,32)
+        tabs[key] = button(root,"Tab_"..key,267+(i-1)*73,TITLE_STRIP+CONTENT_TOP_PX,70,32)
     end
     -- Mobile tabs keep localized, actionable text when their optional art
     -- fails to load. Artwork styling does not replace the active tab fill.
@@ -190,7 +209,6 @@ function Panel.Create(gui, config)
     end
     local function translate()
         local function name(key) return Language.Translate("hud.inventory_"..key) end
-        title.Text = name("title")
         equipment.Text = name("equipment")
         local russian = Language.Current() == "ru-ru"
         handLabels.left.Text = if russian then "Левая рука" else "Left hand"
@@ -209,38 +227,58 @@ function Panel.Create(gui, config)
         QuestButtons={journal,mobileJournal}, LibraryToggles=libraryToggles,
         Resize=function(width,height,touch)
             local panelWidth, panelHeight = if touch then 760 else WIDTH, if touch then 390 else HEIGHT
-            local gearX = 185
-            local gridX, mobileGap = 190, Panel.SlotGap
-            if touch then
-                for _ = 1, 8 do
-                    local s = math.max(.02,math.min(1,(width-24)/panelWidth,(height-24)/panelHeight))
-                    local box = Panel.MobileSlotSize(s)
-                    mobileGap = Panel.SlotGap+1/s
-                    gridX = gearX+3*box+2*(8+1/s)+20
-                    panelWidth = gridX+Panel.MobileColumns*box+(Panel.MobileColumns-1)*mobileGap+20
-                    local gridBottom = 106+Panel.MobileRows*box+(Panel.MobileRows-1)*mobileGap+6+28
-                    local handsBottom = 98+2*(box+8+1/s)+box+1+16
-                    local statsBottom = 98+3*23+21
-                    panelHeight = math.max(gridBottom,handsBottom,statsBottom)+3/s
+            local gearX = if touch then 185 else 20
+            local gridX, mobileGap = 267, Panel.SlotGap
+            local top,gearY,handsY,statsHeadingY,statsY
+            local rowGap,gearBox,handSize,gearPitchX,gearPitchY
+            -- Fit the original unshrunk slot dimensions; only header/row spacing
+            -- changes. Five actual screen pixels separate card border and content.
+            local function fit(s)
+                top=TITLE_STRIP+CONTENT_TOP_PX/s
+                gearY=top+HEADING_HEIGHT+HEADING_GAP
+                gearBox=if touch then Panel.MobileSlotSize(s) else EQUIPMENT_PX
+                handSize=if touch then gearBox else Panel.SlotSize
+                gearPitchX=gearBox+(if touch then EQUIPMENT_GAP+1/s else EQUIPMENT_GAP)
+                rowGap=if touch then 6 else EQUIPMENT_ROW_GAP
+                gearPitchY=gearBox+rowGap
+                handsY=gearY+3*gearPitchY
+                local handsBottom=handsY+handSize+HAND_LABEL_GAP+HAND_LABEL_HEIGHT
+                statsHeadingY=if touch then top else handsBottom+5
+                statsY=if touch then gearY else statsHeadingY+22
+                local statsBottom=statsY+3*STATS_ROW_PITCH+STATS_ROW_HEIGHT
+                if touch then
+                    mobileGap=Panel.SlotGap+1/s
+                    gridX=gearX+3*gearBox+2*(EQUIPMENT_GAP+1/s)+20
+                    panelWidth=gridX+Panel.MobileColumns*gearBox+(Panel.MobileColumns-1)*mobileGap+20
+                    local gridBottom=top+42+Panel.MobileRows*gearBox+(Panel.MobileRows-1)*mobileGap+6+28
+                    panelHeight=math.max(gridBottom,handsBottom,statsBottom)+3/s
+                else
+                    panelHeight=math.max(HEIGHT,statsBottom+5/s)
                 end
             end
-            root.Size = UDim2.fromOffset(panelWidth,panelHeight)
-            scale.Scale = if touch then math.max(.02,math.min(1,(width-24)/panelWidth,(height-24)/panelHeight))
-                else math.max(.2,math.min(1,(width-24)/panelWidth,(height-100)/panelHeight))
+            local function fitScale()
+                return if touch then math.max(.02,math.min(1,(width-24)/panelWidth,(height-24)/panelHeight))
+                    else math.max(.2,math.min(1,(width-24)/panelWidth,(height-100)/panelHeight))
+            end
+            for _=1,8 do fit(fitScale()) end
+            local s=fitScale()
+            fit(s)
+            root.Size=UDim2.fromOffset(panelWidth,panelHeight)
+            scale.Scale=s
             -- HeaderDrag adds the opening lift after resolving this original home.
             setDragBase(if touch then UDim2.new(.5,0,.5,-45) else UDim2.fromScale(.5,.46),touch)
             local smallSize = Panel.MobileSlotSize(scale.Scale)
-            grid.Position = UDim2.fromOffset(if touch then gridX else 267,106)
+            grid.Position = UDim2.fromOffset(gridX,top+42)
             grid.Size = UDim2.fromOffset(if touch then Panel.MobileColumns*smallSize+(Panel.MobileColumns-1)*mobileGap else pitch*config.InventoryColumns-Panel.SlotGap,
                 if touch then Panel.MobileRows*smallSize+(Panel.MobileRows-1)*mobileGap else pitch*config.InventoryRows-Panel.SlotGap)
-            divider.Position = UDim2.fromOffset(if touch then gridX-10 else 250,64)
-            divider.Size = UDim2.fromOffset(1,if touch then panelHeight-84 else 400)
-            close.Position = UDim2.fromOffset(panelWidth-CORNER_X-CLOSE_WIDTH,CORNER_Y)
+            divider.Position = UDim2.fromOffset(if touch then gridX-10 else 250,top)
+            divider.Size = UDim2.fromOffset(1,math.max(1,panelHeight-top-20))
+            close.Position = UDim2.fromOffset(panelWidth-CORNER_X-CLOSE_WIDTH,0)
             journal.Visible,mobileJournal.Visible = not touch,touch==true
             for _, button in pairs(libraryToggles) do button.Visible=not touch end
             local questSize=Controls.FramePx("QuestToggle",touch)
             if touch then
-                local freeHeight=panelHeight-CORNER_Y-(98+3*23+21)-5
+                local freeHeight=panelHeight-CORNER_Y-(statsY+3*STATS_ROW_PITCH+STATS_ROW_HEIGHT)-5
                 local freeWidth=gearX-CORNER_X-8
                 local edge=if questSize>0 then math.max(1,math.min(questSize/scale.Scale,freeWidth,freeHeight))
                     else math.clamp(40/scale.Scale,44,72)
@@ -262,25 +300,22 @@ function Panel.Create(gui, config)
                 journal.Position=Controls.Position("QuestToggle",UDim2.new(base.X.Scale,base.X.Offset,base.Y.Scale,anchor),false)
             end
             status.Visible = not touch
-            equipment.Position = UDim2.fromOffset(if touch then gearX else 20,65)
-            equipment.Size = UDim2.fromOffset(if touch then gridX-gearX-12 else 240,26)
-            for _, slot in ipairs(gearSlots) do
-                local iconSize = Panel.GearIconSize
-                local boxSize = if touch then smallSize else 67
-                slot.box.Size = UDim2.fromOffset(boxSize,boxSize)
-                local index = table.find(gearSlots,slot)-1
-                slot.box.Position = if touch then UDim2.fromOffset(gearX+(index%3)*(boxSize+8+1/scale.Scale),98+math.floor(index/3)*(boxSize+8+1/scale.Scale)) else UDim2.fromOffset(slot.x,slot.y)
-                slot.icon.Size = if touch then UDim2.fromOffset(iconSize,iconSize) else UDim2.fromScale(.60,.60)
+            equipment.Position = UDim2.fromOffset(gearX,top)
+            equipment.Size = UDim2.fromOffset(if touch then gridX-gearX-12 else 240,HEADING_HEIGHT)
+            for index, slot in ipairs(gearSlots) do
+                slot.box.Size=UDim2.fromOffset(gearBox,gearBox)
+                slot.box.Position=UDim2.fromOffset(gearX+((index-1)%3)*gearPitchX,gearY+math.floor((index-1)/3)*gearPitchY)
+                slot.icon.Size=if touch then UDim2.fromOffset(Panel.GearIconSize,Panel.GearIconSize) else UDim2.fromScale(.60,.60)
                 slot.stroke.Color = if touch then Color3.fromRGB(100,103,111) else Color3.fromRGB(53,67,75)
                 slot.stroke.Thickness = if touch then 1/scale.Scale else 1
                 slot.corner.CornerRadius = UDim.new(0,if touch then 2/scale.Scale else 7)
             end
-            hands.Position = UDim2.fromOffset(if touch then gearX else 20,if touch then 98+2*(smallSize+8+1/scale.Scale) else 246)
-            hands.Size = UDim2.fromOffset(if touch then gridX-gearX-20 else 217,76)
-            statsHeading.Position = UDim2.fromOffset(20,if touch then 65 else 339)
+            hands.Position=UDim2.fromOffset(gearX,handsY)
+            hands.Size=UDim2.fromOffset(if touch then gridX-gearX-20 else 217,handSize+HAND_LABEL_GAP+HAND_LABEL_HEIGHT)
+            statsHeading.Position=UDim2.fromOffset(20,statsHeadingY)
             statsHeading.Size = UDim2.fromOffset(if touch then 150 else 236,22)
             for i,key in ipairs({"level","hp","damage","crit"}) do
-                local y = (if touch then 98 else 364)+(i-1)*23
+                local y = statsY+(i-1)*STATS_ROW_PITCH
                 stats[key].label.Position = UDim2.fromOffset(20,y)
                 stats[key].label.Size = UDim2.fromOffset(if touch then 95 else 151,21)
                 stats[key].value.Position = UDim2.fromOffset(if touch then 115 else 166,y)
@@ -290,8 +325,8 @@ function Panel.Create(gui, config)
                 local size = if touch then smallSize else Panel.SlotSize
                 local handGap = if touch then 8+1/scale.Scale else 9
                 local start = if touch then (hands.Size.X.Offset-(2*size+handGap))/2 else handX
-                handLabels[hand].Position = UDim2.fromOffset(start+(i-1)*(size+handGap),size+1)
-                handLabels[hand].Size = UDim2.fromOffset(size,16)
+                handLabels[hand].Position = UDim2.fromOffset(start+(i-1)*(size+handGap),size+HAND_LABEL_GAP)
+                handLabels[hand].Size = UDim2.fromOffset(size,HAND_LABEL_HEIGHT)
             end
             local order = if touch then TOUCH_TABS else DESKTOP_TABS
             local tabWidth = math.max(1,(grid.Size.X.Offset-(#order-1)*TAB_GAP)/#order)
@@ -299,7 +334,7 @@ function Panel.Create(gui, config)
             for index,key in ipairs(order) do
                 local tab=tabs[key]
                 tab.Size=UDim2.fromOffset(tabWidth,32)
-                tab.Position=UDim2.fromOffset(grid.Position.X.Offset+(index-1)*tabPitch,64)
+                tab.Position=UDim2.fromOffset(grid.Position.X.Offset+(index-1)*tabPitch,top)
             end
             if touch then
                 for key,state in pairs(mobileTabs) do
@@ -310,7 +345,7 @@ function Panel.Create(gui, config)
                         -- Fit the real hit target inside its inventory tab lane.
                         local edge=math.max(1,math.min(requested/scale.Scale,tabWidth,38))
                         tab.Size=UDim2.fromOffset(edge,edge)
-                        base=UDim2.fromOffset(base.X.Offset+(tabWidth-edge)/2,64+(32-edge)/2)
+                        base=UDim2.fromOffset(base.X.Offset+(tabWidth-edge)/2,top+(32-edge)/2)
                     end
                     tab.Position=Controls.Position(state,base,true,scale.Scale)
                 end
@@ -320,7 +355,7 @@ function Panel.Create(gui, config)
         RenderStats=function(character)
             local function attr(key) return character and character:GetAttribute(key) end
             stats.level.value.Text = number(attr("Level"))
-            stats.hp.value.Text = number(attr("HP")).." / "..number(attr("MaxHP"))
+            stats.hp.value.Text = number(attr("MaxHP"))
             stats.damage.value.Text = number(attr("Damage"))
             stats.crit.value.Text = if typeof(attr("CritChance")) == "number" then number(attr("CritChance")).."%" else "—"
         end,

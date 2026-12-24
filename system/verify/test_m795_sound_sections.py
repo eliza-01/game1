@@ -141,7 +141,7 @@ class SoundSectionsBrowser(unittest.TestCase):
         self.assertEqual(self.f.timeline.snapshot()['events']['guardian_01']['hit']['group'],':heavy:hit')
         self.assertEqual(p.locator('#sounds-binding-owner').input_value(),'guardian_01')
         self.assertEqual(p.locator('#sound-timeline-clip').input_value(),self.f.key)
-        self.assertTrue(p.locator('.sound-nav').get_by_role('button',name='Assets',exact=True).is_disabled())
+        self.assertTrue(p.locator('.sound-nav').get_by_role('button',name='Assets',exact=True).is_enabled())
         self.assertTrue(p.locator('.sound-nav').get_by_role('button',name='Materials',exact=True).is_enabled())
     def test_owner_switch_guard_and_reassign_identity(self):
         p=self.page; self.go('animations')

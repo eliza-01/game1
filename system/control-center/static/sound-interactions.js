@@ -4,7 +4,7 @@
   const node=(name,text)=>{const el=document.createElement(name);if(text!==undefined)el.textContent=text;return el;};
   const option=(value,text)=>{const el=node('option',text);el.value=value;return el;};
   const field=(title,input)=>{const el=node('label',title);el.className='sound-field';el.append(input);return el;};
-  const same=(a,b)=>a?.group===b?.group&&a?.variant===b?.variant&&a?.volume===b?.volume;
+  const same=(a,b)=>a?.group===b?.group&&a?.variant===b?.variant&&a?.volume===b?.volume&&a?.distance===b?.distance;
   window.game1SoundBindingEditor = ({root,approved,isPending,preview,stopPreview,onChange=()=>{},onError})=>{
     const draft=new Map();
     let saved={}, groups=new Map(), sections=[], catalog={};
@@ -65,7 +65,7 @@
       showStatus();
       select.onchange=()=>{
         stopPreview();
-        write(id,select.value?{group:select.value,...(slot?.volume===undefined?{}:{volume:slot.volume})}:undefined);
+        write(id,select.value?{group:select.value,...(slot?.volume===undefined?{}:{volume:slot.volume}),...(slot?.distance===undefined?{}:{distance:slot.distance})}:undefined);
         const replacement=renderRow(action);row.replaceWith(replacement);replacement.querySelector('select').focus();
       };
       variant.onchange=()=>{
@@ -81,6 +81,18 @@
         if(gain.valueAsNumber===100)delete next.volume;else next.volume=gain.valueAsNumber/100;
         write(id,next);showStatus();
       };
+      if(action.distance){
+        const distance=node('input');distance.type='number';distance.min='1';distance.max='300';distance.step='any';
+        distance.placeholder='Library';distance.value=slot?.distance??'';distance.disabled=!group;
+        distance.setAttribute('aria-label',label+': distance, studs');
+        distance.oninput=()=>{
+          if(!distance.validity.valid)return;
+          const next={...value(id)};
+          if(distance.value==='')delete next.distance;else next.distance=distance.valueAsNumber;
+          write(id,next);
+        };
+        actionSide.append(field('Distance · studs',distance));
+      }
       actionSide.append(play,detail);
       row.append(name,field('Группа',select),field('Вариант',variant),field('Громкость, %',gain),actionSide);
       return row;

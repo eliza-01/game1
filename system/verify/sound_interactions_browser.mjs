@@ -126,5 +126,27 @@ try{
   await click('#sounds-environment-save');await saved();
   fishing=(await (await fetch('http://127.0.0.1:'+port+'/api/sounds/environment')).json()).fishing;
   assert.deepEqual(fishing,{});
-  console.log('PASS: Chromium Library bindings/preview, Interactions, Events/Level up, Fishing save/reload/clear, cross-tab drafts and 390px layout.');
+  await click('[data-sound-page=environment-assets]');
+  await wait(()=>run('Boolean('+query(row('torch_burn_loop'))+')'));
+  const torch=row('torch_burn_loop');
+  assert.equal(await run(query('#sounds-environment-heading')+'.textContent'),'Environment assets');
+  assert.equal(await run(query('#sounds-environment-hint')+'.textContent.includes("ground_torch_XX and wall_torch_XX")'),true);
+  await change(group('torch_burn_loop'),':oak:hit');
+  const torchVariant=torch+' label:nth-of-type(2) select';
+  const pinnedTorch=await run(query(torchVariant)+'.options[2].value');
+  await change(torchVariant,pinnedTorch);
+  await change(torch+' input[aria-label="Torch flame: distance, studs"]','18','input');
+  await change(torch+' input[min="0"]','30','input');
+  await click('#sounds-environment-save');await saved();
+  let assets=(await (await fetch('http://127.0.0.1:'+port+'/api/sounds/environment')).json()).assetLoops;
+  assert.deepEqual(assets,{torch_burn_loop:{group:':oak:hit',variant:Number(pinnedTorch),volume:.3,distance:18}});
+  await click('#sounds-environment-refresh');
+  await wait(()=>run(query('#sounds-environment-status')+'.textContent==="Ready"'));
+  assert.equal(await run(query(torch+' input[aria-label="Torch flame: distance, studs"]')+'.value'),'18');
+  assert.equal(await run(query(torch)+'.scrollWidth<='+query(torch)+'.clientWidth+1'),true);
+  await change(group('torch_burn_loop'),'');
+  await click('#sounds-environment-save');await saved();
+  assets=(await (await fetch('http://127.0.0.1:'+port+'/api/sounds/environment')).json()).assetLoops;
+  assert.deepEqual(assets,{});
+  console.log('PASS: Chromium Library bindings/preview, Interactions, Events/Level up, Fishing, Environment Assets save/reload/clear, cross-tab drafts and 390px layout.');
 }finally{socket?.close();processHandle.kill();}

@@ -268,16 +268,18 @@
   const impactValue=(mode,family)=>combatValue(mode,impactSource(family),impactFamily(family));
   const impactSuggestion=(mode,family)=>{const id=`:${family}_${mode}:hit`;return env.groups.some(g=>g.id===id&&g.events.includes('hit'))?id:'';};
   const combatValue=(mode,source,family)=>combatDrafts[`${mode}:${source}:${family||''}`]??(source==='actor'?env.combat?.[mode]?.actor:env.combat?.[mode]?.[source]?.[family])??'';
-  const dirtyEnvironment=()=>interactionEditor?.dirty()||fishingEditor?.dirty()||progressionEditor?.dirty()||envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length||Object.keys(categoryDrafts).length||Object.keys(combatDrafts).length;
+  const dirtyEnvironment=()=>interactionEditor?.dirty()||assetLoopEditor?.dirty()||fishingEditor?.dirty()||progressionEditor?.dirty()||envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length||Object.keys(categoryDrafts).length||Object.keys(combatDrafts).length;
   const zoneDraft=()=>envDrafts.get(envZone)||{...defaults,...env?.zones[envZone]};
   const interactionPage=()=>page==='gameplay-interactions';
   const fishingPage=()=>page==='gameplay-fishing';
+  const assetLoopPage=()=>page==='environment-assets';
   const createBindingEditor=(root,onChange)=>window.game1SoundBindingEditor?.({
     root,approved,isPending,preview:id=>previewLibrary(id,envStatus),stopPreview:stopAudio,
     onChange,onError:message=>envStatus(message,'error'),
   });
   const interactionEditor=createBindingEditor(el('environment-fields'),dirty=>{el('environment-save').disabled=!dirty;});
   const fishingEditor=createBindingEditor(el('environment-fields'),dirty=>{el('environment-save').disabled=!dirty;});
+  const assetLoopEditor=createBindingEditor(el('environment-fields'),dirty=>{el('environment-save').disabled=!dirty;});
   const progressionHost=document.createElement('div');
   progressionHost.className='sound-wide sound-progression-bindings';
   const progressionEditor=createBindingEditor(progressionHost);
@@ -286,15 +288,22 @@
     const previousEditor=el('environment-fields').querySelector('.sound-material-categories');
     if(previousEditor)categoryOpen=previousEditor.open;
     const zones=page==='environment-zones',materials=page==='environment-materials',combat=page==='environment-combat';
-    el('environment-heading').textContent=fishingPage()?'Fishing':interactionPage()?'Звуки взаимодействий':zones?'Zone audio':materials?'Run · surface contact':combat?'Combat contacts':page==='gameplay-events'?'Gameplay events':'Environment events';
+    el('environment-heading').textContent=assetLoopPage()?'Environment assets':fishingPage()?'Fishing':interactionPage()?'Звуки взаимодействий':zones?'Zone audio':materials?'Run · surface contact':combat?'Combat contacts':page==='gameplay-events'?'Gameplay events':'Environment events';
     const hint=el('environment-hint');
-    if(hint)hint.textContent=fishingPage()?'Confirmed fishing actions only. Blank = silent. Wait plays once on entering the phase.':interactionPage()?'Звуки после подтверждённого действия. Пустая строка не меняет игру.':
+    if(hint)hint.textContent=assetLoopPage()?'Only ground_torch_XX and wall_torch_XX. Sound follows fire_bone; fireplaces and campfires are excluded. Blank = silent.':fishingPage()?'Confirmed fishing actions only. Blank = silent. Wait plays once on entering the phase.':interactionPage()?'Звуки после подтверждённого действия. Пустая строка не меняет игру.':
       'Common Library groups · only approved Audio IDs play in Runtime';
     el('environment-zone-row').hidden=!zones;
     el('environment-clear').hidden=!zones;
     el('environment-save').disabled=true;el('environment-clear').disabled=true;
     const locations=[...env.locations,...Object.keys(env.zones).filter(id=>!env.locations.some(z=>z.id===id)).map(id=>({id,name:'Deleted · '+id,ready:false}))];
-    if(fishingPage()){
+    if(assetLoopPage()){
+      if(!assetLoopEditor||!Array.isArray(env.assetLoopSections)||!env.assetLoops){
+        el('environment-fields').replaceChildren();
+        envStatus('Environment asset sound bindings require an updated Control Center Host Agent.','error');
+        return;
+      }
+      assetLoopEditor.render(env.assetLoops,env.assetLoopSections,data);
+    }else if(fishingPage()){
       if(!fishingEditor||!Array.isArray(env.fishingSections)||!env.fishing){
         el('environment-fields').replaceChildren();
         envStatus('Fishing sound bindings require an updated Control Center Host Agent.','error');
@@ -343,14 +352,14 @@
   async function refreshEnvironment(){
     const latest=await api('/environment');
     // Refresh metadata after returning from Library/Zones without overwriting dirty drafts or their revision.
-    if(env&&dirtyEnvironment())env={...env,locations:latest.locations,groups:latest.groups,warnings:latest.warnings,interactionSections:latest.interactionSections,progressionSections:latest.progressionSections,fishingSections:latest.fishingSections};
+    if(env&&dirtyEnvironment())env={...env,locations:latest.locations,groups:latest.groups,warnings:latest.warnings,interactionSections:latest.interactionSections,progressionSections:latest.progressionSections,fishingSections:latest.fishingSections,assetLoopSections:latest.assetLoopSections};
     else env=latest;
     showEnvironment();
   }
   async function loadEnvironment(){
-    if(interactionPage()||fishingPage()) [env,data]=await Promise.all([api('/environment'),api()]);
+    if(interactionPage()||fishingPage()||assetLoopPage()) [env,data]=await Promise.all([api('/environment'),api()]);
     else env=await api('/environment');
-    interactionEditor?.clear();fishingEditor?.clear();progressionEditor?.clear();envDrafts.clear();eventDrafts={};materialDrafts={};categoryDrafts={};combatDrafts={};showEnvironment();
+    interactionEditor?.clear();assetLoopEditor?.clear();fishingEditor?.clear();progressionEditor?.clear();envDrafts.clear();eventDrafts={};materialDrafts={};categoryDrafts={};combatDrafts={};showEnvironment();
   }
   el('environment-zone').onchange=e=>{envZone=e.target.value;showEnvironment();};
   el('environment-fields').onclick=e=>{if(e.target.matches('[data-impact-suggest]')){for(const f of impactRows())for(const m of combatModes){const key=impactKey(m,f),suggestion=impactSuggestion(m,f);if(!impactValue(m,f)&&suggestion)combatDrafts[key]=suggestion;}showEnvironment();return;}if(e.target.matches('[data-category-reset]')){for(const [name,family] of Object.entries(env.materialCategoryDefaults[categorySource]))categoryDrafts[`${categorySource}:${name}`]=family;showEnvironment();}};
@@ -358,7 +367,11 @@
   el('environment-fields').oninput=e=>{if(e.target.matches('[data-category-search]')){categorySearch=e.target.value;filterCategories();return;}if(e.target.matches('[data-category-source]')){categorySource=e.target.value;showEnvironment();return;}if(e.target.matches('[data-native-category]')){categoryDrafts[`${categorySource}:${e.target.dataset.nativeCategory}`]=e.target.value;return;}const key=e.target.dataset.envField;if(!key)return;if(page==='environment-zones'){const draft=zoneDraft();draft[key]=e.target.type==='number'?e.target.valueAsNumber:e.target.value;envDrafts.set(envZone,draft);}else if(page==='environment-materials')materialDrafts[key]=e.target.value;else if(page==='environment-combat'){combatDrafts[key]=e.target.value;const btn=el('environment-fields').querySelector('[data-impact-suggest]');const n=impactRows().reduce((sum,f)=>sum+combatModes.filter(m=>!impactValue(m,f)&&impactSuggestion(m,f)).length,0);if(btn){btn.disabled=!n;btn.textContent=`Fill matching names · ${n}`;}}else eventDrafts[key]=e.target.value;};
   el('environment-refresh').onclick=()=>run(async()=>{if(dirtyEnvironment()&&!confirm('Discard unsaved environment edits?'))return;await loadEnvironment();},envStatus);
   async function saveEnvironment(clear=false){
-    if(fishingPage()){
+    if(assetLoopPage()){
+      if(!assetLoopEditor.dirty())return;
+      env=await api('/environment',{mode:'asset-loops',profile:assetLoopEditor.profile(),revision:env.revision});
+      assetLoopEditor.clear();
+    }else if(fishingPage()){
       if(!fishingEditor.dirty())return;
       env=await api('/environment',{mode:'fishing',profile:fishingEditor.profile(),revision:env.revision});
       fishingEditor.clear();

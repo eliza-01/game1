@@ -181,6 +181,27 @@ class WorldInteractions(unittest.TestCase):
         self.assertNotIn('fishing',self.runtime())
         self.assertEqual(self.get()['interactions'],{'door_open':{'group':COMMON}})
 
+    def test_environment_asset_torch_loop_is_independent(self):
+        meta = self.get()
+        self.assertEqual(meta['assetLoops'], {})
+        self.assertIn('ground_torch_XX / wall_torch_XX only', meta['assetLoopSections'][0]['label'])
+        self.assertEqual(self.save({'door_open': {'group': COMMON}})[0], 200)
+        profile = {'torch_burn_loop': {'group': COMMON, 'variant': self.two['id'], 'volume': .4, 'distance': 18}}
+        code, result = self.save(profile, mode='asset-loops')
+        self.assertEqual(code, 200, result)
+        self.assertEqual(result['assetLoops'], profile)
+        self.assertEqual(result['interactions'], {'door_open': {'group': COMMON}})
+        runtime = self.runtime()
+        cue = runtime['cues'][runtime['assetLoops']['torch_burn_loop']]
+        self.assertEqual([(v['assetId'], v['volume'], v['distance'], v['pitch']) for v in cue['variants']], [('902', .4, 18, 0)])
+        for bad in (0, 301, True, float('nan')):
+            self.assertEqual(self.save({'torch_burn_loop': {'group': COMMON, 'distance':bad}}, mode='asset-loops')[0],400)
+        self.assertEqual(self.save({'fire_crackle_loop': {'group': COMMON}}, mode='asset-loops')[0],400)
+        self.assertEqual(self.get()['assetLoops'], profile)
+        self.assertEqual(self.save({}, mode='asset-loops')[0],200)
+        self.assertNotIn('assetLoops',self.runtime())
+        self.assertEqual(self.get()['interactions'], {'door_open': {'group': COMMON}})
+
     def test_chromium_actual_sounds_entry(self):
         chrome = os.environ.get('CHROMIUM') or shutil.which('chromium') or next(
             (str(p) for p in (Path('C:/Program Files/Google/Chrome/Application/chrome.exe'),) if p.is_file()), None)
@@ -233,10 +254,10 @@ class WorldInteractions(unittest.TestCase):
                 subprocess.run([node,'system/verify/sound_interactions_browser.mjs',
                                 str(server.server_port),chrome],cwd=ROOT,check=True,timeout=44)
             finally: server.shutdown();worker.join(timeout=3)
-        self.assertEqual(calls.count(('POST', PATH)),6)
+        self.assertEqual(calls.count(('POST', PATH)),8)
         self.assertEqual(calls.count(('GET','/api/sounds/preview')),1)
         self.assertEqual({path for method,path in calls if method=='POST'}, {PATH})
-        active, cleared, progressed, silent, fished, reset = projections
+        active, cleared, progressed, silent, fished, reset, torched, empty = projections
         self.assertEqual(active['cues'][active['events']['waterenter']], original_water)
         door = active['cues'][active['interactions']['door_open']]
         self.assertEqual(door['event'],'door_open')
@@ -252,6 +273,9 @@ class WorldInteractions(unittest.TestCase):
         self.assertEqual(fished['fishing'], {'fishing_cast':'fishing|fishing_cast'})
         self.assertEqual([(v['assetId'],v['volume']) for v in fished['cues']['fishing|fishing_cast']['variants']],[('902',.6)])
         self.assertEqual(reset,original)
+        ambient = torched['cues'][torched['assetLoops']['torch_burn_loop']]
+        self.assertEqual([(v['assetId'],v['volume'],v['distance']) for v in ambient['variants']],[('902',.3,18)])
+        self.assertEqual(empty, original)
         self.assertEqual(self.get()['interactions'], {})
         self.assertEqual(self.get()['events'], {'waterenter': WATER})
         self.assertEqual(self.runtime()['cues'][self.runtime()['events']['waterenter']], original_water)

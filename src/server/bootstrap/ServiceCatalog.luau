@@ -40,6 +40,9 @@ function ServiceCatalog.Build(root: Instance)
             local EnvironmentAssetService = require(world:WaitForChild("EnvironmentAssetService"))
             EnvironmentAssetService.Start()
         end},
+        {name = "TorchAudioSourceService", critical = false, dependsOn = {"EnvironmentAssetService"}, start = function()
+            require(world:WaitForChild("TorchAudioSourceService")).Start()
+        end},
         {name = "LocationLodTemplateService", critical = false, dependsOn = {"EnvironmentAssetService"}, start = function()
             require(world:WaitForChild("LocationLodTemplateService")).Start()
         end},

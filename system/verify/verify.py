@@ -71,7 +71,7 @@ finally:
 sys.path.insert(0, str(ROOT / 'system/control-center'))
 try:
     from services.sound_environment import SoundEnvironment, source_digest, RUNTIME as ENV_RUNTIME, SLOTS, EVENTS, PROGRESSION_EVENTS
-    from services import sound_materials, sound_combat, sound_equipment, sound_interactions
+    from services import sound_materials, sound_combat, sound_equipment, sound_interactions, sound_fishing, sound_asset_loops
     import re, json
     env=SoundEnvironment(ROOT, None, None)
     authored, zones=env.load(),env.zones()
@@ -113,7 +113,9 @@ try:
             if ref != 'hit|' + authored_hits.get((mode,source,family),'') or cues.get(ref,{}).get('event') != 'hit':
                 err('SoundEnvironmentData invalid combat contact cue')
         for bank,namespace,actions in (('interactions','interaction',sound_interactions.ACTIONS),
-                                       ('progression','progression',PROGRESSION_EVENTS)):
+                                       ('progression','progression',PROGRESSION_EVENTS),
+                                       ('fishing','fishing',sound_fishing.ACTIONS),
+                                       ('assetLoops','asset-loop',sound_asset_loops.ACTIONS)):
             bindings = compiled_env.get(bank,{})
             for event,ref in bindings.items():
                 references.append(ref)
@@ -121,6 +123,8 @@ try:
                 cue = cues.get(ref,{})
                 if event not in actions or ref != namespace+'|'+event or cue.get('event') != event or cue.get('group') != saved.get('group') or saved.get('volume') == 0:
                     err('SoundEnvironmentData invalid '+bank+' cue')
+                if bank == 'assetLoops' and 'distance' in saved and any(variant.get('distance') != saved['distance'] for variant in cue.get('variants', [])):
+                    err('SoundEnvironmentData invalid asset loop distance')
         if set(references)!=set(cues): err('SoundEnvironmentData cue references mismatch')
         if not set(compiled_env['zones']).issubset(zones): err('SoundEnvironmentData contains unknown zone')
         if runtime!=env.compiled(compiled_env): err('SoundEnvironmentData invalid generated format')

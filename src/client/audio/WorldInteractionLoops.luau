@@ -1,4 +1,4 @@
--- Fireplace loops follow current replicated state, never action history.
+-- Fireplace and environment asset loops follow current replicated state, never action history.
 -- One nearest source per loop kind; shared bounded pool, no timer or frame loop.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -24,7 +24,7 @@ function Loops.Start()
     local radius, serial = 0, 0
     local queued = false
     local cameraConnection, lastListener
-    for _, name in ipairs({Cues.FireLoop, Cues.CookLoop}) do
+    for _, name in ipairs({Cues.FireLoop, Cues.CookLoop, Cues.TorchLoop}) do
         local row = Cues.Loop(name)
         if row then
             local slot = {
@@ -49,7 +49,8 @@ function Loops.Start()
             local best, distance, currentDistance = nil, slot.radius, nil
             if nearby then
                 for record in pairs(nearby) do
-                    local eligible = if slot.name == Cues.FireLoop then record.burning else record.cooking
+                    local eligible = if slot.name == Cues.TorchLoop then record.torchActive
+                        elseif slot.name == Cues.FireLoop then record.burning else record.cooking
                     if not eligible then continue end
                     local d = (record.socket.WorldPosition - listener).Magnitude
                     if d >= slot.radius then continue end
@@ -84,20 +85,24 @@ function Loops.Start()
         if record.carrierConnection then record.carrierConnection:Disconnect() end
         schedule()
     end
-    local function add(socket)
+    local function add(socket, isTorch)
         if rows[socket] or not socket:IsA("Attachment") then return end
         serial += 1
-        local record = {socket = socket, order = serial, connections = {}}
+        local record = {socket = socket, order = serial, connections = {}, isTorch = isTorch == true}
         rows[socket] = record
         local function changed()
-            local fuel = socket:GetAttribute("Game1FireplaceFuelState")
-            record.burning = fuel == "fire" or fuel == "firewood"
-            record.cooking = type(fuel) == "string" and socket:GetAttribute("Game1FireplaceCookState") == "cooking"
-            if socket:IsDescendantOf(Workspace) and (record.burning or record.cooking) then
+            if record.isTorch then
+                record.torchActive = true -- server registers only burning authored torch bones
+            else
+                local fuel = socket:GetAttribute("Game1FireplaceFuelState")
+                record.burning = fuel == "fire" or fuel == "firewood"
+                record.cooking = type(fuel) == "string" and socket:GetAttribute("Game1FireplaceCookState") == "cooking"
+            end
+            if socket:IsDescendantOf(Workspace) and (record.burning or record.cooking or record.torchActive) then
                 local point = socket.WorldPosition
                 grid:Set(record, point.X, point.Z, 0)
             else
-                record.burning, record.cooking = false, false
+                record.burning, record.cooking, record.torchActive = false, false, false
                 grid:Remove(record)
             end
             schedule()
@@ -108,8 +113,10 @@ function Loops.Start()
             record.carrierConnection = carrier and carrier:GetPropertyChangedSignal("CFrame"):Connect(changed)
             changed()
         end
-        for _, attr in ipairs({"Game1FireplaceFuelState", "Game1FireplaceCookState"}) do
-            table.insert(record.connections, socket:GetAttributeChangedSignal(attr):Connect(changed))
+        if not record.isTorch then
+            for _, attr in ipairs({"Game1FireplaceFuelState", "Game1FireplaceCookState"}) do
+                table.insert(record.connections, socket:GetAttributeChangedSignal(attr):Connect(changed))
+            end
         end
         table.insert(record.connections, socket:GetPropertyChangedSignal("CFrame"):Connect(changed))
         table.insert(record.connections, socket.AncestryChanged:Connect(rebound))
@@ -129,9 +136,16 @@ function Loops.Start()
         schedule()
     end
 
-    CollectionService:GetInstanceAddedSignal(Cues.FireSourceTag):Connect(add)
-    CollectionService:GetInstanceRemovedSignal(Cues.FireSourceTag):Connect(remove)
-    for _, socket in ipairs(CollectionService:GetTagged(Cues.FireSourceTag)) do add(socket) end
+    if Cues.Loop(Cues.FireLoop) or Cues.Loop(Cues.CookLoop) then
+        CollectionService:GetInstanceAddedSignal(Cues.FireSourceTag):Connect(function(socket) add(socket, false) end)
+        CollectionService:GetInstanceRemovedSignal(Cues.FireSourceTag):Connect(remove)
+        for _, socket in ipairs(CollectionService:GetTagged(Cues.FireSourceTag)) do add(socket, false) end
+    end
+    if Cues.Loop(Cues.TorchLoop) then
+        CollectionService:GetInstanceAddedSignal(Cues.TorchSourceTag):Connect(function(socket) add(socket, true) end)
+        CollectionService:GetInstanceRemovedSignal(Cues.TorchSourceTag):Connect(remove)
+        for _, socket in ipairs(CollectionService:GetTagged(Cues.TorchSourceTag)) do add(socket, true) end
+    end
     Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
     player.CharacterRemoving:Connect(function(character)
         if avatar == character then avatar = nil; schedule() end

@@ -1,6 +1,9 @@
 -- Inventory, action shortcuts and committed equipment presentation.
 local View = {}
 local TweenService = game:GetService("TweenService")
+local Items=game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("items")
+local Catalog=require(Items:WaitForChild("ItemCatalog"))
+local Rarity=require(Items:WaitForChild("ItemRarity"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Panel = require(script.Parent:WaitForChild("InventoryPanel"))
 local KeyList = require(script.Parent:WaitForChild("InventoryKeyList"))
@@ -20,6 +23,7 @@ local SELECTED = Color3.fromRGB(225, 190, 110)
 local INVENTORY_CONTENT_LAYER = 30
 local ASSIGNMENT_LAYER = 37
 local ITEM_POPUP_LAYER = 44
+local RARITY_STROKE_PX=2
 local SLOT_THEME = table.freeze({Empty = Panel.CollectionStyle.Fill, FillTransparency = Panel.CollectionStyle.Transparency,
     Unillustrated = ITEM_PLACEHOLDER, Legacy = RED,
     Ink = WHITE, Border = BORDER, Badge = Panel.AccentStyle,
@@ -258,6 +262,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         visual.Stroke.Enabled = false
         inventory[i], inventoryVisuals[i] = visual.Button, visual
     end
+    local defaultGridStrokePosition=inventoryVisuals[1].Stroke.BorderStrokePosition
     if shortcutsEnabled then
         for i = 1, config.HotbarSlots do
             local visual = SlotVisual.Create(bar, "Shortcut" .. i, 3, RIMLESS_SLOT_THEME, config.StubLetters, keyLabels[i] or "")
@@ -390,7 +395,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     drawStatus()
     local walletOrder = wallet.DisplayOrder
     local touchLayout, visibleCount
-    local refreshGrid
+    local refreshGrid, refreshHandFrames
     local assignmentMode, dockFramed = false,false
     local function updateShortcuts()
         local editing=panel.Root.Visible
@@ -439,11 +444,11 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         local panelScale = panel.Resize(width, height, touchLayout)
         pagination.Position = UDim2.fromOffset(grid.Position.X.Offset+(grid.Size.X.Offset-150)/2,grid.Position.Y.Offset+grid.Size.Y.Offset+6)
         local inventorySlotSize = if touchLayout then Panel.MobileSlotSize(panelScale) else Panel.SlotSize
-        if refreshGrid then refreshGrid() end
         for _, visual in ipairs(inventoryVisuals) do
             visual.Resize(inventorySlotSize, panelScale, if touchLayout then Panel.GearIconSize else nil)
             visual.SetMobileBorder(touchLayout,panelScale)
         end
+        if refreshGrid then refreshGrid() end
         local handSize = if touchLayout then Panel.MobileSlotSize(panelScale) else Panel.SlotSize
         for i,hand in ipairs({"left","right"}) do
             local visual = handVisuals[hand]
@@ -454,6 +459,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             visual.Resize(handSize,panelScale)
             visual.SetMobileBorder(touchLayout,panelScale)
         end
+        if refreshHandFrames then refreshHandFrames(panelScale) end
         popup.Resize(width,height,panelScale,touchLayout)
         handHint.Update()
 
@@ -597,13 +603,6 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     -- Pack the visible buttons, not the owned rows: a button still represents
     -- its original slot for inspection/drag, even when drawn in another cell.
     local emptySlots = {}
-    local gridFramed = false
-    local function presentGridFrame()
-        local framed = touchLayout == true and activeTab ~= "all"
-        if framed == gridFramed then return end
-        gridFramed = framed
-        for _, visual in ipairs(inventoryVisuals) do visual.Stroke.Enabled = framed end
-    end
     local function drawBookSlots(visuals, rows, showing, trackCooldown, slotSize, libraryScale, libraryColumns, pitch, pageSize)
         for i, visual in ipairs(visuals) do
             local cell, row = i-1, rows[i]
@@ -618,6 +617,19 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             end
             if trackCooldown then trackSkill(bookSkills, visual, if visible then row else nil) end
         end
+    end
+    local function setItemFrame(visual,item,uiScale,framed,baseColor)
+        -- Reuse the slot's original UIStroke; no overlay instances or hotbar changes.
+        local color=if item and item.itemId then Rarity.DefinedColor(Catalog.Get(item.itemId)) else nil
+        local stroke=visual.Stroke
+        stroke.Enabled=color~=nil or framed
+        stroke.Color=color or baseColor
+        stroke.Thickness=if color then RARITY_STROKE_PX/uiScale elseif touchLayout then 1/uiScale else 1
+        stroke.BorderStrokePosition=if color then Enum.BorderStrokePosition.Inner else defaultGridStrokePosition
+    end
+    local function drawInventoryCell(visual,item,uiScale,framed)
+        visual.Draw(item)
+        setItemFrame(visual,item,uiScale,framed,if touchLayout then Panel.AccentStyle.Background else BORDER)
     end
     local function drawInventory(bindings)
         local position = 0
@@ -637,7 +649,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             libraryColumns,libraryScale=library.Resize(gui.AbsoluteSize.X,gui.AbsoluteSize.Y,count)
         end
         itemGrid.Visible = not showingKeys and not showingSocial and not showingSkills
-        if itemGrid.Visible then presentGridFrame() end
+        local gridFramed=touchLayout==true and activeTab~="all"
         skillGrid.Visible = showingSkills
         local pageSize = if touchLayout then Panel.MobileColumns*Panel.MobileRows else config.InventorySlots
         local pageCount = math.max(1,math.ceil(config.InventorySlots/pageSize))
@@ -658,7 +670,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
                     itemButton.Visible = cell>=0 and cell<pageSize
                     itemButton.Size = UDim2.fromOffset(slotSize,slotSize)
                     itemButton.Position = UDim2.fromOffset((cell%columns)*pitch,math.floor(cell/columns)*pitch)
-                    inventoryVisuals[i].Draw(item)
+                    drawInventoryCell(inventoryVisuals[i],item,uiScale,gridFramed)
                     position += 1
                 else
                     emptySlots[#emptySlots+1] = i
@@ -671,7 +683,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             itemButton.Visible = cell>=0 and cell<pageSize
             itemButton.Size = UDim2.fromOffset(slotSize,slotSize)
             itemButton.Position = UDim2.fromOffset((cell%columns)*pitch,math.floor(cell/columns)*pitch)
-            inventoryVisuals[index].Draw(nil)
+            drawInventoryCell(inventoryVisuals[index],nil,uiScale,gridFramed)
             position += 1
         end
         drawBookSlots(skillVisuals, skillRows, showingSkills, true, slotSize, libraryScale, libraryColumns, pitch, pageSize)
@@ -687,6 +699,12 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         if inventoryPage < math.ceil(config.InventorySlots/(Panel.MobileColumns*Panel.MobileRows)) then inventoryPage += 1; refreshGrid() end
     end)
     local handItems = {}
+    refreshHandFrames=function(uiScale)
+        for hand,visual in pairs(handVisuals) do
+            local row=handItems[hand]
+            setItemFrame(visual,row,uiScale,true,if touchLayout then BORDER elseif row then SELECTED else Panel.EquipmentStyle.Border)
+        end
+    end
     function view.HandItem(hand) return handItems[hand] end
     function view.SetLeftSkillHover(value) handHint.SetHover(value) end
     function view.ShowLeftSkillHint() handHint.Flash() end
@@ -700,13 +718,10 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             local linked = both and dressed ~= nil and hand~=main
             handItems[hand] = if hand==main or linked then dressed else nil
             visual.Draw(if hand==main then dressed else nil, linked)
-            visual.Stroke.Color = if touchLayout then BORDER elseif handItems[hand] then SELECTED else Panel.EquipmentStyle.Border
         end
+        refreshHandFrames(panel.Root:FindFirstChildOfClass("UIScale").Scale)
         handHint.Render(handItems.left==nil,panel.Root.Visible)
         drawInventory(bindings)
-        for _, visual in ipairs(inventoryVisuals) do
-            visual.Stroke.Color = if touchLayout then Panel.AccentStyle.Background else BORDER
-        end
         for i, visual in ipairs(hotbarVisuals) do
             local item = bindings.BoundItem(i)
             visual.Draw(item)

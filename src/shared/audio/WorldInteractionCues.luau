@@ -5,11 +5,14 @@ Cues.RemoteName = "WorldInteractionSound"
 Cues.FireSourceTag = "Game1WorldInteractionFire"
 Cues.FireLoop = "fire_crackle_loop"
 Cues.CookLoop = "cook_boil_loop"
+Cues.TorchLoop = "torch_burn_loop"
+Cues.TorchSourceTag = "Game1WorldTorchAudio"
 
+local loopNames = table.freeze({[Cues.FireLoop]=true, [Cues.CookLoop]=true, [Cues.TorchLoop]=true})
 local events = {
     "door_open", "door_close", "shutter_open", "shutter_close", "chest_open", "chest_close",
     "lock", "unlock", "fire_ignite", "fire_extinguish", "pot_place", "pot_remove",
-    "cook_start", "cook_ready", "meal_collect", Cues.FireLoop, Cues.CookLoop,
+    "cook_start", "cook_ready", "meal_collect", Cues.FireLoop, Cues.CookLoop, Cues.TorchLoop,
 }
 -- Fishing shares the existing spatial one-shot transport and voice pool.
 local fishing = {
@@ -19,7 +22,7 @@ local fishing = {
 local rows, shots, warm = {}, {}, {}
 for _, name in ipairs(fishing) do events[#events + 1] = name end
 for _, name in ipairs(events) do
-    local bank = if name:sub(1,8) == "fishing_" then Data.fishing else Data.interactions
+    local bank = if name == Cues.TorchLoop then Data.assetLoops elseif name:sub(1,8) == "fishing_" then Data.fishing else Data.interactions
     local ref = (bank or {})[name]
     local cue = type(ref) == "string" and (Data.cues or {})[ref]
     if type(cue) ~= "table" or type(cue.variants) ~= "table" then continue end
@@ -33,7 +36,7 @@ for _, name in ipairs(events) do
     if radius > 0 then
         local row = table.freeze({cue = cue, radius = radius})
         rows[name] = row
-        if name ~= Cues.FireLoop and name ~= Cues.CookLoop then
+        if not loopNames[name] then
             shots[name] = row
             warm[#warm + 1] = cue
         end
@@ -44,8 +47,8 @@ function Cues.Shot(name) return type(name) == "string" and shots[name] or nil en
 function Cues.HasShots() return #warm > 0 end
 function Cues.WarmShots() return warm end
 function Cues.Loop(name)
-    if name == Cues.FireLoop or name == Cues.CookLoop then return rows[name] end
+    if loopNames[name] then return rows[name] end
     return nil
 end
-function Cues.HasLoops() return rows[Cues.FireLoop] ~= nil or rows[Cues.CookLoop] ~= nil end
+function Cues.HasLoops() return rows[Cues.FireLoop] ~= nil or rows[Cues.CookLoop] ~= nil or rows[Cues.TorchLoop] ~= nil end
 return table.freeze(Cues)

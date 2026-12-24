@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "revision": 137,
+  "revision": 139,
   "items": [
     {
       "id": 1,
@@ -1917,6 +1917,46 @@
         "depositable": false
       },
       "sku": "MAT-000042"
+    },
+    {
+      "id": 92,
+      "slug": "fish_piranha",
+      "name": "Piranha",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000043"
+    },
+    {
+      "id": 93,
+      "slug": "fish_stingray",
+      "name": "Stingray",
+      "description": "",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 100,
+      "permissions": {
+        "tradeable": false,
+        "droppable": false,
+        "destroyable": false,
+        "sellable": false,
+        "depositable": false
+      },
+      "sku": "MAT-000044"
     }
   ]
 }

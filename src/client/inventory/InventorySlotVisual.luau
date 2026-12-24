@@ -3,6 +3,7 @@ local TextService = game:GetService("TextService")
 local CooldownOverlay = require(script.Parent:WaitForChild("SkillCooldownOverlay"))
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
+local Quantity=require(script.Parent:WaitForChild("ItemQuantity"))
 local Visual = {}
 local ICON_INSET = 3 -- screen pixels, independent of the inventory UIScale
 local BADGE_FONT = Enum.Font.BuilderSansExtraBold
@@ -270,10 +271,11 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
                     star.TextColor3 = if i <= qualityValue then QUALITY_GOLD else QUALITY_EMPTY
                 end
             end
+            local count=Quantity.VisibleCount(item)
+            local countValue=if count then tostring(count) else ""
             local badgeValue = if isShortcut then (if showShortcut then shortcutKey else "")
                 elseif equipmentSlot then (if linked then (if Language.Current() == "ru-ru" then "Занята" else "In use") else "")
-                elseif item and item.itemId and type(item.quantity) == "number" then tostring(item.quantity) else ""
-            local countValue = if item and item.itemId and type(item.quantity)=="number" then tostring(item.quantity) else ""
+                else countValue
             local changed = badge and badge.Text ~= badgeValue
             if changed then badge.Text=badgeValue end
             if shortcutCount and shortcutCount.Text~=countValue then

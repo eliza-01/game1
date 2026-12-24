@@ -18,7 +18,7 @@ const locales=['ru-ru','en-us','de-de'].map(locale=>
  }).join(',')+'}').join(',');
 const modules={MobileInputController:'src/client/character/MobileInputController.luau',MobileActionTouches:'src/client/character/mobile/MobileActionTouches.luau',MobileActionRegistry:'src/client/character/mobile/MobileActionRegistry.luau',WindowHeaderDrag:'src/client/WindowHeaderDrag.luau',InventorySocialList:'src/client/inventory/InventorySocialList.luau',UiInputMode:'src/client/UiInputMode.luau',UiInputGuard:'src/client/UiInputGuard.luau',WalletHud:'src/client/combat/WalletHud.luau',HudButtonTheme:'src/client/HudButtonTheme.luau',GameOptions:'src/shared/GameOptions.luau',HudControlView:'src/client/HudControlView.luau',HudCornerLayout:'src/client/HudCornerLayout.luau',MobileHudLayout:'src/client/character/mobile/MobileHudLayout.luau',SettingsLauncherView:'src/client/localization/SettingsLauncherView.luau',MobileLayout:'src/client/character/mobile/MobileLayout.luau',MobileControlsView:'src/client/character/mobile/MobileControlsView.luau',
  InventoryItemPopup:'src/client/inventory/InventoryItemPopup.luau',HudIcons:'src/client/HudIcons.luau',DevInventoryConfig:'src/shared/inventory/DevInventoryConfig.luau',
- InventorySlotVisual:'src/client/inventory/InventorySlotVisual.luau',SkillCooldownOverlay:'src/client/inventory/SkillCooldownOverlay.luau',SkillClient:'src/client/inventory/SkillClient.luau',InventoryPanel:'src/client/inventory/InventoryPanel.luau',
+ ItemQuantity:'src/client/inventory/ItemQuantity.luau',InventorySlotVisual:'src/client/inventory/InventorySlotVisual.luau',SkillCooldownOverlay:'src/client/inventory/SkillCooldownOverlay.luau',SkillClient:'src/client/inventory/SkillClient.luau',InventoryPanel:'src/client/inventory/InventoryPanel.luau',
  InventoryKeyList:'src/client/inventory/InventoryKeyList.luau',DevInventoryView:'src/client/inventory/DevInventoryView.luau',
  HotbarBindings:'src/client/inventory/HotbarBindings.luau',DevInventoryController:'src/client/inventory/DevInventoryController.luau'};
 const vm=await LuauState.createAsync();
@@ -237,10 +237,10 @@ local cache={GameOptionsRegistry={hudControls=profiles},HealthUiSettings={
  Current=function() return {screen={enabled=true,width=214}} end, Changed=function() return {Disconnect=function() end} end},SkillCatalog={skills={
  {id="town_teleport",iconKey="skill.town_teleport",name={["en-us"]="Town Teleport"},cooldownMs=30000},
  {id="house_teleport",iconKey="skill.house_teleport",name={["en-us"]="House Teleport"},cooldownMs=8000},
-}},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function(slot) lastEmote=slot;return true end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health"} elseif id==76 then {slug="fish_herring",kind="material"} else nil end},
- ItemRarity={DefinedTier=function(item)return if item and item.slug=="fish_herring" then "rare" else nil end,Color=function()return Color3.fromRGB(88,155,245)end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else (tabNames[locale] and tabNames[locale][key]) or key end,
+}},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function(slot) lastEmote=slot;return true end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health",maxStack=200} elseif id==76 then {slug="fish_herring",kind="material",maxStack=100} elseif id==202 then {slug="test_bow",kind="weapon",maxStack=1} elseif id>=200 and id<=205 then {maxStack=1} else nil end},
+ ItemRarity={DefinedColor=function(item)return if item and (item.slug=="fish_herring" or item.slug=="test_bow") then Color3.fromRGB(88,155,245) else nil end,DefinedTier=function(item)return if item and (item.slug=="fish_herring" or item.slug=="test_bow") then "rare" else nil end,Color=function()return Color3.fromRGB(88,155,245)end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else (tabNames[locale] and tabNames[locale][key]) or key end,
  Has=function(key)return key=="items.blank_tool"end,Current=function()return locale end,Changed=sig()},
- HudIconArt={HotbarPage={{4,10,8,6,12,4,17,6,20,9}},DefaultSprites=sprites,Bindings={sample_art={Image="rbxassetid://777",Rect={4,2,60,30}},
+ HudIconArt={GearAmulet={{4,3,7,12,12,16,17,12,20,3}},GearRing={{12,3,20,9,18,18,6,18,4,9,12,3}},HotbarPage={{4,10,8,6,12,4,17,6,20,9}},DefaultSprites=sprites,Bindings={sample_art={Image="rbxassetid://777",Rect={4,2,60,30}},
  Coins={Image="rbxassetid://779",Rect={28,21,60,30}},Aim={Image="rbxassetid://779",Rect={192,256,128,128}},
    Settings={Image="rbxassetid://101433200748201",Rect={384,256,128,128}},
  ["skill.town_teleport"]={Image="rbxassetid://778",Rect={4,8,32,32}},["skill.house_teleport"]={Image="rbxassetid://778",Rect={40,8,32,32}}},Atlas={Image="rbxassetid://777",Sprites=rects}},
@@ -279,8 +279,8 @@ local function stepWidth(w)
  width=w; gui:GetPropertyChangedSignal("AbsoluteSize"):Fire()
 end
 assert(key(1).Text=="é" and key(2).Text=="2" and key(10).Text=="0" and key(10).Visible)
-assert(amount(1).Text=="1" and amount(1).Visible and amount(2).Text=="1000000" and amount(2).Visible and amount(3).Text=="1")
-assert(amount(1).TextSize==33 and amount(2).TextSize<33 and key(1).TextSize==20 and key(2).TextSize==20)
+assert(amount(1).Text=="" and not amount(1).Visible and amount(2).Text=="1000000" and amount(2).Visible and amount(3).Text=="" and not amount(3).Visible)
+assert(amount(6).TextSize==33 and amount(2).TextSize<33 and key(1).TextSize==20 and key(2).TextSize==20)
 local function cornerBadge(badge, slot)
  assert(badge.AnchorPoint.X==1 and badge.AnchorPoint.Y==1)
  assert(badge.Position.X.Scale==1 and badge.Position.Y.Scale==1 and badge.Position.X.Offset==0 and badge.Position.Y.Offset==0)
@@ -289,10 +289,10 @@ local function cornerBadge(badge, slot)
  assert(badge.BackgroundTransparency==1 and badge.TextColor3==accent.Background and badge.TextStrokeColor3==accent.Text)
  assert(badge.Font==Enum.Font.BuilderSansExtraBold and badge.Active==false and badge.Size.X.Offset<=slot.Size.X.Offset)
 end
-for _,i in {1,2,3}do cornerBadge(amount(i),item(i)) end
+for _,i in {2,6}do cornerBadge(amount(i),item(i)) end
 for _,i in {1,2,10}do cornerBadge(key(i),assert(bar:FindFirstChild("Shortcut"..i))) end
 local hot1=assert(bar:FindFirstChild("Shortcut1"));local hot2=assert(bar:FindFirstChild("Shortcut2"));local hot10=assert(bar:FindFirstChild("Shortcut10"))
-assert(hot1.Text=="" and hot2.Text=="" and hot1:FindFirstChild("ItemCount").Text=="1" and hot2:FindFirstChild("ItemCount").Text=="1")
+assert(hot1.Text=="" and hot2.Text=="" and not hot1:FindFirstChild("ItemCount").Visible and not hot2:FindFirstChild("ItemCount").Visible)
 local function assignmentFrame(button)
  local rim=button:FindFirstChild("AssignmentFrame")
  return rim and rim.Enabled==true
@@ -377,7 +377,30 @@ local function point(kind,x,y)
 end
 local M1,M2,TOUCH,MOVE=Enum.UserInputType.MouseButton1,Enum.UserInputType.MouseButton2,Enum.UserInputType.Touch,Enum.UserInputType.MouseMovement
 local header=assert(panel:FindFirstChild("InventoryDragHeader"))
-assert(header.Size.X.Offset==-57 and header.Size.Y.Offset==56)
+assert(header.Size.X.Offset==-57 and header.Size.Y.Offset==34)
+local closeButton=assert(panel:FindFirstChild("Close"))
+assert(not panel:FindFirstChild("Title") and panel:FindFirstChild("InventorySurface").Position.Y.Offset==34)
+assert(closeButton.Position.Y.Offset+closeButton.Size.Y.Offset<34)
+assert(panel:FindFirstChild("EquipmentHeading").Position.Y.Offset-34==5)
+assert(panel:FindFirstChild("Tab_all").Position.Y.Offset==panel:FindFirstChild("EquipmentHeading").Position.Y.Offset)
+do
+ local boots=assert(panel:FindFirstChild("Equipment_boots"))
+ local amulet=assert(panel:FindFirstChild("Equipment_amulet"))
+ local ringL=assert(panel:FindFirstChild("Equipment_ring_left"))
+ local ringR=assert(panel:FindFirstChild("Equipment_ring_right"))
+ local handsLayout=assert(panel:FindFirstChild("WeaponHands"))
+ assert(amulet.Position.Y.Offset>boots.Position.Y.Offset+boots.Size.Y.Offset)
+ assert(amulet.Position.Y.Offset==ringL.Position.Y.Offset and amulet.Position.Y.Offset==ringR.Position.Y.Offset)
+ assert(amulet.Position.X.Offset<ringL.Position.X.Offset and ringL.Position.X.Offset<ringR.Position.X.Offset)
+ assert(handsLayout.Position.Y.Offset>ringR.Position.Y.Offset+ringR.Size.Y.Offset)
+ for _,slot in {amulet,ringL,ringR} do
+  assert(not slot:IsA("GuiButton") and slot.Size.X.Offset==boots.Size.X.Offset and slot.BackgroundColor3==boots.BackgroundColor3)
+  local glyph=assert(slot:FindFirstChild("HudIcon"));assert(not glyph:FindFirstChild("AtlasSprite") and glyph:FindFirstChildOfClass("Frame"))
+ end
+end
+character:SetAttribute("MaxHP",321);character:SetAttribute("HP",123)
+assert(panel:FindFirstChild("Value_hp").Text=="321")
+character:SetAttribute("HP",1); assert(panel:FindFirstChild("Value_hp").Text=="321")
 headerHits={panel:FindFirstChild("Close"),header}
 header.InputBegan:Fire(point(M1,440,220));Input.InputChanged:Fire(point(MOVE,580,270))
 assert(panel.Position.X.Offset==0) -- Overlaying close does not begin a drag.
@@ -432,6 +455,10 @@ do
  changes.OnClientEvent:Fire({items=testRows,revision=revision})
  all.Activated:Fire()
  place(item(9),800,230);place(item(10),870,230)
+ local rim=item(9):FindFirstChildOfClass("UIStroke")
+ assert(rim.Enabled and rim.Color=="589bf5" and rim.Thickness==2 and rim.BorderStrokePosition==Enum.BorderStrokePosition.Inner)
+ assert(item(9).BackgroundTransparency==.1 and item(9).BackgroundColor3~="589bf5")
+ assert(item(2).BackgroundTransparency==.1 and not item(2):FindFirstChildOfClass("UIStroke").Enabled)
  click(item(9),M1);assert(info.Visible and name.Text=="Herring" and not action.Visible)
  local quality=info:FindFirstChild("ItemQuality")
  assert(quality.Visible and info.BackgroundColor3=="0e0f12" and name.TextColor3=="589bf5"
@@ -448,6 +475,7 @@ do
  local beforeEquip,beforeEat=#equipped,eaten
  local target=bar:FindFirstChild("Shortcut9")
  drop(item(9),target,M1);assert(bindings.BoundItem(9).quality==3)
+ assert(target.BackgroundColor3~="589bf5" and target.BackgroundTransparency==.1)
  local badge=target:FindFirstChild("ItemCount")
  assert(badge.Visible and badge.Text=="12" and badge.TextSize<=22 and badge.AnchorPoint.X==0 and badge.AnchorPoint.Y==0
   and badge.TextXAlignment==Enum.TextXAlignment.Left and badge.TextYAlignment==Enum.TextYAlignment.Top and badge.ZIndex>target.ZIndex)
@@ -462,6 +490,7 @@ do
  changes.OnClientEvent:Fire({items=testRows,revision=revision})
  assert(bindings.BoundItem(9).quality==5 and bindings.Bound(9)==11)
  bindings.Clear(9);changes.OnClientEvent:Fire({items=rows,revision=revision})
+ assert(item(9).BackgroundColor3~="589bf5" and item(9).BackgroundTransparency==.1 and not rim.Enabled and rim.Thickness==1)
 end
 function assertInventoryTone(window, popup)
  local tabs=assert(window:FindFirstChild("Tab_all"))
@@ -508,7 +537,7 @@ local function assertBookParity(emote, skill)
 end
 assert(math.abs((left.Position.X.Offset+right.Position.X.Offset+left.Size.X.Offset)/2-217/2)<.01)
 click(item(1),M1);assert(not info.Visible and #equipped==2)
-advance(.31);assert(info.Visible and name.Text=="Test Axe" and #equipped==2)
+advance(.31);assert(info.Visible and name.Text=="Test Axe" and #equipped==2 and not info:FindFirstChild("ItemSummary").Visible)
 info:FindFirstChild("Dismiss").Activated:Fire(); assert(not info.Visible)
 fail=true;click(item(1),M2)
 assert(#equipped==3 and art(item(1)) and not art(right) and not info.Visible)
@@ -522,7 +551,15 @@ action.Activated:Fire()
 assert(#equipped==5 and equipped[5]=="" and art(item(1)) and not art(right))
 info:FindFirstChild("Dismiss").Activated:Fire()
 click(item(4),M2);assert(not art(item(4)) and art(left) and not art(right) and right:FindFirstChild("LinkedHands").Visible)
+for _,h in {left,right} do
+ local rim=h:FindFirstChildOfClass("UIStroke")
+ assert(rim.Color=="589bf5" and rim.Enabled and rim.Thickness==2 and rim.BorderStrokePosition==Enum.BorderStrokePosition.Inner)
+end
+stepWidth(250)
+assert(math.abs(left:FindFirstChildOfClass("UIStroke").Thickness*panel:FindFirstChildOfClass("UIScale").Scale-2)<.01)
+stepWidth(1280)
 click(right,M2);assert(art(item(4)) and not art(left) and not right:FindFirstChild("LinkedHands").Visible)
+assert(left:FindFirstChildOfClass("UIStroke").Color~="589bf5" and left:FindFirstChildOfClass("UIStroke").Thickness==1)
 click(item(5),M2);assert(not art(item(5)) and art(right) and left:FindFirstChild("LinkedHands").Visible)
 click(left,M2);assert(art(item(5)) and not art(right) and not left:FindFirstChild("LinkedHands").Visible)
 all.Activated:Fire()
@@ -1007,7 +1044,7 @@ assert(close.TextWrapped and close.TextTruncate==Enum.TextTruncate.None)
 assert(phoneBag:FindFirstChild("Tab_all").TextWrapped and phoneBag:FindFirstChild("Tab_all").TextTruncate==Enum.TextTruncate.None)
 assert(mt.Visible and mt.Parent==phoneBag and not phone:FindFirstChild("QuestToggle").Visible)
 assert(mt.Position.X.Offset==phoneBag.Size.X.Offset-close.Position.X.Offset-close.Size.X.Offset)
-assert(mt.Position.Y.Scale==1 and mt.Position.Y.Offset==-close.Position.Y.Offset)
+assert(mt.Position.Y.Scale==1 and mt.Position.Y.Offset==-15 and close.Position.Y.Offset==0)
 mt.Activated:Fire();assert(journalOpens==2)
 local mh=assert(phoneBag:FindFirstChild("InventoryDragHeader"))
 phoneBag.AbsoluteSize=Vector2.new(350,160) -- Actual already scaled bounds returned by the engine.
@@ -1227,6 +1264,9 @@ do
   mobileToggle.Activated:Fire()
   phoneBag:FindFirstChild("Tab_all").Activated:Fire()
   local caught=pocket:FindFirstChild("Item9")
+  local rim=caught:FindFirstChildOfClass("UIStroke")
+  assert(rim.Enabled and rim.Color=="589bf5" and math.abs(rim.Thickness*phoneBag:FindFirstChildOfClass("UIScale").Scale-2)<.01)
+  assert(caught.BackgroundColor3~="589bf5" and caught.BackgroundTransparency==.1)
   place(caught,245,225);place(phoneShort1,180,650)
   click(caught,TOUCH);assert(hint.Visible and hint:FindFirstChild("ItemName").Text=="Herring")
   hint:FindFirstChild("Dismiss").Activated:Fire()
@@ -1517,9 +1557,9 @@ end
 checkHudProfiles()
 do
  (function()
- -- Pre-shrink geometry, independently derived from the scaled grid and gear
- -- footprints: X=590.6*scale+38, Y=274.6*scale+17. Move position without
- -- reducing the inventory or any of its children, even in short landscape.
+ -- New card starts below a real close/drag strip. Independently derive
+ -- scaled extent: X=590.6*scale+38, Y=258.8*scale+24. Gear cells preserve
+ -- dimensions; the additional jewelry row consumes only adjusted header spacing.
  local panelModule, config = mod("InventoryPanel"),mod("DevInventoryConfig")
  local originalTestSafe=testSafe
  local skillsProfile,emotesProfile=profiles.mobile.SkillsToggle,profiles.mobile.EmotesToggle
@@ -1538,28 +1578,38 @@ do
   local fresh=panelModule.Create(probe,config)
   local scale=fresh.Resize(width,height,true)
   local xSize,ySize=fresh.Root.Size.X.Offset*scale,fresh.Root.Size.Y.Offset*scale
-  local originalScale=math.min(1,(width-62)/590.6,(height-41)/274.6)
-  assert(math.abs(scale-originalScale)<.00001,"mobile opening changed the original scale")
-  assert(math.abs(xSize-(590.6*originalScale+38))<.003 and math.abs(ySize-(274.6*originalScale+17))<.003)
+  local expectedScale=math.min(1,(width-62)/590.6,(height-48)/258.8)
+  local oldScale=math.min(1,(width-62)/590.6,(height-41)/274.6)
+  assert(math.abs(scale-expectedScale)<.00001 and scale>=oldScale-.00001,"mobile slot dimensions were reduced")
+  assert(math.abs(xSize-(590.6*scale+38))<.003 and math.abs(ySize-(258.8*scale+24))<.003)
   local gearSlot=fresh.Root:FindFirstChild("Equipment_head")
-  assert(math.abs(gearSlot.Size.X.Offset*scale-(40.2*originalScale+4))<.001)
-  assert(math.abs(fresh.Close.Size.X.Offset*scale-34*originalScale)<.001)
-  assert(math.abs(fresh.Tabs.skills.Size.Y.Offset*scale-32*originalScale)<.001)
+  local surface=fresh.Root:FindFirstChild("InventorySurface")
+  assert(math.abs(gearSlot.Size.X.Offset*scale-(40.2*scale+4))<.001)
+  assert(math.abs(fresh.Close.Size.X.Offset*scale-34*scale)<.001)
+  assert(math.abs(fresh.Tabs.skills.Size.Y.Offset*scale-32*scale)<.001)
+  assert(math.abs((fresh.Tabs.all.Position.Y.Offset-surface.Position.Y.Offset)*scale-5)<.001)
+  assert(fresh.Close.Position.Y.Offset+fresh.Close.Size.Y.Offset<surface.Position.Y.Offset)
+  assert(not fresh.Root:FindFirstChild("Title"))
+  local boots=fresh.Root:FindFirstChild("Equipment_boots")
+  local jewelry=fresh.Root:FindFirstChild("Equipment_amulet")
+  local ring=fresh.Root:FindFirstChild("Equipment_ring_right")
+  assert(jewelry.Position.Y.Offset==ring.Position.Y.Offset and jewelry.Size.X.Offset==boots.Size.X.Offset)
+  assert(jewelry.Position.Y.Offset>boots.Position.Y.Offset+boots.Size.Y.Offset)
+  assert(fresh.Hands.Position.Y.Offset>ring.Position.Y.Offset+ring.Size.Y.Offset)
+  assert(fresh.Hands.Position.Y.Offset+fresh.Hands.Size.Y.Offset<fresh.Root.Size.Y.Offset)
   fresh.Root.AbsoluteSize=Vector2.new(xSize,ySize)
   fresh.Root.Visible=true;fresh.Root:GetPropertyChangedSignal("Visible"):Fire()
   fresh.Root:GetPropertyChangedSignal("AbsoluteSize"):Fire()
   local center=fresh.Root.Position.Y.Scale*height+fresh.Root.Position.Y.Offset
   local oldCenter=math.clamp(height*.5-45,8+ySize*.5,height-8-ySize*.5)
   local lift=oldCenter-center
-  if height==740 or width==1024 then assert(math.abs(lift-30)<.001,"free upper space did not give the full lift")
-  elseif width==739 or width==659 or width==725 then assert(lift>=16 and lift<30,"available strip was not used safely")
-  else assert(lift>=0 and lift<30) end
+  local expectedLift=math.clamp(oldCenter-ySize*.5-1,0,30)
+  assert(math.abs(lift-expectedLift)<.001,"opening did not use all available safe lift")
   local top=center-ySize*.5+origin.Y
   local deviceTop=if testDeviceSafe then testDeviceSafe.Min.Y else origin.Y
   assert(top>=deviceTop-.001 and top+ySize<=origin.Y+height-7)
-  local title=fresh.Root:FindFirstChild("Title")
   assert(top+fresh.Close.Position.Y.Offset*scale>=coreTop-.001)
-  assert(top+title.Position.Y.Offset*scale>=coreTop-.001)
+  assert(top+(fresh.Close.Position.Y.Offset+fresh.Close.Size.Y.Offset)*scale<=top+surface.Position.Y.Offset*scale)
   local header=fresh.Root:FindFirstChild("InventoryDragHeader")
   assert(top+header.Size.Y.Offset*scale>=coreTop+math.min(24,header.Size.Y.Offset*scale)-.001)
   probe:Destroy()
@@ -1639,7 +1689,7 @@ do
  dragWorld(origin.X+width*.62,origin.Y+height*.31)
  assert(look==2,"camera did not resume on inventory close")
  ui.GetGuiObjectsAtPosition=getHits
- print("PASS: original inventory/child sizes; only decorative padding enters the device-safe strip, title/Close stay clear; joystick/camera, action hits and modal recovery.")
+ print("PASS: inventory keeps slot sizes; top content 5px, Close outside card and reachable, jewelry row, safe lift, joystick/camera, action hits and modal recovery.")
  end)()
 end
 print("PASS: real HUD owners translate signed offsets independently for both profiles; mobile journal converts screen pixels under UIScale; background-only and active Aim ring verified.")

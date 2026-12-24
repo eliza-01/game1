@@ -102,6 +102,25 @@ class M739(unittest.TestCase):
         Image.new('RGBA',(128,64),'red').save(self.folder/(NAME+'.png'))
         with self.assertRaises(ValueError):runtime_image_id(self.root)
 
+    def test_jewelry_slots_are_assignable_without_prebound_art(self):
+        overview=self.get()
+        keys=next(g['keys'] for g in overview['controlGroups'] if g['id']=='equipment')
+        self.assertIn('GearAmulet',keys); self.assertIn('GearRing',keys)
+        for key in ('GearAmulet','GearRing'):
+            self.assertIsNone(overview['defaults'][key]); self.assertNotIn(key,overview['assignments'])
+        src=self.target.read_text('utf-8')
+        self.assertIn('GearAmulet = {',src); self.assertIn('GearRing = {',src)
+        self.assertNotIn('["GearAmulet"] = table.freeze',src)
+        refs={'GearAmulet':{'atlas':lib.GAMEPLAY_ATLAS,'sprite':'slot.hair_accessory'},
+              'GearRing':{'atlas':lib.GAMEPLAY_ATLAS,'sprite':'slot.gloves'}}
+        with patch('services.texture_atlas_registry.create_image_asset') as upload:
+            self.assertEqual(self.save(refs)[0],200)
+            upload.assert_not_called()
+        for key,value in refs.items():
+            self.assertEqual(self.get()['assignments'][key],value)
+            self.assertIn('["'+key+'"] = table.freeze',self.target.read_text('utf-8'))
+        self.assertEqual(runtime_image_id(self.root),'12345')
+
     def test_same_atlas_remap_does_not_publish(self):
         with patch('services.texture_atlas_registry.create_image_asset') as upload:
             self.assertEqual(self.save({'Attack':{'atlas':lib.GAMEPLAY_ATLAS,'sprite':'badge.bow'}})[0],200)

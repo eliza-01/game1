@@ -112,12 +112,12 @@ local modules = {
     HudIcons={Has=function(key) return key=="wood" or key=="Coins" or key=="axe" end,
         Mount=function(_,icon) table.insert(mounted,icon) end},
     LanguageState=language,
-    FishSpecies={Get=function(slug) if slug=="fish_salmon" then return {rarity="rare"} end end},
+    FishSpecies={Get=function(slug) if slug=="fish_salmon" then return {rarity="uncommon"} end end},
     ItemCatalog={Get=function(id)
         return ({[1]={slug="wood",name="Wood",iconKey="wood",kind="material",maxStack=8},
             [2]={slug="planks",name="Planks",iconKey="planks",kind="material",maxStack=8},
             [39]={slug="newbie_axe",name="Axe",iconKey="axe",kind="tool",maxStack=1,balanceId="weapon_035"},
-            [76]={slug="fish_salmon",name="Salmon",iconKey="",kind="material",maxStack=100}})[id]
+            [80]={slug="fish_salmon",name="Salmon",iconKey="",kind="material",maxStack=100}})[id]
     end},
     Balance={Weapon=function(id) if id=="weapon_035" then return {rarity="uncommon"} end end,LevelForXP=function()return 1 end,Threshold=function()return 0 end, Level=function()return {xpNext=60} end},
     DevInventoryConfig={InventorySlots=3,StarterTypes={1}}, StudioEconomyMode={Enabled=false},
@@ -232,8 +232,8 @@ assert(nameLabel.Text=="The fish got away" and not count.Visible)
 rewards.FishingMiss(player,character)
 runTimer();assert(box.Visible and not count.Visible and nameLabel.Text=="The fish got away")
 runTimer();assert(not screen.Enabled and #timers==0)
-rewards.Items(player,{{itemId=76,amount=5}},nil,"fishing")
-assert(box.Visible and count.Visible and count.Text=="+5" and nameLabel.Text=="Salmon" and nameLabel.TextColor3[1]==88 and nameLabel.TextColor3[2]==155)
+rewards.Items(player,{{itemId=80,amount=5}},nil,"fishing")
+assert(box.Visible and count.Visible and count.Text=="+5" and nameLabel.Text=="Salmon" and nameLabel.TextColor3[1]==101 and nameLabel.TextColor3[2]==182)
 runTimer();assert(not screen.Enabled and #timers==0)
 rewards.Items(player,{{itemId=39,amount=1}})
 rewards.Items(player,{{itemId=1,amount=1}},nil,"quest")

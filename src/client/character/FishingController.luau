@@ -48,27 +48,37 @@ function Controller.Start()
     local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,6);corner.Parent=button
     local outline=Instance.new("UIStroke");outline.Color=Color3.fromRGB(177,139,65);outline.Parent=button
     local action,phaseLink,origin,currentCharacter,lastPhase,preparing,prepared
+    local attempted,pendingStart
+    local function prepare(actor,requested)
+        if requested then pendingStart=actor end
+        if preparing==actor then return end
+        preparing=actor;attempted=actor
+        task.spawn(function()
+            local ok=Animation.PrepareFishing(actor)
+            if preparing~=actor then return end
+            preparing=nil
+            local start=pendingStart==actor
+            pendingStart=nil
+            if not ok then
+                if start then Feedback.Notice("Fishing animations unavailable") end
+                return
+            end
+            prepared=actor
+            local current=Spatial.Get(player)
+            if start and player.Character==actor and action=="start" and not blocked() and not UIS:GetFocusedTextBox()
+                and current and current.AssemblyLinearVelocity.Magnitude<=2 and Water.Find(actor,current) then
+                remote:FireServer("start",actor)
+            end
+        end)
+    end
     local function activate()
         local actor=player.Character
         if not actor or blocked() or UIS:GetFocusedTextBox() or not action then return false end
         if action=="start" then
             local root=Spatial.Get(player)
             if not root or not Water.Find(actor,root) then return false end
-            if preparing==actor then return true end
             if prepared~=actor then
-                preparing=actor
-                task.spawn(function()
-                    local ok=Animation.PrepareFishing(actor)
-                    if preparing~=actor then return end
-                    preparing=nil
-                    if not ok then Feedback.Notice("Fishing animations unavailable");return end
-                    prepared=actor
-                    local current=Spatial.Get(player)
-                    if player.Character==actor and action=="start" and not blocked() and not UIS:GetFocusedTextBox()
-                        and current and current.AssemblyLinearVelocity.Magnitude<=2 and Water.Find(actor,current) then
-                        remote:FireServer("start",actor)
-                    end
-                end)
+                prepare(actor,true)
                 return true
             end
         end
@@ -77,6 +87,7 @@ function Controller.Start()
     end
     button.Activated:Connect(activate)
     local function setAction(nextAction)
+        if nextAction~="start" then pendingStart=nil end
         if action~=nextAction then
             CAS:UnbindAction(START);CAS:UnbindAction(STOP)
             action=nextAction
@@ -89,11 +100,11 @@ function Controller.Start()
             end
         end
         button.Visible=action~=nil and not blocked()
-        button.Text=if preparing then "Loading animations" elseif action=="stop" then (if Mode.IsTouchLayout() then "Stop fishing" else "F  Stop fishing") else (if Mode.IsTouchLayout() then "Fish" else "E  Fish")
+        button.Text=if action=="stop" then (if Mode.IsTouchLayout() then "Stop fishing" else "F  Stop fishing") else (if Mode.IsTouchLayout() then "Fish" else "E  Fish")
     end
     local function bind(actor)
         if phaseLink then phaseLink:Disconnect();phaseLink=nil end
-        currentCharacter=actor;origin=nil;lastPhase=nil;preparing=nil;prepared=nil
+        currentCharacter=actor;origin=nil;lastPhase=nil;preparing=nil;prepared=nil;attempted=nil;pendingStart=nil
         if actor then
             local function changed()
                 if currentCharacter~=actor then return end
@@ -123,7 +134,11 @@ function Controller.Start()
                 setAction("stop")
             elseif actor and root and actor:GetAttribute("CustomCharacter")==true and not blocked()
                 and Policy.BestRod(rows,tonumber(actor:GetAttribute("Level")) or 1)
-                and root.AssemblyLinearVelocity.Magnitude<=2 and Water.Find(actor,root) then setAction("start")
+                and root.AssemblyLinearVelocity.Magnitude<=2 and Water.Find(actor,root) then
+                setAction("start")
+                -- Warm only for an eligible fishing player near water. A failed
+                -- warm is retried on explicit input, never in the polling loop.
+                if attempted~=actor then prepare(actor,false) end
             else setAction(nil) end
             task.wait(.35)
         end

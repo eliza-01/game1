@@ -15,6 +15,9 @@ function Rarity.DefinedTier(item): string?
     end
     return nil
 end
+function Rarity.DefinedColor(item): Color3?
+    return Palette.Get(Rarity.DefinedTier(item))
+end
 function Rarity.Tier(item): string
     return Rarity.DefinedTier(item) or "common"
 end

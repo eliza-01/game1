@@ -6,7 +6,7 @@ from pathlib import Path
 from services.sound_timelines import atomic_text, approved, runtime_variants
 from services import sound_materials as materials, sound_combat as combat
 from services import sound_equipment as equipment, sound_interactions as interactions
-from services import sound_event_bindings as bindings, sound_fishing as fishing
+from services import sound_event_bindings as bindings, sound_fishing as fishing, sound_asset_loops as asset_loops
 
 MANIFEST = 'assets/manifests/sound-environment.json'
 RUNTIME = 'src/shared/audio/SoundEnvironmentData.luau'
@@ -46,7 +46,7 @@ class SoundEnvironment:
 
     @staticmethod
     def validate_document(data):
-        if not isinstance(data,dict) or not {'schemaVersion','zones','events'} <= set(data) or set(data) - {'schemaVersion','zones','events','materials','combat','materialCategories','equipment','interactions','progression','fishing'} or data['schemaVersion'] != 2 or not all(isinstance(data[k],dict) for k in ('zones','events')):
+        if not isinstance(data,dict) or not {'schemaVersion','zones','events'} <= set(data) or set(data) - {'schemaVersion','zones','events','materials','combat','materialCategories','equipment','interactions','progression','fishing','assetLoops'} or data['schemaVersion'] != 2 or not all(isinstance(data[k],dict) for k in ('zones','events')):
             raise ValueError('Invalid environment sound manifest; run M814 migration if upgrading')
         materials.category_overrides(data.get('materialCategories', {}))
         materials.normalize(data.get('materials', {}))
@@ -54,6 +54,7 @@ class SoundEnvironment:
         equipment.normalize(data.get('equipment', {}))
         interactions.normalize(data.get('interactions', {}))
         fishing.normalize(data.get('fishing', {}))
+        asset_loops.normalize(data.get('assetLoops', {}))
         bindings.normalize(data.get('progression', {}), PROGRESSION_EVENTS)
         return data
 
@@ -74,7 +75,7 @@ class SoundEnvironment:
         with self.lock:
             data, zones, groups = self.load(), self.zones(), self.groups()
             _, warnings = self.resolve(data,zones,groups)
-            return dict(data, fishing=fishing.normalize(data.get('fishing', {})), fishingSections=fishing.metadata(), interactions=interactions.normalize(data.get('interactions', {})),
+            return dict(data, assetLoops=asset_loops.normalize(data.get('assetLoops', {})), assetLoopSections=asset_loops.metadata(), fishing=fishing.normalize(data.get('fishing', {})), fishingSections=fishing.metadata(), interactions=interactions.normalize(data.get('interactions', {})),
                 progression=bindings.normalize(data.get('progression', {}), PROGRESSION_EVENTS), progressionSections=PROGRESSION_SECTIONS,
                 interactionSections=interactions.metadata(), equipment=equipment.normalize(data.get('equipment',{})), equipmentTypes=list(equipment.TYPES), equipmentEvents=list(equipment.EVENTS), materials=materials.normalize(data.get('materials', {})), materialFamilies=list(materials.FAMILIES), materialCategories=materials.category_snapshot(data.get('materialCategories', {})), materialCategoryDefaults=materials.category_snapshot({}), combat=combat.normalize(data.get('combat', {})), impactProfiles={mode:list(combat.WEAPONS[mode]) for mode in combat.MODES}, impactMigration=combat.is_old(data.get('combat',{})), mergeConflicts={'materials':materials.conflicts(data.get('materials',{})), 'combat':combat.conflicts(data.get('combat',{}))}, revision=hashlib.sha256(encoded(data).encode()).hexdigest(),
                 locations=[{'id':k,'name':r['name'],'ready':bool(r.get('parts')) and not r.get('needsCapture')} for k,r in sorted(zones.items())],
@@ -130,6 +131,11 @@ class SoundEnvironment:
                     bindings.check_choices(bound, data.get('progression', {}), groups)
                     if bound: data['progression']=bound
                     else: data.pop('progression', None)
+            elif mode=='asset-loops':
+                bound=asset_loops.normalize(raw)
+                bindings.check_choices(bound, data.get('assetLoops', {}), groups)
+                if bound: data['assetLoops']=bound
+                else: data.pop('assetLoops', None)
             elif mode=='fishing':
                 bound=fishing.normalize(raw)
                 bindings.check_choices(bound, data.get('fishing', {}), groups)
@@ -215,6 +221,8 @@ class SoundEnvironment:
         if world: result['interactions']=world
         fish=bindings.compile_cues(data.get('fishing', {}), groups, result['cues'], warnings, namespace='fishing')
         if fish: result['fishing']=fish
+        ambient=asset_loops.compile_cues(data.get('assetLoops', {}), groups, result['cues'], warnings)
+        if ambient: result['assetLoops']=ambient
         progression=bindings.compile_cues(data.get('progression', {}), groups, result['cues'], warnings,
                                           namespace='progression')
         if progression: result['progression']=progression
@@ -243,6 +251,8 @@ class SoundEnvironment:
         data=self.load()
         if any(group==slot['group'] for slot in data.get('progression',{}).values()):
             raise ValueError('Sound group is bound to Progression; remove binding before moving variants')
+        if any(group==slot['group'] for slot in data.get('assetLoops',{}).values()):
+            raise ValueError('Sound group is bound to Environment Assets; remove binding before moving variants')
         if any(group==slot['group'] for slot in data.get('fishing',{}).values()):
             raise ValueError('Sound group is bound to Fishing; remove binding before moving variants')
         if any(group==slot['group'] for slot in data.get('interactions',{}).values()):

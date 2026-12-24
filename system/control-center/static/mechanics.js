@@ -8,6 +8,8 @@
   state.mode.set('chest','settings');
   state.mode.set('woodcutting','settings');
   state.mode.set('fishing','settings');
+  state.mode.set('enchant','settings');
+  state.mode.set('day-night','settings');
   state.mode.set('windmill-02','settings');
   state.mode.set('gates-01','settings');
   state.mode.set('grass-02','settings');
@@ -33,7 +35,7 @@
   function setDomain(id) {
     if (!state.catalog?.domains.some(d => d.id === id)) return;
     state.domain = id;
-    state.open = null;
+    state.open = id==='enchant'?'enchant':id==='time'?'day-night':null;
     state.query = '';
     get('mechanics-search').value = '';
     try {localStorage.setItem(DOMAIN_KEY, id);} catch {}
@@ -301,6 +303,48 @@
       void renderWoodCarry(host);
     } catch(error){host.append(element('p','mx-error',error.message));}
   }
+  function fishingCatchTable(data,inputs) {
+    const section=element('section','mx-fishing-section mx-fishing-catch');
+    section.append(element('h4','','Улов по уровням удочек'),element('p','mx-footnote','Шансы при успешном улове. Веса пересчитываются только среди доступных редкостей; — означает, что уровень удочки не позволяет выловить эту рыбу. Стартовый D (1) и D (10) сохраняют прежние пределы улова.'));
+    if(!data?.tiers?.length||!data?.rods?.length){section.append(element('p','mx-footnote','Нет зарегистрированных удочек или рыб.'));return {section,update:()=>{}};}
+    const wrap=element('div','mx-fishing-matrix-wrap'), table=element('table','mx-fishing-matrix'), head=element('thead'),header=element('tr'),body=element('tbody');
+    wrap.setAttribute('role','region');wrap.tabIndex=0;wrap.setAttribute('aria-label','Таблица доступного улова');
+    const title=t=>t[0].toUpperCase()+t.slice(1);
+    for(const text of ['Grade','Lvl',...data.tiers.map(t=>title(t.id))]){const cell=element('th','',text);cell.scope='col';header.append(cell);}
+    data.tiers.forEach((tier,index)=>{header.cells[index+2].dataset.rarityTier=tier.id;header.cells[index+2].title=tier.species.map(f=>f.name['ru-ru']).join(', ');});
+    head.append(header);table.append(head,body);wrap.append(table);section.append(wrap);
+    const rows=data.rods.map(rod=>{
+      const row=element('tr');row.dataset.rodGrade=rod.grade;row.dataset.rodId=rod.profileId;
+      const label=element('th','',rod.grade);label.scope='row';label.title=rod.name;
+      row.append(label,element('td','',String(rod.requiredLevel)));
+      const cells=data.tiers.map((tier,index)=>{const cell=element('td','');cell.dataset.rarityTier=tier.id;cell.dataset.eligible=String(index<rod.maxTier);row.append(cell);return cell;});
+      body.append(row);return {rod,cells};
+    });
+    const fish=element('div','mx-fishing-species');
+    for(const tier of data.tiers){
+      const group=element('div','mx-fishing-species-group');group.dataset.rarityTier=tier.id;
+      group.append(element('strong','',title(tier.id)+' · '+tier.species.length));
+      const names=element('span','',tier.species.map(f=>f.name['ru-ru']).join(', ')||'Нет видов');
+      names.title=tier.species.map(f=>f.name['en-us']).join(', ');group.append(names);fish.append(group);
+    }
+    section.append(fish);
+    const update=()=>{
+      const weights=data.tiers.map(tier=>Number(inputs[title(tier.id)+'Weight']?.value));
+      const valid=weights.every((weight,index)=>Number.isFinite(weight)&&weight>=0&&inputs[title(data.tiers[index].id)+'Weight']?.validity.valid);
+      for(const {rod,cells} of rows){
+        const accessible=data.tiers.map((tier,index)=>index<rod.maxTier&&tier.species.length>0&&valid?weights[index]:0);
+        const total=accessible.reduce((a,b)=>a+b,0);
+        cells.forEach((cell,index)=>{
+          const eligible=index<rod.maxTier;
+          cell.classList.toggle('mx-fishing-locked',!eligible);
+          cell.classList.toggle('mx-fishing-zero',eligible&&accessible[index]===0);
+          cell.textContent=!eligible?'—':!valid?'?':total>0?Number((100*accessible[index]/total).toFixed(2)).toLocaleString('ru-RU',{maximumFractionDigits:2})+'%':'0%';
+          cell.title=!eligible?'Недоступно этому уровню удочки':accessible[index]===0?'Нет доступных видов или вес равен нулю':'Шанс этой редкости среди успешных уловов';
+        });
+      }
+    };
+    return {section,update};
+  }
   async function renderFishing(host) {
     try {
       const response=await fetch('/api/mechanics/fishing-settings'),data=await response.json();
@@ -372,12 +416,13 @@
         }
         estimate.textContent=ready&&Number.isFinite(low)&&Number.isFinite(high)?'Полный цикл ≈ '+(low===high?(high/1000).toFixed(2):(low/1000).toFixed(2)+'–'+(high/1000).toFixed(2))+' сек':'Полный цикл: сначала опубликуй все клипы рыбалки.';
       };
-      form.addEventListener('input',updateEstimate);
+      const catches=fishingCatchTable(data.catchTable,inputs);
+      form.addEventListener('input',()=>{updateEstimate();catches.update();});
       sections.append(section('Условия',['MaxDistanceStuds','CastDistanceStuds','CatchChancePercent']),section('Цикл рыбалки',['FirstBiteDelayMs','TugCount','TugIntervalMs','NextCastDelayMs']),timing,section('Отображение улова',['DisplaySeconds']),
-          section('Редкость рыбы',['CommonWeight','UncommonWeight','RareWeight','MysticWeight','ImmortalWeight','HeroWeight'],'Относительные веса. Доступные редкости ограничены грейдом удочки.',true),
+          section('Редкость рыбы',['CommonWeight','UncommonWeight','RareWeight','MysticWeight','ImmortalWeight','HeroWeight'],'Относительные веса. Доступные редкости ограничены грейдом удочки.',true),catches.section,
           section('Качество рыбы',['Quality1Weight','Quality2Weight','Quality3Weight','Quality4Weight','Quality5Weight'],'Относительные веса. Независимы от редкости.',true));
       const actions=element('div','mx-settings-actions'),save=element('button','primary','Сохранить');save.type='submit';actions.append(save);
-      form.append(sections,actions);host.append(form);updateEstimate();
+      form.append(sections,actions);host.append(form);updateEstimate();catches.update();
       form.onsubmit=async event=>{
         event.preventDefault();if(!form.reportValidity()||save.disabled)return;save.disabled=true;
         try{const settings=Object.fromEntries(Object.keys(data.settings).map(k=>[k,Number(form.elements.namedItem(k).value)]));
@@ -392,7 +437,7 @@
     const mode = state.mode.get(item.id) || 'brief';
     body.replaceChildren();
     const switcher = element('div', 'mx-switcher');
-    for (const [key, label] of [['brief','Кратко'], ['full','Полная карта'], ['scripts','Скрипты'], ...((item.id === 'fireplace' || item.id === 'woodcutting' || item.id === 'fishing' || ASSET_SETTINGS[item.id]) ? [['settings','Настройки']] : [])]) {
+    for (const [key, label] of [['brief','Кратко'], ['full','Полная карта'], ['scripts','Скрипты'], ...((item.id === 'fireplace' || item.id === 'woodcutting' || item.id === 'fishing' || item.id === 'enchant' || item.id === 'day-night' || ASSET_SETTINGS[item.id]) ? [['settings','Настройки']] : [])]) {
       switcher.append(makeButton(label, mode === key, () => selectMode(item, body, key)));
     }
     body.append(switcher);
@@ -418,6 +463,10 @@
       }
       const references = element('p', 'mx-footnote', 'Источники: действующие Luau-модули и техническая документация проекта. Полный текст доступен во вкладке «Скрипты».');
       content.append(references);
+    } else if (mode === 'settings' && item.id === 'day-night') {
+      void window.Game1DayNightEditor.render(content);
+    } else if (mode === 'settings' && item.id === 'enchant') {
+      void window.Game1EnchantPresetEditor.render(content);
     } else if (mode === 'settings' && item.id === 'fishing') {
       void renderFishing(content);
     } else if (mode === 'settings' && item.id === 'woodcutting') {

@@ -63,6 +63,21 @@ function GameOptions.UiPresentationSettings(device: string): {[string]: any}
     return profiles[device] or fallback[device] or fallback.desktop
 end
 
+-- Hide the visual stick only. The floating touch region and movement remain active.
+function GameOptions.HideMoveStick(): boolean
+    return (Registry.mobileUi or {}).hideMoveStick == true
+end
+function GameOptions.ShowMoveStickOnPress(): boolean
+    return (Registry.mobileUi or {}).showMoveStickOnPress == true
+end
+function GameOptions.MobileZoomBounds(defaultMin: number, defaultMax: number): (number, number)
+    local ui = Registry.mobileUi or {}
+    local minimum = math.clamp(finite(ui.zoomMinStuds, defaultMin),1,100)
+    local maximum = math.clamp(finite(ui.zoomMaxStuds, defaultMax),1,100)
+    if minimum > maximum then return defaultMin, defaultMax end
+    return minimum, maximum
+end
+
 -- Presentation only; old projections leave every HUD control at its native defaults.
 function GameOptions.HudControlSettings(device: string): {[string]: any}
     local profiles = Registry.hudControls

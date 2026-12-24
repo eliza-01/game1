@@ -75,17 +75,22 @@ function StudioDebugDock.Start()
     gui.Name="Game1DebugDockGui"
     gui.ResetOnSpawn=false
     gui.DisplayOrder=135
+    local request=Instance.new("BindableEvent")
+    request.Name="ToggleRequested"
+    request.Parent=gui
     gui.Parent=playerGui
     local master=Instance.new("TextButton")
     master.Name="DebugDockToggle"
     master.Size=UDim2.fromOffset(BUTTON_SIZE,BUTTON_SIZE)
     local function layout()
         master.Position=UDim2.fromOffset(debugLeft(gui.AbsoluteSize.X,gui.AbsoluteSize.Y),TOP)
+        master.Visible=not UiInputMode.IsTouchLayout() or playerGui:GetAttribute("Game1MobileNavigationAvailable")~=true
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
     local layoutMode=UiInputMode.WatchLayout(layout)
     local adjacentLayout=SettingsLauncher.WatchGeometry(layout)
-    gui.Destroying:Once(function() layoutMode:Disconnect();adjacentLayout:Disconnect() end)
+    local navMode=playerGui:GetAttributeChangedSignal("Game1MobileNavigationAvailable"):Connect(layout)
+    gui.Destroying:Once(function() layoutMode:Disconnect();adjacentLayout:Disconnect();navMode:Disconnect() end)
     layout()
     master.TextColor3=TEXT
     master.Font=Enum.Font.GothamBold
@@ -102,11 +107,13 @@ function StudioDebugDock.Start()
         master.Text=if expanded then "DBG −" else "DBG +"
         master.BackgroundColor3=if expanded then SELECTED else CLOSED
     end
-    master.Activated:Connect(function()
+    local function toggle()
         local expanded=playerGui:GetAttribute(EXPANDED)~=true
         if not expanded then playerGui:SetAttribute(OPEN, "") end
         playerGui:SetAttribute(EXPANDED,expanded)
-    end)
+    end
+    master.Activated:Connect(toggle)
+    request.Event:Connect(toggle)
     playerGui:GetAttributeChangedSignal(EXPANDED):Connect(paint)
     paint()
 end

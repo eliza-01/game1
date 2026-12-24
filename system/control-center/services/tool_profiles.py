@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import re
+from . import equipment_grade_policy
 
 MANIFEST = 'src/shared/balance/ToolProfileData.model.json'
 
@@ -21,3 +22,8 @@ def load(root):
             raise ValueError('Invalid tool profile')
         result[row['id']] = row
     return result
+
+
+def equipment_grade(level):
+    """Grade classification; the established item-level gate is independent."""
+    return equipment_grade_policy.grade(level)

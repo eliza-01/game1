@@ -6,6 +6,18 @@ local current
 local GRIP_WIDTH, GRIP_HEIGHT = 44, 24
 local WINDOW_WIDTH, WINDOW_HEIGHT = 50, 30
 
+-- Read the live XP strip, in the destination ScreenGui coordinate space.
+-- Hidden/not yet mounted HUDs retain the existing safe opening fallback.
+function HeaderDrag.ProgressionTop(screen)
+    local hud=screen.Parent and screen.Parent:FindFirstChild("Game1PlayerHealth")
+    local hp=hud and hud:FindFirstChild("HealthTrack")
+    local xp=hp and hp:FindFirstChild("ProgressionTrack")
+    if hud and hud.Enabled and xp and xp.Visible and xp.AbsoluteSize.Y>0 then
+        return xp.AbsolutePosition.Y+xp.AbsoluteSize.Y-screen.AbsolutePosition.Y+2
+    end
+    return nil
+end
+
 local function overlap(a1, a2, b1, b2)
     return math.max(0,math.min(a2,b2)-math.max(a1,b1))
 end
@@ -127,8 +139,15 @@ function HeaderDrag.Bind(handle, window, screen, defaultPosition, remembered, in
                 local left=viewport.X*base.X.Scale+x-size.X*anchor.X
                 -- The HUD origin may precede the Core area on a real device.
                 -- Always resolve the actual top floor in this ScreenGui's space.
-                local floor=mobileOpening.topFloor(left,size)
-                y-=math.clamp(top-floor,0,mobileOpening.liftPx)
+                local xpTop=if mobileOpening.alignProgression then HeaderDrag.ProgressionTop(screen) else nil
+                if xpTop then
+                    local scale=size.Y/math.max(1,window.Size.Y.Offset)
+                    local inset=(mobileOpening.bodyTopInset or 0)*scale
+                    y=xpTop-inset+size.Y*anchor.Y-viewport.Y*base.Y.Scale
+                elseif mobileOpening.topFloor then
+                    local floor=mobileOpening.topFloor(left,size)
+                    y-=math.clamp(top-floor,0,mobileOpening.liftPx)
+                end
             end
         end
         local old = window.Position
@@ -176,7 +195,12 @@ function HeaderDrag.Bind(handle, window, screen, defaultPosition, remembered, in
         screen:GetPropertyChangedSignal("AbsolutePosition"):Connect(function() if mobile then refit() end end),
         Gui:GetPropertyChangedSignal("TopbarInset"):Connect(function() if mobile then refit() end end)}
     table.insert(links,window:GetPropertyChangedSignal("Visible"):Connect(function()
-        if not window.Visible then cancel();showEdge(nil) else layout() end
+        if not window.Visible then cancel();showEdge(nil) else
+            if mobile and mobileOpening and mobileOpening.alignProgression and HeaderDrag.ProgressionTop(screen) then
+                pose.x,pose.y=nil,nil
+            end
+            layout()
+        end
     end))
     table.insert(links,screen:GetPropertyChangedSignal("Enabled"):Connect(function()
         if not screen.Enabled then cancel();showEdge(nil) else layout() end

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "enabled": true,
+  "fallbackDaySeconds": 3600,
+  "periods": [
+    {
+      "startMinute": 0,
+      "endMinute": 360,
+      "durationSeconds": 240
+    },
+    {
+      "startMinute": 360,
+      "endMinute": 1080,
+      "durationSeconds": 120
+    },
+    {
+      "startMinute": 1080,
+      "endMinute": 1440,
+      "durationSeconds": 240
+    }
+  ],
+  "transitionSeconds": 5,
+  "visualUpdateHz": 20
+}

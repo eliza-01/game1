@@ -158,6 +158,9 @@ function ServiceCatalog.Build(root: Instance)
         {name = "HealthUiDebugService", critical = false, start = function()
             if publishedDebugEnabled() then require(dev:WaitForChild("HealthUiDebugService")).Start() end
         end},
+        {name = "EnchantPresetDebugService", critical = false, start = function()
+            if game:GetService("RunService"):IsStudio() then require(dev:WaitForChild("EnchantPresetDebugService")).Start() end
+        end},
         {name = "UiPresentationDebugService", critical = false, start = function()
             if publishedDebugEnabled() then require(dev:WaitForChild("UiPresentationDebugService")).Start() end
         end},

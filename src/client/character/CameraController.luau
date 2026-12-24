@@ -1,6 +1,7 @@
 -- Roblox Studio: StarterPlayer.StarterPlayerScripts.Game1Client.CameraController (ModuleScript)
 local PerformanceProbe = require(script.Parent.Parent:WaitForChild("PerformanceProbe"))
 local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -13,6 +14,7 @@ local CameraHeading = require(CharacterShared:WaitForChild("CharacterCameraHeadi
 local GameOptions = require(Game1Shared:WaitForChild("GameOptions"))
 local PublishedDebugAccess = require(Game1Shared:WaitForChild("dev"):WaitForChild("PublishedDebugAccess"))
 local UiInputGuard = require(script.Parent.Parent:WaitForChild("UiInputGuard"))
+local InputMode = require(script.Parent.Parent:WaitForChild("UiInputMode"))
 local AutoAimTargeting = require(script.Parent:WaitForChild("MobileAutoAimTargeting"))
 
 local CameraController = {}
@@ -27,10 +29,22 @@ local pendingAlignment: {character: Model, yaw: number}? = nil
 local cameraSettings = GameOptions.CameraSettings()
 local creationView: any? = nil
 local targetPitch = math.rad(cameraSettings.pitchDegrees)
-local distance = cameraSettings.distance
+local mobileLayout = InputMode.IsTouchLayout()
+local studio = RunService:IsStudio()
+local function zoomBounds()
+    if mobileLayout then
+        return GameOptions.MobileZoomBounds(CharacterConfig.CameraMinDistance, CharacterConfig.CameraMaxDistance)
+    end
+    return CharacterConfig.CameraMinDistance, CharacterConfig.CameraMaxDistance
+end
+local function clampZoom(value)
+    local minimum,maximum=zoomBounds()
+    return math.clamp(value,minimum,maximum)
+end
+local distance = clampZoom(cameraSettings.distance)
 local discardNextMouseDelta = false
 local autoAimModel: Model? = nil
-local autoAimBone: Bone? = nil
+local autoAimBone: (Bone | BasePart)? = nil
 local autoAimNeedsSnap = false
 local autoAimChanged = Instance.new("BindableEvent")
 
@@ -347,7 +361,7 @@ function CameraController.ClearCreationView(): boolean
     releaseMouse()
     clearAutoAim()
     targetPitch = math.rad(cameraSettings.pitchDegrees)
-    distance = cameraSettings.distance
+    distance = clampZoom(cameraSettings.distance)
     setCameraOrbit(camera, root)
     return true
 end
@@ -376,7 +390,7 @@ function CameraController.ApplyDebug(settings: {[string]: number}): boolean
     end
     local oldPitch = cameraSettings.pitchDegrees
     cameraSettings = replacement
-    distance = cameraSettings.distance
+    distance = clampZoom(cameraSettings.distance)
     if math.abs(cameraSettings.pitchDegrees - oldPitch) > 1e-6 then
         targetPitch = math.rad(cameraSettings.pitchDegrees)
     end
@@ -442,11 +456,7 @@ function CameraController.PinchZoom(previousGap: number, currentGap: number)
 	end
 	-- A widening pinch zooms in. Bound malformed input spikes without smoothing.
 	local ratio = math.clamp(previousGap / currentGap, 0.7, 1.4)
-	distance = math.clamp(
-		distance * ratio,
-		CharacterConfig.CameraMinDistance,
-		CharacterConfig.CameraMaxDistance
-	)
+	distance = clampZoom(distance * ratio)
 end
 
 function CameraController.Start()
@@ -454,8 +464,25 @@ function CameraController.Start()
 		return
 	end
 	started = true
+    InputMode.WatchLayout(function()
+        mobileLayout=InputMode.IsTouchLayout()
+        distance=clampZoom(distance)
+    end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+        -- Device Simulator consumes raw mouse wheel on touch phones. The
+        -- keyboard remains a Studio-only way to inspect exact zoom limits.
+        if studio and mobileLayout and not creationView and input.UserInputType==Enum.UserInputType.Keyboard then
+            local key=input.KeyCode
+            if key==Enum.KeyCode.PageUp or key==Enum.KeyCode.PageDown or key==Enum.KeyCode.Home or key==Enum.KeyCode.End then
+                if GuiService.MenuIsOpen or UiInputGuard.IsWorldSuspended() or UserInputService:GetFocusedTextBox()~=nil or gameProcessed then return end
+                local minimum,maximum=zoomBounds()
+                if key==Enum.KeyCode.Home then distance=minimum
+                elseif key==Enum.KeyCode.End then distance=maximum
+                else distance=clampZoom(distance+(if key==Enum.KeyCode.PageUp then -1 else 1)*CharacterConfig.CameraZoomStep) end
+                return
+            end
+        end
 		if not creationView and input.UserInputType == CharacterConfig.InputBindings.CameraOrbit[1] then
 			if UiInputGuard.BlocksWorldInput(input, gameProcessed) then
 				return
@@ -476,14 +503,17 @@ function CameraController.Start()
 		-- Mouse movement is intentionally NOT handled here. Camera orbit input is
 		-- sampled once per render frame in updateCameraInput().
 		if not creationView and input.UserInputType == Enum.UserInputType.MouseWheel then
-			if UiInputGuard.BlocksWorldInput(input, gameProcessed) then
-				return
-			end
-			distance = math.clamp(
-				distance - input.Position.Z * CharacterConfig.CameraZoomStep,
-				CharacterConfig.CameraMinDistance,
-				CharacterConfig.CameraMaxDistance
-			)
+            -- Studio's phone emulator can mark wheel input as processed.
+            -- Only there ignore the processed flag; still respect menus,
+            -- text boxes, game modal state and actual GUI under the mouse.
+            if studio and mobileLayout then
+                if GuiService.MenuIsOpen or UiInputGuard.BlocksWorldInput(nil,false) then return end
+            elseif UiInputGuard.BlocksWorldInput(input, gameProcessed) then
+                return
+            end
+            local delta=input.Position.Z
+            if delta~=delta or math.abs(delta)==math.huge then return end
+            distance=clampZoom(distance-delta*CharacterConfig.CameraZoomStep)
 		end
 	end)
 

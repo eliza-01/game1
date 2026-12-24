@@ -152,6 +152,46 @@ class WorldInteractions(unittest.TestCase):
         self.assertEqual(code,400)
         self.assertIn('Progression',result['error'])
 
+    def test_upgrade_results_use_independent_approved_progression_cues(self):
+        meta = self.get()
+        self.assertEqual(meta['progression'], {})
+        self.assertEqual([row['id'] for section in meta['progressionSections']
+                          for row in section['actions']], ['level_up', 'upgrade_success', 'upgrade_fail'])
+        profile = dict.fromkeys(EVENTS, '')
+        def save_progression(progression):
+            payload = dict(mode='events', profile=profile, revision=self.get()['revision'],
+                           progression=progression)
+            return sounds.write(PATH,lambda:payload,self.deps)
+        selected = {'level_up':{'group':COMMON},
+                    'upgrade_success':{'group':COMMON,'variant':self.one['id'],'volume':.25},
+                    'upgrade_fail':{'group':COMMON,'variant':self.two['id'],'volume':.75}}
+        code, result = save_progression(selected)
+        self.assertEqual(code,200,result)
+        self.assertEqual(result['progression'],selected)
+        runtime=self.runtime()
+        self.assertEqual(set(runtime['progression']),set(selected))
+        for event, asset, volume in (('upgrade_success','901',.25),('upgrade_fail','902',.75)):
+            cue=runtime['cues'][runtime['progression'][event]]
+            self.assertEqual(cue['event'],event)
+            self.assertEqual([(v['assetId'],v['volume']) for v in cue['variants']],[(asset,volume)])
+        self.assertEqual(self.save(profile,mode='events')[0],200)
+        self.assertEqual(self.get()['progression'],selected)
+        self.assertEqual(save_progression({'upgrade_canceled':{'group':COMMON}})[0],400)
+        self.assertEqual(save_progression({'upgrade_fail':{'group':COMMON,'variant':self.unique['id']}})[0],400)
+        self.assertEqual(self.get()['progression'],selected)
+        silent = dict(selected, upgrade_success={'group':':unpublished:step'},
+                      upgrade_fail={'group':COMMON,'volume':0})
+        code, result = save_progression(silent)
+        self.assertEqual(code,200,result)
+        self.assertEqual(self.runtime()['progression'],{'level_up':'progression|level_up'})
+        self.assertIn('upgrade_success: no approved sound', result['warnings'])
+        self.assertEqual(save_progression({'upgrade_fail':selected['upgrade_fail']})[0],200)
+        self.assertEqual(self.runtime()['progression'],{'upgrade_fail':'progression|upgrade_fail'})
+        ids=set();self.env.export(audio_ids=ids)
+        self.assertEqual(ids,{'902'})
+        self.assertEqual(save_progression({})[0],200)
+        self.assertNotIn('progression',self.runtime())
+
     def test_fishing_bindings_remain_independent_and_silent_until_approved(self):
         before = self.get()
         self.assertEqual(before['fishing'], {})
@@ -265,7 +305,14 @@ class WorldInteractions(unittest.TestCase):
         self.assertNotIn('fire_ignite', active['interactions'])
         self.assertEqual(cleared,original)
         self.assertEqual(progressed['events'], original['events'])
-        self.assertEqual(progressed['progression'], {'level_up':'progression|level_up'})
+        self.assertEqual(progressed['progression'], {
+            'level_up':'progression|level_up',
+            'upgrade_success':'progression|upgrade_success',
+            'upgrade_fail':'progression|upgrade_fail'})
+        self.assertEqual([(v['assetId'],v['volume']) for v in
+                          progressed['cues']['progression|upgrade_success']['variants']], [('901',.5)])
+        self.assertEqual([(v['assetId'],v['volume']) for v in
+                          progressed['cues']['progression|upgrade_fail']['variants']], [('902',.8)])
         selected = progressed['cues']['progression|level_up']
         self.assertEqual((selected['group'], selected['event']), (COMMON,'level_up'))
         self.assertEqual([(v['assetId'],v['volume']) for v in selected['variants']], [('902',.7)])

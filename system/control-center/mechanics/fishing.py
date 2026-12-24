@@ -40,6 +40,37 @@ def animation_timing(root=ROOT):
     return {name:{'minMs':min((r['durationMs'] for r in rows),default=None),
                   'maxMs':max((r['durationMs'] for r in rows),default=None),'clips':rows} for name,rows in stages.items()}
 
+def catch_table(root=ROOT):
+    """Read-only projection of registered rods and the exact runtime species pools.
+
+    The level band matches FishingCatchPolicy.MaxTier (tested for every rod).
+    Weight previews are computed from the editable settings on the client.
+    """
+    from services import fish_species, tool_profiles, rarity_contract, equipment_grade_policy
+    from services.item_catalog import ItemCatalog
+    root = Path(root)
+    profiles = tool_profiles.load(root)
+    items = ItemCatalog(root).load(registered=True)['items']
+    by_slug = {item['slug']: item for item in items if not item.get('retired')}
+    rarity = rarity_contract.WEAPON_RARITIES
+    groups = {tier: [] for tier in rarity}
+    for species in fish_species.load(root)['species']:
+        item = by_slug.get(species['id'])
+        if item and item['kind'] == 'material' and item['subtype'] == 'raw':
+            groups[species['rarity']].append({'id': species['id'], 'itemId': item['id'], 'name': species['name']})
+    rows = []
+    for item in items:
+        profile = profiles.get(item.get('balanceId'))
+        if item.get('retired') or item['kind'] != 'tool' or not profile or profile['type'] != 'fishing_rod':
+            continue
+        level = profile['level']
+        grade, required = tool_profiles.equipment_grade(level)
+        rows.append({'itemId':item['id'],'profileId':profile['id'],'name':item['name'],'grade':grade,
+                     'level':level,'requiredLevel':required,'maxTier':min(len(rarity),level//10+1)})
+    rows.sort(key=lambda row:(row['level'],row['itemId']))
+    return {'tiers':[{'id':tier,'species':groups[tier]} for tier in rarity], 'rods':rows}
+
+
 def compiled(values):
     return '-- Generated from config/mechanics/fishing.json. Edit Mechanics / Fishing.\nreturn table.freeze({\n'+''.join(f'    {k} = {v},\n' for k,v in validate(values).items())+'})\n'
 def verify(root=ROOT):
@@ -61,6 +92,6 @@ def save(values,expected,root=ROOT):
 ITEMS=[{'id':'fishing','title':'Fishing','kind':'Fishing','group':'Fishing','scope':'shared',
         'summary':'Face authored water, E to fish, F to stop. Server-owned catch, repeated automatically.',
         'sockets':[],'sections':[{'title':'Contract','lines':['Uses the existing indexed water surfaces and registered fishing rods.',
-        'Each cycle counts automatic tugs and rolls catch probability. Rarity is restricted by rod grade.',
+        'Each cycle counts automatic tugs and rolls catch probability. Rarity is restricted by rod level band; the two D rods retain different progression caps.',
         'The committed item grant uses ordinary inventory receipts. Ground fish is presentation only.']}],
         'sources':['fishing-profile','fishing-service','fishing-water','fishing-catch','fishing-models']}]

@@ -326,8 +326,33 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
         spawning[player] = nil
         return nil
     end
-    local starterInventory, starterChange
-    if firstWorldArrival and StudioEconomyMode.SessionOwned and not testFrame then
+    local starterInventory, starterChange, profileQuests
+    if StudioEconomyMode.RosterOwned and not testFrame then
+        local record=CharacterCreationProfileStore.Get(player)
+        local function rejectProfile(reason)
+            EntityHitboxService.Detach(character)
+            character:Destroy()
+            spawning[player]=nil
+            warn("[game1][profile-gameplay] "..tostring(reason))
+            return nil,"profile_gameplay_unavailable"
+        end
+        if not record then return rejectProfile("profile_missing") end
+        local returningTest=player.Character and player.Character:GetAttribute("Game1GameplayTestOwner")==player.UserId
+        if firstWorldArrival or returningTest then
+            local module=Inventory:WaitForChild("ItemInventoryService")
+            local items=require(module)
+            profileQuests=require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("NpcQuestRuntime"))
+            local ran, ready, problem, change=pcall(items.PrepareProfile,player,character,returningTest)
+            if not ran or not ready then return rejectProfile(if ran then problem else ready) end
+            local questRan, questReady, questProblem=pcall(profileQuests.PrepareProfile,player,character)
+            if not questRan or not questReady then return rejectProfile(if questRan then questProblem else questReady) end
+            starterInventory,starterChange=items,change
+        else
+            local previous=player.Character
+            if not previous or previous:GetAttribute("Game1GameplayProfileId")~=record.id then return rejectProfile("profile_changed") end
+            character:SetAttribute("Game1GameplayProfileId", record.id)
+        end
+    elseif firstWorldArrival and StudioEconomyMode.SessionOwned and not testFrame then
         local ok, service, change, reason = pcall(function()
             local module = Inventory:FindFirstChild("ItemInventoryService")
             if not module then return nil, nil, "inventory_unavailable" end
@@ -351,6 +376,7 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
     player.Character = character
     PlayerSpatialIndex.Invalidate()
     Progression.Attach(player, character)
+    if profileQuests then profileQuests.ProfileEntered(player,character) end
     if starterChange then
         local ok, reason = pcall(starterInventory.Notify, player, starterChange, "starter")
         if not ok then warn("[game1][starter-items] notify: " .. tostring(reason)) end

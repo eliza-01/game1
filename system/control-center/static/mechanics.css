@@ -52,3 +52,51 @@
 .mx-fishing-stage strong{color:var(--text);font-size:12px;font-variant-numeric:tabular-nums}.mx-fishing-total{margin:8px 0 0;font-weight:600;font-size:12px;color:var(--text)}
 
 .mx-fishing-range{grid-template-columns:1fr}.mx-fishing-bounds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.mx-fishing-bound{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px;color:var(--muted);font-size:11px}.mx-fishing-bound input{width:100%;min-width:0;box-sizing:border-box;padding:5px}
+
+/* Fishing catch matrix: compact, scrollable on narrow editor panes. */
+.mx-fishing-matrix-wrap{max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.mx-fishing-matrix{border-collapse:collapse;width:100%;min-width:560px;font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums}
+.mx-fishing-matrix th,.mx-fishing-matrix td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.mx-fishing-matrix th{background:var(--panel2);font-weight:650;color:var(--tier,var(--text))}.mx-fishing-matrix tbody th:first-child{text-align:left;position:sticky;left:0;z-index:1}.mx-fishing-matrix tr:last-child>*{border-bottom:0}
+.mx-fishing-matrix td[data-eligible=true]{color:var(--tier);font-weight:650}.mx-fishing-matrix td.mx-fishing-locked,.mx-fishing-matrix td.mx-fishing-zero{color:var(--muted);font-weight:400;opacity:.65}
+.mx-fishing-species{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:5px;margin-top:8px}.mx-fishing-species-group{display:grid;gap:3px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);line-height:1.35;font-size:11px}.mx-fishing-species-group strong{color:var(--tier)}.mx-fishing-species-group span{color:var(--text);overflow-wrap:anywhere}
+
+.mx-enchant-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.mx-enchant-toolbar select,.mx-enchant-toolbar input{min-width:0;max-width:100%;flex:1 1 190px}.mx-enchant-editor{display:grid;gap:12px}.mx-enchant-editor input[type=color]{height:32px;padding:2px}.mx-enchant-editor .mx-setting input[type=number]{width:85px}
+
+.mx-enchant-visuals{display:grid;gap:12px;min-width:0}.mx-enchant-visuals[hidden],.mx-fishing-section[hidden]{display:none!important}
+
+.mx-upgrade-rule-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mx-upgrade-rule-head h3{margin:0}.mx-upgrade-max{font-size:11px;color:var(--muted);padding:3px 8px;border:1px solid var(--line);border-radius:20px}
+.mx-upgrade-reset{display:flex;align-items:center;gap:8px;margin:6px 0 12px;color:var(--text);font-weight:650}.mx-upgrade-reset input{width:72px}
+.mx-upgrade-chance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:7px;min-width:0}
+.mx-upgrade-chance{display:grid;gap:6px;background:var(--panel2);border:1px solid var(--line);padding:9px;border-radius:8px;min-width:0}
+.mx-upgrade-chance-head,.mx-upgrade-chance-control{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.mx-upgrade-chance-head strong{font-size:15px;color:var(--text)}.mx-upgrade-chance-badge{font-size:10px;color:#dfb46c;font-weight:650}
+.mx-upgrade-chance-control input{width:100%;min-width:0;box-sizing:border-box;font-variant-numeric:tabular-nums}.mx-upgrade-chance-control span{color:var(--muted)}
+.mx-upgrade-chance-track{height:4px;background:var(--line);border-radius:4px;overflow:hidden}.mx-upgrade-chance-track span{height:100%;display:block;background:#dfb46c;border-radius:4px}
+.mx-upgrade-chance[data-safe=true]{border-color:#4bcaa052}.mx-upgrade-chance[data-safe=true] .mx-upgrade-chance-track span{background:#4bcaa0}.mx-upgrade-chance[data-safe=true] .mx-upgrade-chance-badge{color:#4bcaa0}
+.mx-upgrade-future{margin:10px 0;border:1px solid var(--line);padding:7px;border-radius:8px}.mx-upgrade-future summary{cursor:pointer;color:var(--muted);padding:3px}.mx-upgrade-future[open] .mx-upgrade-chance-grid{margin-top:7px}
+
+/* World clock period editor */
+.mx-day-summary{display:grid;gap:8px}
+.mx-day-total{font-size:18px;color:#e8c984}
+.mx-day-bar{display:flex;min-width:0;height:32px;border-radius:6px;overflow:hidden;background:#374151}
+.mx-day-segment{min-width:0;display:grid;place-items:center;overflow:hidden;white-space:nowrap;color:#151c25;font-size:12px;font-weight:700}
+.mx-day-ticks{display:flex;justify-content:space-between;font-size:11px;color:#aab7ca}
+.mx-day-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mx-day-periods{display:grid;gap:6px}
+.mx-day-period{display:grid;grid-template-columns:5px repeat(3,minmax(0,1fr)) 30px;align-items:end;gap:7px;padding:8px;background:rgba(120,147,180,.08);border-radius:6px}
+.mx-day-field{display:flex;flex-direction:column;gap:3px;min-width:0}
+.mx-day-field input{width:100%;min-width:0;box-sizing:border-box;font-variant-numeric:tabular-nums}
+.mx-day-swatch{align-self:stretch;border-radius:4px}
+.mx-day-remove{min-height:31px;color:#e6a3a3}
+@media(max-width:480px){.mx-day-period{gap:4px;padding:6px;grid-template-columns:4px repeat(3,minmax(0,1fr)) 24px}.mx-day-period input{padding:5px 3px}.mx-day-period .mx-setting-name{font-size:11px}}
+
+/* Compact visual-preset category and filter controls. */
+.mx-enchant-filters,.mx-enchant-category-actions{margin-bottom:0}.mx-enchant-category-actions{flex:0 1 auto}.mx-enchant-category-editor{padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);margin:0}.mx-enchant-category-editor[hidden]{display:none!important}.mx-enchant-filters>select,.mx-enchant-filters>input{flex:1 1 150px}.mx-enchant-editor .mx-enchant-toolbar>.mx-setting{flex:1 1 180px;min-width:0}.mx-enchant-editor .mx-enchant-toolbar>.mx-setting select{width:100%}
+
+.mx-fx-palette{display:grid;gap:6px;margin:6px 0 12px}.mx-fx-swatches{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.mx-fx-swatch{display:flex;align-items:center;gap:2px}.mx-fx-swatch input[type=color]{width:38px;min-width:38px;height:30px}.mx-fx-swatch button{min-width:22px;padding:2px 5px}.mx-fx-palette>.mx-setting{display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+.mx-fx-order-dialog{box-sizing:border-box;width:min(460px,calc(100vw - 28px));max-height:calc(100vh - 40px);padding:14px;background:var(--panel2,#20242c);color:var(--text,#eee);border:1px solid var(--line,#535861);border-radius:10px;overflow:auto}.mx-fx-order-dialog::backdrop{background:#0009}.mx-fx-order-head,.mx-fx-order-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}.mx-fx-order-head h3{margin:0}.mx-fx-order-dialog>select{width:100%;margin-top:8px}.mx-fx-order-list{display:grid;gap:3px;max-height:min(350px,48vh);overflow:auto;padding:0;list-style:none;margin:8px 0}.mx-fx-order-row{display:flex;align-items:center;gap:8px;border:1px solid var(--line,#535861);border-radius:6px;padding:4px 6px;min-width:0;background:var(--panel,#171b22);cursor:grab}.mx-fx-order-grip{font-size:18px;color:var(--muted,#aaa);cursor:grab}.mx-fx-order-position{font-variant-numeric:tabular-nums;min-width:20px;color:var(--muted,#aaa)}.mx-fx-order-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mx-fx-order-row button{min-width:26px;padding:3px 6px}.mx-fx-order-row.dragging{opacity:.5}.mx-fx-order-row[data-drop=before]{border-top:2px solid #e8ba6a}.mx-fx-order-row[data-drop=after]{border-bottom:2px solid #e8ba6a}.mx-fx-order-actions{justify-content:flex-end}
+
+.mx-fx-preset-headline{display:flex;align-items:center;justify-content:space-between;gap:8px}.mx-fx-preset-headline h3{margin:0}.mx-fx-order-toggle{width:32px;min-width:32px;flex:0 0 32px;padding:4px;font-size:17px;font-weight:700;line-height:1}

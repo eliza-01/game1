@@ -16,10 +16,17 @@ local PlacedRole = require(script.Parent:WaitForChild("NpcPlacedRole"))
 local Flow = require(script.Parent:WaitForChild("NpcQuestFlow"))
 local Destination = require(script.Parent:WaitForChild("QuestGuideDestination"))
 
--- The current shared item authority is transient. Do not mix it with a
--- persistent character profile or a separate Studio PG inventory.
+-- Both ordinary world entry paths use the same inventory authority. The
+-- optional PG debug adapter remains separate and cannot mutate world quests.
+local rosterOwned = Mode.RosterOwned == true
+local Profiles = if rosterOwned then require(server:WaitForChild("character"):WaitForChild("CharacterCreationProfileStore")) else nil
 local supported = Mode.SessionOwned and not Mode.Enabled
-    and GameOptions.CharacterCreationSettings().enabled ~= true
+    and (GameOptions.CharacterCreationSettings().enabled ~= true or rosterOwned)
+local function profileFor(player,character)
+    if not rosterOwned or not character then return nil end
+    local record=Profiles.Get(player)
+    return if record and character:GetAttribute("Game1GameplayProfileId")==record.id then record else nil
+end
 
 local function template(id)
     local item = ItemCatalog.Get(id)
@@ -39,6 +46,7 @@ local function eligible(player, character)
         and character.Parent ~= nil and character:GetAttribute("LifeState") == "Alive"
         and player:GetAttribute("Game1GameplayTestActive") ~= true
         and character:GetAttribute("Game1GameplayTestOwner") == nil
+        and (not rosterOwned or (profileFor(player,character)~=nil and Profiles.Ready(player) and player:GetAttribute("CharacterCreationPending")~=true))
 end
 local flow = Flow.Create(if supported then Catalog.questDefinitions else nil, item, stack, function(player, rewards)
     if not eligible(player, player.Character) then return false, "quest_unavailable" end
@@ -69,6 +77,8 @@ local function updateGuide(player, character)
 end
 
 local function publishState(player,character)
+    local record=profileFor(player,character)
+    if record then record.gameplayQuests=flow.Snapshot(player) end
     local revision=flow.Revision(player)
     if publishJournal and revision > (notified[player] or 0) then
         notified[player]=revision
@@ -77,6 +87,22 @@ local function publishState(player,character)
     updateGuide(player,character)
 end
 
+function Service.PrepareProfile(player,character)
+    if not rosterOwned or not supported then return false,"quest_unavailable" end
+    local record=profileFor(player,character)
+    if not record then return false,"profile_reload_required" end
+    local ok,reason=flow.Restore(player,record.gameplayQuests)
+    if ok then
+        record.gameplayQuests=flow.Snapshot(player)
+        -- Force the next profile projection to clear an old guide, even if the
+        -- new character has no tracked quest.
+        guided[player]={id="@profile-transition"}
+    end
+    return ok,reason
+end
+function Service.ProfileEntered(player,character)
+    if profileFor(player,character) then publishState(player,character) end
+end
 function Service.Revision(player)
     return flow.Revision(player)
 end
@@ -118,6 +144,7 @@ local function journalReadable(player)
     local character=player.Character
     return supported and player.Parent == Players and player:GetAttribute("Game1GameplayTestActive") ~= true
         and (not character or character:GetAttribute("Game1GameplayTestOwner") == nil)
+        and (not rosterOwned or (profileFor(player,character)~=nil and Profiles.Ready(player) and player:GetAttribute("CharacterCreationPending")~=true))
 end
 local function journalRequestAllowed(player)
     local now=os.clock()

@@ -2,6 +2,7 @@
 local parent=script.Parent.Parent
 local Catalog=require(parent.items.ItemCatalog)
 local Tools=require(parent.balance.ToolProfiles)
+local Grade=require(parent.balance.EquipmentGrade)
 local Species=require(script.Parent.FishSpecies)
 local Profile=require(script.Parent.FishingProfile)
 local Quality=require(script.Parent.FishQuality)
@@ -31,9 +32,12 @@ function Policy.BestRod(rows,level,equippedInstance,readyOnly)
     end
     return best,bestRow
 end
+function Policy.MaxTier(rod)
+    return Grade.MaxFishTier(rod.level)
+end
 function Policy.Roll(rod,random)
     if not rod or random:NextNumber(0,100)>=Profile.CatchChancePercent then return nil end
-    local maxTier=math.min(#tiers,math.floor(rod.level/10)+1)
+    local maxTier=Policy.MaxTier(rod)
     local weights,total={},0
     for i=1,maxTier do
         local tier=tiers[i]

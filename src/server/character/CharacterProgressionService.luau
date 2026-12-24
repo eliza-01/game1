@@ -22,7 +22,12 @@ local SESSION_OWNER = "@session"
 local started = false
 local function values(player: Player): (number, number, boolean)
     local record = Profiles.Get(player)
-    if record then return Balance.NormalizeXP(record.xp), Balance.NormalizeGold(record.gold), false end
+    if record then
+        if Mode.RosterOwned and itemGoldId and Items.HasGameplayProfile(player) then
+            return Balance.NormalizeXP(record.xp), Items.Count(player,itemGoldId), true
+        end
+        return Balance.NormalizeXP(record.xp), Balance.NormalizeGold(record.gold), false
+    end
     local xp = Balance.NormalizeXP(player:GetAttribute("CharacterXP"))
     if Items and itemGoldId then return xp, Items.Count(player, itemGoldId), true end
     return xp, Balance.NormalizeGold(player:GetAttribute("CharacterGold")), false
@@ -88,6 +93,16 @@ function Service.AwardQuestGold(player: Player, character: Model, profileId: str
         receipts[questId] = true
         sessionGoldReceipts[player] = receipts
         gained = amount
+    elseif Mode.RosterOwned and itemGoldId then
+        local record=Profiles.Get(player)
+        if not record or record.id~=profileId or not Items.HasGameplayProfile(player) then return false,"persistent_profile_required" end
+        local receipts=record.questGoldReceipts or {}
+        record.questGoldReceipts=receipts
+        if receipts[questId] then return true end
+        local ok, failure=Items.Grant(player,{[itemGoldId]=amount},false,"quest")
+        if not ok then return false,failure end
+        receipts[questId]=amount
+        return true
     else
         gained, reason = Profiles.GrantQuestGold(player, profileId, questId, amount)
         if gained == nil then return false, reason end
@@ -126,6 +141,8 @@ function Service.Start()
         end
         if goldFromItems and itemGoldId then
             -- All rolled items, including gold, use one staged inventory grant.
+            local record=Profiles.Get(player)
+            if record then record.xp=xp end
             publish(player, attacker, xp, gold, true, true)
         else
             -- Roster/legacy wallet authority must consume the SAME rolled gold

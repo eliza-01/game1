@@ -1,0 +1,234 @@
+{
+  "gradeRows": [
+    {
+      "item_id": 5,
+      "revision": 4,
+      "grade_code": "Newbie",
+      "required_level": 1
+    },
+    {
+      "item_id": 6,
+      "revision": 2,
+      "grade_code": "Newbie",
+      "required_level": 1
+    },
+    {
+      "item_id": 7,
+      "revision": 2,
+      "grade_code": "Newbie",
+      "required_level": 1
+    },
+    {
+      "item_id": 8,
+      "revision": 4,
+      "grade_code": "Newbie",
+      "required_level": 1
+    },
+    {
+      "item_id": 9,
+      "revision": 1,
+      "grade_code": "D",
+      "required_level": 10
+    },
+    {
+      "item_id": 10,
+      "revision": 1,
+      "grade_code": "D",
+      "required_level": 10
+    },
+    {
+      "item_id": 11,
+      "revision": 1,
+      "grade_code": "D",
+      "required_level": 10
+    },
+    {
+      "item_id": 12,
+      "revision": 1,
+      "grade_code": "D",
+      "required_level": 10
+    },
+    {
+      "item_id": 13,
+      "revision": 2,
+      "grade_code": "C",
+      "required_level": 20
+    },
+    {
+      "item_id": 14,
+      "revision": 1,
+      "grade_code": "C",
+      "required_level": 20
+    },
+    {
+      "item_id": 15,
+      "revision": 1,
+      "grade_code": "C",
+      "required_level": 20
+    },
+    {
+      "item_id": 16,
+      "revision": 1,
+      "grade_code": "C",
+      "required_level": 20
+    },
+    {
+      "item_id": 17,
+      "revision": 1,
+      "grade_code": "B",
+      "required_level": 30
+    },
+    {
+      "item_id": 18,
+      "revision": 1,
+      "grade_code": "B",
+      "required_level": 30
+    },
+    {
+      "item_id": 19,
+      "revision": 1,
+      "grade_code": "B",
+      "required_level": 30
+    },
+    {
+      "item_id": 20,
+      "revision": 1,
+      "grade_code": "B",
+      "required_level": 30
+    },
+    {
+      "item_id": 21,
+      "revision": 1,
+      "grade_code": "Newbie",
+      "required_level": 1
+    },
+    {
+      "item_id": 22,
+      "revision": 1,
+      "grade_code": "Newbie",
+      "required_level": 1
+    },
+    {
+      "item_id": 23,
+      "revision": 1,
+      "grade_code": "Newbie",
+      "required_level": 1
+    },
+    {
+      "item_id": 24,
+      "revision": 1,
+      "grade_code": "Newbie",
+      "required_level": 1
+    },
+    {
+      "item_id": 25,
+      "revision": 1,
+      "grade_code": "D",
+      "required_level": 10
+    },
+    {
+      "item_id": 26,
+      "revision": 1,
+      "grade_code": "D",
+      "required_level": 10
+    },
+    {
+      "item_id": 27,
+      "revision": 1,
+      "grade_code": "D",
+      "required_level": 10
+    },
+    {
+      "item_id": 28,
+      "revision": 1,
+      "grade_code": "D",
+      "required_level": 10
+    },
+    {
+      "item_id": 29,
+      "revision": 1,
+      "grade_code": "C",
+      "required_level": 20
+    },
+    {
+      "item_id": 30,
+      "revision": 1,
+      "grade_code": "C",
+      "required_level": 20
+    },
+    {
+      "item_id": 31,
+      "revision": 1,
+      "grade_code": "C",
+      "required_level": 20
+    },
+    {
+      "item_id": 32,
+      "revision": 1,
+      "grade_code": "C",
+      "required_level": 20
+    },
+    {
+      "item_id": 33,
+      "revision": 1,
+      "grade_code": "B",
+      "required_level": 30
+    },
+    {
+      "item_id": 34,
+      "revision": 1,
+      "grade_code": "B",
+      "required_level": 30
+    },
+    {
+      "item_id": 35,
+      "revision": 1,
+      "grade_code": "B",
+      "required_level": 30
+    },
+    {
+      "item_id": 36,
+      "revision": 1,
+      "grade_code": "B",
+      "required_level": 30
+    },
+    {
+      "item_id": 37,
+      "revision": 1,
+      "grade_code": "B",
+      "required_level": 30
+    },
+    {
+      "item_id": 38,
+      "revision": 1,
+      "grade_code": "B",
+      "required_level": 30
+    },
+    {
+      "item_id": 39,
+      "revision": 3,
+      "grade_code": "Newbie",
+      "required_level": 1
+    }
+  ],
+  "rodNames": [
+    {
+      "item_id": 63,
+      "revision": 1,
+      "name": "Fishing Rod (Newbie)"
+    },
+    {
+      "item_id": 63,
+      "revision": 2,
+      "name": "Fishing Rod (Newbie)"
+    },
+    {
+      "item_id": 64,
+      "revision": 1,
+      "name": "Fishing Rod (D)"
+    }
+  ],
+  "state": {
+    "revision": 140
+  }
+}

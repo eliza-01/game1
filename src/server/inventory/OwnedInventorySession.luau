@@ -36,6 +36,8 @@ function Session.Project(data: any, catalog: any, weapons: any, capacity: number
             return nil, "economy_snapshot_invalid"
         end
         if record.quality~=nil and (gear or not qualityAllowed or not qualityAllowed(item,record.quality)) then return nil,"economy_snapshot_invalid" end
+        local rank=record.upgradeRank
+        if rank~=nil and (item.kind~="weapon" or type(rank)~="number" or rank<0 or rank>20 or rank%1~=0) then return nil,"economy_snapshot_invalid" end
         slots[record.slot] = true
         local weapon = visuals[record.itemId]
         if weapon == nil and gear then
@@ -45,7 +47,7 @@ function Session.Project(data: any, catalog: any, weapons: any, capacity: number
         local usable = weapon ~= false and weapon ~= nil
         local view = {slot = record.slot, itemId = record.itemId, instanceId = id,
             slug = item.slug, name = item.name, iconKey = item.iconKey, quantity = record.quantity,
-            kind = item.kind, weaponType = if usable then weapon.weaponType else nil, equippable = usable, quality = record.quality}
+            kind = item.kind, weaponType = if usable then weapon.weaponType else nil, equippable = usable, quality = record.quality, upgradeRank = if item.kind=="weapon" then rank or 0 else nil}
         if gear then
             instances[id] = {view = view, item = item}
         end
@@ -65,15 +67,16 @@ function Session.Use(character: Model, instanceId: string, snapshot: any, weapon
     if not nextItem.view.equippable then return false, "item_equipment_unavailable" end
     local equipped = character:GetAttribute(EQUIPPED)
     if equipped == instanceId and character:GetAttribute("EquippedWeaponSlug") == nextItem.item.modelSlug
-        and character:GetAttribute("EquippedWeaponBalanceId") == nextItem.item.balanceId then return true, nil end
-    local ok, applied = pcall(weapons.EquipItem, character, nextItem.item, silentAudio)
+        and character:GetAttribute("EquippedWeaponBalanceId") == nextItem.item.balanceId
+        and (character:GetAttribute("EquippedWeaponUpgradeRank") or 0)==(nextItem.view.upgradeRank or 0) then return true, nil end
+    local ok, applied = pcall(weapons.EquipItem, character, nextItem.item, silentAudio, nextItem.view.upgradeRank)
     if ok and applied then
         character:SetAttribute(EQUIPPED, instanceId)
         return true, nil
     end
     local before = if equipped then snapshot.instances[equipped] else nil
     if before and before.view.equippable then
-        local restored, success = pcall(weapons.EquipItem, character, before.item, true)
+        local restored, success = pcall(weapons.EquipItem, character, before.item, true, before.view.upgradeRank)
         if restored and success then return false, "equip_failed" end
     end
     Session.Clear(character, weapons)

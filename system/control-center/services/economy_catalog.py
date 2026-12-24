@@ -122,9 +122,7 @@ class EconomyCatalog:
 
     @staticmethod
     def _grade(level):
-        names = ('Newbie', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS')
-        band = max(0, min(7, level // 10))
-        return names[band] + ('+' if band >= 5 and level % 10 >= 5 else ''), max(1, band * 10)
+        return tool_profiles.equipment_grade(level)
 
     @staticmethod
     def _state(db, lock=False):

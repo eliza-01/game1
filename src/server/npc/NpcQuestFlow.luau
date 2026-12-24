@@ -154,7 +154,7 @@ end
 
 function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentation, exchange)
     local states, active, activeCounts, revisions, byNpc, catalog, claims = {}, {}, {}, {}, {}, {}, {}
-    local instantTitles, tracking = {}, {}
+    local instantTitles, tracking, unavailable = {}, {}, {}
     local function trackedQuest(preference)
         if preference and not preference.mutedId then return preference.order[#preference.order] end
         return nil
@@ -358,7 +358,7 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
 
     function runtime.View(owner, npcId, ident)
         local def = catalog[ident]
-        if not def then return nil end
+        if not def or (unavailable[owner] and unavailable[owner][ident]) then return nil end
         local progress = lookup(owner, ident)
         if not progress and def.giverNpcId ~= npcId then return nil end
         if progress and progress.definition ~= def then return nil end -- never reinterpret an accepted revision
@@ -477,7 +477,7 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
     function runtime.Perform(owner, npcId, ident, expected, at, expectedStage)
         local def = catalog[ident]
         local progress = lookup(owner, ident)
-        if not def or (progress and progress.definition ~= def)
+        if not def or (unavailable[owner] and unavailable[owner][ident]) or (progress and progress.definition ~= def)
             or role(npcId, def, progress) ~= expected then return false, "quest_state_changed" end
         if expected == "accept" then
             local count = activeCounts[owner] or 0
@@ -560,8 +560,82 @@ function QuestFlow.Create(definitions, item, stack, grant, nextOrder, presentati
         end
     end
 
+    -- Save only primitive progress, never live definitions, engine objects or
+    -- an inventory grant. A restored active stage gets a fresh event boundary.
+    function runtime.Snapshot(owner)
+        local rows = {}
+        for ident, progress in pairs(states[owner] or {}) do
+            local def = progress.definition
+            local step = if progress.status=="active" then def.objectives[progress.stage] else nil
+            local counts = {}
+            for itemId, count in pairs(progress.itemCounts or {}) do table.insert(counts,{itemId=itemId,count=count}) end
+            table.sort(counts,function(a,b) return a.itemId<b.itemId end)
+            table.insert(rows,{id=ident,version=def.version,status=progress.status,stage=progress.stage,
+                stageId=step and step.id,count=progress.count or 0,itemCounts=counts,lastTalkNpcId=progress.lastTalkNpcId,
+                journalOrder=progress.journalOrder or 0})
+        end
+        for _, row in pairs(unavailable[owner] or {}) do table.insert(rows,row) end
+        table.sort(rows,function(a,b) if a.journalOrder==b.journalOrder then return a.id<b.id end return a.journalOrder<b.journalOrder end)
+        -- Rebase ordering across server lifetimes; old server event serials must not leak into the new session.
+        for i,row in ipairs(rows) do rows[i] = table.clone(row); rows[i].journalOrder=i end
+        local preference=tracking[owner]
+        return {schemaVersion=1,rows=rows,order=if preference then table.clone(preference.order) else {},mutedId=preference and preference.mutedId}
+    end
+    function runtime.Restore(owner, saved)
+        saved = saved or {schemaVersion=1,rows={},order={}}
+        if type(saved)~="table" or saved.schemaVersion~=1 or not dense(saved.rows,5000) or not dense(saved.order,MAX_ACTIVE)
+            or (saved.mutedId~=nil and not id(saved.mutedId)) then return false,"quest_save_invalid" end
+        local entries,running,blocked,seen={},{},{},{}
+        local count=0
+        for _, row in ipairs(saved.rows) do
+            if type(row)~="table" or not id(row.id) or seen[row.id] or not integer(row.version,1)
+                or (row.status~="active" and row.status~="ready" and row.status~="completed")
+                or not integer(row.stage,1) or not integer(row.count,0) or not integer(row.journalOrder,0)
+                or not dense(row.itemCounts or {},50) or (row.stageId~=nil and not id(row.stageId))
+                or (row.lastTalkNpcId~=nil and not id(row.lastTalkNpcId)) then return false,"quest_save_invalid" end
+            seen[row.id]=true
+            local def=catalog[row.id]
+            local step=def and def.objectives[row.stage]
+            if not def or (row.status~="completed" and (row.version~=def.version
+                or (row.status=="active" and (not step or step.id~=row.stageId))
+                or (row.status=="ready" and row.stage~=#def.objectives+1))) then
+                -- A changed/retired quest remains reserved; never silently restart it or pay its reward twice.
+                blocked[row.id]=row
+                continue
+            end
+            local amounts={}
+            if row.status=="active" then
+                if row.count>=step.count then return false,"quest_save_invalid" end
+                for _, v in ipairs(row.itemCounts or {}) do
+                    if type(v)~="table" or not integer(v.itemId,1) or not integer(v.count,1) or amounts[v.itemId] then return false,"quest_save_invalid" end
+                    local limit
+                    for _, req in ipairs(step.items or {}) do if req.itemId==v.itemId then limit=req.count;break end end
+                    if not limit or v.count>limit then return false,"quest_save_invalid" end
+                    amounts[v.itemId]=v.count
+                end
+            end
+            local progress={definition=def,status=row.status,stage=if row.status=="completed" then #def.objectives+1 else row.stage,
+                count=if row.status=="active" then row.count else 0,itemCounts=if next(amounts) then amounts else nil,
+                lastTalkNpcId=row.lastTalkNpcId,startedAt=nextOrder(),journalOrder=nextOrder()}
+            entries[row.id]=progress
+            if row.status~="completed" then count+=1 end
+            if row.status=="active" then running[row.id]=progress end
+        end
+        if count>MAX_ACTIVE then return false,"quest_save_invalid" end
+        local preference={order={},revision=(tracking[owner] and tracking[owner].revision or 0)+1}
+        local tracked={}
+        for _, ident in ipairs(saved.order) do
+            if not id(ident) or tracked[ident] then return false,"quest_save_invalid" end
+            tracked[ident]=true
+            if entries[ident] and entries[ident].status~="completed" then table.insert(preference.order,ident) end
+        end
+        if saved.mutedId and entries[saved.mutedId] and entries[saved.mutedId].status~="completed" then preference.mutedId=saved.mutedId end
+        states[owner],active[owner],activeCounts[owner],claims[owner],tracking[owner],unavailable[owner]=entries,running,count,nil,preference,blocked
+        changed(owner) -- monotonically invalidate old UI revisions when switching characters
+        return true
+    end
     function runtime.Remove(owner)
-        states[owner], active[owner], activeCounts[owner], revisions[owner], claims[owner], tracking[owner] = nil, nil, nil, nil, nil, nil
+        states[owner], active[owner], activeCounts[owner], revisions[owner], claims[owner], tracking[owner], unavailable[owner] = nil, nil, nil, nil, nil, nil, nil
     end
 
     return table.freeze(runtime)

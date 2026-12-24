@@ -5,7 +5,7 @@
     "baseDefense": 0,
     "baseAttackSpeed": 180,
     "critChance": 1,
-    "upgradePercent": 6.67,
+    "upgradePercent": 6.666666666666667,
     "maxUpgrade": 10,
     "headshotMultiplier": 1.5,
     "critMultiplier": 2,
@@ -2074,6 +2074,25 @@
       "deathChase": false,
       "attackDelayMs": 300,
       "rarity": "common"
+    },
+    {
+      "id": "monster_0071",
+      "level": 6,
+      "hp": 200,
+      "damage": 20,
+      "xp": 54,
+      "critChance": 5,
+      "type": "melee",
+      "attackRange": 10,
+      "attackSpeed": 100,
+      "runSpeed": 130,
+      "aggressive": true,
+      "aggroRadiusStuds": 24,
+      "nameRu": "Волк",
+      "nameEn": "Wolf",
+      "deathChase": false,
+      "attackDelayMs": 300,
+      "rarity": "uncommon"
     }
   ],
   "weaponBindings": {
@@ -2083,7 +2102,6 @@
     "newbie_saber_01": "weapon_001",
     "newbie_sword_01": "weapon_001",
     "newbie_slayer_01": "weapon_003",
-    "dragon_divider": "weapon_009",
     "guards_sword_01": "weapon_001",
     "warsmiths_hummer_01": "weapon_001"
   },
@@ -2750,6 +2768,14 @@
         "itemId": 61,
         "min": 125,
         "max": 125,
+        "chancePct": 100
+      }
+    ],
+    "monster_0071": [
+      {
+        "itemId": 61,
+        "min": 35,
+        "max": 35,
         "chancePct": 100
       }
     ]

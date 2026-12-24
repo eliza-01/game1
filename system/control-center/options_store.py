@@ -462,6 +462,29 @@ def lua_literal(value, indent=1):
     return json.dumps(value)
 
 
+MOBILE_UI_DEFAULTS = {
+    "hideMoveStick": False, "showMoveStickOnPress": False,
+    "zoomMinStuds": 4.0, "zoomMaxStuds": 18.0,
+}
+
+def normalize_mobile_ui(change, base=None):
+    import math
+    if not isinstance(change, dict) or not change or set(change) - set(MOBILE_UI_DEFAULTS):
+        raise ValueError('Mobile UI fields invalid')
+    result = {**MOBILE_UI_DEFAULTS, **(base or {}), **change}
+    for key in ('hideMoveStick', 'showMoveStickOnPress'):
+        if type(result[key]) is not bool:
+            raise ValueError(f'mobileUi.{key} must be boolean')
+    for key in ('zoomMinStuds', 'zoomMaxStuds'):
+        value = result[key]
+        if type(value) not in (int, float) or not math.isfinite(value) or not 1 <= value <= 100:
+            raise ValueError(f'mobileUi.{key}: expected 1..100 studs')
+        result[key] = float(value)
+    if result['zoomMinStuds'] > result['zoomMaxStuds']:
+        raise ValueError('Minimum zoom distance must not exceed maximum')
+    return result
+
+
 DEFAULT_PAYLOAD = {
     "schemaVersion": 1,
     "project": "game1",
@@ -472,6 +495,7 @@ DEFAULT_PAYLOAD = {
     "camera": DEFAULT_CAMERA.copy(),
     "healthUi": deepcopy(HEALTH_UI_DEFAULTS),
     "uiPresentation": deepcopy(UI_PROFILE_DEFAULTS),
+    "mobileUi": deepcopy(MOBILE_UI_DEFAULTS),
     "socketRuntime": {"enabled": True},
     "rotations": deepcopy(ROTATION_DEFAULTS),
     "assetMechanics": deepcopy(ASSET_MECHANICS_DEFAULTS),
@@ -536,6 +560,7 @@ class OptionsStore:
             normalize_camera(row.get('settings') or {})
         normalize_health_ui(payload.get('healthUi', HEALTH_UI_DEFAULTS))
         normalize_ui_presentation(payload.get('uiPresentation', UI_PROFILE_DEFAULTS))
+        normalize_mobile_ui(payload.get('mobileUi', MOBILE_UI_DEFAULTS))
         hud_control_settings.normalize_hud_controls(payload.get('hudControls', {}))
         normalize_socket_runtime(payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))
         normalize_rotations(payload.get('rotations', ROTATION_DEFAULTS))
@@ -583,6 +608,7 @@ class OptionsStore:
             "\t}),",
             "\thealthUi = " + lua_literal(normalize_health_ui(payload.get('healthUi', HEALTH_UI_DEFAULTS))) + ",",
             "\tuiPresentation = " + lua_literal(normalize_ui_presentation(payload.get('uiPresentation', UI_PROFILE_DEFAULTS))) + ",",
+            *(["\tmobileUi = " + lua_literal(normalize_mobile_ui(payload["mobileUi"])) + ","] if "mobileUi" in payload else []),
             *(["\thudControls = " + lua_literal(hud_controls) + ","] if hud_controls else []),
             "\tsocketRuntime = " + lua_literal(normalize_socket_runtime(payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))) + ",",
             "\trotations = " + lua_literal(normalize_rotations(payload.get('rotations', ROTATION_DEFAULTS))) + ",",
@@ -857,6 +883,8 @@ class OptionsStore:
             payload['socketRuntime'] = normalize_socket_runtime(request['socketRuntime'], payload.get('socketRuntime', DEFAULT_PAYLOAD['socketRuntime']))
         if 'socketRanges' in request:
             raise ValueError('Socket radii retired; author Activation, USE and AIM in Studio')
+        if 'mobileUi' in request:
+            payload['mobileUi'] = normalize_mobile_ui(request['mobileUi'], payload.get('mobileUi'))
         if 'uiPresentation' in request:
             payload['uiPresentation'] = normalize_ui_presentation(request['uiPresentation'],
                 payload.get('uiPresentation', UI_PROFILE_DEFAULTS))

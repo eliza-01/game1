@@ -5,8 +5,8 @@
     "baseDefense": 0,
     "baseAttackSpeed": 180,
     "critChance": 1,
-    "upgradePercent": 6.67,
-    "maxUpgrade": 10,
+    "upgradePercent": 6.666666666666667,
+    "maxUpgrade": 20,
     "headshotMultiplier": 1.5,
     "critMultiplier": 2,
     "maxCritChance": 50,
@@ -2102,7 +2102,6 @@
     "newbie_saber_01": "weapon_001",
     "newbie_sword_01": "weapon_001",
     "newbie_slayer_01": "weapon_003",
-    "dragon_divider": "weapon_009",
     "guards_sword_01": "weapon_001",
     "warsmiths_hummer_01": "weapon_001"
   },

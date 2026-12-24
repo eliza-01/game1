@@ -493,8 +493,8 @@
     "bobPeriod": 2.0
   },
   "startPlot": {
-    "selectionEnabled": false,
-    "debugEnabled": false,
+    "selectionEnabled": true,
+    "debugEnabled": true,
     "debugPlotIndex": 31,
     "debugHouseSlug": "house_level2_01"
   },
@@ -523,7 +523,7 @@
     },
     "mobile": {
       "Coins": {
-        "framePx": 42,
+        "framePx": 38,
         "iconPct": 70,
         "frameEnabled": false
       },
@@ -578,6 +578,16 @@
     {
       "itemId": 63,
       "quantity": 1
+    },
+    {
+      "itemId": 94,
+      "quantity": 100
     }
-  ]
+  ],
+  "mobileUi": {
+    "hideMoveStick": true,
+    "showMoveStickOnPress": true,
+    "zoomMinStuds": 4.0,
+    "zoomMaxStuds": 18.0
+  }
 }

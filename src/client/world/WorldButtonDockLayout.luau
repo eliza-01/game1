@@ -23,9 +23,16 @@ local function occupied(width,height,origin)
         shifted(name,box.x,box.y,box.size,box.size)
     end
     for _,box in ipairs(hud.skills) do shifted("ActionShortcuts",box.x,box.y,box.size,box.size) end
-    local footer=Mobile.Hotbar(width)
+    local footer=hud.footer
     shifted("QuickbarSlots",(width-footer.width)/2,footer.bottom,footer.width,footer.size)
     list[#list+1]={x=width-hud.margin-hud.stick,y=hud.stickBottom,w=hud.stick,h=hud.stick}
+    -- Closed menu owns the upper-right corner; the wallet is on the left.
+    if hud.topRight then
+        list[#list+1]={x=0,y=height-hud.topRight.height,w=hud.topRight.menu+2,h=hud.topRight.height}
+        local walletHeight=math.max(hud.topRight.coin,32)
+        local walletWidth=math.min(math.max(0,width-Mobile.WalletLeft),hud.topRight.coin+132)
+        list[#list+1]={x=width-Mobile.WalletLeft-walletWidth,y=height-Mobile.WalletTop-walletHeight,w=walletWidth,h=walletHeight}
+    end
     for _,box in ipairs(Weapons.Current(origin or Vector2.zero,width,height)) do table.insert(list,box) end
     return list
 end

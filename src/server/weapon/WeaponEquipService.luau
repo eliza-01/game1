@@ -27,6 +27,7 @@ local function gameplayRow(slug: string, profile: any?, upgrade: number?): any?
     row.rarity = stats.rarity
     row.attackRadiusStuds = stats.radius
     row.meleeArcAngleDegrees = stats.arc
+    row.upgradeRank = upgrade or 0
     row.statModifiers = {Damage = Balance.WeaponDamage(stats, upgrade or 0), AttackSpeed = stats.attackSpeedDelta, CritChance = stats.critChance - Balance.Rules.critChance}
     return row
 end
@@ -183,6 +184,8 @@ end
 function WeaponEquipService.Unequip(character: Model, silentAudio: boolean?)
     clearWeapon(character)
     character:SetAttribute("EquippedWeaponBalanceId", "")
+    character:SetAttribute("EquippedWeaponUpgradeRank", nil)
+    character:SetAttribute("EquippedWeaponItemSlug", nil)
     character:SetAttribute("EquippedWeaponRequiredLevel", nil)
     character:SetAttribute("EquippedWeaponGrade", nil)
     character:SetAttribute("EquippedWeaponHands", nil)
@@ -199,7 +202,7 @@ function WeaponEquipService.Unequip(character: Model, silentAudio: boolean?)
 end
 
 -- Item links are resolved independently; this path accepts only trusted item definitions.
-function WeaponEquipService.ResolveItem(item: any): (any?, Model?, string?)
+function WeaponEquipService.ResolveItem(item: any, upgrade: number?): (any?, Model?, string?)
     if type(item) ~= "table" or (item.kind ~= "tool" and item.kind ~= "weapon")
         or type(item.modelSlug) ~= "string" or type(item.balanceId) ~= "string" then
         return nil, nil, "invalid item equipment references"
@@ -217,7 +220,7 @@ function WeaponEquipService.ResolveItem(item: any): (any?, Model?, string?)
             row.attackRadiusStuds, row.meleeArcAngleDegrees = nil, nil
         end
     elseif stats then
-        row = gameplayRow(item.modelSlug, stats)
+        row = gameplayRow(item.modelSlug, stats, if item.kind=="weapon" then upgrade else 0)
     else
         return nil, nil, "item balance profile not found: " .. item.balanceId
     end
@@ -295,6 +298,8 @@ local function equipRow(character: Model, slug: string, row: any, testOverride: 
     weapon.Parent = character
 
     character:SetAttribute("EquippedWeaponBalanceId", row.balanceId)
+    character:SetAttribute("EquippedWeaponUpgradeRank", row.upgradeRank or 0)
+    character:SetAttribute("EquippedWeaponItemSlug", row.itemSlug)
     character:SetAttribute("EquippedWeaponRequiredLevel", row.requiredLevel)
     character:SetAttribute("EquippedWeaponGrade", row.grade)
     -- Presentation of the one committed loadout: duals attach on both sides;
@@ -328,10 +333,24 @@ function WeaponEquipService.Equip(character: Model, slugValue: any, testId: stri
     return equipRow(character, slug, row, testId ~= nil, silentAudio)
 end
 
-function WeaponEquipService.EquipItem(character: Model, item: any, silentAudio: boolean?): (boolean, string?)
-    local row, template, reason = WeaponEquipService.ResolveItem(item)
+function WeaponEquipService.EquipItem(character: Model, item: any, silentAudio: boolean?, upgrade: number?): (boolean, string?)
+    local row, template, reason = WeaponEquipService.ResolveItem(item, upgrade)
     if not row or not template then return false, reason end
+    row.itemSlug=item.slug
     return equipRow(character, item.modelSlug, row, false, silentAudio, template)
+end
+
+-- A committed upgrade changes only the weapon modifier and visual identity;
+-- no remount, animations, equipment sound or other stat source is disturbed.
+function WeaponEquipService.ApplyOwnedUpgrade(character: Model, item: any, rank: number): boolean
+    if character:GetAttribute("EquippedWeaponBalanceId")~=item.balanceId or character:GetAttribute("EquippedWeaponSlug")~=item.modelSlug then return false end
+    local stats=Balance.Weapon(item.balanceId)
+    local row=stats and gameplayRow(item.modelSlug,stats,rank)
+    if not row then return false end
+    CharacterStatsService.ApplyModifiers(character,row.statModifiers)
+    character:SetAttribute("EquippedWeaponItemSlug",item.slug)
+    character:SetAttribute("EquippedWeaponUpgradeRank",rank)
+    return true
 end
 
 -- Common actor equipment entry point: NPCs call this without player-only stats.

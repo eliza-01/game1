@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "revision": 139,
+  "revision": 143,
   "items": [
     {
       "id": 1,
@@ -276,7 +276,7 @@
         "sellable": false,
         "depositable": false
       },
-      "modelSlug": "dragon_divider",
+      "modelSlug": "",
       "balanceId": "weapon_009",
       "sku": "WPN-000009"
     },
@@ -1319,7 +1319,7 @@
     {
       "id": 63,
       "slug": "fishing_rod_newbie",
-      "name": "Fishing Rod (Newbie)",
+      "name": "Fishing Rod (D, Lv.1)",
       "description": "",
       "kind": "tool",
       "subtype": "equipment",
@@ -1341,7 +1341,7 @@
     {
       "id": 64,
       "slug": "fishing_rod_d",
-      "name": "Fishing Rod (D)",
+      "name": "Fishing Rod (D, Lv.10)",
       "description": "",
       "kind": "tool",
       "subtype": "equipment",
@@ -1957,6 +1957,206 @@
         "depositable": false
       },
       "sku": "MAT-000044"
+    },
+    {
+      "id": 94,
+      "slug": "upgrade_scroll_d",
+      "name": "Upgrade Scroll (D)",
+      "description": "Upgrades a weapon of grade D.",
+      "kind": "material",
+      "subtype": "component",
+      "iconKey": "upgrade_scroll_d",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 200,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "sku": "MAT-000045"
+    },
+    {
+      "id": 95,
+      "slug": "upgrade_scroll_c",
+      "name": "Upgrade Scroll (C)",
+      "description": "Upgrades a weapon of grade C.",
+      "kind": "material",
+      "subtype": "component",
+      "iconKey": "upgrade_scroll_c",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 200,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "sku": "MAT-000046"
+    },
+    {
+      "id": 96,
+      "slug": "upgrade_scroll_b",
+      "name": "Upgrade Scroll (B)",
+      "description": "Upgrades a weapon of grade B.",
+      "kind": "material",
+      "subtype": "component",
+      "iconKey": "upgrade_scroll_b",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 200,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "sku": "MAT-000047"
+    },
+    {
+      "id": 97,
+      "slug": "upgrade_scroll_a",
+      "name": "Upgrade Scroll (A)",
+      "description": "Upgrades a weapon of grade A.",
+      "kind": "material",
+      "subtype": "component",
+      "iconKey": "upgrade_scroll_a",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 200,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "sku": "MAT-000048"
+    },
+    {
+      "id": 98,
+      "slug": "upgrade_scroll_s",
+      "name": "Upgrade Scroll (S)",
+      "description": "Upgrades a weapon of grade S.",
+      "kind": "material",
+      "subtype": "component",
+      "iconKey": "upgrade_scroll_s",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 200,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "sku": "MAT-000049"
+    },
+    {
+      "id": 99,
+      "slug": "upgrade_scroll_s_plus",
+      "name": "Upgrade Scroll (S+)",
+      "description": "Upgrades a weapon of grade S+.",
+      "kind": "material",
+      "subtype": "component",
+      "iconKey": "upgrade_scroll_s_plus",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 200,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "sku": "MAT-000050"
+    },
+    {
+      "id": 100,
+      "slug": "upgrade_scroll_ss",
+      "name": "Upgrade Scroll (SS)",
+      "description": "Upgrades a weapon of grade SS.",
+      "kind": "material",
+      "subtype": "component",
+      "iconKey": "upgrade_scroll_ss",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 200,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "sku": "MAT-000051"
+    },
+    {
+      "id": 101,
+      "slug": "upgrade_scroll_ss_plus",
+      "name": "Upgrade Scroll (SS+)",
+      "description": "Upgrades a weapon of grade SS+.",
+      "kind": "material",
+      "subtype": "component",
+      "iconKey": "upgrade_scroll_ss_plus",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 200,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "sku": "MAT-000052"
+    },
+    {
+      "id": 102,
+      "slug": "upgrade_scroll_sss",
+      "name": "Upgrade Scroll (SSS)",
+      "description": "Upgrades a weapon of grade SSS.",
+      "kind": "material",
+      "subtype": "component",
+      "iconKey": "upgrade_scroll_sss",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 200,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "sku": "MAT-000053"
+    },
+    {
+      "id": 103,
+      "slug": "upgrade_scroll_sss_plus",
+      "name": "Upgrade Scroll (SSS+)",
+      "description": "Upgrades a weapon of grade SSS+.",
+      "kind": "material",
+      "subtype": "component",
+      "iconKey": "upgrade_scroll_sss_plus",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 200,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "sku": "MAT-000054"
     }
   ]
 }

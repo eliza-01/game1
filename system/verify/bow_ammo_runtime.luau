@@ -118,6 +118,9 @@ modules.StudioEconomyMode=function()return {SessionOwned=not testMode,Enabled=te
 modules.StudioOwnedInventory=function()return {Start=function()end}end
 modules.WeaponEquipService=function()return {ResolveItem=function()end}end
 modules.ConsumableUse=function()return {Resolve=function()end}end
+modules.EnchantPresetData=function()return {presentation={progressSeconds=1}}end
+modules.Balance=function()return {Weapon=function()return nil end}end
+local Random={new=function()return {NextNumber=function()return .5 end}end}
 modules.CharacterHealing=function()return {}end
 modules.HouseKeys=function()return {Snapshot=function()return {}end}end
 modules.WoodCarryService=function()return {Start=function()end,SetCount=function()end}end
@@ -216,9 +219,14 @@ assert(Inventory.Purchase(player,{[1]=2},{[arrow.id]=3}))
 assert(Inventory.Count(player,1)==5)
 qty(3);intent(2,"wrong_clip");assert(not c:GetAttribute("AttackSerial"));qty(3)
 found=enemy;intent(3);qty(3);advance(2.5);aim(3);assert(shotCount==0);qty(3)
-advance(2.9);aim(3);aim(3);qty(3);advance(3)
+advance(2.9);aim(3);aim(3);qty(3)
+local receiptBeforeShot=last("RewardReceipt");advance(3)
 qty(2);assert(shotCount==1 and damage==40 and effects==1 and last("BowShotVisual").target==enemy)
-assert(last("ItemInventoryChanged").deltas==nil)
+local ammoSnapshot=last("ItemInventoryChanged")
+assert(ammoSnapshot.receiptSource==nil and ammoSnapshot.deltas==nil and ammoSnapshot.character==c)
+local remaining=0
+for _,row in ipairs(ammoSnapshot.items)do if row.itemId==arrow.id then remaining+=row.quantity end end
+assert(remaining==2 and last("RewardReceipt")==receiptBeforeShot,"shot updates inventory counts without a reward/expense toast")
 aim(3);advance(4.01);intent(3);advance(4.95);aim(3);advance(5.1)
 qty(2);assert(shotCount==1 and damage==40) -- replayed accepted intent outside its original cooldown
 found=nil;intent(4);advance(5.95);aim(4);advance(6.11)

@@ -55,8 +55,12 @@ finally:
 sys.path.insert(0, str(ROOT / 'system/control-center'))
 try:
     from services.item_catalog import ItemCatalog
+    from services import equipment_grade_policy
+    equipment_grade_policy.verify(ROOT)
     ItemCatalog(ROOT).verify()
-    from mechanics import gathering, wood_carry, fishing
+    from mechanics import gathering, wood_carry, fishing, enchant, day_night
+    enchant.verify(ROOT)
+    day_night.verify(ROOT)
     fishing.verify(ROOT)
     gathering.verify(ROOT)
     wood_carry.verify(ROOT)

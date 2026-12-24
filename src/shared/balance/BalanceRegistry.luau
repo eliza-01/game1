@@ -2221,8 +2221,8 @@ return table.freeze({
         ["critMultiplier"] = 2,
         ["headshotMultiplier"] = 1.5,
         ["maxCritChance"] = 50,
-        ["maxUpgrade"] = 10,
-        ["upgradePercent"] = 6.67,
+        ["maxUpgrade"] = 20,
+        ["upgradePercent"] = 6.666666666666667,
     }),
     ["schemaVersion"] = 13,
     ["skills"] = table.freeze({
@@ -2321,7 +2321,6 @@ return table.freeze({
         ["z"] = 49.04,
     }),
     ["weaponBindings"] = table.freeze({
-        ["dragon_divider"] = "weapon_009",
         ["guards_sword_01"] = "weapon_001",
         ["newbie_axe"] = "weapon_035",
         ["newbie_bow"] = "weapon_004",

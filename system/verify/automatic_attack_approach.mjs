@@ -7,6 +7,7 @@ const read = file => readFileSync(new URL(file, root),'utf8');
 
 const modules = {
   AttackRepeatInput:'src/client/combat/AttackRepeatInput.luau',
+  HeldEquipmentPolicy:'src/shared/weapon/HeldEquipmentPolicy.luau',
   BowRangeGeometry:'src/shared/combat/BowRangeGeometry.luau',
   GameplayTestTargetPolicy:'src/shared/dev/GameplayTestTargetPolicy.luau',
   MobileAutoAimTargeting:'src/client/character/MobileAutoAimTargeting.luau',
@@ -65,6 +66,8 @@ local function model(parent, x,y,z, radius, kind)
         if key=="RootCollider" then return body elseif key=="NavigationRoot" then return nav end
     end
     function object:GetAttribute(key) return self.attrs[key] end
+    function object:GetDescendants() return self.bones or {} end
+    function body:IsDescendantOf(parent) return parent==object end
     return object,body,nav
 end
 local Workspace={
@@ -78,6 +81,7 @@ local Workspace={
     end,
     Raycast=function(_,origin,delta,params)
         if #params.FilterDescendantsInstances==2 then
+            if params.RespectCanCollide==false then return nil end -- camera acquisition ray
             if ground then return {Normal=v(0,1,0),Material="ground"} end
         else
             arms+=1
@@ -100,6 +104,8 @@ local registry={
     UiInputGuard={IsWorldSuspended=function()return blocked end},
     NpcModal={IsOpen=function()return npc end,OnChanged=function(fn) modalChanged=fn end},
     MnpcClientSpatialIndex={Ordered=function()error("auto approach must not rescan nearby candidates")end},
+    BowAmmoClient={BlockReason=function()return nil end,Notice=function()end},
+    PlayerPosePipeline={CancelAfterPose=function()end},
 }
 local function require(ref)
     local n=ref.Name
@@ -221,6 +227,25 @@ blocked=false
 assert(Attack.SetAutomaticAttack(true))
 Attack.SetAutomaticAttack(false)
 tick();assert(not automatic and not axis and fired==0)
+-- Exact live frog rig (+ existing wolf spine) and unknown future rig names.
+local targetPolicy=registry.MobileAutoAimTargeting
+local frog, frogRoot=model(monsters,22,0,0)
+local wolf=model(monsters,55,0,0)
+local function bone(owner,name)
+    return {Name=name,IsA=function(_,class)return class=="Bone" end,IsDescendantOf=function(_,model)return model==owner end,
+        TransformedWorldCFrame={Position=owner:FindFirstChild("RootCollider").Position+v(0,1,0)}}
+end
+frog.bones={bone(frog,"Bip01 HeadTip"),bone(frog,"Bip01 Head"),bone(frog,"Bip01 Neck")}
+wolf.bones={bone(wolf,"spine.003")}
+registry.MnpcClientSpatialIndex.Ordered=function()return {wolf,frog} end
+local selected,aim=targetPolicy.Acquire(character,100)
+assert(selected==frog and aim.Name=="Bip01 Neck" and targetPolicy.Point(frog,aim,character))
+frog.bones={bone(frog,"mixamorig:Head"),bone(frog,"Bip01 HeadTip")}
+selected,aim=targetPolicy.Acquire(character,100);assert(selected==frog and aim.Name=="mixamorig:Head")
+frog.bones={bone(frog,"Bip01 HeadTip")}
+selected,aim=targetPolicy.Acquire(character,100);assert(selected==frog and aim==frogRoot and targetPolicy.Point(frog,aim,character)==frogRoot.Position)
+frog.attrs.LifeState="Dead"
+selected,aim=targetPolicy.Acquire(character,100);assert(selected==wolf and aim.Name=="spine.003")
 return true
 `;
 const vm = await LuauState.createAsync();
@@ -229,6 +254,6 @@ try {
       'src/client/character/MobileInputController.luau','src/client/init.client.luau']) vm.loadstring(read(file),file,true);
   const glue = Object.entries(modules).map(([name,file]) => ('registry.'+name+'=(function()\n'+read(file)+'\nend)()')).join('\n');
   const program = fixture.replace('__MODULES__',()=>glue);
-  assert.deepEqual(await vm.loadstring(program,'automatic-attack-approach',true)(),[true]);
+  try { assert.deepEqual(await vm.loadstring(program,'automatic-attack-approach',true)(),[true]); } catch(error) { const n=Number(String(error).match(/approach.*?:(\d+):/)?.[1]); if(n) console.error(program.split('\n').slice(n-4,n+3).map((line,i)=>`${n-3+i}: ${line}`).join('\n')); throw error; }
   console.log('PASS: automatic approach, manual priority, range and attack timing; collision, lost target, locks and disabled mode');
 } finally { vm.destroy(); }

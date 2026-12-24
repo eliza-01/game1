@@ -3,15 +3,21 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 from mechanics.catalog import snapshot, permitted_source
-from mechanics import settings as fireplace_settings, gathering, wood_carry, fishing
+from mechanics import settings as fireplace_settings, gathering, wood_carry, fishing, enchant, day_night
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 MAX_SOURCE_BYTES = 256_000
 
 
 def route(parsed):
+    if parsed.path == '/api/mechanics/day-night-settings':
+        try: return 200, day_night.snapshot()
+        except (ValueError,OSError) as error: return 500, {'error':str(error)}
+    if parsed.path == '/api/mechanics/enchant-presets':
+        try: return 200,enchant.snapshot()
+        except (ValueError,OSError) as error: return 500,{'error':str(error)}
     if parsed.path == '/api/mechanics/fishing-settings':
-        try: return 200, {'settings':fishing.load(),'limits':fishing.LIMITS,'animationTiming':fishing.animation_timing()}
+        try: return 200, {'settings':fishing.load(),'limits':fishing.LIMITS,'animationTiming':fishing.animation_timing(),'catchTable':fishing.catch_table()}
         except (ValueError,OSError) as error: return 500, {'error':str(error)}
     if parsed.path == '/api/mechanics':
         return 200, snapshot()
@@ -55,6 +61,17 @@ def route(parsed):
 
 
 def write(path, body, _deps):
+    if path == '/api/mechanics/day-night-settings':
+        try:
+            payload=body()
+            if not isinstance(payload,dict):raise ValueError("Settings payload must be an object")
+            return 200,day_night.save(payload.get("settings"),payload.get("expected"))
+        except ValueError as error:return (409 if "changed elsewhere" in str(error) else 400),{"error":str(error)}
+        except OSError as error:return 500,{"error":str(error)}
+    if path == '/api/mechanics/enchant-presets':
+        try: return 200,enchant.mutate(body())
+        except ValueError as error: return (409 if 'changed elsewhere' in str(error) else 400),{'error':str(error)}
+        except OSError as error: return 500,{'error':str(error)}
     if path == '/api/mechanics/fishing-settings':
         try:
             payload=body()

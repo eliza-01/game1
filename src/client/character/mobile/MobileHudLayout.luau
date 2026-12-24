@@ -5,11 +5,11 @@ local MobileHudLayout = table.clone(Layout)
 
 local attack,jump,aim=Controls.FramePx("Attack",true),Controls.FramePx("Jump",true),Controls.FramePx("Aim",true)
 local quickbar,actions=Controls.FramePx("QuickbarSlots",true),Controls.FramePx("ActionShortcuts",true)
-local request=if attack>0 or jump>0 or aim>0 or quickbar>0 or actions>0
-    then table.freeze({Attack=attack,Jump=jump,Aim=aim,Quickbar=quickbar,ActionShortcuts=actions}) else nil
+local request=table.freeze({Attack=attack,Jump=jump,Aim=aim,Quickbar=quickbar,ActionShortcuts=actions,
+    HotbarPage=Controls.FramePx("HotbarPage",true),Coins=Controls.FramePx("Coins",true),InventoryToggle=Controls.FramePx("InventoryToggle",true)})
 
-function MobileHudLayout.Hotbar(width)
-    return Layout.Hotbar(width,quickbar)
+function MobileHudLayout.Hotbar(width,height)
+    return Layout.Resolve(width,height,true,request).footer
 end
 
 function MobileHudLayout.Resolve(width,height,reserveHotbar)

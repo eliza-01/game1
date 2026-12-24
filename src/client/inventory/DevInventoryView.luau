@@ -1,11 +1,13 @@
 -- Inventory, action shortcuts and committed equipment presentation.
 local View = {}
 local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
 local Items=game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("items")
 local Catalog=require(Items:WaitForChild("ItemCatalog"))
 local Rarity=require(Items:WaitForChild("ItemRarity"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Panel = require(script.Parent:WaitForChild("InventoryPanel"))
+local MobileMenu = require(script.Parent:WaitForChild("MobileNavigationMenu"))
 local KeyList = require(script.Parent:WaitForChild("InventoryKeyList"))
 local SocialList = require(script.Parent:WaitForChild("InventorySocialList"))
 local SlotVisual = require(script.Parent:WaitForChild("InventorySlotVisual"))
@@ -285,9 +287,13 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     raiseLayer(popup.Root,ITEM_POPUP_LAYER)
     raiseLayer(ghost,40)
 
-    local view = {Gui = gui, Toggle = panel.Toggle, Close = panel.Close, QuestButtons = panel.QuestButtons, LibraryToggles = panel.LibraryToggles,
-        LibraryClose = library.Close, PageButton = pageButton, SkillTab = panel.Tabs.skills, SocialButtons = socialList.Buttons, SocialRows = socialList.Rows, SkillButtons = skillButtons, SkillRows = skillRows, Inventory = inventory, Hotbar = hotbar, ActionDock = actionButtons,
-        Hands = hands, PopupRoot = popup.Root, PopupClose = popup.Close, PopupUse = popup.Use, RenderPopup = popup.Render,
+    local menu=MobileMenu.Create(gui,panel,raiseLayer)
+    local view = {MenuToggle=menu.Toggle,MenuOverlay=menu.Overlay,DebugToggle=menu.DebugToggle,TriggerDebug=menu.TriggerDebug,SetMenuOpen=function(value)
+            menu.SetOpen(value)
+            if value then gui.DisplayOrder=1000 elseif not panel.Root.Visible and not library.Root.Visible then gui.DisplayOrder=21 end
+        end,Gui = gui, Toggle = panel.Toggle, Close = panel.Close, QuestButtons = panel.QuestButtons, LibraryToggles = panel.LibraryToggles,
+        LibraryClose = library.Close, PageButton = pageButton, SocialButtons = socialList.Buttons, SocialRows = socialList.Rows, SkillButtons = skillButtons, SkillRows = skillRows, Inventory = inventory, Hotbar = hotbar, ActionDock = actionButtons,
+        Hands = hands, PopupRoot = popup.Root, PopupClose = popup.Close, PopupUse = popup.Use, PopupUpgrade = popup.Upgrade, RenderPopup = popup.Render,
         RenderStats = panel.RenderStats, StatAttributes = Panel.StatAttributes}
     local ownedStatus = "ready"
     local skillCooldowns, skillDurations = {}, {}
@@ -366,6 +372,11 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     }
     local actionStatus
     local useMessages = {
+        upgrade_success={"Upgrade successful","Улучшение успешно"},
+        upgrade_reset={"Upgrade failed","Улучшение не удалось"},
+        upgrade_scroll_missing={"Matching Upgrade Scroll required","Нужен свиток этого грейда"},
+        upgrade_maximum={"Maximum upgrade reached","Достигнут максимум заточки"},
+        upgrade_unavailable={"Upgrade unavailable","Улучшение недоступно"},
         item_unusable = {"This item cannot be used", "Этот предмет нельзя использовать"},
         insufficient_items = {"You no longer have this item", "Предмета больше нет"},
         health_does_not_need_restore = {"No health to restore", "Здоровье уже полное"},
@@ -399,7 +410,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     local assignmentMode, dockFramed = false,false
     local function updateShortcuts()
         local editing=panel.Root.Visible
-        local editingHotbar=editing or (not touchLayout and library.Root.Visible and activeTab=="skills")
+        local editingHotbar=editing or (library.Root.Visible and (touchLayout or activeTab=="skills"))
         if assignmentMode~=editingHotbar then
             assignmentMode=editingHotbar
             -- With Global ZIndex, the entire live tree must move together:
@@ -412,7 +423,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             dockVisible=showDock
             for _, button in ipairs(actionButtons) do button.Visible=showDock end
         end
-        local frameDock=showDock and editing
+        local frameDock=showDock and (editing or library.Root.Visible)
         if dockFramed~=frameDock then
             dockFramed=frameDock
             for _, visual in ipairs(actionVisuals) do visual.SetAssignmentFrame(frameDock,SELECTED) end
@@ -422,26 +433,16 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         local width, height = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
         if width <= 0 or height <= 0 then return end
         local desired = Controls.FramePx("InventoryToggle",touchLayout)
-        if touchLayout then
-            local gap = MobileLayout.InventoryButtonGap
-            local bottom=plate.AbsolutePosition.Y-gui.AbsolutePosition.Y-gap
-            local limit=math.max(1,math.min(84,math.floor(width*.23),math.floor(height*.31),
-                if bottom>gap then bottom-gap else 84))
-            local size=if desired>0 then math.min(desired,limit) else MobileLayout.InventoryButtonSize
-            local walletCoin=plate:FindFirstChild("Coin")
-            local coinWidth=if walletCoin and walletCoin.AbsoluteSize.X>0 then walletCoin.AbsoluteSize.X else plate.AbsoluteSize.Y
-            local center=plate.AbsolutePosition.X-gui.AbsolutePosition.X+coinWidth/2
-            if desired>0 then center=math.clamp(center, size/2+gap,math.max(size/2+gap,width-size/2-gap)) end
-            panel.Toggle.AnchorPoint = Vector2.new(.5,1)
-            panel.Toggle.Size = UDim2.fromOffset(size,size)
-            panel.Toggle.Position = Controls.Position("InventoryToggle",UDim2.fromOffset(center,bottom),true)
-        else
+        if not touchLayout then
             local size=if desired>0 then math.max(1,math.min(desired,math.floor(width*.26),math.floor(height*.25))) else 44
             panel.Toggle.AnchorPoint = Vector2.new(1,1)
+            panel.QuestButtons[1].AnchorPoint=panel.Toggle.AnchorPoint
+            for _,launcher in pairs(panel.LibraryToggles) do launcher.AnchorPoint=panel.Toggle.AnchorPoint end
             panel.Toggle.Size = UDim2.fromOffset(size,size)
             panel.Toggle.Position = Controls.Position("InventoryToggle",Panel.DesktopTogglePosition,false)
         end
         local panelScale = panel.Resize(width, height, touchLayout)
+        menu.Resize(width,height,touchLayout)
         pagination.Position = UDim2.fromOffset(grid.Position.X.Offset+(grid.Size.X.Offset-150)/2,grid.Position.Y.Offset+grid.Size.Y.Offset+6)
         local inventorySlotSize = if touchLayout then Panel.MobileSlotSize(panelScale) else Panel.SlotSize
         for _, visual in ipairs(inventoryVisuals) do
@@ -477,7 +478,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         if count == 0 then return end
         local columns, size, bottom, centerOffset, gap
         if touchLayout then
-            local footer=MobileLayout.Hotbar(width)
+            local footer=MobileLayout.Hotbar(width,height)
             columns,size,bottom,centerOffset,gap=count,footer.size,footer.bottom,0,footer.gap
         else
             -- Preserve the desktop layout next to the wallet.
@@ -538,12 +539,14 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         resize()
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+    gui:GetPropertyChangedSignal("AbsolutePosition"):Connect(resize)
     plate:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
     plate:GetPropertyChangedSignal("AbsolutePosition"):Connect(resize)
     view.SetTouchLayout(initialTouch)
 
     function view.SetAvailable(available)
         gui.Enabled = available
+        if not available then menu.SetOpen(false) end
         drawCooldowns()
     end
     local pageTransition = false
@@ -576,9 +579,10 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         end)
     end
     function view.SetOpen(open, surface)
-        local libraryMode=if open and not touchLayout and (surface=="skills" or surface=="social") then surface else nil
+        menu.SetOpen(false)
+        local libraryMode=if open and (surface=="skills" or surface=="social") then surface else nil
         if libraryMode then activeTab=libraryMode
-        elseif not touchLayout and (activeTab=="skills" or activeTab=="social") then activeTab="all" end
+        elseif activeTab=="skills" or activeTab=="social" then activeTab="all" end
         panel.SetTab(if libraryMode then "all" else activeTab)
         panel.Root.Visible=open and libraryMode==nil
         library.Set(libraryMode)
@@ -611,7 +615,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             if visible then
                 visual.Button.Size=UDim2.fromOffset(slotSize,slotSize)
                 visual.Button.Position=UDim2.fromOffset((cell%libraryColumns)*pitch,math.floor(cell/libraryColumns)*pitch)
-                visual.Resize(slotSize,libraryScale,if touchLayout then Panel.GearIconSize else nil,true)
+                visual.Resize(slotSize,libraryScale,if touchLayout and trackCooldown then Panel.GearIconSize else nil,true)
                 visual.SetMobileBorder(touchLayout,libraryScale)
                 visual.Draw(row)
             end
@@ -640,13 +644,13 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         local showingKeys = activeTab == "keys"
         local showingSocial = activeTab == "social"
         local showingSkills = activeTab == "skills"
-        local libraryColumns,libraryScale=columns,uiScale
-        local actionParent=if touchLayout then grid else library.Grid
+        local libraryColumns,libraryScale,bookPitch,bookSize=columns,uiScale,Panel.SlotSize+Panel.SlotGap,Panel.SlotSize
+        local actionParent=library.Grid
         if skillGrid.Parent~=actionParent then skillGrid.Parent=actionParent end
         if socialList.Root.Parent~=actionParent then socialList.Root.Parent=actionParent end
         if library.Root.Visible then
             local count=if showingSocial then #socialList.Rows else math.max(1,#skillRows)
-            libraryColumns,libraryScale=library.Resize(gui.AbsoluteSize.X,gui.AbsoluteSize.Y,count)
+            libraryColumns,libraryScale,bookPitch,bookSize=library.Resize(gui.AbsoluteSize.X,gui.AbsoluteSize.Y,count,touchLayout)
         end
         itemGrid.Visible = not showingKeys and not showingSocial and not showingSkills
         local gridFramed=touchLayout==true and activeTab~="all"
@@ -686,8 +690,8 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             drawInventoryCell(inventoryVisuals[index],nil,uiScale,gridFramed)
             position += 1
         end
-        drawBookSlots(skillVisuals, skillRows, showingSkills, true, slotSize, libraryScale, libraryColumns, pitch, pageSize)
-        drawBookSlots(socialList.Visuals, socialList.Rows, showingSocial, false, slotSize, libraryScale, libraryColumns, pitch, pageSize)
+        drawBookSlots(skillVisuals, skillRows, showingSkills, true, bookSize, libraryScale, libraryColumns, bookPitch, config.InventorySlots)
+        drawBookSlots(socialList.Visuals, socialList.Rows, showingSocial, false, bookSize, libraryScale, libraryColumns, bookPitch, config.InventorySlots)
         keyList.SetVisible(showingKeys)
         if showingKeys then keyList.Render(keyRows) end
     end

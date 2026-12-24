@@ -84,6 +84,24 @@ try{
   const chosen=await run(query(levelVariant)+'.options[2].value');
   await change(levelVariant,chosen);
   await change(level+' input','70','input');
+  const success=row('upgrade_success'), failure=row('upgrade_fail');
+  for(const [key,label] of [['upgrade_success','Upgrade Success'],['upgrade_fail','Upgrade Fail']]){
+    assert.equal(await run(query(row(key)+' b')+'.textContent'),label);
+    assert.equal(await run(query(group(key))+'.value'),'');
+    assert.equal(await run(query(row(key)+' button')+'.disabled'),true);
+    assert.equal(await run(query(row(key))+'.scrollWidth<='+query(row(key))+'.clientWidth+1'),true);
+    await change(group(key),':oak:hit');
+  }
+  const successVariant=success+' label:nth-of-type(2) select';
+  const failureVariant=failure+' label:nth-of-type(2) select';
+  const successChosen=await run(query(successVariant)+'.options[1].value');
+  const failureChosen=await run(query(failureVariant)+'.options[2].value');
+  await change(successVariant,successChosen);
+  await change(failureVariant,failureChosen);
+  await change(success+' input','50','input');
+  await change(failure+' input','80','input');
+  assert.equal(await run(query(success+' button')+'.disabled'),false);
+  assert.equal(await run(query(failure+' button')+'.disabled'),false);
   await click('[data-sound-page=environment-events]');
   await wait(()=>run(query('#sounds-environment-heading')+'.textContent==="Environment events"'));
   assert.equal(await run('Boolean('+query(level)+')'),false);
@@ -92,11 +110,19 @@ try{
   assert.equal(await run(query(levelVariant)+'.value'),chosen);
   await click('#sounds-environment-save');await saved();
   let progression=(await (await fetch('http://127.0.0.1:'+port+'/api/sounds/environment')).json()).progression;
-  assert.deepEqual(progression,{level_up:{group:':oak:hit',variant:Number(chosen),volume:.7}});
+  assert.deepEqual(progression,{
+    level_up:{group:':oak:hit',variant:Number(chosen),volume:.7},
+    upgrade_success:{group:':oak:hit',variant:Number(successChosen),volume:.5},
+    upgrade_fail:{group:':oak:hit',variant:Number(failureChosen),volume:.8}
+  });
   await click('#sounds-environment-refresh');
   await wait(()=>run(query('#sounds-environment-status')+'.textContent==="Ready"'));
   assert.equal(await run(query(levelVariant)+'.value'),chosen);
+  assert.equal(await run(query(successVariant)+'.value'),successChosen);
+  assert.equal(await run(query(failureVariant)+'.value'),failureChosen);
   await change(group('level_up'),'');
+  await change(group('upgrade_success'),'');
+  await change(group('upgrade_fail'),'');
   await click('#sounds-environment-save');await saved();
   progression=(await (await fetch('http://127.0.0.1:'+port+'/api/sounds/environment')).json()).progression;
   assert.deepEqual(progression,{});

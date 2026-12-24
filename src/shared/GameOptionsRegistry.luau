@@ -146,6 +146,12 @@ return table.freeze({
 			}),
 		}),
 	}),
+	mobileUi = table.freeze({
+		hideMoveStick = true,
+		showMoveStickOnPress = true,
+		zoomMinStuds = 4,
+		zoomMaxStuds = 18,
+	}),
 	hudControls = table.freeze({
 		desktop = table.freeze({
 			Coins = table.freeze({
@@ -171,7 +177,7 @@ return table.freeze({
 		}),
 		mobile = table.freeze({
 			Coins = table.freeze({
-				framePx = 42,
+				framePx = 38,
 				iconPct = 70,
 				frameEnabled = false,
 			}),
@@ -341,10 +347,13 @@ return table.freeze({
 		}), table.freeze({
 			itemId = 63,
 			quantity = 1,
+		}), table.freeze({
+			itemId = 94,
+			quantity = 100,
 		})}),
 	startPlot = table.freeze({
-		selectionEnabled = false,
-		debugEnabled = false,
+		selectionEnabled = true,
+		debugEnabled = true,
 		debugPlotIndex = 31,
 		debugHouseSlug = "house_level2_01",
 	}),

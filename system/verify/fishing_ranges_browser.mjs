@@ -48,6 +48,18 @@ try{
   const total=page.locator('.mx-fishing-total');
   const original=await (await page.request.get(base+'/api/mechanics/fishing-settings')).json();
   assert.equal(await page.locator('.mx-fishing-range').count(),2);
+  assert.equal(await page.locator('.mx-fishing-matrix tbody tr').count(),11);
+  assert.equal(await page.locator('.mx-fishing-species-group').count(),6);
+  const cell=(grade,tier)=>page.locator(`tr[data-rod-grade="${grade}"] td[data-rarity-tier="${tier}"]`);
+  const starter=tier=>page.locator(`tr[data-rod-id="tool_fishing_rod_newbie"] td[data-rarity-tier="${tier}"]`);
+  assert.equal(await starter('common').textContent(),'100%');
+  assert.equal(await starter('hero').textContent(),'—');
+  assert.equal(await cell('A','hero').textContent(),'—');
+  assert.equal(await cell('SSS+','hero').getAttribute('data-eligible'),'true');
+  const oldHero=await field('HeroWeight').inputValue();
+  await field('HeroWeight').fill('0');assert.equal(await cell('S','hero').textContent(),'0%');
+  await field('HeroWeight').fill('1000');assert.notEqual(await cell('S','hero').textContent(),'0%');
+  await field('HeroWeight').fill(oldHero);
   assert.equal(await field('FirstBiteDelayMinMs').inputValue(),String(original.settings.FirstBiteDelayMinMs));
   assert.equal(await field('TugCountMax').inputValue(),String(original.settings.TugCountMax));
   // Reverse bounds stop submission, without a network request or unwanted rewrite.
@@ -64,6 +76,7 @@ try{
   const f=(bound,bite,count)=>(timing.fly[bound]+bite+count*timing.control[bound]+(count-1)*original.settings.TugIntervalMs+timing.pull[bound]+timing.end[bound]+original.settings.NextCastDelayMs)/1000;
   assert.ok((await total.textContent()).includes(f('minMs',1000,2).toFixed(2)+'\u2013'+f('maxMs',4500,4).toFixed(2)));
   await page.setViewportSize({width:390,height:700});
+  assert.equal(await page.locator('.mx-fishing-matrix-wrap').evaluate(n=>n.scrollWidth>n.clientWidth&&n.getBoundingClientRect().right<=window.innerWidth),true);
   const fits=await page.locator('.mx-fishing-range').evaluateAll(rows=>rows.every(r=>r.scrollWidth<=r.clientWidth+1&&[...r.querySelectorAll('input')].every(x=>x.getBoundingClientRect().right<=r.getBoundingClientRect().right+1)));
   assert.equal(fits,true);
   const post=page.waitForResponse(r=>r.url().endsWith('/api/mechanics/fishing-settings')&&r.request().method()==='POST');

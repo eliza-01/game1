@@ -123,6 +123,13 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
     local cooldownView, iconSize = nil, 0
     local qualityRow, qualityStars, qualityValue, qualityHeight = nil, nil, nil, 0
     local badgeHeight, countHeight = 0, 0
+    local upgradeBadge,upgradeRank
+    local function layoutUpgrade()
+        if not upgradeBadge then return end
+        upgradeBadge.Visible=upgradeRank~=nil
+        local h=math.max(1,math.min(18,math.floor(size*.33)))
+        upgradeBadge.TextSize=h;upgradeBadge.Size=UDim2.fromOffset(math.max(1,size-2),h+2)
+    end
     local function layoutBadge()
         if shortcutCount then
             local fontSize, bounds
@@ -157,6 +164,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
         end
     end
     local function layoutArt()
+        layoutUpgrade()
         local inset = math.ceil(ICON_INSET / scale)
         local artSize = math.max(0, size - 2 * inset)
         if iconLimit then artSize = math.min(size, iconLimit) end
@@ -240,6 +248,16 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
             if cooldownView then cooldownView.Draw(remaining, duration) end
         end,
         Draw = function(item, linked)
+            local rank=item and item.upgradeRank
+            upgradeRank=if type(rank)=="number" and rank>0 then rank else nil
+            if upgradeRank and not upgradeBadge then
+                upgradeBadge=textLabel(button,"UpgradeRank")
+                upgradeBadge.Font=BADGE_FONT;upgradeBadge.BackgroundTransparency=1;upgradeBadge.TextColor3=QUALITY_GOLD
+                upgradeBadge.TextStrokeColor3=Color3.new(0,0,0);upgradeBadge.TextStrokeTransparency=.1
+                upgradeBadge.ZIndex=z+6;upgradeBadge.AnchorPoint=Vector2.new(1,0);upgradeBadge.Position=UDim2.new(1,-1,0,0)
+                upgradeBadge.TextXAlignment=Enum.TextXAlignment.Right;upgradeBadge.Interactable=false
+            end
+            if upgradeBadge then upgradeBadge.Text=if upgradeRank then "+"..upgradeRank else "" end
             local q=item and item.quality
             qualityValue=if type(q)=="number" and q>=1 and q<=5 and q%1==0 then q else nil
             -- Five independent glyphs, no RichText/TextScaled rendering dependency.

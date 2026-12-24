@@ -141,16 +141,47 @@ class UiPresentationIntegrationM443(unittest.TestCase):
         self.assertIn('UiInputGuard', source('src/client/character/CameraController.luau'))
         self.assertIn('WorldInputPassthrough', prompt)
 
-    def test_web_has_comprehensive_profile_controls(self):
+    def test_mobile_ui_replaces_old_editor_without_resetting_world_styles(self):
         html = source('system/control-center/static/index.html')
         js = source('system/control-center/static/options.js')
-        for token in ('option-ui-desktop','option-ui-mobile','option-ui-fields',
-                      'option-ui-import','option-ui-save'):
-            self.assertIn(token, html)
-        for token in ('interaction','status','notification','resource','durationSeconds',
-                      'game1UiCapture','game1UiRead','game1UiDraftStatus',
-                      '{uiPresentation:{[device]:game1UiRead()}}'):
-            self.assertIn(token, js)
+        for token in ('option-ui-desktop','option-ui-mobile','option-ui-fields','option-ui-import'):
+            self.assertNotIn(token, html)
+            self.assertNotIn(token, js)
+        self.assertIn('option-ui-hide-move-stick', html)
+        self.assertIn('option-ui-show-stick-on-press', html)
+        self.assertIn('mobileUi:{hideMoveStick:', js)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = OptionsStore(root)
+            original = store.snapshot()
+            self.assertFalse(original['mobileUi']['hideMoveStick'])
+            new = store.update({'mobileUi': {'hideMoveStick': True}})
+            self.assertTrue(new['mobileUi']['hideMoveStick'])
+            self.assertEqual(new['uiPresentation'], original['uiPresentation'])
+            self.assertEqual(new['healthUi'], original['healthUi'])
+            self.assertTrue(OptionsStore(root).snapshot()['mobileUi']['hideMoveStick'])
+            self.assertIn('hideMoveStick = true', (root / 'src/shared/GameOptionsRegistry.luau').read_text(encoding='utf-8'))
+            for invalid in (1, "true", None, {}, {'hideMoveStick': 1}):
+                with self.assertRaises(ValueError):
+                    store.update({'mobileUi': invalid})
+            self.assertTrue(store.snapshot()['mobileUi']['hideMoveStick'])
+            mode = store.update({'mobileUi': {'hideMoveStick': True, 'showMoveStickOnPress': True}})
+            self.assertTrue(mode['mobileUi']['showMoveStickOnPress'])
+            self.assertTrue(OptionsStore(root).snapshot()['mobileUi']['showMoveStickOnPress'])
+            self.assertIn('showMoveStickOnPress = true', (root / 'src/shared/GameOptionsRegistry.luau').read_text(encoding='utf-8'))
+            with self.assertRaises(ValueError):
+                store.update({'mobileUi': {'hideMoveStick': True, 'showMoveStickOnPress': 'yes'}})
+            self.assertFalse(store.update({'mobileUi': {'hideMoveStick': False}})['mobileUi']['hideMoveStick'])
+            zoom = store.update({'mobileUi': {'zoomMinStuds': 5.25, 'zoomMaxStuds': 32}})
+            self.assertEqual((zoom['mobileUi']['zoomMinStuds'],zoom['mobileUi']['zoomMaxStuds']), (5.25,32))
+            self.assertTrue(zoom['mobileUi']['showMoveStickOnPress'])
+            self.assertEqual(zoom['camera'], original['camera'])
+            for bad in ({'zoomMinStuds':0}, {'zoomMaxStuds':101}, {'zoomMinStuds':33}, {'zoomMaxStuds':True}):
+                with self.assertRaises(ValueError):
+                    store.update({'mobileUi':bad})
+            self.assertEqual(OptionsStore(root).snapshot()['mobileUi'],zoom['mobileUi'])
+
+
 
     def test_campfire_both_fire_and_light_switch_with_pot_no_timer_restart(self):
         engine = source('src/server/world/HouseFireplaceService.luau')

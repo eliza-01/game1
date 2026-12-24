@@ -20,7 +20,18 @@ class Fishing(unittest.TestCase):
         self.assertNotIn('FirstBiteDelayMs',data)
         self.assertIn('NextCastDelayMs',data)
         self.assertNotIn('CastDelayMs',data)
-        self.assertEqual(data['CatchChancePercent'],99)
+        self.assertTrue(0 <= data['CatchChancePercent'] <= 100)  # authored value, not a fixed default
+    def test_catch_table_is_live_catalog(self):
+        table=fishing.catch_table(ROOT)
+        status,payload=route(urlsplit('/api/mechanics/fishing-settings'))
+        self.assertEqual(status,200)
+        self.assertEqual(payload['catchTable'],table)
+        self.assertEqual([r['grade'] for r in table['rods']],['D','D','C','B','A','S','S+','SS','SS+','SSS','SSS+'])
+        self.assertEqual([r['requiredLevel'] for r in table['rods'][:2]],[1,10])
+        self.assertEqual([r['maxTier'] for r in table['rods']],[1,2,3,4,5,6,6,6,6,6,6])
+        self.assertEqual([len(t['species']) for t in table['tiers']],[3,4,3,3,4,3])
+        self.assertEqual({fish['itemId'] for t in table['tiers'] for fish in t['species']},set(range(74,94)))
+        self.assertEqual([r['itemId'] for r in table['rods']],list(range(63,74)))
     def test_validation_and_compare_swap(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
@@ -41,7 +52,9 @@ class Fishing(unittest.TestCase):
             with self.assertRaises(ValueError): fishing.save({**changed,'CommonWeight':0},changed,root)
             with self.assertRaises(ValueError): fishing.save({**changed,**{'Quality'+str(i)+'Weight':0 for i in range(1,6)}},changed,root)
 if __name__=='__main__':
-    if len(sys.argv)>1 and sys.argv[1]=='--browser':
+    if len(sys.argv)>1 and sys.argv[1]=='--catch-table':
+        print(json.dumps(fishing.catch_table(ROOT),ensure_ascii=True))
+    elif len(sys.argv)>1 and sys.argv[1]=='--browser':
         from unittest.mock import patch
         from api.mechanics import write
         root=Path(sys.argv[2])

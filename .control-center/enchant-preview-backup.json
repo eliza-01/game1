@@ -1,0 +1,92 @@
+{
+  "toggles": [
+    "Flame OFF",
+    "Glow ON",
+    "Style: Lineage (8 sprites)"
+  ],
+  "settings": {
+    "glowLength": "110",
+    "glowStart": "0.65",
+    "particleSize": "270",
+    "glowSoftness": "100",
+    "particleStretch": "0.2",
+    "length": "100",
+    "glowWidth": "0.45",
+    "particleRate": "30",
+    "glowBrightness": "3",
+    "particleSpeed": "16",
+    "flameWidth": "0.7",
+    "glowColor": "#cde5ff",
+    "flameBaseGlow": "55",
+    "flameRate": "0",
+    "flameBrightness": "13",
+    "start": "1.9",
+    "flameSpeed": "0.8",
+    "flameColor": "#0058ff",
+    "PresetName": "Blue Flame"
+  },
+  "status": "",
+  "drafts": {
+    "flow": {
+      "flame": true,
+      "particleRate": 4,
+      "flameBaseGlow": 0,
+      "flameSpeed": 0.8,
+      "flameWidth": 1.15,
+      "flameColor": "#3791ff",
+      "particleSize": 100,
+      "length": 110,
+      "flameBrightness": 6,
+      "particleStretch": 0.8,
+      "flameRate": 0,
+      "start": 0.65,
+      "particleSpeed": 7
+    },
+    "lineage": {
+      "flame": false,
+      "particleRate": 30,
+      "flameBaseGlow": 55,
+      "flameSpeed": 0.8,
+      "flameWidth": 0.7,
+      "flameColor": "#0058ff",
+      "particleSize": 270,
+      "length": 100,
+      "flameBrightness": 13,
+      "particleStretch": 0.2,
+      "flameRate": 0,
+      "start": 1.9,
+      "particleSpeed": 16
+    },
+    "particle": {
+      "flame": true,
+      "particleRate": 14,
+      "flameBaseGlow": 0,
+      "flameSpeed": 0.8,
+      "flameWidth": 1.15,
+      "flameColor": "#3791ff",
+      "particleSize": 100,
+      "length": 100,
+      "flameBrightness": 6,
+      "particleStretch": 0.8,
+      "flameRate": 0,
+      "start": 0.65,
+      "particleSpeed": 7
+    },
+    "ribbon": {
+      "flame": true,
+      "particleRate": 4,
+      "flameBaseGlow": 0,
+      "flameSpeed": 0.8,
+      "flameWidth": 1.3,
+      "flameColor": "#3791ff",
+      "particleSize": 100,
+      "length": 110,
+      "flameBrightness": 6,
+      "particleStretch": 0.8,
+      "flameRate": 0,
+      "start": 0.65,
+      "particleSpeed": 7
+    }
+  },
+  "request": "{\"action\":\"list\",\"nonce\":\"9a4a97a7-532b-4167-8258-38961afe35f5\"}"
+}

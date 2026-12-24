@@ -9,6 +9,8 @@ from .monster import ITEMS as MONSTER_ITEMS
 from .character import ITEMS as CHARACTER_ITEMS
 from .gathering import ITEMS as GATHERING_ITEMS
 from .fishing import ITEMS as FISHING_ITEMS
+from .enchant import ITEMS as ENCHANT_ITEMS
+from .day_night import ITEMS as DAY_NIGHT_ITEMS
 
 DOMAINS = (
     {'id': 'house', 'label': 'House', 'description': 'Сокеты, взаимодействия и правила домов', 'items': HOUSE_ITEMS},
@@ -19,12 +21,20 @@ DOMAINS = (
     {'id': 'character', 'label': 'Character', 'description': 'Механики персонажа и общий контракт управления', 'items': CHARACTER_ITEMS},
     {'id': 'gathering', 'label': 'Farm', 'description': 'Resources, tools, rewards, respawn and hit reactions', 'items': GATHERING_ITEMS},
     {'id':'fishing','label':'Fishing','description':'Water, rods, catch and timing','items':FISHING_ITEMS},
+    {'id':'enchant','label':'Upgrade','description':'Named weapon effects','items':ENCHANT_ITEMS},
+    {'id':'time','label':'Day & Night','description':'World clock and period durations','items':DAY_NIGHT_ITEMS},
 )
 
 # Keys are the only legal way to read source text through this API. Future
 # actor-specific scripts belong to a distinct item's sources list, never an
 # arbitrary file path supplied by the browser.
 SOURCES = {
+    "day-night-settings": ("config/mechanics/day-night.json","Day and night settings"),
+    "day-night-clock": ("src/shared/world/DayNightClock.luau","Shared time model"),
+    "day-night-controller": ("src/client/world/DayNightController.luau","Local lighting presentation"),
+    "enchant-schema": ("config/mechanics/enchant-fx-schema.json","Visual effect settings"),
+    "enchant-preview": ("src/client/weapon/WeaponFxPreview.luau","Local effect renderer"),
+    "enchant-runtime-presets": ("src/shared/weapon/EnchantPresetData.luau","Generated preset catalog"),
     'fishing-profile': ('src/shared/fishing/FishingProfile.luau', 'Fishing settings'),
     'fishing-service': ('src/server/fishing/FishingService.luau', 'Fishing server lifecycle'),
     'fishing-water': ('src/shared/fishing/FishingWater.luau', 'Indexed water geometry'),

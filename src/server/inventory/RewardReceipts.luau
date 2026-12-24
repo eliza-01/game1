@@ -5,6 +5,7 @@ local Rewards = {}
 local remote: RemoteEvent?
 
 export type Delta = {itemId: number, amount: number}
+export type UpgradeResult = {success: boolean, serial: number}
 
 function Rewards.Start(folder: Instance)
     if remote then return end
@@ -36,19 +37,28 @@ function Rewards.Deltas(take: {[number]: number}, give: {[number]: number}): {De
     return deltas
 end
 
-function Rewards.Items(player: Player, deltas: {Delta}, expectedCharacter: Model?, source: string?)
+function Rewards.Items(player: Player, deltas: {Delta}, expectedCharacter: Model?, source: string?, upgrade: UpgradeResult?)
     local character = player.Character
     local event = remote
     if not event or not character or player.Parent ~= Players
         or (expectedCharacter and character ~= expectedCharacter) then return end
 
     local gains: {Delta} = {}
+    local spends: {Delta} = {}
     for _, delta in ipairs(deltas) do
-        if delta.amount > 0 then table.insert(gains, delta) end
+        if delta.amount > 0 then table.insert(gains, delta)
+        elseif delta.amount < 0 then table.insert(spends, delta) end
     end
-    if #gains > 0 then
-        event:FireClient(player, {character = character, items = gains,
-            source = if source == "quest" or source == "purchase" or source == "fishing" then source else nil})
+    if #gains > 0 or #spends > 0 then
+        if source == "upgrade" and upgrade then
+            -- The same committed debit receipt carries exactly one outcome, even
+            -- if the player has already dismissed the upgrade modal.
+            event:FireClient(player, {character = character, items = gains, spent = spends,
+                source = "upgrade", outcome = if upgrade.success then "success" else "fail", serial = upgrade.serial})
+        else
+            event:FireClient(player, {character = character, items = gains, spent = spends,
+                source = if source == "quest" or source == "purchase" or source == "fishing" then source else nil})
+        end
     end
 end
 

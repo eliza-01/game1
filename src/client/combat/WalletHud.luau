@@ -2,6 +2,7 @@
 -- Gold projection.
 local Players=game:GetService("Players")
 local TextService=game:GetService("TextService")
+local GuiService=game:GetService("GuiService")
 local root=script.Parent.Parent
 local InputMode=require(root:WaitForChild("UiInputMode"))
 local characterRoot=assert(root:WaitForChild("character",10),"character folder missing")
@@ -44,19 +45,36 @@ function View.Start()
     end
     local function resize()
         local mobile=InputMode.IsTouchLayout()
+        local insets=if mobile then Enum.ScreenInsets.DeviceSafeInsets else Enum.ScreenInsets.CoreUISafeInsets
+        if gui.ScreenInsets~=insets then gui.ScreenInsets=insets end
         local width,height=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
-        local bounds=Layout.Resolve(width,height,mobile)
+        if mobile then
+            -- Size controls consistently with the Core-safe combat and inventory HUD,
+            -- but anchor the wallet above the reserved CoreUI topbar strip.
+            local safe=GuiService:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
+            local size=safe.Max-safe.Min
+            if size.X>0 and size.Y>0 then width,height=size.X,size.Y end
+        end
         local requested=Controls.FramePx("Coins",mobile)
         local limit=if width>0 and height>0 then math.max(16,math.floor(math.min(
             if mobile then 84 else 100,width*.23,height*.20))) else COIN_SIZE
-        local coinSize=if requested>0 then math.min(requested,limit) else COIN_SIZE
+        local coinSize=if mobile then Layout.MobileTopRight(width,height,requested).coin elseif requested>0 then math.min(requested,limit) else COIN_SIZE
         heightPx,amountX=math.max(coinSize,AMOUNT_HEIGHT),coinSize+GAP
         coin.Size=UDim2.fromOffset(coinSize,coinSize)
-        coin.Position=Controls.Position("Coins",UDim2.fromOffset(0,(heightPx-coinSize)/2),mobile)
+        coin.AnchorPoint=Vector2.new(0,0)
+        coin.Position=Controls.Position("Coins",UDim2.new(0,0,0,(heightPx-coinSize)/2),mobile)
         valuePlate.Position=UDim2.fromOffset(amountX,(heightPx-AMOUNT_HEIGHT)/2)
+        number.TextXAlignment=Enum.TextXAlignment.Left
         valuePlate.Size=UDim2.new(1,-amountX,0,AMOUNT_HEIGHT)
         resizeAmountPlate()
-        plate.Position=UDim2.new(0,bounds.margin,1,-(if mobile then bounds.stickBottom+bounds.stick+bounds.gap else bounds.margin))
+        if mobile then
+            plate.AnchorPoint=Vector2.new(0,0)
+            plate.Position=UDim2.new(0,Layout.WalletLeft,0,Layout.WalletTop)
+        else
+            local bounds=Layout.Resolve(width,height,false)
+            plate.AnchorPoint=Vector2.new(0,1)
+            plate.Position=UDim2.new(0,bounds.margin,1,-bounds.margin)
+        end
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
     local modeChanged=InputMode.WatchLayout(resize)

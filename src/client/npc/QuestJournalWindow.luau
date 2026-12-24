@@ -106,6 +106,10 @@ function Window.Create(playerGui,remembered,actions)
     local close=Ui.button(card,"Close","×")
     close.Size,close.Position=UDim2.fromOffset(40,40),UDim2.new(1,-45,0,6)
     close.BackgroundTransparency=1
+    corner(close,6)
+    local closeRim=Instance.new("UIStroke")
+    closeRim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    closeRim.Color=Ui.Accent;closeRim.Thickness=1;closeRim.Parent=close
     close.TextSize=24
     close.ZIndex=3
     close.Activated:Connect(function() gui:Destroy() end)
@@ -113,11 +117,21 @@ function Window.Create(playerGui,remembered,actions)
     local home=card.Position
     local touch=InputMode.IsTouchLayout()
     gui.ClipToDeviceSafeArea=not touch
-    local refit=HeaderDrag.Bind(header,card,gui,home,remembered,touch)
+    if touch and remembered and HeaderDrag.ProgressionTop(gui) then remembered.x,remembered.y=nil,nil end
+    local refit=HeaderDrag.Bind(header,card,gui,home,remembered,touch,{alignProgression=true})
+    local function layout()
+        local mobile=InputMode.IsTouchLayout()
+        local top=if mobile then HeaderDrag.ProgressionTop(gui) else nil
+        close.Position=UDim2.new(1,-45,0,if mobile then -42 else 6)
+        card.Size=if top then UDim2.new(1,-24,0,math.max(1,math.min(gui.AbsoluteSize.Y*.86,gui.AbsoluteSize.Y-top-6))) else UDim2.new(1,-24,.86,0)
+        refit(home,mobile)
+    end
+    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+    layout()
     local layoutWatch=InputMode.WatchLayout(function()
         local mobile=InputMode.IsTouchLayout()
         gui.ClipToDeviceSafeArea=not mobile
-        refit(home,mobile)
+        layout()
     end)
 
     local scroll=Ui.scroll(card,"JournalScroll")

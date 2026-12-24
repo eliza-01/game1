@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="deco-assets.css?v=453">
 <link rel="stylesheet" href="real-estate.css?v=423&physics=205&placement=817c">
 <link rel="stylesheet" href="kanban.css?v=539">
-<link rel="stylesheet" href="mechanics.css?v=fishing-ranges-1">
+<link rel="stylesheet" href="mechanics.css?v=preset-order-1">
 <style>#location-asset-editor-panel [hidden],#location-asset-edit-dialog [hidden]{display:none!important}</style>
 <link rel="stylesheet" href="interface-icons.css?v=hud-controls-6">
 <link rel="stylesheet" href="sounds.css?v=progression-1">
@@ -835,20 +835,20 @@
     <div id="game1-language-items" class="game1-language-items"></div>
   </div>
 </details>
-<details class="game1-option-section" data-option-section="ui"><summary><span class="game1-section-icon" aria-hidden="true">🪟</span><span><strong>UI</strong><small>Взаимодействия · прогресс · уведомления</small></span></summary>
-<div class="panel character-card game1-ui-layout-options">
-  <div class="section-title"><div><span>ПК / мобильные устройства · pixels</span><h3>Presentation UI</h3></div></div>
-  <small class="hint">Смещения от исходной позиции окна, в px. Отрицательные значения разрешены. Изменения в Studio Play → Import → Save; сохранённые настройки вступают в силу после Rojo Sync / нового Play.</small>
-  <div class="actions game1-hp-device-tabs">
-    <button id="option-ui-desktop" class="primary" type="button">PC</button>
-    <button id="option-ui-mobile" type="button">Mobile / Touch</button>
+<details class="game1-option-section" data-option-section="ui"><summary><span class="game1-section-icon" aria-hidden="true">📱</span><span><strong>UI</strong><small>Mobile controls</small></span></summary>
+<div class="panel character-card">
+  <div class="section-title"><div><span>Mobile / Touch</span><h3>Movement stick</h3></div></div>
+  <label class="game1-published-debug-toggle"><input type="checkbox" id="option-ui-hide-move-stick">Hide movement stick</label>
+  <label class="game1-published-debug-toggle"><input type="checkbox" id="option-ui-show-stick-on-press">Show on press</label>
+  <small class="hint">When hidden, the stick can appear only while a movement touch is held. Touch movement remains active.</small>
+  <hr class="card-separator">
+  <div class="section-title"><div><span>Mobile / Touch</span><h3>Camera zoom</h3></div></div>
+  <div class="game1-camera-options-grid">
+    <label>Minimum distance · studs<input type="number" id="option-ui-zoom-min" min="1" max="100" step="0.25"></label>
+    <label>Maximum distance · studs<input type="number" id="option-ui-zoom-max" min="1" max="100" step="0.25"></label>
   </div>
-  <div id="option-ui-fields" class="game1-ui-fields"></div>
-  <div class="actions">
-    <button id="option-ui-import" type="button">Import Studio UI Debug</button>
-    <button id="option-ui-save" class="primary" type="button">Save UI profile</button>
-  </div>
-  <div id="option-ui-draft-status" class="muted" role="status">No Studio UI draft yet.</div>
+  <small class="hint">Shared limits for pinch and Studio mouse wheel. PC zoom unchanged.</small>
+  <div class="actions"><button id="option-ui-save" class="primary" type="button">Save UI settings</button></div>
 </div></details>
 <details class="game1-option-section" data-option-section="health"><summary><span class="game1-section-icon" aria-hidden="true">❤️</span><span><strong>Health UI</strong><small>Игрок, монстры, NPC · PC/Mobile</small></span></summary>
 <div class="panel character-card game1-health-ui-options">
@@ -1780,12 +1780,13 @@
 <script src="monster-profile-editor.js?v=2"></script>
 <script src="monster-loot-editor.js?v=gold-loot-1"></script>
 <script src="monster-debuff-editor.js?v=4"></script>
-<script src="game-balance.js?v=fish-database-1"></script>
+<script src="equipment-grade.js?v=d-start-1"></script>
+<script src="game-balance.js?v=attack-label-1"></script>
 <script src="skill-editor.js?v=hp-tick-rate-1"></script>
 <script src="skills-workspace.js?v=1"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=817j"></script>
-<script src="options.js?v=808-starter-items-1"></script>
+<script src="options.js?v=mobile-ui-zoom-1"></script>
 <script src="socket-volumes.js?v=817t"></script>
 <script src="character-creation-options.js?v=505"></script>
 <script src="start-plot-options.js?v=2"></script>
@@ -1808,6 +1809,9 @@
 <script src="real-estate-placement.js?v=3"></script>
 <script src="kanban-design-map.js?v=539"></script>
 <script src="kanban.js?v=539"></script>
-<script src="mechanics.js?v=fishing-ranges-1"></script>
+<script src="mechanics-enchant-order.js?v=1"></script>
+<script src="mechanics-enchant.js?v=preset-order-1"></script>
+<script src="mechanics-day-night.js?v=day-night-smooth-1"></script>
+<script src="mechanics.js?v=day-night-1"></script>
 </body>
 </html>

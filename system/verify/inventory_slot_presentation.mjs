@@ -17,9 +17,9 @@ const locales=['ru-ru','en-us','de-de'].map(locale=>
   return '['+JSON.stringify(key)+']='+JSON.stringify(copy[key].translations[locale]);
  }).join(',')+'}').join(',');
 const modules={MobileInputController:'src/client/character/MobileInputController.luau',MobileActionTouches:'src/client/character/mobile/MobileActionTouches.luau',MobileActionRegistry:'src/client/character/mobile/MobileActionRegistry.luau',WindowHeaderDrag:'src/client/WindowHeaderDrag.luau',InventorySocialList:'src/client/inventory/InventorySocialList.luau',UiInputMode:'src/client/UiInputMode.luau',UiInputGuard:'src/client/UiInputGuard.luau',WalletHud:'src/client/combat/WalletHud.luau',HudButtonTheme:'src/client/HudButtonTheme.luau',GameOptions:'src/shared/GameOptions.luau',HudControlView:'src/client/HudControlView.luau',HudCornerLayout:'src/client/HudCornerLayout.luau',MobileHudLayout:'src/client/character/mobile/MobileHudLayout.luau',SettingsLauncherView:'src/client/localization/SettingsLauncherView.luau',MobileLayout:'src/client/character/mobile/MobileLayout.luau',MobileControlsView:'src/client/character/mobile/MobileControlsView.luau',
- InventoryItemPopup:'src/client/inventory/InventoryItemPopup.luau',HudIcons:'src/client/HudIcons.luau',DevInventoryConfig:'src/shared/inventory/DevInventoryConfig.luau',
+ WeaponUpgradeModal:'src/client/inventory/WeaponUpgradeModal.luau',InventoryItemPopup:'src/client/inventory/InventoryItemPopup.luau',HudIcons:'src/client/HudIcons.luau',DevInventoryConfig:'src/shared/inventory/DevInventoryConfig.luau',
  ItemQuantity:'src/client/inventory/ItemQuantity.luau',InventorySlotVisual:'src/client/inventory/InventorySlotVisual.luau',SkillCooldownOverlay:'src/client/inventory/SkillCooldownOverlay.luau',SkillClient:'src/client/inventory/SkillClient.luau',InventoryPanel:'src/client/inventory/InventoryPanel.luau',
- InventoryKeyList:'src/client/inventory/InventoryKeyList.luau',DevInventoryView:'src/client/inventory/DevInventoryView.luau',
+ MobileNavigationMenu:'src/client/inventory/MobileNavigationMenu.luau',InventoryKeyList:'src/client/inventory/InventoryKeyList.luau',DevInventoryView:'src/client/inventory/DevInventoryView.luau',
  HotbarBindings:'src/client/inventory/HotbarBindings.luau',DevInventoryController:'src/client/inventory/DevInventoryController.luau'};
 const vm=await LuauState.createAsync();
 const pre=`
@@ -51,7 +51,7 @@ local Enum=setmetatable({KeyCode=codes,ContextActionPriority={High={Value=3000}}
 local width,height=1280,900
 local imageLoaded=true
 local function object(kind)
- local props={ClassName=kind,Enabled=true,Visible=true,AbsolutePosition=Vector2.zero,ZIndex=1,IsLoaded=imageLoaded,InputBegan=sig(),MouseEnter=sig(),MouseLeave=sig(),Activated=sig(),Destroying=sig()}
+ local props={ClassName=kind,Enabled=true,Visible=true,AbsolutePosition=Vector2.zero,ZIndex=1,IsLoaded=imageLoaded,InputBegan=sig(),MouseEnter=sig(),MouseLeave=sig(),Activated=sig(),Destroying=sig(),ChildAdded=sig(),ChildRemoved=sig()}
  local children,attributes,signals={},{},{}
  local o={}
  local function signal(key)
@@ -80,8 +80,9 @@ local function object(kind)
  function o:Destroy()
   props.Destroying:Fire();for _,c in table.clone(children)do c:Destroy()end;o.Parent=nil
  end
- function o:_Add(child)children[#children+1]=child end
- function o:_Delete(child)local i=table.find(children,child);if i then table.remove(children,i) end end
+ function o:_Add(child)children[#children+1]=child;props.ChildAdded:Fire(child) end
+ function o:_Delete(child)local i=table.find(children,child);if i then table.remove(children,i);props.ChildRemoved:Fire(child) end end
+ if kind=="BindableEvent" then props.Event=sig();function o:Fire(...) props.Event:Fire(...) end end
  return setmetatable(o,{__index=function(_,k)
   if k=="AbsoluteSize" and kind=="ScreenGui" then return Vector2.new(width,height) end
   if k=="AbsoluteSize" and props[k]==nil then
@@ -130,6 +131,7 @@ function GuiService:GetInsetArea(requested)
  local core=testSafe or {Min=Vector2.zero,Max=Vector2.new(width,height)}
  if requested==Enum.ScreenInsets.CoreUISafeInsets then return core end
  if requested==Enum.ScreenInsets.DeviceSafeInsets then return core.Device or core end
+ if requested==Enum.ScreenInsets.None then return core.Screen or core.Device or core end
  error("mobile inventory must not depend on transient TopbarSafeInsets during startup")
 end
 local guiSignals={}
@@ -184,6 +186,16 @@ function consume:InvokeServer(id,seen,avatar)
 end
 local remotes=object("Folder");get.Parent=remotes;use.Parent=remotes;consume.Parent=remotes;changes.Parent=remotes
 remotes.ChildAdded,remotes.ChildRemoved=sig(),sig()
+local upgradeRemote=object("RemoteFunction");upgradeRemote.Name="UpgradeOwnedWeapon";upgradeRemote.Parent=remotes
+local upgradeCalls=0
+function upgradeRemote:InvokeServer(id,seen,avatar,scroll)
+ assert(id=="bow" and seen==revision and avatar==character and scroll==94)
+ upgradeCalls+=1
+ rows[4].upgradeRank=if upgradeCalls==1 then 3 else 2
+ rows[9].quantity-=1;rows[4].upgradeScrollCount=rows[9].quantity;revision+=1
+ changes.OnClientEvent:Fire({items=rows,revision=revision})
+ return {ok=true,rank=rows[4].upgradeRank,success=upgradeCalls==1}
+end
 local skillEvent=object("RemoteEvent");skillEvent.Name="SkillState";skillEvent.OnClientEvent=sig();skillEvent.Parent=remotes
 local skillRequest=object("RemoteEvent");skillRequest.Name="SkillRequest";skillRequest.Parent=remotes
 function skillRequest:FireServer(...)self.last=table.pack(...) end
@@ -211,7 +223,7 @@ TweenService={Create=function(_,target,info,goal)
  table.insert(tweens,value)
  return value
 end}
-local game={GetService=function(_,key)return ({Players=Players,UserInputService=Input,ContextActionService=Actions,
+local game={GetService=function(_,key)return ({Players=Players,UserInputService=Input,ContextActionService=Actions,RunService={IsStudio=function()return true end},
  GuiService=GuiService,TextService=TextService,ReplicatedStorage=ReplicatedStorage,ContentProvider=ContentProvider,Workspace=workspace,TweenService=TweenService})[key]end}
 local time,timers=0,{}
 workspace.GetServerTimeNow=function()return time end
@@ -267,7 +279,7 @@ revision=2;changes.OnClientEvent:Fire({items=rows,revision=revision})
 local gui=assert(ui:FindFirstChild("Game1DevInventory"));local panel=assert(gui:FindFirstChild("InventoryPanel"))
 local desktopQuest=assert(gui:FindFirstChild("QuestToggle"))
 local desktopBag=assert(gui:FindFirstChild("InventoryToggle"))
-assert(desktopQuest.Visible and not panel:FindFirstChild("QuestToggleMobile").Visible)
+assert(desktopQuest.Visible and not panel:FindFirstChild("QuestToggleMobile"))
 assert(desktopQuest.Position.X.Offset==desktopBag.Position.X.Offset
  and desktopQuest.Position.Y.Offset+desktopQuest.Size.Y.Offset < desktopBag.Position.Y.Offset)
 desktopQuest.Activated:Fire();assert(journalOpens==1)
@@ -563,6 +575,68 @@ assert(left:FindFirstChildOfClass("UIStroke").Color~="589bf5" and left:FindFirst
 click(item(5),M2);assert(not art(item(5)) and art(right) and left:FindFirstChild("LinkedHands").Visible)
 click(left,M2);assert(art(item(5)) and not art(right) and not left:FindFirstChild("LinkedHands").Visible)
 all.Activated:Fire()
+do
+ cache.EnchantPresetData={presentation={blinkSeconds=.7,progressSeconds=1,fireworkSeconds=1,fireworkParticles=36,smokeSeconds=2,smokeParticles=12}}
+ cache.WeaponUpgradeCelebration={Show=function(avatar,success)assert(avatar==character and success==(upgradeCalls==1))end}
+ local d=rows[4];d.upgradeGrade="D";d.upgradeScrollId=94;d.upgradeScrollCount=3;d.upgradeMax=10;d.upgradeChance=90;d.upgradeRank=2;d.upgradeFailureRank=2;d.weaponAttack=21
+ local c=rows[5];c.upgradeGrade="C";c.upgradeScrollId=95;c.upgradeScrollCount=3;c.upgradeMax=10;c.upgradeChance=100;c.upgradeFailureRank=0;c.weaponAttack=136
+ rows[9]={slot=9,itemId=94,slug="upgrade_scroll_d",name="Upgrade Scroll (D)",quantity=3,kind="material",upgradeScrollGrade="D"}
+ local secondD=table.clone(d);secondD.instanceId="second-d";secondD.slot=10;rows[10]=secondD
+ local priorEquipped=character:GetAttribute("EquippedItemInstanceId");local priorHands=character:GetAttribute("EquippedWeaponHands")
+ character:SetAttribute("EquippedItemInstanceId","second-d");character:SetAttribute("EquippedWeaponHands","right")
+ changes.OnClientEvent:Fire({items=rows,revision=revision})
+ place(item(9),550,300);click(item(9),M1);assert(info.Visible and action.Visible)
+ action.Activated:Fire()
+ local upgradeGui=assert(ui:FindFirstChild("Game1WeaponUpgrade"));local overlay=assert(upgradeGui:FindFirstChild("WeaponUpgradeModal"));local card=overlay:FindFirstChild("Card")
+ local list=card:FindFirstChild("Weapons");local upgradeButton=card:FindFirstChild("Upgrade")
+ assert(overlay.Visible and overlay.BackgroundTransparency==1 and not overlay.Active and overlay.Size.X.Offset<=342 and #list:GetChildren()==2 and list:FindFirstChild("Weapon_bow") and not list:FindFirstChild("Weapon_pair"))
+ assert(list:FindFirstChild("Weapon_second-d").Position.Y.Offset==2 and list:FindFirstChild("Weapon_bow").Position.Y.Offset==60)
+ assert(list:FindFirstChild("Weapon_second-d"):FindFirstChild("Equipped").Text=="Equipped" and list.ScrollBarThickness==0)
+ assert(overlay.Size.Y.Offset==270)
+ character:SetAttribute("EquippedItemInstanceId","bow")
+ assert(list:FindFirstChild("Weapon_bow").Position.Y.Offset==2 and list:FindFirstChild("Weapon_bow"):FindFirstChild("Equipped"))
+ local dragHeader=card:FindFirstChild("Title");headerHits={dragHeader}
+ local prev=overlay.Position
+ dragHeader.InputBegan:Fire(point(M1,440,220));Input.InputChanged:Fire(point(MOVE,460,240));Input.InputEnded:Fire(point(M1,460,240))
+ assert(overlay.Position.X.Offset==prev.X.Offset+20 and overlay.Position.Y.Offset==prev.Y.Offset+20)
+ headerHits={}
+ list:FindFirstChild("Weapon_bow").Activated:Fire();upgradeButton.Activated:Fire()
+ assert(upgradeButton.Text=="Cancel" and upgradeButton.Interactable and upgradeButton.BackgroundColor3=="a52b2b" and upgradeButton.TextColor3=="ffffff")
+ advance(.4);upgradeButton.Activated:Fire()
+ assert(upgradeCalls==0 and rows[9].quantity==3 and upgradeButton.Text=="Upgrade")
+ advance(.1);upgradeButton.Activated:Fire()
+ advance(.6);assert(upgradeCalls==0 and upgradeButton.Text=="Cancel") -- old callback expired without committing
+ advance(.39);assert(upgradeCalls==0)
+ advance(.02);assert(upgradeCalls==1 and rows[9].quantity==2 and card:FindFirstChild("Result"):FindFirstChild("ResultRank").Text=="+3")
+ upgradeButton.Activated:Fire();upgradeButton.Activated:Fire();advance(1.01)
+ assert(upgradeCalls==2 and rows[9].quantity==1 and card:FindFirstChild("Result"):FindFirstChild("ResultRank").Text=="+2")
+ card:FindFirstChild("Dismiss").Activated:Fire();assert(not overlay.Visible)
+ assert(bindings.Assign(3,9))
+ panel:FindFirstChild("Close").Activated:Fire();assert(not panel.Visible)
+ Actions.callback("Game1DevInventoryHotbar",Enum.UserInputState.Begin,{KeyCode=codes.Three})
+ assert(overlay.Visible and upgradeGui.Enabled and not panel.Visible and upgradeGui.DisplayOrder==1002 and gui.DisplayOrder==21 and not ui:GetAttribute("Game1InventoryInputBlocked"))
+ local guard=mod("UiInputGuard")
+ for _,device in {M1,M2,TOUCH,Enum.UserInputType.MouseWheel} do
+  headerHits={};assert(not guard.BlocksWorldInput(point(device,10,10),false))
+  headerHits={card};assert(guard.BlocksWorldInput(point(device,10,10),false))
+ end
+ headerHits={}
+ list:FindFirstChild("Weapon_bow").Activated:Fire()
+ gui:FindFirstChild("InventoryToggle").Activated:Fire();assert(panel.Visible and overlay.Visible and guard.IsWorldSuspended())
+ panel:FindFirstChild("Close").Activated:Fire();assert(not panel.Visible and overlay.Visible and not guard.IsWorldSuspended())
+ assert(list:FindFirstChild("Weapon_bow"):FindFirstChild("Selection").Enabled)
+ local previousPage=bindings.Bound(1);onlyPage.Activated:Fire();assert(bindings.Bound(1)~=previousPage)
+ onlyPage.Activated:Fire();assert(bindings.Bound(1)==previousPage)
+ card:FindFirstChild("Dismiss").Activated:Fire();assert(not overlay.Visible and not upgradeGui.Enabled and not panel.Visible and gui.DisplayOrder==21 and not ui:GetAttribute("Game1InventoryInputBlocked"))
+ bindings.Clear(3)
+ gui:FindFirstChild("InventoryToggle").Activated:Fire();assert(panel.Visible)
+ rows[9]=nil;rows[10]=nil
+ character:SetAttribute("EquippedItemInstanceId",priorEquipped);character:SetAttribute("EquippedWeaponHands",priorHands)
+ for _,row in {d,c} do for _,key in {"upgradeGrade","upgradeScrollId","upgradeScrollCount","upgradeMax","upgradeChance","upgradeFailureRank","weaponAttack","upgradeRank"} do row[key]=nil end end
+ changes.OnClientEvent:Fire({items=rows,revision=revision})
+ table.clear(tweens)
+ print("PASS: actual scroll Use opens grade-filtered modal, delays RPC 1 s, consumes exact scroll, result from server, repeats and closes.")
+end
 click(item(6),M1);click(item(6),M1);advance(.31)
 assert(info.Visible and name.Text=="Meal" and eaten==0)
 click(item(6),TOUCH);assert(info.Visible and name.Text=="Meal" and desc.Text=="Restores health" and eaten==0)
@@ -809,7 +883,7 @@ do
    local angle=math.rad(gradient.Rotation)
    return x*math.cos(angle)+y*math.sin(angle)>0
   end
-  assert(not panel:FindFirstChild("Tab_skills").Visible and not panel:FindFirstChild("Tab_social").Visible)
+  assert(not panel:FindFirstChild("Tab_skills") and not panel:FindFirstChild("Tab_social"))
   local skillsToggle=assert(gui:FindFirstChild("SkillsToggle"))
   local emotesToggle=assert(gui:FindFirstChild("EmotesToggle"))
   assert(skillsToggle.Visible and emotesToggle.Visible)
@@ -910,7 +984,77 @@ mod("WalletHud").Start()
 wallet=assert(ui:FindFirstChild("Game1Wallet"));plate=assert(wallet:FindFirstChild("Gold"))
 coin=assert(plate:FindFirstChild("Coin"));place(coin,12,240)
 local phone=assert(ui:FindFirstChild("Game1DevInventory"))
-local mobileToggle=assert(phone:FindFirstChild("InventoryToggle"));assert(mobileToggle.Visible)
+local mobileToggle=assert(phone:FindFirstChild("InventoryToggle"));assert(not mobileToggle.Visible)
+local burger=assert(phone:FindFirstChild("MobileMenuToggle"))
+local menuOverlay=assert(phone:FindFirstChild("MobileNavigationOverlay"))
+local function openMobileBag()
+ burger.Activated:Fire()
+ assert(menuOverlay.Visible and mobileToggle.Visible and ui:GetAttribute("Game1InventoryInputBlocked"))
+ mobileToggle.Activated:Fire()
+ assert(not menuOverlay.Visible and not mobileToggle.Visible)
+end
+assert(burger.Visible and not menuOverlay.Visible)
+burger.Activated:Fire()
+assert(menuOverlay.Visible and phone.DisplayOrder==1000 and ui:GetAttribute("Game1InventoryInputBlocked"))
+local launchers={phone:FindFirstChild("QuestToggle"),phone:FindFirstChild("EmotesToggle"),phone:FindFirstChild("SkillsToggle"),mobileToggle}
+for i,b in ipairs(launchers) do
+ assert(b.Visible and b.ZIndex>menuOverlay.ZIndex)
+ if i>1 then assert(b.Position.X.Offset-b.Size.X.Offset-launchers[i-1].Position.X.Offset==10) end
+end
+menuOverlay.Activated:Fire()
+assert(not menuOverlay.Visible and not ui:GetAttribute("Game1InventoryInputBlocked"))
+local prevJournal=journalOpens
+burger.Activated:Fire();launchers[1].Activated:Fire()
+assert(journalOpens==prevJournal+1 and not menuOverlay.Visible and not ui:GetAttribute("Game1InventoryInputBlocked"))
+for _,b in ipairs(launchers) do assert(not b.Visible) end
+local mobileLibrary=assert(phone:FindFirstChild("ActionLibraryPanel"))
+local function openMobileLibrary(launcher)
+ burger.Activated:Fire();launcher.Activated:Fire()
+ assert(not menuOverlay.Visible and not phone:FindFirstChild("InventoryPanel").Visible and mobileLibrary.Visible)
+end
+openMobileLibrary(launchers[3]);mobileLibrary:FindFirstChild("Close").Activated:Fire()
+openMobileLibrary(launchers[2]);mobileLibrary:FindFirstChild("Close").Activated:Fire()
+local debug=assert(phone:FindFirstChild("MobileDebugToggle"))
+assert(not debug.Visible)
+local fakeDebug=Instance.new("ScreenGui");fakeDebug.Name="Game1DebugDockGui"
+local toggleRequest=Instance.new("BindableEvent");toggleRequest.Name="ToggleRequested";toggleRequest.Parent=fakeDebug
+local fired=0;toggleRequest.Event:Connect(function() fired+=1 end)
+fakeDebug.Parent=ui
+burger.Activated:Fire()
+assert(debug.Visible and debug.ZIndex>menuOverlay.ZIndex)
+debug.Activated:Fire()
+assert(fired==1 and not menuOverlay.Visible and not ui:GetAttribute("Game1InventoryInputBlocked"))
+fakeDebug:Destroy()
+assert(not debug.Visible)
+-- The common opener is the actual XP strip, not a guessed percentage.
+do
+ local health=Instance.new("ScreenGui");health.Name="Game1PlayerHealth";health.Parent=ui
+ local track=Instance.new("Frame");track.Name="HealthTrack";track.Parent=health
+ local xp=Instance.new("Frame");xp.Name="ProgressionTrack";xp.AbsolutePosition=Vector2.new(100,50);xp.AbsoluteSize=Vector2.new(214,17);xp.Parent=track
+ openMobileBag()
+ local bag=phone:FindFirstChild("InventoryPanel")
+ bag.AbsoluteSize=Vector2.new(330,260)
+ bag:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+ local top=height*bag.Position.Y.Scale+bag.Position.Y.Offset-bag.AbsoluteSize.Y/2
+ local bodyInset=34*bag.AbsoluteSize.Y/bag.Size.Y.Offset
+ assert(math.abs(top+bodyInset-69)<.01)
+ assert(bag:FindFirstChild("Close"):FindFirstChildOfClass("UIStroke"))
+ bag:FindFirstChild("Close").Activated:Fire()
+ openMobileLibrary(launchers[3])
+ mobileLibrary.AbsoluteSize=Vector2.new(250,160)
+ mobileLibrary:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+ local topLib=height*mobileLibrary.Position.Y.Scale+mobileLibrary.Position.Y.Offset-mobileLibrary.AbsoluteSize.Y/2
+ assert(math.abs(topLib-69)<.01)
+ assert(mobileLibrary:FindFirstChild("Close").Position.Y.Offset<0 and mobileLibrary:FindFirstChild("Close"):FindFirstChildOfClass("UIStroke"))
+ local header=mobileLibrary:FindFirstChild("ActionLibraryDragHeader")
+ headerHits={header}
+ local p=point(TOUCH,120,100);header.InputBegan:Fire(p)
+ p.Position=Vector2.new(152,136);Input.InputChanged:Fire(p);Input.InputEnded:Fire(p)
+ assert(mobileLibrary.Position.Y.Offset==topLib+36+mobileLibrary.AbsoluteSize.Y/2-height*mobileLibrary.Position.Y.Scale)
+ mobileLibrary:FindFirstChild("Close").Activated:Fire()
+ health:Destroy()
+end
+
 local touchBar=phone:FindFirstChild("Hotbar")
 local touchKey=touchBar:FindFirstChild("Shortcut1"):FindFirstChild("ShortcutKey")
 assert(not touchKey.Visible and touchKey.Text=="")
@@ -918,6 +1062,26 @@ local visible=0
 for i=1,10 do if touchBar:FindFirstChild("Shortcut"..i).Visible then visible+=1 end end
 assert(visible==5 and touchBar:FindFirstChild("Shortcut5").Position.Y.Offset==0)
 local controls=mod("MobileControlsView").Create(ui)
+assert(controls.left.pad.Visible)
+cache.GameOptionsRegistry.mobileUi={hideMoveStick=true}
+local hiddenControls=mod("MobileControlsView").Create(ui)
+assert(not hiddenControls.left.pad.Visible)
+hiddenControls.BeginStick(Vector2.new(45, height-60))
+assert(not hiddenControls.left.pad.Visible and hiddenControls.IsMoveZone(45,height-60,width,height))
+hiddenControls.RestStick()
+assert(not hiddenControls.left.pad.Visible and hiddenControls.attack.Visible)
+hiddenControls.gui:Destroy()
+cache.GameOptionsRegistry.mobileUi={hideMoveStick=true,showMoveStickOnPress=true}
+local pressControls=mod("MobileControlsView").Create(ui)
+assert(not pressControls.left.pad.Visible)
+pressControls.BeginStick(Vector2.new(45,height-60))
+assert(pressControls.left.pad.Visible and pressControls.IsMoveZone(45,height-60,width,height))
+pressControls.RestStick()
+assert(not pressControls.left.pad.Visible and pressControls.attack.Visible)
+pressControls.BeginStick(Vector2.new(45,height-60));pressControls.Layout()
+assert(not pressControls.left.pad.Visible)
+pressControls.gui:Destroy()
+cache.GameOptionsRegistry.mobileUi=nil
 local function checkHudBadge(object, offsetX)
  local badge=assert(object:FindFirstChild("HudIcon"))
  local back=assert(badge:FindFirstChild("BadgeBackground"))
@@ -960,6 +1124,17 @@ assert(aimOutline.Transparency==.65 and attackOutline.Transparency==1)
 assert(controls.aim.Size==size and controls.aim.Position==position)
 print("PASS: gold HUD and mobile autoattack share the published rim and circular material; inventory gold and ordinary attack remain unframed.")
 assert(phone.ScreenInsets==Enum.ScreenInsets.CoreUISafeInsets and controls.gui.ScreenInsets==phone.ScreenInsets)
+assert(wallet.ScreenInsets==Enum.ScreenInsets.DeviceSafeInsets and plate.Position.Y.Offset==74)
+assert(coin.AnchorPoint.X==0 and coin.Position.X.Scale==0 and plate:FindFirstChild("AmountBackground").Position.X.Offset==coin.Size.X.Offset+2)
+do
+ testSafe={Min=Vector2.new(20,58),Max=Vector2.new(410,798),Device={Min=Vector2.new(20,6),Max=Vector2.new(410,798)}}
+ phone:GetPropertyChangedSignal("AbsolutePosition"):Fire()
+ local top=mod("MobileLayout").MobileTopRight(width,height,0,0)
+ assert(burger.Position.Y.Offset==-52 and burger.Position.X.Offset==-2 and burger.Size.X.Offset==top.menu)
+ assert(menuOverlay.Position.Y.Offset==-52 and menuOverlay.Size.Y.Offset==792)
+ testSafe=nil
+ phone:GetPropertyChangedSignal("AbsolutePosition"):Fire()
+end
 assert(not phone.ClipToDeviceSafeArea and controls.gui.ClipToDeviceSafeArea)
 local function rectangle(widget,origin)
  local a=widget.AnchorPoint or Vector2.zero
@@ -987,9 +1162,31 @@ local function checkFooter(origin)
  end
  assert(not controls.gui:FindFirstChild("Skill1"))
  local walletBox=rectangle(plate,origin)
+ local menuBox=rectangle(burger,origin)
+ local autoBox=rectangle(controls.aim,origin)
+ assert(walletBox.x==origin.X+20 and walletBox.y==origin.Y+74)
+ assert(menuBox.right==origin.X+width-2 and menuBox.y==origin.Y)
+ assert(math.abs(autoBox.x-frame.right-4)<=1 and math.abs((autoBox.y+autoBox.bottom-frame.y-frame.bottom)/2)<=1)
+ local attackBox,jumpBox=rectangle(controls.attack,origin),rectangle(controls.jump,origin)
+ local dx=(attackBox.x+attackBox.right-jumpBox.x-jumpBox.right)/2
+ local dy=(jumpBox.y+jumpBox.bottom-attackBox.y-attackBox.bottom)/2
+ assert(dx>0 and dy>0 and math.abs(dx-dy)<=1)
+ assert(math.abs(math.sqrt(dx*dx+dy*dy)-(attackBox.right-attackBox.x+jumpBox.right-jumpBox.x)/2-3)<=1)
  assert(noOverlap(frame,walletBox) and noOverlap(walletBox,rectangle(controls.left.pad,origin)))
  assert(touchBar:FindFirstChild("Shortcut5").Visible and not touchBar:FindFirstChild("Shortcut6").Visible)
  return frame
+end
+-- Maximum authored controls must fit even on short landscape safe areas.
+for _,d in {{240,180},{320,240},{568,240},{739,300},{811,396},{390,740},{240,400},{768,950},{1024,700}} do
+ local w,h=d[1],d[2]
+ for _,r in {{},{Attack=144,Jump=88,Aim=88,Quickbar=72,ActionShortcuts=72,HotbarPage=72},{Attack=72,Jump=34,Aim=54,Quickbar=40,ActionShortcuts=27}} do
+  local b=mod("MobileLayout").Resolve(w,h,true,r)
+  for _,a in {b.attack,b.jump,b.aim,table.unpack(b.skills)} do
+   assert(a.x>=0 and a.y>=0 and a.x+a.size<=w and a.y+a.size<=h, string.format("HUD outside %dx%d",w,h))
+  end
+  local left=w-b.aim.x-b.aim.size
+  assert(left>=(w+b.footer.width)/2+3)
+ end
 end
 local dimensions={{390,740,8,31},{844,390,42,0},{320,520,0,38},{568,320,18,0},{1024,700,25,24}}
 for _,d in ipairs(dimensions) do
@@ -1000,10 +1197,13 @@ for _,d in ipairs(dimensions) do
  phone:GetPropertyChangedSignal("AbsoluteSize"):Fire()
  controls.Layout() -- same relayout entry the real MobileInputController calls
  local baseline=checkFooter(origin)
+ assert(controls.IsMoveZone(controls.left.pad.Position.X.Offset,height+controls.left.pad.Position.Y.Offset,width,height))
  if width>=680 then
   local old=mod("MobileLayout").Resolve(width,height)
-  assert(controls.attack.Position.Y.Offset==-old.attack.y)
-  assert(controls.left.pad.Position.Y.Offset==-old.margin-old.stick/2)
+  assert(controls.jump.Position.Y.Offset==-5)
+   local delta=(old.attack.size/2+old.jump.size/2+3)/math.sqrt(2)
+   assert(controls.attack.Position.Y.Offset==-math.floor(5+delta+old.jump.size/2-old.attack.size/2+.5))
+  assert(controls.left.pad.Position.Y.Offset==-old.margin-old.stick/2-math.floor(old.stick*.7+.5))
  end
  for i=1,8 do
   Input.PreferredInput=if i%2==0 then Enum.PreferredInput.Touch else Enum.PreferredInput.KeyboardAndMouse
@@ -1028,7 +1228,7 @@ local mobileBag=phone:FindFirstChild("InventoryPanel"):FindFirstChild("Inventory
 local mobileStack=mobileBag:FindFirstChild("Item2")
 cornerBadge(mobileStack:FindFirstChild("ItemCount"),mobileStack)
 local phoneBag=phone:FindFirstChild("InventoryPanel")
-mobileToggle.Activated:Fire();assert(phoneBag.Visible)
+openMobileBag();assert(phoneBag.Visible)
 assertInventoryTone(phoneBag,phone:FindFirstChild("InventoryItemInfo"))
 do
  local footer=assert(phoneBag:FindFirstChild("InventoryPages"))
@@ -1038,14 +1238,12 @@ do
  next.Activated:Fire();assert(prev.Interactable and not next.Interactable)
  prev.Activated:Fire()
 end
-local mt=assert(phoneBag:FindFirstChild("QuestToggleMobile"))
+assert(not phoneBag:FindFirstChild("QuestToggleMobile"))
 local close=assert(phoneBag:FindFirstChild("Close"))
 assert(close.TextWrapped and close.TextTruncate==Enum.TextTruncate.None)
 assert(phoneBag:FindFirstChild("Tab_all").TextWrapped and phoneBag:FindFirstChild("Tab_all").TextTruncate==Enum.TextTruncate.None)
-assert(mt.Visible and mt.Parent==phoneBag and not phone:FindFirstChild("QuestToggle").Visible)
-assert(mt.Position.X.Offset==phoneBag.Size.X.Offset-close.Position.X.Offset-close.Size.X.Offset)
-assert(mt.Position.Y.Scale==1 and mt.Position.Y.Offset==-15 and close.Position.Y.Offset==0)
-mt.Activated:Fire();assert(journalOpens==2)
+assert(not phone:FindFirstChild("QuestToggle").Visible and close.Position.Y.Offset==0)
+assert(journalOpens==2)
 local mh=assert(phoneBag:FindFirstChild("InventoryDragHeader"))
 phoneBag.AbsoluteSize=Vector2.new(350,160) -- Actual already scaled bounds returned by the engine.
 phoneBag:GetPropertyChangedSignal("AbsoluteSize"):Fire()
@@ -1055,7 +1253,7 @@ local dragTouch=point(TOUCH,210,270);mh.InputBegan:Fire(dragTouch)
 Input.InputChanged:Fire(point(TOUCH,390,400))
 assert(phoneBag.Position.Y.Offset==baseY)
 dragTouch.Position=Vector2.new(210,308);Input.InputChanged:Fire(dragTouch)
-assert(phoneBag.Position.Y.Offset==baseY+38 and mt.Parent==phoneBag)
+assert(phoneBag.Position.Y.Offset==baseY+38)
 local bodyPress=point(TOUCH,229,199)
 Input.InputEnded:Fire(bodyPress)
 dragTouch.Position=Vector2.new(210,313);Input.InputChanged:Fire(dragTouch)
@@ -1064,7 +1262,7 @@ phoneBag:FindFirstChild("Close").Activated:Fire()
 phoneBag:GetPropertyChangedSignal("Visible"):Fire()
 dragTouch.Position=Vector2.new(210,390);Input.InputChanged:Fire(dragTouch)
 assert(phoneBag.Position.Y.Offset==baseY+43)
-mobileToggle.Activated:Fire();assert(phoneBag.Visible)
+openMobileBag();assert(phoneBag.Visible)
 -- Exercise the installed window/handle at both orientations with nonzero insets.
 local function edgeDrag(handle,mouse,dx,dy)
  local p=point(if mouse then M1 else TOUCH,115,180)
@@ -1125,12 +1323,13 @@ assert(l>-200 and t>0)
 phoneBag:FindFirstChild("Close").Activated:Fire()
 phoneBag:GetPropertyChangedSignal("Visible"):Fire()
 assert(not phone:FindFirstChild("WindowEdgeGrip").Visible)
-mobileToggle.Activated:Fire();assert(phoneBag.Visible)
+openMobileBag();assert(phoneBag.Visible)
 local fish=mobileBag:FindFirstChild("Item2");place(fish,230,200)
 click(fish,TOUCH);assert(phone:FindFirstChild("InventoryItemInfo").Visible)
 phone:FindFirstChild("InventoryItemInfo"):FindFirstChild("Dismiss").Activated:Fire()
 commit("pair")
 phone.AbsolutePosition=Vector2.new(0,0)
+testSafe=nil -- restore the live viewport mock after the fixed drag geometry fixture
 local offhand=phoneBag:FindFirstChild("WeaponHands"):FindFirstChild("Weapon_left")
 local short4=touchBar:FindFirstChild("Shortcut4")
 place(offhand,55,280);place(short4,180,650)
@@ -1165,7 +1364,7 @@ assert(not phoneHint.Visible)
 -- Packing is the same view in phone mode; touch at the packed position
 -- opens the item with its original slot and GUID, not the underlying gap.
 commit("")
-mobileToggle.Activated:Fire();assert(phoneBag.Visible)
+openMobileBag();assert(phoneBag.Visible)
 setRows({ax5,tool1,gold13})
 local pocket=mobileBag
 local packedTool=pocket:FindFirstChild("Item5")
@@ -1189,15 +1388,10 @@ do
    return overlay and overlay.Visible or false
   end
   local function textOf(button)return assert(skillMask(button):FindFirstChild("RemainingSeconds")) end
-  local skillsTab=phoneBag:FindFirstChild("Tab_skills")
-  local tabArt=skillsTab:FindFirstChild("HudIcon")
-  local tabImage=tabArt:FindFirstChild("HudIcon"):FindFirstChild("AtlasSprite")
-  tabImage.IsLoaded=false;tabImage:GetPropertyChangedSignal("IsLoaded"):Fire()
-  assert(skillsTab.Visible and skillsTab.Text~="" and skillsTab.TextTransparency==0 and not tabArt.Visible)
-  tabImage.IsLoaded=true;tabImage:GetPropertyChangedSignal("IsLoaded"):Fire()
-  assert(skillsTab.TextTransparency==1 and tabArt.Visible)
-  skillsTab.Activated:Fire()
-  local phoneSkill=assert(phoneBag:FindFirstChild("Inventory"):FindFirstChild("SkillGrid"):FindFirstChild("Skill1"))
+  phoneBag:FindFirstChild("Close").Activated:Fire()
+  openMobileLibrary(launchers[3])
+  local book=mobileLibrary:FindFirstChild("ActionLibraryGrid")
+  local phoneSkill=assert(book:FindFirstChild("SkillGrid"):FindFirstChild("Skill1"))
   local phoneShort1=assert(touchBar:FindFirstChild("Shortcut1"))
   place(phoneSkill,245,225);place(phoneShort1,180,650)
   drop(phoneSkill,phoneShort1,TOUCH)
@@ -1233,21 +1427,32 @@ do
   bindings.AssignSkill(7,{skillId="town_teleport",slug="town_teleport",iconKey="skill.town_teleport"})
   changes.OnClientEvent:Fire({items=rows,revision=revision})
   assert(not touchBar:FindFirstChild("Shortcut7").Visible and not skillMask(touchBar:FindFirstChild("Shortcut7")))
-  phoneBag:FindFirstChild("Tab_social").Activated:Fire()
-  local emote=phoneBag:FindFirstChild("Inventory"):FindFirstChild("SocialList"):FindFirstChild("wave")
+  openMobileLibrary(launchers[2])
+  local emote=book:FindFirstChild("SocialList"):FindFirstChild("wave")
   local bow=emote.Parent:FindFirstChild("bow")
-  assertBookParity(bow,phoneSkill)
+  local socialScale=mobileLibrary:FindFirstChildOfClass("UIScale").Scale
+  assert(math.abs((66-bow.Size.X.Offset)*socialScale-2)<.01)
+  local clap=emote.Parent:FindFirstChild("clap")
+  local dance=emote.Parent:FindFirstChild("dance")
+  assert(math.abs((clap.Position.X.Offset-bow.Size.X.Offset)*socialScale-2)<.01)
+  assert(math.abs((dance.Position.Y.Offset-bow.Size.Y.Offset)*socialScale-2)<.01 and dance.Position.X.Offset==0)
+  assert(emote.Position.X.Offset==2*clap.Position.X.Offset and emote.Position.Y.Offset==2*dance.Position.Y.Offset)
+  local socialArt=assert(bow:FindFirstChildOfClass("ImageLabel"))
+  assert(socialArt.Size.X.Offset==bow.Size.X.Offset-2*math.ceil(3/socialScale))
+  assert(socialArt.Size.X.Offset>art(phoneSkill).Size.X.Offset)
+  mobileLibrary:FindFirstChild("Close").Activated:Fire()
+  openMobileBag()
   phoneBag:FindFirstChild("Tab_keys").Activated:Fire()
   assertKeyTone(phoneBag,phoneSkill,bow,true)
   assert(assignmentFrame(dock1))
-  phoneBag:FindFirstChild("Tab_social").Activated:Fire()
+  openMobileLibrary(launchers[2])
   place(emote,305,270)
   click(emote,TOUCH);assert(lastEmote=="hi")
   drop(emote,dock2,TOUCH)
   assert(bindings.BoundItem(2,true).socialSlot=="hi")
   local previous=lastEmote;click(dock2,TOUCH);assert(lastEmote==previous)
   bindings.SetPage(2);assert(bindings.BoundItem(1,true).skillId=="town_teleport");bindings.SetPage(1)
-  phoneBag:FindFirstChild("Close").Activated:Fire()
+  mobileLibrary:FindFirstChild("Close").Activated:Fire()
   assert(not assignmentFrame(phoneShort1) and not assignmentFrame(dock1) and not assignmentFrame(dock2))
   assert(phoneShort1.ZIndex==originalHotZ and touchPage.ZIndex==originalPageZ)
   assert(shown(phoneShort1) and shown(dock1) and not shown(phoneSkill))
@@ -1261,7 +1466,7 @@ do
   assert(not bindings.BoundItem(1,true) and skillRequest.last==before)
   local catch={slot=9,itemId=76,slug="fish_herring",name="Herring",iconKey="",quantity=8,quality=4,kind="material"}
   setRows({ax5,tool1,gold13,catch})
-  mobileToggle.Activated:Fire()
+  openMobileBag()
   phoneBag:FindFirstChild("Tab_all").Activated:Fire()
   local caught=pocket:FindFirstChild("Item9")
   local rim=caught:FindFirstChildOfClass("UIStroke")
@@ -1314,7 +1519,7 @@ local function checkHudProfiles()
  width,height=390,740
  wallet:GetPropertyChangedSignal("AbsoluteSize"):Fire()
  assert(coin.Size.X.Offset==84 and plate.Size.Y.Offset==84)
- assert(coin.Position.X.Offset==-12 and coin.Position.Y.Offset==6)
+ assert(coin.Position.X.Scale==0 and coin.AnchorPoint.X==0 and coin.Position.X.Offset==-12 and coin.Position.Y.Offset==6)
  local amountPlate=assert(plate:FindFirstChild("AmountBackground"))
  assert(amountPlate.Position.X.Offset==86 and amountPlate.Position.Y.Offset==26)
  assert(framed(coin)) -- Baseline render still has its original frame until switching form factor.
@@ -1335,9 +1540,11 @@ local function checkHudProfiles()
   end
   local bag=bank.Gui:FindFirstChild("InventoryPanel")
   local s=bag:FindFirstChildOfClass("UIScale").Scale
-  local skills,social=bag:FindFirstChild("Tab_skills"),bag:FindFirstChild("Tab_social")
-  assert(skills.Visible and social.Visible and glyph(skills).Size.X.Scale==.74 and glyph(social).Size.X.Scale==.85)
-  assert(skills.Size.X.Offset*s<=21.01 and social.Size.X.Offset*s<=19.01)
+  assert(not bag:FindFirstChild("Tab_skills") and not bag:FindFirstChild("Tab_social"))
+  bank.SetMenuOpen(true)
+  local skills,social=bank.LibraryToggles.skills,bank.LibraryToggles.social
+  assert(skills.Visible and social.Visible and glyph(skills).Size.X.Scale==1 and glyph(social).Size.X.Scale==1)
+  assert(skills.Size.X.Offset==21 and social.Size.X.Offset==19)
   bank.Gui:Destroy()
   cache.DevInventoryView=original
  end
@@ -1396,29 +1603,28 @@ local function checkHudProfiles()
   bindings.Attack,bindings.Jump,bindings.FrameBadge=nil,nil,nil
   art.StandaloneBindings=nil;attack.frameEnabled=nil;jump.backgroundOnly=nil
  end
- local quest=assert(phoneBag:FindFirstChild("QuestToggleMobile"))
+ local quest=assert(phone:FindFirstChild("QuestToggle"))
  Input:GetPropertyChangedSignal("TouchEnabled"):Fire()
  plate.AbsolutePosition=Vector2.new(12,510)
  plate:GetPropertyChangedSignal("AbsolutePosition"):Fire()
- assert(mobileToggle.Size.X.Offset==72 and mobileToggle.Position.Y.Offset==498)
+ assert(mobileToggle.Size.X.Offset==72 and not mobileToggle.Visible and burger.Position.X.Offset==-2)
  do
   local page=touchBar:FindFirstChild("HotbarPage")
   assert(page.Text=="" and page.Size.X.Offset==36 and page.Position.X.Offset==-27 and page.Position.Y.Offset==6)
   assert(not phone:FindFirstChild("SkillsToggle").Visible and not phone:FindFirstChild("EmotesToggle").Visible)
  end
  local panelScale=phoneBag:FindFirstChildOfClass("UIScale").Scale
- assert(math.abs(quest.Size.X.Offset*panelScale-54)<1,quest.Size.X.Offset*panelScale)
+ assert(quest.Size.X.Offset==54 and not quest.Visible)
  assert(mobileRight.BackgroundColor3==phoneBag:FindFirstChild("Equipment_head").BackgroundColor3 and mobileRight.BackgroundTransparency==0)
  assert(frac(mobileRight:FindFirstChildOfClass("UICorner").CornerRadius.Offset*panelScale,2))
- assert(frac((quest.Position.X.Offset-18)*panelScale,15) and frac((quest.Position.Y.Offset+15)*panelScale,-10))
  assert(artwork(mobileToggle).Size.X.Scale==1 and glyph(mobileToggle).Size.X.Scale==.6 and framed(mobileToggle))
  local freshGui=Instance.new("ScreenGui");freshGui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets;freshGui.Parent=ui
  local freshPanel=mod("InventoryPanel").Create(freshGui,mod("DevInventoryConfig"))
- local freshQuest=freshPanel.QuestButtons[2]
+ local freshQuest=freshPanel.QuestButtons[1]
  local freshScale=freshPanel.Resize(width,height,true)
  freshPanel.Root.AbsoluteSize=Vector2.new(345,250);freshPanel.Root:GetPropertyChangedSignal("AbsoluteSize"):Fire()
  assert(freshPanel.Root.Position.Y.Offset==-75)
- assert(math.abs(freshQuest.Size.X.Offset*freshScale-54)<1)
+ assert(not freshQuest.Visible and not freshPanel.Root:FindFirstChild("QuestToggleMobile"))
  assert(artwork(freshQuest).Size.X.Scale==1 and glyph(freshQuest).Size.X.Scale==.5 and framed(freshQuest))
  freshGui:Destroy()
  local settings=Instance.new("TextButton");settings.Size=UDim2.fromOffset(44,44)
@@ -1500,8 +1706,8 @@ local function checkHudProfiles()
  coin.AbsoluteSize=Vector2.new(coin.Size.X.Offset,coin.Size.Y.Offset) -- Native layout updates absolute size.
  plate:GetPropertyChangedSignal("AbsoluteSize"):Fire()
  assert(coin.Size.X.Offset==44 and plate.Size.Y.Offset==44 and amountPlate.Position.X.Offset==46)
- assert(mobileToggle.Size.X.Offset==57 and not mobileToggle:FindFirstChild("HudIcon"):FindFirstChild("BadgeBackground").Active)
- assert(mobileToggle.Position.X.Offset==plate.AbsolutePosition.X-phone.AbsolutePosition.X+coin.AbsoluteSize.X/2+13)
+ assert(mobileToggle.Size.X.Offset==54 and not mobileToggle:FindFirstChild("HudIcon"):FindFirstChild("BadgeBackground").Active)
+ assert(burger.Position.X.Scale==1 and burger.Position.X.Offset==-2)
  settingsView.Resize(settings,width,height)
  assert(framed(settings) and artwork(settings).Size.X.Scale==1 and settings.Size.X.Offset==44 and not settings.ClipsDescendants)
  configured.gui:Destroy()
@@ -1586,7 +1792,7 @@ do
   local surface=fresh.Root:FindFirstChild("InventorySurface")
   assert(math.abs(gearSlot.Size.X.Offset*scale-(40.2*scale+4))<.001)
   assert(math.abs(fresh.Close.Size.X.Offset*scale-34*scale)<.001)
-  assert(math.abs(fresh.Tabs.skills.Size.Y.Offset*scale-32*scale)<.001)
+  assert(math.abs(fresh.Tabs.all.Size.Y.Offset*scale-32*scale)<.001)
   assert(math.abs((fresh.Tabs.all.Position.Y.Offset-surface.Position.Y.Offset)*scale-5)<.001)
   assert(fresh.Close.Position.Y.Offset+fresh.Close.Size.Y.Offset<surface.Position.Y.Offset)
   assert(not fresh.Root:FindFirstChild("Title"))
@@ -1627,20 +1833,21 @@ do
  assert(liveShort.Visible and not phoneBag.Visible)
  -- Real MobileInputController, UiInputGuard and actual View nodes. This fixture
  -- models native hit-testing of visible transparent Frames as well as buttons.
- Input.TouchStarted,Input.TouchMoved,Input.TouchEnded=sig(),sig(),sig()
+ Input.TouchStarted,Input.TouchMoved,Input.TouchEnded,Input.TouchPinch=sig(),sig(),sig(),sig()
+ Input.GetMouseLocation=function()return Vector2.new(origin.X+width*.62,origin.Y+height*.31)end
  Input.TextBoxFocused,Input.TextBoxFocusReleased=sig(),sig()
  GuiService.MenuOpened,GuiService.MenuClosed=sig(),sig()
  for _, old in ui:GetChildren() do
   if old.Name=="Game1MobileControls" then old:Destroy() end
  end
  character.Parent=Instance.new("Folder")
- local moving,look=0,0
+ local moving,look,pinches=0,0,0
  mod("MobileInputController").Start({
   SetTouchMovement=function(axis,held) if held and axis.Magnitude>0 then moving+=1 end end,
   SetTouchJumpHeld=function()end,RequestJump=function()end,
  },{
   AutoAimTarget=function()return nil end,ToggleAutoAim=function()end,AutoAimChanged=function()end,
-  RotateTouch=function(delta) if delta.Magnitude>0 then look+=1 end end,PinchZoom=function()end,
+  RotateTouch=function(delta) if delta.Magnitude>0 then look+=1 end end,PinchZoom=function()pinches+=1 end,
  },{
   SetAttackHeld=function()end,SetAutomaticAttack=function(enabled)return enabled end,
   AutomaticAttackChanged=function()end,RequestAttack=function()end,
@@ -1662,6 +1869,21 @@ do
   return out
  end
  local getHits=ui.GetGuiObjectsAtPosition;ui.GetGuiObjectsAtPosition=hits
+ Input.TouchPinch:Fire({},1,0,Enum.UserInputState.Begin,true)
+ Input.TouchPinch:Fire({},1.25,0,Enum.UserInputState.Change,true)
+ Input.TouchPinch:Fire({},1.25,0,Enum.UserInputState.End,true)
+ assert(pinches==1,"native Studio pinch was not routed")
+ local p1=point(TOUCH,origin.X+width*.60,origin.Y+height*.32)
+ local p2=point(TOUCH,origin.X+width*.72,origin.Y+height*.35)
+ function p1:GetPropertyChangedSignal()return sig()end
+ function p2:GetPropertyChangedSignal()return sig()end
+ Input.TouchStarted:Fire(p1,false);Input.TouchStarted:Fire(p2,false)
+ Input.TouchPinch:Fire({},1,0,Enum.UserInputState.Begin,true)
+ Input.TouchPinch:Fire({},1.2,0,Enum.UserInputState.Change,true)
+ assert(pinches==1,"native event duplicated a two-touch gesture")
+ Input.TouchEnded:Fire(p1,false);Input.TouchEnded:Fire(p2,false)
+ Input.TouchPinch:Fire({},1.2,0,Enum.UserInputState.End,true)
+
  local function dragWorld(x,y)
   local finger=point(TOUCH,x,y)
   local changed=sig();function finger:GetPropertyChangedSignal()return changed end
@@ -1678,7 +1900,7 @@ do
  local short=rectangle(liveShort,origin)
  dragWorld((short.x+short.right)*.5,(short.y+short.bottom)*.5)
  assert(look==1 and moving==oldMoves,"an actual skill shortcut leaked touch to the world")
- mobileToggle.Activated:Fire()
+ openMobileBag()
  assert(phoneBag.Visible and not touchGui.Enabled)
  phoneBag:FindFirstChild("Tab_all").Activated:Fire()
  assert(liveShort.Visible and assignmentFrame(liveShort))
@@ -1726,8 +1948,54 @@ do
  assert(popup.Use.Position.Y.Offset+popup.Use.Size.Y.Offset<=box.Size.Y.Offset-10)
  popup.Render({itemId=76,slug="fish_herring",name="Herring",quantity=5,quality=2,kind="material"},nil,false)
  assert(box.Size.Y.Offset<165 and scroll.Visible and not popup.Use.Visible)
+ popup.Resize(390,300,1,true)
+ local blade={itemId=202,slug="test_bow",name="Bow",quantity=1,kind="weapon",upgradeRank=2,upgradeScrollId=94,upgradeScrollCount=3,upgradeGrade="D",upgradeChance=90,upgradeFailureRank=2,upgradeMax=10,weaponAttack=23}
+ popup.Render(blade,"equip",false)
+ assert(popup.Upgrade.Visible and popup.Upgrade.Interactable and popup.Upgrade.Text:find("+3",1,true) and popup.Upgrade.Text:find("90%",1,true))
+ assert(box:FindFirstChild("ItemName").Text:find("+2",1,true) and box:FindFirstChild("UpgradeWarning").Text:find("+2",1,true))
+ assert(popup.Upgrade.Position.Y.Offset+popup.Upgrade.Size.Y.Offset<=box.Size.Y.Offset-10)
+ blade.upgradeScrollCount=0;popup.Render(blade,"equip",false);assert(not popup.Upgrade.Interactable)
+ blade.upgradeScrollCount=1;popup.Render(blade,"equip",true);assert(not popup.Upgrade.Interactable)
  cache.ItemCatalog.Get=oldGet
  box:Destroy()
+end
+do
+ local modalGui=Instance.new("ScreenGui");modalGui.Parent=ui
+ local confirmed,closed=nil,false
+ local modal=mod("WeaponUpgradeModal").Create(modalGui,mod("DevInventoryConfig"),cache.EnchantPresetData.presentation,function()closed=true end,function(r)confirmed=r end)
+ local overlay=modalGui:FindFirstChild("WeaponUpgradeModal");local card=overlay:FindFirstChild("Card")
+ local list=card:FindFirstChild("Weapons");local action=card:FindFirstChild("Upgrade")
+ local blade={slot=1,itemId=202,slug="test_bow",name="Bow",quantity=1,instanceId="bow",upgradeRank=2,upgradeMax=10,upgradeChance=90,upgradeFailureRank=2,upgradeScrollId=94}
+ local sword=table.clone(blade);sword.instanceId="sword";sword.upgradeRank=0
+ modal.Open("D",nil);modal.Update({blade,sword},2)
+ local actualW,actualH=width,height;width,height=1280,720;modalGui:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+ assert(overlay.Size.Y.Offset==270 and not list.ScrollingEnabled and list.ScrollBarThickness==0)
+ local axe=table.clone(blade);axe.instanceId="axe"
+ local dagger=table.clone(blade);dagger.instanceId="dagger"
+ modal.Update({blade,sword,axe,dagger},2)
+ assert(overlay.Size.Y.Offset==328 and list.Size.Y.Offset==176 and list.CanvasSize.Y.Offset==234 and list.ScrollingEnabled and list.ScrollBarThickness==4)
+ modal.Update({blade,sword,axe},2)
+ assert(overlay.Size.Y.Offset==328 and not list.ScrollingEnabled and list.ScrollBarThickness==0)
+ modal.Update({blade,sword},2)
+ assert(overlay.Size.Y.Offset==270)
+ local resultTap=card:FindFirstChild("ResultContinueTap")
+ assert(not resultTap.Visible)
+ assert(overlay.Visible and card:FindFirstChild("Title").Text=="Upgrade Weapon D" and #list:GetChildren()==2 and not action.Interactable)
+ list:FindFirstChild("Weapon_bow").Activated:Fire()
+ assert(list:FindFirstChild("Weapon_bow"):FindFirstChild("Selection").Enabled and not list:FindFirstChild("Weapon_sword"):FindFirstChild("Selection").Enabled and action.Interactable)
+ assert(tweens[#tweens].info.time==.35 and tweens[#tweens].info.repeatCount==-1)
+ action.Activated:Fire();assert(confirmed==blade)
+ modal.Begin();assert(action.Interactable and action.Text=="Cancel" and not card:FindFirstChild("Dismiss").Interactable and tweens[#tweens].info.time==1)
+ modal.Commit();assert(not action.Interactable and action.Text=="Applying...")
+ modal.Result(blade,{success=true,rank=3});assert(card:FindFirstChild("Result").Visible and card:FindFirstChild("Result"):FindFirstChild("ResultRank").Text=="+3")
+ local newer=table.clone(blade);newer.upgradeRank=3;modal.Update({newer,sword},1);assert(resultTap.Visible);resultTap.Activated:Fire();assert(not resultTap.Visible)
+ assert(list.Visible and list:FindFirstChild("Weapon_bow"):FindFirstChild("Name").Text=="Bow +3")
+ modal.Begin();modal.Result(newer,{success=false,rank=2});assert(card:FindFirstChild("Result"):FindFirstChild("ResultRank").Text=="+2")
+ modal.Update({sword},0);resultTap.Activated:Fire();assert(not action.Interactable and #list:GetChildren()==1 and overlay.Size.Y.Offset==212 and not resultTap.Visible)
+ width,height=actualW,actualH
+ card:FindFirstChild("Dismiss").Activated:Fire();assert(closed);modal.Hide();assert(not overlay.Visible)
+ modalGui:Destroy()
+ print("PASS: scroll grade modal, two independent selectable weapons, gold flash, 1s progress, compact 1/2/3 rows, scroll beyond three, click-anywhere receipt, refresh.")
 end
 return true
 `;

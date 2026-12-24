@@ -10,9 +10,9 @@ function SpatialRoot.IsCustom(player: Player): boolean
     return character ~= nil and character:GetAttribute("CustomCharacter") == true
 end
 
-function SpatialRoot.Get(player: Player): BasePart?
-    local character = player.Character
-    if not character or not character:IsDescendantOf(Workspace) then return nil end
+-- Resolve a known character model (also usable by local visual preview clones).
+function SpatialRoot.ForCharacter(character: Model?): BasePart?
+    if not character then return nil end
 
     if character:GetAttribute("CustomCharacter") == true then
         if character:GetAttribute("LifeState") ~= "Alive" then return nil end
@@ -25,6 +25,12 @@ function SpatialRoot.Get(player: Player): BasePart?
     if not humanoid or humanoid.Health <= 0 then return nil end
     local root = character:FindFirstChild("HumanoidRootPart") or character.PrimaryPart
     return if root and root:IsA("BasePart") then root else nil
+end
+
+function SpatialRoot.Get(player: Player): BasePart?
+    local character = player.Character
+    if not character or not character:IsDescendantOf(Workspace) then return nil end
+    return SpatialRoot.ForCharacter(character)
 end
 
 return table.freeze(SpatialRoot)

@@ -2,10 +2,10 @@
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
+local RunService = game:GetService("RunService")
 local UiInputGuard = require(script.Parent.Parent:WaitForChild("UiInputGuard"))
 local Mobile = script.Parent:WaitForChild("mobile")
 local View = require(Mobile:WaitForChild("MobileControlsView"))
-local Layout = require(Mobile:WaitForChild("MobileLayout"))
 local ActionTouches = require(Mobile:WaitForChild("MobileActionTouches"))
 local ActionRegistry = require(Mobile:WaitForChild("MobileActionRegistry"))
 
@@ -31,6 +31,7 @@ function MobileInputController.Start(movementController: any, cameraController: 
     local lookPositions: {[InputObject]: Vector2} = {}
     local cancellation: {[InputObject]: RBXScriptConnection} = {}
     local pinchGap: number? = nil
+    local simulatorPinchScale: number? = nil
     local pinchLocked = false
     local menuOpen = GuiService.MenuIsOpen
     local character: Model? = nil
@@ -75,6 +76,7 @@ function MobileInputController.Start(movementController: any, cameraController: 
         table.clear(lookFingers)
         table.clear(lookPositions)
         pinchGap = nil
+        simulatorPinchScale = nil
         pinchLocked = false
     end
 
@@ -185,7 +187,7 @@ function MobileInputController.Start(movementController: any, cameraController: 
         local size = gui.AbsoluteSize
         if gameplay and (point.X < 0 or point.Y < 0 or point.X > size.X or point.Y > size.Y) then return end
         -- The hidden gameplay GUI must not reserve a movement zone after death.
-        if gameplay and Layout.IsMoveZone(point.X, point.Y, size.X, size.Y) then
+        if gameplay and view.IsMoveZone(point.X, point.Y, size.X, size.Y) then
             if left.input then return end
             left.input = input
             left.center = position
@@ -224,6 +226,31 @@ function MobileInputController.Start(movementController: any, cameraController: 
             pinchGap = currentGap
         end
     end)
+    -- Some Device Simulator gesture shortcuts produce a native pinch event
+    -- instead of two independently delivered touch moves. Never apply both.
+    if RunService:IsStudio() then
+        UserInputService.TouchPinch:Connect(function(_,scale,_,state,_processed)
+            if state==Enum.UserInputState.End or state==Enum.UserInputState.Cancel then
+                simulatorPinchScale=nil
+                if #lookFingers==0 then pinchLocked=false end
+                return
+            end
+            if #lookFingers>=2 or left.input or actions.Held("Attack") or actions.Held("Jump")
+                or actions.Held("Aim") or not cameraActive() or UiInputGuard.BlocksWorldInput(nil,false)
+                or type(scale)~="number" or scale<=0 or scale~=scale or scale==math.huge then
+                simulatorPinchScale=nil
+                return
+            end
+            local previous=simulatorPinchScale
+            simulatorPinchScale=scale
+            if state==Enum.UserInputState.Change and previous then
+                -- Normalize the two relative scales into valid gap units.
+                local ratio=math.clamp(previous/scale,.7,1.4)
+                cameraController.PinchZoom(100*ratio,100)
+                if #lookFingers==1 then pinchLocked=true end
+            end
+        end)
+    end
     UserInputService.TouchEnded:Connect(function(input) endTouch(input, false) end)
     UserInputService.WindowFocusReleased:Connect(resetTouch)
     UserInputService.TextBoxFocused:Connect(refreshVisibility)

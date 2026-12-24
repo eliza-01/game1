@@ -73,12 +73,6 @@
       "nameEn": "Warsmiths Hummer 01",
       "weaponType": "sword",
       "status": "PUBLISHED"
-    },
-    {
-      "slug": "dragon_divider",
-      "nameEn": "Dragon Divider",
-      "weaponType": "sword",
-      "status": "PUBLISHED"
     }
   ]
 }

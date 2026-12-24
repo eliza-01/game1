@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "bandSize": 10,
+  "plusFromBand": 5,
+  "plusAt": 5,
+  "bands": [
+    {
+      "grade": "D",
+      "color": "#A7B9A3",
+      "maxFishTier": 1
+    },
+    {
+      "grade": "D",
+      "color": "#A7B9A3",
+      "maxFishTier": 2
+    },
+    {
+      "grade": "C",
+      "color": "#69B67B",
+      "maxFishTier": 3
+    },
+    {
+      "grade": "B",
+      "color": "#54B6B1",
+      "maxFishTier": 4
+    },
+    {
+      "grade": "A",
+      "color": "#6B9DDF",
+      "maxFishTier": 5
+    },
+    {
+      "grade": "S",
+      "color": "#9880D9",
+      "maxFishTier": 6
+    },
+    {
+      "grade": "SS",
+      "color": "#C18ADB",
+      "maxFishTier": 6
+    },
+    {
+      "grade": "SSS",
+      "color": "#E8BA4E",
+      "maxFishTier": 6
+    }
+  ]
+}

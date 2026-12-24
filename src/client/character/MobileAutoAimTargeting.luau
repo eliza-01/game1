@@ -1,6 +1,7 @@
 -- Local-only mobile target acquisition. No damage or server state is changed.
--- Monsters with no literal neck bone (including the current Gremlin) use
--- their authored upper-neck chain spine.003, then head if needed.
+-- Resolve semantic aim bones across imported skeleton naming conventions.
+-- An authored collider is the last fallback, so a valid monster never needs
+-- a special rig-name exception just to participate in ordinary autoattack.
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local Isolation = require(Shared:WaitForChild("dev"):WaitForChild("GameplayTestTargetPolicy"))
@@ -26,18 +27,22 @@ local function findBone(model: Model): Bone?
     for _, item in ipairs(model:GetDescendants()) do
         if item:IsA("Bone") then
             local name = item.Name:lower()
-            if name == "neck" then return item end
-            if name == "spine.003" or name == "spine_03" then upperSpine = item end
-            if name == "head" then head = item end
+            -- Match the complete terminal bone token (Bip01 Neck, rig:neck,
+            -- Bip01_Head, etc.), not arbitrary substrings such as HeadTip.
+            if name == "neck" or name:match("[%s_:|/.-]neck$") then return item end
+            if name == "spine.003" or name == "spine_03" or name:match("[%s_:|/.-]spine[._]003$") then upperSpine = item end
+            if name == "head" or name:match("[%s_:|/.-]head$") then head = item end
         end
     end
     return upperSpine or head
 end
 
-function Targeting.Point(model: Model, bone: Bone, character: Model?): Vector3?
+function Targeting.Point(model: Model, bone: Bone | BasePart, character: Model?): Vector3?
     if not eligible(model) or not bone:IsDescendantOf(model)
         or (character and not Isolation.Allows(character, model)) then return nil end
-    return bone.TransformedWorldCFrame.Position
+    if bone:IsA("Bone") then return bone.TransformedWorldCFrame.Position end
+    if bone:IsA("BasePart") and bone == anchor(model) then return bone.Position end
+    return nil
 end
 
 -- Shared spatial candidates, with the original exact Monster-only predicate
@@ -60,12 +65,12 @@ function Targeting.AttackAnchor(character: Model, candidate: Model?): BasePart?
     return anchor(candidate)
 end
 
-function Targeting.Acquire(character: Model, maxDistance: number): (Model?, Bone?)
+function Targeting.Acquire(character: Model, maxDistance: number): (Model?, (Bone | BasePart)?)
     local playerRoot = anchor(character)
     local camera = Workspace.CurrentCamera
     if not playerRoot or not camera then return nil, nil end
     local best: Model? = nil
-    local bestBone: Bone? = nil
+    local bestBone: (Bone | BasePart)? = nil
     local bestSquared = maxDistance * maxDistance
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
@@ -75,8 +80,8 @@ function Targeting.Acquire(character: Model, maxDistance: number): (Model?, Bone
         local delta = root.Position - position
         local squared = delta:Dot(delta)
         if squared <= bestSquared then
-            local bone = findBone(candidate)
-            local point = bone and Targeting.Point(candidate, bone)
+            local bone = findBone(candidate) or root
+            local point = Targeting.Point(candidate, bone)
             if bone and point then
                 params.FilterDescendantsInstances = {character, candidate}
                 local ray = point - camera.CFrame.Position

@@ -122,7 +122,7 @@ class M455Localization(unittest.TestCase):
         for slug in ('guard_01', 'guard_02', 'warsmith', 'gremlin'):
             self.assertIn('actors.' + slug, actors)
         for slug in ('newbie_bow', 'newbie_dagger', 'newbie_axe', 'newbie_saber_01',
-                     'newbie_sword_01', 'dragon_divider', 'guards_sword_01', 'warsmiths_hummer_01'):
+                     'newbie_sword_01', 'guards_sword_01', 'warsmiths_hummer_01'):
             self.assertIn('items.' + slug, items)
 
 

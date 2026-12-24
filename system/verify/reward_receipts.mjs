@@ -12,6 +12,7 @@ const sources = {
   View: 'src/client/inventory/RewardReceiptView.luau',
   ProgressionToastView: 'src/client/combat/ProgressionToastView.luau',
   Feedback: 'src/client/inventory/ItemInventoryFeedback.luau',
+  UpgradeSound: 'src/client/audio/WeaponUpgradeSound.luau',
   RarityPalette: 'src/shared/balance/RarityPalette.luau', ItemRarity: 'src/shared/items/ItemRarity.luau',
 };
 const view = read(sources.View);
@@ -108,7 +109,23 @@ local function spawnInventoryToggle()
 end
 local language={Current=function() return locale end,Changed=signal(),
  Has=function(key) return key=="items.planks" end,Translate=function()return if locale=="ru-ru" then "Boards RU" else "Boards" end}
+local played, warmCount = {}, 0
+local successCue={event="upgrade_success",variants={{assetId="901"}}}
+local failCue={event="upgrade_fail",variants={{assetId="902"}}}
 local modules = {
+    SoundEnvironmentData={progression={upgrade_success="progression|upgrade_success",upgrade_fail="progression|upgrade_fail"},
+        cues={["progression|upgrade_success"]=successCue,["progression|upgrade_fail"]=failCue}},
+    SoundEngine={
+        Priority={Interface=3},
+        WarmCues=function(cues,priority)
+            assert(#cues==2 and cues[1]==successCue and cues[2]==failCue and priority==3)
+            warmCount+=1
+        end,
+        PlayLocal=function(cue,channel,priority)
+            assert(channel=="Interface" and priority==3)
+            table.insert(played,cue.event)
+        end,
+    },
     HudIcons={Has=function(key) return key=="wood" or key=="Coins" or key=="axe" end,
         Mount=function(_,icon) table.insert(mounted,icon) end},
     LanguageState=language,
@@ -142,7 +159,9 @@ modules.OwnershipKind=mods.OwnershipKind()
 modules.ItemStackInventory=mods.Stack()
 local inventory=mods.Inventory();inventory.Start()
 local previous=remotes.ItemInventoryChanged
+modules.WeaponUpgradeSound=mods.UpgradeSound()
 local controller=mods.Feedback();controller.Start();controller.Start()
+assert(warmCount==1 and #played==0)
 local screen,box,nameLabel,count=named("Game1RewardReceipt"),named("Receipt"),named("ItemName"),named("Quantity")
 local small,tiny=named("InventoryReceipt"),named("AcquiredQuantity")
 local function runTimer() local run=table.remove(timers,1);assert(run);run() end
@@ -154,11 +173,11 @@ assert(small.BackgroundTransparency==1 and not small.Active and not tiny.Interac
 local progression=mods.Progress()
 progression.Publish(character,10,25,false)
 assert(not screen.Enabled and #packets==0)
--- Inventory snapshots, negative deltas, and failure do not make a receipt.
+-- Ordinary inventory snapshots do not duplicate receipt expenses.
 previous.OnClientEvent:Fire({materials={{itemId=1,quantity=500}}})
 previous.OnClientEvent:Fire({full=true})
 previous.OnClientEvent:Fire({deltas={{itemId=1,amount=-1},{itemId=1,amount=1}}})
-assert(not screen.Enabled and losses==1 and full==1)
+assert(not screen.Enabled and losses==0 and full==1)
 local deltas=rewards.Deltas({[1]=2,[39]=1},{[1]=5,[39]=1})
 assert(#deltas==1 and deltas[1].amount==3)
 assert(inventory.GrantBatch(1,{[player]=3}))
@@ -204,21 +223,40 @@ rewards.Items(player,{{itemId=39,amount=1},{itemId=1,amount=-2}})
 rewards.Gold(character,2,"quest")
 assert(#packets==7 and packets[4].source==nil and packets[5].source==nil and packets[7].source=="quest")
 runTimer();assert(tiny.Text=="x5")
-runTimer();assert(count.Text=="+2" and nameLabel.Text=="Gold" and box.Visible)
+runTimer();assert(count.Text=="-2" and nameLabel.Text=="Wood" and box.Visible and count.TextColor3[1]==255)
 runTimer();assert(tiny.Text=="x1" and small.Visible)
-runTimer();assert(not box.Visible and small.Visible and screen.Enabled)
+runTimer();assert(count.Text=="+2" and nameLabel.Text=="Gold" and box.Visible)
+runTimer();assert(box.Visible and not small.Visible)
 runTimer();assert(not screen.Enabled and #timers==0)
 assert(inventory.Convert(player,{[1]=1},{[2]=2}))
-assert(screen.Enabled and small.Visible and not box.Visible and tiny.Text=="x2" and named("AcquiredName").Text=="Boards" and not named("AcquiredIcon").Visible)
-runTimer();assert(not screen.Enabled and #timers==0)
-assert(inventory.Take(player,{[2]=1}) and not screen.Enabled)
+assert(screen.Enabled and small.Visible and box.Visible and tiny.Text=="x2" and named("AcquiredName").Text=="Boards" and not named("AcquiredIcon").Visible)
+assert(count.Text=="-1" and nameLabel.Text=="Wood" and packets[#packets].spent[1].amount==-1)
+runTimer();runTimer();assert(not screen.Enabled and #timers==0)
+assert(inventory.Take(player,{[2]=1}) and screen.Enabled and count.Text=="-1" and nameLabel.Text=="Boards")
+runTimer();assert(not screen.Enabled)
 local beforePurchase=#packets
 assert(not inventory.Convert(player,{[1]=7},{[2]=1},"purchase"))
 assert(#packets==beforePurchase and not screen.Enabled)
 assert(inventory.Convert(player,{[1]=1},{[2]=1},"purchase"))
 assert(#packets==beforePurchase+1 and packets[#packets].source=="purchase")
 assert(screen.Enabled and box.Visible and not small.Visible and count.Text=="+1" and nameLabel.Text=="Boards")
+runTimer();assert(box.Visible and count.Text=="-1" and nameLabel.Text=="Wood")
 runTimer();assert(not screen.Enabled and #timers==0)
+-- The sign is part of the merge key: same item gain and spend never cancel.
+rewards.Items(player,{{itemId=1,amount=2}},nil,"quest")
+rewards.Items(player,{{itemId=1,amount=-1}})
+assert(count.Text=="+2")
+runTimer();assert(count.Text=="-1")
+runTimer();assert(not screen.Enabled)
+-- Per-shot costs still mutate inventory but emit no HUD notification.
+local beforeAmmo,stockBefore=#packets,inventory.Count(player,2)
+assert(inventory.Take(player,{[2]=1},"ammunition"))
+assert(inventory.Count(player,2)==stockBefore-1)
+assert(#packets==beforeAmmo and not screen.Enabled and #timers==0)
+-- The presentation also ignores old snapshots with ammo metadata.
+previous.OnClientEvent:Fire({receiptSource="ammunition",character=character,deltas={{itemId=2,amount=-2}}})
+previous.OnClientEvent:Fire({receiptSource="ammunition",character=model(),deltas={{itemId=2,amount=-5}}})
+assert(#packets==beforeAmmo and not screen.Enabled and #timers==0)
 rewards.Items(player,{{itemId=2,amount=1}},nil,"fishing")
 assert(box.Visible and not small.Visible and count.Text=="+1" and nameLabel.Text=="Boards" and nameLabel.TextColor3[1]==200 and not named("RewardIcon").Visible and packets[#packets].source=="fishing")
 runTimer();assert(not screen.Enabled and #timers==0)
@@ -235,6 +273,24 @@ runTimer();assert(not screen.Enabled and #timers==0)
 rewards.Items(player,{{itemId=80,amount=5}},nil,"fishing")
 assert(box.Visible and count.Visible and count.Text=="+5" and nameLabel.Text=="Salmon" and nameLabel.TextColor3[1]==101 and nameLabel.TextColor3[2]==182)
 runTimer();assert(not screen.Enabled and #timers==0)
+-- Upgrade result rides the same owner-only paid scroll receipt; each
+-- confirmed attempt plays once and duplicate / stale / invalid payloads are silent.
+local receiptCount=#packets
+rewards.Items(player,{{itemId=1,amount=-1}},character,"upgrade",{success=true,serial=10})
+assert(#packets==receiptCount+1 and packets[#packets].source=="upgrade" and packets[#packets].outcome=="success")
+assert(#played==1 and played[1]=="upgrade_success" and count.Text=="-1")
+local first=packets[#packets]
+remotes.RewardReceipt.OnClientEvent:Fire(first)
+assert(#played==1 and count.Text=="-1")
+runTimer();assert(not screen.Enabled and #timers==0)
+rewards.Items(player,{{itemId=1,amount=-1}},character,"upgrade",{success=false,serial=11})
+assert(#packets==receiptCount+2 and packets[#packets].outcome=="fail" and #played==2 and played[2]=="upgrade_fail")
+remotes.RewardReceipt.OnClientEvent:Fire(first)
+remotes.RewardReceipt.OnClientEvent:Fire({character=model(),source="upgrade",outcome="success",serial=999})
+remotes.RewardReceipt.OnClientEvent:Fire({character=character,source="upgrade",outcome="cancel",serial=999})
+remotes.RewardReceipt.OnClientEvent:Fire({character=character,source="upgrade",outcome="fail"})
+assert(#played==2 and count.Text=="-1")
+runTimer();assert(not screen.Enabled and #timers==0)
 rewards.Items(player,{{itemId=39,amount=1}})
 rewards.Items(player,{{itemId=1,amount=1}},nil,"quest")
 player.CharacterRemoving:Fire(character);assert(not screen.Enabled)
@@ -243,7 +299,8 @@ runTimer();runTimer()
 rewards.FishingMiss(player,character)
 rewards.Items(player,{{itemId=1,amount=1}},character)
 remotes.RewardReceipt.OnClientEvent:Fire({character=character, gold=200, source="quest"})
-assert(not screen.Enabled and #timers==0)
+remotes.RewardReceipt.OnClientEvent:Fire({character=character, source="upgrade",outcome="success",serial=1000})
+assert(not screen.Enabled and #timers==0 and #played==2)
 return true
 `;
 const vm = await LuauState.createAsync();

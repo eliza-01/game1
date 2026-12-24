@@ -2,7 +2,7 @@ import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {LuauState} from "luau-web";
 const read=path=>readFileSync(new URL("../../"+path,import.meta.url),"utf8");
-const modules={FishingService:"src/server/fishing/FishingService.luau",FishingCycle:"src/server/fishing/FishingCycle.luau",FishingCatchPolicy:"src/shared/fishing/FishingCatchPolicy.luau",HeldEquipmentPolicy:"src/shared/weapon/HeldEquipmentPolicy.luau"};
+const modules={EquipmentGrade:"src/shared/balance/EquipmentGrade.luau",FishingService:"src/server/fishing/FishingService.luau",FishingCycle:"src/server/fishing/FishingCycle.luau",FishingCatchPolicy:"src/shared/fishing/FishingCatchPolicy.luau",HeldEquipmentPolicy:"src/shared/weapon/HeldEquipmentPolicy.luau"};
 const vm=await LuauState.createAsync();
 const pre=String.raw`
 local function signal()
@@ -52,7 +52,7 @@ local inventory={IsTransactionalAvailable=function()return true end,Snapshot=fun
 local function node(name)return {Name=name,WaitForChild=function(_,key) if key=="Game1Shared" then return {WaitForChild=function()return {FishingProfile="FishingProfile",FishingWater="Water",FishingCatchPolicy="FishingCatchPolicy",FishingAnimationPlan="FishingAnimationPlan"} end,character={CharacterSpatialRoot="Spatial"}} end;return {} end}end
 local game={GetService=function(_,key)return if key=="Players" then Players else node(key) end}
 local script={Parent={FishSpecies="Species",FishQuality="Quality",FishingProfile="FishingProfile",FishingCycle="FishingCycle",FishingPresentation="Visual",
- Parent={WaitForChild=function(_,key)assert(key=="audio");return {WaitForChild=function(_,name)assert(name=="WorldInteractionEvents");return "WorldAudio" end} end,items={ItemCatalog="Catalog"},balance={ToolProfiles="Tools"},inventory={ItemInventoryService="Inventory",RewardReceipts="RewardReceipts"}}}}
+ Parent={WaitForChild=function(_,key)assert(key=="audio");return {WaitForChild=function(_,name)assert(name=="WorldInteractionEvents");return "WorldAudio" end} end,items={ItemCatalog="Catalog"},balance={ToolProfiles="Tools",EquipmentGrade="EquipmentGrade"},inventory={ItemInventoryService="Inventory",RewardReceipts="RewardReceipts"}}}}
 local cache={FishingAnimationPlan={Create=function()return {fly={durationMs=200,variant=1},wait={durationMs=100,variant=1},control={durationMs=100,variant=1},pull={durationMs=150,variant=1},["end"]={durationMs=100,variant=1}} end},FishingProfile=profile,Water={Find=function()return if water then point else nil end,CastPoint=function(_,_,entry)return entry end,CastPointValid=function()return water end},Spatial={Get=function()return root end},Inventory=inventory,
  WorldAudio={Start=function()end,EmitAt=function(cue,pos)table.insert(emitted,cue);assert(pos==(if cue=="fishing_land" or cue=="fishing_tug" then point else root.Position)) end},
  RewardReceipts={FishingMiss=function(p,c)assert(p==player and c==character);misses+=1 end},

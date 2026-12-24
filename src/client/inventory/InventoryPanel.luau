@@ -19,7 +19,7 @@ local HEADING_HEIGHT, HEADING_GAP = 26, 3
 local HAND_LABEL_GAP, HAND_LABEL_HEIGHT = 1, 16
 local STATS_ROW_HEIGHT, STATS_ROW_PITCH = 21, 22
 local DESKTOP_TABS = {"all","gear","materials","keys"}
-local TOUCH_TABS = {"all","keys","social","skills"}
+local TOUCH_TABS = {"all","keys"}
 local TAB_GAP = 3
 Panel.SlotSize = 66
 Panel.GearIconSize = 67*.60
@@ -126,17 +126,15 @@ function Panel.Create(gui, config)
         local launcher=place(Instance.new("TextButton"),gui,item[2],0,0,44,44,4)
         launcher.AnchorPoint=toggle.AnchorPoint
         launcher.Visible=false
-        Controls.Apply(launcher,item[2],{frame=false,iconScale=1,touchOnly=false})
+        Controls.Apply(launcher,item[2],{frame=false,iconScale=1})
         libraryToggles[item[1]]=launcher
     end
-    local mobileJournal = place(Instance.new("TextButton"),root,"QuestToggleMobile",0,0,44,44,4)
-    mobileJournal.AnchorPoint = Vector2.new(0,1)
-    mobileJournal.Position = UDim2.new(0,CORNER_X,1,-CORNER_Y)
-    mobileJournal.Visible = false
-    Controls.Apply(mobileJournal,"QuestToggle",{frame=false,iconScale=1,touchOnly=true})
     local close = button(root,"Close",WIDTH-CORNER_X-CLOSE_WIDTH,0,CLOSE_WIDTH,32)
     close.Text = "×"
     close.TextSize = 23
+    local closeRim=Instance.new("UIStroke")
+    closeRim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    closeRim.Color=GOLD;closeRim.Thickness=1;closeRim.Parent=close
     local status = label(root,"InventoryStatus",380,0,277,32,12,MUTED,false)
     status.TextXAlignment = Enum.TextXAlignment.Right
     local header = place(Instance.new("Frame"),root,"InventoryDragHeader",0,0,0,TITLE_STRIP,5)
@@ -149,7 +147,7 @@ function Panel.Create(gui, config)
     grip.BackgroundTransparency=.45
     grip.Active,grip.Interactable=false,false
     local setDragBase = HeaderDrag.Bind(header,root,gui,root.Position,nil,false,{
-        liftPx=30,
+        liftPx=30,alignProgression=true,bodyTopInset=TITLE_STRIP,
         topFloor=function(left,size) return safeOpeningTop(root,left,size,close,header) end,
     })
     local equipment = label(root,"EquipmentHeading",20,TITLE_STRIP+CONTENT_TOP_PX,240,HEADING_HEIGHT,15,GOLD,true)
@@ -186,26 +184,8 @@ function Panel.Create(gui, config)
     local divider = place(Instance.new("Frame"),root,"Divider",250,TITLE_STRIP+CONTENT_TOP_PX,1,400,3)
     divider.BackgroundColor3 = Color3.fromRGB(57,68,71)
     local tabs = {}
-    for i,key in ipairs({"all","gear","materials","keys","social","skills"}) do
+    for i,key in ipairs({"all","gear","materials","keys"}) do
         tabs[key] = button(root,"Tab_"..key,267+(i-1)*73,TITLE_STRIP+CONTENT_TOP_PX,70,32)
-    end
-    -- Mobile tabs keep localized, actionable text when their optional art
-    -- fails to load. Artwork styling does not replace the active tab fill.
-    local mobileTabs={social="EmotesToggle",skills="SkillsToggle"}
-    for key,state in pairs(mobileTabs) do
-        if not Icons.Has(state) then continue end
-        local tab=tabs[key]
-        local canvas,glyph=Controls.MountBadge(tab,state,{
-            frame=false,iconScale=.88,keepIconPct=true,touchOnly=true,
-        })
-        local image=glyph:FindFirstChild("AtlasSprite")
-        local function updateTabArt()
-            local loaded=image~=nil and image.Image~="" and image.IsLoaded
-            canvas.Visible=loaded
-            tab.TextTransparency=if loaded then 1 else 0
-        end
-        if image then image:GetPropertyChangedSignal("IsLoaded"):Connect(updateTabArt) end
-        updateTabArt()
     end
     local function translate()
         local function name(key) return Language.Translate("hud.inventory_"..key) end
@@ -224,7 +204,7 @@ function Panel.Create(gui, config)
     gui.Destroying:Connect(function() locale:Disconnect() end)
     return {
         Root=root, Grid=grid, Hands=hands, HandX=handX, Toggle=toggle, Close=close, Status=status, Tabs=tabs,
-        QuestButtons={journal,mobileJournal}, LibraryToggles=libraryToggles,
+        QuestButtons={journal}, LibraryToggles=libraryToggles,
         Resize=function(width,height,touch)
             local panelWidth, panelHeight = if touch then 760 else WIDTH, if touch then 390 else HEIGHT
             local gearX = if touch then 185 else 20
@@ -257,7 +237,9 @@ function Panel.Create(gui, config)
                 end
             end
             local function fitScale()
-                return if touch then math.max(.02,math.min(1,(width-24)/panelWidth,(height-24)/panelHeight))
+                local xp=if touch then HeaderDrag.ProgressionTop(gui) else nil
+                local available=if xp then height-xp-6 else height-24
+                return if touch then math.max(.02,math.min(1,(width-24)/panelWidth,available/math.max(1,panelHeight-(if xp then TITLE_STRIP else 0))))
                     else math.max(.2,math.min(1,(width-24)/panelWidth,(height-100)/panelHeight))
             end
             for _=1,8 do fit(fitScale()) end
@@ -274,17 +256,10 @@ function Panel.Create(gui, config)
             divider.Position = UDim2.fromOffset(if touch then gridX-10 else 250,top)
             divider.Size = UDim2.fromOffset(1,math.max(1,panelHeight-top-20))
             close.Position = UDim2.fromOffset(panelWidth-CORNER_X-CLOSE_WIDTH,0)
-            journal.Visible,mobileJournal.Visible = not touch,touch==true
+            journal.Visible = not touch
             for _, button in pairs(libraryToggles) do button.Visible=not touch end
-            local questSize=Controls.FramePx("QuestToggle",touch)
-            if touch then
-                local freeHeight=panelHeight-CORNER_Y-(statsY+3*STATS_ROW_PITCH+STATS_ROW_HEIGHT)-5
-                local freeWidth=gearX-CORNER_X-8
-                local edge=if questSize>0 then math.max(1,math.min(questSize/scale.Scale,freeWidth,freeHeight))
-                    else math.clamp(40/scale.Scale,44,72)
-                mobileJournal.Size=UDim2.fromOffset(edge,edge)
-                mobileJournal.Position=Controls.Position("QuestToggle",UDim2.new(0,CORNER_X,1,-CORNER_Y),true,scale.Scale)
-            else
+            if not touch then
+                local questSize=Controls.FramePx("QuestToggle",false)
                 local edge=if questSize>0 then math.max(1,math.min(questSize,math.floor(width*.26),math.floor(height*.25))) else 44
                 journal.Size=UDim2.fromOffset(edge,edge)
                 local base=Panel.DesktopTogglePosition
@@ -336,20 +311,6 @@ function Panel.Create(gui, config)
                 tab.Size=UDim2.fromOffset(tabWidth,32)
                 tab.Position=UDim2.fromOffset(grid.Position.X.Offset+(index-1)*tabPitch,top)
             end
-            if touch then
-                for key,state in pairs(mobileTabs) do
-                    local tab=tabs[key]
-                    local requested=Controls.FramePx(state,true)
-                    local base=tab.Position
-                    if requested>0 then
-                        -- Fit the real hit target inside its inventory tab lane.
-                        local edge=math.max(1,math.min(requested/scale.Scale,tabWidth,38))
-                        tab.Size=UDim2.fromOffset(edge,edge)
-                        base=UDim2.fromOffset(base.X.Offset+(tabWidth-edge)/2,top+(32-edge)/2)
-                    end
-                    tab.Position=Controls.Position(state,base,true,scale.Scale)
-                end
-            end
             return scale.Scale
         end,
         RenderStats=function(character)
@@ -373,13 +334,11 @@ function Panel.Create(gui, config)
             for _, item in pairs(tabs) do item.TextWrapped,item.TextTruncate=wraps,truncate end
             tabs.gear.Visible = not touch
             tabs.materials.Visible = not touch
-            tabs.social.Visible = touch==true
-            tabs.skills.Visible = touch==true
         end,
     }
 end
 
--- One compact desktop action library reused by both launchers; it never
+-- One compact action library reused by both launchers on both devices; it never
 -- mounts inventory contents or creates a second set of bindable cells.
 function Panel.CreateActionLibrary(gui)
     local window=place(Instance.new("Frame"),gui,"ActionLibraryPanel",0,0,185,120,2)
@@ -393,9 +352,12 @@ function Panel.CreateActionLibrary(gui)
     local dismiss=button(window,"Close",0,9,34,32)
     dismiss.Text="×"
     dismiss.TextSize=22
+    local closeRim=Instance.new("UIStroke")
+    closeRim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    closeRim.Color=GOLD;closeRim.Thickness=1;closeRim.Parent=dismiss
     local header=place(Instance.new("Frame"),window,"ActionLibraryDragHeader",0,0,144,44,5)
     header.BackgroundTransparency=1
-    local placeHeader=HeaderDrag.Bind(header,window,gui,window.Position)
+    local placeHeader=HeaderDrag.Bind(header,window,gui,window.Position,nil,false,{alignProgression=true})
     local scale=Instance.new("UIScale")
     scale.Parent=window
     local mode
@@ -405,7 +367,7 @@ function Panel.CreateActionLibrary(gui)
     end
     local locale=Language.Changed:Connect(translate)
     gui.Destroying:Connect(function() locale:Disconnect() end)
-    local lastWidth,lastHeight,lastCount,lastColumns
+    local lastWidth,lastHeight,lastCount,lastColumns,lastTouch,lastXp,lastMode,lastPitch,lastCellSize
     return {
         Root=window,Grid=grid,Close=dismiss,
         Set=function(value)
@@ -413,23 +375,40 @@ function Panel.CreateActionLibrary(gui)
             window.Visible=value~=nil
             translate()
         end,
-        Resize=function(width,height,count)
-            if lastWidth==width and lastHeight==height and lastCount==count then return lastColumns,scale.Scale end
+        Resize=function(width,height,count,touch)
+            local xp=if touch then HeaderDrag.ProgressionTop(gui) else nil
+            if lastWidth==width and lastHeight==height and lastCount==count and lastTouch==touch and lastXp==xp and lastMode==mode then return lastColumns,scale.Scale,lastPitch,lastCellSize end
+            local compact=touch and mode=="social"
             local pitch=Panel.SlotSize+Panel.SlotGap
-            local columns=math.clamp(math.floor((width-48)/pitch),1,math.min(5,math.max(1,count)))
+            local columns=if compact then 3 else math.clamp(math.floor((width-48)/pitch),1,math.min(5,math.max(1,count)))
             local rows=math.max(1,math.ceil(count/columns))
-            local gridWidth,gridHeight=columns*pitch-Panel.SlotGap,rows*pitch-Panel.SlotGap
+            local available=if xp then height-xp-6 else height-100
+            local gap=Panel.SlotGap
+            local cellSize=Panel.SlotSize
+            if compact then
+                -- Solve the scaled geometry with exactly 2 physical pixels
+                -- between cells, even on a short landscape phone.
+                local s=math.max(.15,math.min(1,(width-24-2*(columns-1))/(columns*Panel.SlotSize+32),
+                    (available-2*(rows-1))/(rows*Panel.SlotSize+66)))
+                scale.Scale=s
+                gap=2/s
+                -- Shrink the rendered cell by two pixels without compensating
+                -- by enlarging the window scale. Preserve the existing gap.
+                cellSize=math.max(1,Panel.SlotSize-2/s)
+                pitch=cellSize+gap
+            end
+            local gridWidth,gridHeight=columns*pitch-gap,rows*pitch-gap
             local panelWidth,panelHeight=math.max(166,gridWidth+32),gridHeight+66
             window.Size=UDim2.fromOffset(panelWidth,panelHeight)
             grid.Size=UDim2.fromOffset(gridWidth,gridHeight)
             grid.Position=UDim2.fromOffset((panelWidth-gridWidth)/2,50)
             title.Size=UDim2.fromOffset(panelWidth-64,32)
-            dismiss.Position=UDim2.fromOffset(panelWidth-45,9)
+            dismiss.Position=UDim2.fromOffset(panelWidth-45,if touch then -34 else 9)
             header.Size=UDim2.fromOffset(panelWidth-52,44)
-            scale.Scale=math.max(.15,math.min(1,(width-24)/panelWidth,(height-100)/panelHeight))
-            placeHeader(UDim2.fromScale(.5,.44),false)
-            lastWidth,lastHeight,lastCount,lastColumns=width,height,count,columns
-            return columns,scale.Scale
+            if not compact then scale.Scale=math.max(.15,math.min(1,(width-24)/panelWidth,available/panelHeight)) end
+            placeHeader(UDim2.fromScale(.5,.44),touch)
+            lastWidth,lastHeight,lastCount,lastColumns,lastTouch,lastXp,lastMode,lastPitch,lastCellSize=width,height,count,columns,touch,xp,mode,pitch,cellSize
+            return columns,scale.Scale,pitch,cellSize
         end,
     }
 end

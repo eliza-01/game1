@@ -41,6 +41,8 @@ function Controller.Attach(wallet, plate)
     local owned = persistent or sessionOwned
     local consume = not persistent and remotes:FindFirstChild("ConsumeInventoryItem")
     if not consume or not consume:IsA("RemoteFunction") then consume = nil end
+    local upgrade = sessionOwned and remotes:FindFirstChild("UpgradeOwnedWeapon")
+    if not upgrade or not upgrade:IsA("RemoteFunction") then upgrade=nil end
     local use, initialSnapshot
     if owned then
         local item = remotes:WaitForChild("UseOwnedInventoryItem", 5)
@@ -86,6 +88,7 @@ function Controller.Attach(wallet, plate)
     local selected, selectedSlot, consumeBusy
     local open, available, busy = false, false, false
     local openSurface
+    local menuOpen=false
     local watched, drag, inspectionClick = nil, nil, nil
     local characterConnections, connections = {}, {}
     local disposed = false
@@ -140,7 +143,17 @@ function Controller.Attach(wallet, plate)
         view.ClearLeftSkillHint()
     end
     local viewGeneration, materialVersion = 0, 0
+    local upgradeModal, upgradeScrollId, upgradeModalToken, upgradePresentation, upgradeGui
+    local function closeUpgrade()
+        if upgradeModal then upgradeModal.Hide() end
+        if upgradeModalToken and not upgradeModalToken.sent then consumeBusy=false end
+        upgradeScrollId=nil;upgradeModalToken=nil
+        if upgradeGui then upgradeGui.Enabled=false end
+        playerGui:SetAttribute(BLOCK,(open or menuOpen) and true or nil)
+    end
     local function setOpen(value,surface)
+        menuOpen=false
+        view.SetMenuOpen(false)
         open = value and available
         local nextSurface=if open then surface or "inventory" else nil
         local changedSurface=nextSurface~=openSurface
@@ -188,7 +201,7 @@ function Controller.Attach(wallet, plate)
             local equipment = if owned then row.instanceId and row.equippable else row.weaponType
             if equipment then return if identity(row)==equipped() then "unequip" else "equip" end
         end
-        return if consume and row.consumable then "use" else nil
+        return if (upgrade and row.upgradeScrollGrade) or (consume and row.consumable) then "use" else nil
     end
     render = function()
         local layout = watched and watched:GetAttribute("EquippedWeaponHands")
@@ -197,6 +210,21 @@ function Controller.Attach(wallet, plate)
         local row = selected and bindings.Find(selected,selectedSlot)
         if not row then selected,selectedSlot=nil,nil end
         view.RenderPopup(row, actionFor(row), consumeBusy or busy)
+        if upgradeModal and upgradeScrollId then
+            local candidates, count = {},0
+            local equippedId=equipped()
+            for i=1,Config.InventorySlots do
+                local item=bindings.Item(i)
+                if item then
+                    if item.itemId==upgradeScrollId then count+=item.quantity end
+                    if item.upgradeScrollId==upgradeScrollId and item.instanceId then
+                        if item.instanceId==equippedId then table.insert(candidates,1,item)
+                        else table.insert(candidates,item) end
+                    end
+                end
+            end
+            upgradeModal.Update(candidates,count,equippedId)
+        end
     end
     if owned then view.SetOwnedStatus(if snapshot.ready then "ready" else snapshot.reason) end
     local function applyMaterials(rows)
@@ -254,7 +282,7 @@ function Controller.Attach(wallet, plate)
         end
         available = reason == "ready"
         wallet:SetAttribute("DevInventoryState", reason)
-        if not available then cancelPending(); setOpen(false) end
+        if not available then cancelPending(); closeUpgrade(); setOpen(false) end
         view.SetAvailable(available)
         render()
     end
@@ -333,9 +361,88 @@ function Controller.Attach(wallet, plate)
             render()
         end)
     end
+    local function showUpgrade(scrollId,grade,preferred)
+        if not upgrade or not scrollId or not grade or consumeBusy or busy then return end
+        if not available or upgradeScrollId then return end
+        menuOpen=false;view.SetMenuOpen(false)
+        cancelGesture();cancelPending();selected,selectedSlot=nil,nil
+        if not upgradeModal then
+            local Modal=require(script.Parent:WaitForChild("WeaponUpgradeModal"))
+            upgradePresentation=require(Shared:WaitForChild("weapon"):WaitForChild("EnchantPresetData")).presentation
+            -- Independent foreground window; the HUD keeps its own layer and
+            -- full-screen modal state. Only the visible upgrade card owns pointers.
+            upgradeGui=Instance.new("ScreenGui")
+            upgradeGui.Name="Game1WeaponUpgrade"
+            upgradeGui.ResetOnSpawn=false
+            upgradeGui.ZIndexBehavior=Enum.ZIndexBehavior.Global
+            upgradeGui.DisplayOrder=1002
+            upgradeGui.Enabled=false
+            upgradeGui.Parent=playerGui
+            upgradeModal=Modal.Create(upgradeGui,Config,upgradePresentation,function()
+                closeUpgrade()
+                render()
+            end,function(target)
+                if not upgradeScrollId or consumeBusy or busy or not canUse() or watched:GetAttribute("AttackEndsAt")~=nil then return end
+                local fresh=bindings.Find(target.instanceId,target.slot)
+                if not fresh or fresh.upgradeScrollId~=upgradeScrollId or fresh.upgradeScrollCount<1
+                    or (fresh.upgradeRank or 0)>=fresh.upgradeMax or type(inventoryRevision)~="number" then return end
+                local character,revision,guid,scroll=watched,inventoryRevision,fresh.instanceId,upgradeScrollId
+                local token={};upgradeModalToken=token
+                consumeBusy=true;upgradeModal.Begin()
+                task.delay(upgradePresentation.progressSeconds,function()
+                    -- Cancel invalidates this exact attempt. An obsolete delayed
+                    -- callback must never release the busy lock of a newer attempt.
+                    if upgradeModalToken~=token then return end
+                    if disposed or watched~=character or not canUse() or character:GetAttribute("AttackEndsAt")~=nil then
+                        consumeBusy=false;upgradeModalToken=nil
+                        if not disposed then upgradeModal.Error("Upgrade cancelled");render() end
+                        return
+                    end
+                    if inventoryRevision~=revision then
+                        consumeBusy=false;upgradeModalToken=nil;upgradeModal.Error("Inventory changed. Try again.");render();return
+                    end
+                    token.sent=true
+                    upgradeModal.Commit()
+                    local invoked,result=pcall(upgrade.InvokeServer,upgrade,guid,revision,character,scroll)
+                    consumeBusy=false
+                    if disposed then return end
+                    if watched==character and upgradeModalToken==token then
+                        upgradeModalToken=nil
+                        if invoked and type(result)=="table" and result.ok then
+                            upgradeModal.Result(fresh,result)
+                            require(script.Parent:WaitForChild("WeaponUpgradeCelebration")).Show(character,result.success,upgradePresentation)
+                        else
+                            upgradeModal.Error(if invoked and type(result)=="table" then result.error or "Upgrade unavailable" else "Upgrade unavailable")
+                        end
+                    end
+                    if watched==character then
+                        local version=materialVersion
+                        local fetched,latest=pcall(get.InvokeServer,get)
+                        if not disposed and watched==character and version==materialVersion and fetched and type(latest)=="table"
+                            and latest.ready and type(latest.items)=="table" then
+                            inventoryRevision=latest.revision;bindings.SetItems(latest.items)
+                        end
+                    end
+                    if not disposed then render() end
+                end)
+            end,function()
+                local token=upgradeModalToken
+                if not token or token.sent then return end
+                upgradeModalToken=nil;consumeBusy=false
+                upgradeModal.Cancel();render()
+            end)
+        end
+        upgradeGui.Enabled=true
+        playerGui:SetAttribute(BLOCK,open and true or nil)
+        upgradeScrollId=scrollId
+        upgradeModalToken=nil
+        upgradeModal.Open(grade,preferred)
+        render()
+    end
     local function useRow(row, allowUnequip)
         if not canUse() or watched:GetAttribute("AttackEndsAt")~=nil then return end
         local action = actionFor(row)
+        if upgradeModalToken and (action=="equip" or action=="unequip") then return end
         if action=="skill" then
             if not skillClient.Cast(row.skillId) then view.SetActionStatus("skill_unavailable") end
             return
@@ -344,7 +451,11 @@ function Controller.Attach(wallet, plate)
             if not CharacterAnimations.PlaySocial(row.socialSlot) then warn("[game1][inventory] social animation unavailable: "..row.socialSlot) end
             return
         end
-        if action=="use" then consumeRow(row); return end
+        if action=="use" then
+            if row.upgradeScrollGrade then showUpgrade(row.itemId,row.upgradeScrollGrade,nil)
+            else consumeRow(row) end
+            return
+        end
         -- Unequip remains conditional on this exact committed GUID (or legacy
         -- slug); the server must not clear a replacement from a stale click.
         if action~="equip" and not (allowUnequip and action=="unequip") then return end
@@ -403,13 +514,13 @@ function Controller.Attach(wallet, plate)
     local function press(kind,index,button,input)
         local device=input.UserInputType
         local shortcut=kind=="hotbar" or kind=="dock"
-        if drag or not button.Visible or not canUse() or (not shortcut and not open)
+        if menuOpen or drag or not button.Visible or not canUse() or (not shortcut and not open)
             or (kind=="dock" and not view.DockVisible())
             or ((kind=="inventory" or kind=="hand") and openSurface~="inventory")
             or (device~=Enum.UserInputType.MouseButton1 and device~=Enum.UserInputType.MouseButton2
                 and device~=Enum.UserInputType.Touch) then return end
         local position=positionOf(input)
-        if view.Contains(view.PopupRoot,position) then return end
+        if view.Contains(view.PopupRoot,position) or (upgradeModal and upgradeModal.Contains(position)) then return end
         local row=rowAt(kind,index)
         local id=identity(row)
         local action=actionFor(row)
@@ -422,11 +533,35 @@ function Controller.Attach(wallet, plate)
             origin=position,moving=false,assignable=assignable,
             threshold=if device==Enum.UserInputType.Touch then 9 else 4}
     end
-    connect(view.Toggle.Activated,function() if canUse() then setOpen(openSurface~="inventory") end end)
-    connect(view.SkillTab.Activated,function() if touchLayout and view.SkillTab.Visible then skillClient.Refresh() end end)
+    local function closeMenu()
+        if not menuOpen then return end
+        menuOpen=false
+        view.SetMenuOpen(false)
+        playerGui:SetAttribute(BLOCK,open and true or nil)
+    end
+    connect(view.MenuToggle.Activated,function()
+        if not touchLayout or not canUse() then return end
+        if menuOpen then closeMenu();return end
+        if open then setOpen(false) end
+        cancelGesture()
+        menuOpen=true
+        view.SetMenuOpen(true)
+        playerGui:SetAttribute(BLOCK,true)
+    end)
+    connect(view.MenuOverlay.Activated,closeMenu)
+    connect(view.DebugToggle.Activated,function()
+        if not menuOpen or not canUse() then return end
+        closeMenu()
+        view.TriggerDebug()
+    end)
+    connect(view.Toggle.Activated,function()
+        if not canUse() or (touchLayout and not menuOpen) then return end
+        if touchLayout then view.SetTab("all") end
+        setOpen(openSurface~="inventory")
+    end)
     for surface, button in pairs(view.LibraryToggles) do
         connect(button.Activated,function()
-            if touchLayout or not canUse() then return end
+            if not canUse() or (touchLayout and not menuOpen) then return end
             setOpen(openSurface~=surface,surface)
             if openSurface=="skills" then skillClient.Refresh() end
         end)
@@ -435,6 +570,7 @@ function Controller.Attach(wallet, plate)
     for _, button in ipairs(view.QuestButtons) do
         connect(button.Activated,function()
             if not canUse() then return end
+            if menuOpen then closeMenu() end
             if not touchLayout and open then setOpen(false) else cancelGesture() end
             require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("QuestJournalController")).Open()
         end)
@@ -451,6 +587,12 @@ function Controller.Attach(wallet, plate)
     end)
     connect(view.Close.Activated,function() setOpen(false) end)
     connect(view.PopupClose.Activated,function() inspect(nil) end)
+    if upgrade then connect(view.PopupUpgrade.Activated,function()
+        local row=selected and bindings.Find(selected,selectedSlot)
+        if open and row and row.upgradeScrollId and row.instanceId and canUse() then
+            showUpgrade(row.upgradeScrollId,row.upgradeGrade,row.instanceId)
+        end
+    end) end
     connect(view.PopupUse.Activated,function()
         if open and selected then useRow(bindings.Find(selected,selectedSlot),true) end
     end)
@@ -551,7 +693,7 @@ function Controller.Attach(wallet, plate)
     -- Explicit key routing, no mobile touch buttons. Sink empty slots too, so
     -- the native Roblox tool hotkeys cannot compete with the custom hotbar.
     if shortcutsEnabled then Actions:BindActionAtPriority(ACTION, function(_, state, input)
-        if not Input.KeyboardEnabled or not canUse() then return Enum.ContextActionResult.Pass end
+        if menuOpen or not Input.KeyboardEnabled or not canUse() then return Enum.ContextActionResult.Pass end
         local index = keySlots[input.KeyCode]
         if not index then return Enum.ContextActionResult.Pass end
         if state == Enum.UserInputState.Begin then
@@ -564,6 +706,7 @@ function Controller.Attach(wallet, plate)
     local function updateInputLayout()
         local touch=InputMode.IsTouchLayout()
         if touch~=touchLayout then
+            closeMenu()
             touchLayout=touch
             cancelGesture()
             if openSurface and openSurface~="inventory" then setOpen(false) end
@@ -576,6 +719,7 @@ function Controller.Attach(wallet, plate)
         for _, connection in ipairs(characterConnections) do connection:Disconnect() end
         table.clear(characterConnections)
         cancelPending()
+        closeUpgrade()
         setOpen(false)
         watched = character
         if character then skillClient.Refresh() end
@@ -612,6 +756,7 @@ function Controller.Attach(wallet, plate)
         if shortcutsEnabled then Actions:UnbindAction(ACTION) end
         for _, connection in ipairs(connections) do connection:Disconnect() end
         for _, connection in ipairs(characterConnections) do connection:Disconnect() end
+        if upgradeGui then upgradeGui:Destroy() end
         view.Gui:Destroy()
     end)
     bindCharacter(player.Character)

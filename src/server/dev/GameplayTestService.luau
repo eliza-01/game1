@@ -292,7 +292,11 @@ local function exit(s: any)
         if active(s) then Loadout.Set(s.player, previous) end
         return result(false, "Cannot restore normal character")
     end
-    if s.normalWeapon == "" then Weapons.Unequip(replacement, true) else Weapons.Equip(replacement, s.normalWeapon, nil, nil, true) end
+    -- Profile-owned equipment was restored by CharacterService, including its
+    -- existing inventory instance ID. Never overwrite it with a debug slug.
+    if replacement:GetAttribute("Game1GameplayProfileId")==nil then
+        if s.normalWeapon == "" then Weapons.Unequip(replacement, true) else Weapons.Equip(replacement, s.normalWeapon, nil, nil, true) end
+    end
     clearSession(s)
     return result(true, "Normal character restored")
 end

@@ -12,10 +12,17 @@ MANIFEST = 'assets/manifests/sound-environment.json'
 RUNTIME = 'src/shared/audio/SoundEnvironmentData.luau'
 SLOTS = {'music':'music', 'day':'ambient', 'night':'ambient', 'random':'ambient'}
 EVENTS = ('wind','dawn','nightfall','waterenter','waterexit')
-PROGRESSION_EVENTS = {'level_up': 'Level up'}
-PROGRESSION_SECTIONS = [{'id': 'progression', 'label': 'Progression', 'actions': [
-    {'id': event, 'label': label, 'loop': False} for event, label in PROGRESSION_EVENTS.items()
-]}]
+LEVEL_EVENTS = {'level_up': 'Level up'}
+UPGRADE_EVENTS = {'upgrade_success': 'Upgrade Success', 'upgrade_fail': 'Upgrade Fail'}
+PROGRESSION_EVENTS = {**LEVEL_EVENTS, **UPGRADE_EVENTS}
+PROGRESSION_SECTIONS = [
+    {'id': section, 'label': label, 'actions': [
+        {'id': event, 'label': title, 'loop': False} for event, title in events.items()
+    ]}
+    for section, label, events in (
+        ('progression', 'Progression', LEVEL_EVENTS), ('upgrade', 'Upgrade', UPGRADE_EVENTS)
+    )
+]
 DEFAULT = {'priority':0, 'fade':2, 'volume':1, 'intervalMin':15, 'intervalMax':45, **{k:'' for k in SLOTS}}
 
 

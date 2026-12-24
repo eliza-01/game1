@@ -13,6 +13,7 @@ local DISPLAY_ORDER = 1100 -- Mobile inventory reaches 1000.
 local FONT = Enum.Font.GothamBold
 local INK = Color3.fromRGB(242, 246, 249)
 local GAIN = Color3.fromRGB(169, 240, 199)
+local SPEND = Color3.fromRGB(255, 160, 143)
 type Receipt = {key: string, icon: string, amount: number, missingLabel: string?, nameColor: Color3?, notice: (() -> string)?}
 
 local function passive(object: GuiObject)
@@ -47,6 +48,10 @@ local function frame(name: string, parent: Instance): Frame
     return value
 end
 
+local function mergeKey(receipt: Receipt): string
+    return receipt.key .. (if receipt.amount<0 then ":spent" else ":gain")
+end
+
 local function queue(gui: ScreenGui, maxWaiting: number, render: (Receipt?) -> ())
     local active: Receipt? = nil
     local waiting: {Receipt} = {}
@@ -57,7 +62,7 @@ local function queue(gui: ScreenGui, maxWaiting: number, render: (Receipt?) -> (
         local entry = active
         render(entry)
         if not entry then return end
-        if not entry.notice then queued[entry.key] = nil end
+        if not entry.notice then queued[mergeKey(entry)] = nil end
         local tick = generation
         task.delay(SHOW_SECONDS, function()
             if generation == tick and gui.Parent then advance() end
@@ -66,19 +71,19 @@ local function queue(gui: ScreenGui, maxWaiting: number, render: (Receipt?) -> (
     return {
         Push = function(value: Receipt)
             local current = active
-            if not value.notice and current and current.key == value.key then
+            if not value.notice and current and mergeKey(current) == mergeKey(value) then
                 current.amount += value.amount
                 render(current)
                 return
             end
-            local pending = if value.notice then nil else queued[value.key]
+            local pending = if value.notice then nil else queued[mergeKey(value)]
             if pending then pending.amount += value.amount; return end
             if #waiting >= maxWaiting then
                 local stale = table.remove(waiting, 1)
-                if stale and not stale.notice then queued[stale.key] = nil end
+                if stale and not stale.notice then queued[mergeKey(stale)] = nil end
             end
             table.insert(waiting, value)
-            if not value.notice then queued[value.key] = value end
+            if not value.notice then queued[mergeKey(value)] = value end
             if not active then advance() end
         end,
         Clear = function()
@@ -175,7 +180,8 @@ function View.Create(playerGui: PlayerGui)
         if maxWidth < 320 then fontSize, size, gap, pad, height = 17, 26, 6, 10, 42 end
         local notice = entry.notice
         amount.Visible = notice == nil
-        amount.Text = if notice then "" else "+" .. string.format("%.0f", entry.amount)
+        amount.Text = if notice then "" else (if entry.amount<0 then "-" else "+") .. string.format("%.0f",math.abs(entry.amount))
+        amount.TextColor3=if entry.amount<0 then SPEND else GAIN
         local showName = notice ~= nil or (entry.missingLabel ~= nil and entry.missingLabel ~= "")
         nameLabel.Visible = showName
         nameLabel.Text = if notice then notice() elseif showName then itemName(entry) else ""
@@ -207,6 +213,7 @@ function View.Create(playerGui: PlayerGui)
 
     local bag: ScreenGui? = nil
     local toggle: GuiObject? = nil
+    local menuToggle: GuiObject? = nil
     local journal: GuiObject? = nil
     local function layoutSmall()
         local entry = smallEntry
@@ -243,15 +250,16 @@ function View.Create(playerGui: PlayerGui)
         end
         compact.Size = UDim2.fromOffset(width,height)
         local x,y = size.X-width-16,size.Y-height-67 -- Bag unavailable during startup/respawn.
-        if bag and bag.Enabled and toggle and toggle.Visible and toggle.AbsoluteSize.X > 0 then
-            local abs, origin = toggle.AbsolutePosition, gui.AbsolutePosition
-            x = abs.X-origin.X+(toggle.AbsoluteSize.X-width)/2
+        local anchor=if menuToggle and menuToggle.Visible then menuToggle else toggle
+        if bag and bag.Enabled and anchor and anchor.Visible and anchor.AbsoluteSize.X > 0 then
+            local abs, origin = anchor.AbsolutePosition, gui.AbsolutePosition
+            x = abs.X-origin.X+(anchor.AbsoluteSize.X-width)/2
             y = abs.Y-origin.Y-height-5
-            if y < 8 then y = abs.Y-origin.Y+toggle.AbsoluteSize.Y+5 end
-            if journal and journal.Visible then
+            if y < 8 then y = abs.Y-origin.Y+anchor.AbsoluteSize.Y+5 end
+            if anchor==toggle and journal and journal.Visible then
                 local left=abs.X-origin.X-width-6
                 if left>=8 then
-                    x,y=left,abs.Y-origin.Y+(toggle.AbsoluteSize.Y-height)/2
+                    x,y=left,abs.Y-origin.Y+(anchor.AbsoluteSize.Y-height)/2
                 else
                     y=journal.AbsolutePosition.Y-origin.Y-height-5
                 end
@@ -271,6 +279,8 @@ function View.Create(playerGui: PlayerGui)
         release(toggleLinks)
         local candidate = if bag then bag:FindFirstChild("InventoryToggle") else nil
         toggle = if candidate and candidate:IsA("GuiObject") then candidate else nil
+        local menuCandidate=if bag then bag:FindFirstChild("MobileMenuToggle") else nil
+        menuToggle=if menuCandidate and menuCandidate:IsA("GuiObject") then menuCandidate else nil
         local questCandidate = if bag then bag:FindFirstChild("QuestToggle") else nil
         journal = if questCandidate and questCandidate:IsA("GuiObject") then questCandidate else nil
         local function watchAnchor(widget: GuiObject?)
@@ -280,6 +290,7 @@ function View.Create(playerGui: PlayerGui)
             end
         end
         watchAnchor(toggle)
+        watchAnchor(menuToggle)
         watchAnchor(journal)
         layoutSmall()
     end
@@ -290,7 +301,7 @@ function View.Create(playerGui: PlayerGui)
         if bag then
             table.insert(bagLinks,bag:GetPropertyChangedSignal("Enabled"):Connect(layoutSmall))
             local function toggleChanged(child: Instance)
-                if child.Name == "InventoryToggle" or child.Name == "QuestToggle" then findToggle() end
+                if child.Name == "InventoryToggle" or child.Name == "QuestToggle" or child.Name == "MobileMenuToggle" then findToggle() end
             end
             table.insert(bagLinks,bag.ChildAdded:Connect(toggleChanged))
             table.insert(bagLinks,bag.ChildRemoved:Connect(toggleChanged))

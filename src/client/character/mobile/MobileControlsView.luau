@@ -5,6 +5,7 @@ local InputMode = require(script.Parent.Parent.Parent:WaitForChild("UiInputMode"
 local Theme = require(script.Parent.Parent.Parent:WaitForChild("HudButtonTheme"))
 local Controls = require(script.Parent.Parent.Parent:WaitForChild("HudControlView"))
 local Icons = require(script.Parent.Parent.Parent:WaitForChild("HudIcons"))
+local Options = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("GameOptions"))
 local View = {}
 local function resolve(gui)
     local size = gui.AbsoluteSize
@@ -96,8 +97,13 @@ function View.Create(playerGui: PlayerGui)
     gui.Enabled = false
     gui.Parent = playerGui
     local left = makeStick(gui, "MoveStick")
+    local hideStick = Options.HideMoveStick()
+    local showOnPress = Options.ShowMoveStickOnPress()
+    left.pad.Visible = not hideStick
     local jump = makeAction(gui, "Jump")
     local attack = makeAction(gui, "Attack")
+    -- Round controls have disjoint visible rims; prefer Jump in the overlapping square corner.
+    jump.ZIndex=attack.ZIndex+1
     local aimFrame = true
     local aim = makeAction(gui,"Aim",function(enabled) aimFrame = enabled end)
     -- The four nearby shortcut buttons are mounted by inventory; combat owns neither their bindings nor touches.
@@ -162,6 +168,7 @@ function View.Create(playerGui: PlayerGui)
         paintAim()
     end
     function result.RestStick()
+        left.pad.Visible = not hideStick
         local size = left.pad.Size.X.Offset
         local bounds = resolve(gui)
         left.pad.Position = UDim2.new(0, bounds.margin + size/2, 1, -bounds.stickBottom - size/2)
@@ -169,14 +176,18 @@ function View.Create(playerGui: PlayerGui)
         left.thumb.BackgroundTransparency = 0.76
         left.thumb.Position = UDim2.fromScale(0.5, 0.5)
     end
+    function result.IsMoveZone(x,y,width,height)
+        return Layout.IsMoveZone(x,y,width,height) or Layout.IsRestStickZone(x,y,width,height,resolve(gui))
+    end
     function result.BeginStick(position: Vector2)
+        left.pad.Visible = not hideStick or showOnPress
         local localPoint = position - gui.AbsolutePosition
         local half = left.pad.Size.X.Offset/2
         local size = gui.AbsoluteSize
         local x = math.clamp(localPoint.X, half, math.max(half, size.X-half))
         local lowest = size.Y-half
         if InputMode.IsTouchLayout() then
-            local footer=Layout.Hotbar(size.X)
+            local footer=Layout.Hotbar(size.X,size.Y)
             local startX=(size.X-footer.width)/2
             if x+half>startX-4 and x-half<startX+footer.width+4 then
                 lowest-=footer.bottom+footer.size+4

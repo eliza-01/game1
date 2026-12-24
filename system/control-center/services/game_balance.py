@@ -122,7 +122,7 @@ def validate(data):
         if row['price'] != 2 * swords[recipe['swordId']]['price'] + recipe['fee']:
             raise ValueError('Dualswords price must match two swords plus recipe fee')
     if data['levels'][0]['attackBonus'] != 0 or any(b['attackBonus'] < a['attackBonus'] for a,b in zip(data['levels'], data['levels'][1:])):
-        raise ValueError('Level ATK bonus must start at zero and not decrease')
+        raise ValueError('Level Attack must start at zero and not decrease')
     if any(b['hp'] < a['hp'] for a,b in zip(data['levels'], data['levels'][1:])):
         raise ValueError('Player HP cannot decrease with level')
     for key, group in (('weaponBindings','weapons'),):

@@ -6,6 +6,10 @@ const {LuauState}=await import(process.env.LUAU_WEB_MODULE||'luau-web');
 const root=new URL('../../',import.meta.url), read=p=>readFileSync(new URL(p,root),'utf8');
 const registry=execFileSync(process.env.PYTHON||'python',['system/verify/test_starter_items_options.py','--projection'],{cwd:root,encoding:'utf8'});
 const items=JSON.parse(read('assets/manifests/items.json')).items;
+const upgradeSettings=JSON.parse(read('config/mechanics/enchant-presets.json'));
+upgradeSettings.presentation??=Object.fromEntries(JSON.parse(read('config/mechanics/enchant-fx-schema.json')).presentationFields.map(f=>[f.key,f.default]));
+const balanceData=JSON.parse(read('config/balance/gameplay.json'));
+const npcCatalog=JSON.parse(JSON.parse(read('assets/manifests/quest-dialogs.model.json')).properties.Value);
 const asLua=v=>v===null?'nil':typeof v==='string'?JSON.stringify(v):typeof v!=='object'?String(v):
   Array.isArray(v)?'{'+v.map(asLua).join(',')+'}':'{'+Object.entries(v).map(([k,x])=>'['+asLua(k)+']='+asLua(x)).join(',')+'}';
 const files={
@@ -13,7 +17,10 @@ const files={
     OwnershipKind:'src/shared/items/OwnershipKind.luau', StarterItems:'src/server/inventory/StarterItems.luau',
     StudioEconomyMode:'src/server/inventory/StudioEconomyMode.luau', ItemStackInventory:'src/server/inventory/ItemStackInventory.luau',
     OwnedInventorySession:'src/server/inventory/OwnedInventorySession.luau', ItemInventoryService:'src/server/inventory/ItemInventoryService.luau',
+    ProfileInventoryState:'src/server/inventory/ProfileInventoryState.luau', NpcQuestFlow:'src/server/npc/NpcQuestFlow.luau',
+    NpcQuestRuntime:'src/server/npc/NpcQuestRuntime.luau', NpcBufferService:'src/server/npc/NpcBufferService.luau',
     CharacterRespawnEquipment:'src/server/character/CharacterRespawnEquipment.luau',
+    UpgradePolicy:'src/shared/weapon/UpgradePolicy.luau', WeaponUpgradeTransaction:'src/server/inventory/WeaponUpgradeTransaction.luau', Balance:'src/shared/balance/Balance.luau', EquipmentGrade:'src/shared/balance/EquipmentGrade.luau',
     CharacterCreationGateway:'src/server/character/CharacterCreationGateway.luau',
     RewardReceipts:'src/server/inventory/RewardReceipts.luau',
 };
@@ -26,12 +33,14 @@ try {
     vm.loadstring(character,'CharacterService',true);
     for(const [name,path] of Object.entries(files)) vm.loadstring(read(path),name,true);
     const code=[
-        `local templates=${asLua(items)}\nlocal generated=(function()\n${registry}\nend)()`,
+        `local templates=${asLua(items)}\nlocal npcCatalog=${asLua(npcCatalog)}\nlocal balanceData=${asLua(balanceData)}\nlocal upgradeSettings=${asLua(upgradeSettings)}\nlocal generated=(function()\n${registry}\nend)()`,
         String.raw`
 local Players,Workspace
+local Random={new=function()return {NextNumber=function()return 0 end}end}
 local functions,loaded,remotes={},{},{}
 local mode,configured,statsBeforeCharacter,pending,unmounted,brokenRig,bounds,rendererFail
 local receipts,notes,warning,events,serial=0,0,"",0,0
+local upgradeReceipts={}
 local function signal()
     local callbacks={}
     return {Connect=function(_,callback) table.insert(callbacks,callback) end,
@@ -43,7 +52,7 @@ local function node(name)
 end
 local function object(kind)
     local attrs={}
-    return {kind=kind,IsA=function(_,value)return kind==value end,
+    return {kind=kind,FindFirstChild=function()return nil end,IsA=function(_,value)return kind==value end,
         GetAttribute=function(_,key)return attrs[key] end,
         SetAttribute=function(_,key,value)attrs[key]=value end,
         Destroy=function(self) self.Destroying:Fire(); self.Parent=nil; self.destroyed=true end,
@@ -60,7 +69,10 @@ local Instance={new=function(kind)
     if kind=="Model" then return o end
     if kind=="BindableEvent" then o.Event=signal();o.Fire=function(self,...) self.Event:Fire(...) end;return o end
     o.FireClient=function(self,p,data)
-        if self.Name=="RewardReceipt" then receipts+=1 end
+        if self.Name=="RewardReceipt" then
+            receipts+=1
+            if data.source=="upgrade" then table.insert(upgradeReceipts,{player=p,data=data}) end
+        end
         if self.Name=="ItemInventoryChanged" then
             assert(p.Character and p.Character.Parent==Workspace)
             notes+=1
@@ -75,15 +87,16 @@ local Options,Prepared,InventoryApi
 local Weapons={ResolveItem=function(item)
         if unmounted or item.modelSlug==nil or item.modelSlug=="" then return nil end
         return {weaponType=if item.id==8 then "bow" else "sword"}
-    end,EquipItem=function(character,item,silent)
+    end,EquipItem=function(character,item,silent,rank)
         assert(silent==true) -- same normal OwnedInventorySession.Use call, no startup weapon / stub
         if rendererFail then return false,"grip_missing" end
         equipCount+=1
         character:SetAttribute("EquippedWeaponSlug",item.modelSlug)
         character:SetAttribute("EquippedWeaponBalanceId",item.balanceId)
+        character:SetAttribute("EquippedWeaponUpgradeRank",rank or 0)
         character:SetAttribute("EquippedWeaponHands",if item.id==8 then "both_left" else "right")
         return true
-    end,Unequip=function(c)
+    end,ApplyOwnedUpgrade=function(c,item,rank) c:SetAttribute("EquippedWeaponUpgradeRank",rank);return true end,Unequip=function(c)
         c:SetAttribute("EquippedWeaponSlug","")
         c:SetAttribute("EquippedWeaponHands",nil)
     end,EquipStartup=function()legacyStarts+=1 end,
@@ -101,7 +114,9 @@ function functions.GameOptionsRegistry()
     result.characterCreation={enabled=mode=="roster"}
     return result
 end
-function functions.ItemCatalog()return {Get=lookup}end
+function functions.ItemCatalog()return {Get=lookup,GetBySlug=function(slug)for _,row in ipairs(templates)do if row.slug==slug then return row end end end}end
+function functions.BalanceRegistry()return balanceData end
+function functions.EnchantPresetData()return upgradeSettings end
 function functions.FishQuality()return {Valid=function(item,q)return item and item.slug=="fish_herring" and type(q)=="number" and q%1==0 and q>=1 and q<=5 end}end
 function functions.WeaponEquipService()return Weapons end
 function functions.WoodCarryService()return {Start=function()end,SetCount=function(_,n) wood=n end}end
@@ -151,12 +166,24 @@ local EntityHitboxService={Attach=function()return {count=1}end,Detach=function(
 local DeathLifecycleService={Cancel=function()end}
 local VoidRecovery={Watch=function()end}
 local Destination={Resolve=function()return "plaza"end}
-local CharacterCreationProfileStore={List=function()return {},nil,false end}
+local selectedProfile
+local CharacterCreationProfileStore={List=function()return {},nil,false end,Get=function()return selectedProfile end,Ready=function()return true end}
+function functions.CharacterCreationProfileStore()return CharacterCreationProfileStore end
+function functions.NpcCatalog()return npcCatalog end
+function functions.NpcPlacedRole()return {QuestName=function(id)return id end}end
+function functions.QuestGuideDestination()return {Resolve=function()return nil end}end
+function functions.ActorDamageSignals()return {Event=signal()}end
+local appliedBuffs={}
+function functions.BufferEffects()return {Resolve=function(effect)return {effect=effect}end,CanReceive=function()return true end,Apply=function(character,def)appliedBuffs[def.effect]=true;return true end}end
+function functions.NpcInteractionService()return {IsAllowed=function()return true end}end
+
 local WeaponEquipService=Weapons
-local Inventory={FindFirstChild=function(_,key) return node(key) end}
+local Inventory={FindFirstChild=function(_,key) return node(key) end,WaitForChild=function(_,key) return node(key) end}
 local StudioEconomyMode, RespawnEquipment
 local function testEnvironment(which, rows, flags)
     mode,configured=which,rows
+    selectedProfile=if which=="roster" then {id="profile_a",xp=0,gold=7} else nil
+    appliedBuffs={}
     unmounted=flags and flags.noVisual
     rendererFail=flags and flags.gripFailure
     brokenRig=false
@@ -165,21 +192,24 @@ local function testEnvironment(which, rows, flags)
     Players,Workspace={PlayerRemoving=signal()},{}
     remotes={Game1Remotes=node("Game1Remotes")}
     services.Players,services.ReplicatedStorage,services.RunService=Players,node("ReplicatedStorage"),RunService
+    Players.GetPlayerFromCharacter=function(_,actor)return actor and actor.owner end
     services.HttpService={GenerateGUID=function() serial+=1;return string.format("00000000-0000-4000-8000-%012x",serial) end}
     services.ServerStorage=object("ServerStorage")
     if mode=="pg" then services.ServerStorage:SetAttribute("Game1StudioOwnedInventory",true) end
     StudioEconomyMode,RespawnEquipment=module("StudioEconomyMode"),module("CharacterRespawnEquipment")
     InventoryApi=module("ItemInventoryService")
     InventoryApi.Start()
+    if which=="roster" then module("NpcQuestRuntime").Start(function()end,function()end);module("NpcBufferService").Start() end
     InventoryApi.Committed:Connect(function() events+=1 end)
     receipts,notes,warning,events,equipCount,legacyStarts,debugStarts,wood=0,0,"",0,0,0,0,0
+    upgradeReceipts={}
     local p=object("Player")
     p.Name,p.UserId,p.Parent="owner",15,Players
     return setmetatable(p,{
         __index=function(self,key) if key=="Character" then return rawget(self,"actor") end end,
         __newindex=function(self,key,value)
             if key=="Character" then
-                if value then statsBeforeCharacter=value:GetAttribute("EquippedItemInstanceId") end
+                if value then statsBeforeCharacter=value:GetAttribute("EquippedItemInstanceId");value.owner=self end
                 rawset(self,"actor",value)
             else rawset(self,key,value) end
         end,
@@ -208,7 +238,8 @@ local function enter(p)
     local g=gateway()
     g:Join(p)
     assert(p.Character==nil and p:GetAttribute("CharacterCreationPending")==true)
-    if mode~="pg" then
+    if mode=="roster" then assert(not remotes.GetItemInventory.OnServerInvoke(p).ready)
+    elseif mode~="pg" then
         local before,_,revision=snapshot(p)
         if revision==0 then assert(next(before)==nil) end
     end
@@ -248,12 +279,79 @@ assert(not next((snapshot(empty))) and equipCount==0 and notes==0)
 local later=testEnvironment("studio",{{itemId=8,quantity=1,equip=true}})
 assert(enter(later))
 assert(snapshot(later)[8]==1 and later.Character:GetAttribute("EquippedWeaponHands")=="both_left")
-for _,which in ipairs({"roster","pg"}) do
-    local protected=testEnvironment(which)
-    assert(enter(protected))
-    assert(equipCount==0 and notes==0 and receipts==0 and events==0)
-    if which=="roster" then assert(not next((snapshot(protected)))) else assert(pgStarts==1 and remotes.GetItemInventory==nil) end
-end
+local protected=testEnvironment("pg")
+assert(enter(protected))
+assert(equipCount==0 and notes==0 and receipts==0 and events==0 and pgStarts==1 and remotes.GetItemInventory==nil)
+-- Actual world-entry adapter, inventory, quest runtime and paid NPC buffer share one selected profile.
+local roster=testEnvironment("roster")
+assert(StudioEconomyMode.RosterOwned and StudioEconomyMode.SessionGoldItemId==61)
+local profileA=selectedProfile
+assert(enter(roster),warning)
+local a,idsA,revisionA=snapshot(roster)
+assert(a[61]==9 and profileA.gold==9 and a[5]==1 and profileA.gameplayInventory.schemaVersion==1)
+local quests=module("NpcQuestRuntime")
+local ron=npcCatalog.questDefinitions.quest_2.giverNpcId
+local options=quests.Options(roster,ron);assert(#options==3)
+assert(quests.Perform(roster,ron,"quest_2","accept"))
+assert(InventoryApi.Count(roster,61)==10 and profileA.gold==10)
+local npc=object("Model");npc:SetAttribute("NpcRoleId","r_0995834cd5224828963e48e4988daab8")
+assert(module("NpcBufferService").Open(roster,npc,"buffer_001"))
+local purchase=remotes.NpcBufferPurchase.OnServerInvoke(roster,"might")
+assert(purchase.ok and appliedBuffs.might and InventoryApi.Count(roster,61)==5 and profileA.gold==5)
+assert(InventoryApi.GrantFish(roster,76,3))
+local scroll=assert(module("ItemCatalog").GetBySlug("upgrade_scroll_d"))
+assert(InventoryApi.Grant(roster,{[scroll.id]=1}))
+local _,upgradeIds,upgradeRev=snapshot(roster)
+local upgraded=remotes.UpgradeOwnedWeapon.OnServerInvoke(roster,upgradeIds[5],upgradeRev,roster.Character,scroll.id)
+assert(upgraded.ok and upgraded.success and upgraded.rank==1 and upgraded.attack==16)
+assert(InventoryApi.Count(roster,scroll.id)==0 and roster.Character:GetAttribute("EquippedWeaponUpgradeRank")==1)
+assert(#upgradeReceipts==1 and upgradeReceipts[1].player==roster)
+local paidUpgrade=upgradeReceipts[1].data
+assert(paidUpgrade.character==roster.Character and paidUpgrade.outcome=="success" and paidUpgrade.serial>0
+    and #paidUpgrade.spent==1 and paidUpgrade.spent[1].itemId==scroll.id and paidUpgrade.spent[1].amount==-1)
+assert(not remotes.UpgradeOwnedWeapon.OnServerInvoke(roster,upgradeIds[5],upgradeRev,roster.Character,scroll.id).ok)
+assert(#upgradeReceipts==1,"rejected replay must not publish an outcome")
+local profileB={id="profile_b",xp=0,gold=0}
+destroyPreviousCharacter(roster);selectedProfile=profileB
+assert(enter(roster),warning);local b,idsB,revisionB=snapshot(roster)
+assert(b[61]==2 and idsB[5]~=idsA[5] and revisionB>revisionA and #quests.Options(roster,ron)==3)
+assert(quests.View(roster,ron,"quest_2").status=="offer" and not b[76])
+destroyPreviousCharacter(roster);selectedProfile=profileA
+assert(enter(roster),warning);local a2,idsA2,revisionA2=snapshot(roster)
+assert(a2[61]==5 and a2[76]==1 and idsA2[5]==idsA[5] and revisionA2>revisionB)
+assert(quests.View(roster,ron,"quest_2").status=="active")
+assert(not quests.Perform(roster,ron,"quest_2","accept"))
+assert(profileA.gameplayInventory.items and profileA.gameplayQuests.rows[1].id=="quest_2")
+-- Selection/save boundary blocks purchases until the active profile is restored.
+roster:SetAttribute("CharacterCreationPending",true)
+assert(not InventoryApi.Take(roster,{[61]=1}))
+assert(not remotes.NpcBufferPurchase.OnServerInvoke(roster,"earth").ok)
+roster:SetAttribute("CharacterCreationPending",false)
+-- Resume from the isolated GP actor without another starter grant or losing the owned GUID.
+roster.Character:SetAttribute("Game1GameplayTestOwner",roster.UserId)
+local restored=assert(createCharacter(roster,"human_male"))
+assert(restored:GetAttribute("Game1GameplayProfileId")==profileA.id)
+assert(restored:GetAttribute("EquippedItemInstanceId")==idsA[5] and InventoryApi.Count(roster,61)==5)
+assert(quests.View(roster,ron,"quest_2").status=="active")
+assert(quests.Perform(roster,ron,"quest_4","claim_instant"))
+assert(InventoryApi.Count(roster,61)==1005 and not quests.Perform(roster,ron,"quest_4","claim_instant"))
+-- Reconstruct the server-side engines from only the profile checkpoint.
+local restoredProfile=profileA
+local rejoined=testEnvironment("roster")
+selectedProfile=restoredProfile
+assert(enter(rejoined),warning)
+assert(InventoryApi.Count(rejoined,61)==1005 and InventoryApi.Count(rejoined,76)==1)
+local q2=module("NpcQuestRuntime")
+assert(q2.View(rejoined,ron,"quest_2").status=="active" and q2.View(rejoined,ron,"quest_4").status=="completed")
+assert(not q2.Perform(rejoined,ron,"quest_4","claim_instant"))
+local got=remotes.GetItemInventory.OnServerInvoke(rejoined);local fishQuality
+for _, row in ipairs(got.items) do if row.itemId==76 then fishQuality=row.quality end end
+assert(fishQuality==3)
+local foundRank
+for _,row in ipairs(got.items) do if row.instanceId==upgradeIds[5] then foundRank=row.upgradeRank end end
+assert(foundRank==1 and rejoined.Character:GetAttribute("EquippedWeaponUpgradeRank")==1, tostring(foundRank).."/"..tostring(rejoined.Character:GetAttribute("EquippedWeaponUpgradeRank")))
+print("profile gameplay: isolated profiles, migrated gold, Ron quests, paid buff, GP return, exact gear and fish quality, checkpoint reload and no double claims PASS")
+
 local tester=testEnvironment("studio")
 tester:SetAttribute("Game1GameplayTestActive",true)
 assert(enter(tester));assert(not next((snapshot(tester))) and debugStarts==1 and equipCount==0)
@@ -291,8 +389,22 @@ assert(not InventoryApi.GrantFish(angler,76,0))
 local caught=remotes.GetItemInventory.OnServerInvoke(angler)
 assert(caught.ready and #caught.items==2 and caught.items[1].quality==3 and caught.items[1].quantity==2 and caught.items[2].quality==5 and caught.items[2].quantity==1)
 assert(caught.items[1].itemId==76 and caught.items[2].itemId==76)
-print("starter items: actual published/session spawn, Gold, unique gear, ordinary respawn, mode gates and atomic denial; real GrantFish to GetItemInventory quality projection PASS")
+-- Isolated authoring fixture forces a real failed roll (not a rejected RPC).
+local savedChance=upgradeSettings.upgrade.successByRank[1]
+upgradeSettings.upgrade.successByRank[1]=0
+local failedOwner=testEnvironment("studio",{{itemId=5,quantity=1,equip=true},{itemId=scroll.id,quantity=1}})
+assert(enter(failedOwner))
+local _,failIds,failRev=snapshot(failedOwner)
+assert(not remotes.UpgradeOwnedWeapon.OnServerInvoke(failedOwner,failIds[5],failRev,{},scroll.id).ok)
+assert(#upgradeReceipts==0 and InventoryApi.Count(failedOwner,scroll.id)==1)
+local failed=remotes.UpgradeOwnedWeapon.OnServerInvoke(failedOwner,failIds[5],failRev,failedOwner.Character,scroll.id)
+assert(failed.ok and failed.success==false and failed.rank==0 and InventoryApi.Count(failedOwner,scroll.id)==0)
+assert(#upgradeReceipts==1 and upgradeReceipts[1].player==failedOwner
+    and upgradeReceipts[1].data.character==failedOwner.Character
+    and upgradeReceipts[1].data.outcome=="fail" and upgradeReceipts[1].data.serial>0)
+upgradeSettings.upgrade.successByRank[1]=savedChance
+print("starter items: actual published/session spawn, Gold, unique gear, ordinary respawn, mode gates and atomic denial; real GrantFish and upgrade success/failure receipt PASS")
 `
     ].join('\n');
-    await vm.loadstring(code,'starter-items actual services',true)();
+    try { await vm.loadstring(code,'starter-items actual services',true)(); } catch(error) { const n=Number(String(error).match(/services.*?:(\d+):/)?.[1]); if(n) console.error(code.split('\n').slice(n-4,n+3).map((line,i)=>`${n-3+i}: ${line}`).join('\n')); throw error; }
 } finally { vm.destroy(); }

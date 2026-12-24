@@ -54,7 +54,7 @@ local cache={
  BalanceRegistry={rules={critChance=5,upgradePercent=6.67,maxUpgrade=10},test={},monsters={},skills={},armor={},
   monsterModels={},monsterRarityCurve={maxEffectiveLevel=70},weaponBindings={hammer=sw.id},levels={{level=1}},weapons={sw,ax,du,bow,big}},
  WeaponRegistry={weapons={hammer=visual,empty=empty,absent=absent}},
- ToolProfiles={Get=function(id) if id=="tool_fishing_rod_newbie" then return {id=id,type="fishing_rod",level=1,requiredLevel=1,grade="Newbie"} elseif id=="tool_fishing_rod_s" then return {id=id,type="fishing_rod",level=50,requiredLevel=50,grade="S"} end end},
+ ToolProfiles={Get=function(id) if id=="tool_fishing_rod_newbie" then return {id=id,type="fishing_rod",level=1,requiredLevel=1,grade="D"} elseif id=="tool_fishing_rod_s" then return {id=id,type="fishing_rod",level=50,requiredLevel=50,grade="S"} end end},
  EquipmentGrade={ForLevel=function()return "-",1 end},
  AttackConfig={Range=5,MaxAimDistance=35,MeleeDefaultArcAngle=108}, GameplayTestAnimationPolicy={IsMaleTest=function()return false end},
  CharacterAnimationRegistry={profiles={fixture={family="test"}},shared={}},
@@ -114,6 +114,12 @@ local wrong=table.clone(rod);wrong.kind="weapon";assert(not equip.ResolveItem(wr
 local high=table.clone(rod);high.balanceId="tool_fishing_rod_s";assert(not equip.EquipItem(character,high))
 assert(Session.Use(character,iid,rodView,equip) and policy.CanAttack(character))
 assert(mods[character].Damage==ax.damage and character:GetAttribute("EquippedWeaponType")=="axe")
+local actual={id=5,slug="fixture_sword",kind="weapon",subtype="equipment",modelSlug="hammer",balanceId=sw.id,maxStack=1}
+local upgraded=assert(Session.Project({revision=4,items={{slot=1,itemId=5,instanceId=iid,quantity=1,upgradeRank=2}}},{Get=function()return actual end},equip,30))
+assert(Session.Use(character,iid,upgraded,equip))
+assert(character:GetAttribute("EquippedWeaponUpgradeRank")==2 and character:GetAttribute("EquippedWeaponItemSlug")==actual.slug and mods[character].Damage==14)
+local n=#mounts;assert(equip.ApplyOwnedUpgrade(character,actual,0))
+assert(#mounts==n and mods[character].Damage==12 and character:GetAttribute("EquippedWeaponUpgradeRank")==0)
 equip.Unequip(character,true)
 assert(character:GetAttribute("EquippedWeaponHands")==nil and policy.CanAttack(character))
 noBone=true

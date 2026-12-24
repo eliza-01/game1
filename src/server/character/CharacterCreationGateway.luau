@@ -199,11 +199,16 @@ function Gateway:Bind(remotes: Folder)
             local character = player.Character
             if not character or character:GetAttribute("LifeState") ~= "Alive"
                 or character:GetAttribute("InCombat") == true
+                or character:GetAttribute("AttackEndsAt") ~= nil or character:GetAttribute("SkillCastMovementSerial") ~= nil
+                or character:GetAttribute("Game1FishingPhase") ~= nil
                 or (tonumber(character:GetAttribute("CombatUntilServerTime")) or 0) > workspace:GetServerTimeNow() then
                 return {ok = false, error = "cannot_switch_while_fighting"}
             end
+            -- Freeze world mutations before the profile checkpoint can yield.
+            player:SetAttribute("CharacterCreationPending",true)
             local saved = self.profiles.RememberPosition(player, character)
             if not saved and not game:GetService("RunService"):IsStudio() then
+                player:SetAttribute("CharacterCreationPending",false)
                 return {ok = false, error = "position_save_failed"}
             end
             self:Stage(player, "selection")

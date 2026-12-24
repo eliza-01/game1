@@ -111,13 +111,17 @@ function Popup.Create(gui, buttonStyle)
     use.BackgroundColor3 = buttonStyle.SelectedFill
     use.BackgroundTransparency = 0
     shape(use,7)
+    local upgrade=text(card,"TextButton","UpgradeWeapon",13,buttonStyle.Accent)
+    upgrade.BackgroundColor3=buttonStyle.SelectedFill;upgrade.BackgroundTransparency=0;shape(upgrade,7)
+    local warning=text(card,"TextLabel","UpgradeWarning",12,gold)
+    warning.TextColor3=Color3.fromRGB(236,161,119);warning.TextWrapped=true
     local labels = {use={"Use","Использовать"},equip={"Equip","Экипировать"},unequip={"Unequip","Снять"}}
     local prior, item, action, busy
     local width,height,scale,touch=1280,720,1,false
     local layoutKey
     local function layout()
         if not item then return end
-        local key=table.concat({width,height,scale,tostring(touch),title.Text,summary.Text,description.Text,use.Text,qualityLabel.Text,rarityLabel.Text,rarityValue.Text,tostring(quality.Visible)},"\0")
+        local key=table.concat({width,height,scale,tostring(touch),title.Text,summary.Text,description.Text,use.Text,qualityLabel.Text,rarityLabel.Text,rarityValue.Text,tostring(quality.Visible),upgrade.Text,warning.Text,tostring(upgrade.Visible)},"\0")
         if key==layoutKey then return end
         layoutKey=key
         local desktop=not touch and width>=780 and height>=590
@@ -127,7 +131,7 @@ function Popup.Create(gui, buttonStyle)
         local descWidth=measure(description.Text,description.TextSize)
         local qualityWidth=if quality.Visible then measure(qualityLabel.Text,qualityLabel.TextSize)+GAP+85 else 0
         local rarityWidth=if rarityLabel.Visible then measure(rarityLabel.Text,rarityLabel.TextSize)+GAP+measure(rarityValue.Text,rarityValue.TextSize) else 0
-        local actionWidth=if action then measure(use.Text,use.TextSize)+20 else 0
+        local actionWidth=math.max(if action then measure(use.Text,use.TextSize)+20 else 0,if upgrade.Visible then measure(upgrade.Text,upgrade.TextSize)+12 else 0)
         local bodyWidth=math.max(1,math.min(maxWidth-2*PAD,math.max(116,headWidth,sumWidth,descWidth,actionWidth,qualityWidth,rarityWidth)))
         local cardWidth=bodyWidth+2*PAD
         local titleWidth=math.max(1,bodyWidth-CLOSE-GAP)
@@ -165,7 +169,8 @@ function Popup.Create(gui, buttonStyle)
             rarityValue.Size=UDim2.fromOffset(math.max(1,bodyWidth-labelWidth-GAP),17)
             y+=17+GAP
         end
-        local footer=if action then 34+GAP else 0
+        local warningHeight=if upgrade.Visible then select(2,measure(warning.Text,warning.TextSize,bodyWidth)) else 0
+        local footer=(if action then 34+GAP else 0)+(if upgrade.Visible then 34+warningHeight+2*GAP else 0)
         local maxHeight=math.max(1,math.min(360,height-24))
         details.Visible=true
         local _,wanted=measure(description.Text,description.TextSize,math.max(1,bodyWidth-6))
@@ -182,6 +187,10 @@ function Popup.Create(gui, buttonStyle)
             use.Size=UDim2.fromOffset(bodyWidth,34)
             y+=34
         end
+        if upgrade.Visible then
+            y+=GAP;upgrade.Position=UDim2.fromOffset(PAD,y);upgrade.Size=UDim2.fromOffset(bodyWidth,34);y+=34+GAP
+            warning.Position=UDim2.fromOffset(PAD,y);warning.Size=UDim2.fromOffset(bodyWidth,warningHeight);y+=warningHeight
+        end
         local cardHeight=y+PAD
         card.Size=UDim2.fromOffset(cardWidth,cardHeight)
         card.AnchorPoint=Vector2.new(0,0)
@@ -197,6 +206,8 @@ function Popup.Create(gui, buttonStyle)
         local template = item.itemId and Catalog.Get(item.itemId)
         title.Text = if Language.Has(key) then Language.Translate(key)
             elseif item.name and item.name~="" then item.name else item.slug
+        local rank=item.upgradeRank or 0
+        if rank>0 then title.Text=title.Text.." +"..rank end
         local tier=Rarity.DefinedTier(template)
         title.TextColor3=if not tier or tier=="common" then gold else Rarity.Color(template)
         rarityLabel.Visible=tier~=nil
@@ -213,6 +224,21 @@ function Popup.Create(gui, buttonStyle)
         if quality.Visible then
             for i,star in ipairs(stars) do star.TextColor3=if i<=q then QUALITY_GOLD else QUALITY_EMPTY end
         end
+        local canUpgrade=type(item.upgradeScrollId)=="number" and type(item.upgradeMax)=="number"
+        if canUpgrade then
+            summary.Visible=true
+            summary.Text=(if lang==2 then "Атака: " else "Attack: ")..tostring(item.weaponAttack).."  ·  "..item.upgradeGrade
+                ..(if lang==2 then "\nСвитки: " else "\nScrolls: ")..item.upgradeScrollCount
+        end
+        upgrade.Visible=canUpgrade;warning.Visible=canUpgrade
+        local maxed=canUpgrade and rank>=item.upgradeMax
+        upgrade.Text=if not canUpgrade then "" elseif maxed then (if lang==2 then "Максимум" else "Maximum")
+            else (if lang==2 then "Улучшить +" else "Upgrade +")..(rank+1).." ("..item.upgradeChance.."%)"
+        warning.Text=if not canUpgrade or maxed then "" elseif item.upgradeChance==100 then (if lang==2 then "Безопасно" else "Safe upgrade")
+            else (if lang==2 then "Неудача: сброс до +" else "Failure resets to +")..tostring(item.upgradeFailureRank or rank)
+        warning.TextColor3=if canUpgrade and item.upgradeChance==100 then Color3.fromRGB(105,220,155) else Color3.fromRGB(236,161,119)
+        local enabled=canUpgrade and not maxed and item.upgradeScrollCount>0 and not busy
+        upgrade.Active=enabled;upgrade.Interactable=enabled;upgrade.AutoButtonColor=enabled;upgrade.BackgroundTransparency=if enabled then 0 else .5
         local descriptionKey = key .. ".description"
         local content = if Language.Has(descriptionKey) then Language.Translate(descriptionKey)
             elseif template and type(template.description)=="string" and template.description~="" then template.description
@@ -229,7 +255,7 @@ function Popup.Create(gui, buttonStyle)
         layout()
     end
     return {
-        Root=card, Close=close, Use=use,
+        Root=card, Close=close, Use=use, Upgrade=upgrade,
         Render=function(row, selectedAction, pending) item,action,busy=row,selectedAction,pending;draw() end,
         Relocalize=draw,
         Resize=function(w,h,s,t)

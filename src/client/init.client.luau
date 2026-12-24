@@ -55,6 +55,19 @@ local CombatFeedbackController = require(CombatRoot:WaitForChild("CombatFeedback
 local WeaponBounceController = require(CombatRoot:WaitForChild("WeaponBounceController"))
 local AimPoseController = require(CombatRoot:WaitForChild("AimPoseController"))
 local WeaponRoot = script:WaitForChild("weapon")
+task.spawn(function()
+    local ok,err=pcall(function() require(WeaponRoot:WaitForChild("WeaponUpgradeFxController")).Start() end)
+    if not ok then warn("[game1][upgrade-fx] "..tostring(err)) end
+end)
+-- Local Studio weapon FX experiment. Published places never start this preview.
+if game:GetService("RunService"):IsStudio() then
+    task.spawn(function()
+        local ok,err=pcall(function()
+            require(DevRoot:WaitForChild("WeaponFxDebugController")).Start(require(WeaponRoot:WaitForChild("WeaponFxPreview")))
+        end)
+        if not ok then warn("[game1][weapon-fx] preview unavailable: "..tostring(err)) end
+    end)
+end
 local WeaponSelectionController = require(WeaponRoot:WaitForChild("WeaponSelectionController"))
 local NpcWeaponVisibilityController = require(WeaponRoot:WaitForChild("NpcWeaponVisibilityController"))
 local socketsEnabled = require(Shared:WaitForChild("GameOptions")).WorldSocketsEnabled()
@@ -93,6 +106,10 @@ CombatFeedbackController.Start()
 MonsterAttackLocomotionController.Start()
 local soundOk, soundError = pcall(function() require(script:WaitForChild("audio"):WaitForChild("MonsterSoundController")).Start() end)
 if not soundOk then warn("[game1][sounds] client startup failed: " .. tostring(soundError)) end
+local clockOk,clockError=pcall(function()
+    require(script:WaitForChild("world"):WaitForChild("DayNightController")).Start()
+end)
+if not clockOk then warn("[game1][day-night] "..tostring(clockError)) end
 local envSoundOk,envSoundError=pcall(function() require(script:WaitForChild("audio"):WaitForChild("EnvironmentSoundController")).Start() end)
 if not envSoundOk then warn("[game1][sounds] environment startup failed: "..tostring(envSoundError)) end
 local waterSoundOk,waterSoundError=pcall(function() require(script:WaitForChild("audio"):WaitForChild("WaterContactSound")).Start() end)

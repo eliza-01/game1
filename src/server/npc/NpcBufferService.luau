@@ -23,6 +23,7 @@ end
 local function valid(player, session)
     return player.Parent == Players and player.Character == session.character
         and player:GetAttribute("Game1GameplayTestActive") ~= true
+        and player:GetAttribute("CharacterCreationPending") ~= true
         and session.character and session.character.Parent
         and session.character:GetAttribute("LifeState") == "Alive"
         and profile(session.npc, session.id) ~= nil
@@ -31,7 +32,8 @@ end
 function Service.Open(player, npc, id)
     local row = profile(npc, id)
     if not opened or not row or not Interaction.IsAllowed(player, npc) or not player.Character
-        or player:GetAttribute("Game1GameplayTestActive") == true then return false end
+        or player:GetAttribute("Game1GameplayTestActive") == true
+        or player:GetAttribute("CharacterCreationPending") == true then return false end
     local offers = {}
     for _, offer in ipairs(row.offers or {}) do
         if type(offer) == "table" and BufferEffects.Resolve(offer.effect)

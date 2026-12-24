@@ -8,6 +8,7 @@ return function(services)
     local token = services.agentToken
     local specs = {
         Game1GameplayAggroSync = {route="/api/balance/monster-aggro", maxBytes=18000, receipt=true},
+        Game1EnchantPresetSync = {route="/api/mechanics/enchant-presets", maxBytes=8000, receipt=true},
         Game1CameraDebug = {route="/api/options/camera-draft", maxBytes=2000},
         Game1HealthUiDebug = {route="/api/options/health-ui-draft", maxBytes=8000},
         Game1UiPresentationDebug = {route="/api/options/ui-presentation-draft", maxBytes=8000},
@@ -26,7 +27,10 @@ return function(services)
             disconnect()
             current=folder
             changed=folder:GetAttributeChangedSignal("Payload"):Connect(function()
-                if not RunService:IsStudio() or not RunService:IsRunning() then return end
+                -- Play installs plugin instances on both the simulation server and client.
+                -- Only the server can send HTTP; a local failure must never overwrite
+                -- the replicated authoritative receipt.
+                if not RunService:IsStudio() or not RunService:IsRunning() or not RunService:IsServer() then return end
                 local payload=folder:GetAttribute("Payload")
                 if type(payload)~="string" or #payload > spec.maxBytes then return end
                 local ok, parsed=pcall(HttpService.JSONDecode,HttpService,payload)
@@ -34,7 +38,7 @@ return function(services)
                 generation += 1
                 local thisGeneration=generation
                 task.delay(0.3,function()
-                    if generation~=thisGeneration or current~=folder then return end
+                    if generation~=thisGeneration or current~=folder or not RunService:IsServer() or not RunService:IsRunning() then return end
                     local sent,response=pcall(HttpService.RequestAsync,HttpService,{
                         Url=services.agentBaseUrl .. spec.route, Method="POST",
                         Headers={["Content-Type"]="application/json",["X-Control-Token"]=token},

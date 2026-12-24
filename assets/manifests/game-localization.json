@@ -2382,21 +2382,6 @@
           "ko-kr": "초보자의 검 01"
         }
       },
-      "items.dragon_divider": {
-        "source": "Рассекатель Драконов",
-        "translations": {
-          "ru-ru": "Рассекатель Драконов",
-          "en-us": "Dragon Divider",
-          "de-de": "Drachenspalter",
-          "zh-cn": "屠龙者",
-          "it-it": "Divisore di draghi",
-          "es-es": "Cortador de dragones",
-          "fr-fr": "Pourfendeur de dragons",
-          "pt-br": "Divisor de dragões",
-          "ja-jp": "竜断ち",
-          "ko-kr": "용 가르개"
-        }
-      },
       "items.guards_sword_01": {
         "source": "Меч Гварда 01",
         "translations": {

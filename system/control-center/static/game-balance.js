@@ -1,11 +1,9 @@
 /* Database authoring: stable item IDs, explicit model bindings, revision guarded save. */
 (() => {
   let snapshot=null, tab='rules', busy=false, dirty=false, skillsKind=null, selectedMonsterId=null;
-  const gradeNames=['Newbie','D','C','B','A','S','SS','SSS'];
-  window.game1EquipmentGrade=level=>{const band=Math.max(0,Math.min(7,Math.floor(level/10)));return {name:gradeNames[band]+(band>=5&&level%10>=5?'+':''),required:Math.max(1,band*10)}};
   const groups={rules:'Character',levels:'Levels',monsters:'Monsters',lootTables:'Loot Tables',monsterDebuffs:'Monster Debuffs',weapons:'Weapons',armor:'Armor',fish:'Fish',bindings:'Weapon bindings',spawnZones:'Spawn Zones',rescueRoutes:'Rescue Routes'};
   const fields={levels:['level','hp','attackBonus','xpNext'],weapons:['id','type','level','damage','price','attackSpeedDelta','critChance','radius','arc','rarity','upgradePrice','gatheringPower'],armor:['id','level','hp','price'],monsters:['id','nameEn','nameRu','model','type','level','rarity','hp','damage','critChance','xp','attackRange','attackSpeed','attackDelayMs','runSpeed','aggroRadiusStuds','aggressive','deathChase']};
-  const names={model:'Model',nameEn:'EN',nameRu:'RU',aggroRadiusStuds:'Aggro · studs',aggressive:'Aggressive',deathChase:'Death Chase',runSpeed:'RunSpeed · /10 studs/s',attackSpeed:'ASPD',attackDelayMs:'Attack Delay · ms',attackRange:'Range · studs',level:'LVL',hp:'HP',attackBonus:'Level ATK bonus',xpNext:'XP → next',damage:'ATK bonus',price:'Price',attackSpeedDelta:'ASPD Δ',critChance:'Crit %',radius:'Radius',arc:'Arc °',rarity:'Rarity',upgradePrice:'Upgrade cost',gatheringPower:'Gathering power',xp:'XP',id:'ID',type:'Type'};
+  const names={model:'Model',nameEn:'EN',nameRu:'RU',aggroRadiusStuds:'Aggro · studs',aggressive:'Aggressive',deathChase:'Death Chase',runSpeed:'RunSpeed · /10 studs/s',attackSpeed:'ASPD',attackDelayMs:'Attack Delay · ms',attackRange:'Range · studs',level:'LVL',hp:'HP',attackBonus:'Level Attack',xpNext:'XP → next',damage:'Attack',price:'Price',attackSpeedDelta:'ASPD Δ',critChance:'Crit %',radius:'Radius',arc:'Arc °',rarity:'Rarity',upgradePrice:'Upgrade cost',gatheringPower:'Gathering power',xp:'XP',id:'ID',type:'Type'};
   const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el};
   const rarityName=key=>key[0].toUpperCase()+key.slice(1);
   function rarityRank(td,tiers,key){const rank=tiers.indexOf(key);td.dataset.sortValue=rank<0?'':String(rank);const control=td.querySelector('.db-rarity');if(control)control.dataset.rarityTier=key;}
@@ -173,7 +171,7 @@
       $('balance-content').append(toolbar);
       const note=node('p','Attack Speed: values below 25 use 25 in combat. Attack Delay: pause before each attack in ms, limited to 50% of the attack cycle.');note.className='spawn-note';$('balance-content').append(note);
     }
-    const columns=fields[tab], headers=columns.map(k=>tab==='monsters'&&k==='damage'?'Damage':names[k]);if(tab==='levels')headers.push('Total XP');if(tab==='weapons')headers.push('Grade · required LVL','ATK +0 / max','Craft recipe · fee');
+    const columns=fields[tab], headers=columns.map(k=>tab==='monsters'&&k==='damage'?'Damage':names[k]);if(tab==='levels')headers.push('Total XP');if(tab==='weapons')headers.push('Grade · required LVL','Total Attack +0 / max','Craft recipe · fee');
     if(tab==='monsters')headers.unshift('Loot / Debuffs');
     const body=table(headers);let total=0;
     const xpCells=new Map();

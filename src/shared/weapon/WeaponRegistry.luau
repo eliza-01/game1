@@ -243,24 +243,5 @@ return table.freeze({
 				}),
 			}),
 		}),
-		["dragon_divider"] = table.freeze({
-			slug = "dragon_divider",
-			nameEn = "Dragon Divider",
-			nameRu = "Рассекатель Драконов",
-			weaponType = "sword",
-			rarity = "hero",
-			attackRadiusStuds = 7,
-			meleeArcAngleDegrees = 108,
-			status = "PUBLISHED",
-			modelAssetId = "104973757039880",
-			serverStoragePath = "ServerStorage.weapons.1hs.dragon_divider.model.dragon_divider",
-			statModifiers = table.freeze({
-				["AttackSpeed"] = 100,
-				["Damage"] = 50,
-			}),
-			atlasVariantId = 0,
-			textures = table.freeze({
-			}),
-		}),
 	}),
 })

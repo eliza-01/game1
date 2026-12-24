@@ -79,7 +79,8 @@ class M444WiringTests(unittest.TestCase):
         self.assertNotIn('kind = "resource"', server)
         self.assertIn('Rewards.Deltas(change.take, change.give)', inventory)
         self.assertIn('Rewards.Items(player, deltas, character, receiptSource)', inventory)
-        self.assertIn('payload.deltas', client)
+        self.assertIn('payload.spent', client)
+        self.assertNotIn('payload.deltas', client)
 
     def test_world_billboard_uses_head_bone_or_head_part_and_measured_text(self):
         code = text('src/client/world/FloatingResourceFeedback.luau')

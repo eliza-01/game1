@@ -159,11 +159,70 @@ function Inventory.Create(catalog, maxSlots, newInstanceId, Kind, qualityAllowed
         return authoredExchange(owner, {}, results, nil)
     end
 
+    -- Commit a scroll debit and a single owned weapon rank in the same revision.
+    -- This is only called by the server's validated upgrade transaction.
+    function api.UpgradeWeapon(owner, guid, expected, scrollId, rank)
+        if expected~=api.Revision(owner) then return false,"inventory_changed" end
+        local scroll=catalog.Get(scrollId)
+        if not Kind.IsStack(scroll) or scroll.retired or type(rank)~="number" or rank%1~=0 or rank<0 or rank>20 then return false,"upgrade_unavailable" end
+        local rows, weapon={},nil
+        for slot,row in pairs(owners[owner] or {}) do
+            rows[slot]=table.clone(row)
+            if row.instanceId==guid then weapon=rows[slot] end
+        end
+        local template=weapon and catalog.Get(weapon.itemId)
+        if not template or template.kind~="weapon" or template.retired then return false,"item_not_owned" end
+        -- Only a single upward step is permitted; a trusted failed roll may retain or lower rank.
+        if rank>(weapon.upgradeRank or 0)+1 then return false,"upgrade_unavailable" end
+        local ok,reason=take(rows,scrollId,1,nil)
+        if not ok then return false,reason end
+        weapon.upgradeRank=if rank>0 then rank else nil
+        owners[owner]=rows
+        revisions[owner]=(revisions[owner] or 0)+1
+        return true
+    end
+
     -- Initial ownership only; one staged batch, never a refill of an existing
     -- bag (even if all its original items were already transferred out).
     function api.InitializeOwner(owner, results)
         if revisions[owner] ~= nil then return false, owner, "inventory_already_initialized" end
         return authoredExchange(owner, {}, results, nil)
+    end
+
+    -- Restore a trusted saved profile without minting new instance IDs. The
+    -- complete input is validated and staged before replacing the current bag.
+    function api.Restore(owner, saved)
+        if type(saved) ~= "table" or #saved > maxSlots then return false, "inventory_save_invalid" end
+        local rows, ids, count = {}, {}, 0
+        for index, row in pairs(saved) do
+            if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #saved or type(row) ~= "table" then
+                return false, "inventory_save_invalid"
+            end
+            local slot, id, quantity = row.slot, row.itemId, row.quantity
+            local item = type(id) == "number" and catalog.Get(id)
+            if not item or type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > maxSlots or rows[slot]
+                or type(quantity) ~= "number" or quantity % 1 ~= 0 or quantity < 1 or quantity > item.maxStack then
+                return false, "inventory_save_invalid"
+            end
+            if row.upgradeRank~=nil and (item.kind~="weapon" or type(row.upgradeRank)~="number" or row.upgradeRank%1~=0 or row.upgradeRank<0 or row.upgradeRank>20) then return false,"inventory_save_invalid" end
+            if Kind.IsUnique(item) then
+                local guid = row.instanceId
+                if not newInstanceId or quantity ~= 1 or type(guid) ~= "string" or #guid ~= 36
+                    or not guid:match("^[%da-f]+%-[%da-f]+%-[%da-f]+%-[%da-f]+%-[%da-f]+$") or ids[guid] or row.quality ~= nil then
+                    return false, "inventory_save_invalid"
+                end
+                ids[guid] = true
+            elseif not Kind.IsStack(item) or row.instanceId ~= nil
+                or (row.quality ~= nil and (not qualityAllowed or not qualityAllowed(item,row.quality))) then
+                return false, "inventory_save_invalid"
+            end
+            rows[slot] = {slot=slot,itemId=id,quantity=quantity,instanceId=row.instanceId,quality=row.quality,upgradeRank=row.upgradeRank}
+            count += 1
+        end
+        if count ~= #saved then return false, "inventory_save_invalid" end
+        owners[owner] = rows
+        revisions[owner] = (revisions[owner] or 0) + 1
+        return true
     end
 
     function api.Snapshot(owner)

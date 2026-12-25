@@ -4,6 +4,7 @@ local CooldownOverlay = require(script.Parent:WaitForChild("SkillCooldownOverlay
 local Icons = require(script.Parent.Parent:WaitForChild("HudIcons"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Quantity=require(script.Parent:WaitForChild("ItemQuantity"))
+local GradeBadge = require(script.Parent:WaitForChild("ItemGradeBadge"))
 local Visual = {}
 local ICON_INSET = 3 -- screen pixels, independent of the inventory UIScale
 local BADGE_FONT = Enum.Font.BuilderSansExtraBold
@@ -124,11 +125,26 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
     local qualityRow, qualityStars, qualityValue, qualityHeight = nil, nil, nil, 0
     local badgeHeight, countHeight = 0, 0
     local upgradeBadge,upgradeRank
+    local gradeView, gradeValue, gradeColor, gradeHeight, gradeWidth = nil, nil, nil, 0, 0
+    local drawnItem
+    local function layoutGrade()
+        if gradeValue and gradeColor and drawnItem and not gradeView then
+            gradeView = GradeBadge.Create(button)
+        end
+        if gradeView then
+            gradeHeight,gradeWidth = gradeView.Layout(if drawnItem then gradeValue else nil,gradeColor,size,scale)
+        end
+    end
     local function layoutUpgrade()
         if not upgradeBadge then return end
         upgradeBadge.Visible=upgradeRank~=nil
         local h=math.max(1,math.min(18,math.floor(size*.33)))
         upgradeBadge.TextSize=h;upgradeBadge.Size=UDim2.fromOffset(math.max(1,size-2),h+2)
+        -- Keep the existing top-right enhancement count unless a long grade would collide.
+        local bounds = if upgradeRank then TextService:GetTextSize("+"..upgradeRank,h,BADGE_FONT,UNWRAPPED) else nil
+        local below = gradeWidth > 0 and bounds and gradeWidth + bounds.X + 2 > size
+        upgradeBadge.AnchorPoint=Vector2.new(1,if below then 1 else 0)
+        upgradeBadge.Position=UDim2.new(1,-1,if below then 1 else 0,if below then -1 else 0)
     end
     local function layoutBadge()
         if shortcutCount then
@@ -164,6 +180,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
         end
     end
     local function layoutArt()
+        layoutGrade()
         layoutUpgrade()
         local inset = math.ceil(ICON_INSET / scale)
         local artSize = math.max(0, size - 2 * inset)
@@ -197,7 +214,7 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
         end
         if placeholder then
             local bottom = if badgeHeight > 0 then badgeHeight + (if equipmentSlot then inset + 1 else 1) else inset
-            local top = if isShortcut then math.max(inset,countHeight) else inset+qualityHeight
+            local top = if isShortcut then math.max(inset,countHeight) else math.max(inset+qualityHeight,gradeHeight+inset)
             if isShortcut then bottom=math.max(bottom,qualityHeight) end
             local usableWidth, usableHeight = math.max(0, size - 2 * inset), math.max(0, size - top - bottom)
             -- Unillustrated items still have a visible name even in the smallest slot.
@@ -247,7 +264,13 @@ function Visual.Create(parent, name, z, theme, stubLetters, shortcutKey, equipme
             end
             if cooldownView then cooldownView.Draw(remaining, duration) end
         end,
+        SetGrade = function(grade,color)
+            if gradeValue == grade and gradeColor == color then return end
+            gradeValue,gradeColor = grade,color
+            layoutArt()
+        end,
         Draw = function(item, linked)
+            drawnItem = item
             local rank=item and item.upgradeRank
             upgradeRank=if type(rank)=="number" and rank>0 then rank else nil
             if upgradeRank and not upgradeBadge then

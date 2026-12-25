@@ -31,7 +31,7 @@ class LegacyRigMigrationM262(TestCase):
     def test_alias_is_the_same_nearest_placement_owner(self):
         owner = self.source('StudioLocationPlacementOwner.luau')
         scan = self.source('StudioPublishedMeshHistory.luau')
-        store = (ROOT/'system/control-center/location_asset_store.py').read_text('utf-8')
+        store = (ROOT/'system/control-center/services/location_asset_projection.py').read_text('utf-8')
         self.assertIn('for _, alias in ipairs(aliases or {})', owner)
         self.assertIn('Ownership.ForPart(workspace, part, slug, row.aliases)', scan)
         self.assertIn("item['aliases'] = sorted(by_current.get(item['slug'], []))", store)

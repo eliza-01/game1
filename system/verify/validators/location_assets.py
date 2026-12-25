@@ -24,7 +24,12 @@ def check_location_assets_core(root: Path, report_error: Callable[[str], None], 
     # m43 Location Assets: weapon-style FBX+PNG publication and modular Studio DecoManager.
     location_asset_manifest_path = root / "assets/manifests/location-assets.json"
     location_asset_registry_path = root / "src/shared/world/LocationAssetRegistry.luau"
-    location_asset_store_path = root / "system/control-center/location_asset_store.py"
+    control = root / "system/control-center"
+    location_asset_store_paths = (
+        control / "location_asset_store.py",
+        control / "services/location_asset_schema.py",
+        control / "services/location_asset_projection.py",
+    )
     deco_layout_store_path = root / "system/control-center/deco_layout_store.py"
     deco_assets_js_path = root / "system/control-center/static/deco-assets.js"
     deco_assets_css_path = root / "system/control-center/static/deco-assets.css"
@@ -34,7 +39,7 @@ def check_location_assets_core(root: Path, report_error: Callable[[str], None], 
     for path in [
         location_asset_manifest_path,
         location_asset_registry_path,
-        location_asset_store_path,
+        *location_asset_store_paths,
         deco_layout_store_path,
         deco_assets_js_path,
         deco_assets_css_path,
@@ -64,7 +69,9 @@ def check_location_assets_core(root: Path, report_error: Callable[[str], None], 
         if (revision in (5,6) and category_ids not in (expected_categories, pre_m803k_categories, pre_m757_categories, pre_m434_categories, pre_m433_categories)) or (revision == 4 and category_ids != legacy_categories):
             report_error("m128 Location Assets manifest categories have invalid canonical order")
 
-    location_asset_store_text = location_asset_store_path.read_text(encoding="utf-8") if location_asset_store_path.is_file() else ""
+    location_asset_store_text = "\n".join(
+        path.read_text(encoding="utf-8") for path in location_asset_store_paths if path.is_file()
+    )
     for required in [
         "class LocationAssetStore",
         'CATEGORIES = taxonomy.CATEGORIES',

@@ -17,12 +17,13 @@ class M397Contract(unittest.TestCase):
         self.assertIn('meshOptions:state.meshOptions,', src)
 
     def test_retire_incompatible_collision_but_not_history(self):
-        src = read('system/control-center/location_asset_store.py')
+        src = read('system/control-center/services/location_asset_projection.py')
         self.assertIn("'SELECT meshes_json FROM location_asset_mesh_id_inventory '",src)
         self.assertIn("stale_collision = anchor_id not in published_ids",src)
         self.assertIn("result['collisionBlueprintNeedsCapture'] = stale_collision",src)
         self.assertIn('active_collision = None if stale_collision else collision',src)
-        self.assertNotIn('DELETE FROM location_asset_collision_blueprints WHERE asset_slug=?',src[:src.index('def delete') if 'def delete' in src else 0])
+        store = read('system/control-center/location_asset_store.py').split('    def delete(', 1)[0]
+        self.assertNotIn('DELETE FROM location_asset_collision_blueprints WHERE asset_slug=?', src + store)
 
     def test_painter_uses_shared_physics_and_collision(self):
         sync = read('system/studio-plugin/modules/StudioPlaceRegistrySync.luau')

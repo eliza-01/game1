@@ -10,6 +10,7 @@ const service = process.argv.includes("--candidate")
     : read("src/server/character/CharacterService.luau");
 const owned = read("src/server/inventory/OwnedInventorySession.luau");
 const equipment = read("src/server/character/CharacterRespawnEquipment.luau");
+const profile = read("src/server/character/CharacterSpawnProfile.luau");
 const between = (start, end) => {
     const a=service.indexOf(start), b=service.indexOf(end, a);
     assert(a >= 0 && b > a, start);
@@ -113,10 +114,12 @@ local CharacterRigService={Build=function(_, frame)
 end, Finish=function() end, SpawnCFrame=function() error("unqualified spawn") end}
 local Instance={new=function() return model() end}
 local StudioEconomyMode=sessionMode
-local CharacterCreationProfileStore={List=function() return nil,nil,false end}
+exports.CharacterCreationProfileStore={List=function() return nil,nil,false end}
 local VoidRecovery={Watch=function() end}
-local function selectedCharacter() return {},1,"human_male","Player","human_male","human","male" end
-local function templateFor() return dummy end
+local SpawnAssets={
+    Select=function() return {},1,"human_male","Player","human_male","human","male" end,
+    TemplateFor=function() return dummy end,
+}
 local function destroyPreviousCharacter(p)
     assert(p==player and p.Character==corpse)
     p.Character=nil
@@ -136,6 +139,8 @@ end
         owned,
         "end)()\nlocal RespawnEquipment = (function()",
         equipment,
+        "end)()\nlocal SpawnProfile = (function()",
+        profile,
         "end)()",
         between("local function canReturn(", "function CharacterService.IsAvailable"),
         between("function CharacterService.ReturnToTown(", "local function finishRevive"),

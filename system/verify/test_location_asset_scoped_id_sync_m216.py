@@ -152,7 +152,7 @@ class SafetyM216(TestCase):
         self.assertEqual(events[-1]['operationId'], f'{0:032x}')
 
     def test_published_atlas_has_no_implicit_studio_sync(self):
-        source = self.source('system/control-center/api/write_world.py')
+        source = self.source('system/control-center/api/write_atlases.py')
         republish = source.split("if path.startswith('/api/texture-atlases/variants/') and path.endswith('/republish'):")[1].split("if path.startswith('/api/texture-atlases/variants/') and path.endswith('/publish'):")[0]
         self.assertNotIn("deps['sync_location_assets_to_studio']", republish)
         self.assertNotIn("deps['sync_real_estate_to_studio']", republish)

@@ -8,6 +8,8 @@ const paths={
  UiInputGuard:'src/client/UiInputGuard.luau',
  MovementController:'src/client/character/MovementController.luau',
  CharacterAnimationController:'src/client/character/animation/CharacterAnimationController.luau',
+ LifeAnimation:'src/client/character/animation/LifeAnimation.luau',
+ SupplementalAnimation:'src/client/character/animation/SupplementalAnimation.luau',
  SkillCastPlayback:'src/client/character/animation/SkillCastPlayback.luau',
  MobileInputController:'src/client/character/MobileInputController.luau',
  MobileActionTouches:'src/client/character/mobile/MobileActionTouches.luau',
@@ -153,8 +155,7 @@ local cache={
  End=function()if activeUpper then activeUpper:Stop();activeUpper=nil end end},
  DeathAnimationPolicy={Start=function(t)t:Play(0,1,1)end,LatchVisibleTerminalPose=function()return false end},
  MobileControlsView={Create=function()return {gui=mobileGui,radius=50,left={pad={Size={X={Offset=100}}},thumb={}},
-  Layout=function()end,RestStick=function()end,BeginStick=function()end,SetAim=function()end,SetAutomatic=function()end}end},
- MobileLayout={IsMoveZone=function(x)return x<300 end},
+  Layout=function()end,IsMoveZone=function(x)return x<300 end,RestStick=function()end,BeginStick=function()end,SetAim=function()end,SetAutomatic=function()end}end},
  MobileActionRegistry={SetListener=function()end,Register=function()end},
 }
 local factories={}

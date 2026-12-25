@@ -5,6 +5,7 @@ local GuiService = game:GetService("GuiService")
 local Items=game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("items")
 local Catalog=require(Items:WaitForChild("ItemCatalog"))
 local Rarity=require(Items:WaitForChild("ItemRarity"))
+local ItemGrade=require(Items:WaitForChild("ItemGrade"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Panel = require(script.Parent:WaitForChild("InventoryPanel"))
 local MobileMenu = require(script.Parent:WaitForChild("MobileNavigationMenu"))
@@ -624,7 +625,9 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     end
     local function setItemFrame(visual,item,uiScale,framed,baseColor)
         -- Reuse the slot's original UIStroke; no overlay instances or hotbar changes.
-        local color=if item and item.itemId then Rarity.DefinedColor(Catalog.Get(item.itemId)) else nil
+        local template=if item and item.itemId then Catalog.Get(item.itemId) else nil
+        local color=Rarity.DefinedColor(template)
+        visual.SetGrade(ItemGrade.Weapon(template),color)
         local stroke=visual.Stroke
         stroke.Enabled=color~=nil or framed
         stroke.Color=color or baseColor
@@ -788,6 +791,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         ghost.Size = UDim2.fromOffset(size,size)
         dragVisual.Resize(size,1)
         dragVisual.Draw(item)
+        setItemFrame(dragVisual,item,1,true,BORDER)
         view.MoveGhost(position)
         ghost.Visible = true
     end
@@ -799,6 +803,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         if not ghost.Visible then return end
         ghost.Visible=false
         dragVisual.Draw(nil)
+        dragVisual.SetGrade(nil,nil)
     end
     function view.Contains(button, position)
         local p,size = button.AbsolutePosition,button.AbsoluteSize

@@ -167,7 +167,7 @@ def check_actor_runtime_contracts(
     character_service_m25 = (root / "src/server/character/CharacterService.luau").read_text(encoding="utf-8")
     death_respawn_path_m25 = root / "src/client/character/DeathRespawnController.luau"
     death_respawn_m25 = death_respawn_path_m25.read_text(encoding="utf-8") if death_respawn_path_m25.is_file() else ""
-    character_animation_m25 = (root / "src/client/character/animation/CharacterAnimationController.luau").read_text(encoding="utf-8")
+    character_animation_m25 = (root / "src/client/character/animation/LifeAnimation.luau").read_text(encoding="utf-8")
     for required in ["ReturnToTownAvailable", "ReturnHomeAvailable", "CharacterService.ReturnToTown", 'RemoteFunction', 'returnToTown.OnServerInvoke']:
         if required not in character_service_m25:
             report_error(f"return-to-town server contract missing {required}")

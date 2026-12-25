@@ -61,12 +61,12 @@ class HistoricalRigComparisonTest(unittest.TestCase):
         self.assertIn('loader:loadForMeshInventory(modelId,slug)', history)
 
     def test_transport_keeps_manifest_when_studio_refreshes_mesh_cache(self):
-        write_world = self.source('system/control-center/api/write_world.py')
+        write_studio = self.source('system/control-center/api/write_location_studio.py')
         catalog = self.source('system/control-center/services/place_registry/catalog.py')
         scan = self.source('system/studio-plugin/modules/StudioPublishedMeshHistory.luau')
         registry = self.source('system/studio-plugin/modules/StudioPlaceRegistryInventory.luau')
-        self.assertIn("location_assets.model_history_inventory(slug)", write_world)
-        self.assertIn("hasattr(location_assets, 'model_history_inventory')", write_world)
+        self.assertIn("location_assets.model_history_inventory(slug)", write_studio)
+        self.assertIn("hasattr(location_assets, 'model_history_inventory')", write_studio)
         self.assertIn("'rigManifest': inventory.get(identifier, {}).get('rigManifest')", catalog)
         self.assertIn('desc.rigManifest=cache[modelId].rigManifest', scan)
         self.assertIn('info.rigManifest=version.rigManifest', registry)

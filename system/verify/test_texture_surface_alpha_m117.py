@@ -61,7 +61,7 @@ class SurfaceAlphaM117Tests(unittest.TestCase):
                        'texture_reference_slug': '', 'destructible': 0}
             result = location._decorate(missing)
             self.assertIsNone(result['textureUsesAlpha'])
-            self.assertIn('textureUsesAlpha', text('system/control-center/location_asset_store.py'))
+            self.assertIn('textureUsesAlpha', text('system/control-center/services/location_asset_projection.py'))
             self.assertIn('textureUsesAlpha', text('src/server/world/EnvironmentAssetVisuals.luau'))
             Image.new('RGBA', (1, 1), (30, 0, 0, 0)).save(root / 'leaf.png')
             owner = {**missing, 'slug': 'owner', 'texture_path': 'leaf.png',
@@ -72,7 +72,7 @@ class SurfaceAlphaM117Tests(unittest.TestCase):
             self.assertEqual(decorated['texture_owner_slug'], 'owner')
             self.assertTrue(decorated['textureUsesAlpha'])
             location.export()  # generation is repeatable, does not mutate the DB
-            self.assertIn('textureUsesAlpha', text('system/control-center/location_asset_store.py'))
+            self.assertIn('textureUsesAlpha', text('system/control-center/services/location_asset_projection.py'))
 
     def test_location_generated_registry_preserves_published_alpha(self):
         with TemporaryDirectory() as folder:

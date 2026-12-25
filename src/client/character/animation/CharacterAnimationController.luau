@@ -7,7 +7,6 @@ local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local CombatShared = Shared:WaitForChild("combat")
 local AnimationShared = Shared:WaitForChild("animation")
 local CharacterShared = Shared:WaitForChild("character")
-local DeathAnimationPolicy = require(CombatShared:WaitForChild("DeathAnimationPolicy"))
 local AttackTimelineConfig = require(CombatShared:WaitForChild("AttackTimelineConfig"))
 local GameplayFallback = require(CombatShared:WaitForChild("GameplayAttackFallback"))
 local HitPlan = require(CombatShared:WaitForChild("MeleeHitPlan"))
@@ -19,9 +18,9 @@ local GameOptions = require(Shared:WaitForChild("GameOptions"))
 
 local AnimationResolver = require(script.Parent:WaitForChild("AnimationResolver"))
 local AnimationTrackCache = require(script.Parent:WaitForChild("AnimationTrackCache"))
+local SupplementalAnimation = require(script.Parent:WaitForChild("SupplementalAnimation"))
 local SocialAnimationPlayback = require(script.Parent:WaitForChild("SocialAnimationPlayback"))
-local SkillCastPlayback = require(script.Parent:WaitForChild("SkillCastPlayback"))
-local MovementController = require(script.Parent.Parent:WaitForChild("MovementController"))
+local LifeAnimation = require(script.Parent:WaitForChild("LifeAnimation"))
 local AttackUpperBodyComposer = require(script.Parent:WaitForChild("AttackUpperBodyComposer"))
 local NativePlayerLower = require(script.Parent:WaitForChild("NativePlayerLowerTrack"))
 
@@ -32,24 +31,6 @@ local started = false
 local character: Model? = nil
 local animator: Animator? = nil
 local cache = nil
-local socialPlayback = nil
-local skillCastTrack = nil
-local fishingTrack: AnimationTrack? = nil
-local function stopFishing()
-    if fishingTrack then fishingTrack:Stop(.08);fishingTrack=nil end
-end
-local function stopSkillCast(fade: number)
-    local session = skillCastTrack
-    skillCastTrack = nil
-    if session then session.playback.Stop(fade) end
-end
-local socialStoppedConnection: RBXScriptConnection? = nil
-local nonCastSlots = {atk=true,attack=true,death=true,damage=true,hit=true}
-local function stopSocial()
-    if socialStoppedConnection then socialStoppedConnection:Disconnect(); socialStoppedConnection = nil end
-    if socialPlayback then socialPlayback:Stop() end
-    MovementController.SetSocialMovementLocked(false)
-end
 local warmResult = nil
 local currentLoop = nil
 local currentLoopClipId = ""
@@ -72,21 +53,10 @@ local currentActionToken = 0
 local currentActionSoundWeapon = nil
 local attackLowerBodyActive = false
 local connections = {}
-local lifeTransition = false
-local lastLifeState = "Alive"
-local deathTrack: AnimationTrack? = nil
-local deathTerminalPoseHeld = false
-local deathTerminalReported = false
-local reviveTrack: AnimationTrack? = nil
-local reviveTerminalPoseHeld = false
-local lifeRequest = nil
+local life
 local nextAnimatorProbe = 0
 local nextLoopProbe = 0
 local loopPending = false
-local revealAfterEvaluation = false
-local awaitingRevivePose = false
-local reviveReportPending = false
-local LIFE_LOAD_SECONDS = 8
 local RETRY_SECONDS = 0.25
 
 local function disconnectJumpStart()
@@ -116,10 +86,7 @@ local function clearCharacter()
 	disconnectAll()
     clearNativeContext()
     AttackUpperBodyComposer.End() -- stop cache-owned tracks before cache destruction
-    stopSocial()
-    if socialPlayback then socialPlayback:Destroy(); socialPlayback = nil end
-    stopSkillCast(0)
-    stopFishing()
+    SupplementalAnimation.Detach()
 	if cache then
 		cache:Destroy()
 	end
@@ -140,20 +107,10 @@ local function clearCharacter()
 	currentActionClipId = ""
 	currentActionToken += 1
 	attackLowerBodyActive = false
-	lifeTransition = false
-	lastLifeState = "Alive"
-	deathTrack = nil
-	deathTerminalPoseHeld = false
-	deathTerminalReported = false
-	reviveTrack = nil
-	reviveTerminalPoseHeld = false
-	lifeRequest = nil
+	life.Clear()
 	nextAnimatorProbe = 0
 	nextLoopProbe = 0
 	loopPending = false
-	revealAfterEvaluation = false
-	awaitingRevivePose = false
-	reviveReportPending = false
 end
 
 local function findAnimator(model: Model): Animator?
@@ -251,10 +208,9 @@ local refreshLoop
 local function stopCurrentAction(fadeTime: number?, retainLifePose: boolean?)
     clearNativeContext()
 	local retaining = retainLifePose == true and currentAction ~= nil
-		and (currentAction == reviveTrack or currentAction == deathTrack)
+		and life.IsTrack(currentAction)
 	if not retaining then
-		if currentAction == reviveTrack then reviveTrack = nil end
-		if currentAction == deathTrack then deathTrack = nil end
+        life.ForgetTrack(currentAction)
 	end
 	if character and currentActionSlot == "attack" then
 		character:SetAttribute("AnimationAttackUpperBodyComposed", false)
@@ -326,7 +282,7 @@ local function applyBackwardPlayback(track: AnimationTrack, slot: string)
 end
 
 local function releaseLifeHold()
-	if not deathTrack and not reviveTrack and currentActionSlot ~= "death" and currentActionSlot ~= "revive" then return end
+	if not life.HasHold() and currentActionSlot ~= "death" and currentActionSlot ~= "revive" then return end
 	if currentActionSlot == "death" or currentActionSlot == "revive" then
 		stopCurrentAction(0.10)
 		currentAction = nil
@@ -334,19 +290,11 @@ local function releaseLifeHold()
 		character:SetAttribute("AnimationActionSlot", nil)
 		character:SetAttribute("AnimationActionClip", nil)
 	end
-	-- An accepted attack may already own the action slot while its locomotion
-	-- is still loading. Retire only the detached life hold, never the attack.
-	if deathTrack and deathTrack.IsPlaying then deathTrack:Stop(0.10) end
-	if reviveTrack and reviveTrack.IsPlaying then reviveTrack:Stop(0.10) end
-	deathTrack = nil
-	reviveTrack = nil
-	deathTerminalPoseHeld = false
-	reviveTerminalPoseHeld = false
-	print("[game1][animation-life] successor ready; life pose released")
+	life.ReleaseHold()
 end
 
 refreshLoop = function()
-	if not character or lifeTransition then return end
+	if not character or life.IsTransitioning() then return end
 	if not cache then loopPending = true; return end
 	loopPending = false
 	-- The server attribute owns the stun lifetime. Interrupt any composed attack
@@ -373,7 +321,7 @@ refreshLoop = function()
 				return
 			end
 			-- Keep the existing locomotion under the full-body stun action.
-			local replacesLife = deathTrack ~= nil or reviveTrack ~= nil
+			local replacesLife = life.HasHold()
 			if replacesLife then
 				track.Looped = true
 				track:Play(0, 1, animationPlaybackScale("social", descriptor.animationId))
@@ -502,7 +450,7 @@ refreshLoop = function()
 	currentLoopClipId = clipId
     currentLoopSlot = slot
 	nextTrack.Looped = descriptor.looped == true
-	if reviveTrack or deathTrack then
+	if life.HasHold() then
 		-- Full replacement weight before fading an Action4 hold: two unequal
 		-- fade lengths must not expose the rig's bind pose between tracks.
 		nextTrack:Play(0, 1, playbackScale)
@@ -549,182 +497,36 @@ refreshLoop = function()
 end
 refreshLoop = PerformanceProbe.Wrap("Animation.CharacterLoop", refreshLoop)
 
-local function notifyDeathTerminalReached(boundCharacter: Model)
-	if deathTerminalReported or character ~= boundCharacter or not boundCharacter.Parent then return end
-	local remotes = ReplicatedStorage:FindFirstChild("Game1Remotes")
-	local event = remotes and remotes:FindFirstChild("DeathTerminalReached")
-	if event and event:IsA("RemoteEvent") then
-		deathTerminalReported = true
-		event:FireServer(boundCharacter)
-	end
-end
-
-local function notifyReviveAnimationFinished(boundCharacter: Model, visualReady: boolean): boolean
-	if character ~= boundCharacter or tostring(boundCharacter:GetAttribute("LifeState") or "") ~= "Reviving" then return false end
-	local remotes = ReplicatedStorage:FindFirstChild("Game1Remotes")
-	local remote = remotes and remotes:FindFirstChild("ReviveAnimationFinished")
-	if remote and remote:IsA("RemoteEvent") then
-		remote:FireServer(boundCharacter, visualReady)
-		return true
-	end
-	return false
-end
-
-local function playBaseLifeAction(slot: string)
-    stopSocial()
-	-- Resolve once per life transition; no asynchronous Stopped callback can
-	-- release the new character or retire a pose before its successor is ready.
-	lifeRequest = { slot = slot, deadline = os.clock() + LIFE_LOAD_SECONDS, nextProbe = 0,
-        waterDeath = slot == "death" and (character:GetAttribute("Swimming") == true or character:GetAttribute("DeathInWater") == true) }
-end
-
-local function playDeath()
-	deathTerminalPoseHeld = false
-	deathTerminalReported = false
-	playBaseLifeAction("death")
-end
-
-local function stepLifeRequest()
-	local request = lifeRequest
-	local boundCharacter = character
-	if not request or not boundCharacter then return end
-	local now = os.clock()
-	if now < request.nextProbe then return end
-	request.nextProbe = now + RETRY_SECONDS
-	if cache then
-        if not request.descriptor then
-            if request.waterDeath or (request.slot == "death" and not request.waterFallback and boundCharacter:GetAttribute("DeathInWater") == true) then
-                request.descriptor = AnimationResolver.Resolve(boundCharacter, "base", nil, "swim_death")
-                request.waterDeath = request.descriptor ~= nil
-                if not request.descriptor then request.waterFallback = true end
-            end
-            request.descriptor = request.descriptor or AnimationResolver.Resolve(boundCharacter, "base", nil, request.slot)
+life = LifeAnimation.new({
+    StopSocial = SupplementalAnimation.StopSocial,
+    GetCurrent = function() return currentAction, currentActionComposed end,
+    PlaybackScale = animationPlaybackScale,
+    PublishPlaybackPercent = publishPlaybackPercent,
+    StopCurrent = stopCurrentAction,
+    Adopt = function(track, slot)
+        stopCurrentLoop(0)
+        currentLoop = nil
+        currentLoopClipId = ""
+        currentAction = track
+        currentActionSlot = slot
+        currentActionLockedUntil = 0
+    end,
+    InterruptAttack = function()
+        if currentActionComposed or currentActionSlot == "attack" or AttackUpperBodyComposer.IsActive() then
+            stopCurrentAction(0.06)
+            currentAction = nil
+            currentActionSlot = ""
         end
-		request.track = request.track or (request.descriptor and cache:Get(request.descriptor))
-	end
-	local track = request.track
-	if cache and cache:IsLoaded(track) then
-		local slot = request.slot
-		-- Start at full weight before retiring any existing pose. The same
-		-- terminal latch is used for death and revive; no second pose owner.
-		local oldAction = currentAction
-		local wasComposed = currentActionComposed
-		DeathAnimationPolicy.Start(track, animationPlaybackScale(slot, track.Animation and track.Animation.AnimationId))
-		if oldAction ~= track or wasComposed then stopCurrentAction(0) end
-		if deathTrack and deathTrack ~= track and deathTrack.IsPlaying then deathTrack:Stop(0) end
-		if reviveTrack and reviveTrack ~= track and reviveTrack.IsPlaying then reviveTrack:Stop(0) end
-		stopCurrentLoop(0)
-		currentLoop = nil
-		currentLoopClipId = ""
-		currentAction = track
-		currentActionSlot = slot
-		currentActionLockedUntil = 0
-		boundCharacter:SetAttribute("AnimationActionEndsAt", nil)
-		boundCharacter:SetAttribute("AnimationActionSlot", slot)
-		boundCharacter:SetAttribute("AnimationActionClip", tostring(request.descriptor.clipId or ""))
-		publishPlaybackPercent(slot)
-		lifeRequest = nil
-		if slot == "death" then
-			deathTrack = track
-			reviveTrack = nil
-			boundCharacter:SetAttribute("DeathAnimationStartedAt", now)
-			boundCharacter:SetAttribute("DeathTerminalPoseHeld", false)
-		else
-			deathTrack = nil
-			reviveTrack = track
-			reviveTerminalPoseHeld = false
-			revealAfterEvaluation = true
-		end
-		print(("[game1][animation-life] %s ready · %s · length %.3f"):format(slot, tostring(request.descriptor.animationId), track.Length))
-	elseif now >= request.deadline and not request.reported then
-        if request.waterDeath and not request.waterFallback then
-            -- Missing/failed water assets cannot stall the normal death flow.
-            request.waterDeath, request.waterFallback = false, true
-            request.descriptor, request.track = nil,nil
-            request.deadline = now + LIFE_LOAD_SECONDS
-            warn("[game1][swimming] swim_death unavailable; using ordinary death")
-            return
-        end
-		request.reported = true
-		warn(("[game1][animation-life] %s not ready after %ds · %s"):format(request.slot, LIFE_LOAD_SECONDS,
-			tostring(request.descriptor and request.descriptor.animationId or "no descriptor/Animator")))
-		if request.slot == "revive" then
-			-- A failed visual may not indefinitely disable a returned player.
-			lifeRequest = nil
-			reviveReportPending = true
-			if boundCharacter:GetAttribute("LifeState") == "Alive" then
-				lifeTransition = false
-				refreshLoop()
-			end
-		end
-		-- Death keeps its prior pose and retries; never fabricate the terminal edge.
-	end
-end
-
-local function maintainDeathTerminalPose(deltaTimeSim: number)
-	local boundCharacter = character
-	local track = deathTrack
-	if not boundCharacter or not track then return end
-	local state = boundCharacter:GetAttribute("LifeState")
-	if state ~= "Dying" and state ~= "DeathIdle" then return end
-	if not deathTerminalPoseHeld then
-		local step = if state == "DeathIdle" then track.Length / math.max(0.01, track.Speed) else deltaTimeSim
-		local reached, terminalTime = DeathAnimationPolicy.LatchVisibleTerminalPose(track, step)
-		if not reached then return end
-		deathTerminalPoseHeld = true
-		boundCharacter:SetAttribute("DeathAnimationLength", track.Length)
-		boundCharacter:SetAttribute("DeathAnimationTerminalTime", terminalTime)
-		boundCharacter:SetAttribute("AnimationResolvedSlot", "death_idle")
-		boundCharacter:SetAttribute("DeathTerminalPoseHeld", true)
-		boundCharacter:SetAttribute("DeathTerminalPoseHeldAt", os.clock())
-	end
-	if state == "Dying" then notifyDeathTerminalReached(boundCharacter) end
-end
-
-local function handleLifeState()
-	if not character then return end
-	local current = tostring(character:GetAttribute("LifeState") or "Alive")
-	local previous = lastLifeState
-	lastLifeState = current
-	if current == "Dying" and previous ~= "Dying" then
-		lifeTransition = true
-		reviveReportPending = false
-		-- Cancel composed attack immediately even while the death clip loads.
-		-- Native locomotion remains underneath until Death actually starts.
-		if currentActionComposed or currentActionSlot == "attack" or AttackUpperBodyComposer.IsActive() then
-			stopCurrentAction(0.06)
-			currentAction = nil
-			currentActionSlot = ""
-		end
-		playDeath()
-	elseif current == "DeathIdle" then
-		lifeTransition = true
-		if not deathTrack and not lifeRequest then playDeath() end
-	elseif current == "Reviving" and previous ~= "Reviving" then
-		lifeTransition = true
-		character:SetAttribute("RevivePoseReady", false)
-		awaitingRevivePose = true
-		reviveReportPending = false
-		playBaseLifeAction("revive")
-	elseif current == "Alive" and previous == "Reviving" then
-		lifeRequest = nil
-		reviveReportPending = false
-		lifeTransition = false
-		refreshLoop() -- releases the held revive pose ONLY when locomotion is ready
-	elseif current == "Alive" and previous ~= "Alive" then
-		lifeTransition = true
-		playBaseLifeAction("revive")
-	else
-		refreshLoop()
-	end
-end
+    end,
+    RefreshLoop = refreshLoop,
+})
 
 local function attachAnimator(newCharacter: Model): boolean
 	if character ~= newCharacter or cache then return cache ~= nil end
 	animator = findAnimator(newCharacter)
 	if not animator then return false end
 	cache = AnimationTrackCache.new(animator)
-    socialPlayback = SocialAnimationPlayback.new(newCharacter, cache)
+    SupplementalAnimation.Attach(newCharacter, cache)
 	local boundCache = cache
 	local descriptors = AnimationResolver.ListForCharacter(newCharacter)
     locomotionCatalog = table.clone(descriptors)
@@ -751,11 +553,7 @@ local function maintainDeathPose(deltaTimeSim: number)
 	local boundCharacter = character
 	if not boundCharacter then return end
 	local now = os.clock()
-	if revealAfterEvaluation then
-		revealAfterEvaluation = false
-		awaitingRevivePose = false
-		boundCharacter:SetAttribute("RevivePoseReady", true)
-	end
+	life.RevealEvaluatedPose()
 	if not cache and now >= nextAnimatorProbe then
 		nextAnimatorProbe = now + RETRY_SECONDS
 		if attachAnimator(boundCharacter) then
@@ -763,37 +561,19 @@ local function maintainDeathPose(deltaTimeSim: number)
 			refreshLoop()
 		end
 	end
-	stepLifeRequest()
-	maintainDeathTerminalPose(deltaTimeSim)
-	if reviveTrack and currentAction == reviveTrack and lifeTransition and not reviveTerminalPoseHeld then
-		local reached = DeathAnimationPolicy.LatchVisibleTerminalPose(reviveTrack, deltaTimeSim)
-		if reached then
-			reviveTerminalPoseHeld = true
-			reviveReportPending = true
-			print("[game1][animation-life] revive terminal held")
-			if lastLifeState == "Alive" then lifeTransition = false; refreshLoop() end
-		end
-	end
-	if reviveReportPending and lastLifeState == "Reviving" then
-		if notifyReviveAnimationFinished(boundCharacter, reviveTerminalPoseHeld) then reviveReportPending = false end
-	end
-	if not lifeTransition and now >= nextLoopProbe and (loopPending or (currentLoop and not currentLoop.IsPlaying)) then
+	life.Step(deltaTimeSim, cache)
+	if not life.IsTransitioning() and now >= nextLoopProbe and (loopPending or (currentLoop and not currentLoop.IsPlaying)) then
 		nextLoopProbe = now + RETRY_SECONDS
 		refreshLoop()
 	end
-	if awaitingRevivePose and lastLifeState == "Alive" and currentLoop and currentLoop.IsPlaying then
-		-- Fallback revive: reveal only after the first evaluated locomotion pose.
-		revealAfterEvaluation = true
-	end
+	life.AfterLoopProbe(currentLoop ~= nil and currentLoop.IsPlaying)
 end
 
 local function bindCharacter(newCharacter: Model)
 	if localPlayer.Character ~= newCharacter or character == newCharacter then return end
 	clearCharacter()
 	character = newCharacter
-	lastLifeState = "Alive"
-	local initialLifeState = tostring(newCharacter:GetAttribute("LifeState") or "Alive")
-	lifeTransition = initialLifeState ~= "Alive"
+	life.Bind(newCharacter)
 	if not attachAnimator(newCharacter) then
 		nextAnimatorProbe = os.clock() + RETRY_SECONDS
 		warn("[game1][animation] Animator missing; visual unavailable, gameplay continues; retrying")
@@ -802,16 +582,16 @@ local function bindCharacter(newCharacter: Model)
 	for _, attribute in ipairs(refreshAttributes) do
 		table.insert(connections, newCharacter:GetAttributeChangedSignal(attribute):Connect(refreshLoop))
 	end
-	table.insert(connections, newCharacter:GetAttributeChangedSignal("LifeState"):Connect(handleLifeState))
-	handleLifeState()
+	table.insert(connections, newCharacter:GetAttributeChangedSignal("LifeState"):Connect(life.HandleState))
+	life.HandleState()
 	print("[game1][animation] character animation profile bound")
 end
 
 -- This function ACCEPTS an attack immediately from authored metadata.  Loading
 -- the animation can take many frames or fail; it has no veto over gameplay.
 function CharacterAnimationController.PlayAction(slot: string)
-    stopSocial()
-    if not character or lifeTransition or character:GetAttribute("Swimming") == true then return nil end
+    SupplementalAnimation.StopSocial()
+    if not character or life.IsTransitioning() or character:GetAttribute("Swimming") == true then return nil end
     if character:GetAttribute("SkillStunned") == true then return nil end
     local now = os.clock()
     if currentActionSlot == "attack" and now < currentActionLockedUntil then return nil end
@@ -919,7 +699,7 @@ function CharacterAnimationController.PlayAction(slot: string)
             refreshLoop()
             local function valid()
                 return character == boundCharacter and cache == boundCache and currentActionToken == handoffToken
-                    and currentActionSlot == "attack" and not lifeTransition and os.clock() < currentActionLockedUntil
+                    and currentActionSlot == "attack" and not life.IsTransitioning() and os.clock() < currentActionLockedUntil
             end
             if not valid() then return end
             local replacement, err = AttackUpperBodyComposer.Begin(boundCharacter, descriptor, playbackSpeed, valid, timeline.playbackDuration)
@@ -951,7 +731,7 @@ function CharacterAnimationController.PlayAction(slot: string)
             local function valid()
                 return character == boundCharacter and cache == boundCache
                     and currentActionToken == token and currentActionSlot == "attack"
-                    and not lifeTransition and os.clock() < actionStartedAt + runtimeDuration
+                    and not life.IsTransitioning() and os.clock() < actionStartedAt + runtimeDuration
             end
             local track, reason, loadedSpeed = AttackUpperBodyComposer.Begin(
                 boundCharacter, descriptor, playbackSpeed, valid, timeline.playbackDuration, context
@@ -1102,79 +882,45 @@ function CharacterAnimationController.Refresh()
 	refreshLoop()
 end
 
--- A cast pose uses the same server-created Animator and cache, but does not
--- acquire social movement lock or become an authoritative attack/life action.
 type CastVisualStart = () -> (() -> ())?
 function CharacterAnimationController.PlaySkillCast(model: Model, row, serial: number, skillId: string,
     remaining: number, onStarted: CastVisualStart?, terminalGrace: number?): ((() -> ())?, (() -> number?)?)
-    if character ~= model or not cache or lifeTransition or skillCastTrack or model:GetAttribute("LifeState") ~= "Alive"
-        or type(row) ~= "table" or type(row.slot) ~= "string" or nonCastSlots[row.slot]
-        or not ((row.scope == "base" and row.slot == "cast") or row.scope == "social" or row.scope == "emotions"
-            or (row.scope == "skill" and type(skillId) == "string" and (row.slot == "cast" or row.slot == skillId .. "_cast"
-                or (row.slot == "sweet_home_cast" and (skillId == "house_teleport" or skillId == "town_teleport")))))
-        or type(row.variant) ~= "number" or row.variant < 1 or row.variant % 1 ~= 0 then return nil end
-    local descriptor = AnimationResolver.Resolve(model, row.scope, nil, row.slot, row.variant)
-    if not descriptor or descriptor.looped or not tostring(descriptor.animationId or ""):match("^rbxassetid://[1-9]%d*$") then return nil end
-    local track = cache:Get(descriptor)
-    if not track or track.IsPlaying then return nil end
-    local playback = SkillCastPlayback.Create(track, animationPlaybackScale(row.slot, descriptor.animationId),
-        remaining, os.clock, onStarted, terminalGrace)
-    if not playback then return nil end
-    local session = {actor=model, serial=serial, playback=playback}
-    skillCastTrack = session
-    if not playback.Step(0) then stopSkillCast(0); return nil end
-    local function stop()
-        if skillCastTrack == session then stopSkillCast(.06) end
-    end
-    local function reverse()
-        if skillCastTrack ~= session or character ~= model or lifeTransition
-            or model:GetAttribute("LifeState") ~= "Alive" then return nil end
-        return playback.Reverse()
-    end
-    return stop, if terminalGrace then reverse else nil
+    if character ~= model or not cache or life.IsTransitioning() then return nil end
+    return SupplementalAnimation.PlaySkillCast(model, cache, animationPlaybackScale, function()
+        return character == model and not life.IsTransitioning()
+    end, row, serial, skillId, remaining, onStarted, terminalGrace)
 end
 
 -- On-demand only: no fishing asset cost for ordinary character spawn.
 function CharacterAnimationController.PrepareFishing(model: Model): boolean
-    if model~=character or not cache then return false end
-    local FishingPlan=require(Shared:WaitForChild("fishing"):WaitForChild("FishingAnimationPlan"))
-    local descriptors=FishingPlan.Descriptors(model)
+    if model ~= character or not cache then return false end
+    local fishingPlan = require(Shared:WaitForChild("fishing"):WaitForChild("FishingAnimationPlan"))
+    local descriptors = fishingPlan.Descriptors(model)
     if not descriptors then return false end
-    local current=cache
-    local tracks={}
-    for _,descriptor in descriptors do
-        local track=current:Get(descriptor)
+    local boundCache = cache
+    local tracks = {}
+    for _, descriptor in descriptors do
+        local track = boundCache:Get(descriptor)
         if not track then return false end
-        table.insert(tracks,track)
+        table.insert(tracks, track)
     end
-    local deadline=os.clock()+4
-    for _,track in tracks do
-        if not current:WaitUntilLoaded(track,math.max(0,deadline-os.clock())) then return false end
+    local deadline = os.clock() + 4
+    for _, track in tracks do
+        if not boundCache:WaitUntilLoaded(track, math.max(0, deadline - os.clock())) then return false end
     end
-    return character==model and cache==current
+    return character == model and cache == boundCache
 end
+
 function CharacterAnimationController.PlayFishing(model: Model, slot: string?, variant: number?)
-    stopFishing()
-    if not slot or model~=character or not cache or lifeTransition or model:GetAttribute("LifeState")~="Alive" then return end
-    local descriptor=AnimationResolver.Resolve(model,"fishing",nil,slot,variant)
-    if not descriptor or not descriptor.durationMs then return end
-    local track=cache:Get(descriptor)
-    if not cache:IsLoaded(track) then return end
-    fishingTrack=track
-    -- Align the loaded length with the server's published millisecond duration.
-    local speed=if descriptor.looped then 1 else track.Length/(descriptor.durationMs/1000)
-    track:Play(.08,1,speed)
+    SupplementalAnimation.StopFishing()
+    if not slot or model ~= character or not cache or life.IsTransitioning() or model:GetAttribute("LifeState") ~= "Alive" then return end
+    SupplementalAnimation.PlayFishing(model, cache, slot, variant)
 end
 
 function CharacterAnimationController.PlaySocial(slot: string): boolean
     if not character or not cache or character:GetAttribute("LifeState") ~= "Alive"
-        or currentAction and currentAction.IsPlaying or lifeTransition then return false end
-    stopSocial()
-    local track = socialPlayback and socialPlayback:Play(slot)
-    if not track then return false end
-    MovementController.SetSocialMovementLocked(true)
-    socialStoppedConnection = track.Stopped:Connect(stopSocial)
-    return true
+        or currentAction and currentAction.IsPlaying or life.IsTransitioning() then return false end
+    return SupplementalAnimation.PlaySocial(slot)
 end
 
 -- The creation curtain observes the existing per-character cache job.
@@ -1218,9 +964,7 @@ function CharacterAnimationController.Start()
 	RunService.PreAnimation:Connect(function(deltaTimeSim)
 		maintainDeathPose(deltaTimeSim)
         -- Keep the cast pose in the same animator phase, after the life owner.
-        local session = skillCastTrack
-        if session and (session.actor~=character or lifeTransition or session.actor:GetAttribute("LifeState")~="Alive"
-            or not session.playback.Step(deltaTimeSim)) then stopSkillCast(.06) end
+        SupplementalAnimation.StepCast(deltaTimeSim, character, life.IsTransitioning())
 	end)
 end
 

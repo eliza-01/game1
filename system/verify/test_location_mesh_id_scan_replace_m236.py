@@ -44,8 +44,8 @@ class MeshHistoryM236(unittest.TestCase):
                 store.record_mesh_id_inventory('tree_01',[dict(record,meshes=[{'meshId':'3','count':0}])])
 
     def test_only_replacement_marks_atlas_synced(self):
-        api=self.source('system/control-center/api/write_world.py')
-        action=api.split('if path == "/api/location-assets/studio-sync":',1)[1].split("if path.startswith('/api/texture-atlases/variants/')",1)[0]
+        api=self.source('system/control-center/api/write_location_studio.py')
+        action=api.split('if path == "/api/location-assets/studio-sync":',1)[1]
         self.assertIn("phase = str(payload.get('phase') or 'scan')",action)
         self.assertIn("if phase == 'scan'",action)
         self.assertLess(action.index("if phase == 'scan':\n                if"),action.index("deps['location_asset_sync_history'].append("))

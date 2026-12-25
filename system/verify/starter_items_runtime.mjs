@@ -20,6 +20,7 @@ const files={
     ProfileInventoryState:'src/server/inventory/ProfileInventoryState.luau', NpcQuestFlow:'src/server/npc/NpcQuestFlow.luau',
     NpcQuestRuntime:'src/server/npc/NpcQuestRuntime.luau', NpcBufferService:'src/server/npc/NpcBufferService.luau',
     CharacterRespawnEquipment:'src/server/character/CharacterRespawnEquipment.luau',
+    CharacterSpawnProfile:'src/server/character/CharacterSpawnProfile.luau',
     UpgradePolicy:'src/shared/weapon/UpgradePolicy.luau', WeaponUpgradeTransaction:'src/server/inventory/WeaponUpgradeTransaction.luau', Balance:'src/shared/balance/Balance.luau', EquipmentGrade:'src/shared/balance/EquipmentGrade.luau',
     CharacterCreationGateway:'src/server/character/CharacterCreationGateway.luau',
     RewardReceipts:'src/server/inventory/RewardReceipts.luau',
@@ -48,7 +49,10 @@ local function signal()
 end
 local function node(name)
     return {Name=name,WaitForChild=function(_,key) return node(key) end,
-        FindFirstChild=function(_,key) if name=="ReplicatedStorage" or name=="Game1Remotes" then return remotes[key] end end}
+        FindFirstChild=function(_,key)
+            if name=="inventory" then return node(key) end
+            if name=="ReplicatedStorage" or name=="Game1Remotes" then return remotes[key] end
+        end}
 end
 local function object(kind)
     local attrs={}
@@ -135,8 +139,10 @@ local CharacterService={}
 local CharacterAssetTemplate,creationSelections,spawning,deathContexts = {},{},{},{}
 local createCharacter
 local RunService={IsStudio=function()return mode~="published" end}
-local function selectedCharacter()return {},1,"human_male","Player","human_male","human","male"end
-local function templateFor()return {}end
+local SpawnAssets={
+    Select=function()return {},1,"human_male","Player","human_male","human","male"end,
+    TemplateFor=function()return {}end,
+}
 local function destroyPreviousCharacter(player)
     if player.Character then player.Character:Destroy();player.Character=nil end
 end
@@ -178,8 +184,7 @@ function functions.BufferEffects()return {Resolve=function(effect)return {effect
 function functions.NpcInteractionService()return {IsAllowed=function()return true end}end
 
 local WeaponEquipService=Weapons
-local Inventory={FindFirstChild=function(_,key) return node(key) end,WaitForChild=function(_,key) return node(key) end}
-local StudioEconomyMode, RespawnEquipment
+local StudioEconomyMode, RespawnEquipment, SpawnProfile
 local function testEnvironment(which, rows, flags)
     mode,configured=which,rows
     selectedProfile=if which=="roster" then {id="profile_a",xp=0,gold=7} else nil
@@ -197,6 +202,7 @@ local function testEnvironment(which, rows, flags)
     services.ServerStorage=object("ServerStorage")
     if mode=="pg" then services.ServerStorage:SetAttribute("Game1StudioOwnedInventory",true) end
     StudioEconomyMode,RespawnEquipment=module("StudioEconomyMode"),module("CharacterRespawnEquipment")
+    SpawnProfile=module("CharacterSpawnProfile")
     InventoryApi=module("ItemInventoryService")
     InventoryApi.Start()
     if which=="roster" then module("NpcQuestRuntime").Start(function()end,function()end);module("NpcBufferService").Start() end

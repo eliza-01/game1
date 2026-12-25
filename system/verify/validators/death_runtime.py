@@ -73,18 +73,20 @@ def check_death_runtime(root: Path, report_error: Callable[[str], None], *,
             report_error(f"monster publication-scoped animation rig policy missing {required}")
 
     character_animation_text = (root / "src/client/character/animation/CharacterAnimationController.luau").read_text(encoding="utf-8")
+    life_animation_text = (root / "src/client/character/animation/LifeAnimation.luau").read_text(encoding="utf-8")
+    for required in ["RunService.PreAnimation:Connect(function(deltaTimeSim)", "maintainDeathPose(deltaTimeSim)", "life.Step(deltaTimeSim, cache)"]:
+        if required not in character_animation_text:
+            report_error(f"character animation phase missing {required}")
     for required in [
         "playDeath",
         "maintainDeathTerminalPose",
         "DeathAnimationPolicy.Start",
         "DeathAnimationPolicy.LatchVisibleTerminalPose",
         "DeathTerminalReached",
-        "RunService.PreAnimation:Connect(function(deltaTimeSim)",
-        "maintainDeathPose(deltaTimeSim)",
         "maintainDeathTerminalPose(deltaTimeSim)",
         "DeathTerminalPoseHeld",
     ]:
-        if required not in character_animation_text:
+        if required not in life_animation_text:
             report_error(f"character death terminal-pose lifecycle missing {required}")
 
     character_service_text = (root / "src/server/character/CharacterService.luau").read_text(encoding="utf-8")
@@ -110,6 +112,7 @@ def check_death_runtime(root: Path, report_error: Callable[[str], None], *,
     combined_death_runtime = "\n".join([
         monster_sources.spawner_text,
         character_animation_text,
+        life_animation_text,
         character_service_text,
         (root / "src/shared/combat/EntityLifecycleConfig.luau").read_text(encoding="utf-8"),
     ])

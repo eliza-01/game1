@@ -112,7 +112,7 @@ class SharedConsumerAtlasM234(unittest.TestCase):
         deps.update(location_assets=SimpleNamespace(atlases=self.registry,export=failed_export),
                     real_estate=SimpleNamespace(export=lambda:None),
                     publication_credentials=lambda _: {'apiKey':'unused'})
-        with patch('api.write_world.AtlasSourceReview', FakeAtlasSourceReview):
+        with patch('api.write_atlases.AtlasSourceReview', FakeAtlasSourceReview):
             status,response=route('/api/texture-atlases/publish-reviewed',
                 lambda:{'sourcePath':'example.png'},deps)
         self.assertEqual(status,200)

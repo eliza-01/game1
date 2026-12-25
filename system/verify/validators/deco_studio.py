@@ -29,10 +29,14 @@ def check_deco_studio(root: Path, report_error: Callable[[str], None], *,
     for required in [
         "from studio_save import request_active_studio_save",
         'control_agent_build = "game1-m50-environment-weapon-bounce-001"',
-        'result["studioSave"] = request_active_studio_save()',
     ]:
         if required not in host_agent_text:
             report_error(f"m45 host agent save bridge missing {required}")
+
+    layout_route = root / "system/control-center/api/write_location_assets.py"
+    required = 'result["studioSave"] = deps["request_active_studio_save"]()'
+    if not layout_route.is_file() or required not in layout_route.read_text(encoding="utf-8"):
+        report_error(f"m45 location layout save route missing {required}")
 
     for required in [
         "self.viewport.MouseLeave:Connect",

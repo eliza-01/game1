@@ -31,14 +31,16 @@ class NativeAnimationPlaybackTests(unittest.TestCase):
     def test_character_prewarms_single_track_and_death_hold_is_preserved(self):
         cache = source("src/client/character/animation/AnimationTrackCache.luau")
         controller = source("src/client/character/animation/CharacterAnimationController.luau")
+        life = source("src/client/character/animation/LifeAnimation.luau")
         self.assertIn('loadTrack(self, descriptor, "primary", "")', cache)
         self.assertIn("table.insert(tracks, track)", cache)
         self.assertIn("nextTrack:Play(0.15, 1, playbackScale)", controller)
         pre_animation = controller.split("RunService.PreAnimation:Connect(", 1)[1]
         self.assertEqual(controller.count("RunService.PreAnimation:Connect("), 1)
         self.assertLess(pre_animation.index("maintainDeathPose(deltaTimeSim)"),
-                        pre_animation.index("session.playback.Step(deltaTimeSim)"))
-        self.assertIn("maintainDeathTerminalPose(deltaTimeSim)", controller)
+                        pre_animation.index("SupplementalAnimation.StepCast(deltaTimeSim,"))
+        self.assertIn("life.Step(deltaTimeSim, cache)", controller)
+        self.assertIn("maintainDeathTerminalPose(deltaTimeSim)", life)
 
 
 if __name__ == "__main__":

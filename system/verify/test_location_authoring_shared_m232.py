@@ -178,7 +178,7 @@ vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),ctx);
         ui=(ROOT/'system/control-center/static/real-estate.js').read_text()
         location=(ROOT/'system/control-center/static/location-asset-workflow.js').read_text()
         registration=(ROOT/'system/control-center/static/deco-assets.js').read_text()
-        route=(ROOT/'system/control-center/api/write_world.py').read_text()
+        route=(ROOT/'system/control-center/api/write_location_assets.py').read_text()
         self.assertIn('Core.Apply(mesh, not noCollide, fidelity, doublesided)',core)
         self.assertIn('if canCollide then "PreciseConvexDecomposition" else fidelity',core)
         self.assertIn('MeshPhysics.ApplyLocationModel(model, nil, row.meshOptions)',loader)

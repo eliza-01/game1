@@ -75,8 +75,8 @@ class SwimmingM771(unittest.TestCase):
         self.assertIn('force:Destroy()',swim);self.assertIn('MaintainLinearMomentum = originalMomentum',swim)
         self.assertIn('SurfaceSwimmingContact',read('src/server/combat/AttackService.luau'))
         self.assertIn('DeathInWater',read('src/server/character/CharacterService.luau'))
-        ctrl=read('src/client/character/animation/CharacterAnimationController.luau')
-        self.assertIn('"swim_death"',ctrl);self.assertIn('request.waterFallback',ctrl)
+        life=read('src/client/character/animation/LifeAnimation.luau')
+        self.assertIn('"swim_death"',life);self.assertIn('request.waterFallback',life)
 
     def test_mechanics_source_links(self):
         domain=next(x for x in snapshot()['domains'] if x['id']=='character')

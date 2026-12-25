@@ -18,7 +18,7 @@ const locales=['ru-ru','en-us','de-de'].map(locale=>
  }).join(',')+'}').join(',');
 const modules={MobileInputController:'src/client/character/MobileInputController.luau',MobileActionTouches:'src/client/character/mobile/MobileActionTouches.luau',MobileActionRegistry:'src/client/character/mobile/MobileActionRegistry.luau',WindowHeaderDrag:'src/client/WindowHeaderDrag.luau',InventorySocialList:'src/client/inventory/InventorySocialList.luau',UiInputMode:'src/client/UiInputMode.luau',UiInputGuard:'src/client/UiInputGuard.luau',WalletHud:'src/client/combat/WalletHud.luau',HudButtonTheme:'src/client/HudButtonTheme.luau',GameOptions:'src/shared/GameOptions.luau',HudControlView:'src/client/HudControlView.luau',HudCornerLayout:'src/client/HudCornerLayout.luau',MobileHudLayout:'src/client/character/mobile/MobileHudLayout.luau',SettingsLauncherView:'src/client/localization/SettingsLauncherView.luau',MobileLayout:'src/client/character/mobile/MobileLayout.luau',MobileControlsView:'src/client/character/mobile/MobileControlsView.luau',
  WeaponUpgradeModal:'src/client/inventory/WeaponUpgradeModal.luau',InventoryItemPopup:'src/client/inventory/InventoryItemPopup.luau',HudIcons:'src/client/HudIcons.luau',DevInventoryConfig:'src/shared/inventory/DevInventoryConfig.luau',
- ItemQuantity:'src/client/inventory/ItemQuantity.luau',InventorySlotVisual:'src/client/inventory/InventorySlotVisual.luau',SkillCooldownOverlay:'src/client/inventory/SkillCooldownOverlay.luau',SkillClient:'src/client/inventory/SkillClient.luau',InventoryPanel:'src/client/inventory/InventoryPanel.luau',
+ ItemGrade:'src/shared/items/ItemGrade.luau',ItemGradeBadge:'src/client/inventory/ItemGradeBadge.luau',ItemQuantity:'src/client/inventory/ItemQuantity.luau',InventorySlotVisual:'src/client/inventory/InventorySlotVisual.luau',SkillCooldownOverlay:'src/client/inventory/SkillCooldownOverlay.luau',SkillClient:'src/client/inventory/SkillClient.luau',InventoryPanel:'src/client/inventory/InventoryPanel.luau',
  MobileNavigationMenu:'src/client/inventory/MobileNavigationMenu.luau',InventoryKeyList:'src/client/inventory/InventoryKeyList.luau',DevInventoryView:'src/client/inventory/DevInventoryView.luau',
  HotbarBindings:'src/client/inventory/HotbarBindings.luau',DevInventoryController:'src/client/inventory/DevInventoryController.luau'};
 const vm=await LuauState.createAsync();
@@ -249,7 +249,8 @@ local cache={GameOptionsRegistry={hudControls=profiles},HealthUiSettings={
  Current=function() return {screen={enabled=true,width=214}} end, Changed=function() return {Disconnect=function() end} end},SkillCatalog={skills={
  {id="town_teleport",iconKey="skill.town_teleport",name={["en-us"]="Town Teleport"},cooldownMs=30000},
  {id="house_teleport",iconKey="skill.house_teleport",name={["en-us"]="House Teleport"},cooldownMs=8000},
-}},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function(slot) lastEmote=slot;return true end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health",maxStack=200} elseif id==76 then {slug="fish_herring",kind="material",maxStack=100} elseif id==202 then {slug="test_bow",kind="weapon",maxStack=1} elseif id>=200 and id<=205 then {maxStack=1} else nil end},
+}},QuestJournalController={Open=function()journalOpens+=1 end},CharacterAnimationController={PlaySocial=function(slot) lastEmote=slot;return true end},ItemCatalog={Get=function(id)return if id==204 then {description="Restores health",maxStack=200} elseif id==76 then {slug="fish_herring",kind="material",maxStack=100} elseif id==202 then {slug="test_bow",kind="weapon",maxStack=1,balanceId="long-grade"} elseif id>=200 and id<=205 then {maxStack=1} else nil end},
+ Balance={Weapon=function(id)return if id=="long-grade" then {level=75} else nil end,Grade={ForLevel=function(level)assert(level==75);return "SSS+" end}},
  ItemRarity={DefinedColor=function(item)return if item and (item.slug=="fish_herring" or item.slug=="test_bow") then Color3.fromRGB(88,155,245) else nil end,DefinedTier=function(item)return if item and (item.slug=="fish_herring" or item.slug=="test_bow") then "rare" else nil end,Color=function()return Color3.fromRGB(88,155,245)end},LanguageState={Translate=function(key)return if key=="items.blank_tool" then "Имя предмета" else (tabNames[locale] and tabNames[locale][key]) or key end,
  Has=function(key)return key=="items.blank_tool"end,Current=function()return locale end,Changed=sig()},
  HudIconArt={GearAmulet={{4,3,7,12,12,16,17,12,20,3}},GearRing={{12,3,20,9,18,18,6,18,4,9,12,3}},HotbarPage={{4,10,8,6,12,4,17,6,20,9}},DefaultSprites=sprites,Bindings={sample_art={Image="rbxassetid://777",Rect={4,2,60,30}},
@@ -1917,6 +1918,31 @@ end
 print("PASS: real HUD owners translate signed offsets independently for both profiles; mobile journal converts screen pixels under UIScale; background-only and active Aim ring verified.")
 print("PASS: Roblox and classic Settings share the same untinted atlas sprite; black circle, Core-safe position, and style-specific sizing remain distinct.")
 print("PASS: frameless HUD glyphs fill fitted button sizes; framed percentages are restored and baked controls retain their settings; hitboxes and input unchanged.")
+do
+  local gradeModule=mod("ItemGrade")
+  assert(gradeModule.Weapon(cache.ItemCatalog.Get(202))=="SSS+")
+  assert(gradeModule.Weapon(cache.ItemCatalog.Get(76))==nil)
+  local gradeSlot=mod("InventorySlotVisual").Create(ui,"GradeProbe",3,
+    {Empty="black",Unillustrated="black",Ink="white",Badge={Background="gold",Text="black"},FillTransparency=0},{})
+  gradeSlot.Resize(46,1)
+  gradeSlot.Draw({itemId=202,slug="test_bow",name="Bow",quantity=1,upgradeRank=20,iconKey="sample_art"})
+  gradeSlot.SetGrade("SSS+",Color3.fromRGB(88,155,245))
+  local badge=assert(gradeSlot.Button:FindFirstChild("GradeBadge"))
+  local label=assert(badge:FindFirstChild("Grade"))
+  assert(badge.Visible and label.Text=="SSS+" and badge.Size.X.Offset<=math.floor(46*.83))
+  assert(badge:FindFirstChild("Body").BackgroundColor3==Color3.fromRGB(88,155,245))
+  assert(badge:FindFirstChild("SlantedEdge"):FindFirstChildOfClass("UIGradient"))
+  assert(gradeSlot.Button:FindFirstChild("UpgradeRank").AnchorPoint.Y==1)
+  local wide=badge.Size.X.Offset
+  gradeSlot.SetGrade("D",Color3.fromRGB(200,206,216))
+  assert(label.Text=="D" and badge.Size.X.Offset<wide)
+  gradeSlot.Resize(24,.65)
+  gradeSlot.SetGrade("SSS+",Color3.fromRGB(88,155,245))
+  assert(label.Text=="SSS+" and badge.Size.X.Offset<=math.floor(24*.83) and label.TextSize>=1)
+  gradeSlot.Draw(nil);gradeSlot.SetGrade(nil,nil);assert(not badge.Visible)
+  gradeSlot.Button:Destroy()
+  print("PASS: native slanted grade badge, SSS+ fit at 46/24, source grade, rarity color, rank collision and empty cleanup.")
+ end
 local FishSlot=require(node("InventorySlotVisual")).Create(ui,"FishQualityProbe",3,
  {Empty="black",Unillustrated="black",Ink="white",Badge={Background="gold",Text="black"},FillTransparency=0},{})
 FishSlot.Resize(64,1)

@@ -139,7 +139,7 @@ class LocationDecoEnvironmentM169Tests(unittest.TestCase):
         self.assertIn('m128 Location Assets manifest categories have invalid canonical order', issues)
 
     def test_location_assets_rejects_missing_published_status(self):
-        with self.change_file('system/control-center/location_asset_store.py',
+        with self.change_file('system/control-center/services/location_asset_projection.py',
                               lambda s: s.replace("return 'PUBLISHED'", "return 'BAD_STATUS'")):
             issues, _ = self.core()
         self.assertIn("m43 LocationAssetStore missing return 'PUBLISHED'", issues)

@@ -1,15 +1,12 @@
 local PlayerSpatialIndex = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("PlayerSpatialIndex"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
-local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Game1Shared")
 local CharacterShared = Shared:WaitForChild("character")
 local CharacterMovementConfig = require(CharacterShared:WaitForChild("CharacterMovementConfig"))
 local SwimmingContact = require(CharacterShared:WaitForChild("SurfaceSwimmingContact"))
-local CharacterRegistry = require(CharacterShared:WaitForChild("CharacterRegistry"))
 
 local CharacterCameraSync = require(script.Parent:WaitForChild("CharacterCameraSync"))
 local CharacterCreationGateway = require(script.Parent:WaitForChild("CharacterCreationGateway"))
@@ -23,8 +20,6 @@ local CharacterRigService = require(script.Parent:WaitForChild("CharacterRigServ
 local Destination = require(script.Parent:WaitForChild("CharacterDestination"))
 local RespawnEquipment = require(script.Parent:WaitForChild("CharacterRespawnEquipment"))
 local VoidRecovery = require(script.Parent:WaitForChild("CharacterVoidRecovery"))
-local CharacterAssetTemplate = require(script.Parent:WaitForChild("CharacterAssetTemplate"))
-local CharacterAssemblyBuilder = require(script.Parent:WaitForChild("CharacterAssemblyBuilder"))
 local CharacterStatsService = require(script.Parent:WaitForChild("CharacterStatsService"))
 local Progression = require(script.Parent:WaitForChild("CharacterProgressionService"))
 local GameplayTestLoadout = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("GameplayTestLoadout"))
@@ -33,7 +28,9 @@ local EntityHitboxService = require(CombatRoot:WaitForChild("EntityHitboxService
 local DeathLifecycleService = require(CombatRoot:WaitForChild("DeathLifecycleService"))
 local StudioEconomyMode = require(script.Parent.Parent:WaitForChild("inventory"):WaitForChild("StudioEconomyMode"))
 local WeaponEquipService = require(script.Parent.Parent:WaitForChild("weapon"):WaitForChild("WeaponEquipService"))
-local Inventory = script.Parent.Parent:WaitForChild("inventory")
+
+local SpawnAssets = require(script.Parent:WaitForChild("CharacterSpawnAssets"))
+local SpawnProfile = require(script.Parent:WaitForChild("CharacterSpawnProfile"))
 
 local CharacterService = {}
 local started = false
@@ -42,102 +39,6 @@ local deathContexts: { [Player]: any } = {}
 local creationSelections: {[Player]: any} = {}
 local createCharacter
 type DeathReturn = { previous: Model, destination: string }
-
-local cache = ServerStorage:FindFirstChild("game1CharacterCache") or Instance.new("Folder")
-cache.Name = "game1CharacterCache"
-cache.Parent = ServerStorage
-
-local function findArchetype(archetypeId: string?): any?
-    if not archetypeId or archetypeId == "" then
-        return nil
-    end
-    for _, row in ipairs(CharacterRegistry.archetypes or {}) do
-        if tostring(row.id) == archetypeId then
-            return row
-        end
-    end
-    return nil
-end
-
-local function registeredAssetId(row: any?): number?
-    -- A published rig and resolved v2 recipe are the only supported spawn source.
-    if not row or row.visualMode ~= "assembly" then
-        return nil
-    end
-    local recipe = row.assembly
-    if not recipe or recipe.schema_version ~= 2 or recipe.ready ~= true or type(recipe.rig) ~= "table" then
-        return nil
-    end
-    return tonumber(recipe.rig.asset_id)
-end
-
-local function selectedCharacter(requestedOverride: string?): (any?, number?, string, string, string?, string?, string?)
-    local requestedId = tostring(requestedOverride or "")
-    if requestedId == "" then
-        local configured = if RunService:IsStudio()
-            then CharacterRegistry.studioAdminArchetypeId or CharacterRegistry.defaultArchetypeId
-            else CharacterRegistry.defaultArchetypeId
-        requestedId = tostring(configured or "")
-    end
-    local row = findArchetype(requestedId)
-    local assetId = registeredAssetId(row)
-    if row and assetId then
-        return row, assetId, tostring(row.id), tostring(row.displayName or row.id),
-            requestedId, tostring(row.race or ""), tostring(row.gender or "")
-    end
-    local reason = if requestedId == "" then "no default/admin v2 assembly selected"
-        else "assembly not ready or unavailable: " .. requestedId
-    warn("[game1] no character can spawn:", reason)
-    return row, nil, requestedId, reason, requestedId, nil, nil
-end
-
-local function loadAssetTemplate(assetId: number, cacheKey: string): Model?
-    local cached = cache:FindFirstChild(cacheKey)
-    if cached and cached:IsA("Model") then
-        return cached
-    end
-
-    local template = CharacterAssetTemplate.Load(assetId)
-    if not template then return nil end
-    template.Name = cacheKey
-    template.Parent = cache
-    return template
-end
-
--- Preview, gameplay and optional warm share the same component load owner.
-local assetLoading: {[string]: boolean} = {}
-local function getAssetTemplate(assetId: number, cacheKey: string): Model?
-    local deadline = os.clock() + 15
-    while assetLoading[cacheKey] and os.clock() < deadline do task.wait(0.05) end
-    if assetLoading[cacheKey] then return nil end
-    local cached = cache:FindFirstChild(cacheKey)
-    if cached and cached:IsA("Model") then return cached end
-    assetLoading[cacheKey] = true
-    local ok, result = pcall(loadAssetTemplate, assetId, cacheKey)
-    assetLoading[cacheKey] = nil
-    if not ok then warn("[game1] character asset load failed", assetId, result); return nil end
-    return result
-end
-
-local function templateFor(row: any?, assetId: number): (Model?, string?)
-    if not row or row.visualMode ~= "assembly" or not row.assembly then
-        return nil, "v2 assembled character is required"
-    end
-    local cacheKey = "assembly-" .. tostring(row.assembly.fingerprint)
-    local cached = cache:FindFirstChild(cacheKey)
-    if cached and cached:IsA("Model") then return cached end
-    local ok, result = pcall(CharacterAssemblyBuilder.Build, row.assembly, function(componentAssetId: number)
-        return getAssetTemplate(componentAssetId, "component-" .. tostring(componentAssetId))
-    end)
-    if not ok then
-        warn("[game1] character assembly failed", row.id, result)
-        return nil, tostring(result)
-    end
-    local template = result :: Model
-    template.Name = cacheKey
-    template.Parent = cache
-    return template
-end
 
 local function destroyPreviousCharacter(player: Player)
     local previous = player.Character
@@ -193,7 +94,7 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
     end
     spawning[player] = true
 
-    local row, assetId, archetype, label, requestedArchetype, race, gender = selectedCharacter(requestedArchetypeId)
+    local row, assetId, archetype, label, requestedArchetype, race, gender = SpawnAssets.Select(requestedArchetypeId)
     if not assetId then
         player:SetAttribute("CharacterLoadError", "No ready v2 character: " .. tostring(label))
         spawning[player] = nil
@@ -211,13 +112,11 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
             spawning[player] = nil
             return nil
         end
-        local ok, result = pcall(CharacterAssemblyBuilder.Build, recipe, function(componentAssetId: number)
-            return getAssetTemplate(componentAssetId, "component-" .. tostring(componentAssetId))
-        end)
+        local ok, result = SpawnAssets.Build(recipe)
         if not ok then loadError = tostring(result)
         else template = result; temporaryTemplate = true end
     else
-        template, loadError = templateFor(row, assetId)
+        template, loadError = SpawnAssets.TemplateFor(row)
     end
     if not template then
         player:SetAttribute("CharacterLoadError", loadError or ("Cannot load character: " .. archetype))
@@ -326,61 +225,23 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
         spawning[player] = nil
         return nil
     end
-    local starterInventory, starterChange, profileQuests
-    if StudioEconomyMode.RosterOwned and not testFrame then
-        local record=CharacterCreationProfileStore.Get(player)
-        local function rejectProfile(reason)
-            EntityHitboxService.Detach(character)
-            character:Destroy()
-            spawning[player]=nil
-            warn("[game1][profile-gameplay] "..tostring(reason))
-            return nil,"profile_gameplay_unavailable"
-        end
-        if not record then return rejectProfile("profile_missing") end
-        local returningTest=player.Character and player.Character:GetAttribute("Game1GameplayTestOwner")==player.UserId
-        if firstWorldArrival or returningTest then
-            local module=Inventory:WaitForChild("ItemInventoryService")
-            local items=require(module)
-            profileQuests=require(script.Parent.Parent:WaitForChild("npc"):WaitForChild("NpcQuestRuntime"))
-            local ran, ready, problem, change=pcall(items.PrepareProfile,player,character,returningTest)
-            if not ran or not ready then return rejectProfile(if ran then problem else ready) end
-            local questRan, questReady, questProblem=pcall(profileQuests.PrepareProfile,player,character)
-            if not questRan or not questReady then return rejectProfile(if questRan then questProblem else questReady) end
-            starterInventory,starterChange=items,change
-        else
-            local previous=player.Character
-            if not previous or previous:GetAttribute("Game1GameplayProfileId")~=record.id then return rejectProfile("profile_changed") end
-            character:SetAttribute("Game1GameplayProfileId", record.id)
-        end
-    elseif firstWorldArrival and StudioEconomyMode.SessionOwned and not testFrame then
-        local ok, service, change, reason = pcall(function()
-            local module = Inventory:FindFirstChild("ItemInventoryService")
-            if not module then return nil, nil, "inventory_unavailable" end
-            local items = require(module)
-            local grant, problem = items.PrepareStarter(player, character)
-            return items, grant, problem
-        end)
-        if ok then starterInventory, starterChange = service, change end
-        if not ok or reason then
-            warn("[game1][starter-items] " .. player.Name .. ": " .. tostring(if ok then reason else service))
-        end
+    local profileReady, handoff = SpawnProfile.Prepare(player, character, firstWorldArrival, testFrame)
+    if not profileReady then
+        EntityHitboxService.Detach(character)
+        character:Destroy()
+        spawning[player] = nil
+        warn("[game1][profile-gameplay] " .. tostring(handoff))
+        return nil, "profile_gameplay_unavailable"
     end
     destroyPreviousCharacter(player)
     player:SetAttribute("SelectedCharacterArchetype", if archetype ~= "bootstrap" then archetype else "")
     character.Parent = Workspace
     CharacterRigService.Finish(rig)
-    if StudioEconomyMode.Enabled then
-        local _, profileId, persistent = CharacterCreationProfileStore.List(player)
-        if persistent then StudioEconomyMode.Bind(character, player.UserId, profileId) end
-    end
+    SpawnProfile.BindStudioOwner(player, character)
     player.Character = character
     PlayerSpatialIndex.Invalidate()
     Progression.Attach(player, character)
-    if profileQuests then profileQuests.ProfileEntered(player,character) end
-    if starterChange then
-        local ok, reason = pcall(starterInventory.Notify, player, starterChange, "starter")
-        if not ok then warn("[game1][starter-items] notify: " .. tostring(reason)) end
-    end
+    SpawnProfile.Entered(player, character, handoff)
     if appearance then creationSelections[player] = appearance end
     require(script.Parent:WaitForChild("FaceEmotionService")).Bind(character)
     if not equipmentPlan or equipmentPlan.kind == "test" then
@@ -447,18 +308,11 @@ createCharacter = function(player: Player, requestedArchetypeId: string?, revive
 end
 
 function CharacterService.IsAvailable(archetypeId: string): boolean
-    local row = findArchetype(tostring(archetypeId or ""))
-    return row ~= nil and registeredAssetId(row) ~= nil
+    return SpawnAssets.IsAvailable(archetypeId)
 end
 
 function CharacterService.ListAvailable(): { any }
-    local rows = {}
-    for _, row in ipairs(CharacterRegistry.archetypes or {}) do
-        if registeredAssetId(row) then
-            table.insert(rows, row)
-        end
-    end
-    return rows
+    return SpawnAssets.ListAvailable()
 end
 
 function CharacterService.Respawn(player: Player, archetypeId: string?, spawnOverride: CFrame?): Model?
@@ -562,9 +416,7 @@ function CharacterService.Start()
     reviveAnimationFinished.Parent = remotes
     reviveAnimationFinished.OnServerEvent:Connect(finishRevive)
 
-    local preview = CharacterCreationPreviewService.new(function(asset: number): Model?
-        return getAssetTemplate(asset, "component-" .. tostring(asset))
-    end)
+    local preview = CharacterCreationPreviewService.new(SpawnAssets.GetComponent)
     local creation = CharacterCreationGateway.new(
         creationSettings.enabled == true,
         CharacterService.IsAvailable,
@@ -586,9 +438,7 @@ function CharacterService.Start()
     creation:Bind(remotes)
     if creationSettings.enabled == true then
         preview:Bind(remotes)
-        AssetWarmService.Bind(remotes, function(asset: number): Model?
-            return getAssetTemplate(asset, "component-" .. tostring(asset))
-        end)
+        AssetWarmService.Bind(remotes, SpawnAssets.GetComponent)
         task.spawn(function()
             for _, id in ipairs({"human_male", "human_female"}) do
                 local ready, failure = preview:Prepare(id, nil)

@@ -2,6 +2,21 @@
 local Balance = require(script.Parent.Parent:WaitForChild("balance"):WaitForChild("Balance"))
 
 local Grade = {}
+-- Grade display palette matches the authored upgrade-scroll indicators. It is
+-- intentionally independent of rarity and the arena/model test tint.
+local GREEN = Color3.fromRGB(101, 182, 107)
+local BLUE = Color3.fromRGB(85, 153, 232)
+local PURPLE = Color3.fromRGB(179, 120, 234)
+local RED = Color3.fromRGB(234, 104, 100)
+local GOLD = Color3.fromRGB(237, 195, 91)
+local colors = table.freeze({
+    D = GREEN, C = GREEN, B = BLUE, A = BLUE,
+    S = PURPLE, ["S+"] = PURPLE, SS = RED, ["SS+"] = RED,
+    SSS = GOLD, ["SSS+"] = GOLD,
+})
+function Grade.Color(grade: string?): Color3?
+    return if grade then colors[grade] else nil
+end
 
 function Grade.Weapon(item): string?
     if not item or item.kind ~= "weapon" then return nil end

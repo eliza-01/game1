@@ -28,13 +28,13 @@ def validate_settings(value,contract):
     result={}
     for field in contract["fields"]:
         key=field["key"];number=value[key]
-        if type(number) not in (int,float) or not math.isfinite(number) or not field["min"]<=number<=field["max"]:
+        if type(number) not in (int,float) or not math.isfinite(number) or not field["min"]<=number<=field["max"] or (field.get("integer") and number%1):
             raise ValueError(f"{key}: expected {field['min']}..{field['max']}")
-        result[key]=number
-    for key in ("flame","glow","particleSpeedAuto","flameBlink","light","lightColorAuto"):
+        result[key]=int(number) if field.get("integer") else number
+    for key in ("flame","glow","particleSpeedAuto","flameBlink","light","lightColorAuto","spiral","spiralColorAuto"):
         if type(value[key]) is not bool: raise ValueError(f"{key}: expected boolean")
         result[key]=value[key]
-    for key in ("flameColor","glowColor","lightColor"):
+    for key in ("flameColor","glowColor","lightColor","spiralColor"):
         color=value[key]
         if not isinstance(color,str) or not re.fullmatch(r"#[0-9a-fA-F]{6}",color): raise ValueError(f"{key}: expected #RRGGBB")
         result[key]=color.lower()
@@ -49,9 +49,16 @@ def validate_settings(value,contract):
     result["flameColorMode"]=mode
     return result
 
-def source_settings(value):
-    if isinstance(value,dict) and "flamePalette" not in value and "flameColorMode" not in value:
-        return dict(value,flamePalette=[value.get("flameColor")],flameColorMode="basic")
+def source_settings(value,contract):
+    if not isinstance(value,dict):
+        return value
+    if "flamePalette" not in value and "flameColorMode" not in value:
+        value=dict(value,flamePalette=[value.get("flameColor")],flameColorMode="basic")
+    # Old saved presets retain their exact appearance; no effect is enabled
+    # by migration. Partial spiral data is rejected instead of silently repaired.
+    spiral={k:v for k,v in contract["defaults"].items() if k.startswith("spiral")}
+    if not spiral.keys() & value.keys():
+        value=dict(value,**spiral)
     return value
 
 def validate_name(value):
@@ -164,7 +171,7 @@ def load(root=ROOT):
         id=row.get("id");name=validate_name(row.get("name"))
         if not isinstance(id,str) or not re.fullmatch(r"enchant_[a-z0-9]{4,32}",id) or id in seen or name.casefold() in names: raise ValueError("Duplicate or invalid enchant preset")
         seen.add(id);names.add(name.casefold())
-        rows.append(dict(id=id,name=name,categoryId=category_id(row.get("categoryId"),categories),settings=validate_settings(source_settings(row.get("settings")),contract)))
+        rows.append(dict(id=id,name=name,categoryId=category_id(row.get("categoryId"),categories),settings=validate_settings(source_settings(row.get("settings"),contract),contract)))
     upgrade=data.get("upgrade",{"successByRank":contract["defaultSuccessByRank"],"failureRank":contract["defaultFailureRank"],"bindings":{}})
     if not isinstance(upgrade,dict) or set(upgrade)!={"successByRank","failureRank","bindings"}: raise ValueError("Invalid upgrade settings")
     validate_chances(upgrade["successByRank"],contract)

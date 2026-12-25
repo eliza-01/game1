@@ -7,8 +7,9 @@ local WISP_TEXTURE="rbxasset://textures/particles/smoke_main.dds"
 local Schema=require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("weapon"):WaitForChild("EnchantFxSchema"))
 local SpatialRoot=require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):WaitForChild("character"):WaitForChild("CharacterSpatialRoot"))
 local Palette=require(script.Parent:WaitForChild("WeaponFxPalette"))
+local Spiral=require(script.Parent:WaitForChild("WeaponFxSpiral"))
 local defaults=table.clone(Schema.defaults)
-for _,key in {"glowColor","flameColor","lightColor"}do defaults[key]=Color3.fromHex(defaults[key]:sub(2)) end
+for _,key in {"glowColor","flameColor","lightColor","spiralColor"}do defaults[key]=Color3.fromHex(defaults[key]:sub(2)) end
 defaults.flamePalette=table.freeze(table.clone(defaults.flamePalette))
 Preview.Defaults=table.freeze(defaults)
 Preview.ColorModes=table.freeze(table.clone(Schema.colorModes))
@@ -27,10 +28,11 @@ function Preview.Normalize(raw)
     if type(raw)~="table" then return s end
     for _,field in ipairs(Preview.Fields) do
         s[field[1]]=number(raw[field[1]],s[field[1]],field[3],field[4])
+        if field[1]=="spiralCount" then s[field[1]]=math.round(s[field[1]]) end
     end
-    for _,key in {"glow","flame","particleSpeedAuto","flameBlink","light","lightColorAuto"} do if type(raw[key])=="boolean" then s[key]=raw[key] end end
+    for _,key in {"glow","flame","particleSpeedAuto","flameBlink","light","lightColorAuto","spiral","spiralColorAuto"} do if type(raw[key])=="boolean" then s[key]=raw[key] end end
     if raw.flameStyle=="flow" or raw.flameStyle=="ribbon" or raw.flameStyle=="particle" or raw.flameStyle=="lineage" then s.flameStyle=raw.flameStyle end
-    for _,key in {"glowColor","flameColor","lightColor"} do
+    for _,key in {"glowColor","flameColor","lightColor","spiralColor"} do
         if typeof(raw[key])=="Color3" then s[key]=raw[key]
         elseif type(raw[key])=="string" and raw[key]:match("^#%x%x%x%x%x%x$") then s[key]=Color3.fromHex(raw[key]:sub(2)) end
     end
@@ -57,7 +59,7 @@ function Preview.LightColor(settings)
 end
 function Preview.Encode(raw)
     local s=Preview.Normalize(raw)
-    for _,key in {"glowColor","flameColor","lightColor"}do s[key]="#"..s[key]:ToHex() end
+    for _,key in {"glowColor","flameColor","lightColor","spiralColor"}do s[key]="#"..s[key]:ToHex() end
     return s
 end
 
@@ -68,6 +70,7 @@ local overrides=Schema.styleOverrides
 Preview.FlameKeys=table.freeze({"flame","start","length","flameWidth","flameBrightness","flameBaseGlow",
     "flameSpeed","flameRate","particleRate","particleSpeed","particleSpeedAuto","flameBlink","flameBlinkHz","particleStretch","particleSize","flameColor","flamePalette","flameColorMode"})
 Preview.GlowKeys=table.freeze({"glow","glowStart","glowLength","glowWidth","glowBrightness","glowSoftness","glowSpeed","glowColor"})
+Preview.SpiralKeys=table.freeze({"spiral","spiralCount","spiralRadius","spiralTurns","spiralSpeed","spiralSize","spiralColor","spiralColorAuto"})
 local function copyKeys(target,source,keys)
     for _,key in ipairs(keys)do target[key]=if key=="flamePalette" and type(source[key])=="table" then table.clone(source[key]) else source[key] end
 end
@@ -111,6 +114,7 @@ end
 function Preview.ResetSection(drafts,current,section)
     local next=table.clone(current)
     if section=="glow" then copyKeys(next,Preview.Defaults,Preview.GlowKeys)
+    elseif section=="spiral" then copyKeys(next,Preview.Defaults,Preview.SpiralKeys)
     else
         local preset=Preview.StylePreset(current.flameStyle)
         copyKeys(next,preset,Preview.FlameKeys)
@@ -367,6 +371,8 @@ local function createBranch(geometry,fireTexture,budget,quadCount,wispCount,suff
         if randomTrail and trailRate>0 and trail then trail:Emit(1) end
     end
     local closed=false
+    local spiral,spiralActive
+    local spiralAuto=false
     local currentStep,currentFlameAxial,currentGlowAxial
     local fireAlpha=flowAlpha
     local baseFireEnabled=false
@@ -379,6 +385,8 @@ local function createBranch(geometry,fireTexture,budget,quadCount,wispCount,suff
     end
     local function updateEffects(now,force,step)
         if closed then return end
+        if spiralActive then spiral.Update(now,force) end
+        if not (glowActive or flameActive) and not force then return end
         if force or now-lastView>=1/30 then
             lastView=now
             local camera=workspace.CurrentCamera
@@ -397,6 +405,7 @@ local function createBranch(geometry,fireTexture,budget,quadCount,wispCount,suff
         end
     end
     local function updateFlameColor(color)
+        if spiralActive and spiralAuto then spiral.SetColor(color) end
         fire.Color=if fire.TextureMode==Enum.TextureMode.Stretch then ColorSequence.new({
             ColorSequenceKeypoint.new(0,color),ColorSequenceKeypoint.new(.33,color:Lerp(Color3.new(1,1,1),.3)),
             ColorSequenceKeypoint.new(.67,color),ColorSequenceKeypoint.new(1,color)}) else ColorSequence.new(color)
@@ -409,7 +418,7 @@ local function createBranch(geometry,fireTexture,budget,quadCount,wispCount,suff
         local up=if math.abs(direction:Dot(Vector3.yAxis))>.95 then Vector3.zAxis else Vector3.yAxis
         return CFrame.lookAt(origin,origin+direction,up)
     end
-    local function apply(s,colorMode,colors,step,now)
+    local function apply(s,colorMode,colors,step,now,cubeCount)
         if closed then return false end
         -- Rotate the authored axis in the model pivot's local coordinates;
         -- the rig, grip and world-light socket never move with this adjustment.
@@ -424,6 +433,11 @@ local function createBranch(geometry,fireTexture,budget,quadCount,wispCount,suff
         local offset=math.min(s.start,math.max(0,geometry.length-.05))
         local finish=offset+(geometry.length-offset)*s.length/100
         a.CFrame=onAxis(offset);b.CFrame=onAxis(finish)
+        if s.spiral and cubeCount>0 then
+            spiral=spiral or Spiral.Create(part)
+            spiralAuto=s.spiralColorAuto
+            spiralActive=spiral.Apply(s,cubeCount,geometry.origin,direction,offset,finish,now,if spiralAuto then s.flameColor else s.spiralColor)
+        elseif spiral then spiral.Destroy();spiral=nil;spiralActive=false end
         local glowOffset=math.min(s.glowStart,math.max(0,geometry.length-.05))
         local glowFinish=glowOffset+(geometry.length-glowOffset)*s.glowLength/100
         ga.CFrame=onAxis(glowOffset);gb.CFrame=onAxis(glowFinish)
@@ -490,10 +504,11 @@ local function createBranch(geometry,fireTexture,budget,quadCount,wispCount,suff
         else removeEnd(flameEnd);flameEnd=nil end
         fire.Enabled=baseFireEnabled
         updateEffects(now,true,step)
-        return glowActive or flameActive
+        return glowActive or flameActive,spiralActive==true
     end
     local function destroy()
         if closed then return end;closed=true
+        if spiral then spiral.Destroy();spiral=nil;spiralActive=false end
         clearTrail();removeEnd(flameEnd);removeEnd(glowEnd)
         a:Destroy();b:Destroy();ga:Destroy();gb:Destroy()
         clearFlicker()
@@ -537,7 +552,7 @@ function Preview.Create(weapon,fireTexture)
             branches[chosen].Emit(palette.NextRandom())
         end
     end
-    local function apply(raw,allowLight)
+    local function apply(raw,allowLight,allowSpiral)
         if closed then return end
         local s=Preview.Normalize(raw)
         liveSettings=s
@@ -545,13 +560,15 @@ function Preview.Create(weapon,fireTexture)
         local colorMode,colors,color=palette.Configure(s,now)
         local step,shown=palette.Update(now,0,s.flameBlinkHz)
         currentColor=shown or color;s.flameColor=currentColor
-        local active=false;rateTotal=0
+        local active,spiralActive=false,false;rateTotal=0
         for i,branch in ipairs(branches)do
-            if branch.Apply(s,colorMode,colors,step,now) then active=true end
+            local count=if not s.spiral or allowSpiral==false then 0 elseif not bidirectional then s.spiralCount elseif i==1 then math.ceil(s.spiralCount/2) else math.floor(s.spiralCount/2)
+            local base,cubes=branch.Apply(s,colorMode,colors,step,now,count)
+            active=active or base;spiralActive=spiralActive or cubes
             local rate=branch.Rate();branchRate[i]=rate;rateTotal+=rate
         end
         if colorMode~="random" then rateTotal=0 end
-        setEffectUpdate(updateEffects,active)
+        setEffectUpdate(updateEffects,active or spiralActive)
         -- One non-shadow-casting point light; production grants permission
         -- only to nearby equipped weapons at or above the authored rank.
         local actor=weapon.Parent

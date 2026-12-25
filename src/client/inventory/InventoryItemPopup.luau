@@ -3,6 +3,7 @@ local TextService=game:GetService("TextService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local Catalog = require(Shared:WaitForChild("items"):WaitForChild("ItemCatalog"))
 local Rarity=require(Shared:WaitForChild("items"):WaitForChild("ItemRarity"))
+local ItemGrade=require(Shared:WaitForChild("items"):WaitForChild("ItemGrade"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Bindings=require(script.Parent:WaitForChild("HotbarBindings"))
 local Quantity=require(script.Parent:WaitForChild("ItemQuantity"))
@@ -13,6 +14,7 @@ local QUALITY_GOLD = Color3.fromRGB(255,217,102)
 local QUALITY_EMPTY = Color3.fromRGB(107,101,112)
 local STAR= utf8.char(0x2605)
 local PAD,GAP,CLOSE=10,5,26
+local EDGE_MARGIN,SLOT_GAP=8,6
 local FONT=Enum.Font.GothamBold
 local function measure(value,size,width)
     local bounds=TextService:GetTextSize(value,size,FONT,Vector2.new(width or 10000,10000))
@@ -39,7 +41,19 @@ local function shape(parent, size)
     corner.Parent = parent
 end
 
-function Popup.Create(gui, buttonStyle)
+-- Rectangles are screen-local, in physical pixels, not the scaled panel units.
+local function overlap(ax,ay,aw,ah,bx,by,bw,bh)
+    return math.max(0,math.min(ax+aw,bx+bw)-math.max(ax,bx))
+        * math.max(0,math.min(ay+ah,by+bh)-math.max(ay,by))
+end
+local function rect(gui,object)
+    if not object or not object.Visible then return nil end
+    local p,s=object.AbsolutePosition,object.AbsoluteSize
+    if not p or not s or s.X<=0 or s.Y<=0 then return nil end
+    local origin=gui.AbsolutePosition or Vector2.zero
+    return {x=p.X-origin.X,y=p.Y-origin.Y,w=s.X,h=s.Y}
+end
+function Popup.Create(gui, buttonStyle, inventoryPanel)
     local card = Instance.new("Frame")
     card.Name = "InventoryItemInfo"
     card.BackgroundColor3 = SURFACE
@@ -66,6 +80,15 @@ function Popup.Create(gui, buttonStyle)
     title.TextXAlignment = Enum.TextXAlignment.Left
     title.TextWrapped = true
     title.TextTruncate = Enum.TextTruncate.AtEnd
+    local gradeLabel=text(card,"TextLabel","ItemGrade",16,gold)
+    gradeLabel.TextXAlignment=Enum.TextXAlignment.Center
+    gradeLabel.TextYAlignment=Enum.TextYAlignment.Center
+    gradeLabel.Visible=false
+    local gradeSeparator=text(card,"TextLabel","GradeSeparator",16,gold)
+    gradeSeparator.Text=utf8.char(0xB7)
+    gradeSeparator.TextXAlignment=Enum.TextXAlignment.Center
+    gradeSeparator.TextYAlignment=Enum.TextYAlignment.Center
+    gradeSeparator.Visible=false
     local summary = text(card,"TextLabel","ItemSummary",13,gold)
     summary.TextXAlignment = Enum.TextXAlignment.Left
     summary.TextTruncate = Enum.TextTruncate.AtEnd
@@ -119,25 +142,90 @@ function Popup.Create(gui, buttonStyle)
     local prior, item, action, busy
     local width,height,scale,touch=1280,720,1,false
     local layoutKey
+    local anchor, cardWidth, cardHeight
+    local anchorConnections={}
+    local panelConnections={}
+    local function placeCard()
+        if not item or not cardWidth or not cardHeight then return end
+        local slot=rect(gui,anchor)
+        local desktop=not touch and width>=780 and height>=590
+        if anchor and not slot then card.Visible=false;return end
+        card.Visible=true
+        local maxLeft=math.max(EDGE_MARGIN,width-cardWidth-EDGE_MARGIN)
+        local maxTop=math.max(EDGE_MARGIN,height-cardHeight-EDGE_MARGIN)
+        local left,top
+        if slot then
+            top=math.clamp(slot.y+(slot.h-cardHeight)/2,EDGE_MARGIN,maxTop)
+            local panelRect=rect(gui,inventoryPanel)
+            local chosen, bestSlot, bestPanel, bestShift
+            -- Of the two neighboring positions pick one that avoids the
+            -- source itself, then covers the least visible inventory area.
+            for _,wanted in ipairs({slot.x+slot.w+SLOT_GAP,slot.x-cardWidth-SLOT_GAP}) do
+                local x=math.clamp(wanted,EDGE_MARGIN,maxLeft)
+                local covered=overlap(x,top,cardWidth,cardHeight,slot.x,slot.y,slot.w,slot.h)
+                local panelCover=if panelRect then overlap(x,top,cardWidth,cardHeight,panelRect.x,panelRect.y,panelRect.w,panelRect.h) else 0
+                local shift=math.abs(x-wanted)
+                if chosen==nil or covered<bestSlot or (covered==bestSlot and
+                    (panelCover<bestPanel or (panelCover==bestPanel and shift<bestShift))) then
+                    chosen,bestSlot,bestPanel,bestShift=x,covered,panelCover,shift
+                end
+            end
+            left=chosen
+        else
+            -- Standalone/legacy unanchored invocation only.
+            left=math.clamp(if desktop then width*.5-340*scale else (width-cardWidth)/2,EDGE_MARGIN,maxLeft)
+            top=math.clamp(if desktop then height*.46+94*scale else height*.44-cardHeight/2,EDGE_MARGIN,maxTop)
+        end
+        card.Position=UDim2.fromOffset(left,top)
+    end
+    local function disconnect(list)
+        for _, connection in ipairs(list) do connection:Disconnect() end
+        table.clear(list)
+    end
+    local function bindAnchor(value)
+        if value==anchor then return end
+        disconnect(anchorConnections)
+        anchor=value
+        if anchor then
+            for _,property in ipairs({"AbsolutePosition","AbsoluteSize","Visible"}) do
+                table.insert(anchorConnections,anchor:GetPropertyChangedSignal(property):Connect(placeCard))
+            end
+        end
+    end
+    if inventoryPanel then
+        for _,property in ipairs({"AbsolutePosition","AbsoluteSize","Visible"}) do
+            table.insert(panelConnections,inventoryPanel:GetPropertyChangedSignal(property):Connect(placeCard))
+        end
+    end
+    card.Destroying:Connect(function()
+        disconnect(anchorConnections);disconnect(panelConnections)
+    end)
     local function layout()
         if not item then return end
-        local key=table.concat({width,height,scale,tostring(touch),title.Text,summary.Text,description.Text,use.Text,qualityLabel.Text,rarityLabel.Text,rarityValue.Text,tostring(quality.Visible),upgrade.Text,warning.Text,tostring(upgrade.Visible)},"\0")
-        if key==layoutKey then return end
+        local key=table.concat({width,height,scale,tostring(touch),title.Text,gradeLabel.Text,summary.Text,description.Text,use.Text,qualityLabel.Text,rarityLabel.Text,rarityValue.Text,tostring(quality.Visible),upgrade.Text,warning.Text,tostring(upgrade.Visible)},"\0")
+        if key==layoutKey then placeCard();return end
         layoutKey=key
         local desktop=not touch and width>=780 and height>=590
         local maxWidth=math.max(1,math.min(width-20,if desktop then math.floor(216*scale) else 348))
-        local headWidth=measure(title.Text,title.TextSize)+CLOSE+GAP
+        local gradeWidth=if gradeLabel.Visible then measure(gradeLabel.Text,gradeLabel.TextSize) else 0
+        local separatorWidth=if gradeLabel.Visible then measure(gradeSeparator.Text,gradeSeparator.TextSize) else 0
+        local prefixWidth=if gradeLabel.Visible then gradeWidth+separatorWidth+2*GAP else 0
+        local headWidth=measure(title.Text,title.TextSize)+prefixWidth+CLOSE+GAP
         local sumWidth=measure(summary.Text,summary.TextSize)
         local descWidth=measure(description.Text,description.TextSize)
         local qualityWidth=if quality.Visible then measure(qualityLabel.Text,qualityLabel.TextSize)+GAP+85 else 0
         local rarityWidth=if rarityLabel.Visible then measure(rarityLabel.Text,rarityLabel.TextSize)+GAP+measure(rarityValue.Text,rarityValue.TextSize) else 0
         local actionWidth=math.max(if action then measure(use.Text,use.TextSize)+20 else 0,if upgrade.Visible then measure(upgrade.Text,upgrade.TextSize)+12 else 0)
         local bodyWidth=math.max(1,math.min(maxWidth-2*PAD,math.max(116,headWidth,sumWidth,descWidth,actionWidth,qualityWidth,rarityWidth)))
-        local cardWidth=bodyWidth+2*PAD
-        local titleWidth=math.max(1,bodyWidth-CLOSE-GAP)
+        cardWidth=bodyWidth+2*PAD
+        local titleWidth=math.max(1,bodyWidth-CLOSE-GAP-prefixWidth)
         local _,titleHeight=measure(title.Text,title.TextSize,titleWidth)
         titleHeight=math.max(CLOSE,math.min(60,titleHeight))
-        title.Position=UDim2.fromOffset(PAD,PAD)
+        gradeLabel.Position=UDim2.fromOffset(PAD,PAD)
+        gradeLabel.Size=UDim2.fromOffset(gradeWidth,titleHeight)
+        gradeSeparator.Position=UDim2.fromOffset(PAD+gradeWidth+GAP,PAD)
+        gradeSeparator.Size=UDim2.fromOffset(separatorWidth,titleHeight)
+        title.Position=UDim2.fromOffset(PAD+prefixWidth,PAD)
         title.Size=UDim2.fromOffset(titleWidth,titleHeight)
         local y=PAD+titleHeight+GAP
         if summary.Visible then
@@ -191,12 +279,10 @@ function Popup.Create(gui, buttonStyle)
             y+=GAP;upgrade.Position=UDim2.fromOffset(PAD,y);upgrade.Size=UDim2.fromOffset(bodyWidth,34);y+=34+GAP
             warning.Position=UDim2.fromOffset(PAD,y);warning.Size=UDim2.fromOffset(bodyWidth,warningHeight);y+=warningHeight
         end
-        local cardHeight=y+PAD
+        cardHeight=y+PAD
         card.Size=UDim2.fromOffset(cardWidth,cardHeight)
         card.AnchorPoint=Vector2.new(0,0)
-        local left=if desktop then width*.5-340*scale else (width-cardWidth)/2
-        local top=if desktop then height*.46+94*scale else height*.44-cardHeight/2
-        card.Position=UDim2.fromOffset(math.clamp(left,8,math.max(8,width-cardWidth-8)),math.clamp(top,8,math.max(8,height-cardHeight-8)))
+        placeCard()
     end
     local function draw()
         card.Visible = item ~= nil
@@ -208,6 +294,11 @@ function Popup.Create(gui, buttonStyle)
             elseif item.name and item.name~="" then item.name else item.slug
         local rank=item.upgradeRank or 0
         if rank>0 then title.Text=title.Text.." +"..rank end
+        local grade=ItemGrade.Weapon(template)
+        gradeLabel.Visible=grade~=nil
+        gradeSeparator.Visible=grade~=nil
+        gradeLabel.Text=grade or ""
+        gradeLabel.TextColor3=ItemGrade.Color(grade) or gold
         local tier=Rarity.DefinedTier(template)
         title.TextColor3=if not tier or tier=="common" then gold else Rarity.Color(template)
         rarityLabel.Visible=tier~=nil
@@ -227,7 +318,7 @@ function Popup.Create(gui, buttonStyle)
         local canUpgrade=type(item.upgradeScrollId)=="number" and type(item.upgradeMax)=="number"
         if canUpgrade then
             summary.Visible=true
-            summary.Text=(if lang==2 then "Атака: " else "Attack: ")..tostring(item.weaponAttack).."  ·  "..item.upgradeGrade
+            summary.Text=(if lang==2 then "Атака: " else "Attack: ")..tostring(item.weaponAttack)
                 ..(if lang==2 then "\nСвитки: " else "\nScrolls: ")..item.upgradeScrollCount
         end
         upgrade.Visible=canUpgrade;warning.Visible=canUpgrade
@@ -256,7 +347,11 @@ function Popup.Create(gui, buttonStyle)
     end
     return {
         Root=card, Close=close, Use=use, Upgrade=upgrade,
-        Render=function(row, selectedAction, pending) item,action,busy=row,selectedAction,pending;draw() end,
+        Render=function(row, selectedAction, pending, source)
+            item,action,busy=row,selectedAction,pending
+            bindAnchor(if row then source else nil)
+            draw()
+        end,
         Relocalize=draw,
         Resize=function(w,h,s,t)
             width,height,scale,touch=w,h,s,t

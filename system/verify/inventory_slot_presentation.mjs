@@ -1922,26 +1922,34 @@ do
   local gradeModule=mod("ItemGrade")
   assert(gradeModule.Weapon(cache.ItemCatalog.Get(202))=="SSS+")
   assert(gradeModule.Weapon(cache.ItemCatalog.Get(76))==nil)
+  assert(gradeModule.Color("D")==gradeModule.Color("C") and gradeModule.Color("D")=="65b66b")
+  assert(gradeModule.Color("B")==gradeModule.Color("A") and gradeModule.Color("A")=="5599e8")
+  assert(gradeModule.Color("S")==gradeModule.Color("S+") and gradeModule.Color("S+")=="b378ea")
+  assert(gradeModule.Color("SS")==gradeModule.Color("SS+") and gradeModule.Color("SS+")=="ea6864")
+  assert(gradeModule.Color("SSS")==gradeModule.Color("SSS+") and gradeModule.Color("SSS+")=="edc35b")
+  assert(gradeModule.Color(nil)==nil)
   local gradeSlot=mod("InventorySlotVisual").Create(ui,"GradeProbe",3,
     {Empty="black",Unillustrated="black",Ink="white",Badge={Background="gold",Text="black"},FillTransparency=0},{})
   gradeSlot.Resize(46,1)
   gradeSlot.Draw({itemId=202,slug="test_bow",name="Bow",quantity=1,upgradeRank=20,iconKey="sample_art"})
   gradeSlot.SetGrade("SSS+",Color3.fromRGB(88,155,245))
   local badge=assert(gradeSlot.Button:FindFirstChild("GradeBadge"))
-  local label=assert(badge:FindFirstChild("Grade"))
-  assert(badge.Visible and label.Text=="SSS+" and badge.Size.X.Offset<=math.floor(46*.83))
-  assert(badge:FindFirstChild("Body").BackgroundColor3==Color3.fromRGB(88,155,245))
-  assert(badge:FindFirstChild("SlantedEdge"):FindFirstChildOfClass("UIGradient"))
+  local label=badge
+  assert(badge.Visible and label.Text=="SSS+" and badge.Size.X.Offset<=math.floor(46*.76))
+  assert(badge.Position.X.Offset==4 and badge.Position.Y.Offset==1 and badge.Position.X.Offset+badge.Size.X.Offset<=44)
+  assert(badge:IsA("TextLabel") and badge.BackgroundTransparency==1 and badge.TextColor3==Color3.fromRGB(88,155,245))
+  assert(#badge:GetChildren()==0 and badge.Font==Enum.Font.BuilderSansExtraBold and not badge.Active and badge.TextStrokeTransparency==.2)
   assert(gradeSlot.Button:FindFirstChild("UpgradeRank").AnchorPoint.Y==1)
   local wide=badge.Size.X.Offset
   gradeSlot.SetGrade("D",Color3.fromRGB(200,206,216))
   assert(label.Text=="D" and badge.Size.X.Offset<wide)
   gradeSlot.Resize(24,.65)
   gradeSlot.SetGrade("SSS+",Color3.fromRGB(88,155,245))
-  assert(label.Text=="SSS+" and badge.Size.X.Offset<=math.floor(24*.83) and label.TextSize>=1)
+  assert(label.Text=="SSS+" and badge.Size.X.Offset<=math.floor(24*.76) and label.TextSize>=1)
+  assert(badge.Position.X.Offset==math.ceil(4/.65) and badge.Position.Y.Offset==math.ceil(1/.65) and badge.Position.X.Offset+badge.Size.X.Offset<=24-math.ceil(2/.65))
   gradeSlot.Draw(nil);gradeSlot.SetGrade(nil,nil);assert(not badge.Visible)
   gradeSlot.Button:Destroy()
-  print("PASS: native slanted grade badge, SSS+ fit at 46/24, source grade, rarity color, rank collision and empty cleanup.")
+  print("PASS: plain colored grade lettering without background and optical margin correction, SSS+ fit at 46/24, canonical grade palette, rank collision and empty cleanup.")
  end
 local FishSlot=require(node("InventorySlotVisual")).Create(ui,"FishQualityProbe",3,
  {Empty="black",Unillustrated="black",Ink="white",Badge={Background="gold",Text="black"},FillTransparency=0},{})
@@ -1979,11 +1987,39 @@ do
  popup.Render(blade,"equip",false)
  assert(popup.Upgrade.Visible and popup.Upgrade.Interactable and popup.Upgrade.Text:find("+3",1,true) and popup.Upgrade.Text:find("90%",1,true))
  assert(box:FindFirstChild("ItemName").Text:find("+2",1,true) and box:FindFirstChild("UpgradeWarning").Text:find("+2",1,true))
+ local prefix=box:FindFirstChild("ItemGrade");local dot=box:FindFirstChild("GradeSeparator");local label=box:FindFirstChild("ItemName")
+ assert(prefix.Visible and prefix.Text=="SSS+" and prefix.TextColor3=="edc35b" and dot.Visible and dot.Text==utf8.char(0xB7))
+ assert(prefix.Size.X.Offset>0 and prefix.Position.X.Offset+prefix.Size.X.Offset<dot.Position.X.Offset)
+ assert(dot.Position.X.Offset+dot.Size.X.Offset<label.Position.X.Offset and dot.Size.Y.Offset==label.Size.Y.Offset)
+ assert(not box:FindFirstChild("ItemSummary").Text:find(utf8.char(0xB7),1,true))
  assert(popup.Upgrade.Position.Y.Offset+popup.Upgrade.Size.Y.Offset<=box.Size.Y.Offset-10)
  blade.upgradeScrollCount=0;popup.Render(blade,"equip",false);assert(not popup.Upgrade.Interactable)
  blade.upgradeScrollCount=1;popup.Render(blade,"equip",true);assert(not popup.Upgrade.Interactable)
  cache.ItemCatalog.Get=oldGet
  box:Destroy()
+end
+do
+ -- Real popup owner with moved-screen coordinates, not fixed menu placement.
+ local screen=Instance.new("ScreenGui");screen.AbsolutePosition=Vector2.new(21,37);screen.Parent=ui
+ local bag=Instance.new("Frame");bag.AbsolutePosition=Vector2.new(221,117);bag.AbsoluteSize=Vector2.new(640,510);bag.Parent=screen
+ local source=Instance.new("TextButton");source.AbsoluteSize=Vector2.new(64,64);source.Parent=bag
+ local popup=mod("InventoryItemPopup").Create(screen,mod("InventoryPanel").ButtonStyle,bag)
+ popup.Resize(1280,720,1,false)
+ local row={itemId=76,slug="fish_herring",name="Herring",quantity=5,quality=2,kind="material"}
+ source.AbsolutePosition=Vector2.new(235,240)
+ popup.Render(row,nil,false,source)
+ local card=popup.Root;local cardWidth=card.Size.X.Offset
+ assert(card.Visible and card.Position.X.Offset+cardWidth<=source.AbsolutePosition.X-screen.AbsolutePosition.X-6)
+ assert(not card:FindFirstChild("ItemGrade").Visible and not card:FindFirstChild("GradeSeparator").Visible)
+ source.AbsolutePosition=Vector2.new(775,240);source:GetPropertyChangedSignal("AbsolutePosition"):Fire()
+ assert(card.Position.X.Offset>=source.AbsolutePosition.X-screen.AbsolutePosition.X+source.AbsoluteSize.X+6)
+ source.AbsolutePosition=Vector2.new(1240,670);source:GetPropertyChangedSignal("AbsolutePosition"):Fire()
+ assert(card.Position.X.Offset+cardWidth<=1280-8 and card.Position.Y.Offset+card.Size.Y.Offset<=720-8)
+ source.Visible=false;source:GetPropertyChangedSignal("Visible"):Fire();assert(not card.Visible)
+ source.Visible=true;source:GetPropertyChangedSignal("Visible"):Fire();assert(card.Visible)
+ popup.Render(nil,nil,false);assert(not card.Visible)
+ screen:Destroy()
+ print("PASS: grade dot and name align, popup chooses minimum-inventory-overlap side, follows moved source and clamps to viewport.")
 end
 do
  local modalGui=Instance.new("ScreenGui");modalGui.Parent=ui

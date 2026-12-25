@@ -85,7 +85,7 @@ function Controller.Attach(wallet, plate)
     local touchLayout = InputMode.IsTouchLayout()
     local view = View.Create(wallet, plate, Config, shortcutsEnabled, owned, sessionOwned, keyLabels, touchLayout)
     local inventoryRevision = snapshot.revision
-    local selected, selectedSlot, consumeBusy
+    local selected, selectedSlot, selectedSource, consumeBusy
     local open, available, busy = false, false, false
     local openSurface
     local menuOpen=false
@@ -161,7 +161,7 @@ function Controller.Attach(wallet, plate)
         cancelGesture()
         view.SetOpen(open,openSurface)
         if not open or changedSurface then
-            selected, selectedSlot = nil, nil
+            selected, selectedSlot, selectedSource = nil, nil, nil
             view.RenderPopup(nil, nil, false)
             view.SetActionStatus(nil)
         end
@@ -208,8 +208,8 @@ function Controller.Attach(wallet, plate)
         view.Render(bindings, equipped(), layout)
         view.RenderStats(watched)
         local row = selected and bindings.Find(selected,selectedSlot)
-        if not row then selected,selectedSlot=nil,nil end
-        view.RenderPopup(row, actionFor(row), consumeBusy or busy)
+        if not row then selected,selectedSlot,selectedSource=nil,nil,nil end
+        view.RenderPopup(row, actionFor(row), consumeBusy or busy, selectedSource)
         if upgradeModal and upgradeScrollId then
             local candidates, count = {},0
             local equippedId=equipped()
@@ -365,7 +365,7 @@ function Controller.Attach(wallet, plate)
         if not upgrade or not scrollId or not grade or consumeBusy or busy then return end
         if not available or upgradeScrollId then return end
         menuOpen=false;view.SetMenuOpen(false)
-        cancelGesture();cancelPending();selected,selectedSlot=nil,nil
+        cancelGesture();cancelPending();selected,selectedSlot,selectedSource=nil,nil,nil
         if not upgradeModal then
             local Modal=require(script.Parent:WaitForChild("WeaponUpgradeModal"))
             upgradePresentation=require(Shared:WaitForChild("weapon"):WaitForChild("EnchantPresetData")).presentation
@@ -465,9 +465,9 @@ function Controller.Attach(wallet, plate)
             generation=requestGeneration, retry=true}
         flushEquip()
     end
-    local function inspect(row)
+    local function inspect(row,source)
         inspectionClick=nil
-        selected,selectedSlot=identity(row),row and row.slot
+        selected,selectedSlot,selectedSource=identity(row),row and row.slot,row and source
         view.SetActionStatus(nil)
         render()
     end
@@ -481,7 +481,7 @@ function Controller.Attach(wallet, plate)
 
     local function primaryInventoryClick(state,row,position)
         if state.device~=Enum.UserInputType.MouseButton1 or actionFor(row)~="equip" then
-            inspect(row)
+            inspect(row,state.button)
             return
         end
         local now=os.clock()
@@ -501,7 +501,7 @@ function Controller.Attach(wallet, plate)
             inspectionClick=nil
             if not open or not canUse() or watched~=click.character then return end
             local current=rowAt("inventory",click.index)
-            if identity(current)==click.id then inspect(current) end
+            if identity(current)==click.id then inspect(current,state.button) end
         end)
     end
 
@@ -675,14 +675,14 @@ function Controller.Attach(wallet, plate)
             local inDock=state.kind=="dock"
             if secondary and open then bindings.Clear(state.index,inDock); render()
             elseif not secondary and (not inDock or not open) then
-                if row and not actionFor(row) then inspect(row) else useRow(row,not inDock) end
+                if row and not actionFor(row) then inspect(row,state.button) else useRow(row,not inDock) end
             end
         elseif open then
             if secondary then useRow(row,state.kind=="hand")
             elseif state.kind=="social" or state.kind=="skill" then useRow(row,false)
             elseif state.kind=="inventory" then primaryInventoryClick(state,row,position)
             else
-                inspect(row)
+                inspect(row,state.button)
                 if state.index=="left" and not row and state.device==Enum.UserInputType.Touch then
                     view.ShowLeftSkillHint()
                 end
@@ -699,7 +699,7 @@ function Controller.Attach(wallet, plate)
         if state == Enum.UserInputState.Begin then
             inspectionClick=nil
             local row=rowAt("hotbar",index)
-            if row and not actionFor(row) then inspect(row) else useRow(row,true) end
+            if row and not actionFor(row) then inspect(row,view.Hotbar[index]) else useRow(row,true) end
         end
         return Enum.ContextActionResult.Sink
     end, false, Enum.ContextActionPriority.High.Value + 1, table.unpack(KEYS)) end

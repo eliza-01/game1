@@ -64,8 +64,8 @@ function Debug.Start(Preview, initialSettings, initiallyOpen, ColorWheel, initia
         for _,key in ipairs(Preview.FlameKeys)do node:SetAttribute(key,draftValue(key,drafts[style][key])) end
     end
     local order=0
-    local activeTab=if initialTab=="glow" then "glow" else "flame"
-    local groups={flame={},glow={}}
+    local activeTab=if initialTab=="glow" or initialTab=="spiral" then initialTab else "flame"
+    local groups={flame={},glow={},spiral={}}
     local function row(height,group)
         order+=1
         local result=make(scroll,"Frame",{Size=UDim2.new(1,-4,0,height),BackgroundTransparency=1,LayoutOrder=order})
@@ -77,12 +77,17 @@ function Debug.Start(Preview, initialSettings, initiallyOpen, ColorWheel, initia
         return result
     end
     local tabs=row(30)
-    local flameTab=button(tabs,"Flame",130,29);flameTab.Name="FlameTab"
-    local glowTab=button(tabs,"Glow",130,29);glowTab.Name="GlowTab";glowTab.Position=UDim2.fromOffset(136,0)
+    local flameTab=button(tabs,"Flame",87,29);flameTab.Name="FlameTab"
+    local glowTab=button(tabs,"Glow",87,29);glowTab.Name="GlowTab";glowTab.Position=UDim2.fromOffset(90,0)
+    local spiralTab=button(tabs,"Spiral",87,29);spiralTab.Name="SpiralTab";spiralTab.Position=UDim2.fromOffset(180,0)
     local status=label(row(23),"",267,23)
     local presetRow=row(25);presetRow.Name="EnchantPresets"
     local flameButton=button(row(28,"flame"),"Flame",267,27)
     local glowButton=button(row(28,"glow"),"Glow",267,27)
+    local spiralButton=button(row(28,"spiral"),"Spiral",267,27);spiralButton.Name="SpiralEnabled"
+    local spiralAutoButton=button(row(28,"spiral"),"Match flame color",267,27);spiralAutoButton.Name="SpiralColorAuto"
+    local spiralHint=label(row(32,"spiral"),"Start and length match Flame; bow halves share count.",267,32)
+    spiralHint.TextSize=11;spiralHint.TextWrapped=true
     local mode=button(row(28,"flame"),"Flame style",267,27);mode.Name="FlameStyle"
     local inputs={}
     local paletteIndex=1
@@ -119,6 +124,10 @@ function Debug.Start(Preview, initialSettings, initiallyOpen, ColorWheel, initia
         end
         if current then current.Apply(settings) end
         glowButton.Text=if settings.glow then "Glow ON" else "Glow OFF"
+        spiralButton.Text=if settings.spiral then "Spiral ON" else "Spiral OFF"
+        spiralButton.BackgroundColor3=if settings.spiral then Color3.fromRGB(51,88,103) else TILE
+        spiralAutoButton.Text=if settings.spiralColorAuto then "Match flame color: ON" else "Match flame color: OFF"
+        spiralAutoButton.BackgroundColor3=if settings.spiralColorAuto then Color3.fromRGB(51,88,103) else TILE
         speedAutoButton.Text=if settings.particleSpeedAuto then "Particle speed: Auto" else "Particle speed: Manual"
         speedAutoButton.BackgroundColor3=if settings.particleSpeedAuto then Color3.fromRGB(51,88,103) else TILE
         if blinkToggle then
@@ -141,6 +150,8 @@ function Debug.Start(Preview, initialSettings, initiallyOpen, ColorWheel, initia
         status.Text=if current then string.format(if current.Bidirectional then "Bow · total span %.2f studs" else "Blade · pivot to tip %.2f studs",current.Length) else "Equip a weapon"
         flameTab.BackgroundColor3=if activeTab=="flame" then Color3.fromRGB(66,86,120) else TILE
         glowTab.BackgroundColor3=if activeTab=="glow" then Color3.fromRGB(66,86,120) else TILE
+        spiralTab.BackgroundColor3=if activeTab=="spiral" then Color3.fromRGB(66,86,120) else TILE
+        spiralTab.Text=if settings.spiral then "Spiral ON" else "Spiral"
         flameTab.Text=if settings.flame then "Flame •" else "Flame"
         glowTab.Text=if settings.glow then "Glow •" else "Glow"
         tabs:SetAttribute("ActiveTab",activeTab)
@@ -213,9 +224,9 @@ function Debug.Start(Preview, initialSettings, initiallyOpen, ColorWheel, initia
             local value=if key=="flameColor" then selectedFlameColor() else settings[key]
             input.Text=if typeof(value)=="Color3" then "#" .. value:ToHex() else string.format("%.3g",value)
         end
-        if wheel then wheel.SetColor(if activeTab=="flame" then selectedFlameColor() else settings.glowColor) end
+        if wheel then wheel.SetColor(if activeTab=="flame" then selectedFlameColor() elseif activeTab=="spiral" and settings.spiralColorAuto then settings.flameColor else settings[activeTab.."Color"]) end
     end
-    for _,entry in {{"flameColor","Flame color · HEX","flame"},{"glowColor","Glow color · HEX","glow"}}do
+    for _,entry in {{"flameColor","Flame color · HEX","flame"},{"glowColor","Glow color · HEX","glow"},{"spiralColor","Spiral color · HEX","spiral"}}do
         local key,caption,group=table.unpack(entry)
         local line=row(27,group);label(line,caption,160,27)
         local input=make(line,"TextBox",{Position=UDim2.fromOffset(162,0),Size=UDim2.fromOffset(105,26),
@@ -224,7 +235,7 @@ function Debug.Start(Preview, initialSettings, initiallyOpen, ColorWheel, initia
         input.Name=key;round(input);inputs[key]=input
         input.FocusLost:Connect(function()
             local hex=input.Text:match("^#?([%da-fA-F][%da-fA-F][%da-fA-F][%da-fA-F][%da-fA-F][%da-fA-F])$")
-            if hex then if key=="flameColor" then setPaletteColor(Color3.fromHex(hex)) else settings[key]=Color3.fromHex(hex) end end
+            if hex then if key=="flameColor" then setPaletteColor(Color3.fromHex(hex)) else settings[key]=Color3.fromHex(hex);if key=="spiralColor" then settings.spiralColorAuto=false end end end
             syncFields();apply()
         end)
     end
@@ -232,7 +243,7 @@ function Debug.Start(Preview, initialSettings, initiallyOpen, ColorWheel, initia
     wheelRow.Name="FxColorWheel"
     wheel=ColorWheel.Create(wheelRow,function(color)
         local key=activeTab.."Color"
-        if activeTab=="flame" then setPaletteColor(color) else settings[key]=color end
+        if activeTab=="flame" then setPaletteColor(color) else settings[key]=color;if activeTab=="spiral" then settings.spiralColorAuto=false end end
         inputs[key].Text="#"..color:ToHex()
         apply()
     end,function(dragging)scroll.ScrollingEnabled=not dragging end)
@@ -291,12 +302,13 @@ function Debug.Start(Preview, initialSettings, initiallyOpen, ColorWheel, initia
     end
     flameTab.Activated:Connect(function()switchTab("flame")end)
     glowTab.Activated:Connect(function()switchTab("glow")end)
+    spiralTab.Activated:Connect(function()switchTab("spiral")end)
     local reset
     local groupLabel=label(row(20),"PLACEMENT & EFFECT",267,20)
     groupLabel.TextColor3=Color3.fromRGB(147,170,194)
     for _,field in ipairs(Preview.Fields)do
         local key,title,lo,hi,step=table.unpack(field)
-        local group=if key:sub(1,5)=="light" or key:sub(1,8)=="rotation" then nil elseif key:sub(1,4)=="glow" then "glow" else "flame"
+        local group=if key:sub(1,5)=="light" or key:sub(1,8)=="rotation" then nil elseif key:sub(1,4)=="glow" then "glow" elseif key:sub(1,6)=="spiral" then "spiral" else "flame"
         if key=="rotationX" then
             local heading=label(row(22),"PIVOT ROTATION · DEGREES",267,22)
             heading.TextColor3=Color3.fromRGB(147,170,194)
@@ -335,6 +347,7 @@ function Debug.Start(Preview, initialSettings, initiallyOpen, ColorWheel, initia
         local function set(value)
             if value and value==value and math.abs(value)<math.huge then
                  settings[key]=math.clamp(value,lo,hi)
+                 if key=="spiralCount" then settings[key]=math.round(settings[key]) end
                  if key=="particleSpeed" then settings.particleSpeedAuto=false end
               end
             syncFields();apply()
@@ -350,6 +363,8 @@ function Debug.Start(Preview, initialSettings, initiallyOpen, ColorWheel, initia
     end,initialCatalog,initialPresetState)
 
     glowButton.Activated:Connect(function()settings.glow=not settings.glow;apply()end)
+    spiralButton.Activated:Connect(function()settings.spiral=not settings.spiral;apply()end)
+    spiralAutoButton.Activated:Connect(function()settings.spiralColorAuto=not settings.spiralColorAuto;syncFields();apply()end)
     flameButton.Activated:Connect(function()settings.flame=not settings.flame;apply()end)
     speedAutoButton.Activated:Connect(function()settings.particleSpeedAuto=not settings.particleSpeedAuto;apply()end)
     mode.Activated:Connect(function()

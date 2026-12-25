@@ -41,18 +41,19 @@ function Color3.fromHex(h)return Color3.new(tonumber(h:sub(1,2),16)/255,tonumber
 local NumberSequenceKeypoint={new=function(t,v,e)return {Time=t,Value=v,Envelope=e or 0}end}
 local NumberSequence={new=function(v)return {Keypoints=if type(v)=="table" then v else {NumberSequenceKeypoint.new(0,v),NumberSequenceKeypoint.new(1,v)}}end}
 local NumberRange={new=function(...)return {...}end};local ColorSequence={new=function(...)return {...}end};local ColorSequenceKeypoint={new=function(...)return {...}end};local Vector2={new=function(...)return {...}end}
-local Enum={TextureMode={Stretch=1,Wrap=2},NormalId={Front=1},ParticleOrientation={FacingCamera=1,VelocityParallel=2}}
+local Enum={Material={Neon=1},TextureMode={Stretch=1,Wrap=2},NormalId={Front=1},ParticleOrientation={FacingCamera=1,VelocityParallel=2}}
 local objects,emissions={},{};local liveConnections=0;local heartbeat;local now=0;local os={clock=function()return now end};local Instance={new=function(kind)local obj={Kind=kind};function obj:Emit(n)assert(self.Rate==0 and not self.Enabled and n==1);table.insert(emissions,{hex=self.Color[2]:ToHex(),parent=self.Parent})end;function obj:Destroy()self.dead=true;for _,child in ipairs(objects)do if child.Parent==self and not child.dead then child:Destroy()end end end;table.insert(objects,obj);return obj end}
 local function node(name)return {Name=name,WaitForChild=function(_,key)return node(key)end}end
 local game={GetService=function(_,key)if key=="RunService" then return {Heartbeat={Connect=function(_,f)liveConnections+=1;heartbeat=f;return {Disconnect=function()liveConnections-=1;heartbeat=nil end}end}}end return node(key)end}
 local workspace={CurrentCamera=nil};local rootPart={IsA=function()return true end}
 local script={Parent=node("weapon")}
 local Palette=(function()\n${read('src/client/weapon/WeaponFxPalette.luau')}\nend)()
-local function require(ref)return if ref.Name=="EnchantFxSchema" then Schema elseif ref.Name=="WeaponFxPalette" then Palette else {ForCharacter=function()return rootPart end}end
+local Spiral=(function()\n${read('src/client/weapon/WeaponFxSpiral.luau')}\nend)()
+local function require(ref)return if ref.Name=="WeaponFxSpiral" then Spiral elseif ref.Name=="EnchantFxSchema" then Schema elseif ref.Name=="WeaponFxPalette" then Palette else {ForCharacter=function()return rootPart end}end
 local function tick(dt,n)for _=1,n do now+=dt;if heartbeat then heartbeat()end end end
 local Preview=(function()\n${read('src/client/weapon/WeaponFxPreview.luau')}\nend)()
 local function weapon(typeName,offset)
- local part={CFrame=identity(vec(0,0,0)),IsA=function(_,t)return t=="BasePart"end,IsDescendantOf=function()return true end}
+ local part={Parent=true,CFrame=identity(vec(0,0,0)),IsA=function(_,t)return t=="BasePart"end,IsDescendantOf=function()return true end}
  local grip={Parent=part,IsA=function(_,t)return t=="Attachment"end}
  local w={Parent=true,type=typeName}
  function w:GetAttribute(k)return self.type end;function w:FindFirstChild()return grip end
@@ -122,5 +123,50 @@ assert(liveConnections==1 and fx.IsValid());fx.Destroy();assert(liveConnections=
 local sword=weapon("sword",3);fx=Preview.Create(sword);assert(not fx.Bidirectional and fx.Length==8);s.rotationX=0;s.rotationY=0;s.rotationZ=0;s.flameStyle="lineage";fx.Apply(s,true)
 assert(math.abs(named("Game1FxBladeEnd").CFrame.Position.X-8)<.0001 and select(2,totals("ParticleEmitter","BladeFireParticles"))==1)
 fx.Destroy();assert(liveConnections==0)
+-- Spiral uses the same Flame origin, blade length, rotation, and one shared clock.
+local function cubes()
+ local out={}
+ for _,o in ipairs(objects)do if not o.dead and o.Name=="SpiralCube" then table.insert(out,o)end end
+ return out
+end
+local spiralOnly=table.clone(Schema.defaults);spiralOnly.flame=false;spiralOnly.glow=false
+spiralOnly.spiral=true;spiralOnly.spiralCount=5;spiralOnly.spiralRadius=.5;spiralOnly.spiralSpeed=.5
+spiralOnly.spiralTurns=2;spiralOnly.spiralSize=.2;spiralOnly.start=1
+spiralOnly.rotationZ=30
+fx=Preview.Create(bow);fx.Apply(spiralOnly,true)
+assert(#cubes()==5 and liveConnections==1 and select(2,totals("PointLight"))==0)
+local first,reverse=named("Game1FxBladeStart").CFrame,named("Game1FxBladeStartReverse").CFrame
+local dir,rev=first.LookVector,reverse.LookVector
+local forwardCount,reverseCount=0,0
+for _,c in ipairs(cubes())do
+ assert(c.Material==Enum.Material.Neon and c.Anchored and not c.CanCollide and not c.CanTouch and not c.CanQuery and not c.CastShadow)
+ assert(c.Color:ToHex()==Schema.defaults.flameColor:sub(2))
+ assert(c.Size.X==.2 and c.Size.Y==.2 and c.Size.Z==.2)
+ local p=c.CFrame.Position
+ local forward=(p-first.Position):Dot(dir);local back=(p-reverse.Position):Dot(rev)
+ local d,o=if forward>=0 then dir else rev,if forward>=0 then first.Position else reverse.Position
+ local delta=p-o
+ assert(math.abs((delta-d*delta:Dot(d)).Magnitude-.5)<1e-5)
+ if forward>=0 then assert(forward<=5);forwardCount+=1 else assert(back>=0 and back<=3);reverseCount+=1 end
+end
+assert(forwardCount==3 and reverseCount==2)
+local c=cubes()[1];local pos=c.CFrame.Position
+tick(.04,1);assert((c.CFrame.Position-pos).Magnitude>.01)
+spiralOnly.spiralCount=8;spiralOnly.spiralColorAuto=false;spiralOnly.spiralColor="#00ff00";fx.Apply(spiralOnly,true)
+assert(#cubes()==8 and cubes()[1]==c and c.Color:ToHex()=="00ff00")
+spiralOnly.spiralCount=100;fx.Apply(spiralOnly,true);assert(#cubes()==8)
+spiralOnly.spiralCount=1;fx.Apply(spiralOnly,true);assert(#cubes()==1)
+fx.Apply(spiralOnly,true,false);assert(#cubes()==0 and liveConnections==0)
+fx.Apply(spiralOnly,true,true);assert(#cubes()==1 and liveConnections==1)
+fx.Destroy();assert(#cubes()==0 and liveConnections==0)
+fx=Preview.Create(sword)
+spiralOnly.spiralCount=4;spiralOnly.rotationZ=0;spiralOnly.spiralColorAuto=true;spiralOnly.flame=true
+spiralOnly.flameColorMode="replace";spiralOnly.flamePalette={"#ff0000","#00ff00","#0000ff"};fx.Apply(spiralOnly,false)
+assert(#cubes()==4 and liveConnections==1)
+tick(.04,10);local color=cubes()[1].Color:ToHex()
+assert(color~="ff0000" and color~="00ff00" and color~="0000ff")
+for _,obj in ipairs(cubes())do assert(obj.Color:ToHex()==color)end
+fx.Destroy();assert(#cubes()==0 and liveConnections==0)
+print("PASS: isolated spiral only, shared origin/tilt and axis radius, bow 3+2 count, pool reuse, bounds, auto/manual color, LOD and cleanup")
 print("PASS: bow geometry/tilt, four styles, palette modes, shared no-repeat scheduler, forced zero-alpha Queue, smooth Replace, rate/light/heartbeat budgets, cleanup")
 `;try{await vm.loadstring(code,'bow-fx',true)()}catch(e){const line=Number(String(e).match(/:(\d+):/)?.[1]);console.log('FAILED LINE',line,code.split('\n')[line-1]);throw e}}finally{vm.destroy()}

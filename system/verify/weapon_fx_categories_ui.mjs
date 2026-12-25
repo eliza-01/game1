@@ -33,6 +33,10 @@ const exercise=async()=>{
  await Game1EnchantPresetEditor.render(document.querySelector('#host'));button('Visual effects').click();
  const filter=byLabel('Filter visual presets by category'),search=byLabel('Find visual preset'),presets=byLabel('Upgrade presets');
  check(document.querySelector('input[name="length"]').max==='300'&&document.querySelector('input[name="glowLength"]').max==='300','extended length UI');
+ const spiralCount=document.querySelector('input[name="spiralCount"]');
+ check(spiralCount.min==='1'&&spiralCount.max==='8'&&spiralCount.step==='1','spiral cube count limits');
+ check(!byLabel('Spiral Enabled').checked&&byLabel('Spiral Match flame color').checked,'spiral disabled by default');
+
  check(filter.options[0].textContent==='All (110)'&&filter.options[1].textContent==='Uncategorized (100)','counts');
  const order=byLabel('Change Order');check(filter.nextElementSibling===order&&button('Refresh').parentElement.classList.contains('mx-fx-preset-headline'),'compact controls');
  order.click();let dialog=document.querySelector('dialog[open]'),orderCategory=byLabel('Order category');check(orderCategory.value==='*'&&button('Save order').disabled,'All must choose category');
@@ -45,10 +49,15 @@ const exercise=async()=>{
  set(filter,'fxcat_0001','change');check(presets.options.length===11,'category scope');set(search,'Preset 3');check(presets.options.length===2,'search scoped');
  button('+ Category').click();set(byLabel('Category name'),'Green');button('Save category').click();await tick();
  check(filter.value==='fxcat_0002'&&byLabel('Preset category').value==='fxcat_0002','new category defaults');
+ byLabel('Spiral Enabled').click();set(byLabel('Spiral Cube count'),'7');
+ set(byLabel('Spiral Color'),'#aa4488');
+ check(!byLabel('Spiral Match flame color').checked,'spiral manual color disables sync');
  set(byLabel('Preset name'),'Green spark');button('+ Color').click();set(byLabel('Flame palette color 2'),'#44dd88');set(byLabel('Flame color mode'),'queue','change');await tick();
  check(document.querySelector('input[name="flameBlink"]').checked&&document.querySelector('input[name="flameBlink"]').disabled,'queue auto blink');
  button('Save preset').click();await tick();
  check(fixture.posts.at(-1).settings.flameColorMode==='queue'&&fixture.posts.at(-1).settings.flamePalette[1]==='#44dd88'&&!fixture.posts.at(-1).settings.flameBlink,'palette persists without changing manual blink');
+ check(fixture.posts.at(-1).settings.spiral===true&&fixture.posts.at(-1).settings.spiralCount===7&&fixture.posts.at(-1).settings.spiralColor==='#aa4488'&&!fixture.posts.at(-1).settings.spiralColorAuto,'spiral preset persisted');
+
  set(byLabel('Flame color mode'),'replace','change');check(!document.querySelector('input[name="flameBlink"]').checked&&!document.querySelector('input[name="flameBlink"]').disabled,'mode switch preserves manual blink');
  button('Save preset').click();await tick();
  check(fixture.posts.at(-1).categoryId==='fxcat_0002'&&fixture.catalog.presets.length===111,'save category');

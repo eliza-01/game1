@@ -7,12 +7,13 @@ local started=false
 local function validate(schema,settings)
     if type(settings)~="table" then return false end
     for key in pairs(settings)do if schema.defaults[key]==nil then return false end end
+    for key in pairs(schema.defaults)do if settings[key]==nil then return false end end
     for _,field in ipairs(schema.fields)do
         local n=settings[field.key]
-        if type(n)~="number" or n~=n or n<field.min or n>field.max then return false end
+        if type(n)~="number" or n~=n or n<field.min or n>field.max or (field.integer and n%1~=0) then return false end
     end
-    for _,key in {"flame","glow","particleSpeedAuto","flameBlink","light","lightColorAuto"}do if type(settings[key])~="boolean" then return false end end
-    for _,key in {"flameColor","glowColor","lightColor"}do
+    for _,key in {"flame","glow","particleSpeedAuto","flameBlink","light","lightColorAuto","spiral","spiralColorAuto"}do if type(settings[key])~="boolean" then return false end end
+    for _,key in {"flameColor","glowColor","lightColor","spiralColor"}do
         if type(settings[key])~="string" or not settings[key]:match("^#%x%x%x%x%x%x$") then return false end
     end
     local palette=settings.flamePalette

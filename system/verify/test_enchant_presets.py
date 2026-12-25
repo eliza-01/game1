@@ -107,6 +107,42 @@ class EnchantPresetsTest(unittest.TestCase):
         self.assertEqual(changed,r["catalog"]["presets"][-1]["settings"])
         enchant.verify(self.root)
 
+    def test_spiral_optional_roundtrip_and_validation(self):
+        import json
+        contract=enchant.schema(self.root)
+        defaults={key:value for key,value in contract["defaults"].items() if key.startswith("spiral")}
+        self.assertFalse(defaults["spiral"])
+        self.assertTrue(defaults["spiralColorAuto"])
+        # Exercise legacy source load independent of the current production rows.
+        previous=copy.deepcopy(self.catalog)
+        for row in previous["presets"]:
+            for key in defaults:
+                row["settings"].pop(key,None)
+        (self.root/enchant.SOURCE).write_text(json.dumps(previous),encoding="utf-8")
+        migrated=enchant.load(self.root)
+        self.assertEqual(self.catalog,migrated)
+        changed=dict(self.base,spiral=True,spiralCount=8,spiralRadius=1.2,spiralTurns=3.25,
+                     spiralSpeed=2.5,spiralSize=.3,spiralColorAuto=False,spiralColor="#aabbcc")
+        r=enchant.mutate(dict(action="save",name="Fixture spiral",settings=changed,
+                              expectedRevision=migrated["revision"]),self.root)
+        self.assertEqual(changed,r["catalog"]["presets"][-1]["settings"])
+        self.assertEqual(migrated["presets"],r["catalog"]["presets"][:-1])
+        self.assertEqual(migrated["categories"],r["catalog"]["categories"])
+        self.assertEqual(migrated["upgrade"],r["catalog"]["upgrade"])
+        self.assertEqual(r["catalog"],enchant.load(self.root))
+        for key,value in (("spiralCount",0),("spiralCount",9),("spiralCount",2.5),("spiralCount",True),
+                          ("spiralRadius",2.1),("spiralTurns",7),("spiralSpeed",0),("spiralSize",.01),
+                          ("spiral",1),("spiralColorAuto",1),("spiralColor","red")):
+            with self.assertRaises(ValueError):
+                enchant.mutate(dict(action="save",name="Invalid spiral",settings=dict(changed,**{key:value}),
+                                    expectedRevision=r["catalog"]["revision"]),self.root)
+        partial=dict(changed);partial.pop("spiralCount")
+        with self.assertRaisesRegex(ValueError,"Complete"):
+            enchant.mutate(dict(action="save",name="Missing count",settings=partial,
+                                expectedRevision=r["catalog"]["revision"]),self.root)
+        self.assertEqual(r["catalog"],enchant.load(self.root))
+        enchant.verify(self.root)
+
     def test_pivot_rotation_preset_roundtrip(self):
         self.assertTrue(all(enchant.schema(self.root)['defaults'][key]==0 for key in ('rotationX','rotationY','rotationZ')))
         changed=dict(self.base,rotationX=2,rotationY=-34,rotationZ=180)

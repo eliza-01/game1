@@ -6,6 +6,7 @@ local Items=game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared"):Wai
 local Catalog=require(Items:WaitForChild("ItemCatalog"))
 local Rarity=require(Items:WaitForChild("ItemRarity"))
 local ItemGrade=require(Items:WaitForChild("ItemGrade"))
+local Bindings=require(script.Parent:WaitForChild("HotbarBindings"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Panel = require(script.Parent:WaitForChild("InventoryPanel"))
 local MobileMenu = require(script.Parent:WaitForChild("MobileNavigationMenu"))
@@ -142,7 +143,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     local panel = Panel.Create(gui,config)
     local library = Panel.CreateActionLibrary(gui)
     local activeTab = "all"
-    local popup = Popup.Create(gui,Panel.ButtonStyle)
+    local popup = Popup.Create(gui,Panel.ButtonStyle,panel.Root)
     local hands, handVisuals = {}, {}
     for i, hand in ipairs({"left", "right"}) do
         local visual = SlotVisual.Create(panel.Hands, "Weapon_"..hand, 3, SLOT_THEME, config.StubLetters, nil, if hand == "left" then "GearLeftHand" else "GearRightHand")
@@ -294,7 +295,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             if value then gui.DisplayOrder=1000 elseif not panel.Root.Visible and not library.Root.Visible then gui.DisplayOrder=21 end
         end,Gui = gui, Toggle = panel.Toggle, Close = panel.Close, QuestButtons = panel.QuestButtons, LibraryToggles = panel.LibraryToggles,
         LibraryClose = library.Close, PageButton = pageButton, SocialButtons = socialList.Buttons, SocialRows = socialList.Rows, SkillButtons = skillButtons, SkillRows = skillRows, Inventory = inventory, Hotbar = hotbar, ActionDock = actionButtons,
-        Hands = hands, PopupRoot = popup.Root, PopupClose = popup.Close, PopupUse = popup.Use, PopupUpgrade = popup.Upgrade, RenderPopup = popup.Render,
+        Hands = hands, PopupRoot = popup.Root, PopupClose = popup.Close, PopupUse = popup.Use, PopupUpgrade = popup.Upgrade,
         RenderStats = panel.RenderStats, StatAttributes = Panel.StatAttributes}
     local ownedStatus = "ready"
     local skillCooldowns, skillDurations = {}, {}
@@ -407,7 +408,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     drawStatus()
     local walletOrder = wallet.DisplayOrder
     local touchLayout, visibleCount
-    local refreshGrid, refreshHandFrames
+    local refreshGrid, refreshHandFrames, refreshPopup
     local assignmentMode, dockFramed = false,false
     local function updateShortcuts()
         local editing=panel.Root.Visible
@@ -627,7 +628,8 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         -- Reuse the slot's original UIStroke; no overlay instances or hotbar changes.
         local template=if item and item.itemId then Catalog.Get(item.itemId) else nil
         local color=Rarity.DefinedColor(template)
-        visual.SetGrade(ItemGrade.Weapon(template),color)
+        local grade=ItemGrade.Weapon(template)
+        visual.SetGrade(grade,ItemGrade.Color(grade))
         local stroke=visual.Stroke
         stroke.Enabled=color~=nil or framed
         stroke.Color=color or baseColor
@@ -697,6 +699,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         drawBookSlots(socialList.Visuals, socialList.Rows, showingSocial, false, bookSize, libraryScale, libraryColumns, bookPitch, config.InventorySlots)
         keyList.SetVisible(showingKeys)
         if showingKeys then keyList.Render(keyRows) end
+        if refreshPopup then refreshPopup() end
     end
     refreshGrid = function() if lastBindings then drawInventory(lastBindings) end end
     previousPage.Activated:Connect(function()
@@ -713,6 +716,49 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         end
     end
     function view.HandItem(hand) return handItems[hand] end
+    local inspected, inspectedAction, inspectedBusy, inspectedSource
+    -- Resolve the actual visible representation of the selected identity.
+    -- A moved stack, page switch, equipped weapon or rebound shortcut must
+    -- not leave the card attached to a different item in the old cell.
+    local function inspectionAnchor(row, preferred)
+        if not row or not lastBindings then return nil end
+        local id=Bindings.Identity(row)
+        local fallback
+        local function candidate(button,current)
+            if not button or not button.Visible or not current or Bindings.Identity(current)~=id then return nil end
+            if row.slot~=nil and current.slot~=row.slot then return nil end
+            fallback=fallback or button
+            if button==preferred then return button end
+            return nil
+        end
+        if panel.Root.Visible then
+            local match=candidate(inventory[row.slot],view.InventoryItem(lastBindings,row.slot))
+            if match then return match end
+            for hand,button in pairs(hands) do
+                match=candidate(button,handItems[hand])
+                if match then return match end
+            end
+        end
+        for i,button in ipairs(hotbar) do
+            local match=candidate(button,lastBindings.BoundItem(i))
+            if match then return match end
+        end
+        if dockVisible then
+            for i,button in ipairs(actionButtons) do
+                local match=candidate(button,lastBindings.BoundItem(i,true))
+                if match then return match end
+            end
+        end
+        return fallback
+    end
+    refreshPopup=function()
+        local anchor=inspectionAnchor(inspected,inspectedSource)
+        popup.Render(if anchor then inspected else nil,inspectedAction,inspectedBusy,anchor)
+    end
+    function view.RenderPopup(row,action,pending,source)
+        inspected,inspectedAction,inspectedBusy,inspectedSource=row,action,pending,source
+        refreshPopup()
+    end
     function view.SetLeftSkillHover(value) handHint.SetHover(value) end
     function view.ShowLeftSkillHint() handHint.Flash() end
     function view.ClearLeftSkillHint() handHint.Reset() end
@@ -743,6 +789,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             trackSkill(dockSkills,visual,row)
         end
         drawCooldowns()
+        refreshPopup()
     end
     function view.RenderKeys(rows)
         keyRows = rows

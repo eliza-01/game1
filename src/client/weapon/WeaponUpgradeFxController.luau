@@ -10,6 +10,8 @@ local SpatialRoot=require(Shared:WaitForChild("character"):WaitForChild("Charact
 local Controller={}
 local MAX_LIGHTS=4
 local LIGHT_DISTANCE=35
+local MAX_SPIRALS=6
+local SPIRAL_DISTANCE=35
 function Controller.Start()
     if not Catalog.upgrade or next(Catalog.upgrade.bindings)==nil then return end
     local localPlayer=Players.LocalPlayer
@@ -30,10 +32,10 @@ function Controller.Start()
             local rank=actor:GetAttribute("EquippedWeaponUpgradeRank") or 0
             local slug=actor:GetAttribute("EquippedWeaponItemSlug")
             local settings=Policy.Preset(Catalog,slug,rank)
-            if not settings or not (settings.flame or settings.glow) then continue end
+            if not settings or not (settings.flame or settings.glow or settings.spiral) then continue end
             local actorRoot=SpatialRoot.Get(player)
             local distance=if player==localPlayer then -1 elseif root and actorRoot then (root.Position-actorRoot.Position).Magnitude else math.huge
-            if distance>90 then continue end
+            if distance>90 or (not (settings.flame or settings.glow) and distance>SPIRAL_DISTANCE) then continue end
             for _,name in {"EquippedWeapon","EquippedWeaponLeft"} do
                 local model=actor:FindFirstChild(name)
                 if model and model:IsA("Model") and model:GetAttribute("Game1WeaponAttachment")==true
@@ -45,18 +47,23 @@ function Controller.Start()
         table.sort(candidates,function(a,b)return a.distance<b.distance end)
         local wanted={}
         local litActors,lightCount={},0
-        for i=1,math.min(12,#candidates) do
-            local row=candidates[i];wanted[row.model]=true
-            local allowLight=row.rank>=lightMinRank and row.settings.light==true and row.settings.lightBrightness>0
+        local spiralCount,renderCount=0,0
+        for _,row in ipairs(candidates) do
+            if renderCount>=12 then break end
+            local allowSpiral=row.settings.spiral==true and row.distance<=SPIRAL_DISTANCE and spiralCount<MAX_SPIRALS
+            if allowSpiral then spiralCount+=1 end
+            if not (row.settings.flame or row.settings.glow or allowSpiral) then continue end
+            wanted[row.model]=true;renderCount+=1
+            local allowLight=(row.settings.flame or row.settings.glow) and row.rank>=lightMinRank and row.settings.light==true and row.settings.lightBrightness>0
                 and row.lightAnchor~=nil and row.distance<=LIGHT_DISTANCE and lightCount<MAX_LIGHTS and not litActors[row.actor]
             if allowLight then lightCount+=1;litActors[row.actor]=true end
             local existing=active[row.model]
             if existing and (existing.settings~=row.settings or not existing.fx.IsValid()) then remove(row.model);existing=nil end
             if not existing then
                 local fx=Preview.Create(row.model,texture)
-                if fx then fx.Apply(row.settings,allowLight);active[row.model]={fx=fx,settings=row.settings,lightAllowed=allowLight} end
-            elseif existing.lightAllowed~=allowLight then
-                existing.fx.Apply(row.settings,allowLight);existing.lightAllowed=allowLight
+                if fx then fx.Apply(row.settings,allowLight,allowSpiral);active[row.model]={fx=fx,settings=row.settings,lightAllowed=allowLight,spiralAllowed=allowSpiral} end
+            elseif existing.lightAllowed~=allowLight or existing.spiralAllowed~=allowSpiral then
+                existing.fx.Apply(row.settings,allowLight,allowSpiral);existing.lightAllowed=allowLight;existing.spiralAllowed=allowSpiral
             end
         end
         for model in pairs(active) do if not wanted[model] then remove(model) end end

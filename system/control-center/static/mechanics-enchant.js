@@ -171,7 +171,7 @@
     }
     function edit(row){
       inputs={};editor.replaceChildren();selected=row?.id||null;dirty=false;
-      const values=clone(row?.settings||schema.defaults);
+      const values=clone({...schema.defaults,...row?.settings});
       paletteValues=[...(values.flamePalette||[values.flameColor])];manualBlink=values.flameBlink;
       const identity=el("div","mx-enchant-toolbar");
       nameInput=el("input");nameInput.type="text";nameInput.maxLength=64;nameInput.required=true;nameInput.placeholder="Preset name";nameInput.value=row?.name||"";
@@ -184,15 +184,16 @@
       presetCategory.value=row?categoryOf(row):(categoryFilter===ALL?UNCATEGORIZED:categoryFilter);
       const categoryField=el("label","mx-setting");categoryField.append(el("span","mx-setting-name","Category"),presetCategory);
       identity.append(nameInput,styleInput,categoryField);editor.append(identity);
-      for(const group of ["Flame","Glow","Light","Pivot rotation"]){
+      for(const group of ["Flame","Glow","Spiral","Light","Pivot rotation"]){
         const section=el("section","mx-fishing-section"),grid=el("div","mx-setting-grid");
         section.append(el("h4","",group));
         const add=(key,label,type,field)=>{
           const holder=el("label","mx-setting"),input=el("input");input.type=type;input.name=key;input.setAttribute("aria-label",group+" "+label);
           if(type==="checkbox")input.checked=values[key];else input.value=values[key];
-          if(field){input.min=field.min;input.max=field.max;input.step="any";input.required=true}
+          if(field){input.min=field.min;input.max=field.max;input.step=field.integer?"1":"any";input.required=true}
           if(key==="particleSpeed")input.addEventListener("input",()=>{if(inputs.particleSpeedAuto)inputs.particleSpeedAuto.checked=false});
           if(key==="lightColor")input.addEventListener("input",()=>{if(inputs.lightColorAuto)inputs.lightColorAuto.checked=false});
+          if(key==="spiralColor")input.addEventListener("input",()=>{if(inputs.spiralColorAuto)inputs.spiralColorAuto.checked=false});
           inputs[key]=input;holder.append(el("span","mx-setting-name",label),input);grid.append(holder);
         };
         const key=group.toLowerCase();if(group!=="Pivot rotation"){add(key,"Enabled","checkbox");if(group!=="Flame")add(key+"Color","Color","color");}
@@ -226,7 +227,11 @@
           queueMicrotask(()=>{if(colorModeInput.isConnected)syncMode()});
         }
         if(group==="Light")add("lightColorAuto","Match active glow / flame","checkbox");
-        for(const f of schema.fields)if((f.key.startsWith("rotation")?"Pivot rotation":f.key.startsWith("light")?"Light":f.key.startsWith("glow")?"Glow":"Flame")===group){if(f.key==="flameBlinkHz"){add("flameBlink","Blink","checkbox");inputs.flameBlink.addEventListener("change",()=>{manualBlink=inputs.flameBlink.checked});}add(f.key,f.label,"number",f);}
+        if(group==="Spiral"){
+          add("spiralColorAuto","Match flame color","checkbox");
+          section.append(el("p","mx-footnote","Cubes travel around the blade from the Flame start offset to its end. Count is shared between both bow limbs (maximum 8 per weapon)."));
+        }
+        for(const f of schema.fields)if((f.key.startsWith("rotation")?"Pivot rotation":f.key.startsWith("light")?"Light":f.key.startsWith("glow")?"Glow":f.key.startsWith("spiral")?"Spiral":"Flame")===group){if(f.key==="flameBlinkHz"){add("flameBlink","Blink","checkbox");inputs.flameBlink.addEventListener("change",()=>{manualBlink=inputs.flameBlink.checked});}add(f.key,f.label,"number",f);}
         section.append(grid);editor.append(section);
       }
       populate();selector.value=selected||"";

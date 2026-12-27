@@ -821,7 +821,8 @@ class RuntimePlaceBuilder:
                             and (ref.text or '').strip() == mesh.get('referent')):
                         ref.text = 'null'
                 model.remove(mesh)
-            converted_house_parts = transform_houses(selected_houses, house_inputs or {})
+            house_added_refs = set()
+            converted_house_parts = transform_houses(selected_houses, house_inputs or {}, removed_refs, house_added_refs)
             # Authoring boundaries and spawn gizmos are never runtime objects.
             # Only remove the reserved Workspace folder, not actual NPC spawns.
             authored_refs = _strip_authoring_markers(tree)
@@ -864,6 +865,10 @@ class RuntimePlaceBuilder:
                 if preserved != resident_xml:
                     raise RuntimeError('Resident Extra appearance/geometry changed during compilation')
             after_refs = [node.get('referent') for node in _items(rebuilt.getroot())]
+            unique_ids = [prop.text.strip().lower() for prop in rebuilt.getroot().findall(
+                './/Properties/*[@name="UniqueId"]') if prop.text and prop.text.strip()]
+            if len(unique_ids) != len(set(unique_ids)):
+                raise RuntimeError('Runtime XML contains duplicate Roblox UniqueId values')
             if any(in_root(path, AUTHORING)
                    for path, _ in _model_paths(rebuilt.getroot())):
                 raise RuntimeError('Editor-only Game1Authoring leaked into Runtime Place')
@@ -881,8 +886,8 @@ class RuntimePlaceBuilder:
                 raise RuntimeError('Compiled runtime manifest marker missing')
             marker_nodes = [new_marker[0], *list(new_marker[0].findall('./Item'))]
             marker_refs = {node.get('referent') for node in marker_nodes}
-            if (len(marker_refs) != len(marker_nodes) or added_refs != marker_refs
-                    or len(before_refs) - len(after_refs) != len(removed_refs) - len(marker_nodes)
+            if (len(marker_refs) != len(marker_nodes) or added_refs != marker_refs | house_added_refs
+                    or len(before_refs) - len(after_refs) != len(removed_refs) - len(marker_nodes) - len(house_added_refs)
                     or (set(before_refs) - set(after_refs)) != removed_refs):
                 raise RuntimeError('Unexpected instances changed during Runtime XML serialization')
             data = _read_embedded_manifest(new_marker[0])
@@ -916,6 +921,9 @@ class RuntimePlaceBuilder:
             # Verify every managed house MeshPart has become a lightweight
             # technical proxy; refuse a half-compiled Runtime Place.
             if selected_houses:
+                from .house_runtime_skin import verify as verify_house_skins
+                if prepared_houses:
+                    verify_house_skins(rebuilt, prepared_houses)
                 nodes = {n.get('referent'):n for n in _items(rebuilt.getroot())}
                 for house in selected_houses:
                     for mesh,_path in house['matches'].values():

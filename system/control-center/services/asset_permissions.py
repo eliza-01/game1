@@ -113,10 +113,10 @@ class AssetPermissions:
         if not ids: return {'universe':self.settings()['universe'],'confirmed':0}
         universe=self.settings()['universe']
         if not universe:
-            raise ValueError('Audio permissions: set Universe ID in Sounds → Library → Experience access')
+            raise ValueError('Audio permissions: set Universe ID in Experience access')
         records=self.receipts(universe)
         missing=sorted(i for i in ids if records.get(i,{}).get('state')!='granted')
         if missing:
             raise ValueError(f'Audio permissions: {len(missing)} unconfirmed Audio ID(s) for Universe {universe}. '
-                             'Sounds → Library → Grant unverified access. IDs: '+', '.join(missing[:12]))
+                             'Experience access → Grant selected access. IDs: '+', '.join(missing[:12]))
         return {'universe':universe,'confirmed':len(ids)}

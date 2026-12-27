@@ -13,7 +13,6 @@ const paths = {
     ActorHomeLeash: 'src/server/actor/ActorHomeLeash.luau',
     MonsterInitialAttributes: 'src/server/monster/MonsterInitialAttributes.luau',
     MonsterTargetPolicy: 'src/server/monster/MonsterTargetPolicy.luau',
-    MonsterAttackOrigin: 'src/server/monster/MonsterAttackOrigin.luau',
     MonsterAnimationRegistry: 'src/shared/monster/MonsterAnimationRegistry.luau',
     ActorAttackPursuit: 'src/server/actor/ActorAttackPursuit.luau',
     ActorAttackExecutor: 'src/server/actor/ActorAttackExecutor.luau',
@@ -143,7 +142,7 @@ end
 ` + [793, 794].map((number, i) => {
     const suffix = ['runtime', 'zones'][i];
     return 'do\n' + read('system/verify/studio_m' + number + '_monster_rarity_' + suffix + '.luau') + '\nend\n';
-}).join('') + ['early_melee_projection','wolf_attack_origin'].map(name=>'\ndo\n'+read('system/verify/'+name+'.luau')+'\nend\n').join('');
+}).join('') + ['early_melee_projection','uniform_attack_reach'].map(name=>'\ndo\n'+read('system/verify/'+name+'.luau')+'\nend\n').join('');
 
 const tintSource = read('src/server/monster/MonsterTintRuntime.luau');
 const tintLod = read('src/client/actor/MnpcLodController.luau')

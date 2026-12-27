@@ -52,6 +52,8 @@
 
 ## Проверка и поставка патча
 
+Host Agent запускается через `./control-center.ps1`. При сохранении Python-файлов в `system/control-center` Windows-процесс автоматически подхватывает правки после завершения принятых запросов и фоновых публикаций. События перезапуска видны в `.control-center/agent.log`, ошибки импорта в `agent-error.log`. Docker и Rojo продолжают работать. После перезапуска перед ручной сборкой Runtime повтори Scan Place и Preflight. Для подключения наблюдателя к ранее запущенному агенту один раз выполни `./control-center.ps1 -restartagent -nobrowser`.
+
 ```powershell
 python system/verify/verify.py
 python -W error::ResourceWarning -m unittest discover -s system/verify -p 'test_*.py' -q

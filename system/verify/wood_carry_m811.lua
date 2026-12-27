@@ -1,6 +1,7 @@
 table.freeze=function(t)return t end
 local layout=dofile('src/shared/gathering/WoodCarryLayout.luau')
 local profile=dofile('src/shared/gathering/WoodCarryProfile.luau')
+local gathering=dofile('src/shared/gathering/GatheringProfile.luau')
 assert(layout.Count(0,profile)==0 and layout.Count(1,profile)==1 and layout.Count(31,profile)==30)
 local used={}
 for i=1,30 do
@@ -35,9 +36,17 @@ local function signal()
 end
 local instances,clones={},0
 local function obj(kind,name)
- local t={kind=kind,Name=name,attrs={}}
+ local t={kind=kind,Name=name,attrs={},attributeSignals={}}
  function t:IsA(k)return self.kind==k end
- function t:SetAttribute(k,v)self.attrs[k]=v end
+ function t:GetAttribute(k)return self.attrs[k] end
+ function t:GetAttributeChangedSignal(k)
+  if not self.attributeSignals[k] then self.attributeSignals[k]=signal() end
+  return self.attributeSignals[k]
+ end
+ function t:SetAttribute(k,v)
+  if self.attrs[k]==v then return end
+  self.attrs[k]=v;if self.attributeSignals[k] then self.attributeSignals[k]:Fire() end
+ end
  function t:GetDescendants()
   local result={}
   for _,o in ipairs(instances)do if not o.destroyed and o.Parent==self then result[#result+1]=o;for _,d in ipairs(o:GetDescendants())do result[#result+1]=d end end end
@@ -57,7 +66,7 @@ local players={PlayerRemoving=signal()}
 local loaded=0;local spawned={}
 local assets={LoadAsset=function(_,id)assert(id==123);loaded=loaded+1;local wrapper=obj('Model','published');local mesh=obj('MeshPart','importer-renamed');mesh.Size=vec(2,.25,.5);mesh.Parent=wrapper;return wrapper end}
 local registry={assets={firewood_02={modelAssetId='123',meshOptions={firewood={appearanceMode='material_atlas',visualMaterial='Plastic',visualColor='#FFFFFF',texture_asset_id='456'}}}}}
-local shared=folder({world=folder({LocationAssetRegistry=registry,RuntimeVisualAppearance={Apply=function(mesh,spec)assert(spec.textureId=='456');return true end}}),gathering=folder({WoodCarryProfile=profile,WoodCarryLayout=layout})})
+local shared=folder({world=folder({LocationAssetRegistry=registry,RuntimeVisualAppearance={Apply=function(mesh,spec)assert(spec.textureId=='456');return true end}}),gathering=folder({WoodCarryProfile=profile,WoodCarryLayout=layout,GatheringProfile=gathering})})
 local services={Players=players,ReplicatedStorage=folder({Game1Shared=shared}),InsertService=assets,AssetService={}}
 game={GetService=function(_,k)return assert(services[k],k)end}
 require=function(v)return v end
@@ -71,9 +80,11 @@ local function character()
 end
 local service=dofile('src/server/inventory/WoodCarryService.luau')
 service.Start();assert(#spawned==1)
-local char,pelvis=character();local owner={Character=char,CharacterAdded=signal()}
+local char,pelvis=character();local owner={Character=char,CharacterAdded=signal(),CharacterRemoving=signal()}
 service.SetCount(owner,1);assert(not char:FindFirstChild('WoodCarry'))
-spawned[1]();assert(loaded==1)
+spawned[1]();assert(loaded==1 and not char:FindFirstChild('WoodCarry'))
+char:SetAttribute('EquippedWeaponType','sword');assert(not char:FindFirstChild('WoodCarry'))
+char:SetAttribute('EquippedWeaponType','axe')
 local carry=assert(char:FindFirstChild('WoodCarry'));local first=assert(carry:FindFirstChild('Log_1'))
 assert(carry.PrimaryPart==first and first:FindFirstChild('Game1RigidEquipmentJoint').Attachment0==pelvis)
 assert(first.CanQuery==false and first.CanCollide==false and first.Massless)
@@ -83,10 +94,20 @@ assert(carry:FindFirstChild('Log_4'):FindFirstChild('Game1RigidEquipmentPiece').
 service.SetCount(owner,100);assert(clones==31 and carry:FindFirstChild('Log_30') and not carry:FindFirstChild('Log_31'))
 service.SetCount(owner,101);assert(clones==31)
 service.SetCount(owner,3);assert(not carry:FindFirstChild('Log_4') and carry:FindFirstChild('Log_1')==first)
-local nextChar,nextPelvis=character();owner.Character=nextChar;owner.CharacterAdded:Fire()
-assert(carry.destroyed);local nextCarry=assert(nextChar:FindFirstChild('WoodCarry'))
+char:SetAttribute('EquippedWeaponType','bow');assert(carry.destroyed and not char:FindFirstChild('WoodCarry'))
+service.SetCount(owner,5);assert(not char:FindFirstChild('WoodCarry'))
+char:SetAttribute('EquippedWeaponType','axe');carry=assert(char:FindFirstChild('WoodCarry'))
+assert(carry:FindFirstChild('Log_5') and not carry:FindFirstChild('Log_6'))
+owner.CharacterRemoving:Fire(char);assert(carry.destroyed and next(char:GetAttributeChangedSignal('EquippedWeaponType').handlers)==nil)
+local nextChar,nextPelvis=character();owner.Character=nextChar;owner.CharacterAdded:Fire(nextChar)
+assert(not nextChar:FindFirstChild('WoodCarry'))
+char:SetAttribute('EquippedWeaponType','axe');assert(not char:FindFirstChild('WoodCarry'))
+nextChar:SetAttribute('EquippedWeaponType','axe');local nextCarry=assert(nextChar:FindFirstChild('WoodCarry'))
 assert(nextCarry:FindFirstChild('Log_1'):FindFirstChild('Game1RigidEquipmentJoint').Attachment0==nextPelvis)
-assert(nextCarry:FindFirstChild('Log_3') and not nextCarry:FindFirstChild('Log_4'))
-players.PlayerRemoving:Fire(owner);assert(nextCarry.destroyed and next(owner.CharacterAdded.handlers)==nil)
+assert(nextCarry:FindFirstChild('Log_5') and not nextCarry:FindFirstChild('Log_6'))
+service.SetCount(owner,0);assert(nextCarry.destroyed and next(owner.CharacterAdded.handlers)==nil and next(owner.CharacterRemoving.handlers)==nil)
+service.SetCount(owner,2);nextCarry=assert(nextChar:FindFirstChild('WoodCarry'))
+assert(nextCarry:FindFirstChild('Log_2') and not nextCarry:FindFirstChild('Log_3'))
+players.PlayerRemoving:Fire(owner);assert(nextCarry.destroyed and next(owner.CharacterAdded.handlers)==nil and next(owner.CharacterRemoving.handlers)==nil)
 assert(loaded==1)
-print('M811 actual service: asynchronous template, incremental mount, 30 cap, respawn and departure PASS')
+print('M811 actual service: asynchronous template, incremental mount, 30 cap, axe/sword/bow switching, respawn, zero and departure PASS')

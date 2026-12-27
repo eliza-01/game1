@@ -2,13 +2,15 @@
 -- threshold cache, transition queue and work scheduler. Only acquisition and
 -- proxy-specific appearance/interaction belong to this adapter.
 local InsertService = game:GetService("InsertService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
-local Appearance = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
+local Appearance = require(ReplicatedStorage:WaitForChild("Game1Shared")
     :WaitForChild("world"):WaitForChild("RuntimeVisualAppearance"))
 local Job = require(script.Parent:WaitForChild("LodAssemblyJob"))
 local Requests = require(script.Parent:WaitForChild("HouseMeshRequests"))
 local Paths = require(script.Parent:WaitForChild("LodPathBindings"))
 local Bindings = require(script.Parent:WaitForChild("HouseProxyBindings"))
+local HingeVisuals = require(script.Parent:WaitForChild("HouseHingeVisualController"))
 
 local DebugIdentity = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugIdentity"))
 local DebugAppearance = require(script.Parent.Parent:WaitForChild("dev"):WaitForChild("AppearanceDebugOverrides"))
@@ -17,7 +19,7 @@ Adapter.__index = Adapter
 
 function Adapter.new(houses, prototypeCache, hysteresis, records, paths, markDirty)
     local self = setmetatable({prototypeCache=prototypeCache, records={},
-        templateDependents={}, destroyed=false, errors=0}, Adapter)
+        templateDependents={}, settlementRecords={}, settlementConnections={}, destroyed=false, errors=0}, Adapter)
     self.paths=paths or Paths.new()
     self.ownsPaths=not paths
     self.markDirty=markDirty or function() end
@@ -56,10 +58,16 @@ function Adapter.new(houses, prototypeCache, hysteresis, records, paths, markDir
                 worldSize=Vector3.new(table.unpack(spec.size))*row.scale,
                 mode=mode, distances={mode=mode, lod1=spec.lod1From, hide=spec.hideFrom, hysteresis=hysteresis},
                 actual="UNLOADED", generation=0, retryAt=0, prototypeDirty=true,
+                houseActive=not row.procedural,
                 templateName="__HOUSE_PART_LOD1__" .. tostring(spec.lod1ModelAssetId), distance=math.huge}
             records[#records+1] = visual
             self.records[#self.records+1] = visual
             self.bindings:Register(visual)
+            if row.procedural then
+                local group = self.settlementRecords[row.plotIndex] or {}
+                self.settlementRecords[row.plotIndex] = group
+                group[#group+1] = visual
+            end
             if mode == "lod1" then
                 local dependents = self.templateDependents[visual.templateName] or {}
                 self.templateDependents[visual.templateName] = dependents
@@ -76,6 +84,39 @@ function Adapter.new(houses, prototypeCache, hysteresis, records, paths, markDir
     end)
     if self.ownsPaths then self.paths:Start(Workspace) end
     return self
+end
+
+-- Server publishes the actual occupied type; potential Plot positions are
+-- metadata only. Inactive types never acquire or display geometry.
+function Adapter:BindSettlement(marker, changed, retire)
+    for index, records in pairs(self.settlementRecords) do
+        local key=string.format("Game1SettlementHouse%02d",index)
+        local function refresh()
+            local slug=marker:GetAttribute(key)
+            for _, visual in ipairs(records) do
+                local enabled=slug==visual.slug
+                if enabled~=visual.houseActive then
+                    visual.houseActive=enabled
+                    visual.generation+=1
+                    self.requests:Invalidate(visual)
+                    visual.thresholdSample=nil
+                    visual.prototypeDirty=true
+                    visual.desired="UNLOADED"
+                    if not enabled then
+                        self.bindings:Unwatch(visual)
+                        self:_unbind(visual)
+                        if visual.part then retire(visual.part); visual.part=nil end
+                        visual.actual="UNLOADED"
+                        visual.actualPrototype=nil
+                        visual.actualPrototypeGeneration=nil
+                    end
+                    changed(visual)
+                end
+            end
+        end
+        self.settlementConnections[#self.settlementConnections+1]=marker:GetAttributeChangedSignal(key):Connect(refresh)
+        refresh()
+    end
 end
 
 function Adapter:_warn(visual, reason)
@@ -98,14 +139,21 @@ local function customAppearance(visual, part, proxy)
 end
 
 function Adapter:_unbind(visual)
+    if visual.spec.skinned and visual.part then HingeVisuals.DetachVisual(visual.part) end
     visual.boundProxy = nil
+end
+
+local function attachSkin(visual, part, proxy)
+    local house = proxy
+    for _ in ipairs(visual.spec.path) do house = house.Parent end
+    HingeVisuals.AttachVisual(part, house)
 end
 
 -- Moving meshes remain owned while their proxy streams out, but are detached
 -- and unbound; stream-in reuses the mesh with the new live proxy identity.
 function Adapter:_refresh(visual)
     local part = visual.part
-    if not part then return end
+    if not part or visual.houseActive==false then return end
     local proxy = self:_proxy(visual)
     customAppearance(visual, part, proxy)
     if not visual.spec.moving then
@@ -120,6 +168,7 @@ function Adapter:_refresh(visual)
     if part.CFrame ~= proxy.CFrame then part.CFrame = proxy.CFrame end
     if part.Parent ~= self.folder then part.Parent = self.folder end
     if visual.boundProxy ~= proxy then
+        if visual.spec.skinned then attachSkin(visual, part, proxy) end
         visual.boundProxy = proxy
     end
 end
@@ -160,6 +209,7 @@ end
 
 function Adapter:Valid(transition, job)
     local visual = transition.record
+    if visual.houseActive==false and transition.variant~="UNLOADED" then return false end
     if transition.prototype and transition.epoch ~= (visual.prototypeEpoch or 0) then return false end
     if job and visual.spec.moving and self:_proxy(visual) ~= job.proxy then return false end
     return true
@@ -172,8 +222,14 @@ function Adapter:Prepare(transition)
     end
     local proxy = self:_proxy(visual)
     if visual.spec.moving and not proxy then return nil, "proxy unavailable", true end
-    local acquired
-    if transition.variant == "FULL" then
+    local acquired, skin
+    if visual.spec.skinned then
+        if os.clock() < visual.retryAt then return nil, "retry backoff", true end
+        local root = ReplicatedStorage:FindFirstChild("Game1HouseSkinTemplates")
+        local group = root and root:FindFirstChild(visual.slug)
+        skin = group and group:FindFirstChild(visual.spec.name)
+        if not skin or not skin:IsA("MeshPart") then return nil, "skinned template unavailable" end
+    elseif transition.variant == "FULL" then
         acquired = self.requests:TakeOrStart(visual, function(ticket)
             return not self.destroyed and visual.generation == ticket
                 and visual.desired == transition.desired
@@ -182,7 +238,7 @@ function Adapter:Prepare(transition)
         if not acquired then return nil, "FULL pending", true end
     end
     local job = Job.new(function(build)
-        local part = acquired or build:Own(transition.prototype:Clone(), "meshClones")
+        local part = acquired or build:Own((skin or transition.prototype):Clone(), "meshClones")
         build.bundle = part
         build:Unit()
         part.Name = visual.spec.name .. (if transition.variant == "LOD1" then "__LOD1" else "")
@@ -190,10 +246,19 @@ function Adapter:Prepare(transition)
         part.CanCollide = false
         part.CanTouch = false
         part.CanQuery = false
-        if transition.variant == "FULL" then part.CastShadow = true end
+        if transition.variant == "FULL" and not skin then part.CastShadow = true end
+        if skin then
+            local scale = visual.worldSize.X / part.Size.X
+            for _, bone in ipairs(part:GetDescendants()) do
+                if bone:IsA("Bone") then
+                    local frame = bone.CFrame
+                    bone.CFrame = CFrame.new(frame.Position * scale) * frame.Rotation
+                end
+            end
+        end
         part.Size = visual.worldSize
         part.CFrame = visual.worldFrame
-        if not Appearance.Apply(part, {mode=visual.spec.mode, material=visual.spec.material,
+        if not skin and not Appearance.Apply(part, {mode=visual.spec.mode, material=visual.spec.material,
             color=visual.spec.color, textureId=visual.spec.textureId, alpha=visual.spec.alpha}) then
             error("unsupported visual appearance")
         end
@@ -209,6 +274,7 @@ function Adapter:YieldReadyOutside(entries, priority)
     for _, entry in ipairs(entries) do
         local visual = entry.record
         if visual.house and entry.variant == "FULL" and visual.actual == "UNLOADED"
+            and not visual.spec.skinned
             and priority:Allows(visual) and not self.requests.slots[visual]
             and os.clock() >= (visual.retryAt or 0)
             and (not visual.spec.moving or self:_proxy(visual)) then
@@ -238,8 +304,12 @@ function Adapter:Commit(transition, job, work)
             if proxy and (visual.spec.moving or transition.variant == "FULL") then part.CFrame = proxy.CFrame end
             DebugIdentity.Mark(part,"Real Estate / "..visual.slug,DebugIdentity.HouseKey(visual.path),Workspace:GetFullName().."."..table.concat(visual.path,"."))
             part.Parent = self.folder
+            if visual.spec.skinned then attachSkin(visual, part, proxy) end
         end)
-        if not ok then return false, reason, false end
+        if not ok then
+            if visual.spec.skinned then HingeVisuals.DetachVisual(part) end
+            return false, reason, false
+        end
         job:Release()
     end
     self.bindings:Unwatch(visual)
@@ -268,6 +338,7 @@ function Adapter:Destroy()
     if self.destroyed then return end
     self.destroyed = true
     self.cacheChangedConnection:Disconnect()
+    for _,connection in ipairs(self.settlementConnections) do connection:Disconnect() end
     self.requests:Destroy()
     if self.ownsPaths then self.paths:Destroy() end
     self.bindings:Destroy()

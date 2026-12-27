@@ -76,7 +76,7 @@ local function aggroRadius(agent: any): number
     return math.max(0, finite(agent.model:GetAttribute("MonsterAggroRadius"), 16))
 end
 local function attackRadius(agent: any): number
-    return math.max(0, finite(agent.attackRadius or agent.model:GetAttribute("MonsterAttackRadius"), 3))
+    return math.max(0, finite(agent.attackRadius or agent.model:GetAttribute("MonsterAttackRadius"), 6))
 end
 
 local function directChaseGoal(agent: any, destination: Vector3): Vector3

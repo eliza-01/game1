@@ -97,6 +97,11 @@ def visual_weight_error(mesh: dict) -> str | None:
     return None
 
 
+def house_moving_meshes(house: dict) -> dict[str, set[str]]:
+    return {mesh['name']: hinges for mesh in (house.get('skeleton') or {}).get('meshes', [])
+            if (hinges := moving_hinges(mesh))}
+
+
 def moving_hinges(mesh: dict) -> set[str]:
     return {name for name in mesh.get('influencedBones') or []
             if name == DOOR_HINGE or is_shutter_hinge(name)}

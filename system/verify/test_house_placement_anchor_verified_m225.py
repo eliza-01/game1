@@ -51,13 +51,13 @@ class VerifiedPreviewBridge(TestCase):
                 else:
                     raise AssertionError('Bridge never served the preview command')
                 observed.append(cmd)
-                self.assertEqual(cmd['command'], 'house-placement-preview-v4')
-                self.assertEqual(cmd['schemaVersion'], 4)
+                self.assertEqual(cmd['command'], 'house-placement-preview-v5')
+                self.assertEqual(cmd['schemaVersion'], 5)
                 self.assertEqual(cmd['action'], 'place')
                 self.assertIs(cmd['placement']['anchored'], expected_anchored)
                 response_fields = {
                     **cmd, 'status': 'placed', 'anchored': expected_anchored,
-                    'anchoredPartsVerified': 3, **result_fields,
+                    'anchoredPartsVerified': 3, 'plantSocketsMigrated': 0, **result_fields,
                 }
                 if stale:
                     response_fields['command'] = 'house-placement-preview'
@@ -119,9 +119,9 @@ class VerifiedPreviewBridge(TestCase):
     def test_shared_plugin_contract_has_no_legacy_preview_dispatch(self):
         router = (ROOT / 'system/studio-plugin/Game1Bridge.server.luau').read_text()
         studio = (ROOT / 'system/studio-plugin/modules/StudioHousePlacementPreview.luau').read_text()
-        self.assertIn('data.command == "house-placement-preview-v4"', router)
+        self.assertIn('data.command == "house-placement-preview-v5"', router)
         self.assertNotIn('data.command == "house-placement-preview"', router)
-        self.assertIn('command.schemaVersion ~= 4', studio)
+        self.assertIn('command.schemaVersion ~= 5', studio)
         self.assertIn('setAndVerifyAnchored(clone, binding.anchored)', studio)
         self.assertIn('verifiedParts = setAndVerifyAnchored(clone, binding.anchored)', studio)
         self.assertIn('anchoredPartsVerified = verifiedParts', studio)

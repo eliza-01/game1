@@ -19,8 +19,8 @@ def _request_house_placement(house_slug: str, plot_index: int, *, action: str,
     if action not in ('capture', 'place', 'clear', 'anchors', 'place_all', 'clear_all'):
         raise ValueError('unknown house placement action')
     operation_id = uuid.uuid4().hex
-    command = {'command': 'house-placement-capture-v2' if action == 'capture' else 'house-placement-preview-v4',
-               'schemaVersion': 2 if action == 'capture' else 4,
+    command = {'command': 'house-placement-capture-v2' if action == 'capture' else 'house-placement-preview-v5',
+               'schemaVersion': 2 if action == 'capture' else 5,
                'project': PROJECT, 'operationId': operation_id,
                'houseSlug': house_slug, 'plotIndex': plot_index}
     if action != 'capture':
@@ -105,10 +105,15 @@ def _request_house_placement(house_slug: str, plot_index: int, *, action: str,
     finally:
         server.server_close()
     if state['result'] is None:
+        if state['claimed'] and action != 'capture':
+            raise StudioBridgeError('Studio did not confirm house placement v5; reload the latest Game1Bridge plugin in Studio and retry (old plugin cannot place houses)')
         raise StudioBridgeError('Studio did not complete house placement ' + action +
                                 ': check Edit mode, installed Game1Bridge, and the Studio Output')
     if state['result'].get('error'):
         raise StudioBridgeError(str(state['result']['error']))
+    if action in ('place', 'place_all') and (type(state['result'].get('plantSocketsMigrated')) is not int
+            or state['result']['plantSocketsMigrated'] < 0):
+        raise StudioBridgeError('Studio did not confirm canonical house plant sockets; reload Game1Bridge')
     return state['result']
 
 

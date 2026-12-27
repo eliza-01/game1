@@ -362,7 +362,7 @@ local function pollBridge()
         handlePlaceRegistry(data)
     elseif data.command == "house-placement-capture-v2" then
         handleHousePlacementCapture(data)
-    elseif data.command == "house-placement-preview-v4" then handleHousePlacementPreview(data)
+    elseif data.command == "house-placement-preview-v5" then handleHousePlacementPreview(data)
     else return "unknown-command" end
     return "command"
 end

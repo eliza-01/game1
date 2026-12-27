@@ -21,3 +21,28 @@ function get-game1-agent([string]$pidfile, [string]$scriptpath) {
     if ($process -and $process.name -match '^python(?:w|[0-9.]*)?\.exe$' -and (test-game1-process-path $process $scriptpath)) { return $process }
     return $null
 }
+
+function test-game1-agent-worker($process, $agent, [string]$scriptpath) {
+    if (-not $process -or -not $agent) { return $false }
+    return ($process.parentprocessid -eq $agent.processid -and
+        $process.name -match '^python(?:w|[0-9.]*)?\.exe$' -and
+        (test-game1-process-path $process $scriptpath) -and
+        (test-game1-process-path $process '--worker'))
+}
+
+function test-game1-agent-listener($listener, $agent, [string]$scriptpath) {
+    if (-not $listener -or -not $agent) { return $false }
+    return ($listener.processid -eq $agent.processid -or
+        (test-game1-agent-worker $listener $agent $scriptpath))
+}
+
+function wait-game1-agent-workers($agent, [string]$scriptpath) {
+    $workers = get-ciminstance win32_process -filter "ParentProcessId=$($agent.processid)" |
+        where-object { test-game1-agent-worker $_ $agent $scriptpath }
+    foreach ($worker in $workers) {
+        $process = get-process -id $worker.processid -erroraction silentlycontinue
+        if ($process -and -not $process.waitforexit(90000)) {
+            throw "host agent worker $($worker.processid) is finishing active work"
+        }
+    }
+}

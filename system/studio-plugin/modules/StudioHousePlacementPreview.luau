@@ -2,6 +2,7 @@
 -- The placed copy is distinct from ServerStorage templates and player-owned houses.
 -- Refuses to modify any object it did not create and mark itself.
 local PlotsCatalog = require(script.Parent.StudioPlotsCatalog)
+local PlantSockets = require(script.Parent.StudioHousePlantSockets)
 
 return function(context)
     local HttpService = context.HttpService
@@ -208,6 +209,8 @@ return function(context)
         local clone = template:Clone()
         clone.Name = slug
         local prepared, problem = pcall(function()
+            -- Never propagate a legacy technical marker from an old saved template.
+            PlantSockets.Normalize(clone)
             clone:ScaleTo(binding.scale)
             local desiredRoot = volume.CFrame * CFrame.new(table.unpack(components))
             -- The authored Model pivot is common to every replacement asset.
@@ -228,7 +231,7 @@ return function(context)
         end
         local previousPreviews = managedChildren(folder, index)
         return {kind = "place", plotFolder = plotFolder, folder = folder,
-            previous = previousPreviews, clone = clone, binding = binding,
+            previous = previousPreviews, clone = clone, binding = binding, slug = slug,
             rotationMode = "plot-author-pivot"}
     end
 
@@ -244,6 +247,26 @@ return function(context)
         if #plans == 0 then
             return {status = action == "clear_all" and "cleared_all" or "already_clear",
                 changed = 0}
+        end
+        -- One atomic migration plan per affected house type: the source template
+        -- and all existing placed copies, including previews on other plots.
+        -- No existing instance is edited while staging and validating a Place.
+        local socketChanges = {}
+        local prepared, socketError = pcall(function()
+            local seen = {}
+            for _, plan in ipairs(plans) do
+                if plan.kind == "place" and not seen[plan.slug] then
+                    seen[plan.slug] = true
+                    local owners = PlantSockets.AssetOwners(plan.slug, ServerStorage)
+                    for _, change in ipairs(PlantSockets.Plan(owners)) do
+                        table.insert(socketChanges, change)
+                    end
+                end
+            end
+        end)
+        if not prepared then
+            cleanupStaged(plans)
+            error("House plant socket preflight failed (Workspace unchanged): " .. tostring(socketError))
         end
         local recording = ChangeHistoryService:TryBeginRecording(
             action == "place_all" and "Place all authored house previews"
@@ -275,6 +298,9 @@ return function(context)
                     clone:SetAttribute("Game1PlotHouseAnchored", binding.anchored)
                 end
             end
+            -- Apply only after all replacement clones are verified. Apply rolls
+            -- back all socket names itself if any planned rename fails.
+            PlantSockets.Apply(socketChanges)
         end)
         if not placed then
             for _, plan in ipairs(plans) do
@@ -301,6 +327,7 @@ return function(context)
         if action == "place_all" then
             return {status = "placed_all", changed = placedCount,
                 replaced = removed, anchoredPartsVerified = totalVerifiedParts,
+                plantSocketsMigrated = #socketChanges,
                 pivotMode = "plot-author-pivot"}
         elseif action == "clear_all" then
             return {status = "cleared_all", changed = removed}
@@ -308,7 +335,7 @@ return function(context)
             local plan = plans[1]
             local verifiedParts = totalVerifiedParts
             return {status = "placed", changed = placedCount,
-                revision = plan.binding.revision,
+                revision = plan.binding.revision, plantSocketsMigrated = #socketChanges,
                 anchored = plan.binding.anchored, anchoredPartsVerified = verifiedParts,
                 rotationMode = plan.rotationMode,
                 destination = plan.clone:GetFullName()}
@@ -400,14 +427,14 @@ return function(context)
 
     return function(command)
         local response = {
-            command = "house-placement-preview-v4", schemaVersion = 4,
+            command = "house-placement-preview-v5", schemaVersion = 5,
             project = "game1", operationId = command.operationId,
             houseSlug = command.houseSlug, plotIndex = command.plotIndex,
             action = command.action,
             anchored = command.anchored,
         }
         local ok, result = pcall(function()
-            if command.command ~= "house-placement-preview-v4" or command.schemaVersion ~= 4 then
+            if command.command ~= "house-placement-preview-v5" or command.schemaVersion ~= 5 then
                 error("Incompatible house-placement-preview protocol; reinstall Game1Bridge")
             end
             return run(command)

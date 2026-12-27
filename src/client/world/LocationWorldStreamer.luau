@@ -296,6 +296,7 @@ function Streamer.Start()
     local observeEffects = PerformanceProbe.Wrap("World.EffectDistance", function(position) worldEffects:Observe(position) end)
     local compositeEffects = if manifest then LocationCompositeEffects.new(Workspace, composites, diagnostics, paths, worldEffects) else nil
     local houseAdapter = nil
+    local settlementChanged=false
     if manifest and manifest.houses then
         houseAdapter = HouseVisualAdapter.new(manifest.houses, prototypeCache, manifest.hysteresis, records, paths, markDirty)
         houseAdapter.requests.diagnostics = diagnostics
@@ -305,6 +306,13 @@ function Streamer.Start()
         candidates = LocationLodCandidates.new(StaticPlacementIndex.new(records))
         for _,record in ipairs(composites) do LocationCompositeVisual.Register(record,paths,markDirty) end
         paths:Start(Workspace)
+        if houseAdapter then
+            houseAdapter:BindSettlement(marker,function(record)
+                settlementChanged=true
+                localState.dirty[record]=true
+                if record.houseActive==false then queue:Remove(record) end
+            end,function(part) runtimeWork:Retire(part) end)
+        end
     end
     local preview = nil
     if not marker and RunService:IsStudio() then
@@ -547,7 +555,13 @@ function Streamer.Start()
         local displacements={}
         for _,record in ipairs(localRecords) do
             local previous=record.desired
-            local resolved=LodThresholdCache.Resolve(record,position,Policy,forced,displacements)
+            local resolved=false
+            if record.houseActive==false then
+                record.desired="UNLOADED"
+                resolved=previous~="UNLOADED"
+            else
+                resolved=LodThresholdCache.Resolve(record,position,Policy,forced,displacements)
+            end
             -- Settle the nil-state boundary at zero hysteresis, without waiting for movement.
             if resolved and record.thresholdSample and record.thresholdSample.gap==0 and not record.thresholdSample.fixed then
                 LodThresholdCache.Resolve(record,position,Policy,false)
@@ -650,6 +664,11 @@ function Streamer.Start()
         if observe or next(visualDirty) then sampleDistanceVisuals(priorityPosition,preview,diagnostics,observe) end
         if observe or readinessDue then observeEffects(position) end
         if not manifest then return end
+        if settlementChanged then
+            settlementChanged=false
+            observe,forced=true,true
+            priorityPosition=position
+        end
         local pending=next(queue.entries)~=nil or next(localState.retry)~=nil or loadPriority.frontier~=nil
         local dirty=next(localState.dirty)~=nil
         if observe or dirty or (readinessDue and (pending or queue.dirty or localState.priorityDirty)) then

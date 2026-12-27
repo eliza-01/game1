@@ -875,4 +875,7 @@ class RealEstateStore:
     def export(self):
         target = self.root / 'assets/manifests/real-estate.json'
         target.parent.mkdir(parents=True, exist_ok=True)
-        atomic_text(target, json.dumps(self.snapshot(), ensure_ascii=False, indent=2) + '\n')
+        snapshot = self.snapshot()
+        modes = house_policy.settlement_modes_source(snapshot['items'])
+        atomic_text(target, json.dumps(snapshot, ensure_ascii=False, indent=2) + '\n')
+        atomic_text(self.root / 'src/server/world/SettlementHouseModes.luau', modes)

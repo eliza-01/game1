@@ -12,6 +12,7 @@ const source={
     BowHitscanService:combat+'BowHitscanService.luau', CombatFeedbackService:combat+'CombatFeedbackService.luau',
     ItemInventoryService:inventory+'ItemInventoryService.luau', ItemStackInventory:inventory+'ItemStackInventory.luau',
     OwnedInventorySession:inventory+'OwnedInventorySession.luau', RewardReceipts:inventory+'RewardReceipts.luau',
+    ProfileInventoryState:inventory+'ProfileInventoryState.luau',
     OwnershipKind:'src/shared/items/OwnershipKind.luau', ItemCatalog:'src/shared/items/ItemCatalog.luau',
     BowTestAmmo:'src/server/dev/BowTestAmmo.luau', DevInventoryConfig:'src/shared/inventory/DevInventoryConfig.luau',
     GameOptions:'src/shared/GameOptions.luau', GameOptionsRegistry:'src/shared/GameOptionsRegistry.luau',

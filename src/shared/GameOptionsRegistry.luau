@@ -150,7 +150,8 @@ return table.freeze({
 		hideMoveStick = true,
 		showMoveStickOnPress = true,
 		zoomMinStuds = 4,
-		zoomMaxStuds = 18,
+		zoomMaxStuds = 30,
+		pinchZoneRightPercent = 83,
 	}),
 	hudControls = table.freeze({
 		desktop = table.freeze({
@@ -264,7 +265,7 @@ return table.freeze({
 		maxActiveLeaves = 32,
 	}),
 	characterCreation = table.freeze({
-		enabled = true,
+		enabled = false,
 		useStudioAnchors = true,
 		transitionSeconds = 0.9,
 		faceTransitionSeconds = 0.65,

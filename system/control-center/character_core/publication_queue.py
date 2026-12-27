@@ -1,6 +1,6 @@
 """Sequential component publication jobs. Component store owns Roblox IDs.
 
-No credentials are persisted. Restart interrupts the queue; explicit retry uses
+No credentials are persisted. Forced shutdown can interrupt the queue; explicit retry uses
 the component store's saved Open Cloud operation rather than uploading twice.
 """
 import copy
@@ -47,6 +47,10 @@ class CharacterPublicationQueue:
             job=next((j for j in self.jobs if j['id']==job_id),None) if job_id else (self.jobs[-1] if self.jobs else None)
             return copy.deepcopy(job)
 
+    def has_active_work(self):
+        with self.lock:
+            return any(job['status'] in ACTIVE for job in self.jobs)
+
     def start(self,items,request_id,credentials):
         try:request_id=str(UUID(str(request_id)))
         except (ValueError,TypeError,AttributeError):raise ValueError('request_id must be a UUID')
@@ -74,7 +78,7 @@ class CharacterPublicationQueue:
             job=dict(schema_version=1,id=request_id,status='queued',started_at=time.time(),finished_at=None,
                 items=[dict(**i,status='queued',step='Waiting',error='',warning='',asset_id='') for i in normalized])
             self.jobs=(self.jobs+[job])[-20:];self._save();snapshot=copy.deepcopy(job)
-        Thread(target=self._run,args=(job,credentials),name='character-publication-queue',daemon=True).start()
+        Thread(target=self._run,args=(job,credentials),name='character-publication-queue',daemon=False).start()
         return snapshot
 
     def _update(self,job,item=None,**changes):

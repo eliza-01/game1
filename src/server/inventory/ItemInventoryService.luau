@@ -45,6 +45,15 @@ local HouseKeys = require(script.Parent.Parent:WaitForChild("world"):WaitForChil
 local remote
 local stackAttributes = {}
 local stackObserversBound = false
+-- A restored profile replaces the complete bag without acquisition deltas.
+-- Reproject every subscribed count on replacement, only changed stacks on mutations.
+local function refreshStackAttributes(player, change)
+    for id, name in pairs(stackAttributes) do
+        if not change or (change.take and change.take[id]) or (change.give and change.give[id]) then
+            player:SetAttribute(name, inventory.Count(player, id))
+        end
+    end
+end
 local starterPlan, starterProblem, starterParsed
 local function profileFor(player, character)
     if not rosterOwned or not character then return nil end
@@ -90,6 +99,7 @@ function Service.PrepareProfile(player, character, fromTest)
         if view and equippedArmor and view.instances[equippedArmor] then Session.Use(character,equippedArmor,view,Weapons,true) end
     end
     checkpoint(player,character)
+    refreshStackAttributes(player)
     return true,nil,change or {take={},give={}}
 end
 local function ownedSnapshot(player)
@@ -113,6 +123,7 @@ function Service.PrepareStarter(player, character)
         return nil, if problem == "inventory_already_initialized" then nil else problem
     end
     local change = {take = {}, give = starterPlan.give}
+    refreshStackAttributes(player)
     if not starterPlan.equipId then return change end
     local view, viewProblem = ownedSnapshot(player)
     if not view then return change, viewProblem end
@@ -340,11 +351,7 @@ function Service.Notify(player, change, receiptSource, upgradeResult)
         and ((change.take and change.take[sessionGoldId]) or (change.give and change.give[sessionGoldId])) then
         character:SetAttribute("Gold", inventory.Count(player, sessionGoldId))
     end
-    for id, name in pairs(stackAttributes) do
-        if (change.take and change.take[id]) or (change.give and change.give[id]) then
-            player:SetAttribute(name, inventory.Count(player, id))
-        end
-    end
+    refreshStackAttributes(player, change)
     local materials = Service.Snapshot(player) or {}
     local ammoDebit = receiptSource == "ammunition"
     local deltas = if ammoDebit then nil else Rewards.Deltas(change.take, change.give)

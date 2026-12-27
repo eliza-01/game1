@@ -78,7 +78,7 @@ local function applyMonsterAttributes(model: Model, definition: any, record: any
         local change = overrides.Get(balance.nameEn)
         if change then aggressive = change.aggressive; aggroRadius = change.radius end
     end
-    local combatType, attackRadius = "melee", math.max(0, finite(behavior.attackRadiusStuds, 3))
+    local combatType, attackRadius = "melee", math.max(0, finite(behavior.attackRadiusStuds, 6))
     if balance then
         local meleeOnly = record.testOwner ~= nil and record.testKind == "zone" and record.testMeleeOnly == true
         combatType, attackRadius = Balance.ResolveMonsterCombat(balance, meleeOnly)

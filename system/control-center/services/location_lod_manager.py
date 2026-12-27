@@ -16,6 +16,7 @@ from .location_streaming_config import (LocationStreamingConfig, settings_digest
                                         catalog_mode, published_id, resolve_catalog_modes, MECHANICAL_RESIDENTS)
 
 from .place_registry.catalog import build_catalog
+from real_estate.rig_features import house_moving_meshes
 
 
 class LocationLodManager:
@@ -256,17 +257,20 @@ class LocationLodManager:
             placed_counts = Counter(r['houseSlug'] for r in self.house_placements.snapshot()['items'])
             for house in self.houses.list():
                 runtime = house.get('runtimeProfile') or {}
+                skinned = house_moving_meshes(house)
+                lod1_parts = [part for part in house.get('meshParts', []) if part not in skinned]
                 house_summaries.append({
                     'slug':house['slug'], 'count':placed_counts.get(house['slug'],0),
                     'mode':runtime.get('mode','off'),
                     'profile': {k:runtime.get(k) for k in ('mode','revision')},
                     'fullStatus': house.get('status','NOT_REGISTERED'),
-                    'lod1Status': ('PUBLISHED' if house.get('meshParts') and all(
+                    'lod1Status': ('PUBLISHED' if lod1_parts and all(
                         (house.get('partLod1') or {}).get(part,{}).get('status') == 'PUBLISHED'
-                        for part in house['meshParts']) else 'PARTIAL'),
+                        for part in lod1_parts) else 'PARTIAL'),
                     'partLod1': house.get('partLod1') or {},
                     'partStreaming': house.get('partStreaming') or {},
                     'parts': [{'name':part,
+                        'skinned': part in skinned,
                         'appearance':(house.get('meshOptions') or {}).get(part,{}).get('appearanceMode','material'),
                         'color':(house.get('meshOptions') or {}).get(part,{}).get('visualColor','#FFFFFF')}
                         for part in house.get('meshParts',[])],

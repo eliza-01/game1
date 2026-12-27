@@ -41,10 +41,20 @@ local function landFrame(folder, index)
     return frame, if frame then nil else "destination_unavailable", true
 end
 
--- Ownership/socket availability is replicated separately from transient
+-- Both the teleport skill and death return use the same owned-plot destination.
+-- An invalid owned house is never confused with an empty plot.
+local function homeFrame(player)
+    local folder, index = ownedPlot(player)
+    local land, problem, hasHouse = landFrame(folder, index)
+    if land or hasHouse then return land, problem, false, true end
+    local frame, reason, airborne = EmptyPlotArrival.Resolve(folder)
+    return frame, reason, airborne == true, false
+end
+
+-- Ownership/destination availability is replicated separately from transient
 -- clearance; a blocked landing must be checked again when the player chooses it.
 function Destination.HasHome(player): boolean
-    return landFrame(ownedPlot(player)) ~= nil
+    return homeFrame(player) ~= nil
 end
 
 function Destination.WatchHome(player, update)
@@ -55,7 +65,8 @@ function Destination.WatchHome(player, update)
         table.clear(links)
     end
     local function changed(instance)
-        if pending or (not instance:IsA("Model") and instance.Name ~= "Houses" and instance.Name ~= LAND_SOCKET) then return end
+        if pending or (not instance:IsA("Model") and instance.Name ~= "Houses" and instance.Name ~= LAND_SOCKET
+            and instance.Name ~= "plot_spawn_01" and not instance.Name:match("^plot_%d+_volume$")) then return end
         pending = true
         task.defer(function()
             pending = false
@@ -93,14 +104,10 @@ function Destination.Resolve(player, actor, mode): (CFrame?, string?)
         frame = CFrame.new(spawn.Position + Vector3.new(0, spawn.Size.Y / 2 + Config.RootAnchorOffset + Config.SpawnClearance, 0))
             * CFrame.Angles(0, yaw, 0)
     elseif mode == "plot" or mode == "home" then
-        local folder, index = ownedPlot(player)
-        local land, problem, hasHouse = landFrame(folder, index)
-        if land then return Clearance.ResolveLand(actor, land) end
-        -- A house with a malformed socket never falls back to empty-plot arrival.
-        -- Death respawn never uses the empty-plot fallback.
-        if hasHouse or mode == "home" then return nil, problem end
-        frame, problem, allowAirborne = EmptyPlotArrival.Resolve(folder)
+        local problem, fromLand
+        frame, problem, allowAirborne, fromLand = homeFrame(player)
         if not frame then return nil, problem or "destination_unavailable" end
+        if fromLand then return Clearance.ResolveLand(actor, frame) end
     end
     if not frame then return nil, "destination_unavailable" end
     if not Clearance.IsClear(actor, frame, allowAirborne) then return nil, "destination_blocked" end

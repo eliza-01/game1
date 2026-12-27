@@ -1,6 +1,6 @@
 local Balance = require(script.Parent.Parent:WaitForChild("balance"):WaitForChild("Balance"))
 return table.freeze({
-    Range = 7,
+    Range = 10,
     MaxAimDistance = 420,
     VisualAimSendInterval = 0.12,
     VisualAimMinServerInterval = 0.10,

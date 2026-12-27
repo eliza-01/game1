@@ -104,7 +104,7 @@ def request_active_studio_save() -> dict:
     """
 
     hwnd, title, executable = _foreground_studio_window()
-    threading.Thread(target=_send_ctrl_s, args=(hwnd,), daemon=True).start()
+    threading.Thread(target=_send_ctrl_s, args=(hwnd,), daemon=False).start()
     return {
         "requested": True,
         "method": "studio-native-ctrl-s",

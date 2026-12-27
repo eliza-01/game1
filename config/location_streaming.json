@@ -55,7 +55,13 @@
     "main_statue": "full",
     "blossom_tree_02": "lod1",
     "dry_tree_02": "full",
-    "thuja_02": "full"
+    "thuja_02": "full",
+    "stone_outpost_01": "full",
+    "wooden_stakes_01": "full",
+    "gates_02": "full",
+    "outpost_gates_01": "full",
+    "chest_01": "full",
+    "firewood_02": "full"
   },
   "workspace": {
     "streamingEnabled": true,

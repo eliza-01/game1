@@ -43,7 +43,7 @@ local charService={ListAvailable=function()return {{id='human',race='human',gend
 local player=attributed({allowed=true,CharacterAdded=signal()})
 local players={PlayerAdded=signal(),GetPlayers=function()return {player}end};player.Parent=players
 local services={Players=players,RunService={IsStudio=function()return true end},ReplicatedStorage=folder{Game1Remotes=remotes,Game1Shared=folder{dev=folder{PublishedDebugAccess=access},character=folder{CharacterRegistry=registry},combat=folder{AttackConfig=config}}}}
-game={GetService=function(_,k)return assert(services[k],k)end};script={Parent={Parent=folder{character=folder{CharacterService=charService},weapon=folder{WeaponEquipService=weaponService}}}}
+game={GetService=function(_,k)return assert(services[k],k)end};script={Parent=folder{BowTestAmmo={BindLoadout=function()end},Parent=folder{character=folder{CharacterService=charService},weapon=folder{WeaponEquipService=weaponService},inventory=folder{StudioEconomyMode={Enabled=false,SessionOwned=false},OwnedInventorySession={}}}}}
 require=function(v)return v end;table.freeze=function(t)return t end;math.clamp=function(x,a,b)return math.max(a,math.min(b,x))end
 local pending={};task={defer=function(fn)pending[#pending+1]=fn end};warn=function(s)error(s)end
 local function flush()local q=pending;pending={};for _,fn in ipairs(q)do fn()end end

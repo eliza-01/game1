@@ -427,42 +427,11 @@
     const prefix=approved(r)?'':'Previous Audio · ';
     return prefix+(receipt?.state==='granted'?'Access granted':receipt?.state==='failed'?'Grant failed · '+receipt.detail:'Access unverified'+(receipt?.detail?' · '+receipt.detail:''));
   }
-  let permissionDraft=false;
-  function renderPermissions(){
-    const p=data?.permissions;if(!p)return;
-    if(!permissionDraft){el('universe').value=p.universe;el('permission-auto').checked=p.automatic;}
-    el('permission-count').textContent=`· ${p.confirmed}/${p.total} confirmed`;
-    el('permission-grant').disabled=busy||!data.publication.configured||!p.universe||permissionDraft||p.total===p.confirmed;
-    el('permission-save').disabled=busy;
-    el('permission-check').disabled=busy;
-  }
   function permissionRows(){
     for(const r of data.items){const n=el('list').querySelector(`[data-id="${r.id}"] [data-pub-access]`);if(n){n.textContent=accessText(r);n.hidden=!n.textContent;}}
-    renderPermissions();
   }
-  el('universe').oninput=el('permission-auto').onchange=()=>{permissionDraft=true;renderPermissions();};
-  el('permission-save').onclick=()=>run(async()=>{
-    const universe=el('universe').value.trim(),automatic=el('permission-auto').checked;
-    if(automatic&&!confirm(`Automatically grant newly approved Audio assets to Universe ${universe}? Roblox grants cannot be removed.`))return;
-    data.permissions=await api('/permission-settings',{universe,automatic});permissionDraft=false;permissionRows();
-    el('permission-status').textContent='Saved target · '+data.permissions.universe;
-  });
-  el('permission-check').onclick=()=>run(async()=>{
-    const fresh=await api();data.permissions=fresh.permissions;permissionRows();
-    el('permission-status').textContent='Saved Open Cloud grant receipts checked. Unverified does not mean denied.';
-  });
-  el('permission-grant').onclick=()=>run(async()=>{
-    const p=data.permissions;if(permissionDraft||!p?.universe)return;
-    if(!confirm(`Grant Use access to ${p.total-p.confirmed} unverified Audio IDs for Universe ${p.universe}? This cannot be undone.`))return;
-    el('permission-status').textContent='Requesting Roblox permissions…';
-    try{data.permissions=await api('/permission-grant',{universe:p.universe});permissionRows();
-      const details=[...new Set(Object.values(data.permissions.entries).filter(r=>r.state!=='granted'&&r.detail).map(r=>r.detail))].slice(0,3);
-      el('permission-status').textContent=`${data.permissions.confirmed}/${data.permissions.total} confirmed · ${data.permissions.total-data.permissions.confirmed} unverified / failed`+(details.length?' · '+details.join('; '):'');
-    }catch(error){el('permission-status').textContent=error.message;throw error;}
-  });
   function render(){
     if(!data)return;
-    renderPermissions();
     const rows=visibleRows();
     el('cloud').textContent=data.publication.configured?'Open Cloud ready':'Open Cloud not configured';
     el('publish-pending').disabled=busy||!data.publication.configured||!pending().length;
@@ -488,7 +457,7 @@
     if(first){el('event').innerHTML='<option value="">Choose event</option>'+eventOptions();el('filter').innerHTML='<option value="">All events</option>'+eventOptions();updateTags(true);}
     renderNavigation();render();if(page==='mixer'){if(!mix)await loadMixer();}else if(profilePage(page)){await refreshEnvironment();}else syncTimeline(prefer);schedulePoll();
   }
-  async function run(fn,onError=status){if(busy){onError('Another sound operation is running.','error');return;}busy=true;el('submit').disabled=true;try{renderPermissions();await fn();}catch(e){onError(e.message||String(e),'error');}finally{busy=false;el('submit').disabled=false;if(data){filename();el('publish-pending').disabled=!data.publication.configured||!pending().length;renderPermissions();}}}
+  async function run(fn,onError=status){if(busy){onError('Another sound operation is running.','error');return;}busy=true;el('submit').disabled=true;try{await fn();}catch(e){onError(e.message||String(e),'error');}finally{busy=false;el('submit').disabled=false;if(data){filename();el('publish-pending').disabled=!data.publication.configured||!pending().length;}}}
   function readFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Could not read WAV'));reader.readAsDataURL(file);});}
   function fillFromFile(matchRegistered=false){
     const f=el('file').files[0];if(!data)return;if(!f){clearDraft();return;}

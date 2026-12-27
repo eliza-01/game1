@@ -5,7 +5,7 @@ The shared LocationWorldStreamer owns all runtime state changes.
 """
 from __future__ import annotations
 from real_estate.contracts import HOUSE_NAME
-from real_estate.rig_features import moving_hinges
+from real_estate.rig_features import house_moving_meshes
 from services.house_part_distances import validate as validate_part
 
 DEFAULT={'mode':'off'}
@@ -20,22 +20,42 @@ def validate(slug: str, value: dict) -> dict:
     return {'mode':value['mode']}
 
 
-def readiness(house:dict, settings:dict, part_lods:dict) -> dict:
+def settlement_modes_source(rows: list[dict]) -> str:
+    """Project the canonical streaming mode independently of geometric plot bindings.
+
+    Off/unknown types remain valid explicitly owned/debug placements, but are never
+    candidates for generated decorative houses on empty lots.
+    """
+    lines = ['-- Generated from Real Estate streaming profiles. Do not edit.', 'return table.freeze({']
+    seen = set()
+    for house in sorted(rows, key=lambda row: row['slug']):
+        slug = house['slug']
+        if slug in seen:
+            raise ValueError(f'duplicate house streaming profile: {slug}')
+        seen.add(slug)
+        profile = house.get('runtimeProfile') or DEFAULT
+        mode = validate(slug, {'mode': profile['mode']})['mode']
+        lines.append(f'    ["{slug}"] = "{mode}",')
+    lines.append('})')
+    return '\n'.join(lines) + '\n'
+
+
+def readiness(house:dict, settings:dict, part_lods:dict, *, include_skin=True) -> dict:
     warnings=[]
     if house['status']!='PUBLISHED':
         warnings.append('Publish all house meshes and atlases before Runtime build')
     mode=settings['mode']
     active=0
-    native = {m['name'] for m in (house.get('skeleton') or {}).get('meshes', []) if moving_hinges(m)}
+    native = house_moving_meshes(house)
     for part in house.get('meshParts',[]):
-        if part in native: continue
+        if part in native and not include_skin: continue
         slot=(house.get('partStreaming') or {}).get(part)
         if not slot:
             warnings.append(f'{part}: missing LOD Manager distances')
         else:
             try: validate_part({'lod1':slot['lod1'],'hide':slot['hide']})
             except (ValueError,KeyError) as exc: warnings.append(f'{part}: {exc}')
-        if mode=='lod1':
+        if mode=='lod1' and part not in native:
             status=(part_lods.get(part) or {}).get('status','NOT_REGISTERED')
             if status=='PUBLISHED': active+=1
             elif status!='NOT_REGISTERED':

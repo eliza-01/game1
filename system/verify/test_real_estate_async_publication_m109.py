@@ -81,6 +81,23 @@ class AsyncPublicationTests(unittest.TestCase):
         self.assertIn('network interruption',result['error'])
         self.assertEqual(result['step'],'Waiting for Roblox to process HouseRig')
 
+    def test_reload_preserves_terminal_publication_result(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'jobs.json'
+            publisher = SlowPublisher(fail=True)
+            jobs = RealEstatePublicationJobs(publisher, status_file=path)
+            try:
+                jobs.start('estate-1', {'apiKey': 'do-not-leak'})
+                self.assertTrue(publisher.entered.wait(1))
+                self.assertTrue(jobs.has_active_work())
+            finally:
+                publisher.release.set()
+            result = finished(jobs, 'estate-1')
+            self.assertFalse(jobs.has_active_work())
+            restored = RealEstatePublicationJobs(publisher, status_file=path)
+            self.assertEqual(restored.get('estate-1'), result)
+            self.assertNotIn('do-not-leak', path.read_text(encoding='utf-8'))
+
     def test_concurrent_cap_and_invalid_slug(self):
         publisher=SlowPublisher()
         jobs=RealEstatePublicationJobs(publisher)

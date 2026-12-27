@@ -214,7 +214,7 @@ local function choosePlan(agent,state,foot,goal,height,radius,ray,now,landing,ri
 end
 
 local function attackRadius(agent)
-    return math.max(0,tonumber(agent.attackRadius or agent.model:GetAttribute("MonsterAttackRadius")) or 3)
+    return math.max(0,tonumber(agent.attackRadius or agent.model:GetAttribute("MonsterAttackRadius")) or 6)
 end
 -- Recovery exit is intentionally asymmetric: head -> target heels first,
 -- then a full-length horizontal gate, not the short Direct lookahead.

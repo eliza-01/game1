@@ -33,7 +33,7 @@
       "AttackSpeed"
     ],
     "attackRadius": {
-      "default": 7.0,
+      "default": 10.0,
       "min": 1.0,
       "max": 420.0,
       "step": 0.5
@@ -113,7 +113,7 @@
       "grip_rot_x": 90.0,
       "grip_rot_y": 0.0,
       "grip_rot_z": 0.0,
-      "attack_radius_studs": 7.0,
+      "attack_radius_studs": 10.0,
       "melee_arc_angle_degrees": 108.0,
       "textures": [
         {
@@ -161,7 +161,7 @@
       "grip_rot_x": 0.0,
       "grip_rot_y": 0.0,
       "grip_rot_z": 0.0,
-      "attack_radius_studs": 7.0,
+      "attack_radius_studs": 10.0,
       "melee_arc_angle_degrees": 108.0,
       "textures": [],
       "atlas_binding": {
@@ -247,7 +247,7 @@
       "grip_rot_x": 0.0,
       "grip_rot_y": 0.0,
       "grip_rot_z": 0.0,
-      "attack_radius_studs": 40.0,
+      "attack_radius_studs": 43.0,
       "melee_arc_angle_degrees": 108.0,
       "textures": [
         {
@@ -295,7 +295,7 @@
       "grip_rot_x": 0.0,
       "grip_rot_y": 0.0,
       "grip_rot_z": 0.0,
-      "attack_radius_studs": 3.0,
+      "attack_radius_studs": 6.0,
       "melee_arc_angle_degrees": 108.0,
       "textures": [
         {
@@ -429,7 +429,7 @@
       "grip_rot_x": 0.0,
       "grip_rot_y": 0.0,
       "grip_rot_z": 0.0,
-      "attack_radius_studs": 7.0,
+      "attack_radius_studs": 10.0,
       "melee_arc_angle_degrees": 108.0,
       "textures": [
         {
@@ -477,7 +477,7 @@
       "grip_rot_x": 0.0,
       "grip_rot_y": 0.0,
       "grip_rot_z": 0.0,
-      "attack_radius_studs": 8.0,
+      "attack_radius_studs": 11.0,
       "melee_arc_angle_degrees": 108.0,
       "textures": [
         {
@@ -579,7 +579,7 @@
       "grip_rot_x": 0.0,
       "grip_rot_y": 0.0,
       "grip_rot_z": 0.0,
-      "attack_radius_studs": 7.0,
+      "attack_radius_studs": 10.0,
       "melee_arc_angle_degrees": 108.0,
       "textures": [
         {
@@ -627,7 +627,7 @@
       "grip_rot_x": 0.0,
       "grip_rot_y": 0.0,
       "grip_rot_z": 0.0,
-      "attack_radius_studs": 7.0,
+      "attack_radius_studs": 10.0,
       "melee_arc_angle_degrees": 108.0,
       "textures": [
         {

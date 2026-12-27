@@ -1847,6 +1847,7 @@ do
  profiles.mobile.SkillsToggle,profiles.mobile.EmotesToggle=skillsProfile,emotesProfile
  local origin=Vector2.new(37,18)
  width,height=844,390
+ workspace.CurrentCamera={ViewportSize=Vector2.new(width+2*origin.X,height+2*origin.Y)}
  Input.TouchEnabled=true
  Input:GetPropertyChangedSignal("TouchEnabled"):Fire()
  phone.AbsolutePosition=origin
@@ -1864,16 +1865,18 @@ do
   if old.Name=="Game1MobileControls" then old:Destroy() end
  end
  character.Parent=Instance.new("Folder")
- local moving,look,pinches=0,0,0
+ local moving,look,pinches,attacks=0,0,0,0
+ local attackHeld=false
+ local lastPinchRatio=nil
  mod("MobileInputController").Start({
   SetTouchMovement=function(axis,held) if held and axis.Magnitude>0 then moving+=1 end end,
   SetTouchJumpHeld=function()end,RequestJump=function()end,
  },{
   AutoAimTarget=function()return nil end,ToggleAutoAim=function()end,AutoAimChanged=function()end,
-  RotateTouch=function(delta) if delta.Magnitude>0 then look+=1 end end,PinchZoom=function()pinches+=1 end,
+  RotateTouch=function(delta) if delta.Magnitude>0 then look+=1 end end,PinchZoom=function(previous,current)pinches+=1;lastPinchRatio=previous/current end,
  },{
-  SetAttackHeld=function()end,SetAutomaticAttack=function(enabled)return enabled end,
-  AutomaticAttackChanged=function()end,RequestAttack=function()end,
+  SetAttackHeld=function(_,held)attackHeld=held end,SetAutomaticAttack=function(enabled)return enabled end,
+  AutomaticAttackChanged=function()end,RequestAttack=function()attacks+=1 end,
  })
  local touchGui=assert(ui:FindFirstChild("Game1MobileControls"))
  touchGui.AbsolutePosition=origin
@@ -1945,7 +1948,99 @@ do
  assert(touchGui.Enabled and not assignmentFrame(liveShort))
  dragWorld(origin.X+width*.62,origin.Y+height*.31)
  assert(look==3,"camera unavailable after inventory close")
+ -- Real GUI InputBegan may be raised when a held pointer slides over Attack.
+ local attackButton=assert(touchGui:FindFirstChild("Attack"))
+ local attackBounds=rectangle(attackButton,origin)
+ local ax,ay=(attackBounds.x+attackBounds.right)*.5,(attackBounds.y+attackBounds.bottom)*.5
+ local function newFinger(x,y)
+  local finger=point(TOUCH,x,y);finger.UserInputState=Enum.UserInputState.Begin
+  function finger:GetPropertyChangedSignal()return sig()end
+  return finger
+ end
+ local cameraFinger=newFinger(origin.X+width*.62,origin.Y+height*.31)
+ local beforeLook=look
+ Input.TouchStarted:Fire(cameraFinger,false)
+ cameraFinger.UserInputState=Enum.UserInputState.Change;cameraFinger.Position=Vector2.new(ax,ay)
+ attackButton.InputBegan:Fire(cameraFinger);Input.TouchMoved:Fire(cameraFinger,false)
+ assert(look==beforeLook+1 and attacks==0 and not attackHeld,"camera gesture became attack while crossing button")
+ -- Even a relayed Begin must not take over an already-owned finger.
+ cameraFinger.UserInputState=Enum.UserInputState.Begin;attackButton.InputBegan:Fire(cameraFinger)
+ cameraFinger.UserInputState=Enum.UserInputState.Change;cameraFinger.Position=Vector2.new(ax+10,ay-10);Input.TouchMoved:Fire(cameraFinger,false)
+ assert(look==beforeLook+2 and attacks==0 and not attackHeld,"duplicate Begin stole camera gesture")
+ local attackFinger=newFinger(ax,ay)
+ Input.TouchStarted:Fire(attackFinger,true);attackButton.InputBegan:Fire(attackFinger)
+ assert(attacks==1 and attackHeld,"independent new attack touch was not accepted")
+ Input.TouchEnded:Fire(attackFinger,false);assert(not attackHeld)
+ Input.TouchEnded:Fire(cameraFinger,false)
+ -- Native GUI event may precede the global TouchStarted event.
+ attackFinger=newFinger(ax,ay);attackButton.InputBegan:Fire(attackFinger);Input.TouchStarted:Fire(attackFinger,true)
+ assert(attacks==2 and attackHeld,"initial attack press lost when GUI event arrived first")
+ attackFinger.UserInputState=Enum.UserInputState.Change;attackFinger.Position=Vector2.new(origin.X+width*.62,origin.Y+height*.31);Input.TouchMoved:Fire(attackFinger,false)
+ assert(attackHeld and attacks==2,"holding Attack outside button was cancelled")
+ Input.TouchEnded:Fire(attackFinger,false);assert(not attackHeld)
+ -- Both contacts inside the permitted 83%, including a provisional stick there, pinch in either order.
+ local function pair(reverse)
+  local leftFinger=newFinger(origin.X+width*.25,origin.Y+height-65)
+  local rightFinger=newFinger(origin.X+width*.62,origin.Y+height*.31)
+  local baselineMoves,baselineLook,baselinePinches=moving,look,pinches
+  if reverse then Input.TouchStarted:Fire(rightFinger,false);Input.TouchStarted:Fire(leftFinger,false)
+  else Input.TouchStarted:Fire(leftFinger,false);Input.TouchStarted:Fire(rightFinger,false) end
+  rightFinger.UserInputState=Enum.UserInputState.Change
+  local original=rightFinger.Position
+  rightFinger.Position=Vector2.new(original.X+40,original.Y);Input.TouchMoved:Fire(rightFinger,false)
+  assert(pinches==baselinePinches+1 and lastPinchRatio<1 and moving==baselineMoves and look==baselineLook,"wide pinch did not zoom in")
+  rightFinger.Position=original;Input.TouchMoved:Fire(rightFinger,false)
+  assert(pinches==baselinePinches+2 and lastPinchRatio>1,"narrow pinch did not zoom out")
+  attackButton.InputBegan:Fire(rightFinger);assert(attacks==2 and not attackHeld,"pinch triggered attack over button")
+  Input.TouchEnded:Fire(leftFinger,false);Input.TouchEnded:Fire(rightFinger,false)
+ end
+ pair(false);pair(true)
+ -- The excluded left zone never becomes pinch, including before movement commits.
+ for _,reverse in {false,true} do
+  local leftFinger=newFinger(origin.X+width*.10,origin.Y+height-65)
+  local rightFinger=newFinger(origin.X+width*.62,origin.Y+height*.31)
+  local p,l,m=pinches,look,moving
+  if reverse then Input.TouchStarted:Fire(rightFinger,false);Input.TouchStarted:Fire(leftFinger,false)
+  else Input.TouchStarted:Fire(leftFinger,false);Input.TouchStarted:Fire(rightFinger,false) end
+  rightFinger.Position=Vector2.new(rightFinger.Position.X+40,rightFinger.Position.Y);Input.TouchMoved:Fire(rightFinger,false)
+  leftFinger.Position=Vector2.new(leftFinger.Position.X+45,leftFinger.Position.Y);Input.TouchMoved:Fire(leftFinger,false)
+  assert(pinches==p and look==l+1 and moving>m,"excluded left finger lost independent movement/camera")
+  Input.TouchEnded:Fire(leftFinger,false);Input.TouchEnded:Fire(rightFinger,false)
+ end
+ -- Even an excluded free-look touch in the upper-left must not be stolen by native pinch later.
+ local excluded=newFinger(origin.X+width*.10,origin.Y+height*.25)
+ local permitted=newFinger(origin.X+width*.62,origin.Y+height*.31)
+ local p=pinches
+ Input.TouchStarted:Fire(permitted,false);Input.TouchStarted:Fire(excluded,false)
+ local movedPosition=Vector2.new(origin.X+width*.4,origin.Y+height*.25)
+ excluded.Position=movedPosition;Input.TouchMoved:Fire(excluded,false)
+ Input.TouchPinch:Fire({permitted.Position,movedPosition},1,0,Enum.UserInputState.Begin,false)
+ Input.TouchPinch:Fire({permitted.Position,movedPosition},1.2,0,Enum.UserInputState.Change,false)
+ assert(pinches==p,"native fallback stole a touch which started outside the zone")
+ Input.TouchEnded:Fire(excluded,false);Input.TouchEnded:Fire(permitted,false)
+ Input.TouchPinch:Fire({},1,0,Enum.UserInputState.End,false)
+ -- An actually engaged movement stick remains independent of a free-look finger.
+ local moveFinger=newFinger(origin.X+60,origin.Y+height-65);Input.TouchStarted:Fire(moveFinger,false)
+ moveFinger.UserInputState=Enum.UserInputState.Change;moveFinger.Position=Vector2.new(origin.X+95,origin.Y+height-65);Input.TouchMoved:Fire(moveFinger,false)
+ local baselinePinches,baselineLook=pinches,look
+ local lookFinger=newFinger(origin.X+width*.62,origin.Y+height*.31);Input.TouchStarted:Fire(lookFinger,false)
+ lookFinger.Position=Vector2.new(lookFinger.Position.X+25,lookFinger.Position.Y);Input.TouchMoved:Fire(lookFinger,false)
+ assert(look==baselineLook+1 and pinches==baselinePinches,"committed movement was stolen by pinch")
+ Input.TouchEnded:Fire(moveFinger,false);Input.TouchEnded:Fire(lookFinger,false)
+ -- Native mobile pinch uses the touch positions and continues across HUD boundaries.
+ local positions={Vector2.new(origin.X+width*.55,origin.Y+height*.25),Vector2.new(origin.X+width*.70,origin.Y+height*.32)}
+ baselinePinches=pinches
+ local excludedPositions={Vector2.new(origin.X+width*.10,origin.Y+height*.25),positions[2]}
+ Input.TouchPinch:Fire(excludedPositions,1,0,Enum.UserInputState.Begin,false)
+ Input.TouchPinch:Fire(positions,1.25,0,Enum.UserInputState.Change,false)
+ Input.TouchPinch:Fire(positions,1.25,0,Enum.UserInputState.End,false)
+ assert(pinches==baselinePinches,"native pinch started in excluded region")
+ Input.TouchPinch:Fire(positions,1,0,Enum.UserInputState.Begin,false)
+ Input.TouchPinch:Fire({positions[1],Vector2.new(ax,ay)},1.25,0,Enum.UserInputState.Change,true)
+ assert(pinches==baselinePinches+1 and lastPinchRatio<1 and attacks==2,"native pinch was blocked by crossing HUD")
+ Input.TouchPinch:Fire(positions,1.25,0,Enum.UserInputState.End,false)
  ui.GetGuiObjectsAtPosition=getHits
+ workspace.CurrentCamera=nil
  print("PASS: inventory keeps slot sizes; top content 5px, Close outside card and reachable, jewelry row, safe lift, joystick/camera, action hits and modal recovery.")
  end)()
 end

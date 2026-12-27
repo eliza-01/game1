@@ -208,10 +208,21 @@ local duplicate, duplicateReason=plotDestination()
 assert(duplicate==nil and duplicateReason=="destination_ambiguous")
 kids={}
 houseModels={decor}
+assert(loaded.CharacterDestination.HasHome(player))
+local empty=assert(plotDestination())
+local home=assert(loaded.CharacterDestination.Resolve(player,actor,"home"))
+assert(empty.Position.X==2 and empty.Position.Y==12 and empty.Position.Z==-3)
+assert(home.Position.X==2 and home.Position.Y==12 and home.Position.Z==-3)
+obstacle=true
+assert(loaded.CharacterDestination.HasHome(player)) -- clearance is checked at selection, not visibility
+assert(loaded.CharacterDestination.Resolve(player,actor,"home")==nil)
+obstacle=false
+houseModels={house}; nodes={floor}
+assert(not loaded.CharacterDestination.HasHome(player)) -- malformed owned house must not fall back
+assert(loaded.CharacterDestination.Resolve(player,actor,"home")==nil)
+houseModels={decor};plotIndex=nil
 assert(not loaded.CharacterDestination.HasHome(player))
 assert(loaded.CharacterDestination.Resolve(player,actor,"home")==nil)
-local empty=assert(plotDestination())
-assert(empty.Position.X==2 and empty.Position.Y==12 and empty.Position.Z==-3)
 return true
 `, 'empty-plot-arrival', true);
     assert.deepEqual(await run(), [true]);

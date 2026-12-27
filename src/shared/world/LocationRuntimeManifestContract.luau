@@ -127,6 +127,7 @@ local function validHouseData(houses, h)
                 or part.hideFrom ~= math.floor(part.hideFrom)
                 or part.lod1From <= h or part.hideFrom - part.lod1From <= math.max(20, 2*h)
                 or type(part.moving) ~= "boolean" or type(part.alpha) ~= "boolean"
+                or (part.skinned ~= nil and (part.skinned ~= true or not part.moving or part.lod1ModelAssetId ~= ""))
                 or type(part.doubleSided) ~= "boolean"
                 or type(part.lod1ModelAssetId) ~= "string"
                 or (part.lod1ModelAssetId ~= "" and (not tonumber(part.lod1ModelAssetId)
@@ -150,6 +151,7 @@ local function validHouseData(houses, h)
         if type(house) ~= "table" or not profiles[house.slug]
             or type(house.plotIndex) ~= "number" or house.plotIndex % 1 ~= 0
             or house.plotIndex < 1 or house.plotIndex > 50
+            or (house.procedural ~= nil and type(house.procedural) ~= "boolean")
             or not paths(house.path, 12) or not numbers(house.pivot, 12, false)
             or not finite(house.scale) or house.scale <= 0 or house.scale > 1000 then
             return false, "invalid house placement"

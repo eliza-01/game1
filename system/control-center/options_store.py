@@ -464,7 +464,7 @@ def lua_literal(value, indent=1):
 
 MOBILE_UI_DEFAULTS = {
     "hideMoveStick": False, "showMoveStickOnPress": False,
-    "zoomMinStuds": 4.0, "zoomMaxStuds": 18.0,
+    "zoomMinStuds": 4.0, "zoomMaxStuds": 18.0, "pinchZoneRightPercent": 83.0,
 }
 
 def normalize_mobile_ui(change, base=None):
@@ -480,6 +480,10 @@ def normalize_mobile_ui(change, base=None):
         if type(value) not in (int, float) or not math.isfinite(value) or not 1 <= value <= 100:
             raise ValueError(f'mobileUi.{key}: expected 1..100 studs')
         result[key] = float(value)
+    zone = result['pinchZoneRightPercent']
+    if type(zone) not in (int, float) or not math.isfinite(zone) or not 0 <= zone <= 100:
+        raise ValueError('mobileUi.pinchZoneRightPercent: expected 0..100 percent')
+    result['pinchZoneRightPercent'] = float(zone)
     if result['zoomMinStuds'] > result['zoomMaxStuds']:
         raise ValueError('Minimum zoom distance must not exceed maximum')
     return result

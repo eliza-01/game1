@@ -67,9 +67,9 @@ class LegacyPlacementM230(TestCase):
         bridge = (ROOT/'system/control-center/services/studio_house_placement_bridge.py').read_text(encoding='utf-8')
         self.assertIn('clone:PivotTo(desiredRoot)', studio)
         self.assertIn('Game1PlacementRotationMode", "plot-author-pivot"', studio)
-        self.assertIn('house-placement-preview-v4', studio)
-        self.assertIn('house-placement-preview-v4', router)
-        self.assertIn('house-placement-preview-v4', bridge)
+        self.assertIn('house-placement-preview-v5', studio)
+        self.assertIn('house-placement-preview-v5', router)
+        self.assertIn('house-placement-preview-v5', bridge)
 
     def test_new_and_legacy_bindings_can_coexist_in_one_batch(self):
         legacy = {'houseSlug': 'house_a', 'plotIndex': 1, 'anchored': False,

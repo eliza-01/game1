@@ -64,7 +64,7 @@ local function startCollisionClock()
 end
 function Service.Register(house, anchors)
     if entries[house] then return end
-    local bindings=Rig.BindHouse(house)
+    local bindings=Rig.BindHouse(house, true)
     -- An ambiguous or missing interaction anchor must not produce an action.
     for name in bindings do
         if not anchors[name] then bindings[name]=nil end

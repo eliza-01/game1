@@ -9,7 +9,10 @@ end
 function Registry.Register(button: GuiButton, kind: string, onTap: (() -> ())?, fallbackTouch: boolean?)
     local claimed = setmetatable({}, {__mode = "k"})
     button.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch and listener then
+        -- GuiObject.InputBegan can be delivered when an existing finger enters
+        -- the button. Only an actual new touch can claim a gameplay action.
+        if input.UserInputType == Enum.UserInputType.Touch
+            and input.UserInputState == Enum.UserInputState.Begin and listener then
             claimed[input] = listener(input, kind, onTap) or nil
         end
     end)

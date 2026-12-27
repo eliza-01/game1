@@ -19,7 +19,6 @@ local TintRuntime = require(script.Parent:WaitForChild("MonsterTintRuntime"))
 local MonsterSpawnGeometry = require(script.Parent:WaitForChild("MonsterSpawnGeometry"))
 local MonsterAnimationTrackFactory = require(script.Parent:WaitForChild("MonsterAnimationTrackFactory"))
 local MonsterInitialAttributes = require(script.Parent:WaitForChild("MonsterInitialAttributes"))
-local MonsterAttackOrigin = require(script.Parent:WaitForChild("MonsterAttackOrigin"))
 local MonsterWanderController = require(script.Parent:WaitForChild("MonsterWanderController"))
 local MonsterDeathLifecycle = require(script.Parent:WaitForChild("MonsterDeathLifecycle"))
 local MonsterIdlePresentation = require(script.Parent:WaitForChild("MonsterIdlePresentation"))
@@ -183,7 +182,6 @@ local function spawnOne(state: any): Model?
         if record.testOwner then state.testConstructing = nil end
         error(attributeError, 0)
     end
-    MonsterAttackOrigin.Apply(model, resolved)
     model:SetAttribute("Game1MnpcVisualKind", resolved.kind)
     model:SetAttribute("Game1MnpcVisualSlug", slug)
     model:SetAttribute("Game1MnpcVisualWeaponSet", resolved.equipment and resolved.equipment.weaponSet or nil)

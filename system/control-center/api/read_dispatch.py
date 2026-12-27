@@ -1,5 +1,5 @@
 """HTTP GET dispatch. Does not know HTTP transports or persistence implementations."""
-from . import read_catalog, read_world, real_estate, kanban, mechanics, balance, sounds, items, quest_dialogs, skills
+from . import read_catalog, read_world, real_estate, kanban, mechanics, balance, sounds, items, quest_dialogs, skills, experience_access
 
 
 def dispatch(parsed, sources, info):
@@ -8,6 +8,9 @@ def dispatch(parsed, sources, info):
             return 200, sources["fish_species"]()
         except (ValueError, OSError, KeyError) as exc:
             return 500, {"error": str(exc)}
+    response = experience_access.read(parsed.path, sources)
+    if response is not None:
+        return response
     response = skills.read(parsed, sources)
     if response is not None:
         return response

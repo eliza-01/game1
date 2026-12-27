@@ -10,6 +10,7 @@ local Registry=require(World:WaitForChild("LocationAssetRegistry"))
 local Appearance=require(World:WaitForChild("RuntimeVisualAppearance"))
 local Profile=require(Shared:WaitForChild("gathering"):WaitForChild("WoodCarryProfile"))
 local Layout=require(Shared:WaitForChild("gathering"):WaitForChild("WoodCarryLayout"))
+local Gathering=require(Shared:WaitForChild("gathering"):WaitForChild("GatheringProfile"))
 local Service={}
 local owners={}
 local prototype,loading=nil,false
@@ -35,8 +36,11 @@ local function extent(axis,size)
     return math.abs(axis.X)*size.X+math.abs(axis.Y)*size.Y+math.abs(axis.Z)*size.Z
 end
 local function refresh(player,state)
-    local character=player.Character
-    local pelvis=character and pelvisFor(character)
+    local character=state.character
+    if not character or player.Character~=character or character:GetAttribute("EquippedWeaponType")~=Gathering.RequiredTool then
+        clear(state);return
+    end
+    local pelvis=pelvisFor(character)
     local root=character and character.PrimaryPart
     if not prototype or not pelvis or not root or state.count==0 then clear(state);return end
     if state.pelvis~=pelvis or not state.model or state.model.Parent~=character then
@@ -122,26 +126,52 @@ local function acquire()
         for player,state in pairs(owners) do safeRefresh(player,state) end
     end)
 end
-function Service.Start()
-    Players.PlayerRemoving:Connect(function(player)
-        local state=owners[player]
-        if state then state.connection:Disconnect();clear(state);owners[player]=nil end
+local function unbindCharacter(state)
+    if state.equipmentConnection then state.equipmentConnection:Disconnect() end
+    state.equipmentConnection,state.character=nil,nil
+    clear(state)
+end
+local function bindCharacter(player,state,character)
+    unbindCharacter(state)
+    if not character then return end
+    state.character=character
+    state.equipmentConnection=character:GetAttributeChangedSignal("EquippedWeaponType"):Connect(function()
+        if owners[player]==state and state.character==character then
+            safeRefresh(player,state)
+            if character:GetAttribute("EquippedWeaponType")==Gathering.RequiredTool then acquire() end
+        end
     end)
+    safeRefresh(player,state)
+end
+local function removeOwner(player)
+    local state=owners[player]
+    if not state then return end
+    owners[player]=nil
+    state.added:Disconnect();state.removing:Disconnect()
+    unbindCharacter(state)
+end
+function Service.Start()
+    Players.PlayerRemoving:Connect(removeOwner)
     acquire()
 end
 function Service.SetCount(player,quantity)
     local count=Layout.Count(quantity,Profile)
+    if count==0 then removeOwner(player);return end
     local state=owners[player]
     if not state then
-        if count==0 then return end
         state={count=count};owners[player]=state
-        state.connection=player.CharacterAdded:Connect(function()
+        state.added=player.CharacterAdded:Connect(function(character)
             -- CharacterService assembles the canonical rig before assigning Character.
-            safeRefresh(player,state)
+            if owners[player]==state then bindCharacter(player,state,character) end
         end)
+        state.removing=player.CharacterRemoving:Connect(function(character)
+            if owners[player]==state and state.character==character then unbindCharacter(state) end
+        end)
+        bindCharacter(player,state,player.Character)
+    else
+        state.count=count
+        safeRefresh(player,state)
     end
-    state.count=count
-    safeRefresh(player,state)
-    if count>0 then acquire() end
+    if state.character and state.character:GetAttribute("EquippedWeaponType")==Gathering.RequiredTool then acquire() end
 end
 return table.freeze(Service)

@@ -18,7 +18,7 @@
     },
     "defaultBehavior": {
       "retaliateWhenAttacked": false,
-      "attackRadiusStuds": 3.0
+      "attackRadiusStuds": 6.0
     }
   },
   "items": [
@@ -141,7 +141,7 @@
       },
       "behavior": {
         "retaliateWhenAttacked": true,
-        "attackRadiusStuds": 10.0
+        "attackRadiusStuds": 13.0
       },
       "status": "PUBLISHED",
       "publicationUpgradeAvailable": true,
@@ -201,7 +201,7 @@
       },
       "behavior": {
         "retaliateWhenAttacked": true,
-        "attackRadiusStuds": 10.0
+        "attackRadiusStuds": 13.0
       },
       "status": "PUBLISHED",
       "publicationUpgradeAvailable": true,
@@ -261,7 +261,7 @@
       },
       "behavior": {
         "retaliateWhenAttacked": true,
-        "attackRadiusStuds": 10.0
+        "attackRadiusStuds": 13.0
       },
       "status": "PUBLISHED",
       "publicationUpgradeAvailable": true,

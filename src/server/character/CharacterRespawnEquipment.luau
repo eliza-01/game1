@@ -24,7 +24,13 @@ end
 
 function Equipment.Apply(character, plan): (boolean, string?)
     if plan.kind == "owned" then
-        if plan.id then local ok,reason=Session.Use(character,plan.id,plan.snapshot,Weapons,true);if not ok then return false,reason end end
+        if plan.id then
+            local ok,reason=Session.Use(character,plan.id,plan.snapshot,Weapons,true)
+            if not ok then return false,reason end
+        else
+            -- A removed weapon (or armor-only loadout) must publish the canonical hands state.
+            Session.Clear(character, Weapons)
+        end
         if plan.armor then
             local ok,reason=Session.Use(character,plan.armor,plan.snapshot,Weapons,true)
             if not ok then warn("[game1][armor] respawn uses default outfit:",reason) end

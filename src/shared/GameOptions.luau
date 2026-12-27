@@ -78,6 +78,10 @@ function GameOptions.MobileZoomBounds(defaultMin: number, defaultMax: number): (
     return minimum, maximum
 end
 
+function GameOptions.MobilePinchZoneRightPercent(): number
+    return math.clamp(finite((Registry.mobileUi or {}).pinchZoneRightPercent,83),0,100)
+end
+
 -- Presentation only; old projections leave every HUD control at its native defaults.
 function GameOptions.HudControlSettings(device: string): {[string]: any}
     local profiles = Registry.hudControls

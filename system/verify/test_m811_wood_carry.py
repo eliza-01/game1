@@ -30,9 +30,13 @@ class WoodCarryTests(unittest.TestCase):
                 (root/carry.OUTPUT).write_text('stale')
                 with self.assertRaisesRegex(ValueError,'stale'):carry.verify(root)
     def test_layout_lua(self):
-        lua=shutil.which('texlua') or shutil.which('lua')
-        if not lua:self.skipTest('Lua unavailable')
-        subprocess.run([lua,str(ROOT/'system/verify/wood_carry_m811.lua')],cwd=ROOT,check=True,timeout=10)
+        node=shutil.which('node')
+        if node:
+            subprocess.run([node,str(ROOT/'system/verify/wood_carry_runtime.mjs')],cwd=ROOT,check=True,timeout=20)
+        else:
+            lua=shutil.which('texlua') or shutil.which('lua')
+            if not lua:self.skipTest('Luau/Node and Lua unavailable')
+            subprocess.run([lua,str(ROOT/'system/verify/wood_carry_m811.lua')],cwd=ROOT,check=True,timeout=10)
     def test_authority_and_model_contract(self):
         manifest=json.loads((ROOT/'assets/manifests/location-assets.json').read_text())
         row=next(x for x in manifest['items'] if x['slug']=='firewood_02')
@@ -45,5 +49,9 @@ class WoodCarryTests(unittest.TestCase):
         self.assertIn('CharacterAdded:Connect',service)
         self.assertIn('row.modelAssetId',service)
         inventory=(ROOT/'src/server/inventory/ItemInventoryService.luau').read_text()
-        self.assertLess(inventory.index('inventory.Apply(changes, existingTransfer)'),inventory.index('pcall(Carry.SetCount'))
+        notify=inventory.split('function Service.Notify(',1)[1].split('local function apply(',1)[0]
+        apply=inventory.split('local function apply(',1)[1].split('function Service.Grant(',1)[0]
+        self.assertIn('pcall(Carry.SetCount',notify)
+        self.assertLess(apply.index('inventory.Apply(changes, existingTransfer)'),apply.index('pcall(Service.Notify'))
+        self.assertLess(apply.index('if not ok then'),apply.index('pcall(Service.Notify'))
         self.assertIn('quantity = quantity + row.quantity',inventory)

@@ -74,6 +74,7 @@ function game1OptionsRender(){
   $('option-ui-show-stick-on-press').checked=data.mobileUi?.showMoveStickOnPress===true;
   $('option-ui-zoom-min').value=String(data.mobileUi?.zoomMinStuds??4);
   $('option-ui-zoom-max').value=String(data.mobileUi?.zoomMaxStuds??18);
+  $('option-ui-pinch-zone').value=String(data.mobileUi?.pinchZoneRightPercent??83);
   game1SocketRuntimeRender();
   game1FloraRender();
   if(typeof game1CreationOptionsRender === "function")game1CreationOptionsRender(data.characterCreation);
@@ -195,7 +196,7 @@ $('save-player-jump-options').onclick=()=>{
   }catch(error){toast(error.message,true)}
 };
 $('option-camera-save').onclick=()=>{
-  try{const camera=game1CameraRead();game1OptionsSave({camera},'Camera options saved · sync Rojo and restart Play to apply')}
+  try{const camera=game1CameraRead(), mobileUi=game1CameraZoomRead();game1OptionsSave({camera,mobileUi},'Camera options saved · sync Rojo and restart Play to apply')}
   catch(error){toast(error.message,true)}
 };
 $('option-camera-draft-import').onclick=()=>{
@@ -358,15 +359,20 @@ $('option-published-debug-save').onclick=()=>{
   game1OptionsSave({debugUi:{showPublishedControls:$('option-published-debug-buttons').checked,startInHub:$('option-start-in-hub').checked,startedLanguage:$('option-started-language').checked,startLocale:$('option-start-locale').value}},'Debug settings saved');
 };
 
-// Saved mobile presentation and camera distances.
-$('option-ui-save').onclick=()=>{
-  const zoomMinStuds=Number($('option-ui-zoom-min').value);
-  const zoomMaxStuds=Number($('option-ui-zoom-max').value);
-  if(![zoomMinStuds,zoomMaxStuds].every(v=>Number.isFinite(v)&&v>=1&&v<=100)||zoomMinStuds>zoomMaxStuds){
-    toast('Camera zoom: 1–100 studs, minimum ≤ maximum',true);return;
+// Zoom belongs to Camera in the editor; keep the existing persisted mobile contract.
+function game1CameraZoomRead(){
+  const min=$('option-ui-zoom-min').value, max=$('option-ui-zoom-max').value;
+  const zoomMinStuds=Number(min), zoomMaxStuds=Number(max);
+  if(!min.trim()||!max.trim()||![zoomMinStuds,zoomMaxStuds].every(v=>Number.isFinite(v)&&v>=1&&v<=100)||zoomMinStuds>zoomMaxStuds){
+    throw Error('Camera zoom: 1–100 studs, minimum ≤ maximum');
   }
-  game1OptionsSave({mobileUi:{hideMoveStick:$('option-ui-hide-move-stick').checked,showMoveStickOnPress:$('option-ui-show-stick-on-press').checked,zoomMinStuds,zoomMaxStuds}},
-    'Mobile UI saved · sync Rojo and restart Play');
+  const zone=$('option-ui-pinch-zone').value, pinchZoneRightPercent=Number(zone);
+  if(!zone.trim()||!Number.isFinite(pinchZoneRightPercent)||pinchZoneRightPercent<0||pinchZoneRightPercent>100)throw Error('Pinch zone: 0–100 percent');
+  return {zoomMinStuds,zoomMaxStuds,pinchZoneRightPercent};
+}
+$('option-ui-save').onclick=()=>{
+  game1OptionsSave({mobileUi:{hideMoveStick:$('option-ui-hide-move-stick').checked,showMoveStickOnPress:$('option-ui-show-stick-on-press').checked}},
+    'Mobile UI saved – sync Rojo and restart Play');
 };
 
 // M456 · Flora is a purely client-side visual effect. Saved values are emitted

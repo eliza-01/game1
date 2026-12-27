@@ -280,7 +280,8 @@
     $('lod-house-count').textContent = `${visibleHouses.length} / ${houses.length} домов · ${data.realEstate?.placements||0} Plot bindings`;
     $('lod-house-rows').innerHTML=visibleHouses.length ? visibleHouses.map(h=>{
       const parts=h.parts||[];
-      const ready=parts.filter(p=>h.partLod1?.[p.name]?.status==='PUBLISHED').length;
+      const lod1Parts=parts.filter(part=>!part.skinned);
+      const ready=lod1Parts.filter(p=>h.partLod1?.[p.name]?.status==='PUBLISHED').length;
       const mode=h.mode||'off';
       const groups=groupHouseParts(parts).map(group=>{
         const groupKey=h.slug+'/'+group.key;
@@ -293,13 +294,13 @@
             `Сохранено: ${distances.lod1} / ${distances.hide} studs · rev ${distances.revision}`:
             'Нет данных о дистанциях. Нажми Refresh.'};
           const disabled=state.busy||!distances;
-          const published=lod.status==='PUBLISHED';
+          const published=!part.skinned&&lod.status==='PUBLISHED';
           const sequence=mode==='lod1'&&published?'FULL → LOD1 → UNLOADED':'FULL → UNLOADED';
           return `<article class="lm-house-part" aria-label="${escape(part.name)}" data-part-house="${escape(h.slug)}" data-part-name="${escape(part.name)}">
             <div class="lm-part-top"><div class="lm-part-name"><strong>${escape(part.name)}</strong>
               <small>${escape(part.appearance||'material')} · ${escape(part.color||'—')}</small></div>
-              <span class="lm-part-state ${published?'is-published':'is-missing'}" title="${escape(lod.status||'NOT_REGISTERED')}">
-                ${published?'LOD1 опубликован':'Без опубликованного LOD1'}</span></div>
+              <span class="lm-part-state ${published?'is-published':'is-missing'}">
+                ${part.skinned?'Скелетная деталь':published?'LOD1 опубликован':'Без опубликованного LOD1'}</span></div>
             <p class="lm-part-path">${sequence}</p>
             <div class="lm-house-profile-fields" data-part-distance-panel="${escape(part.name)}">
               <label>LOD1 от · studs<input type="number" min="20" max="10000" step="1" data-part-distance="lod1"
@@ -310,9 +311,9 @@
                 data-part-house="${escape(h.slug)}" ${disabled?'disabled':''}>Сохранить</button>
             </div>
             <p class="lm-part-feedback ${escape(status.kind)}" role="status" aria-live="polite">${escape(status.message)}</p>
-            <div class="lm-part-footer"><small>Model ID: ${escape(lod.modelAssetId||'—')}</small>
+            ${part.skinned?'':`<div class="lm-part-footer"><small>Model ID: ${escape(lod.modelAssetId||'—')}</small>
               <button type="button" class="lm-part-manage" data-house-lod-edit="${escape(h.slug)}"
-                data-house-lod-part="${escape(part.name)}">LOD1 FBX · Real Estate</button></div>
+                data-house-lod-part="${escape(part.name)}">LOD1 FBX · Real Estate</button></div>`}
           </article>`;
         }).join('');
         return `<details class="lm-part-group" data-house-group="${escape(groupKey)}"
@@ -323,7 +324,7 @@
       const readyText=h.ready?'Готов к Preflight':(h.warnings||[]).join(' · ')||'Требуется проверка';
       return `<details class="lm-house-card" data-house-details="${escape(h.slug)}" ${state.expandedHouses.has(h.slug)?'open':''}>
         <summary><span class="lm-house-title"><strong>${escape(h.slug)}</strong><small>${compact(h.count)} размещений</small></span>
-          <span class="lm-house-summary-meta">${ready}/${parts.length} LOD1</span>
+          <span class="lm-house-summary-meta">${ready}/${lod1Parts.length} LOD1</span>
           <span class="lm-house-readiness ${h.ready?'is-ready':'is-review'}">${h.ready?'Готов':'Проверить'}</span></summary>
         <div class="lm-house-content">
           <div class="lm-house-settings"><label>Режим House Streaming
@@ -335,6 +336,7 @@
                     (value==='lod1'&&mode!=='lod1'&&ready===0)?'disabled':''}>${label}</option>`).join('')}
             </select></label>
             <span class="lm-house-readiness-text ${h.ready?'is-ready':'is-review'}">${escape(readyText)}</span>
+            ${mode==='off'?'<small class="lm-note">Excluded from automatic generation on empty plots; explicit owned placement remains available.</small>':''}
           </div>
           <div class="lm-house-groups">${groups||'<p class="lm-note">Нет визуальных частей</p>'}</div>
         </div>

@@ -280,7 +280,7 @@
     "maxActiveLeaves": 32
   },
   "characterCreation": {
-    "enabled": true,
+    "enabled": false,
     "useStudioAnchors": true,
     "transitionSeconds": 0.9,
     "faceTransitionSeconds": 0.65,
@@ -588,6 +588,7 @@
     "hideMoveStick": true,
     "showMoveStickOnPress": true,
     "zoomMinStuds": 4.0,
-    "zoomMaxStuds": 18.0
+    "zoomMaxStuds": 30.0,
+    "pinchZoneRightPercent": 83.0
   }
 }

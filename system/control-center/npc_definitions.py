@@ -13,16 +13,16 @@ from copy import deepcopy
 ASSET_DEFAULT = "asset_default"
 STAT_DEFAULTS = {"MaxHP": 100, "Damage": 10, "Defense": 0, "AttackSpeed": 100,
                  "RunSpeed": 50, "CritChance": 0}
-BEHAVIOR_DEFAULTS = {"retaliateWhenAttacked": False, "attackRadiusStuds": 3}
+BEHAVIOR_DEFAULTS = {"retaliateWhenAttacked": False, "attackRadiusStuds": 6}
 PRESETS = {
     "civilian": {"name": "Civilian", "stats": {**STAT_DEFAULTS, "Damage": 0},
                  "behavior": dict(BEHAVIOR_DEFAULTS)},
     "city_guard": {"name": "City Guard", "stats": {**STAT_DEFAULTS, "MaxHP": 1000, "Damage": 30,
                    "AttackSpeed": 180, "RunSpeed": 100, "CritChance": 10},
-                   "behavior": {"retaliateWhenAttacked": True, "attackRadiusStuds": 10}},
+                   "behavior": {"retaliateWhenAttacked": True, "attackRadiusStuds": 13}},
     "elite_guard": {"name": "Elite Guard", "stats": {**STAT_DEFAULTS, "MaxHP": 3000, "Damage": 75,
                     "Defense": 10, "AttackSpeed": 200, "RunSpeed": 110, "CritChance": 20},
-                    "behavior": {"retaliateWhenAttacked": True, "attackRadiusStuds": 10}},
+                    "behavior": {"retaliateWhenAttacked": True, "attackRadiusStuds": 13}},
 }
 
 

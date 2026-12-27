@@ -44,17 +44,17 @@ for level=1,4 do
     assert(world:GetAttribute('AttackSpeed')==row.attackSpeed and world:GetAttribute('HP')==row.hp)
     local agent={model=world,target=targets,root={Position=Vector3.new(0,0,0)}}
     if level<=2 then
-        assert(world:GetAttribute('MonsterCombatType')=='melee' and Target.AttackRadius(agent)==10)
+        assert(world:GetAttribute('MonsterCombatType')=='melee' and Target.AttackRadius(agent)==13)
         assert(not Target.CanBeginTargetedCast(agent,targets) and not Target.AttackStillConnects(agent,targets))
         local approach=Target.DirectChaseGoal(agent,targets.root.Position)
-        assert(math.abs(approach.X-21.25)<.001,'Melee must move into reach from 30 studs')
+        assert(math.abs(approach.X-18.25)<.001,'Melee must move into reach from 30 studs')
         agent.root.Position=approach
         assert(Target.CanBeginTargetedCast(agent,targets) and Target.AttackStillConnects(agent,targets))
         obstaclesClear=false
         assert(not Target.AttackStillConnects(agent,targets),'Melee contact must respect the obstacle policy')
         obstaclesClear=true
     else
-        assert(world:GetAttribute('MonsterCombatType')=='ranged' and Target.AttackRadius(agent)==40)
+        assert(world:GetAttribute('MonsterCombatType')=='ranged' and Target.AttackRadius(agent)==43)
         assert(Target.DirectChaseGoal(agent,targets.root.Position).X==30 and Target.AttackStillConnects(agent,targets))
         assert(actor(row,'zone',false):GetAttribute('MonsterCombatType')=='ranged')
         assert(actor(row,'group',true):GetAttribute('MonsterCombatType')=='ranged','Zone policy must not change grouped tests')
@@ -73,7 +73,7 @@ for _,record in ipairs(zones.records) do
             if record.balanceId=='monster_0036' or record.balanceId=='monster_0037' then
                 early+=1
                 assert(model:GetAttribute('MonsterRarity')==row.rarity)
-                assert(model:GetAttribute('MonsterCombatType')=='melee' and model:GetAttribute('MonsterAttackRadius')==10)
+                assert(model:GetAttribute('MonsterCombatType')=='melee' and model:GetAttribute('MonsterAttackRadius')==13)
             end
         end
     end

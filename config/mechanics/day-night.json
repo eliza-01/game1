@@ -2,23 +2,78 @@
   "schemaVersion": 1,
   "enabled": true,
   "fallbackDaySeconds": 3600,
+  "transitionSeconds": 5,
+  "visualUpdateHz": 30,
   "periods": [
     {
       "startMinute": 0,
-      "endMinute": 360,
-      "durationSeconds": 240
+      "endMinute": 300,
+      "durationSeconds": 60
     },
     {
-      "startMinute": 360,
-      "endMinute": 1080,
-      "durationSeconds": 120
+      "startMinute": 300,
+      "endMinute": 301,
+      "durationSeconds": 300
     },
     {
       "startMinute": 1080,
-      "endMinute": 1440,
-      "durationSeconds": 240
+      "endMinute": 1081,
+      "durationSeconds": 300
+    },
+    {
+      "startMinute": 1081,
+      "endMinute": 1180,
+      "durationSeconds": 60
+    },
+    {
+      "startMinute": 1181,
+      "endMinute": 1182,
+      "durationSeconds": 300
+    },
+    {
+      "startMinute": 1182,
+      "endMinute": 1439,
+      "durationSeconds": 60
+    },
+    {
+      "startMinute": 1439,
+      "endMinute": 0,
+      "durationSeconds": 300
+    },
+    {
+      "startMinute": 301,
+      "endMinute": 368,
+      "durationSeconds": 60
+    },
+    {
+      "startMinute": 368,
+      "endMinute": 369,
+      "durationSeconds": 300
+    },
+    {
+      "startMinute": 369,
+      "endMinute": 540,
+      "durationSeconds": 60
+    },
+    {
+      "startMinute": 540,
+      "endMinute": 541,
+      "durationSeconds": 300
+    },
+    {
+      "startMinute": 541,
+      "endMinute": 960,
+      "durationSeconds": 60
+    },
+    {
+      "startMinute": 960,
+      "endMinute": 961,
+      "durationSeconds": 300
+    },
+    {
+      "startMinute": 961,
+      "endMinute": 1080,
+      "durationSeconds": 60
     }
-  ],
-  "transitionSeconds": 5,
-  "visualUpdateHz": 20
+  ]
 }

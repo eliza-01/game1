@@ -19,7 +19,7 @@
     "defaultBehavior": {
       "aggressive": false,
       "aggroRadiusStuds": 16.0,
-      "attackRadiusStuds": 3.0,
+      "attackRadiusStuds": 6.0,
       "riseFromGround": false
     },
     "visualMaterials": [
@@ -293,7 +293,7 @@
       "behavior": {
         "aggressive": true,
         "aggroRadiusStuds": 32.0,
-        "attackRadiusStuds": 10.0,
+        "attackRadiusStuds": 13.0,
         "riseFromGround": true
       },
       "status": "PUBLISHED",
@@ -384,7 +384,7 @@
       "behavior": {
         "aggressive": false,
         "aggroRadiusStuds": 16.0,
-        "attackRadiusStuds": 3.0,
+        "attackRadiusStuds": 6.0,
         "riseFromGround": false
       },
       "status": "PUBLISHED",
@@ -452,7 +452,7 @@
       "behavior": {
         "aggressive": false,
         "aggroRadiusStuds": 16.0,
-        "attackRadiusStuds": 3.0,
+        "attackRadiusStuds": 6.0,
         "riseFromGround": false
       },
       "status": "PUBLISHED",
@@ -522,7 +522,7 @@
       "behavior": {
         "aggressive": false,
         "aggroRadiusStuds": 16.0,
-        "attackRadiusStuds": 3.0,
+        "attackRadiusStuds": 6.0,
         "riseFromGround": false
       },
       "status": "PUBLISHED",
@@ -592,7 +592,7 @@
       "behavior": {
         "aggressive": false,
         "aggroRadiusStuds": 16.0,
-        "attackRadiusStuds": 30.0,
+        "attackRadiusStuds": 33.0,
         "riseFromGround": false
       },
       "status": "PUBLISHED",

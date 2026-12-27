@@ -1,4 +1,4 @@
-from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from types import MappingProxyType
 from urllib.parse import unquote, urlparse
@@ -7,6 +7,13 @@ import hmac
 import os
 import sys
 
+from host_agent_lifecycle import AgentServer, source_snapshot, supervise
+
+if __name__ == "__main__" and sys.argv[1:] == ["--supervise"]:
+    supervise(Path(__file__).resolve())
+    raise SystemExit
+
+STARTUP_SOURCES = source_snapshot() if __name__ == "__main__" else {}
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -134,6 +141,8 @@ npc_spawns = MonsterSpawnStore(ROOT, npcs, npc_animations, run_npc_spawn_bridge,
 monster_spawns.visual_stores["npc"] = npc_spawns
 from services.actor_range_migration import apply as migrate_actor_range
 migrate_actor_range(monsters, npcs)
+from services.actor_range_migration import apply_attack_reach
+apply_attack_reach(weapons, monsters, npcs)
 animation_speed_scaling = AnimationSpeedScalingStore(ROOT)
 items = EconomyCatalog(ROOT, weapons)
 skills = SkillsCatalog(ROOT)
@@ -182,7 +191,8 @@ real_estate.placement_store = real_estate_placements
 lod_manager.houses = real_estate
 lod_manager.house_placements = real_estate_placements
 real_estate_publications = RealEstatePublicationJobs(
-    real_estate, on_succeeded=asset_replacement_audit.sync_all)
+    real_estate, on_succeeded=asset_replacement_audit.sync_all,
+    status_file=ROOT / '.control-center' / 'real-estate-publication-results.json')
 deco_layouts = DecoLayoutStore(ROOT)
 character_identity = CharacterIdentityService(ROOT, store, animations)
 real_estate_studio_sync = RealEstateStudioSync(real_estate, run_model_load_bridge)
@@ -432,7 +442,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.auth():
             return self.out(401, {"error": "unauthorized"})
         try:
-            path = self.parsed().path
+            if self.server.stale_for_build(path):
+                return self.out(409, {"error": "Host Agent code changed. Wait for the reload, then run Scan Place and Preflight again."})
             if path == '/api/monster-evolution' and not 0 < int(self.headers.get('Content-Length', '0')) <= 1024 * 1024:
                 return self.out(413, {'error': 'Tint profile request exceeds 1 MiB or is empty'})
             if path == '/api/sounds/register' and not 0 < int(self.headers.get('Content-Length', '0')) <= 28 * 1024 * 1024:
@@ -469,4 +480,9 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"[game1] control agent http://127.0.0.1:{port} · {ROOT}")
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    with AgentServer(("127.0.0.1", port), Handler, STARTUP_SOURCES) as server:
+        if sys.argv[1:] == ["--worker"]:
+            server.serve_worker(lambda: not (real_estate_publications.has_active_work()
+                                             or character_publications.has_active_work()))
+        else:
+            server.serve_forever()

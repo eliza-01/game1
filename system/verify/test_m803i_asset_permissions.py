@@ -102,17 +102,32 @@ class Permissions(unittest.TestCase):
 
 @unittest.skipUnless(workspace.sync_playwright and workspace.shutil.which('chromium'),'Requires Chromium and Playwright')
 class PermissionBrowser(unittest.TestCase):
-    setUp=workspace.SoundSectionsBrowser.setUp
-    request=workspace.SoundSectionsBrowser.request
-    tearDown=workspace.SoundSectionsBrowser.tearDown
     def test_permissions_controls(self):
-        self.deps['publication_credentials']=lambda:dict(self.f.config,apiKey='test-secret')
-        p=self.page;p.locator('#sounds-permission-panel summary').click();p.locator('#sounds-universe').fill('10775940789')
-        p.locator('#sounds-permission-auto').check();p.on('dialog',lambda dialog:dialog.accept())
-        p.locator('#sounds-permission-save').click();p.wait_for_function("document.querySelector('#sounds-permission-status').textContent.startsWith('Saved target')")
-        with patch.object(cloud,'grant_universe_use',side_effect=lambda u,ids,**kw:{'successAssetIds':list(map(int,ids))}):
-            p.locator('#sounds-permission-grant').click();p.wait_for_function("document.querySelector('#sounds-permission-count').textContent.includes('4/4')")
-        self.assertEqual(p.locator('[data-pub-access]').all_text_contents(),['Access granted']*4)
-        self.assertTrue(p.locator('#sounds-permission-grant').is_disabled())
-        self.assertTrue(p.locator('#sounds-permission-panel').evaluate('(e)=>e.open'))
-        p.locator('#sounds-permission-check').click();p.wait_for_function("document.querySelector('#sounds-permission-status').textContent.startsWith('Saved Open Cloud')")
+        from types import SimpleNamespace
+        from api import experience_access
+        import test_m795_sound_sections as w
+        f=fixture.SoundTimelineTest();f.setUp();self.addCleanup(f.doCleanups)
+        for value in range(4): f.register(value=value)
+        deps=dict(sounds=f.catalog,publication_config=lambda:f.config,
+                  publication_credentials=lambda:dict(f.config,apiKey='test-secret'),
+                  location_assets=SimpleNamespace(atlases=SimpleNamespace(catalog=lambda:[])))
+        with w.sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path=w.shutil.which('chromium'),args=['--no-sandbox'])
+            p=browser.new_page();p.set_default_timeout(10000)
+            html=(w.STATIC/'index.html').read_text(encoding='utf-8')
+            self.assertNotIn('sounds-permission-panel',html)
+            p.set_content('<div id="experience-access-view">'+html.split('<div id="experience-access-view" hidden>',1)[1].split('<div id="atlas-view"',1)[0])
+            def request(path,method,body):
+                return experience_access.read(path,deps) if method=='GET' else experience_access.write(path,lambda:body,deps)
+            p.expose_function('game1TestRequest',request)
+            p.evaluate("""() => {window.fetch = async (path,options={})=>{const [status,data]=await game1TestRequest(path,options.method||'GET',options.body?JSON.parse(options.body):null);return {ok:status<300,status,json:async()=>data};}}""")
+            p.add_script_tag(path=str(w.STATIC/'experience-access.js'));p.evaluate('game1ExperienceAccessLoad()')
+            p.wait_for_function("document.querySelector('#access-summary').textContent.includes('0/4')")
+            p.locator('#access-universe').fill('10775940789');p.locator('#access-auto').check();p.on('dialog',lambda dialog:dialog.accept())
+            p.locator('#access-save').click();p.wait_for_function("document.querySelector('#access-status').textContent==='Target saved.'")
+            p.locator('#access-select').click()
+            with patch.object(cloud,'grant_universe_use',side_effect=lambda u,ids,**kw:{'successAssetIds':list(map(int,ids))}):
+                p.locator('#access-grant').click();p.wait_for_function("document.querySelector('#access-summary').textContent.includes('4/4')")
+            self.assertTrue(p.locator('#access-grant').is_disabled())
+            self.assertEqual(f.catalog.permissions.settings()['universe'],'10775940789')
+            browser.close()

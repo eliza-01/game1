@@ -59,6 +59,7 @@ local function advance(t)
     now=t
 end
 local testMode, canDebug, found, block = false,true,nil,nil
+local rosterMode, selectedProfile = false,nil
 local RunService={IsStudio=function()return false end,RenderStepped=sig()}
 local storage=node("ServerStorage","ServerStorage")
 local game={GetService=function(_,k)
@@ -114,7 +115,9 @@ local function require(ref)local k=ref.Name;if not cache[k] then cache[k]=assert
 local function mod(k)return require({Name=k})end
 modules.PublishedDebugAccess=function()return {ServerAllowed=function()return canDebug end,
     GameplayTestEnabled=function()return true end}end
-modules.StudioEconomyMode=function()return {SessionOwned=not testMode,Enabled=testMode,SessionGoldItemId=61}end
+modules.StudioEconomyMode=function()return {SessionOwned=not testMode,Enabled=testMode,SessionGoldItemId=61,RosterOwned=rosterMode}end
+modules.CharacterCreationProfileStore=function()return {Get=function()return selectedProfile end,Ready=function()return true end}end
+modules.StarterItems=function()return {Plan=function()return {give={}}end}end
 modules.StudioOwnedInventory=function()return {Start=function()end}end
 modules.WeaponEquipService=function()return {ResolveItem=function()end}end
 modules.ConsumableUse=function()return {Resolve=function()end}end
@@ -307,4 +310,28 @@ assert(mod("LanguageContract").Translate("de-de","items.arrows")=="Arrows")
 assert(mod("LanguageContract").Translate("de-de","hud.bow_no_arrows")=="Keine Pfeile")
 assert(mod("LanguageContract").Translate("xx-xx","hud.bow_no_arrows")=="No arrows")
 assert(shotCount==4 and clientClones==4,"one confirmed visual per committed shot, none on a failed or repeated Release")
+-- Published roster restore: no acquisition delta is emitted for a saved bag.
+testMode=false;rosterMode=true
+cache.StudioEconomyMode=nil;cache.ItemInventoryService=nil;cache.BowAmmoService=nil
+local durable=mod("ItemInventoryService");durable.Start()
+local durableBow=mod("BowAmmoService");durableBow.Start()
+local function enterProfile(id,count)
+    selectedProfile={id=id,gold=0,gameplayInventory={schemaVersion=1,items=if count>0 then {{slot=1,itemId=arrow.id,quantity=count}} else {}}}
+    player.Character=nil
+    local nextActor=node(id,"Model",nil,{LifeState="Alive",EquippedWeaponType="bow"})
+    local ready,reason,change=durable.PrepareProfile(player,nextActor,false)
+    assert(ready, tostring(reason))
+    nextActor.Parent=Workspace;player.Character=nextActor
+    durable.Notify(player,change,"starter")
+    assert(durable.Count(player,arrow.id)==count and player:GetAttribute(attr)==count,"restored bag must publish correct ammo count")
+    return nextActor
+end
+local restored=enterProfile("saved-archer",9)
+assert(BowAmmo.BlockReason(player,restored)==nil and durableBow.Check(player,restored))
+assert(durableBow.Spend(player,restored) and durable.Count(player,arrow.id)==8 and player:GetAttribute(attr)==8)
+local emptyActor=enterProfile("other-profile",0)
+assert(BowAmmo.BlockReason(player,emptyActor)==rules.Empty and not durableBow.Check(player,emptyActor))
+local back=enterProfile("saved-archer",8)
+assert(durableBow.Check(player,back) and BowAmmo.BlockReason(player,back)==nil)
+print("published roster: restored arrows, profile switch, client prediction and authoritative debit PASS")
 print("bow ammo: actual inventory and registered remotes, debit at Release only, hit/miss/wall/cancellation, replay/no ammo, stocks, GP/TL/PG, auto/manual, one confirmed client visual per shot, fallback PASS")

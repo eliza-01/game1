@@ -134,8 +134,8 @@ function ServiceCatalog.Build(root: Instance)
         {name = "DevInventoryService", critical = false, dependsOn = {"WeaponSelectionService"}, start = function()
             if not inventoryOwnsEquipment then require(root:WaitForChild("weapon"):WaitForChild("WeaponSelectionService")).StartInventory() end
         end},
-        {name = "TestLoadoutService", critical = false, dependsOn = {"CharacterService", "AttackService"}, start = function()
-            if not inventoryOwnsEquipment and publishedDebugEnabled() then
+        {name = "TestLoadoutService", critical = false, dependsOn = {"CharacterService", "AttackService", "ItemInventoryService", "PublishedDebugAccessService"}, start = function()
+            if publishedDebugEnabled() then
                 local TestLoadoutService = require(dev:WaitForChild("TestLoadoutService"))
                 TestLoadoutService.Start()
             end

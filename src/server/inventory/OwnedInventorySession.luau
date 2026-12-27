@@ -58,6 +58,20 @@ function Session.Project(data: any, catalog: any, weapons: any, capacity: number
     return {revision = data.revision, items = rows, instances = instances}, nil
 end
 
+-- A debug model selection maps to an actual owned item, not an asset grant.
+-- Keep the equipped instance when it matches, otherwise choose the first bag slot.
+function Session.WeaponInstanceForModel(snapshot: any, slug: string, equipped: string?): string?
+    local first: string? = nil
+    local slot = math.huge
+    for id, row in pairs(snapshot.instances) do
+        if row.view.equippable and (row.item.kind == "weapon" or row.item.kind == "tool") and row.item.modelSlug == slug then
+            if id == equipped then return id end
+            if row.view.slot < slot then first, slot = id, row.view.slot end
+        end
+    end
+    return first
+end
+
 function Session.Clear(character: Model, weapons: any)
     weapons.Unequip(character, true)
     character:SetAttribute(EQUIPPED, nil)

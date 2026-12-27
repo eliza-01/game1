@@ -68,6 +68,16 @@ class M817e(unittest.TestCase):
         self.assertNotIn('entry.sockets[descendant.Name] ~= descendant',server)
         self.assertIn('PlantSockets.Normalize', (ROOT/'system/studio-plugin/modules/StudioRealEstateModel.luau').read_text())
 
+    def test_place_and_place_all_canonicalize_template_and_previews(self):
+        source=(ROOT/'system/studio-plugin/modules/StudioHousePlacementPreview.luau').read_text()
+        self.assertIn('PlantSockets.Normalize(clone)',source)
+        self.assertIn('PlantSockets.AssetOwners(plan.slug, ServerStorage)',source)
+        self.assertIn('PlantSockets.Plan(owners)',source)
+        self.assertIn('PlantSockets.Apply(socketChanges)',source)
+        self.assertLess(source.index('PlantSockets.Normalize(clone)'),source.index('clone.Parent = folder'))
+        self.assertLess(source.index('verifiedParts = setAndVerifyAnchored(clone, binding.anchored)'),source.index('PlantSockets.Apply(socketChanges)'))
+        self.assertLess(source.index('PlantSockets.Apply(socketChanges)'),source.index('for _, previous in ipairs(plan.previous) do'))
+
     def test_runtime_preflight_plant_names_and_proxy_preservation(self):
         from xml.etree import ElementTree as ET
         from test_m388_house_runtime_integration import build_source, selected, item

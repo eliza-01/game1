@@ -156,7 +156,7 @@ local function spawnOne(state: any): boolean
     NpcDialogService.Bind(entity, root, identity.id, record)
     entity:SetAttribute("Game1MnpcFullModelId", tostring(definition.modelAssetId or ""))
     -- Same authored attack range used by NpcCombatAIService.Bind.
-    entity:SetAttribute("NpcAttackRadius", math.max(0, finite(behavior.attackRadiusStuds, 3)))
+    entity:SetAttribute("NpcAttackRadius", math.max(0, finite(behavior.attackRadiusStuds, 6)))
     entity:SetAttribute("NpcRetaliateWhenAttacked", behavior.retaliateWhenAttacked == true)
     local initialShell = prepared ~= nil and Demand.CanSpawnShell(entity, root, template)
     local visual, rigLease

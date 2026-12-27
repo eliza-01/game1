@@ -673,6 +673,7 @@ function TestLoadoutController.Start()
         local gui, characterDropdown, categorySelector, weaponDropdown, meta, runtimeStats, radiusBox, radiusMinus, radiusPlus, radiusReset, arcBox, arcMinus, arcPlus, arcReset, radiusToggle, volumeToggle, targetHitboxToggle, rangeBox, rangeControls, rangeToggle, applyButton, status, statusDot = createGui()
         local playerGui = player:WaitForChild("PlayerGui")
         local catalog = catalogRemote:InvokeServer()
+        local inventoryOwned = catalog.inventoryOwned == true
         local weaponRows = catalog.weapons or {}
         local weaponBySlug = {}
         for _, row in ipairs(weaponRows) do weaponBySlug[tostring(row.slug or "")] = row end
@@ -994,9 +995,9 @@ function TestLoadoutController.Start()
         local function updateMeta()
             local row = weaponBySlug[weaponDropdown.getValue()]
             if not row or tostring(row.slug or "") == "" then
-                meta.Text = string.format("hands · unarmed · radius %s studs", formatStuds(row and row.attackRadiusStuds or 7))
+                meta.Text = string.format("hands · unarmed · radius %s studs", formatStuds(row and row.attackRadiusStuds or AttackConfig.Range))
             else
-                meta.Text = string.format("%s · %s · radius %s studs", tostring(row.weaponType or ""), Balance.RarityLabel(row.rarity) or "-", formatStuds(row.attackRadiusStuds or 7))
+                meta.Text = string.format("%s · %s · radius %s studs", tostring(row.weaponType or ""), Balance.RarityLabel(row.rarity) or "-", formatStuds(row.attackRadiusStuds or AttackConfig.Range))
             end
             renderApply()
         end
@@ -1092,6 +1093,7 @@ function TestLoadoutController.Start()
             applying = false
             if not ok or type(result) ~= "table" or result.ok ~= true then
                 local message = if ok and type(result) == "table" then tostring(result.error or "loadout failed") else tostring(result)
+                if message == "item_not_owned" then message = "Equip an owned weapon, or use Gameplay Test for sandbox equipment" end
                 setStatus(message, COLORS.error)
                 renderApply()
                 return
@@ -1110,10 +1112,12 @@ function TestLoadoutController.Start()
 
         applyButton.Activated:Connect(function() applyCurrentSelection(false) end)
         updateMeta()
-        setStatus("Studio-only loadout ready", COLORS.accent)
+        setStatus(if inventoryOwned then "Owned equipment · debug radius / arc ready" else "Test loadout ready", COLORS.accent)
         renderApply()
 
         task.spawn(function()
+            -- Do not silently change a real inventory or selected character on join.
+            if inventoryOwned then return end
             preferences = waitForPreferences()
             if not preferences then return end
             local storedArchetype = preferences:GetAttribute("LastLoadoutArchetype")

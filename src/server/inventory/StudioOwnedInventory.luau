@@ -40,6 +40,27 @@ function Studio.RespawnSnapshot(player: Player, previous: Model): (any?, string?
     return load(player, previous, false)
 end
 
+-- Trusted debug model picker: the PG snapshot is loaded once, then the same
+-- ownership/identity checks and equipment operations as the inventory apply.
+function Studio.EquipWeaponByModel(player: Player, character: Model, slug: string): (boolean,string?)
+    if not Mode.Enabled or player.Parent ~= Players or player.Character ~= character or not Mode.Owner(character)
+        or character:GetAttribute("LifeState") ~= "Alive" or character:GetAttribute("AttackEndsAt") ~= nil then
+        return false,"character_unavailable"
+    end
+    local expected=character:GetAttribute("EquippedItemInstanceId")
+    if slug=="" then
+        if inFlight[player] then return false,"economy_busy" end
+        return Session.ClearExpected(character,Weapons,expected)
+    end
+    local snapshot,reason=load(player,character)
+    if not snapshot then return false,reason end
+    if player.Character~=character or character:GetAttribute("LifeState")~="Alive" or character:GetAttribute("AttackEndsAt")~=nil
+        or character:GetAttribute("EquippedItemInstanceId")~=expected then return false,"character_unavailable" end
+    local id=Session.WeaponInstanceForModel(snapshot,slug,expected)
+    if not id then return false,"item_not_owned" end
+    return Session.Use(character,id,snapshot,Weapons)
+end
+
 local function remote(folder: Instance, name: string, handler: (Player, ...any) -> any)
     local item = Instance.new("RemoteFunction")
     item.Name = name

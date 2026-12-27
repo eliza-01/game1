@@ -5057,8 +5057,8 @@
         }
       },
       "runtimeProfile": {
-        "mode": "off",
-        "revision": 0
+        "mode": "full",
+        "revision": 1
       },
       "partStreaming": {
         "chimney": {
@@ -5784,7 +5784,7 @@
       },
       "status": "PUBLISHED",
       "runtimeReadiness": {
-        "readyForCompilation": false,
+        "readyForCompilation": true,
         "runtimeVerified": false,
         "warnings": []
       }

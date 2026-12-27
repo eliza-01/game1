@@ -21,7 +21,9 @@ function Candidates:Collect(position, force)
         for _, record in ipairs(self.indexedRecords) do self.indexed[record] = true end
     end
     local records = {}
-    for _, record in ipairs(self.indexedRecords) do records[#records+1] = record end
+    for _, record in ipairs(self.indexedRecords) do
+        if record.houseActive~=false or self.retained[record] then records[#records+1] = record end
+    end
     for record in pairs(self.retained) do
         if not self.indexed[record] then records[#records+1] = record end
     end

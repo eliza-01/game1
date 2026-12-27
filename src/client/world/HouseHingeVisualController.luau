@@ -22,7 +22,7 @@ local function stopIfIdle()
 end
 local function pose(model, name, joint, now)
     if not model:IsDescendantOf(Workspace) then return false end
-    local transition = model:GetAttribute(joint.attribute)
+    local transition = joint.source:GetAttribute(joint.attribute)
     if typeof(transition) ~= "number" then transition = 0 end
     local fraction, moving = Hinge.Fraction(transition, now, joint.openSeconds, joint.closeSeconds)
     Hinge.Apply(joint.binding, joint.angle * fraction)
@@ -57,33 +57,37 @@ local function refresh(model, entry, attribute)
     ensureRunning()
     stopIfIdle()
 end
+local function bind(model, entry)
+    active[model] = nil
+    local source = entry.source
+    local joints = {}
+    if entry.chest then
+        local binding = Chest.Bind(model)
+        if binding then
+            joints[Chest.HingeName] = {binding=binding, source=source, attribute=Chest.Transition,
+                angle=math.rad(Settings.openDegrees) * (if Settings.reverse then -1 else 1),
+                openSeconds=Settings.openSeconds, closeSeconds=Settings.closeSeconds}
+        end
+    else
+        for name, binding in Hinge.BindHouse(model) do
+            local angle, seconds = Hinge.Settings(source,name)
+            joints[name] = {binding=binding,source=source,attribute=Hinge.Attribute(name),angle=angle,
+                openSeconds=seconds,closeSeconds=seconds}
+        end
+    end
+    for name, previous in entry.joints do
+        if not joints[name] then Hinge.Apply(previous.binding,0) end
+    end
+    entry.joints = joints
+    refresh(model,entry)
+end
 local function rebind(model, entry)
     if entry.pending then return end
     entry.pending = true
     task.defer(function()
         if entries[model] ~= entry then return end
         entry.pending = false
-        active[model] = nil
-        local joints = {}
-        if entry.chest then
-            local binding = Chest.Bind(model)
-            if binding then
-                joints[Chest.HingeName] = {binding=binding, attribute=Chest.Transition,
-                    angle=math.rad(Settings.openDegrees) * (if Settings.reverse then -1 else 1),
-                    openSeconds=Settings.openSeconds, closeSeconds=Settings.closeSeconds}
-            end
-        else
-            for name, binding in Hinge.BindHouse(model) do
-                local angle, seconds = Hinge.Settings(model,name)
-                joints[name] = {binding=binding,attribute=Hinge.Attribute(name),angle=angle,
-                    openSeconds=seconds,closeSeconds=seconds}
-            end
-        end
-        for name, previous in entry.joints do
-            if not joints[name] then Hinge.Apply(previous.binding,0) end
-        end
-        entry.joints = joints
-        refresh(model,entry)
+        bind(model,entry)
     end)
 end
 local function remove(instance)
@@ -94,10 +98,30 @@ local function remove(instance)
     for _, joint in entry.joints do Hinge.Apply(joint.binding,0) end
     stopIfIdle()
 end
+local function watchTransitions(instance, entry)
+    if entry.chest then
+        table.insert(entry.connections, entry.source:GetAttributeChangedSignal(Chest.Transition):Connect(function()
+            refresh(instance,entry,Chest.Transition)
+        end))
+    else
+        table.insert(entry.connections, entry.source.AttributeChanged:Connect(function(attribute)
+            if attribute:sub(1,#"Game1HingeTransition_") == "Game1HingeTransition_" then refresh(instance,entry,attribute) end
+        end))
+    end
+end
+function Controller.AttachVisual(part, house)
+    if entries[part] then return end
+    local entry = {joints={}, connections={}, source=house}
+    entries[part] = entry
+    watchTransitions(part,entry)
+    bind(part,entry)
+end
+Controller.DetachVisual = remove
+
 local function add(instance, chest)
     if not instance:IsA("Model") or entries[instance] then return end
     local model = instance
-    local entry = {joints={}, connections={}, pending=false, chest=chest}
+    local entry = {joints={}, connections={}, pending=false, chest=chest, source=model}
     entries[model] = entry
     local function topology(child)
         if (chest and (child.Name == Chest.HingeName or child.Name == Chest.LockName))
@@ -108,13 +132,7 @@ local function add(instance, chest)
     table.insert(entry.connections, model.DescendantAdded:Connect(topology))
     table.insert(entry.connections, model.DescendantRemoving:Connect(topology))
     table.insert(entry.connections, model:GetPropertyChangedSignal("PrimaryPart"):Connect(function() rebind(model,entry) end))
-    if chest then
-        table.insert(entry.connections, model:GetAttributeChangedSignal(Chest.Transition):Connect(function() refresh(model,entry,Chest.Transition) end))
-    else
-        table.insert(entry.connections, model.AttributeChanged:Connect(function(attribute)
-            if attribute:sub(1,#"Game1HingeTransition_") == "Game1HingeTransition_" then refresh(model,entry,attribute) end
-        end))
-    end
+    watchTransitions(model,entry)
     rebind(model,entry)
 end
 function Controller.Start()

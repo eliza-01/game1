@@ -6,10 +6,17 @@ function realEstatePublicationBusy(slug){
   const job=realEstateState.publicationJob;
   return Boolean(job && slug && job.slug===slug && (job.status==='queued'||job.status==='running'));
 }
-async function realEstateWatchPublication(slug, notify=false){
+async function realEstateWatchPublication(slug, notify=false, retries=0){
   if(!slug)return;
   if(realEstatePublicationPoll){clearTimeout(realEstatePublicationPoll);realEstatePublicationPoll=null;}
-  const response=await request('/api/real-estate/'+encodeURIComponent(slug)+'/publication-job');
+  let response;
+  try{
+    response=await request('/api/real-estate/'+encodeURIComponent(slug)+'/publication-job');
+  }catch(error){
+    if(!notify || retries>=15)throw error;
+    realEstatePublicationPoll=setTimeout(()=>realEstateWatchPublication(slug,true,retries+1).catch(e=>toast(e.message,true)),2000);
+    return;
+  }
   const job=response?.job||null;
   realEstateState.publicationJob=job;
   realEstateRender();

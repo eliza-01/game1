@@ -33,6 +33,7 @@
 <link rel="stylesheet" href="sounds.css?v=progression-1">
 <link rel="stylesheet" href="items.css?v=npc-ux2">
 <link rel="stylesheet" href="npc-interactions.css?v=direct-services-1">
+<link rel="stylesheet" href="experience-access.css?v=1">
 </head>
 <body>
 <header>
@@ -59,6 +60,7 @@
 <button id="nav-database" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🗄️</span><span class="asset-section-label"><b>database</b><small>main · asset history · logs</small></span></button>
 <div id="database-nav" class="database-subnav" hidden><button id="nav-balance" type="button" class="database-subnav-item"><span class="game1-section-icon" aria-hidden="true">📊</span><span>Main</span></button><button id="nav-asset-audit" type="button" class="database-subnav-item"><span class="game1-section-icon" aria-hidden="true">🕘</span><span>Asset History</span></button><button id="nav-balance-logs" type="button" class="database-subnav-item"><span class="game1-section-icon" aria-hidden="true">📄</span><span>Logs</span></button></div>
 <button id="nav-interface" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🪟</span><span class="asset-section-label"><b>interface</b><small>icons · monsters · skills</small></span></button>
+<button id="nav-experience-access" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">&#128274;</span><span class="asset-section-label"><b>Experience access</b><small>asset rights · security</small></span></button>
 <button id="nav-atlas" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🎨</span><span class="asset-section-label"><b>atlas</b><small>variants · consumers · retirement</small></span></button>
 <button id="nav-real-estate" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">🏠</span><span class="asset-section-label"><b>real estate</b><small>houses · any mesh rigs · textures</small></span></button>
 <button id="nav-mechanics" class="asset-section" type="button"><span class="game1-section-icon" aria-hidden="true">⚙️</span><span class="asset-section-label"><b>mechanics</b><small>tech cards · sockets · scripts</small></span></button>
@@ -458,10 +460,7 @@
 <div id="sounds-register-feedback" class="sound-feedback" role="status" aria-live="polite">Choose a WAV to begin. Registration does not require Open Cloud.</div>
 </form></section>
 <section class="panel sound-library-panel"><div class="section-title"><div><h3>Sound groups</h3><small id="sounds-count" class="sound-hint"></small></div><button id="sounds-publish-pending" type="button">Publish pending</button></div>
-<details id="sounds-permission-panel" class="sound-permissions"><summary>Experience access <small id="sounds-permission-count" class="sound-hint"></small></summary>
-<div class="sound-permission-controls"><label class="sound-field">Universe ID<input id="sounds-universe" inputmode="numeric" placeholder="10775940789"></label><label class="sound-permission-auto"><input id="sounds-permission-auto" type="checkbox"> Auto grant after approval</label><button id="sounds-permission-save" type="button">Save target</button></div>
-<div class="actions"><button id="sounds-permission-check" type="button">Check saved grants</button><button id="sounds-permission-grant" type="button" class="primary">Grant unverified access</button></div><small class="sound-hint" id="sounds-permission-status" role="status">Use grants cannot be undone. Only saved Open Cloud confirmations are counted.</small>
-</details>
+
 <div class="sound-filters"><label class="sound-field">Owner<select id="sounds-library-owner"><option value="all">All owners</option><option value="common">Common · shared</option></select></label><label class="sound-field">Search<input id="sounds-search" type="search" placeholder="heavy_fall"></label><label class="sound-field">Event<select id="sounds-filter"></select></label><label class="sound-field">Status<select id="sounds-state-filter"><option value="">All states</option><option value="registered">Registered</option><option value="pending">Pending</option><option value="published">Published</option><option value="failed">Failed</option><option value="uncertain">Uncertain</option></select></label></div>
 <div id="sounds-list"></div></section>
 </div>
@@ -686,6 +685,14 @@
     <label>Cursor Y · screen<input id="option-camera-cursorY" type="number" min="0.1" max="0.9" step="0.01"></label>
     <label>Mobile camera look speed · ×<input id="option-camera-mobileLookSpeed" type="number" min="0.25" max="4" step="0.05"></label>
   </div>
+  <hr class="card-separator">
+  <div class="section-title"><div><span>Mobile / Touch</span><h3>Camera zoom</h3></div></div>
+  <div class="game1-camera-options-grid">
+    <label>Minimum distance · studs<input type="number" id="option-ui-zoom-min" min="1" max="100" step="0.25"></label>
+    <label>Maximum distance · studs<input type="number" id="option-ui-zoom-max" min="1" max="100" step="0.25"></label>
+    <label>Pinch zone · right %<input type="number" id="option-ui-pinch-zone" min="0" max="100" step="1"></label>
+  </div>
+  <small class="hint">Both fingers must start within the permitted right-hand screen area. 0% disables pinch; 100% allows the full screen. Wheel and PC zoom are unchanged.</small>
   <div class="actions"><button id="option-camera-draft-import" type="button">Import Studio Debug</button><button id="option-camera-save" type="button" class="primary">Save Camera Options</button></div>
   <div class="muted" id="option-camera-draft-status" role="status">No Studio Play camera draft yet.</div>
   </details>
@@ -841,13 +848,6 @@
   <label class="game1-published-debug-toggle"><input type="checkbox" id="option-ui-hide-move-stick">Hide movement stick</label>
   <label class="game1-published-debug-toggle"><input type="checkbox" id="option-ui-show-stick-on-press">Show on press</label>
   <small class="hint">When hidden, the stick can appear only while a movement touch is held. Touch movement remains active.</small>
-  <hr class="card-separator">
-  <div class="section-title"><div><span>Mobile / Touch</span><h3>Camera zoom</h3></div></div>
-  <div class="game1-camera-options-grid">
-    <label>Minimum distance · studs<input type="number" id="option-ui-zoom-min" min="1" max="100" step="0.25"></label>
-    <label>Maximum distance · studs<input type="number" id="option-ui-zoom-max" min="1" max="100" step="0.25"></label>
-  </div>
-  <small class="hint">Shared limits for pinch and Studio mouse wheel. PC zoom unchanged.</small>
   <div class="actions"><button id="option-ui-save" class="primary" type="button">Save UI settings</button></div>
 </div></details>
 <details class="game1-option-section" data-option-section="health"><summary><span class="game1-section-icon" aria-hidden="true">❤️</span><span><strong>Health UI</strong><small>Игрок, монстры, NPC · PC/Mobile</small></span></summary>
@@ -1255,6 +1255,19 @@
 </div>
 </div>
 
+<div id="experience-access-view" hidden>
+  <div class="panel hero"><div><span class="eyebrow">central permissions</span><h2>Experience access</h2><p>One target Universe for sounds, images, meshes, models and animations. Only saved successful Open Cloud grants are confirmed; unverified is not denied.</p></div></div>
+  <section class="panel access-panel"><div class="section-title"><h3>Target experience</h3><span id="access-summary" class="muted"></span></div>
+    <div class="access-controls"><label>Universe ID<input id="access-universe" inputmode="numeric"></label><label class="access-check"><input id="access-auto" type="checkbox"> Auto grant approved audio (existing workflow)</label><button id="access-save" type="button">Save target</button><button id="access-refresh" type="button">Refresh inventory &amp; receipts</button></div>
+    <p id="access-source" class="hint"></p><p id="access-status" role="status" aria-live="polite"></p>
+  </section>
+  <section class="panel access-panel"><div class="section-title"><h3>Asset grants</h3><button class="primary" id="access-grant" type="button" disabled>Grant selected access</button></div>
+    <div class="access-controls"><label>Category<select id="access-category"><option value="">All categories</option></select></label><label>Status<select id="access-state"><option value="">All states</option><option value="unconfirmed">Unconfirmed</option><option value="granted">Confirmed</option><option value="failed">Failed</option></select></label><label>Search<input id="access-search" type="search" placeholder="Asset ID or source"></label><button id="access-select" type="button">Select shown unconfirmed</button><button id="access-clear" type="button">Clear selection</button></div>
+    <p class="hint">Use grants are permanent and apply only to the saved Universe. No Open Use, dependency expansion or automatic bulk grant. <span id="access-selection"></span></p>
+    <div class="access-table-wrap"><table class="access-table"><thead><tr><th></th><th>Asset ID</th><th>Category</th><th>Status</th><th>References</th></tr></thead><tbody id="access-rows"></tbody></table></div>
+  </section>
+  <section class="panel access-panel"><div class="section-title"><h3>Experience security</h3><a id="access-security-link" target="_blank" rel="noopener noreferrer" href="https://create.roblox.com/dashboard/creations">Creator Dashboard ↗</a></div><p>EditableImage / EditableMesh: separate experience setting, not an asset grant. Required for procedural water and editable mesh/image operations in published games. Status is not exposed by the asset grant API.</p><p class="hint">Studio → Experience Settings → Security → Allow Mesh / Image APIs. <a href="https://create.roblox.com/docs/reference/engine/classes/EditableImage" target="_blank" rel="noopener noreferrer">Roblox documentation ↗</a></p></section>
+</div>
 <div id="atlas-view" hidden>
   <div class="panel hero"><div><span class="eyebrow">one shared registry · every domain</span><h2>Atlas</h2>
     <p>All registered texture atlases. Select an atlas to see its consumers, Image ID and safe retirement options. Deleting here archives the atlas in the registry without silently changing Roblox Studio or deleting source files.</p></div></div>
@@ -1384,7 +1397,7 @@
 <div class="character-grid"><label>model variant<input id="npc-model-variant" type="number" min="1" max="999" step="1" value="1"></label><label>model slug<input id="npc-slug" readonly></label></div><small id="npc-species-conflict" class="hint"></small>
 <div class="npc-stats-grid monster-stats-grid"><label>HP<input id="npc-stat-hp" type="number" min="0" step="1" value="100"></label><label>attack<input id="npc-stat-damage" type="number" min="0" step="1" value="10"></label><label>attack speed<input id="npc-stat-attack-speed" type="number" min="0" step="1" value="100"></label><label>run speed<input id="npc-stat-run-speed" type="number" min="0" step="1" value="50"></label><label>critical chance %<input id="npc-stat-crit-chance" type="number" min="0" max="100" step="0.1" value="0"></label></div>
 <small class="hint">npc stats are absolute runtime values. critical chance is 0..100 percent.</small>
-<div class="npc-stats-grid monster-stats-grid"><label class="spawn-enabled"><input id="npc-behavior-retaliate" type="checkbox"><span>responds to aggression · retaliate only after being damaged</span></label><label>attack radius · studs<input id="npc-behavior-attack-radius" type="number" min="0" step="0.1" value="3"></label></div>
+<div class="npc-stats-grid monster-stats-grid"><label class="spawn-enabled"><input id="npc-behavior-retaliate" type="checkbox"><span>responds to aggression · retaliate only after being damaged</span></label><label>attack radius · studs<input id="npc-behavior-attack-radius" type="number" min="0" step="0.1" value="6"></label></div>
 <small class="hint">NPCs never acquire enemies by proximity. When attacked, they defend themselves within their spawn pursuit radius. After their target dies they wait 0..max seconds (random, in 0.5-second steps), return to their original spawn position and face the authored direction.</small>
 <hr class="card-separator">
 <span class="eyebrow">02 · source assets</span>
@@ -1717,7 +1730,8 @@
 <script src="asset-name-defaults.js?v=437"></script>
 <script src="sound-timelines.js?v=fishing-1"></script>
 <script src="sound-interactions.js?v=progression-1"></script>
-<script src="sounds.js?v=fishing-1"></script>
+<script src="sounds.js?v=experience-access-1"></script>
+<script src="experience-access.js?v=1"></script>
 <script src="items.js?v=fish-items-2"></script>
 <script src="skills.js?v=skills-workspace-1"></script>
 <script src="npc-ui.js?v=npc-ux2"></script>
@@ -1729,7 +1743,7 @@
 <script src="npc-buffer-workspace.js?v=1"></script>
 <script src="quest-dialogs.js?v=direct-services-1"></script>
 <script src="fish-species.js?v=2"></script>
-<script src="character-assets.js?v=fish-species-2"></script>
+<script src="character-assets.js?v=experience-access-1"></script>
 <script src="hud-controls.js?v=10"></script>
 <script src="interface-icons.js?v=abilities-2"></script>
 <script src="plot-cameras.js"></script>
@@ -1768,7 +1782,7 @@
 <script src="location-instance-manager.js?v=351&geometry=2&collision=1&review=354"></script>
 <script src="place-registry.js?v=803c"></script>
 <script src="mnpc-lod-manager.js?v=651"></script>
-<script src="lod-manager.js?v=814"></script>
+<script src="lod-manager.js?v=house-skin-lod-1"></script>
 <script src="location-publication-state.js?v=253"></script>
 <script src="location-sync-grouping.js?v=262"></script>
 <script src="lod-reuse-picker.js?v=411"></script>
@@ -1786,7 +1800,7 @@
 <script src="skills-workspace.js?v=1"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=817j"></script>
-<script src="options.js?v=mobile-ui-zoom-1"></script>
+<script src="options.js?v=camera-zoom-zone-3"></script>
 <script src="socket-volumes.js?v=817t"></script>
 <script src="character-creation-options.js?v=505"></script>
 <script src="start-plot-options.js?v=2"></script>
@@ -1804,7 +1818,7 @@
 <script src="npc-assets.js?v=803"></script>
 <script src="npc-identities.js?v=803"></script>
 <script src="npc-spawns.js?v=803"></script>
-<script src="real-estate.js?v=435&materials=817n&favorites=817m&visual=400&runtime=387&rig=817b&atlas=202&physics=232&reuse=411"></script>
+<script src="real-estate.js?v=435&materials=817n&favorites=817m&visual=400&runtime=387&rig=817b&atlas=202&physics=232&reuse=411&publication=reload"></script>
 <script src="real-estate-mesh-workflow.js?v=817m"></script>
 <script src="real-estate-placement.js?v=3"></script>
 <script src="kanban-design-map.js?v=539"></script>

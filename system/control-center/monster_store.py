@@ -44,12 +44,12 @@ DEFAULT_STATS = {
 DEFAULT_BEHAVIOR = {
     "aggressive": False,
     "aggroRadiusStuds": 16.0,
-    "attackRadiusStuds": 3.0,
+    "attackRadiusStuds": 6.0,
     "riseFromGround": False,
 }
 NPC_DEFAULT_BEHAVIOR = {
     "retaliateWhenAttacked": False,
-    "attackRadiusStuds": 3.0,
+    "attackRadiusStuds": 6.0,
 }
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_]{0,63}$")
 
@@ -370,7 +370,7 @@ class MonsterStore:
             raw = incoming.get("retaliateWhenAttacked", previous.get("retaliateWhenAttacked", False))
             if isinstance(raw, str):
                 raw = raw.strip().lower() in {"1", "true", "yes", "on"}
-            attack = float(incoming.get("attackRadiusStuds", previous.get("attackRadiusStuds", 3)))
+            attack = float(incoming.get("attackRadiusStuds", previous.get("attackRadiusStuds", 6)))
             if not math.isfinite(attack) or attack < 0:
                 raise ValueError("NPC attack radius must be finite and nonnegative")
             return {"retaliateWhenAttacked": bool(raw), "attackRadiusStuds": attack}
@@ -815,7 +815,7 @@ class MonsterStore:
                     f"\t\t\t\taggroRadiusStuds = {self._lua_number(row.get('behavior', {}).get('aggroRadiusStuds', 16))},",
                     f"\t\t\t\triseFromGround = {str(bool(row.get('behavior', {}).get('riseFromGround', False))).lower()},",
                 ]),
-                f"\t\t\t\tattackRadiusStuds = {self._lua_number(row.get('behavior', {}).get('attackRadiusStuds', 3))},",
+                f"\t\t\t\tattackRadiusStuds = {self._lua_number(row.get('behavior', {}).get('attackRadiusStuds', 6))},",
                 "\t\t\t}),",
                 "\t\t\tstats = table.freeze({",
             ])

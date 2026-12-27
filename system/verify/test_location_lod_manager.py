@@ -99,6 +99,27 @@ class TestLocationLodManager(unittest.TestCase):
         self.assertEqual(LocationLodManager(self.assets,self.registry).overview()['snapshot']['freshness'],
                          'NOT_LIVE_VERIFIED')
 
+    def test_return_to_unchanged_place_after_scanning_another_place(self):
+        first = self.manager.scan({})['scan']['revisionId']
+        foreign = report()
+        foreign['placeId'] = 123
+        foreign['placements'] = []
+        second = self.revisions.add(foreign, 'digest-v1')['revisionId']
+        self.assertGreater(second, first)
+        self.assertFalse(self.manager.overview()['build']['canPreflight'])
+        result = self.manager.scan({})
+        active = result['scan']['revisionId']
+        self.assertGreater(active, second)
+        self.assertEqual(result['overview']['snapshot']['revisionId'], active)
+        self.assertEqual(result['overview']['snapshot']['placeId'], 99)
+        self.assertEqual(result['overview']['snapshot']['freshness'], 'SCANNED_THIS_SESSION')
+        self.assertTrue(result['overview']['build']['canPreflight'])
+        self.assertEqual(self.revisions.get(first), self.revisions.get(active))
+        self.assertEqual(self.revisions.get(second), foreign)
+        again = self.manager.scan({})
+        self.assertTrue(again['scan']['unchanged'])
+        self.assertEqual(again['scan']['revisionId'], active)
+
     def test_explicit_studio_mutation_invalidates_session_freshness(self):
         self.manager.scan({})
         self.registry.studio_mutation_counter += 1

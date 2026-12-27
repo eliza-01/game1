@@ -1,14 +1,16 @@
 """Strict house visual extraction for the existing Location Runtime XML compiler.
 
-Only managed authored Workspace roots are eligible. Server-owned parts, bones,
-attachments, collision, doors, root instances and all Plot bindings survive.
-The compiler changes visual MeshParts into invisible BasePart proxies preserving
-identity, CFrame, joints and socket attachment trees; the client creates the
-visual mesh independently from the original published Mesh ID.
+Procedural house types compile one separate proxy template from their canonical
+ServerStorage FULL model. Original FULL templates remain available to arrival
+previews; collisions, native hinges, socket trees and references are preserved.
+Plot bindings are potential placements only, gated by the server live house type.
+Legacy static Workspace fixtures retain their verified visual conversion path.
 """
 from __future__ import annotations
 
 import math
+import copy
+import uuid
 import hashlib
 import json
 import re
@@ -16,9 +18,10 @@ from collections import defaultdict
 from xml.etree import ElementTree as ET
 
 from .location_runtime_build import _name, _mesh_id, _cframe, _vector3
+from . import house_runtime_skin as skin
 from .house_runtime_profile import validate as validate_profile, readiness
 from .house_part_distances import validate as validate_part
-from real_estate.rig_features import moving_hinges
+from real_estate.rig_features import house_moving_meshes
 
 # Only a qualified, separately published house type can enter the runtime.
 MAX_HOUSES = 500
@@ -49,14 +52,14 @@ def build_inputs(houses, placements):
             continue
         values = validate_profile(slug, {'mode':profile['mode']})
         # Saved Plot pivots describe future spawn slots, not live instances.
-        # Validate publication only for a type actually present in the XML.
+        # Procedural types validate the published template even without Edit previews.
         if len(plots[slug]) > 50:
             raise ValueError(f'{slug}: too many Plot placements')
         if any(type(row.get('plotIndex')) is not int or row['plotIndex'] < 1 or row['plotIndex'] > 50
                or type(row.get('worldCFrame')) is not list or len(row['worldCFrame']) != 12
                or row.get('scale',0) <= 0 for row in plots[slug]):
             raise ValueError(f'{slug}: invalid Plot binding')
-        selected[slug] = {'house':house, 'profile':values, 'placements':plots[slug]}
+        selected[slug] = {'house':house, 'profile':values, 'placements':plots[slug], 'procedural':True}
     return selected
 
 
@@ -112,10 +115,6 @@ def _descendants(node):
             yield from _descendants(child)
 
 
-def _native_hinges(house):
-    return {m['name']: moving_hinges(m) for m in (house.get('skeleton') or {}).get('meshes', []) if moving_hinges(m)}
-
-
 def _find_parts(root, house):
     """Only a v4 root with one canonical carrier is safe for proxy substitution."""
     static = _get_item(root, 'StaticAssembly', 'Model')
@@ -123,7 +122,7 @@ def _find_parts(root, house):
     carrier_bones = { _name(c) for c in _descendants(carrier)
         if c.get('class') in ('Attachment','Bone') }
     parts = {}
-    native = _native_hinges(house)
+    native = house_moving_meshes(house)
     for item,path in _walk(root, ()):
         if item.get('class') != 'MeshPart' or item is carrier:
             continue
@@ -182,6 +181,99 @@ def _compose_frame(parent, relative):
     return out
 
 
+def _visual_descriptors(parts, house, item, slug):
+    visuals=[]
+    native = house_moving_meshes(house)
+    matches = {}
+    for name,(mesh,local_path) in sorted(parts.items()):
+        skinned = name in native
+        if skinned and not item.get('procedural'):
+            continue
+        if skinned:
+            skin.validate_carrier(mesh, slug)
+        opts=_part_option(house,name)
+        if not skinned and opts.get('noCollide') is not True and opts.get('collisionFidelity') != 'Box':
+            raise ValueError(f'{slug}/{name}: collidable mesh requires Box fidelity for proxy')
+        texture=house.get('textures',{}).get(name,{})
+        atlas = ''
+        if opts['appearanceMode'] != 'material':
+            atlas = _asset_id(texture.get('assetId'),slug+'/'+name+' texture')
+        mesh_id=_mesh_id(mesh)
+        cf=list(_cframe(mesh));size=list(_vector3(mesh,'Size'))
+        if not _numbers(cf,12) or not _numbers(size,3) or min(size)<=0:
+            raise ValueError(f'{slug}/{name}: invalid mesh geometry')
+        distances = (house.get('partStreaming') or {}).get(name)
+        if not distances:
+            raise ValueError(f'{slug}/{name}: missing saved LOD Manager distances')
+        thresholds=validate_part({'lod1':distances['lod1'],'hide':distances['hide']})
+        lod = {} if skinned else house.get('partLod1', {}).get(name) or {}
+        lod_status = lod.get('status', 'NOT_REGISTERED')
+        if item['profile']['mode'] == 'lod1' and lod_status not in ('NOT_REGISTERED', 'PUBLISHED'):
+            raise ValueError(f'{slug}/{name}: unfinished LOD1 slot {lod_status}')
+        lod_id = (_asset_id(lod.get('modelAssetId'), slug+'/'+name+' LOD1')
+            if lod_status == 'PUBLISHED' else '')
+        visual={'name':name,'meshId':mesh_id,'textureId':atlas,'mode':opts['appearanceMode'],
+            'material':opts.get('visualMaterial') or 'Plastic',
+            'color':opts.get('visualColor') or '#FFFFFF',
+            'doubleSided':opts.get('doubleSided') is True,
+            'alpha':opts.get('alphaEnabled') is True,
+            'lod1From':thresholds['lod1'], 'hideFrom':thresholds['hide'],
+            'cframe':cf,'size':size,'path':list(local_path),
+            'moving':skinned or local_path[0]=='DoorAssembly',
+            'lod1ModelAssetId':str(lod_id)}
+        if skinned:
+            visual['skinned'] = True
+        if visual['alpha'] and not atlas:
+            raise ValueError(f'{slug}/{name}: alpha needs published atlas')
+        visuals.append(visual)
+        matches[name] = (mesh, local_path)
+
+    return visuals, matches
+
+
+def _procedural_rows(tree, slug, item):
+    if not item['placements']:
+        return []
+    house=item['house']
+    blockers=readiness(house,item['profile'],house.get('partLod1',{}))['warnings']
+    if blockers: raise ValueError(f'{slug}: ' + '; '.join(blockers))
+    storage=_get_item(tree.getroot(),'ServerStorage','ServerStorage')
+    estate=_get_item(storage,'real_estate','Folder')
+    container=_get_item(_get_item(estate,slug,'Folder'),'model','Folder')
+    template=_get_item(container,slug,'Model')
+    if any(_name(n)==slug+'__runtime_lod' for n in container.findall('Item')):
+        raise ValueError(f'{slug}: authoring Place contains compiled house template')
+    _,parts=_find_parts(template,house)
+    pivot_node=template.find('./Properties/OptionalCoordinateFrame[@name="WorldPivotData"]/CFrame')
+    if pivot_node is None: raise ValueError(f'{slug}: missing template pivot')
+    pivot=[float(pivot_node.findtext(k)) for k in _CFRAME_KEYS]
+    scale=float(template.findtext('./Properties/float[@name="ScaleFactor"]','1'))
+    if not _numbers(pivot,12) or not math.isfinite(scale) or not 0.001<=scale<=1000:
+        raise ValueError(f'{slug}: invalid template pivot / scale')
+    visuals,matches=_visual_descriptors(parts,house,item,slug)
+    if not visuals: return []
+    skin_storage = None
+    if any(part.get('skinned') for part in visuals):
+        skin_storage = _get_item(tree.getroot(), 'ReplicatedStorage', 'ReplicatedStorage')
+        if any(_name(node) == skin.FOLDER for node in skin_storage.findall('Item')):
+            raise ValueError(f'Authoring Place already contains {skin.FOLDER}')
+    plots=_get_item(_workspace(tree),'Plots','Folder')
+    result=[]; seen=set()
+    for binding in item['placements']:
+        index=binding['plotIndex']
+        if index in seen: raise ValueError(f'{slug}: duplicate Plot binding')
+        seen.add(index)
+        plot=_get_item(plots,f'{index:02d}','Folder')
+        volumes=[n for n in plot.findall('Item') if _name(n) in (f'plot_{index:02d}_volume',f'plot_{index}_volume')]
+        if len(volumes)!=1: raise ValueError(f'{slug}: Plot {index} volume missing/ambiguous')
+        world=_compose_frame(list(_cframe(volumes[0])),binding.get('localCFrame'))
+        result.append({'slug':slug,'plotIndex':index,'path':['Plots',f'{index:02d}','Houses',slug],
+            'pivot':world,'scale':binding['scale'],'parts':visuals,'model':template,
+            'geometryPivot':pivot,'geometryScale':scale,'matches':matches,'procedural':True,
+            'container':container,'skinStorage':skin_storage})
+    return result
+
+
 def inspect(tree, selected):
     """Preflight on saved XML. Never edits authoring source or registered Plots."""
     if not selected:
@@ -197,10 +289,14 @@ def inspect(tree, selected):
     result=[]
     for slug,item in selected.items():
         house=item['house']; rows=found[slug]
+        if item.get('procedural'):
+            if rows: raise ValueError(f'{slug}: unexpected surviving Workspace house; remove the unowned copy before Runtime')
+            result.extend(_procedural_rows(tree,slug,item))
+            continue
         # The authoring XML is a snapshot of actual instances. A registered
         # Plot pivot is independent of whether a house currently occupies it.
         if rows:
-            blockers = readiness(house, item['profile'], house.get('partLod1', {}))['warnings']
+            blockers = readiness(house, item['profile'], house.get('partLod1', {}), include_skin=False)['warnings']
             if blockers:
                 raise ValueError(f'{slug}: ' + '; '.join(blockers))
         seen_plots=set()
@@ -236,48 +332,11 @@ def inspect(tree, selected):
                 raise ValueError(f'{slug}: invalid authored Model ScaleFactor') from exc
             if not math.isfinite(scale) or not 0.001 <= scale <= 1000:
                 raise ValueError(f'{slug}: invalid authored Model ScaleFactor')
-            visuals=[]
-            native = _native_hinges(house)
-            for name,(mesh,local_path) in sorted(parts.items()):
-                if name in native:
-                    continue  # native skinned MeshPart; never substitute a static proxy
-                opts=_part_option(house,name)
-                if opts.get('noCollide') is not True and opts.get('collisionFidelity') != 'Box':
-                    raise ValueError(f'{slug}/{name}: collidable mesh requires Box fidelity for proxy')
-                texture=house.get('textures',{}).get(name,{})
-                atlas = ''
-                if opts['appearanceMode'] != 'material':
-                    atlas = _asset_id(texture.get('assetId'),slug+'/'+name+' texture')
-                mesh_id=_mesh_id(mesh)
-                cf=list(_cframe(mesh));size=list(_vector3(mesh,'Size'))
-                if not _numbers(cf,12) or not _numbers(size,3) or min(size)<=0:
-                    raise ValueError(f'{slug}/{name}: invalid mesh geometry')
-                distances = (house.get('partStreaming') or {}).get(name)
-                if not distances:
-                    raise ValueError(f'{slug}/{name}: missing saved LOD Manager distances')
-                thresholds=validate_part({'lod1':distances['lod1'],'hide':distances['hide']})
-                lod = house.get('partLod1', {}).get(name) or {}
-                lod_status = lod.get('status', 'NOT_REGISTERED')
-                if item['profile']['mode'] == 'lod1' and lod_status not in ('NOT_REGISTERED', 'PUBLISHED'):
-                    raise ValueError(f'{slug}/{name}: unfinished LOD1 slot {lod_status}')
-                lod_id = (_asset_id(lod.get('modelAssetId'), slug+'/'+name+' LOD1')
-                    if lod_status == 'PUBLISHED' else '')
-                visual={'name':name,'meshId':mesh_id,'textureId':atlas,'mode':opts['appearanceMode'],
-                    'material':opts.get('visualMaterial') or 'Plastic',
-                    'color':opts.get('visualColor') or '#FFFFFF',
-                    'doubleSided':opts.get('doubleSided') is True,
-                    'alpha':opts.get('alphaEnabled') is True,
-                    'lod1From':thresholds['lod1'], 'hideFrom':thresholds['hide'],
-                    'cframe':cf,'size':size,'path':list(local_path),
-                    'moving':local_path[0]=='DoorAssembly',
-                    'lod1ModelAssetId':str(lod_id)}
-                if visual['alpha'] and not atlas:
-                    raise ValueError(f'{slug}/{name}: alpha needs published atlas')
-                visuals.append(visual)
+            visuals,matches = _visual_descriptors(parts, house, item, slug)
             result.append({'slug':slug,'plotIndex':plot_index,
                 'path':list(path[1:]),'pivot':frame,
                 'scale':scale,'parts':visuals, 'model':model,
-                'matches':{name: value for name, value in parts.items() if name not in native}})
+                'matches':matches})
     if len(result)>MAX_HOUSES:
         raise ValueError('Too many instantiated Real Estate houses for Runtime')
     if sum(len(r['parts']) for r in result)>MAX_VISUAL_PARTS:
@@ -285,14 +344,65 @@ def inspect(tree, selected):
     return result
 
 
-def transform(rows, selected):
-    """Replace visuals with technical proxies ONLY in the isolated Runtime tree."""
-    converted=0
+def _clone_with_refs(original):
+    clone=copy.deepcopy(original)
+    originals=list(original.iter('Item')); copies=list(clone.iter('Item'))
+    mapping={n.get('referent'): 'RBX'+uuid.uuid4().hex.upper() for n in originals}
+    if None in mapping or len(mapping)!=len(originals):
+        raise ValueError('House template has invalid referents')
+    by_original={}
+    for old,new in zip(originals,copies):
+        ref=old.get('referent'); new.set('referent',mapping[ref]); by_original[ref]=new
+        # Studio allocates a fresh instance identity when this property is absent.
+        properties = new.find('Properties')
+        for identity in properties.findall('./*[@name="UniqueId"]'):
+            properties.remove(identity)
+        for link in new.findall('./Properties/Ref')+new.findall('./Properties/Content/object'):
+            target=(link.text or '').strip()
+            if target in mapping: link.text=mapping[target]
+            elif target not in ('','null','nil'): raise ValueError(_name(original)+': external template reference '+target)
+    return clone, by_original
+
+
+def _clone_proxy_template(row):
+    # Full template remains intact for the character/plot selection preview.
+    clone, by_original = _clone_with_refs(row['model'])
+    clone.find('./Properties/string[@name="Name"]').text=row['slug']+'__runtime_lod'
+    row['container'].append(clone)
+    return clone,{name:(by_original[mesh.get('referent')],path) for name,(mesh,path) in row['matches'].items()}
+
+
+def transform(rows, selected, removed_refs=None, added_refs=None):
+    """Convert selected template copies or existing static authored visuals."""
+    converted=0; seen=set(); compiled={}
+    skin_root = None
     for row in rows:
         house=selected[row['slug']]['house']
+        if row.get('procedural'):
+            if row['slug'] not in compiled:
+                clone,matches=_clone_proxy_template(row)
+                skinned = {part['name'] for part in row['parts'] if part.get('skinned')}
+                if skinned:
+                    if skin_root is None:
+                        skin_root = skin.folder(row['skinStorage'], skin.FOLDER, 'RBX'+uuid.uuid4().hex.upper())
+                    prototypes = skin.folder(skin_root, row['slug'], 'RBX'+uuid.uuid4().hex.upper())
+                for name,(mesh,_path) in matches.items():
+                    if name in skinned:
+                        skin.write_prototype(row['matches'][name][0], prototypes, _clone_with_refs)
+                    _proxy(mesh, name in skinned or _part_option(house,name).get('noCollide') is True)
+                    converted+=1
+                if added_refs is not None: added_refs.update(n.get('referent') for n in clone.iter('Item'))
+                compiled[row['slug']]=matches
+            row['matches']=compiled[row['slug']]
+            continue
         for name,(mesh,_path) in row['matches'].items():
-            _proxy(mesh,_part_option(house,name).get('noCollide') is True)
+            if mesh in seen: continue
+            seen.add(mesh)
+            removed=_proxy(mesh,_part_option(house,name).get('noCollide') is True)
+            if removed_refs is not None: removed_refs.update(removed)
             converted+=1
+    if added_refs is not None and skin_root is not None:
+        added_refs.update(node.get('referent') for node in skin_root.iter('Item'))
     return converted
 
 
@@ -318,7 +428,7 @@ def payload(rows, selected):
     """
     rows = [row for row in rows if row['parts']]
     if not rows:
-        return None  # all-native houses need no custom visual manifest
+        return None
     types = {}
     active_slugs={row['slug'] for row in rows}
     for slug, entry in sorted(selected.items()):
@@ -329,11 +439,11 @@ def payload(rows, selected):
     assigned={}
     placements=[]
     for row in rows:
-        slug=row['slug']; scale=row['scale']; expected=assigned.get(slug)
+        slug=row['slug']; scale=row.get('geometryScale',row['scale']); expected=assigned.get(slug)
         descriptions=[]
         for part in row['parts']:
             record={k:v for k,v in part.items() if k not in ('cframe','size')}
-            record['cframe'] = _local_part(part['cframe'], row['pivot'],scale)
+            record['cframe'] = _local_part(part['cframe'], row.get('geometryPivot',row['pivot']),scale)
             record['size'] = [v/scale for v in part['size']]
             descriptions.append(record)
         if expected is None:
@@ -348,7 +458,9 @@ def payload(rows, selected):
                 if (not _coordinates_close(old['cframe'],new['cframe'])
                         or not all(abs(a-b) < 0.05 for a,b in zip(old['size'],new['size']))):
                     raise ValueError(slug+'/'+new['name']+': inconsistent authored transforms on Plots')
-        placements.append({key:row[key] for key in ('slug','plotIndex','path','pivot','scale')})
+        placement={key:row[key] for key in ('slug','plotIndex','path','pivot','scale')}
+        if row.get('procedural'): placement['procedural']=True
+        placements.append(placement)
     result={'types':types,'placements':placements}
     # Even in the presence of many types, fail before writing an illegal
     # Roblox StringValue. The final envelope is checked in the builder.
@@ -369,7 +481,7 @@ def fingerprint(selected):
             'modelSha':h.get('model_sha256'), 'meshParts':h['meshParts'],
             'meshOptions':h.get('meshOptions'), 'partStreaming':h.get('partStreaming'),
             'textures':{k:v.get('assetId') for k,v in h.get('textures',{}).items()},
-            'rigAssets':h.get('rigAssets'), 'nativeHinges':{k: sorted(v) for k,v in _native_hinges(h).items()}, 'partLod1':h.get('partLod1'),
+            'rigAssets':h.get('rigAssets'), 'nativeHinges':{k: sorted(v) for k,v in house_moving_meshes(h).items()}, 'partLod1':h.get('partLod1'),
             'placements':[{k:r.get(k) for k in ('plotIndex','worldCFrame','houseAnchorLocalCFrame','scale','revision')}
                 for r in item['placements']],
         })

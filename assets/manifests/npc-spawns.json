@@ -148,7 +148,7 @@
       },
       "behavior": {
         "retaliateWhenAttacked": false,
-        "attackRadiusStuds": 3
+        "attackRadiusStuds": 6
       }
     },
     "city_guard": {
@@ -163,7 +163,7 @@
       },
       "behavior": {
         "retaliateWhenAttacked": true,
-        "attackRadiusStuds": 10
+        "attackRadiusStuds": 13
       }
     },
     "elite_guard": {
@@ -178,7 +178,7 @@
       },
       "behavior": {
         "retaliateWhenAttacked": true,
-        "attackRadiusStuds": 10
+        "attackRadiusStuds": 13
       }
     },
     "profile_45db55dcf56147ecaf8d239a7c6ef374": {
@@ -193,7 +193,7 @@
       },
       "behavior": {
         "retaliateWhenAttacked": true,
-        "attackRadiusStuds": 1
+        "attackRadiusStuds": 4
       }
     }
   },

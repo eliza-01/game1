@@ -2,6 +2,7 @@
 -- is local-only; signed server time is the single replicated animation input.
 local Contract = require(script.Parent:WaitForChild("HouseSocketContract"))
 local Registry = require(script.Parent:WaitForChild("SocketVolumeRegistry"))
+local Collision = require(script.Parent:WaitForChild("HouseHingeCollider"))
 local Rig = {}
 Rig.Tag = "Game1HouseHinges"
 Rig.Door = "door_01_hinge_socket"
@@ -26,12 +27,14 @@ function Rig.Settings(house, name)
     end
     return math.rad(degrees), duration
 end
-function Rig.BindHouse(house)
+function Rig.BindHouse(house, includeCarriers)
     local bindings, invalid = {}, {}
     for _, bone in house:GetDescendants() do
         if not bone:IsA("Bone") or not Rig.IsHouseHinge(bone.Name) then continue end
         local part = bone.Parent
-        if not part or not part:IsA("MeshPart") or part:GetAttribute("Game1HouseRigCarrier") == true then continue end
+        if not part or part:GetAttribute("Game1HouseRigCarrier") == true then continue end
+        if not part:IsA("MeshPart")
+            and not (includeCarriers and part:IsA("Part") and part:GetAttribute(Collision.Visual) == true) then continue end
         local name, frame = bone.Name, bone.WorldCFrame
         local binding = bindings[name]
         if not binding then

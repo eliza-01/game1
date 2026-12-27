@@ -51,9 +51,12 @@ class PlaceRevisionStore:
         place_id = int(report.get('placeId') or 0)
         issue_count = sum(bool(p.get('issues')) for p in report['placements'])
         with closing(self._connect()) as db, db:
-            previous = db.execute('SELECT id, fingerprint, registry_digest FROM location_place_revisions '
-                                  'WHERE place_id=? ORDER BY id DESC LIMIT 1', (place_id,)).fetchone()
-            if previous and previous['fingerprint'] == fingerprint and previous['registry_digest'] == digest:
+            # The active snapshot is the latest global scan. Re-selecting another
+            # Place must record a new revision even if that Place itself is unchanged.
+            previous = db.execute('SELECT id, place_id, fingerprint, registry_digest FROM location_place_revisions '
+                                  'ORDER BY id DESC LIMIT 1').fetchone()
+            if (previous and previous['place_id'] == place_id and previous['fingerprint'] == fingerprint
+                    and previous['registry_digest'] == digest):
                 return {'revisionId': previous['id'], 'unchanged': True,
                         'recorded': False, 'fingerprint': fingerprint}
             cursor = db.execute('INSERT INTO location_place_revisions '

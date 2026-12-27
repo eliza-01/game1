@@ -13,6 +13,9 @@ local CharacterService = require(script.Parent.Parent:WaitForChild("character"):
 local WeaponEquipService = require(script.Parent.Parent:WaitForChild("weapon"):WaitForChild("WeaponEquipService"))
 
 local BowAmmo = require(script.Parent:WaitForChild("BowTestAmmo"))
+local Inventory = script.Parent.Parent:WaitForChild("inventory")
+local Economy = require(Inventory:WaitForChild("StudioEconomyMode"))
+local Session = require(Inventory:WaitForChild("OwnedInventorySession"))
 local TestLoadoutService = {}
 local started = false
 
@@ -134,6 +137,7 @@ local function buildCatalog(player: Player)
 
     return {
         characters = availableCharacters(),
+        inventoryOwned = Economy.Enabled or Economy.SessionOwned,
         categories = categories,
         categoryLabels = {
             hands = "Hands",
@@ -219,6 +223,40 @@ local function applyLoadout(player: Player, archetypeValue: any, weaponSlugValue
     end
     if weaponSlug ~= "" and not WeaponEquipService.GetAvailable(weaponSlug) then
         return { ok = false, error = "selected weapon is not registered" }
+    end
+
+    if Economy.Enabled or Economy.SessionOwned then
+        local character=player.Character
+        if not character or not character.Parent or character:GetAttribute("LifeState")~="Alive"
+            or character:GetAttribute("AttackEndsAt")~=nil or player:GetAttribute("CharacterCreationPending")==true then
+            return {ok=false,error="character_unavailable"}
+        end
+        if character:GetAttribute("CharacterArchetype")~=archetype then
+            return {ok=false,error="Select another character through the character menu"}
+        end
+        local accepted,reason
+        if Economy.Enabled then
+            accepted,reason=require(Inventory:WaitForChild("StudioOwnedInventory")).EquipWeaponByModel(player,character,weaponSlug)
+        else
+            local items=require(Inventory:WaitForChild("ItemInventoryService"))
+            local expected=character:GetAttribute("EquippedItemInstanceId")
+            local id=""
+            if weaponSlug~="" then
+                local snapshot,problem=items.RespawnSnapshot(player,character)
+                if not snapshot then return {ok=false,error=problem} end
+                id=Session.WeaponInstanceForModel(snapshot,weaponSlug,expected)
+                if not id then return {ok=false,error="item_not_owned"} end
+            end
+            accepted,reason=items.EquipOwnedItem(player,character,id,expected)
+        end
+        if not accepted then return {ok=false,error=reason} end
+        local override=tonumber(player:GetAttribute("Game1TestAttackRadiusOverride"))
+        if override then character:SetAttribute("AttackRadius",math.clamp(override,1,AttackConfig.MaxAimDistance)) end
+        return {ok=true,archetype=archetype,weaponSlug=weaponSlug,
+            weaponType=tostring(character:GetAttribute("EquippedWeaponType") or "hands"),
+            animationSet=tostring(character:GetAttribute("AnimationWeaponSet") or "hands"),
+            attackRadiusStuds=tonumber(character:GetAttribute("AttackRadius")) or AttackConfig.Range,
+            meleeArcAngleDegrees=tonumber(character:GetAttribute("MeleeArcAngle")) or AttackConfig.MeleeDefaultArcAngle}
     end
 
     player:SetAttribute("SelectedWeaponSlug", weaponSlug)
@@ -308,9 +346,10 @@ function TestLoadoutService.Start()
     radius.OnServerInvoke = setTestAttackRadius
     arc.OnServerInvoke = setTestAttackArc
 
-    Players.PlayerAdded:Connect(bindPlayer)
-    for _, player in ipairs(Players:GetPlayers()) do
-        bindPlayer(player)
+    -- Only legacy non-owned testing may restore its transient model loadout.
+    if not Economy.Enabled and not Economy.SessionOwned then
+        Players.PlayerAdded:Connect(bindPlayer)
+        for _, player in ipairs(Players:GetPlayers()) do bindPlayer(player) end
     end
 end
 

@@ -122,7 +122,7 @@ class BulkPreviewBridge(TestCase):
                     raise AssertionError('Bridge never served command')
                 received.append(command)
                 reply = dict(command, status='placed_all', changed=2,
-                             anchoredPartsVerified=4)
+                             anchoredPartsVerified=4, plantSocketsMigrated=0)
                 with urlopen(Request(base + '/house-placement-result',
                      data=json.dumps(reply).encode('utf-8'),
                      headers={'X-Game1-Token': TOKEN, 'Content-Type': 'application/json'},
@@ -144,7 +144,7 @@ class BulkPreviewBridge(TestCase):
         self.assertEqual(received[1], 200)
         self.assertEqual(received[0]['action'], 'place_all')
         self.assertEqual(received[0]['plotIndex'], 0)
-        self.assertEqual(received[0]['schemaVersion'], 4)
+        self.assertEqual(received[0]['schemaVersion'], 5)
         self.assertEqual([item['plotIndex'] for item in received[0]['targets']], [1, 3])
         self.assertEqual(result['anchoredPartsVerified'], 4)
 

@@ -180,6 +180,15 @@ class UiPresentationIntegrationM443(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     store.update({'mobileUi':bad})
             self.assertEqual(OptionsStore(root).snapshot()['mobileUi'],zoom['mobileUi'])
+            self.assertEqual(zoom['mobileUi']['pinchZoneRightPercent'],83)
+            zone = store.update({'mobileUi': {'pinchZoneRightPercent': 72}})
+            self.assertEqual(zone['mobileUi']['pinchZoneRightPercent'],72)
+            self.assertEqual(zone['mobileUi']['zoomMaxStuds'],32)
+            self.assertIn('pinchZoneRightPercent = 72', (root / 'src/shared/GameOptionsRegistry.luau').read_text(encoding='utf-8'))
+            for invalid in (-1,101,True,'83'):
+                with self.assertRaises(ValueError):
+                    store.update({'mobileUi': {'pinchZoneRightPercent': invalid}})
+            self.assertEqual(OptionsStore(root).snapshot()['mobileUi'],zone['mobileUi'])
 
 
 

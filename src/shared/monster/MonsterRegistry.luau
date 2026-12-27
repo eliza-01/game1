@@ -18,7 +18,7 @@ return table.freeze({
 				aggressive = true,
 				aggroRadiusStuds = 32,
 				riseFromGround = true,
-				attackRadiusStuds = 10,
+				attackRadiusStuds = 13,
 			}),
 			stats = table.freeze({
 				["MaxHP"] = 100,
@@ -49,7 +49,7 @@ return table.freeze({
 				aggressive = false,
 				aggroRadiusStuds = 16,
 				riseFromGround = false,
-				attackRadiusStuds = 3,
+				attackRadiusStuds = 6,
 			}),
 			stats = table.freeze({
 				["MaxHP"] = 100,
@@ -84,7 +84,7 @@ return table.freeze({
 				aggressive = false,
 				aggroRadiusStuds = 16,
 				riseFromGround = false,
-				attackRadiusStuds = 3,
+				attackRadiusStuds = 6,
 			}),
 			stats = table.freeze({
 				["MaxHP"] = 100,
@@ -115,7 +115,7 @@ return table.freeze({
 				aggressive = false,
 				aggroRadiusStuds = 16,
 				riseFromGround = false,
-				attackRadiusStuds = 3,
+				attackRadiusStuds = 6,
 			}),
 			stats = table.freeze({
 				["MaxHP"] = 100,
@@ -146,7 +146,7 @@ return table.freeze({
 				aggressive = false,
 				aggroRadiusStuds = 16,
 				riseFromGround = false,
-				attackRadiusStuds = 30,
+				attackRadiusStuds = 33,
 			}),
 			stats = table.freeze({
 				["MaxHP"] = 100,

@@ -71,7 +71,7 @@ class EconomyCatalog:
             SELECT DISTINCT ON (e.balance_id) e.item_id, e.revision, e.balance_id
             FROM economy_equipment_revisions e
             JOIN economy_items i USING (item_id)
-            WHERE e.balance_id <> '' AND i.retired_at IS NULL
+            WHERE e.kind IN ('weapon','tool') AND e.balance_id <> '' AND i.retired_at IS NULL
               AND e.revision = COALESCE(i.published_revision, i.draft_revision)
             ORDER BY e.balance_id, (i.published_revision IS NOT NULL) DESC, i.item_id
         """).fetchall()
@@ -161,7 +161,7 @@ class EconomyCatalog:
 
     @staticmethod
     def _allocate_sku(db, kind):
-        prefix = {'material': 'MAT', 'weapon': 'WPN', 'tool': 'TOOL', 'currency': 'CUR'}[kind]
+        prefix = {'material': 'MAT', 'weapon': 'WPN', 'tool': 'TOOL', 'armor': 'ARM', 'currency': 'CUR'}[kind]
         row = db.execute("""
             INSERT INTO economy_item_sku_counters VALUES (%s, 1)
             ON CONFLICT (kind) DO UPDATE
@@ -175,11 +175,20 @@ class EconomyCatalog:
         return {row['id']: row for row in source['weapons']}
 
     def _equipment_profiles(self):
-        return {**self._balance_profiles(), **tool_profiles.load(self.root)}
+        source=json.loads((self.root/'config/balance/gameplay.json').read_text(encoding='utf8'))
+        return {**self._balance_profiles(), **tool_profiles.load(self.root), **{r['id']:dict(r,type='armor') for r in source['armor']}}
+
+    def _armor_sets(self):
+        path=self.root/'assets/manifests/armor-equipment.json'
+        return {key:dict(name=row['name'],type=row['type'],archetypes={archetype:True for archetype in row['archetypes']}) for key,row in json.loads(path.read_text(encoding='utf8'))['sets'].items()} if path.exists() else {}
 
     def _check_profile_kind(self, item):
         if item['kind'] in templates.EQUIPMENT_KINDS and item['balanceId']:
             profile = self._equipment_profiles().get(item['balanceId'])
+            if item['kind']=='armor' and (profile is None or profile['type']!='armor'):
+                raise ValueError('Select an Armor balance profile')
+            if profile is not None and profile['type']=='armor' and item['kind']!='armor':
+                raise ValueError('Armor profiles require Armor item type')
             if profile is not None and item['kind'] == 'weapon' and profile['type'] == 'fishing_rod':
                 raise ValueError('Fishing rods require Tool, not Weapon')
 
@@ -214,6 +223,8 @@ class EconomyCatalog:
         if profile is None:
             return None
         grade, required = cls._grade(profile['level'])
+        if profile['type'] == 'armor':
+            return dict(profile,grade=dict(code=grade,requiredLevel=required))
         if profile['type'] == 'fishing_rod':
             return dict(id=profile['id'], level=profile['level'], type=profile['type'],
                         grade=dict(code=grade, requiredLevel=required))
@@ -262,7 +273,9 @@ class EconomyCatalog:
                         'models': sorted(models), 'profiles': sorted(profiles),
                         'modelTypes': {slug: row.get('weapon_type') for slug, row in models.items()},
                          'profileTypes': {identity: row['type'] for identity, row in profiles.items()},
-                        'profileKinds': {identity: 'tool' if row['type']=='fishing_rod' else 'weapon' for identity,row in profiles.items()},
+                        'profileKinds': {identity: 'armor' if row['type']=='armor' else 'tool' if row['type']=='fishing_rod' else 'weapon' for identity,row in profiles.items()},
+                        'armorSets': self._armor_sets(),
+                        'profileNames': {identity: row.get('name',identity) for identity,row in profiles.items()},
                         'profileGrades': {identity: self._grade(row['level'])[0] for identity,row in profiles.items()},
                         'assignableModels': sorted(slug for slug, row in models.items() if self._model_ready(row))},
         }
@@ -291,6 +304,8 @@ class EconomyCatalog:
         item = templates.normalize(payload['item']) if draft else None
         if item is not None:
             self._check_profile_kind(item)
+            if item['kind']=='armor' and item['modelSlug'] and item['modelSlug'] not in self._armor_sets():
+                raise ValueError('Choose a registered Armor Set')
         model_slug = None
         if action == 'model':
             model_slug = templates.text(payload['modelSlug'], 'modelSlug', 64)
@@ -332,7 +347,7 @@ class EconomyCatalog:
                     if not previous:
                         raise ValueError('Item has no registered definition')
                     definition = self._definition(db, item_id, previous)
-                    if definition['kind'] not in templates.EQUIPMENT_KINDS:
+                    if definition['kind'] not in ('weapon','tool'):
                         raise ValueError('Only weapons and tools can bind a model')
                     if not self._model_ready(self._models().get(model_slug)):
                         raise ValueError('Select a current approved weapon or tool model')
@@ -350,7 +365,11 @@ class EconomyCatalog:
                     if definition['kind'] == 'currency':
                         raise ValueError('Registered currency stacks do not need Publish')
                     self._check_profile_kind(definition)
-                    self._check_assets(definition, self._models(), self._equipment_profiles())
+                    if definition['kind']=='armor':
+                        if not self._armor_sets().get(definition['modelSlug'],{}).get('archetypes') or not definition['balanceId']:
+                            raise ValueError('Armor requires a ready visual set and balance profile')
+                    else:
+                        self._check_assets(definition, self._models(), self._equipment_profiles())
                     db.execute('UPDATE economy_items SET published_revision = draft_revision, '
                                'draft_revision = NULL WHERE item_id = %s', (item_id,))
                 elif action == 'retire':
@@ -410,9 +429,23 @@ class EconomyCatalog:
                                        items=[dict(self._item(row), id=row['item_id'], sku=row['sku'],
                                                    retired=row['retired_at'] is not None) for row in rows]))
 
+    def sync_armor_balances(self, db=None, rows=None):
+        if db is None:
+            with self.database.connect() as conn: return self.sync_armor_balances(conn, rows)
+        rows=rows if rows is not None else json.loads((self.root/'config/balance/gameplay.json').read_text(encoding='utf8'))['armor']
+        for row in rows:
+            grade,required=self._grade(row['level'])
+            db.execute("""INSERT INTO economy_armor_balance_profiles VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                ON CONFLICT(balance_id) DO UPDATE SET name=excluded.name,level=excluded.level,grade_code=excluded.grade_code,
+                required_level=excluded.required_level,rarity=excluded.rarity,hp=excluded.hp,damage=excluded.damage,
+                attack_speed_delta=excluded.attack_speed_delta,run_speed_delta=excluded.run_speed_delta,crit_chance=excluded.crit_chance,price=excluded.price""",
+                (row['id'],row['name'],row['level'],grade,required,row['rarity'],row['hp'],row['damage'],row['attackSpeedDelta'],row['runSpeedDelta'],row['critChance'],row['price']))
+
     def export(self):
         with self.database.connect() as db:
-            data = self._projection(db, self._state(db, lock=True))
+            state=self._state(db, lock=True)
+            self.sync_armor_balances(db)
+            data = self._projection(db, state)
             atomic_text(self.root / templates.MANIFEST, templates.encoded(data))
             atomic_text(self.root / templates.RUNTIME, templates.compiled(data))
 

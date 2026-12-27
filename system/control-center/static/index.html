@@ -159,12 +159,12 @@
 <section class="ca-registry" aria-label="Зарегистрированные персонажи">
 <div class="ca-section-heading"><div><h4>Зарегистрированные персонажи</h4><small class="hint">Выбор стартовой сборки — Database → Main → Character.</small></div>
 <div class="actions"><button id="ca-new" class="primary" type="button">New character</button><button id="ca-refresh" type="button">Refresh</button></div></div>
-<div class="table-wrap"><table><thead><tr><th>character</th><th>rig</th><th>gender</th><th>armor set</th><th>readiness / missing</th><th>actions</th></tr></thead><tbody id="ca-rows"></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>character</th><th>rig</th><th>gender</th><th>default armor</th><th>readiness / missing</th><th>actions</th></tr></thead><tbody id="ca-rows"></tbody></table></div>
 </section>
 <section id="ca-editor-section" class="ca-editor" aria-label="Редактор сборки">
 <div class="ca-section-heading"><h4>Редактор персонажа</h4></div>
 <div id="ca-editor-summary" class="character-flow-note" role="status" aria-live="polite">Выберите персонажа или создайте новый.</div>
-<div class="ca-grid ca-identity-grid"><label>Character ID<input id="ca-id" autocomplete="off"></label><label>Display name<input id="ca-name"></label><label>Rig<select id="ca-rig"></select></label><label>Armor set<select id="ca-set"></select></label><label>Gender<select id="ca-gender"><option value="male">Male</option><option value="female">Female</option></select></label></div>
+<div class="ca-grid ca-identity-grid"><label>Character ID<input id="ca-id" autocomplete="off"></label><label>Display name<input id="ca-name"></label><label>Rig<select id="ca-rig"></select></label><label>Default armor (visual only)<select id="ca-set"></select></label><label>Gender<select id="ca-gender"><option value="male">Male</option><option value="female">Female</option></select></label></div>
 <div id="ca-parts" class="ca-parts-grid"></div>
 <div id="ca-mix" class="character-flow-note ca-outfit-state" aria-live="polite"></div>
 <div id="ca-readiness" class="character-flow-note ca-readiness-state" aria-live="polite"></div>
@@ -1642,7 +1642,7 @@
   <div class="items-toolbar">
     <button id="items-unpublished" type="button" aria-controls="items-rows" aria-pressed="false" disabled>Unpublished</button>
     <input id="items-search" type="search" placeholder="SKU / name / slug / ID" aria-label="Search items">
-    <select id="items-filter-kind" aria-label="Filter by item type"><option value="">All types</option><option value="material">Material</option><option value="weapon">Weapon</option><option value="tool">Tool</option><option value="currency">Currency</option><option value="fish">Fish</option></select>
+    <select id="items-filter-kind" aria-label="Filter by item type"><option value="">All types</option><option value="material">Material</option><option value="weapon">Weapon</option><option value="tool">Tool</option><option value="armor">Armor</option><option value="currency">Currency</option><option value="fish">Fish</option></select>
     <select id="items-filter-status" aria-label="Filter by publication status">
       <option value="">All statuses</option><option value="unpublished">Unpublished</option><option value="changes">Published with draft changes</option><option value="published">Published</option><option value="retired">Retired</option>
     </select>

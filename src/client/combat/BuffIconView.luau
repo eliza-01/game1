@@ -9,6 +9,8 @@ function View.Create(parent: Instance,row: any,size: number,zIndex: number?,squa
         local stroke=Instance.new("UIStroke"); stroke.Color=row.color; stroke.Thickness=1.5; stroke.Parent=frame
     end
     local key="status."..row.id
+    local familyKey=if row.grade and row.effect then "status.skill_"..row.effect.."_d" else nil
+    if familyKey and not HudIcons.Has(key) and HudIcons.Has(familyKey) then key=familyKey end
     if HudIcons.Has(key) then
         -- Explicit editor assignment always wins. The shared atlas renderer
         -- handles fetch/preload/late readiness and never overlays a legacy mask.

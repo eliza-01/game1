@@ -19,8 +19,8 @@ function Grade.Color(grade: string?): Color3?
 end
 
 function Grade.Weapon(item): string?
-    if not item or item.kind ~= "weapon" then return nil end
-    local profile = Balance.Weapon(item.balanceId)
+    if not item or (item.kind ~= "weapon" and item.kind ~= "armor") then return nil end
+    local profile = if item.kind=="armor" then Balance.Armor(item.balanceId) else Balance.Weapon(item.balanceId)
     if not profile or type(profile.level) ~= "number" then return nil end
     return Balance.Grade.ForLevel(profile.level)
 end

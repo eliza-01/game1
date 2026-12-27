@@ -15,7 +15,7 @@ end
 function Hud.Start(gui: ScreenGui,plate: Frame)
     -- Display-only layers: UiInputGuard must ignore these and their descendants,
     -- including the fullscreen receipt canvas even when no buffs are active.
-    local strip=Instance.new("Frame"); strip.Name="BuffStrip"; strip.BackgroundTransparency=1; strip.Size=UDim2.fromOffset(132,42)
+    local strip=Instance.new("Frame"); strip.Name="BuffStrip"; strip.BackgroundTransparency=1; strip.Size=UDim2.fromOffset(165,42)
     strip.Active=false; strip:SetAttribute("WorldInputPassthrough", true); strip.Parent=gui
     -- Receipts must render ABOVE the shop (DisplayOrder 60), not behind its backdrop.
     local receiptGui=Instance.new("ScreenGui")
@@ -39,7 +39,7 @@ function Hud.Start(gui: ScreenGui,plate: Frame)
         toast.Position=UDim2.new(.5,-100,.34,math.min(ordinal-1,3)*52)
         local text=label(toast,17); text.Position=UDim2.fromOffset(58,0); text.Size=UDim2.fromOffset(220,48); text.TextXAlignment=Enum.TextXAlignment.Left; text.TextColor3=row.color; text.ZIndex=7
         local gain=tonumber(character:GetAttribute("BuffGain_"..row.effect)) or 0
-        text.Text=string.format("%s  +%g %s",row.name,math.round(gain*100)/100,row.unit)
+        text.Text=string.format("%s %s  +%g %s",row.name,row.grade,math.round(gain*100)/100,row.unit)
         slot.toast=toast
         task.delay(1.1,function()
             if slots[row.effect]~=slot or slot.toast~=toast or not toast.Parent then return end
@@ -61,23 +61,27 @@ function Hud.Start(gui: ScreenGui,plate: Frame)
         if not character or character:GetAttribute("LifeState")~="Alive" then if next(slots) then reset() end; return end
         local left=plate.AbsolutePosition.X+plate.AbsoluteSize.X+8
         -- Keep right-of-HP on desktop; use the leftward strip below the bar
-        -- only when a narrow screen cannot fit four readable icons.
+        -- only when a narrow screen cannot fit five readable icons.
         local width=receipts.AbsoluteSize.X
         local top=plate.AbsolutePosition.Y
-        if left+132>width then left=math.max(4,width-136); top=top+plate.AbsoluteSize.Y+43 end
+        if left+165>width then left=math.max(4,width-169); top=top+plate.AbsoluteSize.Y+43 end
         strip.Position=UDim2.fromOffset(left-receipts.AbsolutePosition.X,top-receipts.AbsolutePosition.Y)
         local now=workspace:GetServerTimeNow(); local index=0
-        for _,row in ipairs(Buffs.Rows) do
+        for _,family in ipairs(Buffs.Rows) do
+            local row=Buffs.ById[character:GetAttribute("BuffSkill_"..family.effect)] or family
             local untilTime=tonumber(character:GetAttribute("BuffUntil_"..row.effect)) or 0
             local slot=slots[row.effect]
             if untilTime<=now then
                 if slot then if slot.toast then slot.toast:Destroy() end; slot.icon:Destroy(); slot.timer:Destroy(); slots[row.effect]=nil end
             else
                 index+=1
+                if slot and slot.skillId~=row.id then
+                    if slot.toast then slot.toast:Destroy() end;slot.icon:Destroy();slot.timer:Destroy();slot=nil
+                end
                 if not slot then
                     local tile=icon(strip,row,28); tile.Visible=false
                     local timer=label(strip,10); timer.Size=UDim2.fromOffset(28,12); timer.Visible=false
-                    slot={icon=tile,timer=timer}; slots[row.effect]=slot
+                    slot={icon=tile,timer=timer,skillId=row.id}; slots[row.effect]=slot
                 end
                 if slot.untilTime~=untilTime then
                     slot.untilTime=untilTime

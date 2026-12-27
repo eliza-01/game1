@@ -23,7 +23,7 @@ FIELDS = {
     'weapons': {'level': (1, 35), 'damage': (0, 1000000), 'price': (0, 100000000),
                 'attackSpeedDelta': (-100, 200), 'critChance': (0, 50), 'radius': (1, 420), 'arc': (1, 360),
                 'upgradePrice': (0, 100000000)},
-    'armor': {'level': (1, 35), 'hp': (0, 1000000), 'price': (0, 100000000)},
+    'armor': {'level': (1, 100), 'hp': (0, 1000000), 'price': (0, 100000000), 'damage': (0, 1000000), 'attackSpeedDelta': (-100, 200), 'runSpeedDelta': (-100, 200), 'critChance': (0, 50)},
     'monsters': {'level': (1, 35), 'hp': (1, 1000000), 'damage': (0, 1000000),
                  'xp': (0, 100000000), 'critChance': (0, 50), 'attackRange': (1, 100), 'attackSpeed': (1, 400), 'attackDelayMs': (0, 5000), 'runSpeed': (1, 400), 'aggroRadiusStuds': (0, 10000)},
 }
@@ -57,6 +57,8 @@ def validate(data):
         if group == 'monsters':
             if not reference_count <= len(rows) <= 9999:
                 raise ValueError('Monsters: 70 reference profiles required; max 9999 profiles')
+        elif group == 'armor':
+            if not counts[group] <= len(rows) <= 999: raise ValueError('Armor: retain calibration profiles; max 999 profiles')
         elif len(rows) != counts[group]:
             raise ValueError(f'{group}: expected {counts[group]} rows')
         for i, row in enumerate(rows, 1):
@@ -64,6 +66,8 @@ def validate(data):
             if group == 'monsters':
                 extra |= {'type','nameEn','nameRu','aggressive','deathChase','rarity'}
                 if isinstance(row, dict) and 'combatType' in row: extra.add('combatType')
+            if group == 'armor':
+                extra |= {'name', 'rarity'}
             if group == 'weapons':
                 extra |= {'type','rarity'}
                 if isinstance(row, dict) and row.get('type') == 'dualswords': extra.add('recipe')
@@ -97,6 +101,8 @@ def validate(data):
                     raise ValueError('Invalid monster combat type')
                 if combat_type == 'ranged' and row['attackRange'] < 8:
                     raise ValueError('Ranged attack range must be at least 8 studs')
+            if group == 'armor' and (row['rarity'] not in RARITIES or not isinstance(row['name'],str) or not 1<=len(row['name'].strip())<=80):
+                raise ValueError('Invalid armor name / rarity')
             if group == 'weapons' and (row['type'] not in TYPES or row['rarity'] not in RARITIES):
                 raise ValueError('Invalid weapon type / rarity')
             if group == 'weapons' and row['type'] == 'axe':
@@ -287,6 +293,9 @@ def migrate_saved_monster_delays(data):
         if not isinstance(row, dict):
             raise ValueError('Invalid monster row in balance snapshot')
         row.setdefault('attackDelayMs', 300)
+    skill_balance.migrate_graded_buffs(normalized)
+    for row in normalized.get('armor', []):
+        for k,v in dict(name='Calibration '+row['id'], rarity='common', damage=0, attackSpeedDelta=0, runSpeedDelta=0, critChance=0).items(): row.setdefault(k,v)
     return normalized
 
 
@@ -335,6 +344,8 @@ def save(data, expected, models, monsters):
         previous = load()
         if digest(previous) != expected: raise ValueError('Balance changed elsewhere; refresh')
         data = validate(data)
+        if len(data['armor']) < len(previous['armor']):
+            raise ValueError('Armor deletion is not supported; existing IDs must be preserved')
         if len(data['monsters']) < len(previous['monsters']):
             raise ValueError('Monster deletion is not supported; existing IDs must be preserved')
         check_bindings(data, models, monsters)

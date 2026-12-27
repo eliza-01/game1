@@ -5,6 +5,6 @@ function Ownership.IsStack(item)
         or (item.kind == "currency" and item.subtype == "stack"))
 end
 function Ownership.IsUnique(item)
-    return type(item) == "table" and (item.kind == "weapon" or item.kind == "tool")
+    return type(item) == "table" and (item.kind == "weapon" or item.kind == "tool" or item.kind == "armor")
 end
 return table.freeze(Ownership)

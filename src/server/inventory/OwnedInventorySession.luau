@@ -4,6 +4,8 @@ local RS = game:GetService("ReplicatedStorage")
 local Kind = require(RS:WaitForChild("Game1Shared"):WaitForChild("items"):WaitForChild("OwnershipKind"))
 local Session = {}
 local EQUIPPED = "EquippedItemInstanceId"
+local ARMOR = "EquippedArmorInstanceId"
+local function armorService() return require(script.Parent.Parent:WaitForChild("character"):WaitForChild("ArmorEquipService")) end
 local function natural(value: any): boolean
     return type(value) == "number" and value >= 1 and value < 2 ^ 31 and value % 1 == 0
 end
@@ -41,7 +43,7 @@ function Session.Project(data: any, catalog: any, weapons: any, capacity: number
         slots[record.slot] = true
         local weapon = visuals[record.itemId]
         if weapon == nil and gear then
-            weapon = weapons.ResolveItem(item) or false
+            weapon = (if item.kind=="armor" then armorService().ResolveItem(item) else weapons.ResolveItem(item)) or false
             visuals[record.itemId] = weapon
         end
         local usable = weapon ~= false and weapon ~= nil
@@ -65,6 +67,10 @@ function Session.Use(character: Model, instanceId: string, snapshot: any, weapon
     local nextItem = snapshot.instances[instanceId]
     if not nextItem then return false, "item_not_owned" end
     if not nextItem.view.equippable then return false, "item_equipment_unavailable" end
+    if nextItem.item.kind=="armor" then
+        if character:GetAttribute(ARMOR)==instanceId then return true,nil end
+        return armorService().Apply(character,nextItem.item,instanceId)
+    end
     local equipped = character:GetAttribute(EQUIPPED)
     if equipped == instanceId and character:GetAttribute("EquippedWeaponSlug") == nextItem.item.modelSlug
         and character:GetAttribute("EquippedWeaponBalanceId") == nextItem.item.balanceId
@@ -83,10 +89,22 @@ function Session.Use(character: Model, instanceId: string, snapshot: any, weapon
     return false, "equip_failed"
 end
 
+function Session.ClearExpected(character: Model, weapons: any, expected: any): (boolean,string?)
+    if expected~=nil and character:GetAttribute(ARMOR)==expected then return armorService().Apply(character,nil,nil) end
+    if expected~=nil and character:GetAttribute(EQUIPPED)~=expected then return false,"equipment_changed" end
+    Session.Clear(character,weapons)
+    return true,nil
+end
 function Session.Reconcile(character: Model, snapshot: any, weapons: any)
     local equipped = character:GetAttribute(EQUIPPED)
     local row = if equipped then snapshot.instances[equipped] else nil
     if equipped and (not row or not row.view.equippable) then Session.Clear(character, weapons) end
+    Session.ReconcileArmor(character,snapshot)
+end
+function Session.ReconcileArmor(character: Model,snapshot: any)
+    local armor=character:GetAttribute(ARMOR)
+    local armorRow=armor and snapshot.instances[armor]
+    if armor and (not armorRow or not armorRow.view.equippable or armorRow.item.kind~="armor") then armorService().ClearInvalid(character) end
 end
 
 return table.freeze(Session)

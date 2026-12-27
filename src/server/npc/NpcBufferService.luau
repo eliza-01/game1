@@ -36,7 +36,7 @@ function Service.Open(player, npc, id)
         or player:GetAttribute("CharacterCreationPending") == true then return false end
     local offers = {}
     for _, offer in ipairs(row.offers or {}) do
-        if type(offer) == "table" and BufferEffects.Resolve(offer.effect)
+        if type(offer) == "table" and BufferEffects.Resolve(offer.effect,player.Character)
             and type(offer.price) == "number" and offer.price >= 0
             and offer.price <= 1000000000 and offer.price % 1 == 0 then
             table.insert(offers, {effect=offer.effect, price=offer.price})
@@ -46,14 +46,15 @@ function Service.Open(player, npc, id)
     opened:FireClient(player, npc, tostring(row.title or "Buffer"), offers)
     return true
 end
-local function buy(player, effect)
+local function buy(player, effect, skillId)
     local session = sessions[player]
     if not session or not valid(player, session) then return {ok=false,message="Move closer to the buffer"} end
     local character = session.character
     if not BufferEffects.CanReceive(character) then
         return {ok=false,message="Cannot receive buffs now"}
     end
-    local definition = BufferEffects.Resolve(effect)
+    local definition = BufferEffects.Resolve(effect,character)
+    if not definition or definition.id~=skillId then return {ok=false,message="Buff grade unavailable for your level"} end
     local row = profile(session.npc, session.id)
     local price
     for _, offer in ipairs(row.offers or {}) do
@@ -85,10 +86,10 @@ function Service.Start()
     local remotes = RS:WaitForChild("Game1Remotes")
     opened = Instance.new("RemoteEvent"); opened.Name = "NpcBufferOpen"; opened.Parent = remotes
     purchase = Instance.new("RemoteFunction"); purchase.Name = "NpcBufferPurchase"; purchase.Parent = remotes
-    purchase.OnServerInvoke = function(player, effect)
+    purchase.OnServerInvoke = function(player, effect, skillId)
         if busy[player] then return {ok=false,message="Please wait"} end
         busy[player]=true
-        local ok, response = pcall(buy, player, effect)
+        local ok, response = pcall(buy, player, effect, skillId)
         busy[player]=nil
         if not ok then warn("[game1][buffer] "..tostring(response)); return {ok=false,message="Purchase failed"} end
         return response

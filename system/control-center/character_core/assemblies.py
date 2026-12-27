@@ -150,6 +150,23 @@ class CharacterAssemblies:
         result['fingerprint']=hashlib.sha256(json.dumps(result,sort_keys=True).encode()).hexdigest()[:24]
         return result
 
+    def refresh_rig_metadata(self):
+        """Keep cached character skeleton fields aligned with the actual published recipe rig."""
+        with connect(self.db) as db:
+            db.execute('BEGIN IMMEDIATE')
+            for row in db.execute("SELECT * FROM characters WHERE visual_mode='assembly'").fetchall():
+                recipe = json.loads(row['assembly_json'])
+                rig = published_rig(self.components, recipe.get('rig_id'), recipe.get('rig_revision'))
+                if not rig or rig['revision'] != rig['published_revision'] or not str(rig['model_asset_id']).isdigit():
+                    continue
+                if row['skeleton_signature'] == rig['content_sha256']:
+                    continue
+                bones = json.loads(rig['metadata_json'])['bones']
+                skeleton = json.dumps({'bones': [dict(name=b['name'], parent=b['parent'], matrixLocal=b['matrix']) for b in bones]})
+                db.execute("""UPDATE characters SET armature_name=?,bone_count=?,skeleton_signature=?,
+                    skeleton_structure_signature=?,skeleton_json=? WHERE id=?""",
+                    (rig['id']+'_armature', len(bones), rig['content_sha256'], rig['content_sha256'], skeleton, row['id']))
+
     def decorate(self,row):
         try:recipe=json.loads(row['assembly_json'])
         except (TypeError,ValueError):recipe={}

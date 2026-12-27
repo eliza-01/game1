@@ -151,6 +151,13 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         visual.Button.Size = UDim2.fromOffset(Panel.SlotSize,Panel.SlotSize)
         visual.Button.Position = UDim2.fromOffset(panel.HandX+(i-1)*(Panel.SlotSize+9),0)
     end
+    local armorVisual=SlotVisual.Create(panel.ArmorSlot,"ArmorItem",4,SLOT_THEME,config.StubLetters,nil,"GearUpper")
+    armorVisual.Button.Size=UDim2.fromScale(1,1)
+    armorVisual.Button.Position=UDim2.fromOffset(0,0)
+    panel.ArmorSlotIcon.Visible=false
+    panel.ArmorSlot.BackgroundTransparency=1
+    panel.ArmorSlot:FindFirstChildOfClass("UIStroke").Enabled=false
+    hands.armor=armorVisual.Button
     local handHint = createHandHint(gui,hands.left)
     local grid = panel.Grid
     local itemGrid = Instance.new("Frame")
@@ -369,6 +376,9 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         economy_busy = {"Inventory busy. Reopen to refresh.", "Инвентарь занят. Откройте снова."},
         economy_catalog_outdated = {"Sync the published Items catalog", "Синхронизируйте опубликованный каталог Items"},
         item_not_owned = {"Item no longer belongs to this character", "Предмет больше не у этого персонажа"},
+        armor_level_required = {"Higher character level required", "Требуется более высокий уровень"},
+        armor_rig_unavailable = {"This armor is unavailable for this character", "Этот комплект недоступен для персонажа"},
+        armor_model_unavailable = {"Armor model is unavailable", "Модель брони недоступна"},
         item_equipment_unavailable = {"Item model or balance is unavailable", "Модель или баланс предмета недоступны"},
         equip_failed = {"Could not equip item", "Не удалось экипировать предмет"},
     }
@@ -596,12 +606,12 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     end
     local inventoryPage = 1
     local keyRows = {}
-    local lastBindings, lastEquipped, lastHands
+    local lastBindings, lastEquipped, lastHands, lastArmor
     function view.InventoryItem(bindings, index)
         local item = bindings.Item(index)
-        if item and (not lastEquipped or (item.instanceId or (not owned and item.weaponType and item.slug)) ~= lastEquipped) and (activeTab == "all"
+        if item and (not lastEquipped or (item.instanceId or (not owned and item.weaponType and item.slug)) ~= lastEquipped) and (not lastArmor or item.instanceId~=lastArmor) and (activeTab == "all"
             or activeTab == "materials" and (item.kind == "material" or item.kind == "currency" or not item.kind and item.itemId ~= nil)
-            or activeTab == "gear" and (item.kind == "tool" or item.kind == "weapon" or item.weaponType ~= nil)) then
+            or activeTab == "gear" and (item.kind == "tool" or item.kind == "weapon" or item.kind == "armor" or item.weaponType ~= nil)) then
             return item
         end
         return nil
@@ -710,6 +720,8 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     end)
     local handItems = {}
     refreshHandFrames=function(uiScale)
+        armorVisual.Resize(panel.ArmorSlot.Size.X.Offset,uiScale,if touchLayout then Panel.GearIconSize else nil)
+        setItemFrame(armorVisual,handItems.armor,uiScale,true,if handItems.armor then SELECTED else Panel.EquipmentStyle.Border)
         for hand,visual in pairs(handVisuals) do
             local row=handItems[hand]
             setItemFrame(visual,row,uiScale,true,if touchLayout then BORDER elseif row then SELECTED else Panel.EquipmentStyle.Border)
@@ -762,8 +774,10 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     function view.SetLeftSkillHover(value) handHint.SetHover(value) end
     function view.ShowLeftSkillHint() handHint.Flash() end
     function view.ClearLeftSkillHint() handHint.Reset() end
-    function view.Render(bindings, equipped, layout)
-        lastBindings,lastEquipped,lastHands = bindings,equipped,layout
+    function view.Render(bindings, equipped, layout, equippedArmor)
+        lastBindings,lastEquipped,lastHands,lastArmor = bindings,equipped,layout,equippedArmor
+        handItems.armor=equippedArmor and bindings.Find(equippedArmor) or nil
+        armorVisual.Draw(handItems.armor)
         local dressed = equipped and bindings.Find(equipped)
         local main = if layout=="left" or layout=="both_left" then "left" elseif layout=="right" or layout=="both_right" then "right" else nil
         local both = layout=="both_left" or layout=="both_right"
@@ -779,7 +793,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
             local item = bindings.BoundItem(i)
             visual.Draw(item)
             trackSkill(hotbarSkills, visual, if visual.Button.Visible then item else nil)
-            if item and (item.instanceId or item.slug) == equipped then
+            if item and ((item.instanceId or item.slug) == equipped or (item.instanceId~=nil and item.instanceId==equippedArmor)) then
                 visual.Button.BackgroundColor3 = Panel.ButtonStyle.SelectedFill
             end
         end
@@ -820,7 +834,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
     function view.SetTouchLayout(touch)
         setTouchLayout(touch)
         if touch and (activeTab == "gear" or activeTab == "materials") then view.SetTab("all") end
-        if lastBindings then view.Render(lastBindings,lastEquipped,lastHands) end
+        if lastBindings then view.Render(lastBindings,lastEquipped,lastHands,lastArmor) end
     end
     view.SetTab(activeTab)
     for key, tab in panel.Tabs do
@@ -830,7 +844,7 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         drawStatus()
         popup.Relocalize()
         handHint.Relocalize()
-        if lastBindings then view.Render(lastBindings,lastEquipped,lastHands) end
+        if lastBindings then view.Render(lastBindings,lastEquipped,lastHands,lastArmor) end
     end)
     gui.Destroying:Connect(function() locale:Disconnect(); handHint.Reset() end)
     function view.Drag(item, position, source)
@@ -856,6 +870,9 @@ function View.Create(wallet, plate, config, shortcutsEnabled, owned, sessionOwne
         local p,size = button.AbsolutePosition,button.AbsoluteSize
         return button.Visible and p~=nil and size~=nil
             and position.X>=p.X and position.X<p.X+size.X and position.Y>=p.Y and position.Y<p.Y+size.Y
+    end
+    function view.IsArmorTarget(position)
+        return panel.Root.Visible and view.Contains(hands.armor,position)
     end
     function view.IsHandTarget(position)
         return panel.Root.Visible and (view.Contains(hands.left,position) or view.Contains(hands.right,position))

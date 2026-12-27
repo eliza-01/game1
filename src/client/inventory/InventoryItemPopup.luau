@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local Catalog = require(Shared:WaitForChild("items"):WaitForChild("ItemCatalog"))
 local Rarity=require(Shared:WaitForChild("items"):WaitForChild("ItemRarity"))
 local ItemGrade=require(Shared:WaitForChild("items"):WaitForChild("ItemGrade"))
+local Balance=require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Bindings=require(script.Parent:WaitForChild("HotbarBindings"))
 local Quantity=require(script.Parent:WaitForChild("ItemQuantity"))
@@ -314,6 +315,14 @@ function Popup.Create(gui, buttonStyle, inventoryPanel)
         quality.Visible=type(q)=="number" and q%1==0 and q>=1 and q<=5
         if quality.Visible then
             for i,star in ipairs(stars) do star.TextColor3=if i<=q then QUALITY_GOLD else QUALITY_EMPTY end
+        end
+        if template and template.kind=="armor" then
+            local armor=Balance.Armor(template.balanceId)
+            if armor then
+                local _,required=Balance.Grade.ForLevel(armor.level)
+                summary.Visible=true
+                summary.Text="LVL "..required.." | HP +"..armor.hp.." | ATK +"..(armor.damage or 0)
+            end
         end
         local canUpgrade=type(item.upgradeScrollId)=="number" and type(item.upgradeMax)=="number"
         if canUpgrade then

@@ -8,6 +8,10 @@ function Rarity.DefinedTier(item): string?
     if type(item)=="table" then
         local species=Fish.Get(item.slug)
         if species then return species.rarity end
+        if item.kind=="armor" then
+            local profile=Balance.Armor(item.balanceId)
+            if profile and Palette.Get(profile.rarity) then return profile.rarity end
+        end
         if item.kind=="weapon" or item.kind=="tool" then
             local profile=Balance.Weapon(item.balanceId)
             if profile and Palette.Get(profile.rarity) then return profile.rarity end

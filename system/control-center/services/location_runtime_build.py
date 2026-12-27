@@ -700,6 +700,15 @@ class RuntimePlaceBuilder:
         _source_size(source)
         source_digest = _sha(source)
         tree = _parse(source)
+        # Discard vetted editor animation trees immediately in this detached
+        # parse, before expensive whole-Place scans; the source stays intact.
+        from .runtime_animation_authoring import strip as strip_animations
+        _, animation_authoring = strip_animations(tree)
+        # Validate canonical sockets while the source still contains previews.
+        from .house_socket_validation import assert_canonical_plants
+        assert_canonical_plants(_model_paths(tree.getroot()))
+        from .runtime_plot_previews import strip as strip_plot_previews
+        _, plot_previews = strip_plot_previews(tree)
         _, authoring_root, authoring_refs = _authoring_marker_root(tree)
         scripts = self._verify_scripts(tree)
         from .torch_runtime_validation import inventory as torch_inventory
@@ -712,8 +721,6 @@ class RuntimePlaceBuilder:
         selected = _verify(tree, rows, targets)
         streamed, resident_extra = _split_extra(selected)
         from .house_runtime_compilation import inspect as inspect_houses, payload as house_payload
-        from .house_socket_validation import assert_canonical_plants
-        assert_canonical_plants(_model_paths(tree.getroot()))
         house_rows = inspect_houses(tree, house_inputs or {})
         prepared_houses = house_payload(house_rows, house_inputs) if house_rows else None
         # Explicitly report placed houses that remain FULL Workspace instances.
@@ -743,6 +750,8 @@ class RuntimePlaceBuilder:
                 'counts': {slug: sum(r['slug'] == slug for r in streamed) for slug in sorted({r['slug'] for r in streamed})},
                 'sourceBytes': source.stat().st_size,
                 'authoringMarkersToStrip': len(authoring_refs),
+                'animationAuthoringToStrip': animation_authoring,
+                'plotPreviewsToStrip': plot_previews,
                 'waterSurfaceCount': len(waters),
                 'landmarkRangeCount': len(landmark_ranges), 'landmarkResidentCount': len(landmark_residents),
                 'blockFireCount': len(torches),
@@ -759,6 +768,15 @@ class RuntimePlaceBuilder:
         tree = _parse(self.source)
         if _sha(self.source) != expected_sha:
             raise ValueError('Source XML changed during preparation; run Preflight again')
+        before_refs = [node.get('referent') for node in _items(tree.getroot())]
+        from .runtime_animation_authoring import strip as strip_animations
+        animation_refs, animation_authoring = strip_animations(tree)
+        if animation_authoring != meta['animationAuthoringToStrip']:
+            raise ValueError('Animation authoring cleanup plan changed during preparation')
+        from .runtime_plot_previews import strip as strip_plot_previews
+        preview_refs, plot_previews = strip_plot_previews(tree)
+        if plot_previews != meta['plotPreviewsToStrip']:
+            raise ValueError('Plot preview cleanup plan changed during preparation')
         if self._verify_scripts(tree) != {k: meta[k] for k in ('scriptCount', 'scriptSha256', 'gameplayAtlasId') if k in meta}:
             raise ValueError('Runtime scripts changed during preparation; run Preflight again')
         from .torch_runtime_validation import inventory as torch_inventory
@@ -787,8 +805,7 @@ class RuntimePlaceBuilder:
             if _sha(backup) != expected_sha:
                 raise RuntimeError('Backup checksum failed; no Runtime Place generated')
             # Runtime copy retains each root Model and server collision Parts.
-            before_refs = [node.get('referent') for node in _items(tree.getroot())]
-            removed_refs = set()
+            removed_refs = set(animation_refs) | preview_refs
             from .runtime_visual_proxy import convert as proxy_visual
             for _row, model, mesh in matched:
                 if isinstance(mesh, list):
@@ -820,6 +837,10 @@ class RuntimePlaceBuilder:
             # Verify that all intended stripped MeshParts are absent and all
             # Collision Parts still exist, from a fresh parse on disk.
             rebuilt = _parse(runtime)
+            from .runtime_animation_authoring import assert_absent as assert_animations_absent
+            assert_animations_absent(rebuilt)
+            from .runtime_plot_previews import assert_absent as assert_previews_absent
+            assert_previews_absent(rebuilt)
             if torch_inventory(rebuilt) != source_torches:
                 raise RuntimeError('Block Fire properties/texture lost during Runtime compilation')
             if water_inventory(rebuilt) != source_waters:
@@ -918,7 +939,10 @@ class RuntimePlaceBuilder:
                 'landmarkRangeCount': meta['landmarkRangeCount'], 'landmarkResidentCount': meta['landmarkResidentCount'],
                 'retainedCollisionModels': retained_collision_models,
                 'retainedPlacementRoots': len(rows) + len(resident_extra),
-                'removedAuthoringInstances': len(authored_refs), 'publishAllowed': False,
+                'removedAuthoringInstances': len(authored_refs),
+                'removedAnimationAuthoring': animation_authoring,
+                'removedPlotPreviews': plot_previews,
+                'sourceBytes': meta['sourceBytes'], 'runtimeBytes': runtime.stat().st_size, 'publishAllowed': False,
                 'placements': rows,
             }
             (build_dir / 'placement_manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
@@ -935,6 +959,9 @@ class RuntimePlaceBuilder:
                 'landmarkRangeCount': meta['landmarkRangeCount'], 'landmarkResidentCount': meta['landmarkResidentCount'],
                 'runtimeVisualMarker': RUNTIME_MANIFEST_NAME,
                 'removedAuthoringInstances': len(authored_refs),
+                'removedAnimationAuthoring': animation_authoring,
+                'removedPlotPreviews': plot_previews,
+                'sourceBytes': meta['sourceBytes'], 'runtimeBytes': runtime.stat().st_size,
                 'streamingModes': runtime_payload['modes'], 'workspace': settings['workspace'], 'light': settings['light'], 'characters': settings['characters'],
                 'publishAllowed': False,
                 'note': 'Draft only: bounded client FULL/LOD1 pilot embedded; Studio and mobile validation NOT_RUN; publish gate closed',
@@ -949,6 +976,9 @@ class RuntimePlaceBuilder:
                 'blockFireCount': meta['blockFireCount'], 'blockFireTextureIds': meta['blockFireTextureIds'],
                 'landmarkRangeCount': meta['landmarkRangeCount'], 'landmarkResidentCount': meta['landmarkResidentCount'],
                     'removedAuthoringInstances': len(authored_refs),
+                'removedAnimationAuthoring': animation_authoring,
+                'removedPlotPreviews': plot_previews,
+                'sourceBytes': meta['sourceBytes'], 'runtimeBytes': runtime.stat().st_size,
                     'publishAllowed': False}
         except Exception:
             # On error keep no misleading partial runtime artefacts.

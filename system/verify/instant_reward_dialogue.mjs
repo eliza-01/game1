@@ -742,7 +742,14 @@ local part={id=a.id,title=a.title,status="active",description="Walk to the guard
 local function preset(status,rev)
     local summary,detail=table.clone(a),table.clone(part)
     summary.status,detail.status=status,status
-    if status~="active" then summary.objectiveIndex,summary.currentCount,summary.currentGoal=nil,nil,nil end
+    if status~="active" then
+        summary.objectiveIndex,summary.currentCount,summary.currentGoal=nil,nil,nil
+        detail.objectives={}
+        for i,step in ipairs(part.objectives) do
+            local completed=table.clone(step);completed.status="completed";completed.current=completed.count
+            detail.objectives[i]=completed
+        end
+    end
     return {snapshot={ready=true,revision=rev,trackedQuestId=if status~="completed" then a.id else nil,quests={summary},completedTotal=if status=="completed" then 1 else 0},
         detail={ready=true,revision=rev,quest=detail}}
 end
@@ -777,6 +784,9 @@ end
 current="en-us"
 journal.Open()
 local journalGui=assert(pg:FindFirstChild("Game1QuestJournal"))
+local journalBackdrop=journalGui:WaitForChild("JournalBackdrop")
+assert(not journalBackdrop.Active and not journalBackdrop.Interactable and journalBackdrop:GetAttribute("WorldInputPassthrough")==true)
+assert(not mod("NpcModal").IsOpen(),"Personal quest journal must not suppress world input")
 local panel=journalGui:WaitForChild("JournalWindow")
 local journalScroll=panel:WaitForChild("JournalScroll")
 local rows=journalScroll:WaitForChild("JournalEntries")

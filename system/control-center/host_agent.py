@@ -239,6 +239,14 @@ try:
 except (OSError, ValueError, TypeError) as exc:
     print(f'[sound mixer] Export failed; correct manifest before Runtime build: {exc}')
 native_layers = NativeLayerCatalog(ROOT)
+
+
+def sync_character_animation_projections():
+    animations.reconcile_character_profiles()
+    native_layers.export_runtime(publication_config())
+
+
+store.after_export = sync_character_animation_projections
 try:
     native_layers.export_runtime(publication_config())
 except Exception as exc:

@@ -49,11 +49,25 @@ def expected_scripts(root):
 
     def walk(node, key):
         if '$path' in node:
-            folder = (root / node['$path']).resolve()
-            if not folder.is_relative_to(root.resolve()) or not folder.is_dir():
-                raise ValueError('Unsupported Rojo source mapping: ' + str(folder))
-            scopes.append(key)
-            directory(folder, key)
+            source = (root / node['$path']).resolve()
+            if not source.is_relative_to(root.resolve()):
+                raise ValueError('Unsupported Rojo source mapping: ' + str(source))
+            if source.is_dir():
+                scopes.append(key)
+                directory(source, key)
+            elif source.is_file() and source.name.endswith('.model.json'):
+                # Explicit data-only leaf models (e.g. PlotCameraData and
+                # QuestDialogData) contain no Luau source and are not script
+                # scopes. Do not silently skip arbitrary script-bearing models.
+                try:
+                    model = json.loads(source.read_text(encoding='utf-8-sig'))
+                except (ValueError, UnicodeError) as exc:
+                    raise ValueError('Unsupported Rojo source mapping: ' + str(source)) from exc
+                if (not isinstance(model, dict) or model.get('className') != 'StringValue'
+                        or model.get('children', []) != []):
+                    raise ValueError('Unsupported Rojo source mapping: ' + str(source))
+            else:
+                raise ValueError('Unsupported Rojo source mapping: ' + str(source))
         for name, value in node.items():
             if not name.startswith('$') and isinstance(value, dict):
                 walk(value, key + (name,))

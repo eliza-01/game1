@@ -28,7 +28,8 @@ class BalanceDatabase(unittest.TestCase):
         self.assertGreaterEqual(len(self.data['monsters']),70)
         # Individual values are editable; do not pin the user's balance.
         self.assertEqual(len(self.data['weapons']),35)
-        self.assertEqual(len(self.data['armor']),8)
+        self.assertGreaterEqual(len(self.data['armor']),8)
+        self.assertEqual([row['id'] for row in self.data['armor']],[f'armor_{i:03d}' for i in range(1,len(self.data['armor'])+1)])
         self.assertEqual(self.data['levels'][-1]['xpNext'],0)
 
     def test_seed_design_examples(self):

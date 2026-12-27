@@ -3,25 +3,6 @@
   "jobs": [
     {
       "schema_version": 1,
-      "id": "4183d908-779d-4e12-a144-9b2ffd9d62c3",
-      "status": "completed",
-      "started_at": 1793408201.2668474,
-      "finished_at": 1793408207.3505836,
-      "items": [
-        {
-          "kind": "rig",
-          "id": "human",
-          "revision": 2,
-          "status": "succeeded",
-          "step": "Published",
-          "error": "",
-          "warning": "",
-          "asset_id": "99890351983275"
-        }
-      ]
-    },
-    {
-      "schema_version": 1,
       "id": "4b453e75-0c65-4f4e-b2fc-d736f3578c40",
       "status": "completed",
       "started_at": 1793466347.7979684,
@@ -568,6 +549,55 @@
           "error": "",
           "warning": "",
           "asset_id": "138727396406278"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "750f66cb-8606-4dbb-9625-09f4f7fbf60f",
+      "status": "completed",
+      "started_at": 1798330957.902519,
+      "finished_at": 1798330991.3958883,
+      "items": [
+        {
+          "kind": "part",
+          "id": "human_male_m010_boots",
+          "revision": 1,
+          "status": "succeeded",
+          "step": "Published",
+          "error": "",
+          "warning": "",
+          "asset_id": "116319815135853"
+        },
+        {
+          "kind": "part",
+          "id": "human_male_m010_gloves",
+          "revision": 1,
+          "status": "succeeded",
+          "step": "Published",
+          "error": "",
+          "warning": "",
+          "asset_id": "119802092840793"
+        },
+        {
+          "kind": "part",
+          "id": "human_male_m010_lower",
+          "revision": 1,
+          "status": "succeeded",
+          "step": "Published",
+          "error": "",
+          "warning": "",
+          "asset_id": "106619520317415"
+        },
+        {
+          "kind": "part",
+          "id": "human_male_m010_upper",
+          "revision": 1,
+          "status": "succeeded",
+          "step": "Published",
+          "error": "",
+          "warning": "",
+          "asset_id": "129975153968535"
         }
       ]
     }

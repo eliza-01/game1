@@ -31,8 +31,11 @@ class CharacterRegistryExportMixin:
         }
 
     def export(self):
+        if getattr(self, "assemblies", None) is not None:
+            self.assemblies.refresh_rig_metadata()
         rows = []
-        for row in self.list():
+        source_rows=self.list()
+        for row in source_rows:
             try:
                 analysis = json.loads(str(row.get("skeleton_json") or "{}"))
             except Exception:
@@ -81,6 +84,8 @@ class CharacterRegistryExportMixin:
         # A single published component/rig authority feeds preview choices.
         from character_core.creation_appearance_export import write_catalog
         write_catalog(self.root, getattr(self, 'assemblies', None), rows)
+        from character_core.armor_equipment_export import write_catalog as write_armor_catalog
+        write_armor_catalog(self.root, getattr(self, 'assemblies', None), source_rows)
 
         manifest = self.root / "assets/manifests/character-archetypes.json"
         manifest.parent.mkdir(parents=True, exist_ok=True)
@@ -136,4 +141,7 @@ class CharacterRegistryExportMixin:
         lines += ["\t},", "})", ""]
         (self.root / "src/shared/character").mkdir(parents=True, exist_ok=True)
         atomic_text(self.root / 'src/shared/character/CharacterRegistry.luau', "\n".join(lines))
+        follow = getattr(self, "after_export", None)
+        if follow is not None:
+            follow()
         return payload

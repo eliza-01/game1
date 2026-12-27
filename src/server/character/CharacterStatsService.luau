@@ -53,6 +53,9 @@ local function recompute(character: Model)
         if stat == "AttackSpeed" then
             local percent=0
             for _, modifiers in pairs(sources) do percent += tonumber(modifiers.AttackSpeedPercent) or 0 end
+            local buffPercent=tonumber((sources["skill-buffs"] or {}).AttackSpeedPercent) or 0
+            local gain=resolved*buffPercent/100
+            character:SetAttribute("BuffGain_haste",if gain>0 then gain else nil)
             resolved *= 1+percent/100
         end
         if stat == "CritChance" then

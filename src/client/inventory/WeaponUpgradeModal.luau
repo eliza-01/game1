@@ -58,10 +58,11 @@ function Modal.Create(gui,config,presentation,onClose,onAttempt,onCancel)
     local resultVisual=Visual.Create(resultBox,"ResultWeapon",65,THEME,config.StubLetters,nil,nil,true)
     resultVisual.Button.AnchorPoint=Vector2.new(.5,0);resultVisual.Button.Position=UDim2.fromScale(.5,.5)
     local resultRank=label(resultBox,"TextLabel","ResultRank",66,26);resultRank.TextColor3=GOLD
-    -- A transparent hit target only during the result phase: one click returns to
-    -- selection anywhere on the card, except the dedicated dismiss control.
+    -- A transparent body hit target only during the result phase: one click returns to
+    -- selection; leave the title drag handle and dedicated dismiss control unobstructed.
     local resultTap=node(card,"TextButton","ResultContinueTap",67)
-    resultTap.Size=UDim2.fromScale(1,1);resultTap.Position=UDim2.fromOffset(0,0)
+    local bodyTop=title.Position.Y.Offset+title.Size.Y.Offset
+    resultTap.Size=UDim2.new(1,0,1,-bodyTop);resultTap.Position=UDim2.fromOffset(0,bodyTop)
     resultTap.BackgroundTransparency=1;resultTap.Text="";resultTap.AutoButtonColor=false
     resultTap.Visible=false;resultTap.Active=false
     local grade,selected,phase,rows,count=nil,nil,"closed",{},0

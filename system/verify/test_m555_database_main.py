@@ -14,8 +14,8 @@ class DatabaseMain(unittest.TestCase):
     def test_shared_effects_and_current_profile_ids(self):
         rows={row['id']:row for row in self.data['skills']}
         self.assertEqual({row['owner'] for row in rows.values()},{'shared'})
-        self.assertEqual(set(skills.SHOP_BUFFS),{'skill_might_d','skill_earth_d','skill_life_d','skill_wind_d'})
-        for effect in ('might','earth','life','wind'):
+        self.assertEqual(set(skills.SHOP_BUFFS),{skills.buff_id(e,g) for e in skills.BUFF_EFFECTS for g in skills.GRADES})
+        for effect in skills.BUFF_EFFECTS:
             row=rows['skill_'+effect+'_d'];self.assertEqual(row['effect'],effect)
             self.assertGreater(row['power'],0);self.assertGreater(row['duration'],0)
         self.assertNotIn('skill_might',rows);self.assertNotIn('skill_haste',rows)
@@ -47,7 +47,7 @@ class DatabaseMain(unittest.TestCase):
         self.assertNotIn('skilled-monsters-editor',editor);self.assertNotIn('skilled-monsters-disclosure',html)
     def test_runtime_uses_catalogue_and_shared_stat_consumers(self):
         definitions=read('src/shared/combat/BuffDefinitions.luau');effects=read('src/server/combat/SkillEffects.luau')
-        self.assertIn('Balance.Skill("skill_"..icon.effect.."_d")',definitions)
+        self.assertIn('Balance.Skill("skill_"..icon.effect.."_"..suffix)',definitions)
         self.assertNotIn('duration=600',definitions);self.assertNotIn('power=20',definitions)
         self.assertIn('BaseMaxHP',effects);self.assertIn('Healing.Restore(target,entry.power)',effects);self.assertIn('SkillRunSpeedBonus',effects)
         self.assertIn('SkillRunSpeedBonus',read('src/server/monster/MonsterChaseNavigation.luau'))

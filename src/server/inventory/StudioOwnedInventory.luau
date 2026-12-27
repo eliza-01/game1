@@ -61,11 +61,8 @@ function Studio.Start(folder: Instance, keys: (Player) -> any)
         if type(instanceId) ~= "string" or #instanceId > 36 then return {ok = false, error = "invalid_item"} end
         if instanceId == "" then
             if inFlight[player] then return {ok = false, error = "economy_busy"} end
-            if expectedEquipped ~= nil and character:GetAttribute("EquippedItemInstanceId") ~= expectedEquipped then
-                return {ok = false, error = "equipment_changed"}
-            end
-            Session.Clear(character, Weapons)
-            return {ok = true}
+            local ok,reason=Session.ClearExpected(character,Weapons,expectedEquipped)
+            return {ok=ok,error=reason}
         end
         local snapshot, problem = load(player, character)
         if not snapshot then return {ok = false, error = problem} end

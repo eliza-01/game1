@@ -5,6 +5,7 @@ const {LuauState}=await import(process.env.LUAU_WEB_MODULE||'luau-web');
 const paths={
  ProgressionToastView:'src/client/combat/ProgressionToastView.luau',
  PlayerHealthHudController:'src/client/combat/PlayerHealthHudController.luau',
+ BuffDefinitions:'src/shared/combat/BuffDefinitions.luau',
  RewardReceiptView:'src/client/inventory/RewardReceiptView.luau',
  HudIcons:'src/client/HudIcons.luau',HudIconArt:'src/client/HudIconArt.luau',
 };
@@ -81,6 +82,7 @@ local mods={HealthUiSettings=settings,StatusEffectVisuals={Start=function()end},
 local defs={}
 local function require(name) if not mods[name] then mods[name]=assert(defs[name])() end;return mods[name]end
 `;
+const buffCaptionOnly=process.argv.includes('--buff-caption');
 const post=String.raw`
 local Toast=require("ProgressionToastView")
 Toast.Show("Блюдо готово",3,45)
@@ -107,6 +109,17 @@ avatar:SetAttribute("ActiveSkillEffects","Buff")
 avatar:SetAttribute("GameplayTestKind","player");avatar:SetAttribute("GameplayTestEquipment","Equipment")
 player.Character=avatar;player.CharacterAdded:Fire(avatar)
 assert(hud.Enabled and not anchor.Visible and not toast.Visible)
+-- Haste and every other registered grade are owned by the buff icon strip.
+local buffNames={}
+for _,row in pairs(require("BuffDefinitions").ById) do table.insert(buffNames,row.name) end
+avatar:SetAttribute("ActiveSkillEffects",table.concat(buffNames," · "))
+assert(not effects.Visible and effects.Text=="","registered buff leaked into effect caption")
+avatar:SetAttribute("ActiveSkillEffects","Haste · Poison · Might · Stun")
+assert(effects.Visible and effects.Text=="Poison · Stun","debuff names must survive the buff filter")
+avatar:SetAttribute("ActiveSkillEffects",nil)
+assert(not effects.Visible and effects.Text=="")
+if buffCaptionOnly then return true end
+avatar:SetAttribute("ActiveSkillEffects","Buff")
 avatar:SetAttribute("XP",123)
 assert(anchor.Visible and toast.Visible and caption.Text=="Блюдо готово" and #timeout==1)
 assert(level.Text=="Lvl 4" and level.Parent==anchor and level.Size.X.Scale==1 and level.Size.Y.Scale==1)
@@ -252,13 +265,16 @@ try {
   'mods.ItemCatalog={Get=function(id)return actualItems[id]end}\n';
  const balance=JSON.parse(readFileSync(new URL('../../config/balance/gameplay.json',import.meta.url),'utf8'));
  assert.equal(balance.levels.at(-1).xpNext,0);
- const max='mods.Balance={MaxLevel='+balance.levels.length+'}\n';
- const actual=pre+sources+'\n'+items+max+post;
+ const buffRows=balance.skills.filter(row=>['might','earth','life','wind','haste'].includes(row.effect));
+ const skillRows='local skillRows={'+buffRows.map(row=>'['+JSON.stringify(row.id)+']={'+['id','name','effect','grade','minLevel','maxLevel','power','duration'].map(k=>k+'='+JSON.stringify(row[k])).join(',')+'}').join(',')+'}\n';
+ const max=skillRows+'mods.Balance={MaxLevel='+balance.levels.length+',Skill=function(id)return skillRows[id]end}\n';
+ const actual=pre+sources+'\n'+items+max+'local buffCaptionOnly='+String(buffCaptionOnly)+'\n'+post;
  try { assert.deepEqual(await vm.loadstring(actual,'meal-ready-actual',true)(),[true]); }
  catch (error) {
   const line=Number(String(error).match(/:(\d+):/)?.[1]);
   if (line) console.error(actual.split('\n').slice(line-3,line+2).join('\n'));
   throw error;
  }
- console.log('PASS: actual gold XP ratio, capped and unknown states, centred Lvl only, mobile-only 1px HP/XP border delta, and ordered receipts/green meal toast under the same true XP anchor on both profiles.');
+ if(buffCaptionOnly)console.log('PASS: real HUD caption excludes all 50 graded buffs, keeps debuffs, clears empty state.');
+ else console.log('PASS: actual gold XP ratio, capped and unknown states, centred Lvl only, mobile-only 1px HP/XP border delta, and ordered receipts/green meal toast under the same true XP anchor on both profiles.');
 } finally { vm.destroy(); }

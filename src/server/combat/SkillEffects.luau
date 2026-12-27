@@ -46,6 +46,7 @@ local function publish(model: Model, state: any)
         -- Publish end times after gains so the HUD can report actual stat deltas.
         for _, row in ipairs(Buffs.Rows) do
             local entry = state[row.effect]
+            model:SetAttribute("BuffSkill_"..row.effect, if entry then entry.id else nil)
             model:SetAttribute("BuffUntil_"..row.effect, if entry then entry.expiresAt else nil)
         end
     elseif model:GetAttribute("Game1MonsterRuntime") == true then
@@ -84,6 +85,9 @@ function Effects.Apply(source: Model, target: Model, skill: any, refreshPurchase
     if source ~= target and not Isolation.Allows(source,target) then return false end
     local effect = skill.effect
     if not names[effect] then return false end
+    local targetPlayer = Players:GetPlayerFromCharacter(target)
+    -- Gate only the application, never the existing lifetime or level-up.
+    if targetPlayer and Buffs.ByEffect[effect] and not Buffs.Eligible(skill,target:GetAttribute("Level")) then return false end
     if (effect=="earth" or effect=="life" or effect=="wind") and not Players:GetPlayerFromCharacter(target)
         and target:GetAttribute("Game1MonsterRuntime") ~= true then return false end
     local periodic = effect == "poison" or effect == "bleed"
@@ -110,14 +114,14 @@ function Effects.Apply(source: Model, target: Model, skill: any, refreshPurchase
             target.Destroying:Connect(function() release(target) end),
         }
     end
-    -- Only the server-validated shop may replace a live D-buff. Other casts
+    -- Only the server-validated shop may replace a live buff. Other casts
     -- retain their existing non-refresh policy. Replacing the entry cancels
     -- its old expiry callback by identity, rather than adding durations.
     local canRefresh = refreshPurchasedBuff == true and source == target
-        and Players:GetPlayerFromCharacter(target) ~= nil and Buffs.ByEffect[effect] == skill
+        and targetPlayer ~= nil and Buffs.ById[skill.id] == skill
     if state[effect] and not canRefresh then return false end
     local startedAt = Workspace:GetServerTimeNow()
-    local entry = {power=skill.power,name=skill.name,expiresAt=startedAt+skill.duration}; state[effect]=entry
+    local entry = {id=skill.id,power=skill.power,name=skill.name,expiresAt=startedAt+skill.duration}; state[effect]=entry
     if effect == "stun" then
         target:SetAttribute("SkillStunEpoch", (tonumber(target:GetAttribute("SkillStunEpoch")) or 0)+1)
     end

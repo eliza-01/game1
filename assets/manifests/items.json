@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "revision": 143,
+  "revision": 144,
   "items": [
     {
       "id": 1,
@@ -2157,6 +2157,28 @@
         "depositable": true
       },
       "sku": "MAT-000054"
+    },
+    {
+      "id": 104,
+      "slug": "armor_solar_aegis",
+      "name": "Solar Aegis",
+      "description": "",
+      "kind": "armor",
+      "subtype": "equipment",
+      "iconKey": "armor_solar_aegis",
+      "weightGrams": 0,
+      "referencePrice": 0,
+      "maxStack": 1,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "modelSlug": "solar_aegis",
+      "balanceId": "armor_009",
+      "sku": "ARM-000001"
     }
   ]
 }

@@ -89,6 +89,36 @@ class RuntimeScripts(unittest.TestCase):
         self.creation.find('./Properties/ProtectedString').text = '\ufeffreturn 1\r\n'
         self.assertEqual(verify_scripts(self.root, self.tree)['scriptCount'], 4)
 
+    def test_explicit_data_models_are_not_script_sources(self):
+        builder = RuntimePlaceBuilder(self.root)
+        original = builder.inspect(self.rows)
+        project_path = self.root / 'default.project.json'
+        project = json.loads(project_path.read_text())
+        mapping = project['tree']['ReplicatedStorage']['Game1Shared']
+        mapping['PlotCameraData'] = {'$path': 'plot-cameras.model.json'}
+        mapping['QuestDialogData'] = {'$path': 'quest-dialogs.model.json'}
+        project_path.write_text(json.dumps(project))
+        for name in ('plot-cameras', 'quest-dialogs'):
+            (self.root / (name + '.model.json')).write_text(json.dumps({
+                'className': 'StringValue', 'properties': {'Value': '{}'},
+            }))
+            shared = self.tree.getroot().find('./Item[@class="ReplicatedStorage"]/Item')
+            item(shared, 'PlotCameraData' if name == 'plot-cameras' else 'QuestDialogData', 'StringValue')
+        self.tree.write(self.source, encoding='utf8')
+        inspected = builder.inspect(self.rows)
+        self.assertEqual(inspected['scriptCount'], original['scriptCount'])
+        self.assertEqual(inspected['scriptSha256'], original['scriptSha256'])
+        # Do not let an unsupported, missing or executable mapping silently pass.
+        model_path = self.root / 'plot-cameras.model.json'
+        for model in ({'className': 'ModuleScript'},
+                      {'className': 'StringValue', 'children': [{'className': 'Script'}]}):
+            model_path.write_text(json.dumps(model))
+            with self.assertRaisesRegex(ValueError, 'Unsupported Rojo source mapping'):
+                builder.inspect(self.rows)
+        model_path.unlink()
+        with self.assertRaisesRegex(ValueError, 'Unsupported Rojo source mapping'):
+            builder.inspect(self.rows)
+
     def test_new_source_after_preflight_stops_build(self):
         builder = RuntimePlaceBuilder(self.root)
         result = builder.inspect(self.rows)

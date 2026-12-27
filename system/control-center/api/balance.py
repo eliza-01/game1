@@ -58,7 +58,21 @@ def write(path, body, deps):
             if draft['monsterStub'] != previous['monsterStub'] and draft['monsterStub'] not in {
                     r['kind'] + ':' + r['slug'] for r in catalog['stubModels']}:
                 raise ValueError('Unknown stub model')
-            balance.save(payload.get('balance'),payload.get('revision'),deps['weapons'].snapshot()['items'],deps['monsters'].snapshot()['items'])
+            weapon_rows=deps['weapons'].snapshot()['items']; monster_rows=deps['monsters'].snapshot()['items']
+            if items is not None and draft['armor']!=previous['armor'] and hasattr(items,'sync_armor_balances'):
+                with balance.LOCK:
+                    committed=False
+                    try:
+                        with items.database.connect() as db:
+                            items._state(db,lock=True)
+                            items.sync_armor_balances(db,draft['armor'])
+                            balance.save(draft,payload.get('revision'),weapon_rows,monster_rows)
+                            committed=True
+                    except Exception:
+                        if committed: balance.save(previous,balance.digest(draft),weapon_rows,monster_rows)
+                        raise
+            else:
+                balance.save(draft,payload.get('revision'),weapon_rows,monster_rows)
             return 200, snapshot(deps)
     except (ValueError,TypeError) as error:
         return (409 if 'changed elsewhere' in str(error) else 400), {'error': str(error)}

@@ -22,7 +22,7 @@
   const monsterTile = (data, tile) => cardFor(tile.name,window.game1MonsterPortrait(data,tile.name,64));
   const node = id => document.getElementById(`gameplay-atlas-${id}`);
   let gameplayBusy = false, gameplayData = null, library = null, draft = {}, selected = 'Attack', atlasName = '';
-  let sectionMode='gameplay', abilityKind='skills', abilityData={skills:[],buffs:[],debuffs:[]}, abilityGeneration=0, fallbackMasks=new Map();
+  let sectionMode='gameplay', abilityKind='skills', abilityData={skills:[],buffs:[],debuffs:[]}, abilityGeneration=0, fallbackMasks=new Map(),buffFamilyKeys=new Map();
   const buffEffects=new Set(['might','haste','earth','life','wind']);
   const labels = {Attack:'Attack · mobile',Jump:'Jump · mobile',Aim:'Auto attack · mobile',WeaponMenu:'Weapon menu · desktop',dagger:'Weapon slot · dagger',sword:'Weapon slot · sword',bigsword:'Weapon slot · greatsword',bow:'Weapon slot · bow',DoorClosed:'Door · closed',DoorOpen:'Door · open',LockClosed:'Door lock · closed',LockOpen:'Door lock · open',AppearanceLockClosed:'Appearance · locked',AppearanceLockOpen:'Appearance · unlocked',Settings:'Settings',Save:'Appearance · save',Coins:'Gold · coins',wood:'Resource · wood',carrot:'Resource · carrot',onion:'Resource · onion',potato:'Resource · potato',meal:'Resource · meal',Skill1:'Skill slot 1',Skill2:'Skill slot 2',Skill3:'Skill slot 3',Skill4:'Skill slot 4'};
   Object.assign(labels,{SkillsToggle:'Skills',EmotesToggle:'Emotes',HotbarPage:'Quickbar page',FrameBadge:'Badge frame',
@@ -34,6 +34,7 @@
   const atlasFor = name => library?.atlases.find(a=>a.name===name);
   const defaultRef = k => library.defaults[k] ? {atlas:library.atlases[0].name,sprite:library.defaults[k]} : null;
   const currentRef = k => draft[k] || defaultRef(k);
+  const displayRef = k => currentRef(k) || (buffFamilyKeys.has(k)?currentRef(buffFamilyKeys.get(k)):null);
   const approved = a => a?.publication?.current === true && a.publication.moderationState === 'Approved';
   const repackFamilies = () => library?.repack?.families||[];
   const inRepack = a => repackFamilies().some(f=>f.atlas===a?.name);
@@ -85,7 +86,7 @@
     node('dirty').textContent=dirty?`${dirty} unsaved change${dirty===1?'':'s'}`:'All changes saved';
   };
   function assignmentSprite(key,size){
-    const ref=currentRef(key), tile=fallbackMasks.get(key);
+    const ref=displayRef(key), tile=fallbackMasks.get(key);
     if(ref||!tile)return spriteView(ref,size);
     const canvas=document.createElement('canvas');canvas.width=canvas.height=9;
     canvas.className='icon-editor-sprite';canvas.style.width=canvas.style.height=size+'px';canvas.style.imageRendering='pixelated';
@@ -111,7 +112,7 @@
       return rows.length?[groupTitle(group.label),...rows.map(k=>{
       const button=document.createElement('button');button.type='button';button.className='icon-editor-row';button.setAttribute('aria-pressed',String(k===selected));
       const title=document.createElement('b');title.textContent=labels[k]||k;
-      const caption=document.createElement('small');caption.textContent=(currentRef(k)?.sprite||(fallbackMasks.has(k)?'Fallback mask':'Built-in / empty'))+(draft[k]?' · custom':' · default')+(!equal(draft[k],library.assignments[k])?' · unsaved':'');
+      const caption=document.createElement('small');caption.textContent=(displayRef(k)?.sprite||(fallbackMasks.has(k)?'Fallback mask':'Built-in / empty'))+(draft[k]?' · custom':' · default')+(!equal(draft[k],library.assignments[k])?' · unsaved':'');
       const text=document.createElement('span');text.append(title,caption);button.append(assignmentSprite(k,36),text);
       button.onclick=()=>{selected=k;drawAssignments();drawTiles();node('controls').querySelector('[aria-pressed=true]')?.focus();};return button;
       })]:[];
@@ -241,7 +242,13 @@
       if(generation!==abilityGeneration||sectionMode!=='buffs')return;
       abilityData.skills=(skills.skills||[]).filter(r=>r.iconKey).map(r=>({key:r.iconKey,name:r.name?.['en-us']||r.id}));
       const rows=balance.balance?.skills||[];
-      abilityData.buffs=rows.filter(r=>buffEffects.has(r.effect)).map(r=>({key:'status.'+r.id,name:r.name}));
+      abilityData.buffs=rows.filter(r=>buffEffects.has(r.effect)).map(r=>({key:'status.'+r.id,name:r.name+(r.grade?' · '+r.grade:'')}));
+      buffFamilyKeys=new Map();
+      for(const row of rows.filter(r=>buffEffects.has(r.effect))){
+        const key='status.'+row.id,family='status.skill_'+row.effect+'_d';
+        if(key!==family)buffFamilyKeys.set(key,family);
+        if(fallbackMasks.has(family))fallbackMasks.set(key,fallbackMasks.get(family));
+      }
       abilityData.debuffs=rows.filter(r=>!buffEffects.has(r.effect)).map(r=>({key:'status.'+r.id,name:r.name}));
       for(const rows of Object.values(abilityData))for(const r of rows)labels[r.key]=r.name+' · '+r.key;
       drawAssignments();drawTiles();

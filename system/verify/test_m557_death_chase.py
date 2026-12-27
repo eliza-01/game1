@@ -37,9 +37,9 @@ class DeathChase(unittest.TestCase):
         self.assertIn('testZoneFrame = if slot then slot.zoneFrame else nil',read('src/server/dev/GameplayTestArena.luau'))
     def test_catalogue_and_ui(self):
         d=balance.load()
-        self.assertEqual({s['id'] for s in d['skills'] if s['effect'] in ('might','haste','earth','life','wind')},{'skill_might_d','skill_earth_d','skill_life_d','skill_wind_d'})
+        self.assertEqual({s['id'] for s in d['skills'] if s['effect'] in ('might','haste','earth','life','wind')},set(balance.skill_balance.SHOP_BUFFS))
         js=read('system/control-center/static/game-balance.js')
-        self.assertIn("monsters:'Monsters',lootTables:'Loot Tables',weapons:'Weapons'",js)
+        self.assertIn("monsters:'Monsters',lootTables:'Loot Tables',monsterDebuffs:'Monster Debuffs',weapons:'Weapons'",js)
         self.assertIn("key==='aggressive'||key==='deathChase'",js)
         options=read('system/control-center/static/options.js')
         self.assertNotIn('game1-option-order',options)

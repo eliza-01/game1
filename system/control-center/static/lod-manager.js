@@ -415,6 +415,8 @@
         (plan.light ? ` · Light/Fire/Sway/Firefly: ${[plan.light.light,plan.light.fire,plan.light.sway,plan.light.firefly].join(" / ")} studs` : '') +
         (plan.characters ? ` · Characters Full/Medium/Far/Hide/Hysteresis: ${characterFields.map(key=>plan.characters[key]).join(' / ')} studs` : '') +
         ` · Workspace Target ${plan.workspace.targetRadius} studs · SHA256 исходника: ${plan.sourceSha256}` +
+        ` · Editor-only animation objects to exclude: ${plan.animationAuthoringToStrip?.instances||0}` +
+        ` · Edit house previews to exclude: ${plan.plotPreviewsToStrip?.houses||0}` +
         (plan.scriptSha256 ? ` · Rojo scripts: ${plan.scriptCount} verified · ${plan.scriptSha256.slice(0,16)}…` : '') +
         (plan.audioPermissions ? ` · Audio grants: ${plan.audioPermissions.confirmed} verified receipts · Universe ${plan.audioPermissions.universe||"—"}` : '') +
         (plan.soundWarnings?.length ? `\nAudio warnings:\n${plan.soundWarnings.join('\n')}` : '') +
@@ -448,6 +450,9 @@
         ' Публикация ЗАБЛОКИРОВАНА до Studio / мобильной проверки.';
       $('lod-build-preview').innerHTML = `<div>Backup: ${escape(result.backupPath)}</div>
         <div class="lm-runtime-path-row"><span>Runtime: ${escape(result.runtimePath)}</span><button type="button" data-runtime-reveal="${escape(result.buildId)}" ${result.buildId?'':'disabled'}>Открыть папку</button></div>
+        <div>Editor-only animation objects excluded: ${result.removedAnimationAuthoring?.instances||0}</div>
+        <div>Edit house previews excluded: ${result.removedPlotPreviews?.houses||0} (${result.removedPlotPreviews?.instances||0} objects)</div>
+        <div>Source ${((result.sourceBytes||0)/1e6).toFixed(1)} MB → Runtime ${((result.runtimeBytes||0)/1e6).toFixed(1)} MB</div>
         <div>Placement manifest: ${escape(result.manifestPath)}</div>
         <div>Build report: ${escape(result.reportPath)}</div>
         ${result.soundWarnings?.length?`<div>Audio warnings: ${escape(result.soundWarnings.join('; '))}</div>`:''}

@@ -57,14 +57,19 @@ def authoring_view(root):
     profiles = {r['id'] for r in _rows(root, 'config/balance/gameplay.json', 'weapons')
                 if isinstance(r, dict) and isinstance(r.get('id'), str)}
     noncombat_profiles = tool_profiles(root)
+    try:
+        import json
+        armor_sets=json.loads((root/"assets/manifests/armor-equipment.json").read_text(encoding="utf8"))["sets"]
+    except (OSError,ValueError,KeyError): armor_sets={}
+    armor_profiles={r["id"] for r in _rows(root,"config/balance/gameplay.json","armor")}
     rows = []
     for row in items:
         if row.get('retired') or row['kind'] == 'currency' and row['subtype'] != 'stack':
             continue
         rows.append(dict(itemId=row['id'], name=row['name'], iconKey=row['iconKey'],
                          maxStack=row['maxStack'],
-                         canEquip=row['kind'] in EQUIPMENT_KINDS and row['modelSlug'] in models
-                         and (row['balanceId'] in profiles or (row['kind'] == 'tool' and row['balanceId'] in noncombat_profiles))))
+                         canEquip=(row['kind']=='armor' and bool(armor_sets.get(row['modelSlug'],{}).get('archetypes')) and row['balanceId'] in armor_profiles) or (row['kind'] in ('weapon','tool') and row['modelSlug'] in models
+                         and (row['balanceId'] in profiles or (row['kind'] == 'tool' and row['balanceId'] in noncombat_profiles)))))
     return {'items': rows, 'slots': BAG_SLOTS, 'available': True}
 
 

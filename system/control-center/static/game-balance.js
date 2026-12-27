@@ -2,8 +2,8 @@
 (() => {
   let snapshot=null, tab='rules', busy=false, dirty=false, skillsKind=null, selectedMonsterId=null;
   const groups={rules:'Character',levels:'Levels',monsters:'Monsters',lootTables:'Loot Tables',monsterDebuffs:'Monster Debuffs',weapons:'Weapons',armor:'Armor',fish:'Fish',bindings:'Weapon bindings',spawnZones:'Spawn Zones',rescueRoutes:'Rescue Routes'};
-  const fields={levels:['level','hp','attackBonus','xpNext'],weapons:['id','type','level','damage','price','attackSpeedDelta','critChance','radius','arc','rarity','upgradePrice','gatheringPower'],armor:['id','level','hp','price'],monsters:['id','nameEn','nameRu','model','type','level','rarity','hp','damage','critChance','xp','attackRange','attackSpeed','attackDelayMs','runSpeed','aggroRadiusStuds','aggressive','deathChase']};
-  const names={model:'Model',nameEn:'EN',nameRu:'RU',aggroRadiusStuds:'Aggro · studs',aggressive:'Aggressive',deathChase:'Death Chase',runSpeed:'RunSpeed · /10 studs/s',attackSpeed:'ASPD',attackDelayMs:'Attack Delay · ms',attackRange:'Range · studs',level:'LVL',hp:'HP',attackBonus:'Level Attack',xpNext:'XP → next',damage:'Attack',price:'Price',attackSpeedDelta:'ASPD Δ',critChance:'Crit %',radius:'Radius',arc:'Arc °',rarity:'Rarity',upgradePrice:'Upgrade cost',gatheringPower:'Gathering power',xp:'XP',id:'ID',type:'Type'};
+  const fields={levels:['level','hp','attackBonus','xpNext'],weapons:['id','type','level','damage','price','attackSpeedDelta','critChance','radius','arc','rarity','upgradePrice','gatheringPower'],armor:['id','name','level','rarity','hp','damage','attackSpeedDelta','runSpeedDelta','critChance','price'],monsters:['id','nameEn','nameRu','model','type','level','rarity','hp','damage','critChance','xp','attackRange','attackSpeed','attackDelayMs','runSpeed','aggroRadiusStuds','aggressive','deathChase']};
+  const names={name:'Name',runSpeedDelta:'Run speed +',model:'Model',nameEn:'EN',nameRu:'RU',aggroRadiusStuds:'Aggro · studs',aggressive:'Aggressive',deathChase:'Death Chase',runSpeed:'RunSpeed · /10 studs/s',attackSpeed:'ASPD',attackDelayMs:'Attack Delay · ms',attackRange:'Range · studs',level:'LVL',hp:'HP',attackBonus:'Level Attack',xpNext:'XP → next',damage:'Attack',price:'Price',attackSpeedDelta:'ASPD Δ',critChance:'Crit %',radius:'Radius',arc:'Arc °',rarity:'Rarity',upgradePrice:'Upgrade cost',gatheringPower:'Gathering power',xp:'XP',id:'ID',type:'Type'};
   const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el};
   const rarityName=key=>key[0].toUpperCase()+key.slice(1);
   function rarityRank(td,tiers,key){const rank=tiers.indexOf(key);td.dataset.sortValue=rank<0?'':String(rank);const control=td.querySelector('.db-rarity');if(control)control.dataset.rarityTier=key;}
@@ -171,7 +171,8 @@
       $('balance-content').append(toolbar);
       const note=node('p','Attack Speed: values below 25 use 25 in combat. Attack Delay: pause before each attack in ms, limited to 50% of the attack cycle.');note.className='spawn-note';$('balance-content').append(note);
     }
-    const columns=fields[tab], headers=columns.map(k=>tab==='monsters'&&k==='damage'?'Damage':names[k]);if(tab==='levels')headers.push('Total XP');if(tab==='weapons')headers.push('Grade · required LVL','Total Attack +0 / max','Craft recipe · fee');
+    if(tab==='armor'){const add=node('button','New armor profile');add.type='button';add.onclick=()=>{const id='armor_'+String(d.armor.length+1).padStart(3,'0');d.armor.push({id,name:'New armor',level:1,rarity:'common',hp:0,damage:0,attackSpeedDelta:0,runSpeedDelta:0,critChance:0,price:0});change();render()};$('balance-content').append(add)}
+    const columns=fields[tab], headers=columns.map(k=>tab==='monsters'&&k==='damage'?'Damage':names[k]);if(tab==='levels')headers.push('Total XP');if(tab==='armor')headers.push('Grade / required level');if(tab==='weapons')headers.push('Grade · required LVL','Total Attack +0 / max','Craft recipe · fee');
     if(tab==='monsters')headers.unshift('Loot / Debuffs');
     const body=table(headers);let total=0;
     const xpCells=new Map();
@@ -191,6 +192,7 @@
         }
         else if(key==='id'||key==='type'||(tab==='levels'&&key==='level')||(tab==='monsters'&&key==='level'&&d.monsters.indexOf(row)<2*d.levels.length))cell(tr,String(row[key]));
         else if(key==='aggressive'||key==='deathChase'){const input=node('input');input.type='checkbox';input.checked=row[key];input.dataset.row=row.id;input.dataset.field=key;input.onchange=()=>speciesEdit(row,key,input.checked,body);input.setAttribute('aria-label',`${row.nameEn||row.id} ${names[key]}`);cell(tr,input)}
+        else if(key==='name'&&tab==='armor'){const input=node('input');input.type='text';input.maxLength=80;input.value=row.name;input.oninput=()=>{row.name=input.value;change()};cell(tr,input)}
         else if(key==='nameEn'||key==='nameRu'){const input=node('input');input.type='text';input.maxLength=100;input.value=row[key];input.dataset.row=row.id;input.dataset.field=key;input.placeholder='—';input.onchange=()=>{const value=input.value.trim();speciesEdit(row,key,value,body);if(key==='nameEn')for(const el of body.querySelectorAll('select[data-model-row]')){const r=d.monsters.find(r=>r.id===el.dataset.modelRow);el.replaceWith(window.game1MonsterModelEditor.renderModel(snapshot,r,()=>{change();render()}))}};cell(tr,input)}
         else if(key==='price'&&row.recipe){const source=d.weapons.find(w=>w.id===row.recipe.swordId);const cost=node('span',String(2*source.price+row.recipe.fee));cost.dataset.recipeCost=row.id;cell(tr,cost)}
         else if(key==='gatheringPower'&&row.type!=='axe')cell(tr,'—');
@@ -218,12 +220,14 @@
         else cell(tr,number(row[key],v=>{row[key]=v;updateDerived();if(tab==='levels'&&key==='xpNext'){let sum=0;for(const r of d.levels){xpCells.get(r).textContent=String(sum);sum+=r.xpNext||0}}}));
       }
       if(tab==='levels'){cell(tr,String(total));xpCells.set(row,tr.lastElementChild);total+=row.xpNext||0}
+      if(tab==='armor'){gradeCell=node('span');cell(tr,gradeCell);updateDerived()}
       if(tab==='weapons'){gradeCell=node('span');cell(tr,gradeCell);derived=node('span');cell(tr,derived);updateDerived();const recipe=node('span');if(row.recipe){recipe.textContent=`2 × ${row.recipe.swordId} + `;recipe.append(number(row.recipe.fee,v=>{row.recipe.fee=v}));}cell(tr,recipe)}
       body.append(tr);
     }
     const keys=[...columns];if(tab==='monsters')keys.unshift('loot');
     if(tab==='levels')keys.push('totalXp');
     if(tab==='weapons')keys.push('grade','derivedAttack','recipe');
+    if(tab==='armor')keys.push('grade');
     if(tab==='monsters'){
       body.addEventListener('click',event=>{
         if(event.target.closest('input,select,textarea,button,label,a,[contenteditable="true"]'))return;

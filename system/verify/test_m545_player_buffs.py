@@ -9,11 +9,11 @@ class PlayerBuffs(unittest.TestCase):
         definitions=read('src/shared/combat/BuffDefinitions.luau')
         data=json.loads(read('config/balance/gameplay.json'))
         rows={s['effect']:s for s in data['skills'] if s['id'].endswith('_d')}
-        self.assertEqual(set(rows),{'might','earth','life','wind'})
+        self.assertEqual(set(rows),{'might','earth','life','wind','haste'})
         for row in rows.values():
             self.assertGreater(row['power'],0)
             self.assertGreater(row['duration'],0)
-        self.assertIn('Balance.Skill("skill_"..icon.effect.."_d")',definitions)
+        self.assertIn('Balance.Skill("skill_"..icon.effect.."_"..suffix)',definitions)
         self.assertIn('slow',{s['effect'] for s in data['skills']})
         self.assertIn('1-slow.power/100',read('src/server/combat/SkillEffects.luau'))
         self.assertAlmostEqual(1-.4,.6)
@@ -38,7 +38,7 @@ class PlayerBuffs(unittest.TestCase):
         for token in ['GameplayGuideActive','if guided then 0 else','Healing.TestRate(character, "GameplayTestRegen")','BuffGain_life','Healing.Restore(character, rate * elapsed)']:
             self.assertIn(token,regen)
         service=read('src/server/dev/GameplayTestService.luau')
-        for token in ['Access.GameplayTestEnabled() and Access.ServerAllowed(player)','actor~=s.player','(root.Position-part.Position).Magnitude>12','Buffer.Build(folder,s.layout','panelAction(actor,part,function(character)','Effects.Apply(character,character,definition,true)','Effects.Clear(character)','SetAttribute("GameplayGuideActive",true)','SetAttribute("GameplayGuideActive",nil)','else s.layout.hub,true)']:
+        for token in ['Access.GameplayTestEnabled() and Access.ServerAllowed(player)','actor~=s.player','(root.Position-part.Position).Magnitude>12','Buffer.Build(folder,s.layout','panelAction(actor,part,function(character)','BufferEffects.Apply(character,definition)','Effects.Clear(character)','SetAttribute("GameplayGuideActive",true)','SetAttribute("GameplayGuideActive",nil)','else s.layout.hub,true)']:
             self.assertIn(token,service)
         self.assertIn('if not Buffs.ByEffect[effect] then state[effect]=nil end',read('src/server/combat/SkillEffects.luau'))
         self.assertIn('SkillEffects.Clear(character,preserveBuffs)',read('src/server/dev/GameplayTestArena.luau'))

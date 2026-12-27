@@ -7,6 +7,7 @@ import sqlite3
 
 from animation_retirement import retire_unbound_clip, retire_legacy_orphans
 from sqlite_connection import connect as open_database
+from character_core.animation_rig_compatibility import may_sync_profile
 from .documents import ensure_schema, is_animation_source, read_document, document_path, document_digest, save_document, get_document
 
 from .common import (
@@ -166,7 +167,7 @@ class AnimationStorageMixin:
         now = _now()
         with self.connect() as connection:
             characters = connection.execute(
-                "SELECT id,skeleton_signature FROM characters ORDER BY id"
+                "SELECT * FROM characters ORDER BY id"
             ).fetchall()
             for character in characters:
                 character_id = str(character["id"] or "").strip().lower()
@@ -182,7 +183,9 @@ class AnimationStorageMixin:
                         "INSERT INTO animation_profiles(character_id,skeleton_signature,scan_root,created_at,updated_at) VALUES(?,?,?,?,?)",
                         (character_id, skeleton, "", now, now),
                     )
-                elif str(existing["skeleton_signature"] or "") != skeleton:
+                elif str(existing["skeleton_signature"] or "") != skeleton and (
+                    may_sync_profile(connection, dict(character), str(existing["skeleton_signature"] or ""))
+                    or connection.execute("SELECT 1 FROM animation_clips WHERE character_id=? LIMIT 1", (character_id,)).fetchone() is None):
                     connection.execute(
                         "UPDATE animation_profiles SET skeleton_signature=?,updated_at=? WHERE character_id=?",
                         (skeleton, now, character_id),
@@ -218,11 +221,6 @@ class AnimationStorageMixin:
                 connection.execute(
                     "INSERT INTO animation_profiles(character_id,skeleton_signature,scan_root,created_at,updated_at) VALUES(?,?,?,?,?)",
                     (character_id, skeleton, "", now, now),
-                )
-            elif str(row["skeleton_signature"] or "") != skeleton:
-                connection.execute(
-                    "UPDATE animation_profiles SET skeleton_signature=?,updated_at=? WHERE character_id=?",
-                    (skeleton, now, character_id),
                 )
         with self.connect() as connection:
             return dict(connection.execute("SELECT * FROM animation_profiles WHERE character_id=?", (character_id,)).fetchone())

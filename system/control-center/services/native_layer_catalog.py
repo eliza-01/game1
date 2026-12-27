@@ -155,7 +155,7 @@ def plan_jobs(root=ROOT):
                 visual['loadout'] = equipment.get('loadouts', {}).get(profile['identity'], {})
         # Bind verification to the real visual publication as well as skeleton.
         profile['visual'] = {k:v for k,v in visual.items() if k != 'assembly'}
-        profile['visualFingerprint'] = digest(_visual_provenance(profile['kind'], profile['identity'], visual))
+        profile['visualFingerprint'] = digest(profile['visual'] if player else _visual_provenance(profile['kind'], profile['identity'], visual))
         source = _source(profile)
         identity = dict(kind=profile['kind'], identity=profile['identity'],
                         role='player_lower' if player else 'actor_lower',

@@ -1,7 +1,7 @@
 """NPC buffer profile authoring. Gameplay values remain in Skills."""
-from .skill_balance import SHOP_BUFFS
+from .skill_balance import BUFF_EFFECTS
 
-EFFECTS = tuple(SHOP_BUFFS.values())
+EFFECTS = BUFF_EFFECTS
 
 def validate(profile, identity):
     if not isinstance(profile, dict) or set(profile) != {'id','title','offers'} or profile['id'] != identity:

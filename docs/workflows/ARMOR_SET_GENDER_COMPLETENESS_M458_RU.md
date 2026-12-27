@@ -23,3 +23,10 @@
 - `python system/verify/verify.py`
 
 После установки проверить в Control Center, что `Peasant Clothes` отражает нехватку Male Upper/Lower, а `human_male` отдельно показывает несовместимые с ним Common Gloves/Boots. Выбор Male/Female в строке слота должен открывать соответствующий редактор, без изменения публикации и материалов.
+
+
+## Player-facing Armor sets (2026-12-27)
+
+- One player-facing `armor` slot represents the complete set: `upper`, `lower`, `gloves`, `boots`. Sets are intended to be bought/crafted/equipped as a single item, not traded as four items. Head, shoulders, jewelry and weapon slots remain separate.
+- The existing ArmorCatalog, armor piece slots, gender-specific variants, rig validation, mesh loading and atlas bindings remain unchanged so that independent equipment pieces can be enabled in the future.
+- This UI change does not add ownership, shop, crafting or equipping contracts for armor; when implemented these must use the single set identity and resolve its existing component meshes.

@@ -3,9 +3,10 @@
 local Players = game:GetService("Players")
 local Modal = {}
 local current: ScreenGui? = nil
+local blocking = false
 local observers: {() -> ()} = {}
 function Modal.IsOpen(): boolean
-    return current~=nil
+    return current~=nil and blocking
 end
 
 function Modal.OnChanged(listener: () -> ())
@@ -16,18 +17,24 @@ local function changed()
     for _, listener in ipairs(observers) do listener() end
 end
 
-function Modal.Show(gui: ScreenGui)
+function Modal.Show(gui: ScreenGui, blocksWorld: boolean?)
     if current==gui then return end
     local previous=current
+    local wasBlocking=blocking
     current=gui
+    blocking=blocksWorld~=false
     gui.Destroying:Once(function()
         if current == gui then
+            local notify=blocking
             current=nil
-            changed()
+            blocking=false
+            if notify then changed() end
         end
     end)
-    -- Replacing one surface with another must not briefly rearm the prompt.
-    if previous then previous:Destroy() else changed() end
+    -- Personal journals are passive, but still participate in the single-window lifecycle.
+    -- Replacing a blocking interaction never briefly rearms the prompt.
+    if previous then previous:Destroy() end
+    if wasBlocking~=blocking then changed() end
 end
 
 Players.LocalPlayer.CharacterRemoving:Connect(function()

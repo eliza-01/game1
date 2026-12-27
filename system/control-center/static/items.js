@@ -106,16 +106,21 @@
   }
   function showFields() {
     const kind = field('kind').value;
-    const equipment = kind === 'weapon' || kind === 'tool';
+    const equipment = kind === 'weapon' || kind === 'tool' || kind === 'armor';
     const currency = kind === 'currency';
     if (equipment) {
       const previous = field('balanceId').value;
-      const avail = (snapshot?.options?.profiles || []).filter(id => kind === 'tool' || snapshot?.options?.profileKinds?.[id] !== 'tool');
+      const avail = (snapshot?.options?.profiles || []).filter(id => kind === 'armor' ? snapshot?.options?.profileKinds?.[id] === 'armor' : snapshot?.options?.profileKinds?.[id] !== 'armor' && (kind === 'tool' || snapshot?.options?.profileKinds?.[id] !== 'tool'));
+      const previousModel=field('modelSlug').value;
+      const modelChoices=kind==='armor'?Object.keys(snapshot?.options?.armorSets||{}):snapshot?.options?.models||[];
+      options('modelSlug',['',...modelChoices],id=>id?(kind==='armor'?(snapshot.options.armorSets[id].name+' / '+Object.keys(snapshot.options.armorSets[id].archetypes).join(', ')):id):kind==='armor'?'Choose armor set':'No model selected');
+      field('modelSlug').value=modelChoices.includes(previousModel)?previousModel:'';
       options('balanceId', ['', ...avail], id => id ? [id, snapshot.options.profileTypes?.[id], snapshot.options.profileGrades?.[id]].filter(Boolean).join(' / ') : 'No balance profile selected');
       field('balanceId').value = avail.includes(previous) ? previous : '';
     }
     el('subtype').hidden = equipment || currency;
     el('model').hidden = !equipment;
+    if(el('model').firstChild?.nodeType===3)el('model').firstChild.textContent=kind==='armor'?'Armor set':'Model';
     el('balance').hidden = !equipment;
     el('usable').hidden = equipment || currency;
     el('use-hp').hidden = equipment || currency || !field('usable').checked;
@@ -158,6 +163,8 @@
     selected = row?.id ?? null;
     el('editor-title').textContent = row ? `Edit · ${row.sku}` : 'Register item';
     field('slug').readOnly = !!row;
+    options('modelSlug',['',...(snapshot.options.models||[]),...Object.keys(snapshot.options.armorSets||{})]);
+    options('balanceId',['',...(snapshot.options.profiles||[])]);
     for (const name of ['slug','name','description','kind','subtype','modelSlug','balanceId','iconKey','weightGrams','referencePrice','maxStack']) {
       const defaults = {kind:'material',subtype:'raw',iconKey:'',weightGrams:100,referencePrice:1,maxStack:200};
       field(name).value = row?.[name] ?? defaults[name] ?? '';

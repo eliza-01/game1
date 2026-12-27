@@ -189,7 +189,7 @@ assert(manager.MovingDirection.Magnitude==0 and not tracks.run.IsPlaying and tra
 input.InputEnded:Fire(forward);press();check("Idle","idle")
 inventory(false);phys:Fire(.016);check("Idle","idle")
 press();check("Run","run")
--- The standalone Skills library publishes the same world-input blocker.
+-- The transient full-screen navigation chooser still publishes the world-input blocker.
 -- Keep W held through open and close: cleared state cannot resume until new input.
 inventory(true);check("Idle","idle")
 inventory(false);phys:Fire(.016);check("Idle","idle")
@@ -256,7 +256,7 @@ const source=fixture+Object.entries(paths).map(([name,path])=>'factories.'+name+
 const vm=await LuauState.createAsync();
 try {
  assert.deepEqual(await vm.loadstring(source,'inventory-stop-locomotion',true)(),[true]);
- console.log('PASS: inventory/Skills input suspension, held/released W, actual joystick routing, idle/combat idle, unchanged attack/cast/death, swim/jump and carried velocity.');
+ console.log('PASS: intentional modal navigation input suspension, held/released W, actual joystick routing, idle/combat idle, unchanged attack/cast/death, swim/jump and carried velocity.');
 } catch(e) {
  const line=Number(String(e).match(/:(\d+):/)?.[1]);
  if(line)console.error(source.split('\n').slice(line-4,line+3).join('\n'));

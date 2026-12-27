@@ -76,7 +76,12 @@ def publication_view(data, item_snapshot, *, reachable_roles=None):
     }
 
 
-def _saved_catalog(tree):
+def catalog_wire_json(catalog):
+    """ASCII JSON survives Roblox XML byte escaping and Python XML round trips."""
+    return json.dumps(catalog, ensure_ascii=True, separators=(',', ':'), allow_nan=False)
+
+
+def _saved_catalog_value(tree):
     node = tree.getroot()
     for name in ('ServerScriptService', 'Game1Server', 'QuestDialogData'):
         children = [item for item in node.findall('Item')
@@ -87,10 +92,31 @@ def _saved_catalog(tree):
     values = node.findall('./Properties/string[@name="Value"]')
     if node.get('class') != 'StringValue' or len(values) != 1:
         raise ValueError('Runtime NPC catalog: QuestDialogData must be a StringValue; sync Rojo and save the authoring Place XML')
+    return values[0]
+
+
+def _verify_saved_catalog(tree, authored):
+    value = _saved_catalog_value(tree)
+    raw = value.text or ''
     try:
-        return json.loads(values[0].text or '')
+        saved = json.loads(raw)
     except ValueError as exc:
         raise ValueError('Runtime NPC catalog: invalid QuestDialogData; sync Rojo and save the authoring Place XML') from exc
+    if saved != authored:
+        # Studio's legacy XML string writer can escape each UTF-8 byte as a
+        # separate numeric entity. ElementTree then exposes Latin-1 codepoints.
+        # Decode the *entire* wire value and require exact catalog equality;
+        # never ignore text fields, revisions, or genuinely different data.
+        try:
+            decoded = json.loads(raw.encode('latin-1').decode('utf-8'))
+        except (UnicodeError, ValueError):
+            decoded = None
+        if decoded != authored:
+            raise ValueError('Runtime NPC catalog is stale (QuestDialogData); sync Rojo and save the authoring Place XML')
+    # The compiler serializes this detached tree with ElementTree. Write an
+    # unambiguous ASCII wire value so a legacy byte-escaped source cannot
+    # become mojibake in the compiled Runtime. The authoring XML is untouched.
+    value.text = catalog_wire_json(authored)
 
 
 def validate_runtime(tree, authored, items, *, reachable_roles=None):
@@ -115,5 +141,4 @@ def validate_runtime(tree, authored, items, *, reachable_roles=None):
             summary += f'; +{len(blockers) - 8} more'
         raise ValueError('Runtime NPC shops blocked: ' + summary
                          + '. Register the item in Items or fix the recipe in NPC Interactions → Shop.')
-    if _saved_catalog(tree) != authored:
-        raise ValueError('Runtime NPC catalog is stale (QuestDialogData); sync Rojo and save the authoring Place XML')
+    _verify_saved_catalog(tree, authored)

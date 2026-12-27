@@ -153,5 +153,46 @@ class ArmorV2Tests(unittest.TestCase):
                 face_parts=dict(head='human_male_m001_head',eye_l='human_male_m001_eye_l',
                            eye_r='human_male_m001_eye_r',eyebrow_r='human_male_m001_eyebrow_r'),expected_revision=0))
 
+    def test_rig_sync_on_assembly_save_and_projection_export(self):
+        from animation_store import AnimationStore
+        from character_core.animation_rig_compatibility import may_sync_profile
+        atlas=self.atlas()
+        for name in ('starter','other'):
+            self.register_set(name)
+            self.armor.set_variant(dict(pieceId=name+'_upper',gender='unisex',meshPartId='human_common_m001_upper',atlasVariantId=atlas,expectedRevision=0))
+        payload=dict(id='human_male',rig_id='human',armor_set_id='starter',gender='male',face_parts=dict(head='human_male_m001_head'),expected_revision=0)
+        self.assemblies.save(payload)
+        animation=AnimationStore(self.root)
+        self.characters.after_export=animation.reconcile_character_profiles
+        manifest=self.root/'assets/manifests/character-animations.json'
+        def signature():
+            return next(r['skeletonSignature'] for r in json.loads(manifest.read_text(encoding='utf8'))['profiles'] if r['characterId']=='human_male')
+        old=signature()
+        self.assemblies.save(dict(payload,armor_set_id='other',expected_revision=1))
+        self.assertEqual(signature(),old)
+        # Keep a clip registered so the guarded compatibility path (not the empty profile path) is exercised.
+        with connect(self.characters.db) as db:
+            db.execute("INSERT INTO animation_clips(id,character_id,name,source_path,prepared_path,sha256,created_at,updated_at) VALUES('fixture','human_male','fixture','','','fixture',0,0)")
+            row=dict(db.execute("SELECT * FROM character_component_records WHERE kind='rig' AND id='human'").fetchone())
+            db.execute("INSERT INTO character_component_history(kind,component_id,revision,record_json,changed_at) VALUES('rig','human',?,?,0)",(row['revision'],json.dumps(row)))
+            before=json.loads(row['metadata_json']); after=copy.deepcopy(before);after['bones'][0]['matrix'][3]+=0.000015
+            db.execute("UPDATE character_component_records SET revision=revision+1,published_revision=published_revision+1,content_sha256='compatible-rig',metadata_json=? WHERE kind='rig' AND id='human'",(json.dumps(after),))
+        self.characters.export()
+        self.assertEqual(signature(),'compatible-rig')
+        self.assertIn('compatible-rig',(self.root/'src/shared/character/CharacterAnimationRegistry.luau').read_text(encoding='utf8'))
+        self.assertEqual(self.characters.get('human_male')['skeleton_signature'],'compatible-rig')
+        with connect(self.characters.db) as db:
+            current=dict(db.execute("SELECT * FROM characters WHERE id='human_male'").fetchone())
+            self.assertTrue(may_sync_profile(db,current,old))
+            self.assertFalse(may_sync_profile(db,current,'unknown-rig'))
+            row=dict(db.execute("SELECT * FROM character_component_records WHERE kind='rig' AND id='human'").fetchone())
+            db.execute("INSERT INTO character_component_history(kind,component_id,revision,record_json,changed_at) VALUES('rig','human',?,?,0)",(row['revision'],json.dumps(row)))
+            after['bones'][0]['matrix'][3]+=0.1
+            db.execute("UPDATE character_component_records SET revision=revision+1,published_revision=published_revision+1,content_sha256='changed-rig',metadata_json=? WHERE kind='rig' AND id='human'",(json.dumps(after),))
+        self.characters.export()
+        self.assertEqual(self.characters.get('human_male')['skeleton_signature'],'changed-rig')
+        self.assertEqual(animation._profile('human_male')['skeleton_signature'],'compatible-rig')
+        self.assertEqual(signature(),'compatible-rig')
+
 
 if __name__=='__main__':unittest.main()

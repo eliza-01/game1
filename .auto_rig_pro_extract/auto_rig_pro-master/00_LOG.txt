@@ -1,0 +1,22 @@
+[3.79.14]
+
+New/improved:
+Rig: Facial: New nostrils controllers in option, automatically following lips corners. Follow amount can be adjusted in "Rig Main Properties"
+Rig: Facial: Eyelid corners are now optional
+Rig: Facial: Refactored lip bone generation for better performances, fix issues and avoid redundancy
+Rig: Facial: New Squishy Lips setting in option, simulating vertical compression/stretching when moving the lips corners. Amount can be adjusted in "Rig Main Properties"
+Rig: Facial: Added a Flatten setting for squishy lips, scaling lips along their X axes when moving the lips corners. Amount can be adjusted in "Rig Main Properties"
+Rig Tools: Snap Child Of, Snap Pole: Revamped the UI for better ergonomics, show constraints as expanded menu instead of a dropdown for fewer clicks. In case of numerous constraints, switch back to dropdown list.
+Skin: Heat Maps: When binding only selected vertices, "Split Parts" is now only performed on selected vertices, leading to drastic speedup on complex meshes
+Skin: VHDS: Support for latest VHDS versions
+Export: Presets: Allow presets storage in current blend file as well
+
+Fixed:
+Rig: Remove the superfluous "body_mid" bones collection when adding facial bones, was a legacy color group from past Blender versions
+Rig: get_variable_lips() broken with latest lips changes
+Rig: disable corners in get_variable_eyelids()
+Rig Tools: Snap Child Of: ChildOf constraints with external armatures as target were not properly supported
+Export: Missing Meters, Shape Keys Data settings in the presets
+Export: Preset: The action export state in Actions List was not imported
+Picker: The Mirror tool wasn't properly mirroring bones buttons when their Edit transforms were not symmetrical. Use direct matrix mirroring instead of Pose transform channels. 
+Misc: Accidentally duplicated icon

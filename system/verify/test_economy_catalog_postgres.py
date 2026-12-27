@@ -72,6 +72,48 @@ class EconomyCatalogPostgres(unittest.TestCase):
         self.catalog.initialize()
         self.catalog.database.migrations = migrations
 
+    def test_armor_item_set_purchase_and_independent_ownership(self):
+        target=self.root/'assets/manifests/armor-equipment.json'
+        shutil.copyfile(ROOT/'assets/manifests/armor-equipment.json',target)
+        snapshot=self.catalog.snapshot()
+        armor=next(r for r in snapshot['items'] if r['slug']=='armor_solar_aegis')
+        self.assertEqual((armor['kind'],armor['maxStack'],armor['modelSlug']),('armor',1,'solar_aegis'))
+        self.assertTrue(snapshot['options']['armorSets']['solar_aegis']['archetypes']['human_male'])
+        self.assertEqual(snapshot['options']['profileKinds'][armor['balanceId']],'armor')
+        with self.catalog.database.connect() as db:
+            profile=db.execute('SELECT * FROM economy_armor_balance_profiles WHERE balance_id=%s',(armor['balanceId'],)).fetchone()
+            self.assertEqual(profile['name'],'Solar Aegis');self.assertEqual(profile['hp'],armor['balance']['hp'])
+        owner=(str(uuid.uuid4()),12345);guarded=set()
+        inventory=EconomyInventory(self.catalog.database,capacity=4,protection=lambda db,character:guarded)
+        wood=next(r['id'] for r in snapshot['items'] if r['slug']=='wood')
+        op=lambda:str(uuid.uuid4())
+        self.assertTrue(inventory.adjust(op(),'test',*owner,{}, {wood:2})['ok'])
+        self.assertTrue(inventory.purchase(op(),*owner,{wood:2},{armor['id']:2})['ok'])
+        owned=inventory.snapshot(*owner)['items'];self.assertEqual(len(owned),2)
+        self.assertEqual(len({r['instanceId'] for r in owned}),2)
+        self.assertTrue(all(r['quantity']==1 and r['itemId']==armor['id'] for r in owned))
+        guarded.update(r['instanceId'] for r in owned)
+        self.assertEqual(inventory.purchase(op(),*owner,{armor['id']:1},{wood:1})['error'],'owned_items_locked')
+        self.assertEqual(inventory.snapshot(*owner)['items'],owned)
+        self.catalog.verify()
+        # Exercise the real Database write handler, only against the isolated source and SQL schema.
+        from unittest.mock import patch
+        from api import balance as balance_api
+        from services import game_balance
+        from copy import deepcopy
+        deps={'items':self.catalog}
+        for domain in ('weapons','monsters'):
+            entries=json.loads((ROOT/'assets/manifests'/f'{domain}.json').read_text(encoding='utf8'))['items']
+            deps[domain]=SimpleNamespace(snapshot=lambda entries=entries:{'items':entries})
+        with patch.object(game_balance,'SOURCE',self.root/'config/balance/gameplay.json'), patch.object(game_balance,'OUTPUT',self.root/'src/shared/balance/BalanceRegistry.luau'):
+            old=game_balance.load();draft=deepcopy(old)
+            row=next(r for r in draft['armor'] if r['id']==armor['balanceId']);row['hp']=77
+            result=balance_api.write('/api/balance',lambda:{'balance':draft,'revision':game_balance.digest(old)},deps)
+            self.assertEqual(result[0],200,result)
+            self.assertEqual(next(r['hp'] for r in game_balance.load()['armor'] if r['id']==row['id']),77)
+            with self.catalog.database.connect() as db:
+                self.assertEqual(db.execute('SELECT hp FROM economy_armor_balance_profiles WHERE balance_id=%s',(row['id'],)).fetchone()['hp'],77)
+
     def test_draft_publish_and_retire(self):
         seed = item_catalog.ItemCatalog(self.root).load()['items'][0]
         item = {key: value for key, value in seed.items() if key != 'id'}

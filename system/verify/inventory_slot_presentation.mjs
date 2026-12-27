@@ -170,6 +170,8 @@ local function commit(id)
 end
 function use:InvokeServer(id,avatar,expected)
  assert(avatar==character);equipped[#equipped+1]=id;expectedLast=expected
+ if id=="armor-instance" then character:SetAttribute("EquippedArmorInstanceId",id);return {ok=true} end
+ if id=="" and expected=="armor-instance" and character:GetAttribute("EquippedArmorInstanceId")==expected then character:SetAttribute("EquippedArmorInstanceId",nil);return {ok=true} end
  if replacement then local id=replacement;replacement=nil;commit(id) end
  if expected and expected~=character:GetAttribute("EquippedItemInstanceId") then return {ok=false,error="equipment_changed"} end
  if fail then return {ok=false,error="equip_failed"} end
@@ -397,17 +399,20 @@ assert(closeButton.Position.Y.Offset+closeButton.Size.Y.Offset<34)
 assert(panel:FindFirstChild("EquipmentHeading").Position.Y.Offset-34==5)
 assert(panel:FindFirstChild("Tab_all").Position.Y.Offset==panel:FindFirstChild("EquipmentHeading").Position.Y.Offset)
 do
- local boots=assert(panel:FindFirstChild("Equipment_boots"))
+ local armor=assert(panel:FindFirstChild("Equipment_armor"))
+ assert(panel:FindFirstChild("Equipment_head") and not panel:FindFirstChild("Equipment_shoulders"))
+ for _,slot in {"upper","lower","gloves","boots","shoulders"} do assert(not panel:FindFirstChild("Equipment_"..slot)) end
  local amulet=assert(panel:FindFirstChild("Equipment_amulet"))
  local ringL=assert(panel:FindFirstChild("Equipment_ring_left"))
  local ringR=assert(panel:FindFirstChild("Equipment_ring_right"))
  local handsLayout=assert(panel:FindFirstChild("WeaponHands"))
- assert(amulet.Position.Y.Offset>boots.Position.Y.Offset+boots.Size.Y.Offset)
+ assert(amulet.Position.Y.Offset>armor.Position.Y.Offset+armor.Size.Y.Offset)
+ assert(armor.Position.Y.Offset==panel:FindFirstChild("Equipment_head").Position.Y.Offset)
  assert(amulet.Position.Y.Offset==ringL.Position.Y.Offset and amulet.Position.Y.Offset==ringR.Position.Y.Offset)
  assert(amulet.Position.X.Offset<ringL.Position.X.Offset and ringL.Position.X.Offset<ringR.Position.X.Offset)
  assert(handsLayout.Position.Y.Offset>ringR.Position.Y.Offset+ringR.Size.Y.Offset)
  for _,slot in {amulet,ringL,ringR} do
-  assert(not slot:IsA("GuiButton") and slot.Size.X.Offset==boots.Size.X.Offset and slot.BackgroundColor3==boots.BackgroundColor3)
+  assert(not slot:IsA("GuiButton") and slot.Size.X.Offset==armor.Size.X.Offset and slot.BackgroundColor3==armor.BackgroundColor3)
   local glyph=assert(slot:FindFirstChild("HudIcon"));assert(not glyph:FindFirstChild("AtlasSprite") and glyph:FindFirstChildOfClass("Frame"))
  end
 end
@@ -623,7 +628,7 @@ do
  end
  headerHits={}
  list:FindFirstChild("Weapon_bow").Activated:Fire()
- gui:FindFirstChild("InventoryToggle").Activated:Fire();assert(panel.Visible and overlay.Visible and guard.IsWorldSuspended())
+ gui:FindFirstChild("InventoryToggle").Activated:Fire();assert(panel.Visible and overlay.Visible and not guard.IsWorldSuspended())
  panel:FindFirstChild("Close").Activated:Fire();assert(not panel.Visible and overlay.Visible and not guard.IsWorldSuspended())
  assert(list:FindFirstChild("Weapon_bow"):FindFirstChild("Selection").Enabled)
  local previousPage=bindings.Bound(1);onlyPage.Activated:Fire();assert(bindings.Bound(1)~=previousPage)
@@ -767,6 +772,19 @@ local previous=#equipped
 Input.InputEnded:Fire(pendingDrop)
 assert(#equipped==previous and not ghost.Visible and character:GetAttribute("EquippedItemInstanceId")==nil)
 changes.OnClientEvent:Fire({items=rows,revision=revision})
+do
+ local armorRow={slot=9,itemId=200,slug="sample_armor",name="Armor",iconKey="sample_art",quantity=1,kind="armor",instanceId="armor-instance",equippable=true}
+ table.insert(rows,armorRow);changes.OnClientEvent:Fire({items=rows,revision=revision})
+ local armorSlot=panel:FindFirstChild("Equipment_armor"):FindFirstChild("ArmorItem")
+ place(armorSlot,205,247);place(item(9),822,100)
+ commit("modern-axe");drop(item(9),armorSlot,M1)
+ assert(character:GetAttribute("EquippedArmorInstanceId")=="armor-instance" and character:GetAttribute("EquippedItemInstanceId")=="modern-axe")
+ assert(art(armorSlot) and not art(item(9)))
+ click(armorSlot,M2)
+ assert(character:GetAttribute("EquippedArmorInstanceId")==nil and character:GetAttribute("EquippedItemInstanceId")=="modern-axe")
+ assert(art(item(9)));commit("");table.remove(rows);changes.OnClientEvent:Fire({items=rows,revision=revision})
+ print("PASS: armor drag/drop and removal use separate confirmed slot; weapon untouched")
+end
 -- An unbind or stale slot must never substitute a different item.
 local b=realBindings.Create(mod("DevInventoryConfig"))
 b.SetItems(rows);assert(b.Assign(1,1));local one=table.clone(rows[1]);one.slot=7
@@ -895,6 +913,9 @@ do
   assert(emotesIcon.ImageRectOffset.X==384 and emotesIcon.ImageRectOffset.Y==256)
   emotesToggle.Activated:Fire()
   assert(library.Visible and not panel.Visible)
+   assert(not ui:GetAttribute("Game1InventoryInputBlocked"))
+   local worldGuard=mod("UiInputGuard");headerHits={};assert(not worldGuard.IsWorldSuspended() and not worldGuard.BlocksWorldInput(point(TOUCH,10,10),false))
+   headerHits={library};assert(worldGuard.BlocksWorldInput(point(TOUCH,10,10),false));headerHits={}
   assert(bar.ZIndex==originalBarZ and desktopPage.ZIndex==originalPageZ and hot1.ZIndex==originalHotZ and not assignmentFrame(hot1))
   local book=assert(library:FindFirstChild("ActionLibraryGrid"))
   local clap=assert(book:FindFirstChild("SocialList"):FindFirstChild("clap"))
@@ -905,7 +926,7 @@ do
   assert(bindings.BoundItem(5).socialSlot=="clap")
   click(hot5,M1);assert(lastEmote=="clap")
   skillsToggle.Activated:Fire()
-  assert(library.Visible and not panel.Visible and assignmentFrame(hot1))
+  assert(library.Visible and not panel.Visible and assignmentFrame(hot1) and not ui:GetAttribute("Game1InventoryInputBlocked"))
   assert(hot1:FindFirstChild("AssignmentFrame").Color=="e1be6e" and hot1.ZIndex>library.ZIndex)
   assert(bar.ZIndex>originalBarZ and desktopPage.ZIndex>originalPageZ)
   emotesToggle.Activated:Fire()
@@ -992,7 +1013,7 @@ local function openMobileBag()
  burger.Activated:Fire()
  assert(menuOverlay.Visible and mobileToggle.Visible and ui:GetAttribute("Game1InventoryInputBlocked"))
  mobileToggle.Activated:Fire()
- assert(not menuOverlay.Visible and not mobileToggle.Visible)
+ assert(not menuOverlay.Visible and not mobileToggle.Visible and not ui:GetAttribute("Game1InventoryInputBlocked"))
 end
 assert(burger.Visible and not menuOverlay.Visible)
 burger.Activated:Fire()
@@ -1011,7 +1032,7 @@ for _,b in ipairs(launchers) do assert(not b.Visible) end
 local mobileLibrary=assert(phone:FindFirstChild("ActionLibraryPanel"))
 local function openMobileLibrary(launcher)
  burger.Activated:Fire();launcher.Activated:Fire()
- assert(not menuOverlay.Visible and not phone:FindFirstChild("InventoryPanel").Visible and mobileLibrary.Visible)
+ assert(not menuOverlay.Visible and not phone:FindFirstChild("InventoryPanel").Visible and mobileLibrary.Visible and not ui:GetAttribute("Game1InventoryInputBlocked"))
 end
 openMobileLibrary(launchers[3]);mobileLibrary:FindFirstChild("Close").Activated:Fire()
 openMobileLibrary(launchers[2]);mobileLibrary:FindFirstChild("Close").Activated:Fire()
@@ -1765,7 +1786,7 @@ checkHudProfiles()
 do
  (function()
  -- New card starts below a real close/drag strip. Independently derive
- -- scaled extent: X=590.6*scale+38, Y=258.8*scale+24. Gear cells preserve
+ -- scaled extent: X=590.6*scale+38, Y=244.6*scale+22. Gear cells preserve
  -- dimensions; the additional jewelry row consumes only adjusted header spacing.
  local panelModule, config = mod("InventoryPanel"),mod("DevInventoryConfig")
  local originalTestSafe=testSafe
@@ -1785,10 +1806,10 @@ do
   local fresh=panelModule.Create(probe,config)
   local scale=fresh.Resize(width,height,true)
   local xSize,ySize=fresh.Root.Size.X.Offset*scale,fresh.Root.Size.Y.Offset*scale
-  local expectedScale=math.min(1,(width-62)/590.6,(height-48)/258.8)
+  local expectedScale=math.min(1,(width-62)/590.6,(height-46)/244.6)
   local oldScale=math.min(1,(width-62)/590.6,(height-41)/274.6)
   assert(math.abs(scale-expectedScale)<.00001 and scale>=oldScale-.00001,"mobile slot dimensions were reduced")
-  assert(math.abs(xSize-(590.6*scale+38))<.003 and math.abs(ySize-(258.8*scale+24))<.003)
+  assert(math.abs(xSize-(590.6*scale+38))<.003 and math.abs(ySize-(244.6*scale+22))<.003)
   local gearSlot=fresh.Root:FindFirstChild("Equipment_head")
   local surface=fresh.Root:FindFirstChild("InventorySurface")
   assert(math.abs(gearSlot.Size.X.Offset*scale-(40.2*scale+4))<.001)
@@ -1797,11 +1818,12 @@ do
   assert(math.abs((fresh.Tabs.all.Position.Y.Offset-surface.Position.Y.Offset)*scale-5)<.001)
   assert(fresh.Close.Position.Y.Offset+fresh.Close.Size.Y.Offset<surface.Position.Y.Offset)
   assert(not fresh.Root:FindFirstChild("Title"))
-  local boots=fresh.Root:FindFirstChild("Equipment_boots")
+  local armor=assert(fresh.Root:FindFirstChild("Equipment_armor"))
+  for _,slot in {"upper","lower","gloves","boots","shoulders"} do assert(not fresh.Root:FindFirstChild("Equipment_"..slot)) end
   local jewelry=fresh.Root:FindFirstChild("Equipment_amulet")
   local ring=fresh.Root:FindFirstChild("Equipment_ring_right")
-  assert(jewelry.Position.Y.Offset==ring.Position.Y.Offset and jewelry.Size.X.Offset==boots.Size.X.Offset)
-  assert(jewelry.Position.Y.Offset>boots.Position.Y.Offset+boots.Size.Y.Offset)
+  assert(jewelry.Position.Y.Offset==ring.Position.Y.Offset and jewelry.Size.X.Offset==armor.Size.X.Offset)
+  assert(jewelry.Position.Y.Offset>armor.Position.Y.Offset+armor.Size.Y.Offset)
   assert(fresh.Hands.Position.Y.Offset>ring.Position.Y.Offset+ring.Size.Y.Offset)
   assert(fresh.Hands.Position.Y.Offset+fresh.Hands.Size.Y.Offset<fresh.Root.Size.Y.Offset)
   fresh.Root.AbsoluteSize=Vector2.new(xSize,ySize)
@@ -1902,15 +1924,27 @@ do
  dragWorld((short.x+short.right)*.5,(short.y+short.bottom)*.5)
  assert(look==1 and moving==oldMoves,"an actual skill shortcut leaked touch to the world")
  openMobileBag()
- assert(phoneBag.Visible and not touchGui.Enabled)
+ assert(phoneBag.Visible and touchGui.Enabled)
  phoneBag:FindFirstChild("Tab_all").Activated:Fire()
  assert(liveShort.Visible and assignmentFrame(liveShort))
- dragWorld(origin.X+60,origin.Y+height-65);dragWorld(origin.X+width*.62,origin.Y+height*.31)
- assert(look==1 and moving==oldMoves,"inventory modal did not suspend locomotion and camera")
+ local guard=mod("UiInputGuard")
+ local function freePoint(left)
+  for y=height-25,25,-20 do for x=if left then 20 else math.ceil(width*.6),if left then math.floor(width*.28) else width-20,20 do
+   if (not left or y>height*.55) and not guard.BlocksWorldInput(point(TOUCH,origin.X+x,origin.Y+y),false) then return origin.X+x,origin.Y+y end
+  end end
+ end
+ local lx,ly=freePoint(true);assert(lx,"open inventory covers every movement zone")
+ dragWorld(lx,ly);assert(moving>oldMoves and look==1,"movement unavailable with inventory open")
+ local moved=moving
+ local cx,cy=freePoint(false);assert(cx,"open inventory covers every camera zone")
+ dragWorld(cx,cy);assert(look==2 and moving==moved,"camera unavailable outside inventory")
+ local bounds=rectangle(phoneBag,origin)
+ dragWorld((bounds.x+bounds.right)*.5,(bounds.y+bounds.bottom)*.5)
+ assert(look==2 and moving==moved,"inventory click leaked into world")
  phoneBag:FindFirstChild("Close").Activated:Fire()
  assert(touchGui.Enabled and not assignmentFrame(liveShort))
  dragWorld(origin.X+width*.62,origin.Y+height*.31)
- assert(look==2,"camera did not resume on inventory close")
+ assert(look==3,"camera unavailable after inventory close")
  ui.GetGuiObjectsAtPosition=getHits
  print("PASS: inventory keeps slot sizes; top content 5px, Close outside card and reachable, jewelry row, safe lift, joystick/camera, action hits and modal recovery.")
  end)()
@@ -2050,6 +2084,14 @@ do
  modal.Begin();assert(action.Interactable and action.Text=="Cancel" and not card:FindFirstChild("Dismiss").Interactable and tweens[#tweens].info.time==1)
  modal.Commit();assert(not action.Interactable and action.Text=="Applying...")
  modal.Result(blade,{success=true,rank=3});assert(card:FindFirstChild("Result").Visible and card:FindFirstChild("Result"):FindFirstChild("ResultRank").Text=="+3")
+ local resultHeader=card:FindFirstChild("Title")
+ assert(resultTap.Position.Y.Offset==resultHeader.Position.Y.Offset+resultHeader.Size.Y.Offset and resultTap.Size.Y.Scale==1 and resultTap.Size.Y.Offset==-resultTap.Position.Y.Offset)
+ local beforeResultDrag=overlay.Position
+ headerHits={resultHeader}
+ resultHeader.InputBegan:Fire(point(M1,440,220));Input.InputChanged:Fire(point(MOVE,470,240));Input.InputEnded:Fire(point(M1,470,240))
+ assert(overlay.Position.X.Offset==beforeResultDrag.X.Offset+30 and overlay.Position.Y.Offset==beforeResultDrag.Y.Offset+20 and resultTap.Visible and card:FindFirstChild("Result").Visible and not list.Visible)
+ headerHits={}
+ print("PASS: Upgrade result header drag remains in result phase; body click continues")
  local newer=table.clone(blade);newer.upgradeRank=3;modal.Update({newer,sword},1);assert(resultTap.Visible);resultTap.Activated:Fire();assert(not resultTap.Visible)
  assert(list.Visible and list:FindFirstChild("Weapon_bow"):FindFirstChild("Name").Text=="Bow +3")
  modal.Begin();modal.Result(newer,{success=false,rank=2});assert(card:FindFirstChild("Result"):FindFirstChild("ResultRank").Text=="+2")

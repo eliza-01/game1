@@ -386,8 +386,8 @@ local function dispatch(player: Player, action: any, request: any)
         local character=if fixture then bufferCharacter(s,player,fixture.root) else nil
         if not character then return result(false,"Move closer to the buffer") end
         if not BufferEffects.CanReceive(character) then return result(false,"Cannot receive buffs now") end
-        local definition=BufferEffects.Resolve(request.effect)
-        if not definition then return result(false,"Unknown buff") end
+        local definition=BufferEffects.Resolve(request.effect,character)
+        if not definition or definition.id~=request.skillId then return result(false,"Buff grade unavailable for your level") end
         local selection=Loadout.Get(player)
         if not selection or selection.gold<BufferConfig.Price then return result(false,"Not enough gold") end
         if not Loadout.PurchaseBuff(player,character,function()

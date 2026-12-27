@@ -5,11 +5,12 @@ function Profile.Prepare(inventory, player, record, starter, goldId)
     local saved = record.gameplayInventory
     if saved ~= nil then
         if type(saved) ~= "table" or saved.schemaVersion ~= 1 or type(saved.items) ~= "table"
-            or (saved.equippedInstanceId ~= nil and type(saved.equippedInstanceId) ~= "string") then
+            or (saved.equippedInstanceId ~= nil and type(saved.equippedInstanceId) ~= "string")
+            or (saved.equippedArmorInstanceId ~= nil and type(saved.equippedArmorInstanceId) ~= "string") then
             return false, "inventory_save_invalid"
         end
         local ok, reason = inventory.Restore(player, saved.items)
-        return ok, reason, saved.equippedInstanceId
+        return ok, reason, saved.equippedInstanceId, nil, saved.equippedArmorInstanceId
     end
     -- Stage in an isolated token; a full or invalid starter bag never clears
     -- the previous character's bag or consumes a migration receipt.
@@ -35,8 +36,8 @@ function Profile.Prepare(inventory, player, record, starter, goldId)
     Profile.Capture(inventory,player,record,goldId,equipped)
     return true,nil,equipped,{take={},give=give}
 end
-function Profile.Capture(inventory, player, record, goldId, equipped)
-    record.gameplayInventory = {schemaVersion=1,items=inventory.Snapshot(player),equippedInstanceId=equipped}
+function Profile.Capture(inventory, player, record, goldId, equipped, equippedArmor)
+    record.gameplayInventory = {schemaVersion=1,items=inventory.Snapshot(player),equippedInstanceId=equipped,equippedArmorInstanceId=equippedArmor}
     -- This field is a read-only roster projection; in the world the bag owns gold.
     record.gold = inventory.Count(player,goldId)
 end

@@ -7,7 +7,7 @@ import tempfile
 from threading import RLock
 from localization.catalog import read_catalog
 from services.item_catalog import ICON_GROUPS, ICON_KEYS, ItemCatalog
-from services.npc_shop_publication import publication_view
+from services.npc_shop_publication import publication_view, catalog_wire_json
 from services.quest_drafts import QuestDrafts, instant_author_title, validate_draft
 from services import quest_definitions, quest_revision_updates, npc_roles, npc_buffers
 
@@ -143,7 +143,7 @@ class QuestDialogCatalog:
 
     def _persist(self, data):
         model = {'className': 'StringValue', 'properties': {
-            'Value': json.dumps(data, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+            'Value': catalog_wire_json(data)
         }}
         with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n',
                                          dir=self.path.parent, delete=False) as handle:

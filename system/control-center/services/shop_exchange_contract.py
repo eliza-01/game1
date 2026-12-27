@@ -10,7 +10,7 @@ def ownership(item):
         return 'stack'
     if kind == 'currency' and subtype == 'stack':
         return 'stack'
-    if kind in ('tool', 'weapon') and subtype == 'equipment':
+    if kind in ('tool', 'weapon', 'armor') and subtype == 'equipment':
         return 'instance'
     return None
 

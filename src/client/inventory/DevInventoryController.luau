@@ -19,6 +19,8 @@ local MobileLayout = require(script.Parent.Parent:WaitForChild("character"):Wait
 local Language = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("LanguageState"))
 local Controller = {}
 local ACTION = "Game1DevInventoryHotbar"
+-- Only the transient full-screen navigation chooser suspends the world.
+-- Inventory, skills, emotes and the upgrade card consume pointer input locally.
 local BLOCK = "Game1InventoryInputBlocked"
 local DOUBLE_CLICK_SECONDS = 0.28
 local DOUBLE_CLICK_RADIUS = 12
@@ -149,7 +151,7 @@ function Controller.Attach(wallet, plate)
         if upgradeModalToken and not upgradeModalToken.sent then consumeBusy=false end
         upgradeScrollId=nil;upgradeModalToken=nil
         if upgradeGui then upgradeGui.Enabled=false end
-        playerGui:SetAttribute(BLOCK,(open or menuOpen) and true or nil)
+        playerGui:SetAttribute(BLOCK,menuOpen and true or nil)
     end
     local function setOpen(value,surface)
         menuOpen=false
@@ -165,7 +167,7 @@ function Controller.Attach(wallet, plate)
             view.RenderPopup(nil, nil, false)
             view.SetActionStatus(nil)
         end
-        playerGui:SetAttribute(BLOCK, open and true or nil)
+        playerGui:SetAttribute(BLOCK,nil)
         if render then render() end
         viewGeneration = viewGeneration + 1
         if openSurface=="inventory" then
@@ -192,6 +194,8 @@ function Controller.Attach(wallet, plate)
         local key = watched and watched:GetAttribute(equipmentKey)
         return if key == "" then nil else key
     end
+    local function equippedArmor() return watched and watched:GetAttribute("EquippedArmorInstanceId") end
+    local function equippedRow(row) return if row and row.kind=="armor" then equippedArmor() else equipped() end
     local identity = Bindings.Identity
     local function actionFor(row)
         if not row then return nil end
@@ -199,13 +203,13 @@ function Controller.Attach(wallet, plate)
         if row.socialSlot then return "social" end
         if use then
             local equipment = if owned then row.instanceId and row.equippable else row.weaponType
-            if equipment then return if identity(row)==equipped() then "unequip" else "equip" end
+            if equipment then return if identity(row)==equippedRow(row) then "unequip" else "equip" end
         end
         return if (upgrade and row.upgradeScrollGrade) or (consume and row.consumable) then "use" else nil
     end
     render = function()
         local layout = watched and watched:GetAttribute("EquippedWeaponHands")
-        view.Render(bindings, equipped(), layout)
+        view.Render(bindings, equipped(), layout, equippedArmor())
         view.RenderStats(watched)
         local row = selected and bindings.Find(selected,selectedSlot)
         if not row then selected,selectedSlot,selectedSource=nil,nil,nil end
@@ -263,7 +267,6 @@ function Controller.Attach(wallet, plate)
     end
     local function canUse()
         return available and not disposed and not GuiService.MenuIsOpen and Input:GetFocusedTextBox() == nil
-            and playerGui:GetAttribute("Game1QuestJournalOpen") ~= true
             and player.Character == watched and watched ~= nil and watched:GetAttribute("LifeState") == "Alive"
     end
     local function refresh()
@@ -291,7 +294,7 @@ function Controller.Attach(wallet, plate)
     local function flushEquip()
         if not use or busy or not pending then return end
         if not canUse() or pending.character ~= watched or watched:GetAttribute("AttackEndsAt") ~= nil
-            or (pending.expectedEquipped and equipped()~=pending.expectedEquipped) then
+            or (pending.expectedEquipped and (if pending.armor then equippedArmor() else equipped())~=pending.expectedEquipped) then
             cancelPending()
             return
         end
@@ -433,7 +436,7 @@ function Controller.Attach(wallet, plate)
             end)
         end
         upgradeGui.Enabled=true
-        playerGui:SetAttribute(BLOCK,open and true or nil)
+        playerGui:SetAttribute(BLOCK,nil)
         upgradeScrollId=scrollId
         upgradeModalToken=nil
         upgradeModal.Open(grade,preferred)
@@ -462,7 +465,7 @@ function Controller.Attach(wallet, plate)
         view.SetActionStatus(nil)
         pending = {argument = if action=="unequip" then "" elseif owned then row.instanceId else row.slot,
             character=watched, expectedEquipped=if action=="unequip" then identity(row) else nil,
-            generation=requestGeneration, retry=true}
+            generation=requestGeneration, retry=true, armor=row.kind=="armor"}
         flushEquip()
     end
     local function inspect(row,source)
@@ -537,7 +540,7 @@ function Controller.Attach(wallet, plate)
         if not menuOpen then return end
         menuOpen=false
         view.SetMenuOpen(false)
-        playerGui:SetAttribute(BLOCK,open and true or nil)
+        playerGui:SetAttribute(BLOCK,nil)
     end
     connect(view.MenuToggle.Activated,function()
         if not touchLayout or not canUse() then return end
@@ -657,7 +660,7 @@ function Controller.Attach(wallet, plate)
                     elseif row.skillId then bindings.AssignSkill(target,row,toDock)
                     elseif not toDock then bindings.Assign(target,row.slot) end
                     render()
-                elseif open and view.IsHandTarget(position) and (actionFor(row)=="equip" or actionFor(row)=="unequip") then
+                elseif open and (if row.kind=="armor" then view.IsArmorTarget(position) else view.IsHandTarget(position)) and (actionFor(row)=="equip" or actionFor(row)=="unequip") then
                     -- Either slot requests the same main loadout. Its server-confirmed
                     -- weapon profile chooses the hands; a drop never toggles or consumes.
                     if state.kind~="hand" and actionFor(row)=="equip" then useRow(row,false) end
@@ -729,7 +732,7 @@ function Controller.Attach(wallet, plate)
         end
         if character then
             table.insert(characterConnections, character:GetAttributeChangedSignal("LifeState"):Connect(refresh))
-            for _, attribute in ipairs({equipmentKey,"EquippedWeaponHands"}) do
+            for _, attribute in ipairs({equipmentKey,"EquippedWeaponHands","EquippedArmorInstanceId"}) do
                 table.insert(characterConnections, character:GetAttributeChangedSignal(attribute):Connect(render))
             end
             for _, attribute in ipairs(view.StatAttributes) do

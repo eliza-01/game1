@@ -58,6 +58,8 @@ try:
     from services import equipment_grade_policy
     equipment_grade_policy.verify(ROOT)
     ItemCatalog(ROOT).verify()
+    from character_core.armor_equipment_export import verify_catalog
+    verify_catalog(ROOT)
     from mechanics import gathering, wood_carry, fishing, enchant, day_night
     enchant.verify(ROOT)
     day_night.verify(ROOT)

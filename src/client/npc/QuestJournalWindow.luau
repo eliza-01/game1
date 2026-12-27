@@ -84,7 +84,9 @@ function Window.Create(playerGui,remembered,actions)
     local overlay=Ui.frame(gui,"JournalBackdrop",Color3.new(0,0,0))
     overlay.BackgroundTransparency=.45
     overlay.Size=UDim2.fromScale(1,1)
-    overlay.Active=true
+    overlay.Active=false
+    overlay.Interactable=false
+    overlay:SetAttribute("WorldInputPassthrough",true)
     local card=Ui.frame(gui,"JournalWindow",Ui.Background)
     card.AnchorPoint=Vector2.new(.5,.5)
     card.Position=UDim2.fromScale(.5,.5)

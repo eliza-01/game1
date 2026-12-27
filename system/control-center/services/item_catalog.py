@@ -12,8 +12,8 @@ from .registered_item_projection import REGISTERED_SCHEMA
 MANIFEST = 'assets/manifests/items.json'
 RUNTIME = 'src/shared/items/ItemCatalog.luau'
 SUBTYPES = ('raw', 'processed', 'component')
-KINDS = ('material', 'weapon', 'tool', 'currency')
-EQUIPMENT_KINDS = ('weapon', 'tool')
+KINDS = ('material', 'weapon', 'tool', 'armor', 'currency')
+EQUIPMENT_KINDS = ('weapon', 'tool', 'armor')
 EQUIPMENT_FIELDS = {'modelSlug', 'balanceId'}
 # Existing semantic consumer keys in Interface / Icons (not Roblox asset IDs).
 ICON_GROUPS = {
@@ -22,6 +22,7 @@ ICON_GROUPS = {
                 'rusty_sabre', 'rusty_club', 'rusty_fist_blade'),
     'Supplies': ('arrow_quiver', 'potion'),
     'Upgrade scrolls': tuple('upgrade_scroll_'+grade for grade in ('d','c','b','a','s','s_plus','ss','ss_plus','sss','sss_plus')),
+    'Armor': ('armor_solar_aegis',),
     'Tools': ('newbie_axe', 'newbie_pickaxe', 'newbie_shovel'),
     'Food': ('blueberry', 'chicken_roasted', 'fried_eggs', 'soup', 'strawberry', 'vegetable_salad', 'white_berry', 'meal'),
     'Ingredients': ('cabbage', 'carrot', 'chicken_raw', 'cucumber', 'eggs', 'meat', 'onion', 'pumpkin', 'radish', 'tomato', 'potato'),
@@ -132,7 +133,7 @@ def validate(data):
         require_publishable(item)
         if schema_version == REGISTERED_SCHEMA:
             sku = row.get('sku')
-            prefix = {'material': 'MAT', 'weapon': 'WPN', 'tool': 'TOOL', 'currency': 'CUR'}[item['kind']]
+            prefix = {'material': 'MAT', 'weapon': 'WPN', 'tool': 'TOOL', 'armor': 'ARM', 'currency': 'CUR'}[item['kind']]
             if not isinstance(sku,str) or not re.fullmatch(prefix+r'-[0-9]{6,12}',sku) or sku in skus:
                 raise ValueError('Invalid or duplicate registered SKU')
             skus.add(sku)

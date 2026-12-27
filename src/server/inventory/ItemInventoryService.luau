@@ -60,7 +60,7 @@ function Service.HasGameplayProfile(player)
 end
 local function checkpoint(player, character)
     local record = profileFor(player,character)
-    if record then ProfileBag.Capture(inventory, player, record, sessionGoldId, character:GetAttribute("EquippedItemInstanceId")) end
+    if record then ProfileBag.Capture(inventory, player, record, sessionGoldId, character:GetAttribute("EquippedItemInstanceId"), character:GetAttribute("EquippedArmorInstanceId")) end
 end
 local function parseStarter()
     if not starterParsed then
@@ -81,12 +81,13 @@ function Service.PrepareProfile(player, character, fromTest)
     if not record or not Profiles.Ready(player) or (returningTest and not record.gameplayInventory) then return false,"profile_reload_required" end
     local plan, problem = parseStarter()
     if not plan and record.gameplayInventory == nil then return false,problem end
-    local ok, reason, equipped, change = ProfileBag.Prepare(inventory,player,record,plan,sessionGoldId)
+    local ok, reason, equipped, change, equippedArmor = ProfileBag.Prepare(inventory,player,record,plan,sessionGoldId)
     if not ok then return false,reason end
     character:SetAttribute("Game1GameplayProfileId", record.id)
-    if equipped then
+    if equipped or equippedArmor then
         local view = Session.Project({revision=inventory.Revision(player),items=inventory.Snapshot(player)},Catalog,Weapons,slots,qualityAllowed)
-        if view and view.instances[equipped] then Session.Use(character,equipped,view,Weapons,true) end
+        if view and equipped and view.instances[equipped] then Session.Use(character,equipped,view,Weapons,true) end
+        if view and equippedArmor and view.instances[equippedArmor] then Session.Use(character,equippedArmor,view,Weapons,true) end
     end
     checkpoint(player,character)
     return true,nil,change or {take={},give={}}
@@ -145,12 +146,9 @@ function Service.EquipOwnedItem(player, character, instanceId, expectedEquipped)
     if wait > 0 then return false, "economy_busy", wait end
     lastEquip[player] = now
     if instanceId == "" then
-        if expectedEquipped ~= nil and character:GetAttribute("EquippedItemInstanceId") ~= expectedEquipped then
-            return false, "equipment_changed"
-        end
-        Session.Clear(character, Weapons)
-        checkpoint(player,character)
-        return true
+        local ok, reason=Session.ClearExpected(character,Weapons,expectedEquipped)
+        if ok then checkpoint(player,character) end
+        return ok,reason
     end
     local view, reason = ownedSnapshot(player)
     if not view then return false, reason end
@@ -309,6 +307,7 @@ function Service.Snapshot(player)
     if sessionOwned then
         local view, reason = ownedSnapshot(player)
         if not view then return nil, reason end
+        if player.Character then Session.ReconcileArmor(player.Character,view) end
         local counts={}
         for _,row in ipairs(view.items) do counts[row.itemId]=(counts[row.itemId] or 0)+row.quantity end
         for _, row in ipairs(view.items) do
@@ -390,7 +389,7 @@ local function apply(changes, showCapacityNotice, existingTransfer, ownedExchang
         else
             local equipped = character:GetAttribute("EquippedItemInstanceId")
             ok, blocked, reason = inventory.Purchase(player, plan.take, plan.give, function(id)
-                return id ~= equipped
+                return id ~= equipped and id ~= character:GetAttribute("EquippedArmorInstanceId") and id ~= character:GetAttribute("PendingArmorInstanceId")
             end)
         end
     else

@@ -22,5 +22,9 @@ class AnimationStore(AnimationScanReviewMixin, AnimationStorageMixin, AnimationS
         self.runtime.mkdir(parents=True, exist_ok=True)
         self.db = self.runtime / "game1.db"
         self._init()
+        self.reconcile_character_profiles()
+
+    def reconcile_character_profiles(self):
+        """Regenerate both projections, including DB/manifest drift left by older versions."""
         self._sync_character_profiles()
-        self.export()
+        return self.export()

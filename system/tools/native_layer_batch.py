@@ -111,6 +111,9 @@ def inventory(root=ROOT, *, allow_incomplete=False):
             signature = skeleton['signature'] if char else rig['skeleton_signature']
             profile_sig = profiles[identity]['skeletonSignature' if char else 'skeleton_signature']
             if not signature or signature != profile_sig:
+                if allow_incomplete and char:
+                    excluded_sources.append(dict(kind=kind, identity=identity, bindingId=binding['id'], reason='SKELETON_PROFILE_MISMATCH'))
+                    continue
                 raise ValueError('skeleton/profile mismatch: ' + identity)
             try:
                 parents, upper, bridge = upper_mask(skeleton['bones'])

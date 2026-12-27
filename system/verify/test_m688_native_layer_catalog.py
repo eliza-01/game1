@@ -109,6 +109,45 @@ class NativeLayerCatalogTest(unittest.TestCase):
         warsmith = [j for j in JOBS if j['identity']=='warsmith']
         self.assertEqual([len(j['profiles']) for j in warsmith], [2,2])
 
+    def test_outfit_change_keeps_player_identity_and_mismatch_is_isolated(self):
+        files=['assets/manifests/'+n+'.json' for n in ('character-archetypes','character-animations','monsters','monster-animations','npcs','npc-animations','npc-equipment')]
+        files += ['system/tools/native_animation_layers/'+n for n in ('ClipCompiler.lua','StudioTrial.luau','StudioActorTrial.luau','StudioPublicationDraft.lua')]
+        files += ['src/client/actor/ActorSkeletonMap.luau','src/client/actor/ActorLowerBodyPose.luau','system/studio-plugin/modules/StudioCommonLowerTrial.luau','src/shared/animation/PlayerBridgePose.luau']
+        for name in files:
+            target=self.root/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(ROOT/name,target)
+        before,_=plan_jobs(self.root)
+        path=self.root/'assets/manifests/character-archetypes.json';data=json.loads(path.read_text(encoding='utf8'))
+        male=next(r for r in data['archetypes'] if r['id']=='human_male')
+        male['assembly']['fingerprint']='changed-outfit';male['assembly']['parts']={}
+        path.write_text(json.dumps(data),encoding='utf8')
+        after,_=plan_jobs(self.root)
+        self.assertEqual([j['jobId'] for j in before],[j['jobId'] for j in after])
+        male['skeleton']['signature']='incompatible';path.write_text(json.dumps(data),encoding='utf8')
+        after,excluded=plan_jobs(self.root)
+        self.assertFalse(any(j['identity']=='human_male' for j in after))
+        self.assertEqual([j['jobId'] for j in before if j['identity']!='human_male'],[j['jobId'] for j in after])
+        self.assertTrue(any(r.get('reason')=='SKELETON_PROFILE_MISMATCH' and r['identity']=='human_male' for r in excluded))
+
+    def test_verified_player_reuse_requires_identical_rig_and_contract(self):
+        from services.native_layer_reuse import reuse_verified_player_entries
+        current=copy.deepcopy(self.job)
+        old=copy.deepcopy(current);old['jobId']='old-job';old['sourceKey']='old-source';old['skeletonSignature']='old-signature'
+        for p in old['profiles']:
+            p['skeletonSignature']='old-signature';p['visualFingerprint']='old-outfit';p['candidateKey']='old-'+p['candidateKey']
+        data=payload_for(old,'lease','987')
+        previous=dict(jobId=old['jobId'],sourceKey=old['sourceKey'],policy=old['policy'],source=old['source'],creator=CREATOR,
+                      assetId='987',status='PUBLISHED_PARITY_PASS',meta=data['meta'],curve=data['curve'],reports=data['reports'])
+        key=NativeLayerCatalog._entry_key(CREATOR,old)
+        registry={'entries':{key:previous}}
+        bad=copy.deepcopy(current);bad['profiles'][0]['visual']['rigAssetId']='999999'
+        self.assertEqual(reuse_verified_player_entries(registry,[old],[bad]),[])
+        self.assertEqual(reuse_verified_player_entries(registry,[old],[current]),[(current['identity'],current['locomotionSlot'],'987')])
+        migrated=registry['entries'][NativeLayerCatalog._entry_key(CREATOR,current)]
+        self.assertEqual(migrated['curve'],previous['curve'])
+        self.assertEqual(migrated['reuseProvenance']['oldEntryKey'],key)
+        self.assertEqual(registry['entries'][key],previous)
+        self.assertEqual(reuse_verified_player_entries(registry,[old],[current]),[])
+
     def test_disabled_and_single_lease(self):
         self.assertIsNone(self.service.claim(CONFIG)['job'])
         job, lease = self.claim()

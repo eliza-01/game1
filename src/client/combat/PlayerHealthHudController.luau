@@ -3,6 +3,11 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
 local Balance = require(Shared:WaitForChild("balance"):WaitForChild("Balance"))
+local Buffs = require(Shared:WaitForChild("combat"):WaitForChild("BuffDefinitions"))
+-- BuffHud owns the icons and timers. Filter every registered grade/family
+-- from the legacy text caption, not a manually maintained name whitelist.
+local buffNames = {}
+for _, row in pairs(Buffs.ById) do buffNames[row.name] = true end
 local Settings = require(script.Parent:WaitForChild("HealthUiSettings"))
 local ProgressionToast = require(script.Parent:WaitForChild("ProgressionToastView"))
 
@@ -165,7 +170,7 @@ local function updateEffects()
     local names={}
     if watched then
         for _, name in ipairs(string.split(tostring(watched:GetAttribute("ActiveSkillEffects") or "")," · ")) do
-            if name~="Might" and name~="Earth" and name~="Life" and name~="Wind" then table.insert(names,name) end
+            if name ~= "" and not buffNames[name] then table.insert(names,name) end
         end
     end
     effectsCaption.Text = table.concat(names," · ")

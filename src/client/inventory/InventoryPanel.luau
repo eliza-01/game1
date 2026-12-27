@@ -151,18 +151,22 @@ function Panel.Create(gui, config)
         topFloor=function(left,size) return safeOpeningTop(root,left,size,close,header) end,
     })
     local equipment = label(root,"EquipmentHeading",20,TITLE_STRIP+CONTENT_TOP_PX,240,HEADING_HEIGHT,15,GOLD,true)
-    local gear = {{"head","GearHead"},{"shoulders","GearShoulders"},{"upper","GearUpper"},
-        {"gloves","GearGloves"},{"lower","GearLower"},{"boots","GearBoots"},
-        {"amulet","GearAmulet"},{"ring_left","GearRing"},{"ring_right","GearRing"}}
+    -- A single player-facing armor set; the character assembly still owns
+    -- separate upper/lower/gloves/boots meshes, variants and atlas bindings.
+    -- Shoulders are part of the one full armor set, not a separate equipment slot.
+    -- Keep both jewelry rings together on their own row; center the head and armor.
+    local gear = {{"head","GearHead",.5,0},{"armor","GearUpper",1.5,0},
+        {"amulet","GearAmulet",0,1},{"ring_left","GearRing",1,1},{"ring_right","GearRing",2,1}}
+    local gearRows = 2
     local gearSlots = {}
     for i, entry in ipairs(gear) do
-        local x,y = 20 + ((i-1)%3)*(EQUIPMENT_PX+EQUIPMENT_GAP), TITLE_STRIP+CONTENT_TOP_PX+HEADING_HEIGHT+HEADING_GAP + math.floor((i-1)/3)*(EQUIPMENT_PX+EQUIPMENT_ROW_GAP)
+        local x,y = 20 + entry[3]*(EQUIPMENT_PX+EQUIPMENT_GAP), TITLE_STRIP+CONTENT_TOP_PX+HEADING_HEIGHT+HEADING_GAP + entry[4]*(EQUIPMENT_PX+EQUIPMENT_ROW_GAP)
         local box = place(Instance.new("Frame"),root,"Equipment_"..entry[1],x,y,EQUIPMENT_PX,EQUIPMENT_PX,3)
         shape(box,Panel.EquipmentStyle.Fill,Panel.EquipmentStyle.CornerPx,Panel.EquipmentStyle.Border)
         -- Jewelry is display-only until its equipment domain exists. Both ring
         -- slots share the same semantic art and do not accept inventory drops.
         local _, icon = Icons.Mount(box,entry[2],MUTED,.60,nil,.60)
-        gearSlots[i] = {box=box, icon=icon, stroke=box:FindFirstChildOfClass("UIStroke"), corner=box:FindFirstChildOfClass("UICorner")}
+        gearSlots[i] = {box=box, icon=icon, col=entry[3], row=entry[4], stroke=box:FindFirstChildOfClass("UIStroke"), corner=box:FindFirstChildOfClass("UICorner")}
     end
     local hands = place(Instance.new("Frame"),root,"WeaponHands",20,0,217,Panel.SlotSize+HAND_LABEL_GAP+HAND_LABEL_HEIGHT,3)
     hands.BackgroundTransparency = 1
@@ -203,7 +207,7 @@ function Panel.Create(gui, config)
     local locale = Language.Changed:Connect(translate)
     gui.Destroying:Connect(function() locale:Disconnect() end)
     return {
-        Root=root, Grid=grid, Hands=hands, HandX=handX, Toggle=toggle, Close=close, Status=status, Tabs=tabs,
+        Root=root, Grid=grid, Hands=hands, HandX=handX, ArmorSlot=gearSlots[2].box, ArmorSlotIcon=gearSlots[2].icon, Toggle=toggle, Close=close, Status=status, Tabs=tabs,
         QuestButtons={journal}, LibraryToggles=libraryToggles,
         Resize=function(width,height,touch)
             local panelWidth, panelHeight = if touch then 760 else WIDTH, if touch then 390 else HEIGHT
@@ -221,7 +225,7 @@ function Panel.Create(gui, config)
                 gearPitchX=gearBox+(if touch then EQUIPMENT_GAP+1/s else EQUIPMENT_GAP)
                 rowGap=if touch then 6 else EQUIPMENT_ROW_GAP
                 gearPitchY=gearBox+rowGap
-                handsY=gearY+3*gearPitchY
+                handsY=gearY+gearRows*gearPitchY
                 local handsBottom=handsY+handSize+HAND_LABEL_GAP+HAND_LABEL_HEIGHT
                 statsHeadingY=if touch then top else handsBottom+5
                 statsY=if touch then gearY else statsHeadingY+22
@@ -279,7 +283,7 @@ function Panel.Create(gui, config)
             equipment.Size = UDim2.fromOffset(if touch then gridX-gearX-12 else 240,HEADING_HEIGHT)
             for index, slot in ipairs(gearSlots) do
                 slot.box.Size=UDim2.fromOffset(gearBox,gearBox)
-                slot.box.Position=UDim2.fromOffset(gearX+((index-1)%3)*gearPitchX,gearY+math.floor((index-1)/3)*gearPitchY)
+                slot.box.Position=UDim2.fromOffset(gearX+slot.col*gearPitchX,gearY+slot.row*gearPitchY)
                 slot.icon.Size=if touch then UDim2.fromOffset(Panel.GearIconSize,Panel.GearIconSize) else UDim2.fromScale(.60,.60)
                 slot.stroke.Color = if touch then Color3.fromRGB(100,103,111) else Color3.fromRGB(53,67,75)
                 slot.stroke.Thickness = if touch then 1/scale.Scale else 1

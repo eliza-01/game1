@@ -133,7 +133,7 @@ function Controller.Open()
     })
     local gui=view.Gui
     openGui=gui
-    Modal.Show(gui)
+    Modal.Show(gui,false)
     playerGui:SetAttribute("Game1QuestJournalOpen",true)
     local folder=remotes()
     local opened=folder and folder:FindFirstChild("NpcDialogOpened")

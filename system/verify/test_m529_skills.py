@@ -12,7 +12,7 @@ class SkillCatalogue(unittest.TestCase):
     def test_catalogue_projection(self):
         self.assertEqual(self.data['schemaVersion'],13)
         self.assertGreaterEqual(len(self.data['monsters']),70)
-        self.assertEqual({x['effect'] for x in self.data['skills']},s.DEBUFFS|(s.BUFFS-{'haste'}))
+        self.assertEqual({x['effect'] for x in self.data['skills']},s.DEBUFFS|s.BUFFS)
         self.assertEqual(b.render(self.data),b.OUTPUT.read_text(encoding='utf8'))
     def test_reject_invalid_references_and_bounds(self):
         for mutate in [lambda d:d["skills"][0].update(duration=float("nan")),lambda d:d["skills"][0].update(tick=0),lambda d:d["skills"][0].update(cooldown=1),lambda d:d["skills"].append(deepcopy(d["skills"][0])),lambda d:d.update(skilledMonsters=[]),lambda d:d["test"].update(skilledEnabled=True),lambda d:d["rules"].update(monsterCastSeconds=.7)]:

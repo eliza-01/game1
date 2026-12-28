@@ -21,9 +21,9 @@ return table.freeze({
 			textureAssetId = "",
 			textureUsesAlpha = nil,
 			atlasVariantId = 0,
-			bindingRevision = 9,
+			bindingRevision = 10,
 			destructible = false,
-			meshOptions = table.freeze({["metal"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#393D51",["visualMaterial"]="Slate"}),["roof"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#FF9705",["visualMaterial"]="RoofShingles"}),["stone"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#FFFFFF",["visualMaterial"]="Brick"}),["wood"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#AB4E20",["visualMaterial"]="WoodPlanks"})}),
+			meshOptions = table.freeze({["metal"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#393D51",["visualMaterial"]="Slate"}),["roof"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#6D6161",["visualMaterial"]="RoofShingles"}),["stone"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#FFFFFF",["visualMaterial"]="Brick"}),["wood"]=table.freeze({["appearanceMode"]="material",["collisionFidelity"]="Box",["doubleSided"]=false,["glass"]=false,["noCollide"]=true,["visualColor"]="#AB4E20",["visualMaterial"]="WoodPlanks"})}),
 		}),
 		["windmill_02"] = table.freeze({
 			slug = "windmill_02",

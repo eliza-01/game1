@@ -288,7 +288,7 @@ local BowAmmo=mod("BowAmmoClient")
 local cleared,actionFrames,travel=0,0,0
 local automatic=true
 local repeatInput={Clear=function()cleared+=1;automatic=false end,IsAutomatic=function()return automatic end,
-    SetAutomatic=function(value)automatic=value end,NoteAttempt=function()end}
+    SetAutomatic=function(value)automatic=value end,NoteAttempt=function()end,HasHeld=function()return false end}
 local movementController={CanAutomaticAttack=function()return true end}
 local cameraController={AutoAimTarget=function()return enemy end,AutoAimFocus=function()error("empty inventory should not approach")end}
 local AttackController={}

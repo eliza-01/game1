@@ -76,16 +76,16 @@ class HealthAndAutoAim(unittest.TestCase):
             displayed=distance<=100 and (focused or attacking)
             self.assertEqual(displayed, (distance in (99,100)),(distance,focused,attacking))
 
-    def test_bone_fallback_matches_real_gremlin(self):
+    def test_body_targeting_does_not_depend_on_gremlin_bones(self):
         registry=json.loads(read('assets/manifests/monsters.json'))
         bones=[b['name'] for b in json.loads(registry['items'][0]['skeleton_json'])['bones']]
         self.assertNotIn('neck',bones)
         self.assertIn('spine.003',bones)
         self.assertIn('head',bones)
         selection=read('src/client/character/MobileAutoAimTargeting.luau')
-        self.assertIn('name == "neck"',selection)
-        self.assertIn('name == "spine.003"',selection)
-        self.assertIn('TransformedWorldCFrame.Position',selection)
+        self.assertNotIn('GetDescendants()',selection)
+        self.assertNotIn('TransformedWorldCFrame.Position',selection)
+        self.assertIn('return body.Position',selection)
         self.assertIn('GetAttribute("LifeState") == "Alive"',selection)
         self.assertIn('Workspace:Raycast',selection)
 
@@ -94,14 +94,14 @@ class HealthAndAutoAim(unittest.TestCase):
         touch=read('src/client/character/MobileInputController.luau')
         view=read('src/client/character/mobile/MobileControlsView.luau')
         layout=read('src/client/character/mobile/MobileLayout.luau')
-        self.assertIn('makeAction(gui, "Aim")',view)
+        self.assertIn('makeAction(gui,"Aim",',view)
         self.assertIn('cameraController.ToggleAutoAim()',touch)
         self.assertIn('aimBox = {size = secondary, x = jumpBox.x + secondary + gap, y = bottom}',layout)
         self.assertIn('attackBox = {size = attack, x = attackRight, y = bottom',layout)
         self.assertIn('function CameraController.ToggleAutoAim()',cam)
         self.assertIn('function CameraController.GetAimRay()',cam)
-        self.assertIn('camera:WorldToViewportPoint(focusPoint)',cam)
-        self.assertIn('clearAutoAim()\n\ttargetYaw',cam)
+        self.assertNotIn('camera:WorldToViewportPoint(focusPoint)',cam)
+        self.assertNotIn('clearAutoAim()\n\ttargetYaw',cam)
         self.assertNotIn('FireServer',touch+cam)
         self.assertNotIn('Instance.new("Camera")',touch+cam)
 

@@ -42,7 +42,7 @@ class CameraMonsterOcclusionM780(unittest.TestCase):
         aim = (ROOT / 'src/client/character/MobileAutoAimTargeting.luau').read_text(encoding='utf-8')
         self.assertIn('part.CanQuery = false', lod)
         self.assertIn('params.FilterDescendantsInstances = {character, candidate}', aim)
-        self.assertIn('Workspace:Raycast(camera.CFrame.Position, ray, params)', aim)
+        self.assertIn('Workspace:Raycast(origin, ray, params)', aim)
         self.assertIn('camera:ViewportPointToRay', CAMERA)
 
 

@@ -30,7 +30,7 @@ class MeleePreservation(unittest.TestCase):
     def test_no_bow_per_frame_raycasts_or_network_updates(self):
         source_text = source("src/client/combat/AttackController.luau")
         section = source_text.split("RunService.RenderStepped:Connect(function(_deltaTime)")[1].split(
-            "attemptAttack = function()")[0]
+            "attemptAttack = function(automatic: boolean?)")[0]
         self.assertNotIn("bowAimRemote", section)
         self.assertNotIn("GetAimPosition", section)
         self.assertEqual(source_text.count("bowAimRemote:FireServer("), 1)

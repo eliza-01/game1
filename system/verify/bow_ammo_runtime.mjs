@@ -28,7 +28,7 @@ assert.ok(a>=0&&b>a&&start>b);
 const client=read('src/client/combat/AttackController.luau');
 const gate=client.slice(client.indexOf('local function blockedByAmmo('),client.indexOf('function AttackController.AutomaticAttackChanged'));
 assert.ok(gate.includes('repeatInput.Clear()')&&gate.includes('BowAmmo.Notice(reason)'));
-const manual=client.slice(client.indexOf('    attemptAttack = function()'),client.indexOf('local action = animationController.PlayAction("attack")'));
+const manual=client.slice(client.indexOf('    attemptAttack = function(automatic: boolean?)'),client.indexOf('local action = animationController.PlayAction("attack")'));
 assert.ok(manual.includes('blockedByAmmo(character)'));
 const update=client.slice(client.indexOf('local function updateAutomatic('),client.indexOf('function AttackController.Start'));
 assert.ok(update.includes('blockedByAmmo(character)')&&update.indexOf('blockedByAmmo(character)')<update.indexOf('approach.Update'));

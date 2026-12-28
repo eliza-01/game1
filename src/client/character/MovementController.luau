@@ -31,6 +31,7 @@ local keysDown: { [Enum.KeyCode]: boolean } = {}
 local touchAxis = Vector2.zero
 local touchMovementActive = false
 local automaticDirection: Vector3? = nil
+local automaticFacing: Vector3? = nil
 local jumpRequested = false
 local touchJumpHeld = false
 local jumpInFlight = false
@@ -75,6 +76,7 @@ local function clearCharacter()
     touchAxis = Vector2.zero
     touchMovementActive = false
     automaticDirection = nil
+    automaticFacing = nil
     if fallForce then fallForce:Destroy(); fallForce = nil end
     if fallAttachment then fallAttachment:Destroy(); fallAttachment = nil end
     jumpInFlight = false
@@ -360,6 +362,22 @@ local function clearAimFacingCompensation()
 	aimFacingMaxResidualYaw = 0
 end
 
+local function applyStationaryFacing(facing: Vector3)
+    if not navigationRoot or not controllerManager then return end
+	-- Avoid unnecessary writes to the physical assembly when the root already
+	-- faces the cached sector-safe direction (the common attack case).
+	local currentFacing = flatUnit(navigationRoot.CFrame.LookVector)
+	if currentFacing and currentFacing:Dot(facing) > 0.999999 then return end
+
+	-- ControllerManager does not reliably rotate a completely stationary custom
+	-- character just from FacingDirection. Rotate the physical NavigationRoot; the
+	-- gameplay RootCollider and Visual follow through their welds without changing
+	-- their vertical offsets.
+	local position = navigationRoot.Position
+	navigationRoot.CFrame = CFrame.lookAt(position, position + facing, Vector3.yAxis)
+	controllerManager.FacingDirection = facing
+end
+
 local function applyAimFacingCompensation(now: number, deltaTime: number, moving: boolean)
 	if not aimFacingActive or not navigationRoot or not controllerManager then
 		return
@@ -405,18 +423,7 @@ local function applyAimFacingCompensation(now: number, deltaTime: number, moving
 		controllerManager.FacingDirection = facing
 		return
 	end
-	-- Avoid unnecessary writes to the physical assembly when the root already
-	-- faces the cached sector-safe direction (the common attack case).
-	local currentFacing = flatUnit(navigationRoot.CFrame.LookVector)
-	if currentFacing and currentFacing:Dot(facing) > 0.999999 then return end
-
-	-- ControllerManager does not reliably rotate a completely stationary custom
-	-- character just from FacingDirection. Rotate the physical NavigationRoot; the
-	-- gameplay RootCollider and Visual follow through their welds without changing
-	-- their vertical offsets.
-	local position = navigationRoot.Position
-	navigationRoot.CFrame = CFrame.lookAt(position, position + facing, Vector3.yAxis)
-	controllerManager.FacingDirection = facing
+	applyStationaryFacing(facing)
 end
 
 local function applyMovementMode(walkModifierActive: boolean, backwardActive: boolean)
@@ -570,6 +577,7 @@ local function suspendWorldInput()
     touchAxis = Vector2.zero
     touchMovementActive = false
     automaticDirection = nil
+    automaticFacing = nil
     jumpRequested = false
     touchJumpHeld = false
     stopInputMotion()
@@ -604,6 +612,7 @@ local function updateMovement(deltaTime: number)
     end
 	if UserInputService:GetFocusedTextBox() then
         automaticDirection = nil
+        automaticFacing = nil
         jumpRequested = false
         stopInputMotion()
         if updateSwimming(Vector3.zero, deltaTime) then return end
@@ -670,6 +679,15 @@ local function updateMovement(deltaTime: number)
 	end
 	-- Live aim only rotates the stationary root; moving yaw belongs to travel.
 	applyAimFacingCompensation(now, deltaTime, moveDirection.Magnitude > 0.001)
+    if automaticFacing and not aimFacingActive and not attackMovementRunning(now)
+        and not movementLocked and moveDirection.Magnitude <= .001 and acceptsAutomaticTravel() then
+        local current = flatUnit(navigationRoot.CFrame.LookVector)
+        local desired = flatUnit(automaticFacing)
+        if current and desired then
+            local blend = 1 - math.exp(-4 / math.max(.05, AttackConfig.FacingTurnSeconds) * math.max(0, deltaTime))
+            applyStationaryFacing(rotateYaw(current, signedYaw(current, desired) * blend))
+        end
+    end
 
 	if now >= airLockUntil then
 		if isGrounded() then
@@ -701,6 +719,10 @@ end
 
 function MovementController.SetAutomaticDirection(direction: Vector3?)
     automaticDirection = direction
+end
+
+function MovementController.SetAutomaticFacing(direction: Vector3?)
+    automaticFacing = direction
 end
 
 function MovementController.CanAutomaticTravel(): boolean

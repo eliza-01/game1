@@ -23,10 +23,10 @@ class BowDrawFacing(unittest.TestCase):
         attack=src('src/client/combat/AttackController.luau')
         self.assertLess(attack.index('movementController.BeginAimFacingCompensation('),attack.index('bowAimRemote:FireServer({'))
         self.assertIn('initialAimOrigin + initialAimDirection.Unit * AttackConfig.MaxAimDistance',attack)
-        self.assertIn('aimPoseController.BeginAttack(presentationTarget, attackDuration)',attack)
+        self.assertIn('aimPoseController.BeginAttack(presentationTarget, attackDuration, initialAimDirection)',attack)
         self.assertNotIn('aimPoseController.UpdateTarget(point)',attack)
         self.assertEqual(attack.count('bowAimRemote:FireServer({'),1)
-        render=attack.split('RunService.RenderStepped:Connect(function(_deltaTime)',1)[1].split('attemptAttack = function()',1)[0]
+        render=attack.split('RunService.RenderStepped:Connect(function(_deltaTime)',1)[1].split('attemptAttack = function(automatic: boolean?)',1)[0]
         self.assertNotIn('GetAimPosition',render)
         self.assertNotIn('bowAimRemote',render)
 

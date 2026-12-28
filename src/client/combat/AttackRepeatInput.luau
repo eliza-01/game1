@@ -21,6 +21,7 @@ function Repeat.New(onAutomaticChanged)
         nextAttempt = 0
     end
     function state.IsAutomatic() return automatic end
+    function state.HasHeld() return next(sources) ~= nil end
     function state.IsActive() return automatic or next(sources) ~= nil end
     function state.NoteAttempt(now) nextAttempt = now + 0.1 end
     function state.ShouldAttempt(now, busy, allowAutomatic)

@@ -173,7 +173,7 @@ end
 
 local function desiredTorsoAngles(currentRoot: BasePart?, target: Vector3?, rayDirection: Vector3?, movingAttack: boolean): (number, number, boolean)
     if not currentRoot or not currentRoot.Parent then return 0, 0, false end
-    -- Bow and melee both receive a live camera-ray target through the entire
+    -- Bow and melee both receive a live attack-ray target through the entire
     -- attack. This cosmetic pose never determines server hit timing.
     if not target then return 0, 0, false end
 
@@ -342,7 +342,7 @@ function AimPoseController.GetTraceState()
 end
 
 function AimPoseController.GetAimRay(): (Vector3?, Vector3?)
-    -- The camera and all targeting share one authoring offset.
+    -- Manual aim keeps the authored camera reticle offset.
     return CameraController.GetAimRay()
 end
 
@@ -359,13 +359,14 @@ function AimPoseController.GetAimPosition(): Vector3?
     return if hit then hit.Position else origin + direction * AttackConfig.MaxAimDistance
 end
 
-function AimPoseController.BeginAttack(target: Vector3, duration: number)
+function AimPoseController.BeginAttack(target: Vector3, duration: number, attackDirection: Vector3?)
     if typeof(target) ~= "Vector3" then
         return
     end
     -- Both melee and bow receive continuous updates from AttackController.
     -- BeginAttack only seeds the first frame of the animation.
-    local _, direction = CameraController.GetAimRay()
+    local direction = attackDirection
+    if not direction then local _, manualDirection = CameraController.GetAimRay(); direction = manualDirection end
     presentationAimDirection = if typeof(direction) == "Vector3" and direction.Magnitude > 1e-6
         then direction.Unit else nil
     targetPosition = target

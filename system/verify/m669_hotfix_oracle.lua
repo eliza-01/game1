@@ -39,6 +39,8 @@ assert(not art.LockClosed and not art.Attack and not art.Jump) -- authored atlas
 local vmt={}
 local function v(x,y,z) return setmetatable({X=x,Y=y or 0,Z=z or 0},vmt) end
 vmt.__sub=function(a,b) return v(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+vmt.__add=function(a,b) return v(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+Vector3={new=v}
 vmt.__index={Dot=function(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end}
 function typeof(x) return getmetatable(x)==vmt and 'Vector3' or type(x) end
 local function signal()
@@ -65,8 +67,9 @@ end
 local function actor(parent,x,y,z)
     local m={Parent=parent,attrs={LifeState='Alive',Damageable=true,AttackRadius=7}}
     m.ChildAdded=signal();m.ChildRemoved=signal()
-    m.root={Parent=m,Position=v(x,y,z),Size={Magnitude=4},Anchored=false,IsA=function(_,name) return name=='BasePart' end}
+    m.root={Parent=m,Position=v(x,y,z),Size={Magnitude=4,Y=2},Anchored=false,IsA=function(_,name) return name=='BasePart' end}
     function m.root:GetPropertyChangedSignal(_) return signal() end
+    function m.root:IsDescendantOf(candidate) return candidate==m end
     m.bone={Name='neck',TransformedWorldCFrame={Position=v(x,(y or 0)+1,z)},IsA=function(_,name) return name=='Bone' end,IsDescendantOf=function(_,candidate) return candidate==m end}
     function m:IsA(name) return name=='Model' end
     function m:GetAttribute(name) return self.attrs[name] end
@@ -100,9 +103,9 @@ local a,b,c=actor(monsters,6),actor(monsters,3),actor(npcs,5)
 local dead=actor(monsters,1);dead.attrs.LifeState='Dying';dead.attrs.Damageable=false
 assert(targeting.Acquire(player,50)==b)
 b.attrs.LifeState='Dying'; b.attrs.Damageable=false
-assert(targeting.Point(b,b.bone)==nil)
+assert(targeting.Point(b,b.root)==nil)
 assert(targeting.Acquire(player,50)==a) -- closer NPC is never a candidate
-assert(targeting.Point(c,c.bone)==nil)
+assert(targeting.Point(c,c.root)==nil)
 a.blocked=true
 assert(targeting.Acquire(player,50)==nil) -- NPC cannot replace obstructed monster
 a.blocked=false
@@ -113,13 +116,13 @@ assert(targeting.AttackAnchor(player,c)==nil)
 a.attrs.Damageable=false
 assert(not targeting.AttackAnchor(player,a))
 assert(targeting.Acquire(player,50)==nil)
-assert(targeting.Point(a,a.bone)==nil)
+assert(targeting.Point(a,a.root)==nil)
 a.attrs.Damageable=true
 player.attrs.AttackRadius=2
 assert(targeting.AttackAnchor(player,a)==a.root) -- valid lock may start far from attack range
 a.Parent=npcs;monsters.ChildRemoved:Fire(a);npcs.children[#npcs.children+1]=a;npcs.ChildAdded:Fire(a)
 assert(not targeting.AttackAnchor(player,a))
-assert(targeting.Point(a,a.bone)==nil)
+assert(targeting.Point(a,a.root)==nil)
 assert(targeting.Acquire(player,50)==nil)
 world.Monsters=nil;monsters.Parent=nil;world.ChildRemoved:Fire(monsters)
 assert(not targeting.AttackAnchor(player,a))

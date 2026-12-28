@@ -1,10 +1,9 @@
 -- Shared in-attack pursuit for NPCs and monsters. Movement stays Humanoid-owned.
--- A filtered target velocity and acceleration-limited WalkSpeed prevent rapid
--- speed/start/stop thrashing as two actors travel at similar high speeds.
+-- The target must be OUTSIDE the live attack radius before any pursuit.
+-- Filtered target speed and acceleration limiting apply only while catching up.
 local Pursuit = {}
 Pursuit.__index = Pursuit
 
-local STOP_MARGIN = 0.35
 local FOLLOW_GAIN = 5.5
 local MIN_CATCHUP = 0.75
 local ENTER_SPEED = 0.45
@@ -44,7 +43,10 @@ function Pursuit:Step(targetRoot: BasePart, attackRadius: number, maximumSpeed: 
     end
     local offset = horizontal(targetRoot.Position - self.root.Position)
     local distance = offset.Magnitude
-    if distance <= 0.001 then
+    -- A committed attack can continue and connect without continued translation.
+    -- Never feed the target velocity into our movement while the strike is
+    -- already in range (even if the target is actively running away).
+    if distance <= attackRadius or distance <= 0.001 then
         self:Stop()
         return false, 0
     end
@@ -55,12 +57,8 @@ function Pursuit:Step(targetRoot: BasePart, attackRadius: number, maximumSpeed: 
     local retreat = math.max(0, horizontal(targetRoot.AssemblyLinearVelocity):Dot(direction))
     local velocityAlpha = 1 - math.exp(-TARGET_FILTER_RESPONSE * dt)
     self.filteredRetreat = if self.filteredRetreat then self.filteredRetreat + (retreat - self.filteredRetreat) * velocityAlpha else retreat
-    local preferred = math.max(0, attackRadius - STOP_MARGIN)
-    local errorDistance = math.max(0, distance - preferred)
-    local desired = math.min(maximumSpeed, self.filteredRetreat + errorDistance * FOLLOW_GAIN)
-    if distance > attackRadius then
-        desired = math.max(desired, math.min(maximumSpeed, self.filteredRetreat + MIN_CATCHUP))
-    end
+    local errorDistance = distance - attackRadius
+    local desired = math.min(maximumSpeed, self.filteredRetreat + math.max(MIN_CATCHUP, errorDistance * FOLLOW_GAIN))
     if desired <= (if self.active then EXIT_SPEED else ENTER_SPEED) then
         self:Stop()
         return false, 0

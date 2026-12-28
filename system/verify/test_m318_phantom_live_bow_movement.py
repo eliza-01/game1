@@ -78,10 +78,10 @@ class LiveBowAim(unittest.TestCase):
         self.assertIn('if liveAttackAim and moveDirection.Magnitude > 0.001 then', movement)
         self.assertNotIn('if not aimFacingLive then\n\t\t\tclearAimFacingCompensation()', movement)
         self.assertIn('finishPresentation(sequence)', attack)
-        self.assertIn('local origin, direction = aimPoseController.GetAimRay()', attack)
+        self.assertIn('local origin, direction = activeAim(playerCharacter)', attack)
         self.assertEqual(attack.count('bowAimRemote:FireServer({'), 1)
         self.assertEqual(attack.count('meleeAimRemote:FireServer({'), 1)
-        frame = attack.split('RunService.RenderStepped:Connect(function(_deltaTime)', 1)[1].split('attemptAttack = function()', 1)[0]
+        frame = attack.split('RunService.RenderStepped:Connect(function(_deltaTime)', 1)[1].split('attemptAttack = function(automatic: boolean?)', 1)[0]
         self.assertNotIn('bowAimRemote:FireServer', frame)
         self.assertNotIn('Workspace:Raycast', frame)
         self.assertNotIn('GetAimPosition', frame)

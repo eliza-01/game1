@@ -151,7 +151,7 @@ def check_character_animation(
             err(f"attack presentation still releases aim/movement early: {forbidden}")
     if not any(call in attack_controller_text for call in (
         "aimPoseController.BeginAttack(target, attackDuration)",
-        "aimPoseController.BeginAttack(presentationTarget, attackDuration)",
+        "aimPoseController.BeginAttack(presentationTarget, attackDuration, initialAimDirection)",
     )):
         err("attack aim pose must stay active for the complete attack duration")
     if "movementController.EndAimFacingCompensation()" not in attack_controller_text.split("local function finishPresentation", 1)[1].split("function AttackController.Start", 1)[0]:

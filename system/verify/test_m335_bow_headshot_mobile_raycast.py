@@ -49,7 +49,7 @@ class BowHeadshotMobileM335(unittest.TestCase):
         camera = source('src/client/character/CameraController.luau')
         self.assertIn('ViewportPointToRay(v.X * cameraSettings.cursorX, v.Y * cameraSettings.cursorY)', camera)
         input_module = source('src/client/combat/AttackController.luau')
-        self.assertIn('local origin, direction = aimPoseController.GetAimRay()', input_module)
+        self.assertIn('local origin, direction = activeAim(character, launchOrigin)', input_module)
         self.assertIn('bowAimRemote:FireServer({', input_module)
         self.assertIn('aimDirection = direction', input_module)
         service = source('src/server/combat/AttackService.luau')
@@ -59,8 +59,8 @@ class BowHeadshotMobileM335(unittest.TestCase):
         self.assertIn('local headshot = snapshot.zone == "head"', hitscan)
         self.assertIn('AttackConfig.HeadshotDamageMultiplier', hitscan)
         self.assertIn('target:SetAttribute("LastHeadshot", headshot)', hitscan)
-        # Acquisition still intentionally aims neck: this patch must NOT alter it.
-        self.assertIn('return upperSpine or head', source('src/client/character/MobileAutoAimTargeting.luau'))
+        # Automatic acquisition now uses a stable body; manual aim and server hitboxes stay unchanged.
+        self.assertIn('return body.Position', source('src/client/character/MobileAutoAimTargeting.luau'))
 
     def test_studio_only_hitbox_preview_is_unrelated_to_damage(self):
         hitbox = source('src/server/combat/EntityHitboxService.luau')

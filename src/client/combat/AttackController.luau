@@ -30,13 +30,16 @@ local cameraController: any = nil
 local approach = require(script.Parent:WaitForChild("AutomaticAttackApproach")).New()
 local function clearApproach()
     approach.Clear()
-    if movementController then movementController.SetAutomaticDirection(nil) end
+    if movementController then
+        movementController.SetAutomaticDirection(nil)
+        movementController.SetAutomaticFacing(nil)
+    end
 end
 local repeatInput = require(script.Parent:WaitForChild("AttackRepeatInput")).New(function(enabled)
     if not enabled then clearApproach() end
     automaticChanged:Fire(enabled)
 end)
-local attemptAttack: () -> () = function() end
+local attemptAttack: (boolean?) -> () = function() end
 
 function AttackController.SetAttackHeld(source: string, held: boolean)
     repeatInput.SetHeld(source, held and HeldEquipment.CanAttack(Players.LocalPlayer.Character))
@@ -73,20 +76,42 @@ local meleePresentationUntil = 0
 local meleePresentationCharacter: Model? = nil
 local meleeHitEndAt = 0
 local nextMeleeAimAt = 0
--- Gameplay aim packets are bounded; visual camera tracking remains every frame.
+local attackTarget: Model? = nil
+local lastTargetPoint: Vector3? = nil
+-- Gameplay aim packets are bounded; attack presentation tracks its own ray.
 local MELEE_AIM_SEND_INTERVAL = 0.10
 local meleeAimRemote: RemoteEvent? = nil
 local bowAimRemote: RemoteEvent? = nil
 
 
--- Only client camera AIM is shared for an optional headshot classification.
+-- Automatic attacks use the locked body. Manual attacks use the unchanged reticle.
+local function targetRay(character: Model, point: Vector3, launch: Vector3?): (Vector3?, Vector3?)
+    local root = character:FindFirstChild("RootCollider")
+    if not root or not root:IsA("BasePart") then return nil, nil end
+    local origin = launch or Targeting.Origin(root)
+    local delta = point - origin
+    if delta.Magnitude <= 1e-6 then return nil, nil end
+    return origin, delta.Unit
+end
+
+local function activeAim(character: Model, launch: Vector3?): (Vector3?, Vector3?)
+    if attackTarget then
+        local targetRoot = Targeting.AttackAnchor(character, attackTarget)
+        if targetRoot then lastTargetPoint = targetRoot.Position end
+        if lastTargetPoint then return targetRay(character, lastTargetPoint, launch) end
+        return nil, nil
+    end
+    return aimPoseController.GetAimRay()
+end
+
+-- Only an aim ray is shared for an optional headshot classification.
 -- Never send a weapon mesh transform, collision box, reach or target list.
 local function publishMeleeAim()
     if not meleeAimRemote or activeMeleeAimId <= 0 then return end
     local character = Players.LocalPlayer.Character
     if not character or character:GetAttribute("LifeState") ~= "Alive" then return end
     if not aimPoseController or not aimPoseController.GetAimRay then return end
-    local origin, direction = aimPoseController.GetAimRay()
+    local origin, direction = activeAim(character)
     if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then return end
     meleeAimRemote:FireServer({
         clientAttackId = activeMeleeAimId,
@@ -119,6 +144,7 @@ local function finishPresentation(sequence: number)
     meleePresentationCharacter = nil
     meleeHitEndAt = 0
     nextMeleeAimAt = 0
+    attackTarget, lastTargetPoint = nil, nil
     if activeMeleeAimId == sequence then
         activeMeleeAimId = 0
     end
@@ -147,7 +173,7 @@ local function updateAutomatic(character, now, busy): boolean
         repeatInput.SetAutomatic(false)
         return false
     end
-    if busy or character:GetAttribute("SkillStunned") == true or not movementController.CanAutomaticAttack() then
+    if busy or repeatInput.HasHeld() or character:GetAttribute("SkillStunned") == true or not movementController.CanAutomaticAttack() then
         clearApproach()
         return false
     end
@@ -164,6 +190,17 @@ local function updateAutomatic(character, now, busy): boolean
     local direction, ready = approach.Update(now,character,target,root,targetRoot,point,
         movementController.CanAutomaticTravel())
     movementController.SetAutomaticDirection(direction)
+    if not ready then movementController.SetAutomaticFacing(nil); return false end
+    local offset = point - root.Position
+    local flat = Vector3.new(offset.X, 0, offset.Z)
+    local forward = root.CFrame.LookVector
+    local flatForward = Vector3.new(forward.X, 0, forward.Z)
+    local mayTurn = movementController.CanAutomaticTravel()
+    movementController.SetAutomaticFacing(if ready and mayTurn then flat else nil)
+    if ready and flat.Magnitude > .001 and flatForward.Magnitude > .001 then
+        local limit = if mayTurn then AttackConfig.TorsoYawLimit else AttackConfig.MovingTorsoYawLimit
+        if flat.Unit:Dot(flatForward.Unit) < math.cos(limit) then return false end
+    end
     return ready
 end
 
@@ -191,9 +228,9 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
         if NpcModal.IsOpen() then repeatInput.SetAutomatic(false) end
     end)
     RunService.RenderStepped:Connect(function(_deltaTime)
-        -- Both weapon types track the live camera through the COMPLETE clip.
+        -- Both weapon types track their pinned aim source through the COMPLETE clip.
         -- Bow still captures one authoritative Release snapshot; melee updates
-        -- bounded camera AIM packets until HitEnd, never hitboxes or damage.
+        -- bounded AIM packets until HitEnd, never hitboxes or damage.
         local isBowPresentation = bowCaptureSequence > 0
         local sequence = if isBowPresentation then bowCaptureSequence else meleePresentationSequence
         local now = os.clock()
@@ -212,7 +249,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
                 repeatInput.Clear()
                 return
             end
-            if repeatInput.ShouldAttempt(now, false, automaticReady) then attemptAttack() end
+            if repeatInput.ShouldAttempt(now, false, automaticReady) then attemptAttack(not repeatInput.HasHeld()) end
             return
         end
         local expectedCharacter = if isBowPresentation then bowPresentationCharacter else meleePresentationCharacter
@@ -227,7 +264,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
             return
         end
         if not aimPoseController or not movementController then return end
-        local origin, direction = aimPoseController.GetAimRay()
+        local origin, direction = activeAim(playerCharacter)
         if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3"
             or direction.Magnitude <= 1e-6 then return end
         local target = origin + direction.Unit * AttackConfig.MaxAimDistance
@@ -249,7 +286,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
             nextMeleeAimAt = now + MELEE_AIM_SEND_INTERVAL
         end
     end)
-    attemptAttack = function()
+    attemptAttack = function(automatic: boolean?)
         repeatInput.NoteAttempt(os.clock())
         if UiInputGuard.IsWorldSuspended() or GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() then return end
         local player = Players.LocalPlayer
@@ -262,22 +299,29 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
         if character:GetAttribute("SkillStunned") == true or character:GetAttribute("Swimming") == true then return end
         if not animationController or blockedByAmmo(character) then return end
         local isBow = string.lower(tostring(character:GetAttribute("EquippedWeaponType") or "")) == "bow"
+        local selected, selectedPoint = nil, nil
+        if automatic then
+            selected, selectedPoint = cameraController.AutoAimFocus()
+            if not selectedPoint or not Targeting.AttackAnchor(character, selected) then return end
+        end
         -- Bow facing starts with Draw, not with the late target snapshot.
         -- This ray is already used by AttackIntent: no additional world raycast
         -- or per-frame target tracking is needed before Release.
         local bowAimOrigin, bowAimDirection = nil, nil
         if isBow then
             if not aimPoseController or not aimPoseController.GetAimRay then return end
-            bowAimOrigin, bowAimDirection = aimPoseController.GetAimRay()
+            if selectedPoint then bowAimOrigin, bowAimDirection = targetRay(character, selectedPoint)
+            else bowAimOrigin, bowAimDirection = aimPoseController.GetAimRay() end
             if typeof(bowAimOrigin) ~= "Vector3" or typeof(bowAimDirection) ~= "Vector3"
                 or bowAimDirection.Magnitude <= 1e-6 then return end
         end
-        -- Every attack begins from the actual reticle RAY, not a near hit point.
+        -- Every attack begins from its actual aim RAY, not a near camera hit point.
         -- This avoids turning the torso away when a close target crosses camera.
         local initialAimOrigin, initialAimDirection = bowAimOrigin, bowAimDirection
         if not isBow then
             if not aimPoseController or not aimPoseController.GetAimRay then return end
-            initialAimOrigin, initialAimDirection = aimPoseController.GetAimRay()
+            if selectedPoint then initialAimOrigin, initialAimDirection = targetRay(character, selectedPoint)
+            else initialAimOrigin, initialAimDirection = aimPoseController.GetAimRay() end
             if typeof(initialAimOrigin) ~= "Vector3" or typeof(initialAimDirection) ~= "Vector3"
                 or initialAimDirection.Magnitude <= 1e-6 then return end
         end
@@ -301,13 +345,14 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
 
         if repeatInput.IsAutomatic() then clearApproach() end
         attackSequence += 1
+        attackTarget, lastTargetPoint = selected, selectedPoint
         local sequence = attackSequence
         local attackDuration = math.max(0.05, tonumber(action.durationSeconds) or 0.05)
         local damagePoseStart = math.clamp(if isBow then release.time else hitEndEvent.time, 0, attackDuration)
 
         local root = character:FindFirstChild("RootCollider")
-        -- Face the reticle immediately for Bow and Melee alike. Bow uses its
-        -- initial camera direction only to drive presentation; the authoritative
+        -- Face the chosen aim immediately for Bow and Melee alike. Bow uses its
+        -- initial aim direction only to drive presentation; the authoritative
         -- target is still captured just once close to Release.
         local presentationTarget = initialAimOrigin + initialAimDirection.Unit * AttackConfig.MaxAimDistance
         if root and root:IsA("BasePart") then
@@ -351,8 +396,8 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
 
         if aimPoseController then
             -- The same torso controller applies both weapon types. The bow's
-            -- cosmetic target follows the camera; Capture never changes it.
-            aimPoseController.BeginAttack(presentationTarget, attackDuration)
+            -- cosmetic target follows the attack ray; Capture never changes it.
+            aimPoseController.BeginAttack(presentationTarget, attackDuration, initialAimDirection)
         end
 
 
@@ -360,7 +405,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
             finishPresentation(sequence)
         end)
 
-        -- The server schedules Release. The initial camera direction is only
+        -- The server schedules Release. The initial aim direction is only
         -- validated as an attack request; it is NOT a captured hit or target.
         if isBow then
             attack:FireServer({
@@ -382,9 +427,9 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
                     or character:GetAttribute("SkillStunEpoch") ~= stunEpoch
                     or character:GetAttribute("EquippedWeaponType") ~= "bow"
                     or character:GetAttribute("EquippedWeaponBalanceId") ~= weaponId then return end
-                local origin, direction = aimPoseController.GetAimRay()
-                if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or direction.Magnitude <= 1e-6 then return end
                 local launchOrigin = RigidMount.GetBowReleaseOrigin(character)
+                local origin, direction = activeAim(character, launchOrigin)
+                if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or direction.Magnitude <= 1e-6 then return end
                 bowAimRemote:FireServer({
                     clientAttackId = sequence,
                     aimOrigin = origin,
@@ -420,7 +465,7 @@ function AttackController.Start(movement: any?, animation: any?, aimPose: any?, 
         })
     end
 
-    AttackController.RequestAttack = attemptAttack
+    AttackController.RequestAttack = function() attemptAttack(false) end
     UserInputService.InputBegan:Connect(function(input, processed)
         if input.UserInputType == CharacterConfig.InputBindings.AttackPrimary[1]
             and not UiInputGuard.BlocksWorldInput(input, processed)

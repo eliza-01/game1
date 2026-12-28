@@ -7,6 +7,7 @@ local Config = require(Combat:WaitForChild("AttackConfig"))
 local BowRange = require(Combat:WaitForChild("BowRangeGeometry"))
 local Character = require(Shared:WaitForChild("character"):WaitForChild("CharacterConfig"))
 
+local Targeting = require(script.Parent.Parent:WaitForChild("character"):WaitForChild("MobileAutoAimTargeting"))
 local Approach = {}
 local SAMPLE_INTERVAL = .10
 local MAX_PREVIEW = 3
@@ -70,9 +71,7 @@ function Approach.New()
             nextSample = now + SAMPLE_INTERVAL
             direction, canAttack = nil, false
             if inRange then
-                local camera = Workspace.CurrentCamera
-                local origin = if bow then (camera and camera.CFrame.Position)
-                    else root.Position + Vector3.new(0,math.min(1,root.Size.Y*.25),0)
+                local origin = Targeting.Origin(root)
                 if origin then
                     sight.FilterDescendantsInstances = {actor}
                     sight.RespectCanCollide = not bow

@@ -64,7 +64,7 @@ function MobileInputController.Start(movementController: any, cameraController: 
     end
 
     local function setAutomatic(enabled: boolean)
-        -- User tap starts/stops the camera lock and repeat intent together.
+        -- User tap starts/stops the combat target and repeat intent together.
         -- Manual movement leaves the intent enabled; it only owns locomotion.
         if enabled ~= (cameraController.AutoAimTarget() ~= nil) then
             cameraController.ToggleAutoAim()

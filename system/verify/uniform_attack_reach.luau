@@ -33,6 +33,29 @@ local function agent(model)
         poseBinding={IsReady=function() return true end}}
 end
 local pinned=agent(after)
+-- Regression: the former velocity feed-forward matched the player's running
+-- speed even when already well inside attack reach, preserving the initial gap.
+local reach=Target.AttackRadius(pinned)
+local pursuit=pinned.attackPursuit
+local movingRoot=target.root
+for _,distance in ipairs({2,4,8,12.9,13}) do
+    movingRoot.Position=Vector3.new(distance,0,0)
+    movingRoot.AssemblyLinearVelocity=Vector3.new(12,0,0)
+    local moving,speed=pursuit:Step(movingRoot,reach,20)
+    assert(not moving and speed==0,'Must stand while target walks away inside reach: '..distance)
+end
+movingRoot.Position=Vector3.new(13.01,0,0)
+local chasing,speed=pursuit:Step(movingRoot,reach,20)
+assert(chasing and speed>0 and pinned.humanoid.direction.X>0,'Must resume pursuit just outside reach')
+movingRoot.Position=Vector3.new(12.99,0,0)
+assert(not pursuit:Step(movingRoot,reach,20) and pinned.humanoid.WalkSpeed==0 and pinned.humanoid.direction==Vector3.zero,
+    'Must stop immediately on crossing back inside, even with cached target velocity')
+assert(pursuit.filteredRetreat==nil and pursuit.commandedSpeed==0,'No pursuit history retained inside the strike range')
+movingRoot.Position=Vector3.new(14,0,0);movingRoot.AssemblyLinearVelocity=Vector3.zero
+assert(pursuit:Step(movingRoot,reach,20),'Must pursue a stationary target outside reach')
+movingRoot.Position=Vector3.new(13,0,0)
+assert(not pursuit:Step(movingRoot,reach,20),'Exact boundary is in range')
+movingRoot.Position=Vector3.new(30,0,0);movingRoot.AssemblyLinearVelocity=Vector3.zero
 local separation=30-Target.DirectChaseGoal(pinned,target.root.Position).X
 assert(separation==11.75 and Target.AttackRadius(pinned)==13)
 assert(separation+1<Target.AttackRadius(pinned))

@@ -38,10 +38,12 @@ local os={clock=function()return now end}
 local roots=0
 local arms, ground, wall, lineWall = 0,true,false,false
 local fired=0
+local packets,delays,afterPose = {},{},nil
+local task={delay=function(_,cb)table.insert(delays,cb)end}
 local function token(name)
     local t={Name=name}
     function t:WaitForChild(child) return token(child) end
-    function t:FireServer() fired+=1 end
+    function t:FireServer(...) fired+=1;packets[name]={...} end
     return t
 end
 local script=token("AttackController")
@@ -60,7 +62,7 @@ local player={
 local monsters={}
 local function model(parent, x,y,z, radius, kind)
     local object={Parent=parent,attrs={LifeState="Alive",Damageable=true,AttackRadius=radius,EquippedWeaponType=kind}}
-    local body={Position=v(x,y,z),Size=v(2,2,2),CFrame={},CollisionGroup="Game1ActorBodies",IsA=function(_,c)return c=="BasePart" end}
+    local body={Position=v(x,y,z),Size=v(2,2,2),CFrame={LookVector=v(1,0,0)},CollisionGroup="Game1ActorBodies",IsA=function(_,c)return c=="BasePart" end}
     local nav={Position=v(x,y+1.8,z),Size=v(2,2,1),CFrame={},CollisionGroup="Game1ActorBodies",IsA=body.IsA}
     function object:FindFirstChild(key)
         if key=="RootCollider" then return body elseif key=="NavigationRoot" then return nav end
@@ -99,23 +101,29 @@ local RaycastParams={new=function()return {}end}
 local Enum={Material={Water="water"},RaycastFilterType={Exclude="exclude"},UserInputType={MouseButton1="mouse"}}
 local registry={
     CharacterConfig={NavigationCenterOffset=2.8,NavigationHipHeight=1.8},
-    AttackConfig={Range=7,MaxAimDistance=420,MeleeVerticalPadding=1.5},
+    AttackConfig={Range=10,MaxAimDistance=420,MeleeVerticalPadding=1.5,TorsoYawLimit=math.rad(70),MovingTorsoYawLimit=math.rad(135),VisualAimSendInterval=.12,MeleeAimCaptureLeadSeconds=.14},
     AttackPresentationPhase={AimRemoteName="VisualAim"},
     UiInputGuard={IsWorldSuspended=function()return blocked end},
     NpcModal={IsOpen=function()return npc end,OnChanged=function(fn) modalChanged=fn end},
     MnpcClientSpatialIndex={Ordered=function()error("auto approach must not rescan nearby candidates")end},
     BowAmmoClient={BlockReason=function()return nil end,Notice=function()end},
-    PlayerPosePipeline={CancelAfterPose=function()end},
+    PlayerPosePipeline={CancelAfterPose=function()afterPose=nil end,ScheduleAfterPose=function(_,_,cb)afterPose=cb end},
+    BowProjectileConfig={ReleaseEvent="Release"},CharacterAttackHitEnd={Resolve=function(t)return t.events.HitEnd end},
+    VisualAimReplicationPolicy={ShouldSend=function()return true end,Record=function()end},
+    RigidEquipmentMount={GetBowReleaseOrigin=function()return v(0,1.4,0)end},
 }
 local function require(ref)
     local n=ref.Name
     return registry[n] or {}
 end
-local axis, targetEvent = nil, signal()
+local axis, facing, targetEvent = nil, nil, signal()
 local Movement={
-    SetAutomaticDirection=function(d)axis=d end,
+    SetAutomaticDirection=function(d)axis=d end,SetAutomaticFacing=function(d)facing=d end,
     CanAutomaticTravel=function()return not manual end,
     CanAutomaticAttack=function()return not locked end,
+    BeginAimFacingCompensation=function()end,UpdateAimFacingCompensation=function()end,
+    EndAimFacingCompensation=function()end,BeginAttackMovement=function()end,EndAttackMovement=function()end,
+    UnlockFacing=function()end,MeleeMaxResidualYaw=function()return math.rad(70)end,
 }
 local Camera={
     AutoAimTarget=function()return target end,
@@ -126,8 +134,13 @@ local Camera={
     AutoAimChanged=function(listener)targetEvent:Connect(listener)end,
 }
 local animationAttempts=0
-local Anim={PlayAction=function(action)assert(action=="attack");animationAttempts+=1;return nil end}
-local Aim={GetAimRay=function()return v(0,5,-2),v(1,0,0)end}
+local allowAction=false
+local Anim={PlayAction=function(action)
+    assert(action=="attack");animationAttempts+=1
+    if allowAction then return {clipId="attack",durationSeconds=1,startedAt=now,endsAt=now+1,timeline={events={HitEnd={time=.5},Release={time=.5}}}} end
+end}
+local cameraDirection=v(0,0,-1)
+local Aim={GetAimRay=function()return v(0,5,-2),cameraDirection end,BeginAttack=function()end,UpdateTarget=function()end,EndAttack=function()end}
 local body
 character,body=model(Workspace,0,0,0,7,"sword")
 player.Character=character
@@ -227,25 +240,42 @@ blocked=false
 assert(Attack.SetAutomaticAttack(true))
 Attack.SetAutomaticAttack(false)
 tick();assert(not automatic and not axis and fired==0)
--- Exact live frog rig (+ existing wolf spine) and unknown future rig names.
+-- Stable target body, including a long wolf and a skeleton with no matching names.
 local targetPolicy=registry.MobileAutoAimTargeting
 local frog, frogRoot=model(monsters,22,0,0)
-local wolf=model(monsters,55,0,0)
-local function bone(owner,name)
-    return {Name=name,IsA=function(_,class)return class=="Bone" end,IsDescendantOf=function(_,model)return model==owner end,
-        TransformedWorldCFrame={Position=owner:FindFirstChild("RootCollider").Position+v(0,1,0)}}
-end
-frog.bones={bone(frog,"Bip01 HeadTip"),bone(frog,"Bip01 Head"),bone(frog,"Bip01 Neck")}
-wolf.bones={bone(wolf,"spine.003")}
+local wolf,wolfRoot=model(monsters,55,0,0)
+frog.GetDescendants=function()error("auto-target must not inspect bones")end
+wolf.GetDescendants=frog.GetDescendants
 registry.MnpcClientSpatialIndex.Ordered=function()return {wolf,frog} end
+Workspace.CurrentCamera=nil
 local selected,aim=targetPolicy.Acquire(character,100)
-assert(selected==frog and aim.Name=="Bip01 Neck" and targetPolicy.Point(frog,aim,character))
-frog.bones={bone(frog,"mixamorig:Head"),bone(frog,"Bip01 HeadTip")}
-selected,aim=targetPolicy.Acquire(character,100);assert(selected==frog and aim.Name=="mixamorig:Head")
-frog.bones={bone(frog,"Bip01 HeadTip")}
-selected,aim=targetPolicy.Acquire(character,100);assert(selected==frog and aim==frogRoot and targetPolicy.Point(frog,aim,character)==frogRoot.Position)
+assert(selected==frog and aim==frogRoot and targetPolicy.Point(frog,aim,character)==frogRoot.Position)
 frog.attrs.LifeState="Dead"
-selected,aim=targetPolicy.Acquire(character,100);assert(selected==wolf and aim.Name=="spine.003")
+selected,aim=targetPolicy.Acquire(character,100);assert(selected==wolf and aim==wolfRoot)
+-- Full real AttackController: initial aim, live packets, pinned target on death,
+-- manual intent despite automatic mode, and actual bow socket at Release.
+allowAction=true;character.attrs.EquippedWeaponType="sword";character.attrs.AttackRadius=10
+local oldTarget,oldRoot=model(monsters,-6,0,0);target=oldTarget;targetEvent:Fire(target)
+body.CFrame.LookVector=v(1,0,0)
+assert(Attack.SetAutomaticAttack(true));local priorAttack=animationAttempts
+tick();assert(facing.X<0 and animationAttempts==priorAttack,"pre-turn must not launch behind the character")
+body.CFrame.LookVector=v(-1,0,0);tick()
+assert(animationAttempts==priorAttack+1 and packets.AttackIntent[1].aimDirection.X<-.9 and packets.AttackIntent[1].aimOrigin.Z==0)
+oldRoot.Position=v(-5,0,1);cameraDirection=v(0,0,1);tick()
+assert(packets.VisualAim[3].X<-.8 and packets.MeleeAimUpdate[1].aimDirection.X<-.8)
+oldTarget.attrs.LifeState="Dying";target=model(monsters,6,0,0);targetEvent:Fire(target);tick()
+assert(packets.VisualAim[3].X<-.8,"in-flight hit cannot jump to the replacement or cursor")
+delays[1]();table.clear(delays)
+Attack.RequestAttack();assert(packets.AttackIntent[1].aimDirection.Z==1 and packets.AttackIntent[1].aimOrigin.Z==-2,"manual attack must use cursor even with auto enabled")
+delays[1]();table.clear(delays)
+character.attrs.EquippedWeaponType="bow";character.attrs.AttackRadius=43
+body.CFrame.LookVector=v(1,0,0);local bowTarget,bowRoot=model(monsters,20,0,0);target=bowTarget;targetEvent:Fire(target)
+assert(Attack.SetAutomaticAttack(true));tick()
+assert(packets.AttackIntent[1].aimDirection.X>.9 and afterPose)
+bowRoot.Position=v(20,0,2);cameraDirection=v(-1,0,0);afterPose()
+assert(packets.BowAimUpdate[1].aimOrigin.Y==1.4 and packets.BowAimUpdate[1].aimDirection.X>.9 and packets.BowAimUpdate[1].aimDirection.Z>0,"Release must use live locked body from nock, not camera")
+delays[1]();Attack.SetAutomaticAttack(false)
+
 return true
 `;
 const vm = await LuauState.createAsync();

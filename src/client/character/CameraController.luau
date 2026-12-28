@@ -44,8 +44,7 @@ end
 local distance = clampZoom(cameraSettings.distance)
 local discardNextMouseDelta = false
 local autoAimModel: Model? = nil
-local autoAimBone: (Bone | BasePart)? = nil
-local autoAimNeedsSnap = false
+local autoAimBody: BasePart? = nil
 local autoAimChanged = Instance.new("BindableEvent")
 
 local raycastParameters = RaycastParams.new()
@@ -72,8 +71,7 @@ end
 local function clearAutoAim()
     if autoAimModel then
         autoAimModel = nil
-        autoAimBone = nil
-        autoAimNeedsSnap = false
+        autoAimBody = nil
         autoAimChanged:Fire(nil)
     end
 end
@@ -90,10 +88,9 @@ local function acquireAutoAim(): boolean
         clearAutoAim()
         return false
     end
-    local selected, bone = AutoAimTargeting.Acquire(character, autoAimRadius())
-    if not selected or not bone then clearAutoAim(); return false end
-    autoAimModel, autoAimBone = selected, bone
-    autoAimNeedsSnap = true
+    local selected, body = AutoAimTargeting.Acquire(character, autoAimRadius())
+    if not selected or not body then clearAutoAim(); return false end
+    autoAimModel, autoAimBody = selected, body
     autoAimChanged:Fire(selected)
     return true
 end
@@ -169,7 +166,6 @@ local function updateCameraInput(_deltaTime: number)
 		return
 	end
 
-    clearAutoAim()
 	targetYaw -= mouseDelta.X * CharacterConfig.CameraMouseSensitivity
 	targetPitch = math.clamp(
 		targetPitch - mouseDelta.Y * CharacterConfig.CameraMouseSensitivity,
@@ -223,14 +219,14 @@ local function updateCamera(_deltaTime: number)
     if autoAimModel and (not character or character:GetAttribute("LifeState") ~= "Alive") then
         clearAutoAim()
     end
-    local focusPoint = if autoAimModel and autoAimBone
-        then AutoAimTargeting.Point(autoAimModel, autoAimBone, character) else nil
+    local focusPoint = if autoAimModel and autoAimBody
+        then AutoAimTargeting.Point(autoAimModel, autoAimBody, character) else nil
     if autoAimModel and not focusPoint then
         local life = autoAimModel:GetAttribute("LifeState")
         -- Reacquire once at the death edge, independent of automatic attack.
         -- No scan if aim is manually cleared, out of range, or rig streams out.
         if (life == "Dying" or life == "DeathIdle" or life == "Dead") and acquireAutoAim() then
-            focusPoint = AutoAimTargeting.Point(autoAimModel, autoAimBone, character)
+            focusPoint = AutoAimTargeting.Point(autoAimModel, autoAimBody, character)
         else
             clearAutoAim()
         end
@@ -245,37 +241,7 @@ local function updateCamera(_deltaTime: number)
         end
     end
 
-    if focusPoint then
-        -- The first press snaps towards targets even behind the camera.
-        -- Following frames preserve the last solution: only small corrections
-        -- are needed as the neck moves, avoiding repeated full camera searches.
-        if autoAimNeedsSnap then
-            local pivot = currentRoot:GetRenderCFrame().Position + Vector3.new(0, cameraSettings.targetHeight, 0)
-            local delta = focusPoint - pivot
-            local flat = Vector3.new(delta.X, 0, delta.Z)
-            if flat.Magnitude > 0.01 then
-                targetYaw = math.atan2(-delta.X, -delta.Z)
-                targetPitch = math.clamp(math.atan2(delta.Y, flat.Magnitude),
-                    CharacterConfig.CameraMinPitch, CharacterConfig.CameraMaxPitch)
-            end
-            autoAimNeedsSnap = false
-        end
-        -- The character/cursor are not necessarily centred. WorldToViewportPoint
-        -- accounts for the actual viewport and collision-limited camera CFrame.
-        local size = camera.ViewportSize
-        local pixelRadians = 2 * math.tan(math.rad(camera.FieldOfView) * 0.5) / math.max(size.Y, 1)
-        for _ = 1, 2 do
-            setCameraOrbit(camera, currentRoot)
-            local projected = camera:WorldToViewportPoint(focusPoint)
-            if projected.Z <= 0 then break end
-            local errorX = projected.X - size.X * cameraSettings.cursorX
-            local errorY = projected.Y - size.Y * cameraSettings.cursorY
-            if math.abs(errorX) + math.abs(errorY) < 1.5 then break end
-            targetYaw -= math.clamp(errorX * pixelRadians, -0.5, 0.5)
-            targetPitch = math.clamp(targetPitch - math.clamp(errorY * pixelRadians, -0.5, 0.5),
-                CharacterConfig.CameraMinPitch, CharacterConfig.CameraMaxPitch)
-        end
-    end
+    -- Target acquisition/lifecycle is independent of the free camera orbit.
     setCameraOrbit(camera, currentRoot)
 end
 
@@ -412,8 +378,8 @@ function CameraController.AutoAimTarget(): Model?
 end
 
 function CameraController.AutoAimFocus(): (Model?, Vector3?)
-    local model, bone = autoAimModel, autoAimBone
-    return model, if model and bone and not autoAimNeedsSnap then AutoAimTargeting.Point(model, bone, character) else nil
+    local model, body = autoAimModel, autoAimBody
+    return model, if model and body then AutoAimTargeting.Point(model, body, character) else nil
 end
 
 function CameraController.AutoAimChanged(callback: (Model?) -> ()): RBXScriptConnection
@@ -440,7 +406,6 @@ end
 
 -- The touch adapter owns gesture recognition; this controller only consumes deltas.
 function CameraController.RotateTouch(delta: Vector2)
-    clearAutoAim()
     local sensitivity = CharacterConfig.CameraTouchSensitivity * GameOptions.MobileCameraSpeed()
 	targetYaw -= delta.X * sensitivity
 	targetPitch = math.clamp(

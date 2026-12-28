@@ -15,7 +15,7 @@ class M669(unittest.TestCase):
         # Narrow, explicit adapter for Roblox annotations and one if-expression.
         code=read('src/client/character/MobileAutoAimTargeting.luau')
         code=code.replace('return if root and root:IsA("BasePart") then root else nil','return root and root:IsA("BasePart") and root or nil')
-        code=re.sub(r': \(Model\?, Bone\?\)', '', code)
+        code=re.sub(r': \(Model\?, BasePart\?\)', '', code)
         code=re.sub(r': (?:Model|BasePart|Vector3|Bone|number|boolean)\??(?=[,)=\s])', '', code)
         with tempfile.TemporaryDirectory() as temp:
             target=Path(temp)/'target.lua';target.write_text(code,encoding='utf8')

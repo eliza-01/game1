@@ -8,26 +8,26 @@
       "mapKey": "main",
       "placeId": 0,
       "position": {
-        "x": 455.567,
-        "y": -54.0,
-        "z": -229.494
+        "x": -5269.4814453125,
+        "y": -5.489940643310547,
+        "z": 1746.750732421875
       },
-      "yawDegrees": 9.100000000000005,
+      "yawDegrees": 81.44775266592345,
       "respawnSeconds": 10.0,
       "homeRadiusStuds": 70.0,
       "enabled": true,
       "createdAtUtc": "2026-10-13T00:41:53.298802Z",
-      "updatedAtUtc": "2026-11-20T16:53:49.846746Z",
+      "updatedAtUtc": "2026-12-28T20:13:26.890501Z",
       "placedAtUtc": "2026-11-20T16:53:41.368080Z",
+      "npcDefinitionId": "npc_6de4624d878b4e7b9e7a4d77406b071b",
+      "roleId": "jimm",
       "studioSync": {
         "status": "synced",
-        "recordFingerprint": "57ba11125eb41e87ac382bc8d2169374854f3b3d979dd905052c07bf563f1d44",
+        "recordFingerprint": "d80ea55a96868ef10d3751afdac1b0729510d009b75174593828e26da7cfb211",
         "placeId": 0,
-        "markerPath": "Workspace.Game1Authoring.NpcSpawns.Warsmith_6de4624d",
-        "syncedAtUtc": "2026-11-20T16:53:50.609288Z"
-      },
-      "npcDefinitionId": "npc_6de4624d878b4e7b9e7a4d77406b071b",
-      "roleId": "jimm"
+        "markerPath": "Workspace.system.Game1Authoring.NpcSpawns.Warsmith_6de4624d",
+        "syncedAtUtc": "2026-12-28T20:13:28.501037Z"
+      }
     },
     "spawn-7b6f92b8a5734282b50bde01ef420933": {
       "spawnId": "spawn-7b6f92b8a5734282b50bde01ef420933",

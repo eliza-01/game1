@@ -2,7 +2,7 @@
 import json
 from services.projection_io import atomic_text
 from character_core.assemblies import lua_table
-from character_core.armor import ARMOR_SLOTS
+from character_core.armor import ARMOR_SLOTS, complete_equipment_slots
 
 
 def write_catalog(root, assemblies, characters):
@@ -19,7 +19,7 @@ def write_catalog(root, assemblies, characters):
                 if not base.get('ready') or not recipe: continue
                 resolved=assemblies.resolve(dict(recipe, armor_set_id=entry['id'], part_materials={k:v for k,v in (recipe.get('part_materials') or {}).items() if k not in ARMOR_SLOTS}))
                 parts={k:v for k,v in resolved.get('parts',{}).items() if k in ARMOR_SLOTS}
-                if resolved.get('ready') and resolved.get('rig')==base.get('rig') and set(parts)==set(ARMOR_SLOTS) and all(not p.get('attachment') for p in parts.values()):
+                if resolved.get('ready') and resolved.get('rig')==base.get('rig') and complete_equipment_slots(parts) and all(not p.get('attachment') for p in parts.values()):
                     variants[char['id']]=dict(rig=resolved['rig'],parts=parts)
             sets[entry['id']]=dict(name=entry['display_name'],type=entry['armor_type'],archetypes=variants)
     payload=dict(schemaVersion=1,sets=sets)
@@ -36,5 +36,5 @@ def verify_catalog(root):
     characters={r['id']:r for r in json.loads((root/'assets/manifests/character-archetypes.json').read_text(encoding='utf8'))['archetypes']}
     for key,row in payload['sets'].items():
         for identity,variant in row['archetypes'].items():
-            if identity not in characters or variant['rig']!=characters[identity]['assembly']['rig'] or set(variant['parts'])!=set(ARMOR_SLOTS):
+            if identity not in characters or variant['rig']!=characters[identity]['assembly']['rig'] or not complete_equipment_slots(variant['parts']):
                 raise ValueError('Armor set rig/part projection mismatch: '+key+' / '+identity)

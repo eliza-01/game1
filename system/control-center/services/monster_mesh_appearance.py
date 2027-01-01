@@ -1,5 +1,7 @@
 """Per-FBX-mesh monster overrides. Unset meshes retain the existing import policy."""
 from . import mesh_visual_appearance as appearance
+from pathlib import Path
+from .texture_atlas_registry import parse_filename
 
 
 def mesh_names(analysis):
@@ -50,10 +52,24 @@ def active_textures(row):
     import json
     textures = row.get('textures') or []
     overrides = row.get('meshAppearance') or {}
-    if not overrides:
-        return textures
-    names = mesh_names(json.loads(row.get('skeleton_json') or '{}'))
+    names = row.get('meshParts') or []
+    if not names and overrides:
+        names = mesh_names(json.loads(row.get('skeleton_json') or '{}'))
     if not names or any(name not in overrides or overrides[name].get('appearanceMode') == 'imported' for name in names):
+        # One visual mesh can have only one inherited colour atlas. Resolution
+        # variants of its own named atlas are alternatives, not extra meshes.
+        # The last registered/updated variant is the user's choice. Preserve
+        # older files and IDs; never infer a choice across unrelated families.
+        if len(names) == 1 and len(textures) > 1 and not any(t.get('sharedAtlasVariantId') for t in textures):
+            try:
+                parsed = [parse_filename(Path(t.get('source_path') or '').name) for t in textures]
+            except ValueError:
+                return textures
+            if all(p and p['atlasKey'] == row.get('slug') for p in parsed):
+                latest = max(t.get('updated_at') or 0 for t in textures)
+                candidates = [t for t in textures if (t.get('updated_at') or 0) == latest]
+                if latest and len(candidates) == 1:
+                    return candidates
         return textures
     slots = {v['textureSlot'] for v in overrides.values() if appearance.uses_atlas(v['appearanceMode'])}
     return [t for t in textures if t['slot'] in slots]

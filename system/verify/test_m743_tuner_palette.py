@@ -28,14 +28,14 @@ class TunerPaletteM743(unittest.TestCase):
         self.assertNotIn('addColorChannel',fire)
         self.assertNotIn('StudioColorPalette',src('default.project.json'))
 
-    def test_client_does_not_reject_height_and_ripples_remain_local(self):
+    def test_client_does_not_reject_height_and_base_remains_local(self):
         profile=src('src/shared/world/WaterProfile.luau')
         client=src('src/client/world/WaterSurfaceController.luau')
         renderer=src('src/shared/world/WaterSurfaceRenderer.luau')
         self.assertNotIn('Group Parts must share the same top Y',profile)
         self.assertIn('Profile.ValidatePart(part)',client)
-        self.assertIn('y=b.y,start=now',renderer)
-        self.assertIn('Profile.SameLevel(b.y,r.y)',renderer)
+        self.assertIn('obj.Archivable = false',renderer)
+        self.assertNotIn('SurfaceGui',renderer)
 
 
 if __name__=='__main__': unittest.main()

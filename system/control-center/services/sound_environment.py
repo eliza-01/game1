@@ -14,13 +14,15 @@ SLOTS = {'music':'music', 'day':'ambient', 'night':'ambient', 'random':'ambient'
 EVENTS = ('wind','dawn','nightfall','waterenter','waterexit')
 LEVEL_EVENTS = {'level_up': 'Level up'}
 UPGRADE_EVENTS = {'upgrade_success': 'Upgrade Success', 'upgrade_fail': 'Upgrade Fail'}
-PROGRESSION_EVENTS = {**LEVEL_EVENTS, **UPGRADE_EVENTS}
+PORTAL_EVENTS = {'portal': 'Portal'}
+PROGRESSION_EVENTS = {**LEVEL_EVENTS, **UPGRADE_EVENTS, **PORTAL_EVENTS}
 PROGRESSION_SECTIONS = [
     {'id': section, 'label': label, 'actions': [
         {'id': event, 'label': title, 'loop': False} for event, title in events.items()
     ]}
     for section, label, events in (
-        ('progression', 'Progression', LEVEL_EVENTS), ('upgrade', 'Upgrade', UPGRADE_EVENTS)
+        ('progression', 'Progression', LEVEL_EVENTS), ('upgrade', 'Upgrade', UPGRADE_EVENTS),
+        ('portal', 'Portal', PORTAL_EVENTS)
     )
 ]
 DEFAULT = {'priority':0, 'fade':2, 'volume':1, 'intervalMin':15, 'intervalMax':45, **{k:'' for k in SLOTS}}

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "revision": 144,
+  "revision": 146,
   "items": [
     {
       "id": 1,
@@ -2179,6 +2179,26 @@
       "modelSlug": "solar_aegis",
       "balanceId": "armor_009",
       "sku": "ARM-000001"
+    },
+    {
+      "id": 105,
+      "slug": "crystal_ore",
+      "name": "Crystal Ore",
+      "description": "High-quality ore with luminous crystal inclusions.",
+      "kind": "material",
+      "subtype": "raw",
+      "iconKey": "crystal_ore",
+      "weightGrams": 100,
+      "referencePrice": 1,
+      "maxStack": 200,
+      "permissions": {
+        "tradeable": true,
+        "droppable": true,
+        "destroyable": true,
+        "sellable": true,
+        "depositable": true
+      },
+      "sku": "MAT-000055"
     }
   ]
 }

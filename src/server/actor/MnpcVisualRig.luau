@@ -65,6 +65,8 @@ function VisualRig.Attach(model: Model, navigationRoot: BasePart, template: Mode
     end
     local staged = template:Clone()
     if not staged then return nil end
+    local raritySurfaces=staged:FindFirstChild("Game1RaritySurfaces")
+    if raritySurfaces then raritySurfaces:Destroy() end
     local visual, visualRoot = prepareVisual(staged)
     if not visualRoot then
         staged:Destroy()

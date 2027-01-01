@@ -13,6 +13,7 @@ local Distances = require(script.Parent:WaitForChild("WorldEffectDistances"))
 local Graphics = require(script.Parent.Parent:WaitForChild("localization"):WaitForChild("GraphicsState"))
 local AnchorIndex = require(script.Parent:WaitForChild("WorldEffectAnchorIndex"))
 local TreeImpact = require(script.Parent:WaitForChild("TreeImpactVisual"))
+local OreImpact = require(script.Parent:WaitForChild("OreImpactVisual"))
 local index = AnchorIndex.new(function(model) return model:GetPivot().Position end)
 local registered = {}
 local boundFolder, folderConnections = nil, {}
@@ -285,7 +286,7 @@ function Controller.Start()
         if Graphics.Vfx() == "High" then scanNearby() end
     end)
     local remote = ReplicatedStorage:WaitForChild("Game1Remotes"):WaitForChild("LandscapeSwayEvent")
-    remote.OnClientEvent:Connect(function(event, one, two)
+    remote.OnClientEvent:Connect(function(event, one, two, three)
         if event == "impact" and typeof(one) == "Instance" and one:IsA("Model")
             and typeof(two) == "Vector3" then
             impact(one, two)
@@ -296,6 +297,9 @@ function Controller.Start()
                 TreeImpact.Impact(one, two, os.clock())
                 ensureRunning()
             end
+        elseif event == "ore-impact" and typeof(one)=="Vector3" and (two=="Turquoise" or two=="Violet") then
+            local position=viewerPosition()
+            if position and treeInRange((one-position).Magnitude) then OreImpact.Impact(one,two,three,Graphics.Vfx()~="High") end
         elseif event == "wind" and type(one) == "number" and type(two) == "number" then
             wind(math.clamp(one, 0, 1), math.clamp(two, 0, 30))
         end

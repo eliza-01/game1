@@ -29,7 +29,7 @@ class ArmorV2Tests(unittest.TestCase):
                     'human_common_m001_boots','human_male_m001_head','human_female_m001_head',
                     'human_male_m001_eye_l','human_male_m001_eye_r',
                     'human_male_m001_eyebrow_l','human_male_m001_eyebrow_r',
-                    'human_male_m001_hair']
+                    'human_male_m001_hair','human_male_void_armor_01','human_female_void_armor_01']
         def analyzer(root,source,output=None):
             if output:
                 Path(output).mkdir(parents=True,exist_ok=True)
@@ -116,6 +116,45 @@ class ArmorV2Tests(unittest.TestCase):
             self.armor.set_variant(dict(pieceId='starter_upper',gender='male',meshPartId='human_common_m001_upper',
                                         atlasVariantId=atlas,expectedRevision=1))
         self.assertEqual(self.armor.resolve('starter','female','human')[0]['upper'][0]['id'],'human_common_m001_upper')
+
+    def test_whole_armor_mesh_atlas_and_runtime_projection(self):
+        from character_core.armor_equipment_export import verify_catalog
+        from character_core.atlas_authoring import CharacterAtlasAuthoring
+        mesh = 'human_male_void_armor_01'
+        parsed = parse_part(mesh)
+        self.assertEqual((parsed['slot'],parsed['gender'],parsed['rig_profile_id']), ('armor','male','human'))
+        self.assertEqual(parsed['set_id'], '')
+        self.assertEqual(self.components.get('part',mesh)['slot'],'armor')
+        for bad in ('human_male_void_armor_00','human_male_void_armor_01_extra','human_void_armor_01'):
+            with self.assertRaises(ValueError):parse_part(bad)
+        path=self.root/(mesh+'_1024x1024_atlas.png')
+        Image.new('RGBA',(1024,1024),(25,40,50,255)).save(path)
+        self.assertTrue(CharacterAtlasAuthoring(self.components).inspect(path)['valid'])
+        atlas=self.components.atlases.register_file(path,domain='character')
+        with self.components.atlases.connect() as db:
+            db.execute('UPDATE texture_atlas_variants SET published_id=?,published_sha256=source_sha256 WHERE id=?',('987655',atlas['id']))
+        self.register_set('void',('armor',))
+        with self.assertRaisesRegex(ValueError,'cannot be combined'):
+            self.armor.add_piece(dict(setId='void',slot='upper'))
+        self.register_set('legacy',('upper',))
+        with self.assertRaisesRegex(ValueError,'cannot be combined'):
+            self.armor.add_piece(dict(setId='legacy',slot='armor'))
+        with self.assertRaisesRegex(ValueError,'slot does not match'):
+            self.armor.set_variant(dict(pieceId='void_armor',gender='male',meshPartId='human_male_m002_upper',atlasVariantId=atlas['id'],expectedRevision=0))
+        self.armor.set_variant(dict(pieceId='void_armor',gender='male',meshPartId=mesh,atlasVariantId=atlas['id'],expectedRevision=0))
+        self.assertEqual(set(self.armor.resolve('void','male','human')[0]),{'armor'})
+        self.assertTrue(self.armor.resolve('void','female','human')[1])
+        self.assemblies.save(dict(id='human_male',display_name='Male',rig_id='human',armor_set_id='void',gender='male',
+            face_parts=dict(head='human_male_m001_head'),face_atlases={},part_materials={'armor':'Metal'},expected_revision=0))
+        row=self.characters.get('human_male')
+        resolved=self.assemblies.resolve(json.loads(row['assembly_json']))
+        self.assertTrue(resolved['ready'],resolved['missing'])
+        self.assertEqual(set(resolved['parts']),{'armor','head'})
+        self.assertEqual(resolved['parts']['armor']['atlas_image_id'],'987655')
+        self.assertEqual(resolved['parts']['armor']['material'],'Metal')
+        projection=json.loads((self.root/'assets/manifests/armor-equipment.json').read_text(encoding='utf8'))
+        self.assertEqual(set(projection['sets']['void']['archetypes']['human_male']['parts']),{'armor'})
+        verify_catalog(self.root)
 
     def test_no_partial_write_on_conflicts_or_bad_atlas(self):
         self.register_set()

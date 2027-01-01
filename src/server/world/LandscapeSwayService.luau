@@ -40,6 +40,14 @@ local function publishGathering(model, contact, direction)
     end
 end
 
+function Service.OreImpact(contact, color, direction)
+    if not remote then return end
+    for _,player in ipairs(Index.Query(contact,RADIUS)) do
+        local root=Root.Get(player.Character)
+        if root and (root.Position-contact).Magnitude<=RADIUS then remote:FireClient(player,"ore-impact",contact,color,direction) end
+    end
+end
+
 function Service.GatheringImpact(model, contact, direction)
     if not remote or Profile.ImpactDegrees <= 0 or not model.Parent then return end
     -- One server-selected variation shared by all observing clients.

@@ -19,24 +19,6 @@ Profile.Sections = {
     {name = "Flow · surface direction", fields = {
         {"angle", "Direction · degrees (0 = projected +Z)", 0, -180, 180, 5},
         {"speed", "Surface speed · studs/s", 1.10, 0, 12, 0.1},
-        {"drift", "Ripple drift · flow multiplier", 0.62, 0, 2, 0.05},
-    }},
-    {name = "Preview 03 · moving ripple layer", fields = {
-        {"patternTile", "Ripple tile · studs", 72, 8, 256, 4},
-        {"patternSpeed", "Ripple layer speed · studs/s", 0.62, 0, 12, 0.05},
-        {"patternStrength", "Layer strength · 0 = off", 0.42, 0, 1, 0.05},
-        {"patternCount", "Ripples per tile", 14, 1, 32, 1},
-    }},
-    {name = "Dynamic ripples · arcs & circles", fields = {
-        {"maxRipples", "Max active · per group", 6, 0, 16, 1},
-        {"spawnInterval", "Mean spawn interval · s", 0.65, 0.15, 8, 0.05},
-        {"life", "Mean lifetime · s", 2.8, 0.5, 8, 0.2},
-        {"diameter", "Mean diameter · studs", 5, 0.5, 30, 0.5},
-        {"arcAngle", "Symmetric arc · degrees", 145, 30, 300, 5},
-        {"circleChance", "Circle fraction", 0.3, 0, 1, 0.05},
-        {"opacity", "Opacity", 0.42, 0, 1, 0.05},
-        {"thickness", "Ring thickness", 0.018, 0.006, 0.06, 0.002},
-        {"rippleColor", "Ripple color · HEX", "96BCBE"},
     }},
     {name = "Visibility", fields = {
         {"distance", "Animation distance · studs", 180, 20, 600, 10},
@@ -56,7 +38,7 @@ function Profile.Normalize(raw)
             if type(default) == "number" then
                 if type(value) ~= "number" or value ~= value or math.abs(value) == math.huge then value = default end
                 value = math.clamp(value, field[4], field[5])
-                if key == "maxRipples" or key == "frequency" or key == "patternCount" then value = math.round(value) end
+                if key == "frequency" then value = math.round(value) end
             else
                 value = validHex(value) and string.upper(value) or default
             end
@@ -69,7 +51,7 @@ function Profile.ParseField(field, text)
     if type(field[3]) == "number" then
         local n = tonumber(text)
         if not n or n ~= n or n < field[4] or n > field[5] then return nil end
-        if (field[1] == "maxRipples" or field[1] == "frequency" or field[1] == "patternCount") and n % 1 ~= 0 then return nil end
+        if field[1] == "frequency" and n % 1 ~= 0 then return nil end
         return n
     end
     local hex = string.gsub(text, "^#", "")
@@ -95,10 +77,6 @@ function Profile.Key(p, keys)
     local values = {}
     for _, key in ipairs(keys) do values[#values+1] = tostring(p[key]) end
     return table.concat(values, "|")
-end
-function Profile.Direction(p)
-    local a = math.rad(p.angle)
-    return math.sin(a), math.cos(a)
 end
 -- Orthonormal plane coordinates shared by coplanar Top faces, regardless of
 -- Part yaw, pitch or roll. Horizontal water retains the original world XZ
@@ -127,11 +105,6 @@ end
 function Profile.ToWorld(b,x,z)
     return b.u+x*b.rx+z*b.dx,b.v+x*b.rz+z*b.dz
 end
-function Profile.Intersects(b,u,v,r)
-    local x,z=Profile.ToLocal(b,u,v)
-    return math.abs(x)<=b.width/2+r and math.abs(z)<=b.length/2+r
-end
--- Separate planes may share a profile and clock, never a transient ripple.
 function Profile.SamePlane(a,b)
     return (a.normal-b.normal).Magnitude<=0.00001
         and (a.axisV-b.axisV).Magnitude<=0.0001
@@ -222,18 +195,5 @@ end
 function Profile.Smooth(a,b,x)
     local t = math.clamp((x-a)/(b-a),0,1)
     return t*t*(3-2*t)
-end
--- Arc mask has mirror symmetry about the downstream axis; circles omit it.
-function Profile.RippleAlpha(x,y,p,circle)
-    local r = math.sqrt(x*x+y*y)
-    local band = math.exp(-((r-0.36)/p.thickness)^2)
-        + 0.35*math.exp(-((r-0.27)/(p.thickness*1.4))^2)
-    if not circle and r > 0.00001 then
-        local u,v = Profile.Direction(p)
-        local angle = math.acos(math.clamp((x*u+y*v)/r,-1,1))
-        local half = math.rad(p.arcAngle/2)
-        band = band*(1-Profile.Smooth(half*0.72,half,angle))
-    end
-    return math.clamp(band,0,1)
 end
 return Profile

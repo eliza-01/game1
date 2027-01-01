@@ -480,6 +480,19 @@ return function(services)
         if actorKind == "monster" then
             CharacterTemplate.NormalizeMonsterRoot(importedRig)
         end
+        local rarityDonors = nil
+        if actorKind == "monster" then
+            rarityDonors=Instance.new("Folder")
+            rarityDonors.Name="Game1RaritySurfaces"
+            for _, id in ipairs(metadata.rarityAlphaAssetIds or {}) do
+                assert(type(id)=="string" and id:match("^[1-9]%d*$"),"Invalid rarity alpha Image ID")
+                local surface=Instance.new("SurfaceAppearance")
+                surface.Name="Image"..id
+                surface.ColorMap="rbxassetid://"..id
+                surface.AlphaMode=Enum.AlphaMode.Transparency
+                surface.Parent=rarityDonors
+            end
+        end
 
         local wrapper = existing :: Model?
         if wrapper == nil then
@@ -514,6 +527,12 @@ return function(services)
         local _, templateInfo = CharacterTemplate.EnsureCanonicalRoot(wrapper :: Model, importedRig)
         stats = modelRigStats(importedRig)
 
+        if rarityDonors then
+            local priorDonors=wrapper:FindFirstChild("Game1RaritySurfaces")
+            if priorDonors then priorDonors:Destroy() end
+            textureStats.rarityAlphaDonors=#rarityDonors:GetChildren()
+            if textureStats.rarityAlphaDonors>0 then rarityDonors.Parent=wrapper else rarityDonors:Destroy() end
+        end
         wrapper:SetAttribute(managedAttribute, true)
         wrapper:SetAttribute("Game1PlacementMode", "monster-rig")
         wrapper:SetAttribute("Game1ModelAssetId", tostring(assetId))

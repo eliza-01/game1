@@ -8,3 +8,9 @@ Character Creation и обычный вход используют один Item
 - Studio: данные профилей сессионные. Published: существующий roster CAS сохраняет объединённый профиль при штатном выходе/смене и shutdown; без операции DataStore на каждый удар или предмет. Непредвиденное завершение сервера до checkpoint может откатить последние изменения. Межаккаунтный перенос в persistent roster закрыт до появления общего транзакционного хранилища.
 
 Автотесты: starter_items_runtime.mjs (реальные сервисы с Roblox doubles), profile_gameplay_store.mjs (реальный CAS с DataStore double), authored_npc_quest_runtime.mjs, npc_buffer_runtime.mjs, fishing_runtime.mjs, fishing_equipment_runtime.mjs, death_respawn.mjs. Native Studio Play и опубликованный DataStore требуют отдельной проверки; продакшен не публиковался.
+
+## Published: Character Creation выключен
+
+Отключение Character Creation управляет только UI. Published Runtime до 29.12.2026 обходил ProfileStore и создавал временный bag; теперь загружается существующий выбранный профиль. При отсутствии профиля создается один профиль канонического default archetype (пустой appearance означает исходную сборку). Starter Items выдаются один раз; GUID, upgradeRank, экипировка, квесты, XP и сохраненный CFrame восстанавливаются общим путем. Start Plot остается независимым. Недоступный DataStore не разрешает начать временную игру вместо сохраненной.
+
+На выходе и shutdown сохраняется весь профиль через существующий CAS; CharacterRemoving фиксирует позицию до удаления модели. Есть разреженный серверный checkpoint примерно раз в 45 секунд, с распределением игроков по времени и пропуском неизмененного профиля. При одновременной записи финальный checkpoint ожидает ее завершения. Studio остается изолированным session-only, без записи в live DataStore. Старые уже утраченные временные сессии из предыдущих сборок восстановить невозможно.

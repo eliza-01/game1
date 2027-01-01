@@ -15,7 +15,7 @@ end
 function Hud.Start(gui: ScreenGui,plate: Frame)
     -- Display-only layers: UiInputGuard must ignore these and their descendants,
     -- including the fullscreen receipt canvas even when no buffs are active.
-    local strip=Instance.new("Frame"); strip.Name="BuffStrip"; strip.BackgroundTransparency=1; strip.Size=UDim2.fromOffset(165,42)
+    local strip=Instance.new("Frame"); strip.Name="BuffStrip"; strip.BackgroundTransparency=1; strip.Size=UDim2.fromOffset(#Buffs.HudRows*33,42)
     strip.Active=false; strip:SetAttribute("WorldInputPassthrough", true); strip.Parent=gui
     -- Receipts must render ABOVE the shop (DisplayOrder 60), not behind its backdrop.
     local receiptGui=Instance.new("ScreenGui")
@@ -64,14 +64,17 @@ function Hud.Start(gui: ScreenGui,plate: Frame)
         -- only when a narrow screen cannot fit five readable icons.
         local width=receipts.AbsoluteSize.X
         local top=plate.AbsolutePosition.Y
-        if left+165>width then left=math.max(4,width-169); top=top+plate.AbsoluteSize.Y+43 end
+        local stripWidth=#Buffs.HudRows*33
+        if left+stripWidth>width then left=math.max(4,width-stripWidth-4); top=top+plate.AbsoluteSize.Y+43 end
         strip.Position=UDim2.fromOffset(left-receipts.AbsolutePosition.X,top-receipts.AbsolutePosition.Y)
         local now=workspace:GetServerTimeNow(); local index=0
-        for _,family in ipairs(Buffs.Rows) do
+        for _,family in ipairs(Buffs.HudRows) do
             local row=Buffs.ById[character:GetAttribute("BuffSkill_"..family.effect)] or family
             local untilTime=tonumber(character:GetAttribute("BuffUntil_"..row.effect)) or 0
             local slot=slots[row.effect]
-            if untilTime<=now then
+            local passive=row.passive==true
+            local active=if passive then character:GetAttribute("BuffActive_"..row.effect)==true else untilTime>now
+            if not active then
                 if slot then if slot.toast then slot.toast:Destroy() end; slot.icon:Destroy(); slot.timer:Destroy(); slots[row.effect]=nil end
             else
                 index+=1
@@ -83,14 +86,20 @@ function Hud.Start(gui: ScreenGui,plate: Frame)
                     local timer=label(strip,10); timer.Size=UDim2.fromOffset(28,12); timer.Visible=false
                     slot={icon=tile,timer=timer,skillId=row.id}; slots[row.effect]=slot
                 end
-                if slot.untilTime~=untilTime then
+                if passive then
+                    slot.icon.Visible=true; slot.timer.Visible=true
+                elseif slot.untilTime~=untilTime then
                     slot.untilTime=untilTime
                     receive(character,row,slot,index)
                 end
                 slot.icon.Position=UDim2.fromOffset((index-1)*33,0)
                 slot.timer.Position=UDim2.fromOffset((index-1)*33,29)
-                local remaining=math.ceil(untilTime-now)
-                slot.timer.Text=string.format("%d:%02d",math.floor(remaining/60),remaining%60)
+                if passive then
+                    slot.timer.Text=string.format("×%g",row.power)
+                else
+                    local remaining=math.ceil(untilTime-now)
+                    slot.timer.Text=string.format("%d:%02d",math.floor(remaining/60),remaining%60)
+                end
             end
         end
     end)

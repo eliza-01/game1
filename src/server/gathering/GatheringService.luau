@@ -21,6 +21,7 @@ local Service = {}
 local byModel = {}
 local index = Grid.new(24)
 local started = false
+local Ore = require(script.Parent:WaitForChild("OreGatheringService"))
 
 local function restore(node)
     if not node.hidden then return end
@@ -104,9 +105,13 @@ function Service.Start()
     local item = Catalog.Get(Profile.RewardItemId)
     assert(item and item.slug == "wood" and item.kind == "material", "Wood template missing")
     Environment.Observe(observe)
+    Ore.Start()
     started = true
 end
 function Service.TryHit(player, character, root, reach, arcAngle, padding, facing)
+    if started and tostring(character:GetAttribute("EquippedWeaponType") or "") == "" then
+        return Ore.TryHit(player, character, root, reach, arcAngle, padding, facing)
+    end
     if not started or index.count == 0 or player.Character ~= character
         or character:GetAttribute("EquippedWeaponType") ~= Profile.RequiredTool
         or character:GetAttribute("Game1GameplayTestOwner") ~= nil

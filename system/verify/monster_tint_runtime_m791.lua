@@ -12,6 +12,7 @@ function methods:GetAttribute(k)return self.attrs[k] end
 function methods:Destroy()for _,x in ipairs(self:GetDescendants())do x.Parent=nil end;self.Parent=nil end
 Enum={ContentSourceType={None='None',Uri='Uri',Opaque='Opaque'}}
 local function uri(id)return {SourceType='Uri',Uri='rbxassetid://'..id} end
+Content={fromUri=function(u)return {SourceType='Uri',Uri=u} end}
 Instance={new=function(c)local x=setmetatable({class=c,Name=c,attrs={},props={TextureContent={SourceType='None'}}},{__index=function(t,k)return methods[k] or t.props[k] end,__newindex=function(t,k,v)if k=='TextureContent' and t.reject and v.SourceType=='Opaque' then error('assignment rejected') end;if k=='TextureID' then t.props.TextureContent={SourceType='Uri',Uri=v} end;t.props[k]=v end});table.insert(objects,x);return x end}
 local function node(c,name,parent)local x=Instance.new(c);x.Name=name;x.Parent=parent;return x end
 local RS=node('Folder','RS');local world=node('Folder','World')
@@ -59,4 +60,49 @@ Registry.profiles.renamed={uncommon=migrated}
 local renamed,mr=spawn('uncommon','renamed',t);drain()
 assert(renamed:GetAttribute('MonsterRarity')=='uncommon' and renamed:GetAttribute('MonsterTintProfile')=='renamed_hard')
 assert(renamed:GetAttribute('MonsterTintState')=='READY' and mr.TextureContent==mb.TextureContent)
+-- Physical rarity textures cannot touch the procedural cache in Atlas mode.
+Registry.modes={wolf='atlas'}; Registry.atlasProfiles={wolf={rare=profile('wolf_atlas','rare',true,true)}}
+Registry.atlasProfiles.wolf.rare.processorVersion='physical-atlas';Registry.atlasProfiles.wolf.rare.atlases.body.replacementAssetId='765'
+local prior=attempts; local physical,pm=spawn('rare','wolf',t); assert(#jobs==0); drain()
+assert(physical:GetAttribute('MonsterTintState')=='READY' and pm.TextureContent.Uri=='rbxassetid://765' and attempts==prior)
+local spl=node('MeshPart','AtlasLOD',world);spl.TextureContent=uri('456');lod({part=spl,asset={imageId='456'},kind='Monster',model=physical});assert(spl.TextureContent.Uri=='rbxassetid://765')
+local base,bm=spawn('common','wolf',t);drain();assert(base:GetAttribute('MonsterTintState')=='SOURCE' and attempts==prior and bm.TextureContent.Uri=='rbxassetid://456')
 print('M791 actual policy: shared bake, repeated spawn, shell/reattach, rarity, OFF, neutral, stale, PBR, budget, rollback, LOD')
+
+-- Explicit mixed mesh profiles work without a recipe or a new color atlas.
+function methods:GetChildren()local out={} for _,x in ipairs(objects) do if x.Parent==self then table.insert(out,x) end end return out end
+function methods:Clone()local x=Instance.new(self.class);x.Name=self.Name;for k,v in pairs(self.props) do x.props[k]=v end;return x end
+Enum.Material={Rock='Rock',SmoothPlastic='SmoothPlastic',Plastic='Plastic'}
+Enum.AlphaMode={Transparency='Transparency'}
+Color3={fromHex=function(hex)return hex end}
+Registry.meshProfiles={mixed={hero={modelAssetId='123',meshCount=3,meshes={
+    Body={appearanceMode='material',visualMaterial='Rock',visualColor='#FFC183'},
+    Leaves={appearanceMode='material_atlas',visualMaterial='SmoothPlastic',visualColor='#FF97F6',assetId='765',alphaEnabled=true,doubleSided=true}
+}}}}
+local mixedTemplate=template()
+local donors=node('Folder','Game1RaritySurfaces',mixedTemplate)
+local donor=node('SurfaceAppearance','Image765',donors);donor.ColorMapContent=uri('765');donor.AlphaMode='Transparency'
+local mix=node('Model','Mixed',world);mix:SetAttribute('MonsterRarity','hero')
+local vv,rootPart=rig(mix);rootPart.Material='Plastic';rootPart.Color='#FFFFFF';rootPart.TextureID='rbxassetid://456'
+local leaves=node('MeshPart','Leaves',vv);local flower=node('MeshPart','Flower',vv);flower.Color='#AA00FF'
+R.Register(mix,vv,definition('mixed'),mixedTemplate)
+assert(mix:GetAttribute('MonsterTintState')=='MESH' and rootPart.Material=='Rock' and rootPart.Color=='#FFC183' and rootPart.TextureID=='')
+assert(leaves.TextureID=='rbxassetid://765' and leaves.DoubleSided==true and leaves:FindFirstChildOfClass('SurfaceAppearance').Color=='#FF97F6')
+assert(flower.Color=='#AA00FF' and donor.Parent==donors)
+vv:Destroy();local v2,p2=rig(mix);local l2=node('MeshPart','Leaves',v2);R.Attach(mix,v2)
+assert(p2.Material=='Rock' and l2.TextureID=='rbxassetid://765' and mix:GetAttribute('MonsterRarity')=='hero')
+local source,p0=spawn('common','mixed',mixedTemplate);assert(p0.TextureContent.Uri=='rbxassetid://456')
+print('Rarity mesh mixed material/atlas/alpha and rig reattach PASS')
+
+Registry.meshProfiles.single={rare={modelAssetId='123',meshCount=1,meshes={Body={
+    appearanceMode='material_atlas',visualMaterial='Rock',visualColor='#ABCDEF',assetId='765'
+}}}}
+local single,one=spawn('rare','single',t)
+assert(single:GetAttribute('MonsterMeshLodSource')=='456' and one.TextureID=='rbxassetid://765')
+local lodPart=node('MeshPart','SingleLOD',world);lodPart.TextureID='rbxassetid://456'
+lod({part=lodPart,asset={imageId='456'},kind='Monster',model=single})
+assert(lodPart.Material=='Rock' and lodPart.TextureID=='rbxassetid://765')
+local mismatch=node('MeshPart','OtherLOD',world);mismatch.TextureID='rbxassetid://999'
+lod({part=mismatch,asset={imageId='999'},kind='Monster',model=single})
+assert(mismatch.TextureID=='rbxassetid://999')
+print('Rarity mesh compatible single-mesh LOD PASS')

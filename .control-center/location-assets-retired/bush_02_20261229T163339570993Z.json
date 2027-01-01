@@ -1,0 +1,40 @@
+{
+  "asset": {
+    "slug": "bush_02",
+    "name_en": "bush 02",
+    "category": "bush",
+    "model_path": "assets/source/location-assets/bush/bush_02/model/bush_02.fbx",
+    "model_sha256": "f5f8c1958584c192de61f862ad03b8d657e75c1aeacf1638fbbe6de5f3874c22",
+    "model_asset_id": "71154893928545",
+    "model_published_sha256": "f5f8c1958584c192de61f862ad03b8d657e75c1aeacf1638fbbe6de5f3874c22",
+    "model_moderation_state": "Approved",
+    "destructible": 0,
+    "revision": 2,
+    "created_at": 1794029745.7650034,
+    "updated_at": 1795190865.5345366,
+    "published_at": 1794029773.0531905,
+    "mesh_options_json": "{\"bush_02\": {\"collisionFidelity\": \"Box\", \"doubleSided\": false, \"glass\": false, \"noCollide\": true}}",
+    "surface_material": "default",
+    "alpha_enabled": 0,
+    "appearance_mode": "material_atlas",
+    "visual_material": "Plastic",
+    "visual_color": "#FFFFFF"
+  },
+  "publications": [
+    {
+      "id": 59,
+      "asset_slug": "bush_02",
+      "kind": "model",
+      "revision": 1,
+      "asset_id": "71154893928545",
+      "operation_path": "operations/7fa53e3e-defe-4810-af60-c3ee601ce91b",
+      "sha256": "f5f8c1958584c192de61f862ad03b8d657e75c1aeacf1638fbbe6de5f3874c22",
+      "moderation_state": "Approved",
+      "published_at": 1794029773.0531905
+    }
+  ],
+  "rigManifests": [],
+  "collisionBlueprints": [],
+  "lodResources": [],
+  "sourceFilesPreserved": true
+}

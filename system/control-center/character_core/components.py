@@ -216,6 +216,8 @@ class CharacterComponents:
                             )
                         if meta['id'] in seen:
                             raise ValueError('duplicate mesh names: '+meta['id'])
+                        if meta['slot'] == 'armor' and (part.get('attachment') or part.get('armature') != info['armature']):
+                            raise ValueError(part['name'] + ': whole armor must use the main character rig')
                         if part.get('extras'):
                             if meta['slot'] != 'hair' or part.get('attachment_mode') != 'pivot':
                                 raise ValueError(part['name'] + ': extras require rigid pivot hair')

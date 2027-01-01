@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "slug": "lantern_post_01",
+  "sourceSha256": "38389146272581059f84f4bb267e494053b746f4a40a52e5fd6aaf8783bc4eac",
+  "analysis": {
+    "schemaVersion": 1,
+    "meshes": [
+      {
+        "name": "lamp_light",
+        "armature": "",
+        "vertices": 8,
+        "bones": [],
+        "influencedBones": [],
+        "role": "visual",
+        "physics": {
+          "role": "visual",
+          "canCollide": null,
+          "canQuery": null,
+          "canTouch": false,
+          "doubleSided": false,
+          "collisionFidelity": null,
+          "physicsOnly": false
+        }
+      },
+      {
+        "name": "lantern_post_01",
+        "armature": "",
+        "vertices": 803,
+        "bones": [],
+        "influencedBones": [],
+        "role": "visual",
+        "physics": {
+          "role": "visual",
+          "canCollide": null,
+          "canQuery": null,
+          "canTouch": false,
+          "doubleSided": false,
+          "collisionFidelity": null,
+          "physicsOnly": false
+        }
+      }
+    ],
+    "hasCollider": false,
+    "armatures": [],
+    "unassignedArmatures": []
+  }
+}

@@ -1,5 +1,5 @@
 --!strict
--- Server -> owning client, v1: (character Model, world forward Vector3).
+-- Server -> owning client, v1: (character Model, world forward Vector3, optional transfer reason).
 -- No client requests; physical placement remains server-owned.
 local Heading = {}
 Heading.RemoteName = "CharacterCameraAlignV1"

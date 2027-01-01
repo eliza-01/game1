@@ -1,5 +1,5 @@
 --!strict
--- The PG test bridge remains Studio-only. Local ownership has no persistence.
+-- The PG test bridge remains Studio-only. Published ownership is independent of the creation UI.
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ServerStorage")
 type Owner = {characterId: string, accountId: number}
@@ -18,7 +18,7 @@ if not enabled then
     if gold and gold.id == 61 and gold.slug == "gold" and gold.kind == "currency" and gold.subtype == "stack"
         and gold.retired ~= true and type(gold.maxStack) == "number" and gold.maxStack >= 1 then
         sessionGoldItemId = gold.id
-        rosterOwned = creation
+        rosterOwned = creation or not studio
     end
     sessionOptIn = not creation and not studio and Storage:GetAttribute("Game1SessionOwnedInventory") == true
 end

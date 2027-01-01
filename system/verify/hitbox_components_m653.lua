@@ -27,7 +27,11 @@ local function serialize(v)
 end
 local http={JSONEncode=function(_,v)local s=serialize(v);encoded[s]=v;return s end, JSONDecode=function(_,s)return assert(encoded[s])end}
 local registry={schemaVersion=2,entries={}}
-local resolver={TransformedBoneFrame=function(b)return b.CFrame end}
+local function worldBone(b)
+ if b:IsA("BasePart") then return b.CFrame end
+ return worldBone(b.Parent)*b.CFrame*b.Transform
+end
+local resolver={TransformedBoneFrame=worldBone}
 local objects={HitboxAssetRegistry=registry,SkeletonHeadResolver=resolver}
 local node={WaitForChild=function(_,name)return objects[name] or node end}
 -- Lua 5.3 local initializer cannot refer to itself; set method explicitly.
@@ -46,16 +50,16 @@ node.StudioHitboxAssetCodec=assert(loadfile(codecPath))()
 local Author=assert(loadfile(authorPath))()
 local vis={Name='Visual'};local all={};vis.GetDescendants=function()return all end
 local function part(name,id,x)
- local m={Name=name,Parent=vis,CFrame=cf(vector(x,0,0)),IsA=function(_,n)return n=='MeshPart'end}
+ local m={Name=name,Parent=vis,CFrame=cf(vector(x,0,0)),Position=vector(x,0,0),IsA=function(_,n)return n=='MeshPart' or n=='BasePart'end}
  all[#all+1]=m
  return {meshPart=m,path=name,geometryKey='rbxassetid://'..id,scale=Vector3.one,bonesByName={},geometry={vertices={}}}
 end
 local function bone(name,parent,x,y)
- local b={Name=name,Parent=parent,CFrame=cf(vector(x,y,0)),IsA=function(_,n)return n=='Bone'end};all[#all+1]=b;return b
+ local b={Name=name,Parent=parent,CFrame=cf(vector(x,y,0)),Transform=CFrame.identity,IsA=function(_,n)return n=='Bone'end};all[#all+1]=b;return b
 end
 local base=part('carrier','101',0)
 local neck=bone('neck',base.meshPart,0,1)
-local head=bone('head',neck,0,2)
+local head=bone('head',neck,0,1)
 local unrelated=bone('unrelated',base.meshPart,0,4)
 base.bonesByName={neck=neck,head=head,unrelated=unrelated}
 local global={neck=neck,head=head,unrelated=unrelated}

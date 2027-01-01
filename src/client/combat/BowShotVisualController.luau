@@ -99,6 +99,15 @@ local function finish(entry: any)
     -- Only confirmed flights reach finish; play even if there is no embeddable mesh.
     ContactSound.Play(entry.contactAudio,entry.point)
     local part: BasePart? = entry.hitPart
+    -- A shield hit is still a server-confirmed world contact, not a damage event.
+    if part and part:IsA("BasePart") and part:GetAttribute("Game1BoundaryForceField") == true then
+        local ok, err = pcall(function()
+            require(script.Parent.Parent:WaitForChild("world"):WaitForChild("BoundaryForceFieldController")).Impact(part, entry.point)
+        end)
+        if not ok then warn("[game1][boundary-field] arrow presentation: " .. tostring(err)) end
+        visual:Destroy()
+        return
+    end
     local localContact: Vector3? = entry.hitLocal
     -- Never invent a surface from an actor's broad hitbox or its root pivot.
     if not part or not part:IsA("BasePart") or not part.Parent

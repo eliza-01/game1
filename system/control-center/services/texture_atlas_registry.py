@@ -55,12 +55,16 @@ def parse_filename(name: str) -> dict | None:
     if Path(str(name)).name != name:
         return None
     m = _NAME.fullmatch(str(name))
+    rarity = None
     if not m:
-        return None
+        m = re.fullmatch(r"(?P<key>[a-z0-9][a-z0-9_]{0,80})_(?P<w>[1-9][0-9]*)x(?P<h>[1-9][0-9]*)_atlas_(?P<rarity>common|uncommon|rare|mystic|immortal|hero)\.(?P<ext>png|jpg|jpeg)", str(name), re.I)
+        if not m:return None
+        rarity=m['rarity'].lower()
     w, h = int(m['w']), int(m['h'])
     if w > 16384 or h > 16384:
         raise ValueError('atlas dimensions must not exceed 16384 pixels')
     key = unicodedata.normalize('NFKC', m['key']).strip().casefold()
+    if rarity:key += '_atlas_'+rarity
     if not _SAFE_KEY.fullmatch(key) or key.split('.')[0] in _WINDOWS_RESERVED:
         return None
     base, version = atlas_version(key)

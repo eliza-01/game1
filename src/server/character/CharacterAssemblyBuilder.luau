@@ -7,7 +7,7 @@ local CharacterColorBinder = require(script.Parent:WaitForChild("CharacterColorB
 local SkinConnection = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
     :WaitForChild("rig"):WaitForChild("SkinnedMeshConnection"))
 local Builder = {}
-local slots = { "upper", "lower", "gloves", "boots", "head", "eye_l", "eye_r", "eyebrow_l", "eyebrow_r", "hair" }
+local slots = { "upper", "lower", "gloves", "boots", "armor", "head", "eye_l", "eye_r", "eyebrow_l", "eyebrow_r", "hair" }
 local HAIR_GRIP_NAME = "CharacterMount"
 local BoneModelMount = require(game:GetService("ReplicatedStorage"):WaitForChild("Game1Shared")
     :WaitForChild("rig"):WaitForChild("BoneModelMount"))
@@ -84,6 +84,8 @@ end
 
 function Builder.Build(recipe: any, loadAsset: (number) -> Model?): Model
     assert(recipe and recipe.schema_version == 2 and recipe.ready == true, "v2 assembly is not ready")
+    assert(not recipe.parts.armor or not (recipe.parts.upper or recipe.parts.lower or recipe.parts.gloves or recipe.parts.boots),
+        "whole armor cannot coexist with modular armor")
     local wrapper = Instance.new("Model")
     wrapper.Name = "assembled_character"
     local ok, reason = pcall(function()

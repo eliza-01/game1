@@ -1,0 +1,16 @@
+schema_version = "1.0.0"
+id = "game1_atlas_live_reload"
+version = "1.1.0"
+name = "Game1 Atlas Live Reload"
+tagline = "Refresh selected external PSD and PNG textures after edits"
+maintainer = "Eyesland"
+type = "add-on"
+blender_version_min = "5.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+tags = ["Material"]
+
+[permissions]
+files = "Read external PSD and PNG atlases selected for automatic reload"
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "/tests/", "*.zip"]

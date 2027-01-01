@@ -1,10 +1,9 @@
 """Isolated Blender adapter. No registration or publication policy."""
 import json
-import os
 from pathlib import Path
 import subprocess
 import tempfile
-from blender_runtime import blender_executable
+from blender_runtime import blender_executable, background_process_options
 
 
 def _inspect_fbx(root, source, output=None, *, rig_only=False):
@@ -20,8 +19,8 @@ def _inspect_fbx(root, source, output=None, *, rig_only=False):
             Path(output).mkdir(parents=True,exist_ok=True);args.append(str(Path(output).resolve()))
         if rig_only:
             args.append('--rig-only')
-        env=dict(os.environ,BLENDER_USER_RESOURCES=str(Path(temp)/'blender_resources'))
-        result=subprocess.run(args,capture_output=True,text=True,encoding='utf8',errors='replace',timeout=180,env=env)
+        result=subprocess.run(args,capture_output=True,text=True,encoding='utf8',errors='replace',
+                              timeout=180,**background_process_options(temp))
         if result.returncode or not report.is_file():
             raise ValueError((result.stderr or result.stdout or 'FBX analysis failed')[-4000:])
         return json.loads(report.read_text(encoding='utf8'))

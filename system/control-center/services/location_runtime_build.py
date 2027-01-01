@@ -675,6 +675,8 @@ class RuntimePlaceBuilder:
             LocalizationCatalog(self.root).verify()
             from mechanics import gathering
             gathering.verify(self.root)
+            from mechanics import ore
+            ore.verify(self.root)
             from mechanics import wood_carry
             wood_carry.verify(self.root)
             from mechanics import settings as fireplace_settings

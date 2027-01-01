@@ -1,6 +1,7 @@
 /* Database/Main/Skills view. Parent owns the sole balance draft and save. */
 (() => {
   const buffs=new Set(['might','haste','earth','life','wind']);
+  const passive=s=>s.effect==='home_run';
   const canonical=s=>buffs.has(s.effect)&&typeof s.grade==='string'&&s.id==='skill_'+s.effect+'_'+s.grade.toLowerCase().replace('+','plus');
   const gradeColors={D:'#65b66b',C:'#65b66b',B:'#5599e8',A:'#5599e8',S:'#b378ea','S+':'#b378ea',SS:'#ea6864','SS+':'#ea6864',SSS:'#edc35b','SSS+':'#edc35b'};
   const unit=e=>({might:'% ATK',haste:'% ASPD',earth:'% HP',life:'HP/s',wind:'Speed'}[e]||'Control');
@@ -18,7 +19,7 @@
   function renderSkills(){
     root.replaceChildren();if(!snapshot)return;
     const debuff=kind==='debuff';
-    const matching=snapshot.balance.skills.filter(s=>buffs.has(s.effect)===!debuff);
+    const matching=snapshot.balance.skills.filter(s=>!passive(s)&&buffs.has(s.effect)===!debuff);
     const grades=[...new Map(matching.filter(canonical).sort((a,b)=>a.minLevel-b.minLevel).map(s=>[s.grade,s])).values()];
     const samples=matching.filter(s=>debuff||grade==='all'||s.grade===grade).sort((a,b)=>(a.minLevel||0)-(b.minLevel||0)||Number(canonical(b))-Number(canonical(a)));
     const top=el('div');top.className='actions database-skill-actions';
@@ -31,6 +32,17 @@
     }
     const source=el('select');for(const sample of samples){const option=el('option',skillLabel(sample));option.value=sample.id;source.append(option)}
     const add=action('+ Variant',()=>{if(snapshot.balance.skills.length>=128)return;const sample=samples.find(s=>s.id===source.value);if(!sample)return;snapshot.balance.skills.push({...sample,id:'skill_'+crypto.randomUUID().replaceAll('-',''),name:(sample.name+' variant').slice(0,60)});change();renderSkills();applySearch()});top.append(source,add);root.append(top);
+    if(!debuff){
+      const zone=snapshot.balance.skills.find(passive);
+      if(zone){
+        const panel=el('div');panel.className='actions database-skill-actions';panel.id='home-run-buff';
+        const multiplier=num(zone.power,v=>zone.power=v,1,4);
+        multiplier.setAttribute('aria-label','Home Run speed multiplier');
+        const title=el('strong',zone.name+' · Passive zone buff');
+        panel.append(title,el('span','Speed ×'),multiplier,el('small','All five peaceful zones · automatic · no grade, timer or cooldown'));
+        root.append(panel);
+      }
+    }
     if(debuff){
       const note=el('p','Damage per tick — % от максимального HP цели на момент наложения. Ticks/sec — сколько тиков в секунду (0,5 = один тик за 2 секунды). Например, 100 Max HP, Damage 1% и Ticks/sec 2: два тика по 1 HP в секунду, даже при текущих 50 HP.');
       note.className='spawn-note';root.append(note);

@@ -25,6 +25,9 @@ function Events.Publish(ref,position)
         if root and (root.Position-position).Magnitude<=margin then remote:FireClient(player,ref,position) end
     end
 end
+function Events.Ore(position)
+    Events.Publish(Cues.Ore(),position)
+end
 function Events.Actor(position,weaponType)
     Events.Publish(Cues.Actor(Cues.Profile(weaponType)),position)
 end

@@ -2,6 +2,7 @@
 from pathlib import Path
 import os
 import shutil
+import subprocess
 
 def _blender_candidates() -> list[Path]:
     values: list[Path] = []
@@ -42,4 +43,15 @@ def blender_executable() -> Path:
     )
 
 
+def background_process_options(temp_directory: Path | str) -> dict:
+    """Use isolated Blender resources and no inherited interactive console.
 
+    Callers own a private temporary directory and clean it up after the run.
+    Host Agent is supervised without an interactive console; inheriting stdin
+    or sharing user resources can hang Blender before the analyzer starts.
+    """
+    return {
+        'env': dict(os.environ, BLENDER_USER_RESOURCES=str(Path(temp_directory) / 'blender_resources')),
+        'stdin': subprocess.DEVNULL,
+        'creationflags': getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+    }

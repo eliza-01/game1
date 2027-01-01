@@ -1,0 +1,8 @@
+{
+  "HitsToDeplete": 5,
+  "OrePerHit": 1,
+  "RespawnSeconds": 10,
+  "ShardsPerHit": 5,
+  "NormalOreChance": 90,
+  "CrystalOreChance": 10
+}

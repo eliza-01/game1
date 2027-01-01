@@ -129,6 +129,11 @@ class StudioAssetSyncService:
         visual_overrides = {name: opts for name, opts in overrides.items() if opts['appearanceMode'] != 'imported'}
         sided_count = sum('doubleSided' in opts for opts in overrides.values())
         active = active_textures(row) if kind == 'monster' else row.get('textures') or []
+        if kind == 'monster' and len(row.get('meshParts') or []) == 1 and not visual_overrides and len(active) > 1:
+            raise ValueError('One monster mesh has multiple atlases. Select the intended atlas under Mesh Appearance before Studio Sync.')
+        if kind == 'monster' and len(active) == 1 and len(row.get('textures') or []) > 1 and not visual_overrides:
+            if not str(active[0].get('asset_id') or '').isdigit() or active[0].get('sha256') != active[0].get('published_sha256'):
+                raise ValueError('Publish the selected monster atlas before Studio Sync')
         if overrides:
             if row.get('model_sha256') != row.get('model_published_sha256'):
                 raise ValueError('Publish the changed monster FBX before applying mesh appearance')
@@ -155,6 +160,13 @@ class StudioAssetSyncService:
                 atlas['source_path'], registered_sha256=atlas['source_sha256'],
                 published_sha256=atlas['published_sha256'],
                 alpha_enabled=row.get('alphaEnabled', False))]
+        rarity_alpha_ids = []
+        if kind == 'monster':
+            from . import monster_rarity_mesh
+            with actor_store.connect() as db:
+                profiles = monster_rarity_mesh.runtime(actor_store,db).get(slug,{})
+                rarity_alpha_ids = sorted({opts['assetId'] for profile in profiles.values()
+                    for opts in profile['meshes'].values() if opts.get('alphaEnabled') and opts.get('assetId')})
         actor_key = str(row.get("slug") or "")
         repository, species, folder, model = studio_template_parts(kind, actor_key)
         destination = [repository, species, folder]
@@ -176,11 +188,14 @@ class StudioAssetSyncService:
                 "textures": texture_assets,
                 "meshAppearance": row.get("meshAppearance") or {},
                 "explicitMonsterAppearance": bool(overrides),
+                "rarityAlphaAssetIds": rarity_alpha_ids,
             },
         )
         validate_published_rig(result, row, kind="monster")
 
         texture_stats = ((result.get("monsterStats") or {}).get("textures") or {})
+        if rarity_alpha_ids and int(texture_stats.get('rarityAlphaDonors') or 0)!=len(rarity_alpha_ids):
+            raise ValueError('Studio did not prepare rarity alpha surfaces; update Game1Bridge and Sync Studio again')
         if overrides and int(texture_stats.get('appearanceApplied') or 0) != len(overrides):
             raise ValueError('Studio did not apply every monster mesh appearance; update Game1Bridge and sync again')
         if sided_count and int(texture_stats.get('doubleSidedApplied') or 0) != sided_count:

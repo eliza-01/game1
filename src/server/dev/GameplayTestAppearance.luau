@@ -1,6 +1,6 @@
 --!strict
 local Appearance = {}
-local armorSlots = {upper=true, lower=true, boots=true, gloves=true}
+local armorSlots = {upper=true, lower=true, boots=true, gloves=true, armor=true}
 function Appearance.Tint(root: Instance, color: Color3, clothingOnly: boolean?)
     for _, item in ipairs(root:GetDescendants()) do
         if item:IsA("MeshPart") and (not clothingOnly or armorSlots[tostring(item:GetAttribute("CharacterPartSlot"))]) then

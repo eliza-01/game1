@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtempSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const [url,chrome]=process.argv.slice(2);
+const dir=mkdtempSync(join(tmpdir(),'eyesland-rarity-mesh-chrome-'));
+const proc=spawn(chrome,['--headless=new','--disable-gpu','--no-first-run','--disable-background-networking','--disable-extensions','--remote-debugging-port=0','--user-data-dir='+dir,'about:blank'],{stdio:'ignore',windowsHide:true});
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+async function wait(read){for(let i=0;i<140;i++){try{const v=await read();if(v)return v}catch{}await nap(100)}throw Error('Chromium timed out')}
+let sock;
+try{
+ const before=await(await fetch(url+'/api/monster-evolution?base=mandragora')).json();
+ const port=await wait(()=>Number(readFileSync(join(dir,'DevToolsActivePort'),'utf8').split(/\r?\n/)[0]));
+ const ws=await wait(async()=>(await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(x=>x.type==='page')?.webSocketDebuggerUrl);
+ sock=new WebSocket(ws);await new Promise((ok,no)=>{sock.onopen=ok;sock.onerror=no});
+ let seq=0;const callbacks=new Map();sock.onmessage=({data})=>{const m=JSON.parse(data),cb=callbacks.get(m.id);if(cb){callbacks.delete(m.id);m.error?cb[1](Error(m.error.message)):cb[0](m.result)}};
+ const rpc=(method,params={})=>new Promise((yes,no)=>{const id=++seq;callbacks.set(id,[yes,no]);sock.send(JSON.stringify({id,method,params}))});
+ const run=async expression=>{const result=await rpc('Runtime.evaluate',{expression,returnByValue:true});if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);return result.result.value};
+ await rpc('Page.navigate',{url});
+ await wait(()=>run('!!document.querySelector("#nav-monsters") && !!window.game1MonsterTint'));
+ await run('document.querySelector("#nav-monsters").click()');
+ await wait(()=>run('Array.from(document.querySelector("#monster-tint-target")?.options||[]).some(x=>x.value==="mandragora")'));
+ await run('(()=>{const n=document.querySelector("#monster-tint-target");n.value="mandragora";n.dispatchEvent(new Event("change"))})()');
+ await wait(()=>run('document.querySelectorAll("#mtp-mesh-editor [data-monster-mesh]").length===3'));
+ assert.equal(await run('document.querySelectorAll("[data-mesh-tier]").length'),6);
+ await run('document.querySelector("[data-mesh-tier=rare]").click()');
+ const row='[data-monster-mesh="mandragora_01"]';
+ const leaf='[data-monster-mesh="mandragora_01_leaves"]';
+ const mode=(selector,value)=>run('(()=>{const e=document.querySelector('+JSON.stringify('#mtp-mesh-editor '+selector+' [data-field="appearanceMode"]')+');e.value='+JSON.stringify(value)+';e.dispatchEvent(new Event("change"))})()');
+ await mode(row,'material');
+ assert.equal(await run('document.querySelector(\'#mtp-mesh-editor '+row+' [data-field="visualMaterial"]\').value'),'Rock');
+ assert.equal(await run('document.querySelector(\'#mtp-mesh-editor '+row+' [data-field="visualColor"]\').value'),'#ffc183');
+ await mode(leaf,'material_atlas');
+ assert.equal(await run('document.querySelector(\'#mtp-mesh-editor '+leaf+' [data-field="textureSlot"]\').value'),'shared_atlas_71');
+ assert.equal(await run('document.querySelector("#mtp-mesh-save").disabled'),false);
+ await run('document.querySelector("[data-mesh-tier=hero]").click()');
+ assert.equal(await run('document.querySelector(\'#mtp-mesh-editor '+row+' [data-field="appearanceMode"]\').value'),'');
+ await run('document.querySelector("[data-mesh-tier=rare]").click()');
+ assert.equal(await run('document.querySelector(\'#mtp-mesh-editor '+row+' [data-field="appearanceMode"]\').value'),'material');
+ await run('document.querySelector("#mtp-mesh-reset").click()');
+ assert.equal(await run('document.querySelector(\'#mtp-mesh-editor '+row+' [data-field="appearanceMode"]\').value'),'');
+ const after=await(await fetch(url+'/api/monster-evolution?base=mandragora')).json();
+ assert.deepEqual(after.bases[0].meshProfiles,before.bases[0].meshProfiles);
+ console.log('Live Mandragora UI: 6 tiers, 3 meshes, inherited values, independent drafts, no changes saved PASS');
+}finally{sock?.close();proc.kill()}

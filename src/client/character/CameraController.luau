@@ -309,8 +309,14 @@ function CameraController.ShowPlotView(frame: CFrame, size: Vector3, duration: n
     if forward.Magnitude < 0.01 then forward = Vector3.zAxis end
     local extent = math.max(size.X, size.Z)
     local height = extent * (if camera.ViewportSize.X < camera.ViewportSize.Y then 1.65 else 1.15)
-    local target = if authored then CFrame.new(table.unpack(authored.cframe))
-        else CFrame.lookAt(ground + Vector3.yAxis * height - forward.Unit * extent * 0.63, ground)
+    -- An authored camera from a previous world layout must not point at an
+    -- unrelated, unloaded region. Fall back to the existing plot-local view.
+    local authoredFrame = if authored then CFrame.new(table.unpack(authored.cframe)) else nil
+    if authoredFrame and (authoredFrame.Position - ground).Magnitude > extent * 4 then
+        authored, authoredFrame = nil, nil
+    end
+    local target = authoredFrame
+        or CFrame.lookAt(ground + Vector3.yAxis * height - forward.Unit * extent * 0.63, ground)
     releaseMouse()
     clearAutoAim()
     creationView = {start = camera.CFrame, target = target,

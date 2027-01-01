@@ -63,3 +63,5 @@
 #character-assemblies-panel #ca-hair-colors label{flex:1;min-width:105px}
 @media(max-width:900px){#character-assemblies-panel .ca-parts-grid{grid-template-columns:1fr}}
 @media(max-width:520px){#character-assemblies-panel .ca-part-row{grid-template-columns:1fr;gap:5px}}
+
+#character-assemblies-panel .ca-body-material[hidden]{display:none}

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
-from blender_runtime import blender_executable
+from blender_runtime import blender_executable, background_process_options
 
 
 @contextmanager
@@ -27,6 +27,7 @@ def staged_model(project_root: Path, source: Path, *, texture_mode: str = "embed
         completed = subprocess.run(
             command,
             capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=240,
+            **background_process_options(directory),
         )
         if completed.returncode or not output.is_file() or not report.is_file():
             detail = (completed.stderr or completed.stdout or 'missing output').strip()

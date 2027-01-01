@@ -94,7 +94,7 @@ function selection:Get() return self.items end
 local history={count=0}
 function history:SetWaypoint() self.count=self.count+1 end
 local http={}
-function http:JSONEncode(p) return p.version..':'..p.angle..':'..p.circleChance end
+function http:JSONEncode(p) return p.version..':'..p.angle..':'..p.speed end
 local services={AssetService=asset,CollectionService=collection,Selection=selection,ChangeHistoryService=history,HttpService=http,RunService={}}
 game={GetService=function(_,name) return services[name] end}
 local Profile=(function()
@@ -108,22 +108,13 @@ local Renderer=(function()
 end)()
 local function close(a,b) assert(math.abs(a-b)<1e-6,tostring(a)..' != '..tostring(b)) end
 local p=Profile.Normalize()
-assert(p.version==2 and p.circleChance>0 and p.circleChance<1)
-local invalid=Profile.Normalize({angle=1/0,maxRipples=999,deepColor='bad',frequency=-1})
-assert(invalid.angle==0 and invalid.maxRipples==16 and invalid.deepColor==p.deepColor and invalid.frequency==10)
-for _,angle in ipairs({0,35,90,-120,180}) do
-    p.angle=angle
-    local u,v=Profile.Direction(p)
-    for _,theta in ipairs({0,0.3,0.8,1.3,2.4}) do
-        local r=0.36
-        local a=Profile.RippleAlpha(r*(u*math.cos(theta)+v*math.sin(theta)),r*(v*math.cos(theta)-u*math.sin(theta)),p,false)
-        local b=Profile.RippleAlpha(r*(u*math.cos(theta)-v*math.sin(theta)),r*(v*math.cos(theta)+u*math.sin(theta)),p,false)
-        close(a,b)
-    end
-    assert(Profile.RippleAlpha(0.36*u,0.36*v,p,false)>0.9)
-    assert(Profile.RippleAlpha(-0.36*u,-0.36*v,p,false)<0.001)
-    close(Profile.RippleAlpha(0.36,0,p,true),Profile.RippleAlpha(0,-0.36,p,true))
-end
+assert(p.version==2 and p.circleChance==nil)
+local invalid=Profile.Normalize({angle=1/0,maxRipples=999,deepColor='bad',frequency=-1,patternStrength=1})
+assert(invalid.angle==0 and invalid.maxRipples==nil and invalid.patternStrength==nil and invalid.deepColor==p.deepColor and invalid.frequency==10)
+local legacy={version=2,angle=10,waterColor='123456',maxRipples=16,patternStrength=1,drift=2,rippleColor='FFFFFF'}
+local cleaned=assert(Profile.Decode({JSONDecode=function() return legacy end},'old'))
+assert(cleaned.angle==10 and cleaned.waterColor=='123456')
+for _,key in ipairs({'maxRipples','patternStrength','drift','rippleColor'}) do assert(cleaned[key]==nil) end
 p=Profile.Normalize({angle=90})
 local a,b=part(5,0,10,14),part(17,0,14,14)
 local rotated=part(17,0,14,14,0,37)
@@ -151,7 +142,7 @@ local function sampled(b,transform,offsetU,offsetV,u,v)
 end
 for _,angle in ipairs({0,35,90,-120,180}) do
     local q=Profile.Normalize({angle=angle,tileU=48,tileV=72})
-    for _,tile in ipairs({q.tileU,q.patternTile}) do
+    for _,tile in ipairs({q.tileU}) do
         for _,time in ipairs({0,0.5,29.3,1000000000}) do
             local ta,tb=Profile.NativeTransform(ba,q,tile),Profile.NativeTransform(bb,q,tile)
             local au,av=Profile.NativePhase(ta,time,1.1,0.04)
@@ -171,9 +162,9 @@ local newHttp={JSONDecode=function() return {version=2,angle=10} end}
 close(assert(Profile.Decode(newHttp,'new',rotated)).angle,10)
 -- Real procedural generation and ref-counted cache, not a second algorithm.
 local lease1,lease2=Textures.Acquire(p),Textures.Acquire(p)
-assert(#images==3 and lease1.base==lease2.base and lease1.pattern==lease2.pattern and lease1.ripple==lease2.ripple)
-assert(images[1].size.X==256 and images[2].size.X==256 and images[2].size.Y==256 and images[3].size.Y==128)
-assert(images[1].pixels.nonzeroAlpha==256*256 and images[2].pixels.nonzeroAlpha>0)
+assert(#images==1 and lease1.base==lease2.base and lease1.pattern==nil and lease1.ripple==nil)
+assert(images[1].size.X==256 and images[1].size.Y==256)
+assert(images[1].pixels.nonzeroAlpha==256*256)
 -- Verify the interior pixel against the original Preview 03 formula.
 local rr=Random.new(41027);local u,v=40/256*2*math.pi,80/256*2*math.pi
 local h,slope=0,0
@@ -190,59 +181,31 @@ local color=Color3.fromRGB(24,55,66):Lerp(Color3.fromRGB(44,88,98),shade):Lerp(C
 assert(images[1].pixels.sample[0]==math.floor(color.R*255))
 assert(images[1].pixels.sample[1]==math.floor(color.G*255))
 assert(images[1].pixels.sample[2]==math.floor(color.B*255))
-lease1.release();assert(not images[1].destroyed and not images[2].destroyed and not images[3].destroyed)
--- Actual renderer shares one ripple across unequal adjacent Parts.
+lease1.release();assert(not images[1].destroyed)
+-- One shared base texture, preserving phase across uneven adjacent surfaces.
 local renderer=Renderer.new(p)
-assert(#images==3)
-renderer:Add(a,0);renderer:Add(rotated,0)
-renderer.nextSpawn=100
-renderer:Add(elevated,0)
-renderer.ripples[1]={u=9.8,v=0,plane=Profile.Bounds(a),start=0,life=4,diameter=5,circle=false,opacity=0.42}
+assert(#images==1)
+renderer:Add(a,0);renderer:Add(rotated,0);renderer:Add(elevated,0)
 renderer:Step(1,nil)
 local left,right=renderer.views[a],renderer.views[rotated]
-local l,r=left.labels[1],right.labels[1]
-assert(l.Visible and r.Visible and left.gui.Enabled and right.gui.Enabled)
-assert(not renderer.views[elevated].labels[1])
-assert(not left.texture.Archivable and not left.gui.Archivable)
-local function worldPos(bounds,label,view)
-    return Profile.ToWorld(bounds,(label.Position.X.Scale-0.5)*bounds.width,(label.Position.Y.Scale-0.5)*bounds.length)
-end
-local lu,lv=worldPos(ba,l,left)
-local ru,rv=worldPos(bb,r,right)
-close(lu,ru);close(lv,rv)
-close(l.Size.X.Scale*ba.width,r.Size.X.Scale*bb.width)
-close(l.ImageTransparency,r.ImageTransparency)
-close(l.Rotation,0);close(r.Rotation,37)
-assert(l.ImageRectOffset.X==0 and r.ImageRectOffset.X==0)
-local x=lu
-renderer:Step(1.5,nil)
-assert(worldPos(ba,l,left)>x)
--- Full-face native textures (not finite ImageLabels) and common phase.
-for _,pair in ipairs({{left.texture,right.texture,left.baseTransform,right.baseTransform,p.tileU},
-    {left.pattern,right.pattern,left.patternTransform,right.patternTransform,p.patternTile}}) do
-    local ltex,rtex,lt,rt,tile=table.unpack(pair)
-    assert(ltex.ClassName=='Texture' and rtex.ClassName=='Texture')
-    assert(ltex.Parent==a and rtex.Parent==rotated)
-    assert(ltex.Face=='Top' and rtex.Face=='Top')
-    close(ltex.StudsPerTileU,tile);close(rtex.StudsPerTileV,tile)
-    close(ltex.Rotation,p.angle-ba.rotation);close(rtex.Rotation,p.angle-bb.rotation)
-    local x,z=sampled(ba,lt,ltex.OffsetStudsU,ltex.OffsetStudsV,12.4,2.1)
-    local y,w=sampled(bb,rt,rtex.OffsetStudsU,rtex.OffsetStudsV,12.4,2.1)
-    modClose(x,y,tile);modClose(z,w,tile)
-end
-assert(left.texture.ZIndex<left.pattern.ZIndex and left.texture.Transparency==0 and left.pattern.Transparency==0.18)
-renderer.ripples[1].circle=true
-renderer:Step(1.7,nil);assert(l.ImageRectOffset.X==128 and r.ImageRectOffset.X==128)
-renderer:Step(5,nil);assert(not l.Visible and not r.Visible)
-renderer:Step(6,v3(10000,0,10000));assert(renderer.sleeping and not l.Visible and not r.Visible)
-renderer:Remove(a);assert(left.texture.destroyed and left.pattern.destroyed and left.gui.destroyed)
-renderer:Destroy();lease2.release();assert(images[1].destroyed and images[2].destroyed and images[3].destroyed)
-local flat=Renderer.new(Profile.Normalize({maxRipples=0,patternStrength=0}));flat:Add(b,0)
-assert(not flat.views[b].gui and not flat.views[b].pattern and flat.views[b].texture and next(flat.views[b].labels)==nil)
-flat:Destroy()
+assert(not left.texture.Archivable and not left.pattern and not left.gui and not left.labels)
+assert(not right.pattern and not right.gui and not renderer.ripples)
+local ltex,rtex,lt,rt,tile=left.texture,right.texture,left.baseTransform,right.baseTransform,p.tileU
+assert(ltex.ClassName=='Texture' and rtex.ClassName=='Texture')
+assert(ltex.Parent==a and rtex.Parent==rotated)
+assert(ltex.Face=='Top' and rtex.Face=='Top')
+close(ltex.StudsPerTileU,tile);close(rtex.StudsPerTileV,tile)
+close(ltex.Rotation,p.angle-ba.rotation);close(rtex.Rotation,p.angle-bb.rotation)
+local lx,lz=sampled(ba,lt,ltex.OffsetStudsU,ltex.OffsetStudsV,12.4,2.1)
+local ry,rw=sampled(bb,rt,rtex.OffsetStudsU,rtex.OffsetStudsV,12.4,2.1)
+modClose(lx,ry,tile);modClose(lz,rw,tile)
+assert(ltex.Transparency==0)
+renderer:Step(6,v3(10000,0,10000));assert(renderer.sleeping)
+renderer:Remove(a);assert(left.texture.destroyed)
+renderer:Destroy();lease2.release();assert(images[1].destroyed)
 -- When one member is far, all native layers still use one active group phase.
 local distant=part(800,0,100,100,0,65)
-local group=Renderer.new(Profile.Normalize({maxRipples=0,patternStrength=0}))
+local group=Renderer.new(Profile.Normalize())
 group:Add(a,0);group:Add(distant,0);group:Step(1,v3(5,0,0))
 assert(group.views[a].near and not group.views[distant].near)
 local far=group.views[distant];local old=far.texture.OffsetStudsV
@@ -273,4 +236,4 @@ assert(savedGroups().pond and b.attrs[Profile.NameAttribute]=='Pond')
 -- M740 compatibility: old group has no display name; no migration required.
 b:SetAttribute(Profile.NameAttribute,nil);assert(savedGroups().pond.name==b.Name)
 assert(history.count==10)
-print('M742 engine doubles: rotated world phases, symmetric arcs and circles, incremental authoring, cache and group lifecycle OK')
+print('M742 engine doubles: rotated world phases, base-only water, incremental authoring, cache and group lifecycle OK')

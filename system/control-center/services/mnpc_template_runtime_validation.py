@@ -13,7 +13,17 @@ def _child(parent, name, cls):
     return nodes[0] if nodes else None
 
 
+def _rarity_alpha_ids(root):
+    registry=root/'src/server/monster/MonsterTintRegistry.luau'
+    if not registry.is_file():return {}
+    data=json.loads(registry.read_text(encoding='utf-8').split('JSONDecode([==[',1)[1].split(']==])',1)[0])
+    return {slug:{opts['assetId'] for profile in tiers.values() for opts in profile['meshes'].values()
+                  if opts.get('alphaEnabled') and opts.get('assetId')}
+            for slug,tiers in data.get('meshProfiles',{}).items()}
+
+
 def validate(root, tree):
+    alpha_ids=_rarity_alpha_ids(root)
     for kind in ('monster', 'npc'):
         manifest = root / 'assets/manifests' / (kind + 's.json')
         if not manifest.is_file():
@@ -36,3 +46,10 @@ def validate(root, tree):
                     raise ValueError('M778 old template still in saved Place: ' + key + '; run Edit migration and save')
             if row.get('status') == 'PUBLISHED' and canonical is None:
                 raise ValueError('M778 missing published template: ' + path + '; Sync and save Place')
+            if kind=='monster' and alpha_ids.get(key):
+                donors=_child(canonical,'Game1RaritySurfaces','Folder')
+                for asset_id in sorted(alpha_ids[key]):
+                    donor=_child(donors,'Image'+asset_id,'SurfaceAppearance')
+                    if donor is None:
+                        raise ValueError('Monster rarity alpha surface missing: '+key+' Image #'+asset_id+'; Sync Studio and save Place')
+

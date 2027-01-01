@@ -8,6 +8,18 @@ from services.character_registration_flow import run as run_character_registrati
 
 
 def route(path, body, deps):
+    if path == '/api/monster-evolution/mesh':
+        from services import monster_evolution
+        try:return 200,monster_evolution.save_mesh_profile(deps['monsters'],body())
+        except (ValueError,TypeError,KeyError,OSError) as error:return 400,{'error':str(error)}
+    if path.startswith('/api/monster-evolution/atlas/'):
+        from services import monster_evolution
+        try:
+            operation=path.rsplit('/',1)[1]
+            if operation not in ('mode','import','publish','remove'):return 404,{'error':'unknown rarity atlas operation'}
+            return 200,monster_evolution.edit_rarity_atlas(deps['monsters'],operation,body(),deps.get('publication_credentials'))
+        except (ValueError,TypeError,KeyError,OSError,RuntimeError) as error:
+            return 400,{'error':str(error)}
     if path in ('/api/monster-evolution', '/api/monster-evolution/remove', '/api/monster-evolution/enabled'):
         from services import monster_evolution
         try:

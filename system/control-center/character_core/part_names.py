@@ -1,13 +1,14 @@
 """Canonical Character MeshPart identity (geometry, not armor or appearance).
 
 All modular MeshParts, including independent left/right face islands, share
-<rig_profile>_<male|female|common>_mNNN_<slot>.
+<rig_profile>_<male|female|common>_mNNN_<slot>. Whole armor has a separate
+<rig_profile>_<male|female|common>_<style>_armor_NN identity.
 """
 import re
 
 VERSION = 2
 TOKEN = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
-SLOTS = ('upper', 'lower', 'gloves', 'boots', 'head', 'eye_l', 'eye_r',
+SLOTS = ('upper', 'lower', 'gloves', 'boots', 'armor', 'head', 'eye_l', 'eye_r',
          'eyebrow_l', 'eyebrow_r', 'hair')
 MESH = re.compile(
     r"^(?P<profile>[a-z][a-z0-9]*(?:_[a-z0-9]+)*)_"
@@ -17,14 +18,27 @@ MESH = re.compile(
 )
 
 
+# Whole armor is a single skinned body mesh. Its descriptive slug is not an
+# ArmorCatalog set ID; the author explicitly binds it to a set and atlas.
+WHOLE_ARMOR = re.compile(
+    r"^(?P<profile>[a-z][a-z0-9]*(?:_[a-z0-9]+)*)_"
+    r"(?P<gender>male|female|common)_(?P<style>[a-z][a-z0-9]*(?:_[a-z0-9]+)*)"
+    r"_armor_(?P<number>[0-9]{2})$"
+)
+
+
 def parse_part(name):
     if not isinstance(name, str) or len(name) > 96 or not TOKEN.fullmatch(name):
         raise ValueError(f"{name!r}: expected lower_case_snake_case without .001")
+    whole = WHOLE_ARMOR.fullmatch(name)
+    if whole and int(whole['number']) > 0:
+        return dict(id=name, slot='armor', set_id='', mesh_family_id=name,
+                    rig_profile_id=whole['profile'], gender=whole['gender'], role='part')
     match = MESH.fullmatch(name)
     if not match or int(match['number']) < 1:
         raise ValueError(f"{name}: use human_male_m001_upper / human_female_m001_head / "
                          "human_common_m001_eye_l / human_female_m001_eyebrow_r / "
-                         "human_female_m001_hair (m001 starts at 001)")
+                         "human_female_m001_hair or human_male_void_armor_01 (number starts at 01)")
     if match['effect'] and not match['slot'].startswith('eye_'):
         raise ValueError(f'{name}: eye effect suffix is valid only for eye_l/eye_r')
     family = name[:match.start('slot')-1]

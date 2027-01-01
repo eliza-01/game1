@@ -5,6 +5,11 @@ from decimal import Decimal, ROUND_HALF_UP
 
 DEBUFFS = {'poison','bleed','slow','root','stun','silence'}
 BUFFS = {'might','haste','earth','life','wind'}
+# Zone passives have no cast, grade, cooldown or expiry. They are never sold.
+PASSIVE_BUFFS = {'home_run'}
+HOME_RUN_ID = 'skill_home_run'
+HOME_RUN_DEFAULT = {'id': HOME_RUN_ID, 'name': 'Home Run', 'owner': 'shared',
+                    'effect': 'home_run', 'power': 2}
 PERIODIC = {'poison','bleed'}
 # Buff progression intentionally differs from equipment level bands. One
 # canonical skill per effect and grade, with stable D identifiers.
@@ -38,6 +43,8 @@ def migrate_graded_buffs(data):
     for row in rows:
         if row['effect'] in BUFFS and 'grade' not in row:
             row.update(grade='D',minLevel=1,maxLevel=9)
+    if HOME_RUN_ID not in existing:
+        rows.append(deepcopy(HOME_RUN_DEFAULT))
     return data
 
 
@@ -47,6 +54,15 @@ def validate(data, number):
     ids = {}
     for s in skills:
         if not isinstance(s,dict) or not isinstance(s.get('effect'),str): raise ValueError('Invalid skill row')
+        if s['effect'] in PASSIVE_BUFFS or s.get('id') == HOME_RUN_ID:
+            if (set(s) != set(HOME_RUN_DEFAULT) or s.get('id') != HOME_RUN_ID
+                    or s.get('effect') != 'home_run' or s.get('owner') != 'shared'
+                    or HOME_RUN_ID in ids or not isinstance(s.get('name'), str)
+                    or not 1 <= len(s['name']) <= 60 or any(ord(c) < 32 for c in s['name'])):
+                raise ValueError('Invalid Home Run passive buff')
+            number(s['power'], 1, 4, 'Home Run speed multiplier', False)
+            ids[HOME_RUN_ID] = s
+            continue
         common = {'id','name','owner','effect','duration'}
         if s['effect'] in BUFFS: common.update({'cooldown','grade','minLevel','maxLevel'})
         fields = {'damagePct','ticksPerSecond'} if s['effect'] in PERIODIC else {'power'}
@@ -71,6 +87,7 @@ def validate(data, number):
             if s['effect'] in {'root','stun','silence'} and s['power']!=100: raise ValueError('Binary control power must be 100')
         ids[s['id']]=s
     if not SHOP_BUFFS.keys() <= ids.keys(): raise ValueError('Missing required graded buff')
+    if HOME_RUN_ID not in ids: raise ValueError('Missing required Home Run passive buff')
 
 
 def migrate_periodic_rates(data, number):

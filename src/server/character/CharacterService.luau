@@ -1,5 +1,6 @@
 local PlayerSpatialIndex = require(script.Parent.Parent:WaitForChild("actor"):WaitForChild("PlayerSpatialIndex"))
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -432,7 +433,11 @@ function CharacterService.Start()
         function(player: Player)
             destroyPreviousCharacter(player)
         end,
-        GameOptions.StartPlotSettings()
+        GameOptions.StartPlotSettings(),
+        function(): string?
+            local _, assetId, archetype = SpawnAssets.Select("")
+            return if assetId and (archetype == "human_male" or archetype == "human_female") then archetype else nil
+        end
     )
     CharacterCreationStreamingService.Start(creationSettings)
     creation:Bind(remotes)
@@ -446,30 +451,64 @@ function CharacterService.Start()
             end
         end)
     end
-    Players.PlayerAdded:Connect(function(player)
+    local function join(player: Player)
+        -- Capture before Roblox clears Player.Character on disconnect. Keep this
+        -- in memory; the final checkpoint below owns the DataStore write.
+        player.CharacterRemoving:Connect(function(character)
+            if CharacterCreationProfileStore.Get(player) and player:GetAttribute("CharacterCreationStatus") == "world" then
+                CharacterCreationProfileStore.CapturePosition(player, character)
+            end
+        end)
         creation:Join(player)
-    end)
-    Players.PlayerRemoving:Connect(function(player)
-        if creationSettings.enabled == true and player:GetAttribute("CharacterCreationStatus") == "world" then
-            CharacterCreationProfileStore.RememberPosition(player, player.Character)
+    end
+    local function flush(player: Player)
+        if CharacterCreationProfileStore.Get(player) then
+            local character = if player:GetAttribute("CharacterCreationStatus") == "world" then player.Character else nil
+            if not CharacterCreationProfileStore.Flush(player, character, 10) then
+                warn("[game1][character-profiles] final checkpoint unavailable for " .. tostring(player.UserId))
+            end
         end
+    end
+    Players.PlayerAdded:Connect(join)
+    Players.PlayerRemoving:Connect(function(player)
+        flush(player)
         creation:Leave(player)
         CharacterCreationProfileStore.ForgetSession(player)
         spawning[player] = nil
         deathContexts[player] = nil
         creationSelections[player] = nil
     end)
-    for _, player in Players:GetPlayers() do
-        creation:Join(player)
-    end
-    -- Studio and production server shutdowns can skip normal leave ordering.
-    -- This is a bounded server-owned checkpoint, not a client-supplied position.
-    game:BindToClose(function()
-        for _, player in ipairs(Players:GetPlayers()) do
-            if creationSettings.enabled == true and player:GetAttribute("CharacterCreationStatus") == "world" then
-                CharacterCreationProfileStore.RememberPosition(player, player.Character)
+    for _, player in Players:GetPlayers() do join(player) end
+    local shuttingDown = false
+    -- Low-frequency, staggered full-profile checkpoints also cover abnormal
+    -- server termination. Studio intentionally never writes live DataStore.
+    if not RunService:IsStudio() then
+        task.spawn(function()
+            while not shuttingDown do
+                task.wait(45)
+                for _, player in ipairs(Players:GetPlayers()) do
+                    if shuttingDown then break end
+                    if player:GetAttribute("CharacterCreationStatus") == "world"
+                        and CharacterCreationProfileStore.Ready(player) then
+                        task.spawn(CharacterCreationProfileStore.RememberPosition, player, player.Character)
+                    end
+                    task.wait(0.25)
+                end
             end
+        end)
+    end
+    game:BindToClose(function()
+        shuttingDown = true
+        local pending = 0
+        for _, player in ipairs(Players:GetPlayers()) do
+            pending += 1
+            task.spawn(function()
+                flush(player)
+                pending -= 1
+            end)
         end
+        local deadline = os.clock() + 25
+        while pending > 0 and os.clock() < deadline do task.wait(0.1) end
     end)
 end
 

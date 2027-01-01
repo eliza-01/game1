@@ -439,6 +439,11 @@
         }
       }
     },
+    "scout_armor": {
+      "name": "Scout Armor",
+      "type": "light",
+      "archetypes": {}
+    },
     "solar_aegis": {
       "name": "Solar Aegis",
       "type": "heavy",

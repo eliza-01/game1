@@ -23,14 +23,14 @@ function Sync.Start(remotes: Instance)
     end
 end
 
-function Sync.Align(player: Player, character: Model, targetFrame: CFrame)
+function Sync.Align(player: Player, character: Model, targetFrame: CFrame, reason: string?)
     if player.Character ~= character then return end
     local event = remote
     if not event then
         warn("[game1][camera] camera alignment remote unavailable")
         return
     end
-    event:FireClient(player, character, targetFrame.LookVector)
+    event:FireClient(player, character, targetFrame.LookVector, reason)
 end
 
 return table.freeze(Sync)

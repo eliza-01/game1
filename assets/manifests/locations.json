@@ -39,6 +39,240 @@
         "markerPath": "Workspace.system.Game1Authoring.Locations.Main_Square_5f0d3cda",
         "syncedAtUtc": "2026-12-09T15:41:58.652787Z"
       }
+    },
+    "location-32ce76c450155f33abaa81480ac0cb0f": {
+      "locationId": "location-32ce76c450155f33abaa81480ac0cb0f",
+      "name": "Hub",
+      "placeId": 0,
+      "parts": [
+        {
+          "shape": "Block",
+          "size": [
+            556.0,
+            240.0,
+            596.0
+          ],
+          "worldCFrame": [
+            -3546.0,
+            60.0,
+            -26.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "shape": "Block",
+          "size": [
+            36.0,
+            240.0,
+            359.0
+          ],
+          "worldCFrame": [
+            -3250.0,
+            60.0,
+            -144.5,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "shape": "Block",
+          "size": [
+            36.0,
+            240.0,
+            211.0
+          ],
+          "worldCFrame": [
+            -3250.0,
+            60.0,
+            166.5,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        }
+      ],
+      "createdAtUtc": "2026-12-29T15:54:37.354790Z",
+      "updatedAtUtc": "2026-12-29T19:19:07.701048Z",
+      "studioSync": {
+        "status": "synced",
+        "recordFingerprint": "53aa637a7d37830cf150111eeff158b5744e6f5c4bcb935d32d44c99cd722365",
+        "placeId": 0,
+        "markerPath": "Workspace.system.Game1Authoring.Locations.Hub_32ce76c4",
+        "syncedAtUtc": "2026-12-29T19:19:08.267969Z"
+      }
+    },
+    "location-71c6c21034a9518f821d7e37fa31e4aa": {
+      "locationId": "location-71c6c21034a9518f821d7e37fa31e4aa",
+      "name": "Forest",
+      "placeId": 0,
+      "parts": [
+        {
+          "shape": "Block",
+          "size": [
+            350.0,
+            240.0,
+            350.0
+          ],
+          "worldCFrame": [
+            -5300.0,
+            60.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        }
+      ],
+      "createdAtUtc": "2026-12-29T15:54:48.477317Z",
+      "updatedAtUtc": "2026-12-29T15:54:48.477317Z",
+      "studioSync": {
+        "status": "synced",
+        "recordFingerprint": "7efa5b9a0a74c0ed64b6c18aa7766585bebed385b9df854cec499e0dad9a916b",
+        "placeId": 0,
+        "markerPath": "Workspace.system.Game1Authoring.Locations.Forest_71c6c210",
+        "syncedAtUtc": "2026-12-29T15:54:49.262512Z"
+      }
+    },
+    "location-ba08b87797365e43badad2348d1251bb": {
+      "locationId": "location-ba08b87797365e43badad2348d1251bb",
+      "name": "Desert",
+      "placeId": 0,
+      "parts": [
+        {
+          "shape": "Block",
+          "size": [
+            350.0,
+            240.0,
+            350.0
+          ],
+          "worldCFrame": [
+            -3500.0,
+            60.0,
+            1800.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        }
+      ],
+      "createdAtUtc": "2026-12-29T15:54:49.681026Z",
+      "updatedAtUtc": "2026-12-29T15:54:49.681026Z",
+      "studioSync": {
+        "status": "synced",
+        "recordFingerprint": "bdb65e5e5e8c4a46c1a198e95811ede14cc3e1cf0c12781fb32fefa9f8888fc4",
+        "placeId": 0,
+        "markerPath": "Workspace.system.Game1Authoring.Locations.Desert_ba08b877",
+        "syncedAtUtc": "2026-12-29T15:54:50.709212Z"
+      }
+    },
+    "location-1d13457c3d80515fbcb4ebdd2e5c3260": {
+      "locationId": "location-1d13457c3d80515fbcb4ebdd2e5c3260",
+      "name": "Winter",
+      "placeId": 0,
+      "parts": [
+        {
+          "shape": "Block",
+          "size": [
+            350.0,
+            240.0,
+            350.0
+          ],
+          "worldCFrame": [
+            -3500.0,
+            60.0,
+            -1800.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        }
+      ],
+      "createdAtUtc": "2026-12-29T15:54:51.206912Z",
+      "updatedAtUtc": "2026-12-29T15:54:51.206912Z",
+      "studioSync": {
+        "status": "synced",
+        "recordFingerprint": "2d41725c7fe51e108c5fca5c172b002d4fb65e33e128d3c1440ec711f7d1bdb0",
+        "placeId": 0,
+        "markerPath": "Workspace.system.Game1Authoring.Locations.Winter_1d13457c",
+        "syncedAtUtc": "2026-12-29T15:54:52.160791Z"
+      }
+    },
+    "location-6cc4d06258b05614afe92d16a4ac690f": {
+      "locationId": "location-6cc4d06258b05614afe92d16a4ac690f",
+      "name": "Burnt Lands",
+      "placeId": 0,
+      "parts": [
+        {
+          "shape": "Block",
+          "size": [
+            350.0,
+            240.0,
+            350.0
+          ],
+          "worldCFrame": [
+            -5300.0,
+            60.0,
+            1800.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        }
+      ],
+      "createdAtUtc": "2026-12-29T15:54:52.637012Z",
+      "updatedAtUtc": "2026-12-29T15:54:52.637012Z",
+      "studioSync": {
+        "status": "synced",
+        "recordFingerprint": "7f8aa7d54d45c9dcc5d853b100bf68088d42edfa29d3ba75e8e9b8afe87cf0d1",
+        "placeId": 0,
+        "markerPath": "Workspace.system.Game1Authoring.Locations.Burnt_Lands_6cc4d062",
+        "syncedAtUtc": "2026-12-29T15:54:53.602056Z"
+      }
     }
   }
 }

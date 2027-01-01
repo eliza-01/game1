@@ -2,15 +2,18 @@
  * registered texture slots remain the owners of its image assets. */
 window.game1MonsterMeshAppearance = (() => {
   const defaults = () => ({appearanceMode:'material',visualMaterial:'Plastic',visualColor:'#FFFFFF',alphaEnabled:false,textureSlot:''});
-  function render(host,row,materials,draft,texturePaths,replacing=false,onChange=()=>{},catalog=[],monsters=[],catalogError=""){
+  function render(host,row,materials,draft,texturePaths,replacing=false,onChange=()=>{},catalog=[],monsters=[],catalogError="",options={}){
     if(!host)return;
     if(replacing || !row){host.innerHTML='<small class="muted">Choose an FBX to inspect and configure its MeshParts.</small>';return;}
     const names=row.meshParts||[];
+    const inheritLabel=options.inheritLabel||"Imported appearance";
+    const initial=name=>{const values={...defaults(),...(options.inheritedSettings?.[name]||{})};delete values.doubleSided;return values;};
     if(!names.length){host.innerHTML='<small class="muted">No named visual meshes in the registered FBX report. Register the FBX again to inspect it.</small>';return;}
     const opened=new Set(Array.from(host.querySelectorAll('details[open]'),el=>el.dataset.monsterMesh));
     const favorite=v=>window.game1AtlasFavorites?.favorite(v)??Boolean(v.favorite);
     const favorites=new Map();
-    const slots=new Map((row.textures||[]).map(t=>[t.slot,`${t.filename||t.slot} · ${t.asset_id||'not published'}${t.sharedAtlasVariantId&&t.synced_revision<t.revision?' · Sync required':''}`]));
+    const activeSlots=new Set(row.activeTextureSlots||[]);
+    const slots=new Map((row.textures||[]).map(t=>[t.slot,`${activeSlots.has(t.slot)?'Active · ':''}${t.filename||t.slot} · ${t.asset_id||'not published'}${t.sharedAtlasVariantId&&t.synced_revision<t.revision?' · Sync required':''}`]));
     const selectedFiles=new Set();
     for(const path of texturePaths||[]){
       const slot=path.split(/[\\/]/).pop().replace(/\.[^.]+$/,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,64)||'texture';
@@ -43,17 +46,17 @@ window.game1MonsterMeshAppearance = (() => {
       const count=names.filter(n=>n===name).length;
       if(count!==1)return `<small class="muted">${esc(name)} · ambiguous name; rename in FBX before editing</small>`;
       const saved=Object.hasOwn(draft,name)?draft[name]:null;
-      const settings={...defaults(),...saved};
+      const settings={...initial(name),...saved};
       const mode=saved&&saved.appearanceMode!=='imported'?(settings.appearanceMode==='atlas'?'material_atlas':settings.appearanceMode):'';
       const sided=typeof settings.doubleSided==='boolean'?String(settings.doubleSided):'';
       const atlas=mode==='material_atlas';
       return `<details class="real-estate-texture-row" data-monster-mesh="${esc(name)}" ${opened.has(name)?'open':''}>
-        <summary class="real-estate-texture-heading"><strong class="real-estate-mesh-name">${esc(name)}</strong><span class="real-estate-mesh-kind">${mode?esc(settings.visualMaterial+' · '+settings.visualColor+(atlas?' · Atlas':'')):'Imported appearance'}</span></summary>
+        <summary class="real-estate-texture-heading"><strong class="real-estate-mesh-name">${esc(name)}</strong><span class="real-estate-mesh-kind">${mode?esc(settings.visualMaterial+' · '+settings.visualColor+(atlas?' · Atlas':'')):esc(inheritLabel)}</span></summary>
         <div class="real-estate-texture-body"><div class="real-estate-mesh-switches" role="group" aria-label="${esc(name)} mesh appearance">
-        <label>Appearance <select data-field="appearanceMode"><option value="" ${!mode?'selected':''}>Imported appearance</option><option value="material" ${mode==='material'?'selected':''}>Material + Color</option><option value="material_atlas" ${atlas?'selected':''}>Material + Color + Atlas</option></select></label>
+        <label>Appearance <select data-field="appearanceMode"><option value="" ${!mode?'selected':''}>${esc(inheritLabel)}</option><option value="material" ${mode==='material'?'selected':''}>Material + Color</option><option value="material_atlas" ${atlas?'selected':''}>Material + Color + Atlas</option></select></label>
         <span ${mode?'':'hidden'}><select data-field="visualMaterial" aria-label="${esc(name)} Roblox material">${materials.map(m=>`<option value="${esc(m.id)}" ${settings.visualMaterial===m.id?'selected':''} ${m.requiresTexture&&mode==='material'?'disabled':''}>${esc(m.label)}${m.requiresTexture?' · requires texture':''}</option>`).join('')}</select>
         <input type="color" data-field="visualColor" aria-label="${esc(name)} color" value="${esc(settings.visualColor)}"></span>
-        <label>DoubleSided <select data-field="doubleSided" aria-label="${esc(name)} DoubleSided"><option value="" ${!sided?'selected':''}>Imported</option><option value="true" ${sided==='true'?'selected':''}>On</option><option value="false" ${sided==='false'?'selected':''}>Off</option></select></label>
+        <label>DoubleSided <select data-field="doubleSided" aria-label="${esc(name)} DoubleSided"><option value="" ${!sided?'selected':''}>${esc(options.inheritLabel?"Base":"Imported")}</option><option value="true" ${sided==='true'?'selected':''}>On</option><option value="false" ${sided==='false'?'selected':''}>Off</option></select></label>
         <label ${atlas?'':'hidden'}><input type="checkbox" data-field="alphaEnabled" ${settings.alphaEnabled?'checked':''}> Alpha transparency</label></div>
         <div class="real-estate-texture-owned monster-atlas-choice" ${atlas?'':'hidden'}><label>Atlas <select data-field="textureSlot" aria-label="${esc(name)} atlas"><option value="">Choose registered atlas…</option>${settings.textureSlot&&!choices.has(settings.textureSlot)?`<option selected value="${esc(settings.textureSlot)}">Unavailable · ${esc(settings.textureSlot)}</option>`:''}${group('★ Favorites',favorites,settings.textureSlot)}${group('This model / selected files',regularSlots,settings.textureSlot)}${group('Shared Atlas Registry',shared,settings.textureSlot)}${group('Published monster atlases',legacy,settings.textureSlot)}</select></label><small class="muted">${catalogError?`Atlas Registry unavailable: ${esc(catalogError)}`:choices.size?'Select an existing Image ID without republishing.':'No published atlases or selected local files.'}</small></div>
         </div></details>`;
@@ -66,7 +69,7 @@ window.game1MonsterMeshAppearance = (() => {
           const key=field.dataset.field;
           const value=field.type==='checkbox'?field.checked:field.value;
           const prior=Object.hasOwn(draft,name)?draft[name]:{appearanceMode:'imported'};
-          const next={...defaults(),...prior};
+          const next={...initial(name),...prior};
           if(key==='appearanceMode')next.appearanceMode=value||'imported';
           else if(key==='doubleSided'){
             if(value==='')delete next.doubleSided;else next.doubleSided=value==='true';
@@ -81,7 +84,7 @@ window.game1MonsterMeshAppearance = (() => {
           }
           if(key==='visualColor'||key==='visualMaterial'){
             const current=draft[name];el.querySelector('.real-estate-mesh-kind').textContent=current.visualMaterial+' · '+current.visualColor+(current.appearanceMode==='material_atlas'?' · Atlas':'');
-          }else render(host,row,materials,draft,texturePaths,replacing,onChange,catalog,monsters,catalogError);
+          }else render(host,row,materials,draft,texturePaths,replacing,onChange,catalog,monsters,catalogError,options);
           onChange();
         };
         if(field.type==='color')field.oninput=update;else field.onchange=update;

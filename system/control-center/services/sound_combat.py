@@ -13,14 +13,18 @@ def _banks(raw, *, legacy=False):
         raise ValueError('Unknown or mixed combat contact profile')
     result = {}
     for mode, bank in raw.items():
-        if not isinstance(bank, dict) or set(bank) - {'actor', *sound_materials.SOURCES, *sound_materials.LEGACY}:
+        if not isinstance(bank, dict) or set(bank) - {'actor', 'ore', *sound_materials.SOURCES, *sound_materials.LEGACY}:
             raise ValueError('Unknown combat contact bank')
         actor = bank.get('actor', '')
+        ore = bank.get('ore', '')
+        if not isinstance(ore,str) or (ore and mode!='blunt'):
+            raise ValueError('Crystal Ore hit belongs to the Blunt profile')
         if not isinstance(actor, str):
             raise ValueError('Invalid actor contact group')
         parser = sound_materials.validated if legacy else sound_materials.normalize
-        out = parser({k: v for k, v in bank.items() if k != 'actor'})
+        out = parser({k: v for k, v in bank.items() if k not in ('actor','ore')})
         if actor: out['actor'] = actor
+        if ore: out['ore'] = ore
         if out: result[mode] = out
     return result
 
@@ -44,13 +48,13 @@ def normalize(raw, *, legacy=False):
 
 def conflicts(raw):
     return {mode: rows for mode, bank in normalize(raw, legacy=True).items()
-            if (rows := sound_materials.conflicts({k:v for k,v in bank.items() if k != 'actor'}))}
+            if (rows := sound_materials.conflicts({k:v for k,v in bank.items() if k not in ('actor','ore')}))}
 
 
 def entries(raw, *, legacy=False):
     for mode, bank in normalize(raw, legacy=legacy).items():
         for source, rows in bank.items():
-            if source == 'actor':
+            if source in ('actor','ore'):
                 yield mode, source, None, rows
             else:
                 for family, group in rows.items():
@@ -60,7 +64,7 @@ def entries(raw, *, legacy=False):
 def compile_bindings(raw, cue):
     result = {}
     for mode, source, family, group in entries(raw):
-        ref = cue(group, 'hit', f'{mode} {family or "body"} contact')
+        ref = cue(group, 'hit', f'{mode} {family or source} contact')
         if ref:
             bank = result.setdefault(mode, {})
             if family is None: bank[source] = ref

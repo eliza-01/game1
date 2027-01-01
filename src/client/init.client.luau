@@ -96,6 +96,8 @@ WeaponSelectionController.Start()
 NpcWeaponVisibilityController.Start()
 AimPoseController.Start()
 CameraController.Start()
+local portalSoundOk, portalSoundError = pcall(function() require(script:WaitForChild("audio"):WaitForChild("PortalSound")).Start() end)
+if not portalSoundOk then warn("[game1][sounds] portal startup failed: " .. tostring(portalSoundError)) end
 -- Character Creation camera shares CameraController, never replaces the game camera.
 task.spawn(function()
     require(CharacterRoot:WaitForChild("CharacterCreationController")).Start()
@@ -122,6 +124,8 @@ if not actorSoundOk then warn("[game1][sounds] actor startup failed: "..tostring
 require(script:WaitForChild("actor"):WaitForChild("ActorDeathPoseController")).Start()
 local contactSoundOk,contactSoundError=pcall(function() require(script:WaitForChild("audio"):WaitForChild("CombatContactSound")).Start() end)
 if not contactSoundOk then warn("[game1][sounds] contact startup failed: "..tostring(contactSoundError)) end
+local shieldOk, shieldError = pcall(function() require(script:WaitForChild("world"):WaitForChild("BoundaryForceFieldController")).Start() end)
+if not shieldOk then warn("[game1][boundary-field] " .. tostring(shieldError)) end
 require(CombatRoot:WaitForChild("BowShotVisualController")).Start()
 AttackController.Start(MovementController, CharacterAnimationController, AimPoseController, CameraController)
 MobileInputController.Start(MovementController, CameraController, AttackController)

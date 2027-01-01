@@ -32,6 +32,7 @@ local function destroyPart(record)
     if record.part then record.part:Destroy(); record.part = nil end
     record.asset = nil
     record.tintHolder = nil
+    record.meshAppearanceApplied = nil
     record.boundRoot = nil
     record.boundCollider = nil
 end
@@ -52,6 +53,27 @@ end
 local function applyTint(record)
     local part, asset = record.part, record.asset
     if not part or not asset or not part:IsA("MeshPart") then return end
+    if record.kind=="Monster" and record.model:GetAttribute("MonsterTintState")=="MESH" then
+        local material=record.model:GetAttribute("MonsterMeshLodMaterial")
+        local hex=record.model:GetAttribute("MonsterMeshLodColor")
+        local source=record.model:GetAttribute("MonsterMeshLodSource")
+        local atlas=record.model:GetAttribute("MonsterMeshLodAtlas")
+        if not record.meshAppearanceApplied and type(material)=="string" and type(hex)=="string"
+            and (source=="" or tostring(asset.imageId)==source) and type(atlas)=="string" then
+            record.meshAppearanceApplied=true
+            local oldMaterial,oldColor,oldTexture=part.Material,part.Color,part.TextureID
+            local ok,err=pcall(function()
+                part.Material=assert(Enum.Material[material])
+                part.Color=Color3.fromHex(hex)
+                part.TextureID=atlas=="" and "" or "rbxassetid://"..atlas
+            end)
+            if not ok then
+                pcall(function()part.Material=oldMaterial;part.Color=oldColor;part.TextureID=oldTexture end)
+                warn("[monster-rarity-mesh] LOD source fallback: "..tostring(err))
+            end
+        end
+        return
+    end
     local holder
     if record.kind=="Monster" and record.model:GetAttribute("MonsterTintState")=="READY" then
         local root = ReplicatedStorage:FindFirstChild("Game1MonsterTintContent")
@@ -59,7 +81,7 @@ local function applyTint(record)
         local group = root and type(profile)=="string" and root:FindFirstChild(profile)
         local name = group and group:GetAttribute("A"..tostring(asset.imageId))
         local candidate = root and type(name)=="string" and root:FindFirstChild(name)
-        if candidate and candidate:IsA("MeshPart") and candidate.TextureContent.SourceType==Enum.ContentSourceType.Opaque then
+        if candidate and candidate:IsA("MeshPart") and (candidate.TextureContent.SourceType==Enum.ContentSourceType.Opaque or candidate.TextureContent.SourceType==Enum.ContentSourceType.Uri) then
             holder=candidate
         end
     end
@@ -67,7 +89,7 @@ local function applyTint(record)
     local ok,err=pcall(function()
         if holder then
             part.TextureContent=holder.TextureContent
-            assert(part.TextureContent.SourceType==Enum.ContentSourceType.Opaque,"Opaque LOD assignment rejected")
+            assert(part.TextureContent.SourceType==holder.TextureContent.SourceType,"Tint LOD assignment rejected")
         else part.TextureID="rbxassetid://"..asset.imageId end
     end)
     record.tintHolder=holder -- no repeated failed writes in the observation loop

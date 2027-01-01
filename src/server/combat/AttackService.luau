@@ -121,13 +121,13 @@ local function applyMeleeArc(player: Player, character: Model, root: BasePart,
     if damaged > 0 then AttackSessionStore.MarkDamage(player, character, serial) end
     -- Actor damage and gathering share the same authoritative arc but neither
     -- excludes the other. Only one resource receipt per attack session.
-    if GatheringService and not session.gatheringContact and session.weaponType == "axe"
+    if GatheringService and not session.gatheringContact and (session.weaponType == "axe" or session.weaponType == "")
         and GatheringService.TryHit(player, character, root, reach, arcAngle, padding, facing) then
         session.gatheringContact = true
         return false
     end
     -- Sound-only world contact on a missed actor arc. Reuse bounce rays when already sampled.
-    if collectAudio and hitCount == 0 then
+    if collectAudio and hitCount == 0 and not session.gatheringContact then
         if not bounceEligible then
             local contact, surface = MeleeEnvironmentContact.Query(root, reach, arcAngle, facing, true)
             audioContact = contact or surface

@@ -163,7 +163,9 @@ end
 
 function Store.Save(player: Player): boolean
     local session = sessions[player]
-    if not session or not Store.Get(player) then return false end
+    if not session or not Store.Get(player) or session.busy or session.blocked then return false end
+    -- Avoid consuming DataStore budget on unchanged periodic checkpoints.
+    if session.persistent and Roster.Equal(session.document, session.expected) then return true end
     return commit(player, session, Roster.Copy(session.document), false)
 end
 
@@ -184,15 +186,32 @@ function Store.Delete(player: Player, id: string): boolean
     return player.Parent == Players and sessions[player] == session
 end
 
-function Store.RememberPosition(player: Player, character: Model?): boolean
+function Store.CapturePosition(player: Player, character: Model?): boolean
     local record = Store.Get(player)
     if not record then return false end
     if character and character:GetAttribute("Game1GameplayTestOwner") == nil and character:GetAttribute("LifeState") == "Alive" then
+        local ownerId = character:GetAttribute("Game1GameplayProfileId")
+        if ownerId ~= nil and ownerId ~= record.id then return true end -- ignore stale actor, still save the roster
         local root = character:FindFirstChild("RootCollider")
         if root and root:IsA("BasePart") then
             local frame = safeFrame(root.CFrame)
             if frame then record.lastWorldCFrame = frame end
         end
+    end
+    return true
+end
+function Store.RememberPosition(player: Player, character: Model?): boolean
+    return Store.CapturePosition(player, character) and Store.Save(player)
+end
+-- Wait for an already-in-flight atomic write before the final checkpoint.
+-- Never forget a busy session and lose the latest in-memory inventory/position.
+function Store.Flush(player: Player, character: Model?, waitSeconds: number?): boolean
+    if not Store.CapturePosition(player, character) then return false end
+    local deadline = os.clock() + (waitSeconds or 10)
+    local session = sessions[player]
+    while session and session.busy and os.clock() < deadline do
+        task.wait(0.1)
+        session = sessions[player]
     end
     return Store.Save(player)
 end

@@ -1,0 +1,10 @@
+import {readFileSync} from 'node:fs';
+import {LuauState} from 'luau-web';
+const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+const runtime=read('src/server/monster/MonsterTintRuntime.luau');
+const lod=read('src/client/actor/MnpcLodController.luau').split('local function applyTint(record)')[1].split('local function createPart')[0];
+let test=read('system/verify/monster_tint_runtime_m791.lua');
+test=test.replace(/table.freeze=function[^\n]*\n/,'').replace(/table.clear=function[^\n]*\n/,'');
+test=test.replace('local R=assert(loadfile(arg[1]))()',`local R=(function()\n${runtime}\nend)()`);
+test=test.replace('local lod=assert(loadfile(arg[2]))()(RS)',`local lod=(function(ReplicatedStorage)\nlocal function applyTint(record)${lod}\nreturn applyTint\nend)(RS)`);
+const vm=await LuauState.createAsync({print:console.log,warn:console.warn});await vm.loadstring(test,'monster_rarity_atlas_runtime',true)();vm.destroy();

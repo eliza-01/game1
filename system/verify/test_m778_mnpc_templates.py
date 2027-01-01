@@ -51,6 +51,25 @@ class Templates(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'duplicate'):
                 validate(root,tree)
 
+    def test_rarity_alpha_requires_synced_native_donor(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            manifest=root/'assets/manifests/monsters.json'
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text(json.dumps({'items':[{'slug':'mandragora','status':'PUBLISHED',
+                'server_storage_path':'ServerStorage.monsters.mandragora.model.mandragora_01'}]}))
+            registry=root/'src/server/monster/MonsterTintRegistry.luau';registry.parent.mkdir(parents=True)
+            registry.write_text('JSONDecode([==['+json.dumps({'meshProfiles':{'mandragora':{'rare':{
+                'meshes':{'leaves':{'alphaEnabled':True,'assetId':'765'}}}}}})+']==])')
+            tree=ET.ElementTree(ET.Element('roblox'))
+            ss=item(tree.getroot(),'ServerStorage','ServerStorage')
+            repo=item(ss,'monsters','Folder');group=item(repo,'mandragora','Folder')
+            container=item(group,'model','Folder');model=item(container,'mandragora_01','Model')
+            with self.assertRaisesRegex(ValueError,'Monster rarity alpha surface missing'):
+                validate(root,tree)
+            donors=item(model,'Game1RaritySurfaces','Folder');item(donors,'Image765','SurfaceAppearance')
+            validate(root,tree)
+
     def test_migration_real_module(self):
         lua = shutil.which('texlua') or shutil.which('lua')
         if not lua: self.skipTest('Lua CLI unavailable')

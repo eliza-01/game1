@@ -20,7 +20,6 @@
     "mid_tree_02": "lod1",
     "smithy_01": "full",
     "windmill_02": "full",
-    "bush_02": "full",
     "barrel_01": "full",
     "pillar_with_lantern": "full",
     "statue_01": "full",
@@ -144,11 +143,6 @@
       "hide": 300
     },
     "wall_torch_01": {
-      "lod1": 120,
-      "lod2": 260,
-      "hide": 300
-    },
-    "bush_02": {
       "lod1": 120,
       "lod2": 260,
       "hide": 300
@@ -364,6 +358,11 @@
       "hide": 400
     },
     "chest_01": {
+      "lod1": 120,
+      "lod2": 260,
+      "hide": 400
+    },
+    "lantern_post_01": {
       "lod1": 120,
       "lod2": 260,
       "hide": 400

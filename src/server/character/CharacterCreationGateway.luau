@@ -11,8 +11,9 @@ Gateway.__index = Gateway
 
 function Gateway.new(enabled: boolean, available: (string) -> boolean,
     spawn: (Player, string, any?, CFrame?) -> Model?,
-    validate: (string, any, boolean?) -> (any?, string?), profiles: any, dismiss: (Player) -> (), startPlot: any): any
-    return setmetatable({enabled = enabled, startPlot = startPlot, available = available, spawn = spawn,
+    validate: (string, any, boolean?) -> (any?, string?), profiles: any, dismiss: (Player) -> (), startPlot: any, defaultArchetype: (() -> string?)?): any
+    return setmetatable({enabled = enabled, automatic = not enabled and not RunService:IsStudio() and defaultArchetype ~= nil,
+        defaultArchetype = defaultArchetype, startPlot = startPlot, available = available, spawn = spawn,
         validate = validate, profiles = profiles, dismiss = dismiss,
         busy = {} :: {[Player]: boolean}, pending = {} :: {[Player]: boolean}, nextRequest = {} :: {[Player]: number}}, Gateway)
 end
@@ -49,6 +50,18 @@ function Gateway:FinishArrival(player: Player, archetype: string, appearance: an
     player:SetAttribute("CharacterCreationPending",false)
     player:SetAttribute("CharacterCreationStatus","world")
     return {ok=true}
+end
+
+-- Auto-entry reuses the selected character, or the canonical default if it
+-- has not been customized. Never create a second bag for a returning account.
+function Gateway:AutomaticAppearance(player: Player, record: any): (any?, boolean)
+    if type(record.appearance) == "table" and next(record.appearance) == nil then
+        return nil, true -- the existing default rig path, not a forced makeover
+    end
+    local checked = self.validate(record.archetype, record.appearance, true)
+    if not checked then return nil, false end
+    self.profiles.SetValidatedAppearance(player, checked)
+    return checked, true
 end
 
 function Gateway:Bind(remotes: Folder)
@@ -155,7 +168,7 @@ function Gateway:Bind(remotes: Folder)
                 self:Stage(player, "selection")
                 return {ok = true}
             end
-            local profile = if self.enabled then self.profiles.Get(player) else nil
+            local profile = if self.enabled or self.automatic then self.profiles.Get(player) else nil
             local house = profile and profile.houseSlug
             local slug = debugHouse or (if type(house) == "string" and house ~= "" then house else nil)
             if action == "list" then
@@ -175,10 +188,15 @@ function Gateway:Bind(remotes: Folder)
                 return {ok = true, frame = volume.CFrame, size = volume.Size, hasHouse = slug ~= nil, debugHouseSlug = debugHouse}
             end
             if action ~= "claim" then return {ok = false, error = "invalid_action"} end
-            if not self.enabled then return self:FinishArrival(player,"",nil,nil,index,slug,starterOnly) end
+            if not self.enabled and not self.automatic then return self:FinishArrival(player,"",nil,nil,index,slug,starterOnly) end
             if not self.profiles.Ready(player) then return {ok = false, error = "profile_reload_required"} end
             local record = self.profiles.Get(player)
             if not record or not self.available(record.archetype) then return {ok = false, error = "character_unavailable"} end
+            if self.automatic then
+                local appearance, ok = self:AutomaticAppearance(player, record)
+                if not ok then return {ok=false,error="saved_appearance_invalid"} end
+                return self:FinishArrival(player,record.archetype,appearance,self.profiles.SpawnFrame(player),index,slug,starterOnly)
+            end
             local checked, problem = self.validate(record.archetype, record.appearance, true)
             if not checked then return {ok = false, error = problem or "saved_appearance_invalid"} end
             return self:FinishArrival(player,record.archetype,checked,self.profiles.SpawnFrame(player),index,slug,starterOnly)
@@ -220,7 +238,7 @@ function Gateway:Bind(remotes: Folder)
     end
 end
 function Gateway:Join(player: Player)
-    if not self.enabled then
+    if not self.enabled and not self.automatic then
         if self.startPlot.selectionEnabled == true then
             if player.Character then self.dismiss(player) end
             self:Stage(player,"plot_selection")
@@ -241,6 +259,37 @@ function Gateway:Join(player: Player)
         if not usable or (not persisted and not game:GetService("RunService"):IsStudio()) then
             self:Stage(player, "storage_unavailable")
             player:SetAttribute("CharacterProfilePersisted", false)
+            return
+        end
+        if self.automatic then
+            if not record then
+                local archetype = self.defaultArchetype()
+                if not archetype or not self.available(archetype) then
+                    self:Stage(player, "storage_unavailable")
+                    player:SetAttribute("CharacterLoadError", "default_archetype_unavailable")
+                    return
+                end
+                local created, saved = self.profiles.Create(player, archetype, {})
+                if not created or not saved or player.Parent ~= Players then
+                    self:Stage(player, "storage_unavailable")
+                    return
+                end
+                record = self.profiles.Get(player)
+            end
+            if not record or not self.available(record.archetype) then
+                self:Stage(player, "storage_unavailable")
+                return
+            end
+            Roster.Publish(self, player)
+            player:SetAttribute("CharacterProfilePersisted", true)
+            if self.startPlot.selectionEnabled == true then
+                self:Stage(player, "plot_selection")
+            else
+                local appearance, ok = self:AutomaticAppearance(player, record)
+                if not ok then self:Stage(player, "storage_unavailable"); return end
+                local result = self:FinishArrival(player,record.archetype,appearance,self.profiles.SpawnFrame(player),nil,nil)
+                if not result.ok then self:Stage(player, "storage_unavailable") end
+            end
             return
         end
         Roster.Publish(self, player)

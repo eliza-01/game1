@@ -17,7 +17,7 @@ EQUIPMENT_KINDS = ('weapon', 'tool', 'armor')
 EQUIPMENT_FIELDS = {'modelSlug', 'balanceId'}
 # Existing semantic consumer keys in Interface / Icons (not Roblox asset IDs).
 ICON_GROUPS = {
-    'Materials': ('wood', 'planks', 'iron_ore', 'steel'),
+    'Materials': ('wood', 'planks', 'iron_ore', 'steel', 'crystal_ore'),
     'Weapons': ('rusty_sword', 'rusty_dagger', 'rusty_greatsword', 'rusty_bow',
                 'rusty_sabre', 'rusty_club', 'rusty_fist_blade'),
     'Supplies': ('arrow_quiver', 'potion'),

@@ -7,6 +7,7 @@ local Runtime = {}
 local profiles = Registry.profiles
 local states = {}
 local bindings = setmetatable({}, {__mode="k"})
+local meshBindings = setmetatable({}, {__mode="k"})
 local queue, draining = {}, false
 local MAX_PROFILE_PENDING = 16
 local holderRoot, holders, holderCount = nil, {}, 0
@@ -89,7 +90,7 @@ local function apply(model, visual, state)
             -- Record before writing so even a failed postcondition is reversible.
             table.insert(applied,item)
             item.mesh.TextureContent = content
-            assert(item.mesh.TextureContent.SourceType==Enum.ContentSourceType.Opaque,"Opaque texture assignment rejected")
+            assert(item.mesh.TextureContent.SourceType==content.SourceType,"Tint texture assignment rejected")
         end
     end)
     if not ok then
@@ -119,7 +120,7 @@ local function sharedHolder(content, key)
         holder.Anchored=true; holder.CanCollide=false; holder.CanTouch=false; holder.CanQuery=false
         holder.Transparency=1; holder.CastShadow=false
         holder.TextureContent=content
-        assert(holder.TextureContent.SourceType==Enum.ContentSourceType.Opaque,"Opaque holder rejected")
+        assert(holder.TextureContent.SourceType==content.SourceType,"Tint holder rejected")
         holder.Parent=holderRoot
     end)
     if not ok then holder:Destroy(); error(err,0) end
@@ -135,8 +136,17 @@ local function build(state)
     local contents, mapping = {}, {}
     for id, recipe in pairs(state.recipes) do
         if recipe.adjusted then
-            local content, reason, key = Cache.Prepare(recipe.source,profile.processorVersion,recipe.parameters)
-            assert(content,reason)
+            local content, key
+            if profile.processorVersion=="physical-atlas" then
+                local replacement=recipe.replacementAssetId
+                assert(type(replacement)=="string" and replacement:match("^[1-9]%d*$"), "Invalid rarity atlas ID")
+                content=Content.fromUri("rbxassetid://"..replacement)
+                key="physical:"..replacement
+            else
+                local reason
+                content, reason, key = Cache.Prepare(recipe.source,profile.processorVersion,recipe.parameters)
+                assert(content,reason)
+            end
             contents[id]=content
             mapping[id]=sharedHolder(content,key)
         end
@@ -170,13 +180,126 @@ local function drain()
     draining=false
 end
 
+-- Explicit per-rarity overrides take precedence over the atlas processor.
+-- Only cloned visual meshes are edited; missing entries retain the base rig.
+local function applyMeshProfile(model, visual, state)
+    if not model.Parent then return end
+    if not visual then
+        if state.profile.review and state.profile.review~="" then mark(model,"FALLBACK",state.profile.review) else mark(model,"MESH",nil) end
+        return
+    end
+    if visual.Parent ~= model then return end
+    local byName, duplicate = {}, {}
+    for _, mesh in ipairs(visual:GetDescendants()) do
+        if mesh:IsA("MeshPart") and string.lower(mesh.Name) ~= "rig_carrier" then
+            if byName[mesh.Name] then duplicate[mesh.Name]=true end
+            byName[mesh.Name]=mesh
+        end
+    end
+    local failures={}
+    if state.profile.review and state.profile.review~="" then table.insert(failures,state.profile.review) end
+    for name, opts in pairs(state.profile.meshes) do
+        local mesh=byName[name]
+        if not mesh or duplicate[name] then
+            table.insert(failures,name..": missing or ambiguous mesh")
+        else
+            local original={material=mesh.Material,color=mesh.Color,texture=mesh.TextureID,sided=mesh.DoubleSided}
+            local detached,created={},nil
+            local ok,reason=pcall(function()
+                if opts.appearanceMode~="imported" then
+                    local atlas=opts.appearanceMode=="atlas" or opts.appearanceMode=="material_atlas"
+                    local material=assert(Enum.Material[opts.visualMaterial],"Unsupported material")
+                    assert(material~=Enum.Material.Air and material~=Enum.Material.Water,"Invalid mesh material")
+                    local color=Color3.fromHex(opts.visualColor)
+                    local uri=atlas and ("rbxassetid://"..assert(opts.assetId)) or ""
+                    if atlas and opts.alphaEnabled then
+                        -- ColorMap is PluginSecurity. Use a Studio-synced native donor rather
+                        -- than an EditableImage or a protected runtime write.
+                        local donors=state.template:FindFirstChild("Game1RaritySurfaces")
+                        local donor=donors and donors:FindFirstChild("Image"..opts.assetId)
+                        if donor and donor:IsA("SurfaceAppearance") then
+                            created=donor:Clone()
+                        else
+                            local id,surface=sourceId(mesh)
+                            assert(surface and id==opts.assetId and surface.AlphaMode==Enum.AlphaMode.Transparency,
+                                "Alpha atlas requires Sync Studio")
+                            created=surface:Clone()
+                        end
+                        created.Color=color
+                    end
+                    for _, child in ipairs(mesh:GetChildren()) do
+                        if child:IsA("SurfaceAppearance") then table.insert(detached,child);child.Parent=nil end
+                    end
+                    mesh.Material=material
+                    mesh.Color=color
+                    mesh.TextureID=uri
+                    if created then created.Parent=mesh end
+                end
+                if type(opts.doubleSided)=="boolean" then mesh.DoubleSided=opts.doubleSided end
+            end)
+            if ok then
+                for _, child in ipairs(detached) do child:Destroy() end
+            else
+                if created then created:Destroy() end
+                pcall(function()mesh.Material=original.material;mesh.Color=original.color;mesh.TextureID=original.texture end)
+                pcall(function()mesh.DoubleSided=original.sided end)
+                for _, child in ipairs(detached) do child.Parent=mesh end
+                table.insert(failures,name..": "..tostring(reason))
+            end
+        end
+    end
+    if #failures>0 then
+        local reason=table.concat(failures,"; "):sub(1,240)
+        mark(model,"FALLBACK",reason)
+        if not state.reported then state.reported=true;warn("[monster-rarity-mesh] "..reason) end
+    else
+        mark(model,"MESH",nil)
+    end
+end
+
 local function register(model, visual, definition, template)
     local tier=model:GetAttribute("MonsterRarity") or "common"
-    local family=profiles[definition.slug]
+    local explicit=Registry.meshProfiles and Registry.meshProfiles[definition.slug]
+    explicit=explicit and explicit[tier]
+    model:SetAttribute("MonsterTintProfile",nil)
+    if explicit then
+        assert(definition.status=="PUBLISHED" and tostring(definition.modelAssetId)==explicit.modelAssetId
+            and tostring(template:GetAttribute("Game1ModelAssetId"))==explicit.modelAssetId,"Rarity mesh base model changed")
+        local state={profile=explicit,template=template}
+        -- LOD1 is a single merged mesh. Only one-mesh profiles can be mapped
+        -- without inventing UVs or flattening independent materials.
+        if explicit.meshCount==1 then
+            local name,opts=next(explicit.meshes)
+            if name and opts.appearanceMode~="imported" and not opts.alphaEnabled then
+                local baseVisual=template:FindFirstChild("ImportedRig") or template
+                local source=baseVisual:FindFirstChild(name,true)
+                if source and source:IsA("MeshPart") then
+                    local ok,id=pcall(sourceId,source)
+                    if opts.appearanceMode=="material" or (ok and id) then
+                        model:SetAttribute("MonsterMeshLodMaterial",opts.visualMaterial)
+                        model:SetAttribute("MonsterMeshLodColor",opts.visualColor)
+                        model:SetAttribute("MonsterMeshLodSource",opts.appearanceMode=="material" and "" or id)
+                        model:SetAttribute("MonsterMeshLodAtlas",opts.assetId or "")
+                    end
+                end
+            end
+        end
+        meshBindings[model]=state
+        applyMeshProfile(model,visual,state)
+        return
+    end
+    local atlasMode=Registry.modes and Registry.modes[definition.slug]=="atlas"
+    local family
+    if atlasMode then
+        family=Registry.atlasProfiles and Registry.atlasProfiles[definition.slug]
+    else
+        family=profiles[definition.slug]
+    end
     local profile=family and family[tier]
     model:SetAttribute("MonsterTintProfile",nil)
     if not profile then
-        if tier~="common" then mark(model,"FALLBACK","No current saved profile: "..tier) end
+        if atlasMode then mark(model,"SOURCE",nil)
+        elseif tier~="common" then mark(model,"FALLBACK","No current saved profile: "..tier) end
         return
     end
     model:SetAttribute("MonsterTintProfile",profile.variantId)
@@ -195,7 +318,13 @@ local function register(model, visual, definition, template)
         state={profile=profile,recipes=recipes,template=template,status="PENDING",
             waiters=setmetatable({}, {__mode="k"}),reported={}}
         states[profile.variantId]=state
-        if #queue>=MAX_PROFILE_PENDING then
+        if atlasMode then
+            -- URI atlas preparation is synchronous and must not consume the pixel-bake queue.
+            local ok, result=pcall(build,state)
+            if ok then state.contents=result; state.status="READY"
+            else state.status="FALLBACK"; state.error=warnOnce(state,result) end
+            state.template=nil
+        elseif #queue>=MAX_PROFILE_PENDING then
             state.status="FALLBACK"; state.error=warnOnce(state,"Profile queue budget exceeded")
             state.template=nil
         else
@@ -212,6 +341,7 @@ local function guarded(model, action, ...)
     local ok, err=pcall(action,model,...)
     if not ok then
         bindings[model]=nil
+        meshBindings[model]=nil
         mark(model,"FALLBACK",tostring(err):sub(1,240))
         warn("[M791][monster-tint] appearance failed: "..tostring(err))
     end
@@ -220,6 +350,8 @@ function Runtime.Register(model, visual, definition, template)
     guarded(model,register,visual,definition,template)
 end
 local function attach(model, visual)
+    local meshState=meshBindings[model]
+    if meshState then applyMeshProfile(model,visual,meshState);return end
     local state=bindings[model]
     if state then apply(model,visual,state) end
 end

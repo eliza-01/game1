@@ -3,11 +3,11 @@
   const base='/api/characters/assemblies';
   const byId=id=>document.getElementById('ca-'+id);
   const slots=['head','eye_l','eye_r','eyebrow_l','eyebrow_r','hair'];
-  const bodySlots=['upper','lower','gloves','boots'];
+  const bodySlots=['upper','lower','gloves','boots','armor'];
   const materialSlots=[...bodySlots,...slots];
   const defaultMaterial='Plastic';
   const materials=['Plastic','Glass','Metal','SmoothPlastic','Plaster','Slate','Sandstone','Sand','Cardboard','Rubber','Limestone','Granite'];
-  const bodyLabels={upper:'Верх',lower:'Низ',gloves:'Перчатки',boots:'Обувь'};
+  const bodyLabels={armor:'Цельная броня',upper:'Верх',lower:'Низ',gloves:'Перчатки',boots:'Обувь'};
   const solidFaceSlots=['eye_l','eye_r','eyebrow_l','eyebrow_r'];
   const atlasSlots=['head','hair'];
   const labels={head:'Голова',eye_l:'Левый глаз',eye_r:'Правый глаз',eyebrow_l:'Левая бровь',eyebrow_r:'Правая бровь',hair:'Волосы'};
@@ -45,6 +45,9 @@
     }
   }
   function payload(){
+    const set=data?.armor.sets.find(s=>s.id===byId('set').value);
+    const whole=set?.pieces.some(piece=>piece.slot==='armor')??false;
+    const activeMaterialSlots=materialSlots.filter(slot=>!bodySlots.includes(slot)||(whole?slot==='armor':slot!=='armor'));
     return {id:byId('id').value.trim(),display_name:byId('name').value.trim(),rig_id:byId('rig').value,
       gender:byId('gender').value,armor_set_id:byId('set').value,
       face_parts:Object.fromEntries(slots.map(slot=>[slot,byId('slot-'+slot).value])),
@@ -52,7 +55,7 @@
       face_colors:Object.fromEntries(solidFaceSlots.filter(slot=>byId('slot-'+slot).value)
         .map(slot=>[slot,byId('color-'+slot).value.toUpperCase()])),
       hair_colors:hairColors(),
-      part_materials:Object.fromEntries(materialSlots.filter(slot=>byId('material-'+slot)?.value)
+      part_materials:Object.fromEntries(activeMaterialSlots.filter(slot=>byId('material-'+slot)?.value)
         .map(slot=>[slot,byId('material-'+slot).value]))};
   }
   function formDirty(){return !!data&&!!original&&JSON.stringify(payload())!==original;}
@@ -84,7 +87,11 @@
     byId('editor-summary').textContent=selected?
       `${selected} · revision ${revision}${changes?' · не сохранено':''}`:'Новая отладочная сборка · v2';
     const chosen=data.armor.sets.find(s=>s.id===p.armor_set_id);
-    byId('mix').textContent=chosen?`Сет: ${chosen.display_name} · части: ${chosen.pieces.map(x=>labels[x.slot]||x.slot).join(', ')||'пустой'}`:
+    const whole=chosen?.pieces.some(piece=>piece.slot==='armor')??false;
+    for(const slot of bodySlots){
+      byId('material-'+slot).closest('.ca-body-material').hidden=slot==='armor'?!whole:whole;
+    }
+    byId('mix').textContent=chosen?`Сет: ${chosen.display_name} · части: ${chosen.pieces.map(x=>bodyLabels[x.slot]||x.slot).join(', ')||'пустой'}`:
       'Нужен комплект из Armor Catalog. Пустые слоты допустимы.';
     const errors=[];
     if(!p.rig_id)errors.push('Выбери скелет');
@@ -96,7 +103,7 @@
     if(chosen){
       for(const piece of chosen.pieces){
         const v=piece.variants[p.gender]||piece.variants.unisex;
-        if(!v?.meshPartId||!v?.appearanceId)errors.push(labels[piece.slot]+': отсутствует '+p.gender+' mesh/texture');
+        if(!v?.meshPartId||!v?.appearanceId)errors.push(bodyLabels[piece.slot]+': отсутствует '+p.gender+' mesh/texture');
       }
     }
     byId('readiness').replaceChildren(text('strong',errors.length?'Черновик · '+errors.length+' недостающих зависимостей':'Можно сохранить и проверить публикации'));

@@ -11,6 +11,7 @@ from .gathering import ITEMS as GATHERING_ITEMS
 from .fishing import ITEMS as FISHING_ITEMS
 from .enchant import ITEMS as ENCHANT_ITEMS
 from .day_night import ITEMS as DAY_NIGHT_ITEMS
+from .entrances import ITEMS as ENTRANCES_ITEMS
 
 DOMAINS = (
     {'id': 'house', 'label': 'House', 'description': 'Сокеты, взаимодействия и правила домов', 'items': HOUSE_ITEMS},
@@ -23,12 +24,17 @@ DOMAINS = (
     {'id':'fishing','label':'Fishing','description':'Water, rods, catch and timing','items':FISHING_ITEMS},
     {'id':'enchant','label':'Upgrade','description':'Named weapon effects','items':ENCHANT_ITEMS},
     {'id':'time','label':'Day & Night','description':'World clock and period durations','items':DAY_NIGHT_ITEMS},
+    {'id':'entrances','label':'Entrances','description':'Zone gates, level access and sliding doors','items':ENTRANCES_ITEMS},
 )
 
 # Keys are the only legal way to read source text through this API. Future
 # actor-specific scripts belong to a distinct item's sources list, never an
 # arbitrary file path supplied by the browser.
 SOURCES = {
+    "entrances-settings": ("config/mechanics/entrances.json","Entrance settings"),
+    "entrances-registry": ("src/shared/world/EntranceRegistry.luau","Generated entrance registry"),
+    "entrances-policy": ("src/server/world/EntrancePolicy.luau","Entry and motion policy"),
+    "entrances-service": ("src/server/world/EntranceService.luau","Authoritative entrance service"),
     "day-night-settings": ("config/mechanics/day-night.json","Day and night settings"),
     "day-night-clock": ("src/shared/world/DayNightClock.luau","Shared time model"),
     "day-night-controller": ("src/client/world/DayNightController.luau","Local lighting presentation"),
@@ -40,6 +46,9 @@ SOURCES = {
     'fishing-water': ('src/shared/fishing/FishingWater.luau', 'Indexed water geometry'),
     'fishing-catch': ('src/shared/fishing/FishingCatchPolicy.luau', 'Rod and catch rules'),
     'fishing-models': ('src/shared/fishing/FishModels.luau', 'Fish stub models'),
+    'ore-profile': ('src/shared/gathering/OreProfile.luau', 'Crystal Ore profile'),
+    'ore-service': ('src/server/gathering/OreGatheringService.luau', 'Crystal Ore server contacts'),
+    'ore-impact': ('src/client/world/OreImpactVisual.luau', 'Crystal shards'),
     'gathering-profile': ('src/shared/gathering/GatheringProfile.luau', 'Gathering profile'),
     'gathering-service': ('src/server/gathering/GatheringService.luau', 'Server contacts / lifecycle'),
     'gathering-state': ('src/server/gathering/GatheringState.luau', 'Shared progress / rewards'),

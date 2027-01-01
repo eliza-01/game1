@@ -4,7 +4,7 @@
   const byId = id => document.getElementById('armor-' + id);
   const text = (tag, value) => { const node=document.createElement(tag);node.textContent=String(value??'');return node; };
   const post=(path,payload)=>request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  const labels={upper:'Верх',lower:'Низ',gloves:'Перчатки',boots:'Ботинки'};
+  const labels={armor:'Цельная броня',upper:'Верх',lower:'Низ',gloves:'Перчатки',boots:'Ботинки'};
   const types={light:'Лёгкая',heavy:'Тяжёлая',magic:'Магическая'};
   const genders={unisex:'Unisex',male:'Male',female:'Female'};
   const coverage=window.game1ArmorReadiness;
@@ -57,7 +57,8 @@
     byId('set-title').textContent=set?`${set.display_name} · ${set.id}`:'Сначала зарегистрируй комплект';
     const slots=byId('slots');slots.replaceChildren();
     if(set){
-      const available=catalog.slots.filter(slot=>!set.pieces.some(p=>p.slot===slot));
+      const present=new Set(set.pieces.map(p=>p.slot));
+      const available=catalog.slots.filter(slot=>!present.has(slot)&&!present.has('armor')&&(slot!=='armor'||present.size===0));
       select(byId('add-slot'),available.map(v=>({label:labels[v],value:v})),'','Выбери часть комплекта…');
       byId('add').disabled=busy||!available.length||!byId('add-slot').value;
       for(const piece of set.pieces){

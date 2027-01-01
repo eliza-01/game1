@@ -182,6 +182,8 @@ def main(source, report_path, output_dir=None, *, rig_only=False):
                 if len(targets)!=1 or targets[0] not in rigs:
                     raise ValueError(f'{o.name}: one Armature modifier is required')
                 owner=targets[0]
+                if parsed['slot']=='armor' and owner!=primary:
+                    raise ValueError(o.name + ': whole armor must use the main character rig')
                 if owner!=primary and owner.name!=o.name+'_armature':
                     raise ValueError(f'{o.name}: accessory rig must use the part name')
                 prepared_skin = normalize_existing_component_skin(owner, o)

@@ -62,6 +62,14 @@ failSkin=true;assert(not Session.Use(c,armorId,snap,weapons));assert(four()==4 a
 local woman=character("human_female",20);assert(not Session.Use(woman,armorId,snap,weapons));assert(stats[woman]==nil)
 local low=character("human_male",1);assert(not Session.Use(low,armorId,snap,weapons));assert(stats[low]==nil)
 assert(Session.Use(c,armorId,snap,weapons));assert(Session.ClearExpected(c,weapons,weaponId));assert(c:GetAttribute("EquippedArmorInstanceId")==armorId and stats[c].MaxHP==70)
+-- Whole armor uses the same slot and stats as modular equipment. Exercise both directions.
+local full={kind="armor",modelSlug="void_test",balanceId="armor_009"}
+registry.sets.void_test={archetypes={human_male={rig=base.rig,parts={armor={id="human_male_void_armor_01"}}}}}
+local face=rig:FindFirstChild(base.parts.head.id)
+assert(Armor.Apply(c,full,armorId));assert(four()==0 and rig:FindFirstChild("human_male_void_armor_01") and rig:FindFirstChild(base.parts.head.id)==face)
+failSkin=true;assert(not Armor.Apply(c,armor,armorId));assert(rig:FindFirstChild("human_male_void_armor_01") and four()==0);failSkin=false
+assert(Armor.Apply(c,armor,armorId));assert(four()==4 and not rig:FindFirstChild("human_male_void_armor_01"))
+assert(Armor.Apply(c,full,armorId));assert(Armor.Apply(c,nil,nil));assert(four()==4 and not rig:FindFirstChild("human_male_void_armor_01") and stats[c]==nil)
 local inv={Snapshot=function()return data.items end,Count=function()return 0 end,Restore=function()return true end};local record={};Profile.Capture(inv,{},record,1,weaponId,armorId);local ok,_,w,_,a=Profile.Prepare(inv,{},record,{},1);assert(ok and w==weaponId and a==armorId)
 print("PASS: armor unique ownership, separate hand/armor identities, bind staging, atomic failure, level/gender gate, baseline restore, modifier source, profile persistence")
 `;

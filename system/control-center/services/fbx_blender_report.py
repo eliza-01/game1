@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 import subprocess
 import tempfile
-from blender_runtime import blender_executable
+from blender_runtime import blender_executable, background_process_options
 
 
 def _blender_failure(diagnostic: str, exit_code: int) -> str:
@@ -46,8 +46,10 @@ def run_report(root: Path, script: str, arguments: tuple[Path | str, ...],
            str(root / 'system/asset-manager' / script),
            '--', *(str(argument) for argument in arguments)]
     try:
-        result = runner(cmd, capture_output=True, text=True,
-            encoding='utf-8', errors='replace', timeout=timeout)
+        with tempfile.TemporaryDirectory(prefix='game1-blender-worker-') as worker:
+            result = runner(cmd, capture_output=True, text=True,
+                encoding='utf-8', errors='replace', timeout=timeout,
+                **background_process_options(worker))
     except subprocess.TimeoutExpired as error:
         raise ValueError(f'{label}: Blender analysis timed out') from error
     if result.returncode or not report_path.is_file():

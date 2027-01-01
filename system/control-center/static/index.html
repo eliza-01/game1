@@ -7,7 +7,7 @@
 <title>Characters</title>
 <link rel="stylesheet" href="shared-asset-retirement.css?v=2">
 <link rel="stylesheet" href="asset-manager.css?v=debuff-editor-ux-1">
-<link rel="stylesheet" href="monster-tint-profiles.css?v=shared-tier-palette-1">
+<link rel="stylesheet" href="monster-tint-profiles.css?v=rarity-mesh-1">
 <link rel="stylesheet" href="m337-options.css?v=658-starter-items">
 <link rel="stylesheet" href="database-history.css?v=monster-row-selection-1">
 <link rel="stylesheet" href="atlas-library.css?v=817j">
@@ -142,7 +142,7 @@
 <span class="eyebrow">02 · register rig and reusable geometry</span><h3>Rig &amp; parts</h3>
 <div id="cp-counts" class="cp-metrics" aria-label="Статистика компонентов"></div>
 <div id="cp-flow-summary" class="cp-guidance" role="status" aria-live="polite">Загрузка компонентов…</div>
-<details><summary>Mesh naming standard</summary><p><code>human_male_m001_upper</code> · <code>human_female_m001_lower</code> · <code>human_common_m001_gloves</code> · <code>human_male_m002_boots</code><br><code>human_male_m001_head</code> / <code>human_female_m001_head</code><br><code>human_common_m001_eye_l</code> + <code>human_common_m001_eye_r</code><br><code>human_male_m001_eyebrow_l</code> + <code>human_male_m001_eyebrow_r</code><br><code>human_female_m001_hair</code> · <code>human_common_m001_hair</code><br>Main rig: <code>human_armature</code>. Each eye/brow is an independent MeshPart (no merge). Hair may have its own <code>human_female_m001_hair_armature</code> or use its Object Pivot on <code>hair_mount</code>.</p></details>
+<details><summary>Mesh naming standard</summary><p>Whole armor: <code>human_male_void_armor_01</code> (single skinned MeshPart) + <code>human_male_void_armor_01_1024x1024_atlas.png</code>. Register in Rig &amp; Parts and Character Atlases, then assign to Armor.<br><code>human_male_m001_upper</code> · <code>human_female_m001_lower</code> · <code>human_common_m001_gloves</code> · <code>human_male_m002_boots</code><br><code>human_male_m001_head</code> / <code>human_female_m001_head</code><br><code>human_common_m001_eye_l</code> + <code>human_common_m001_eye_r</code><br><code>human_male_m001_eyebrow_l</code> + <code>human_male_m001_eyebrow_r</code><br><code>human_female_m001_hair</code> · <code>human_common_m001_hair</code><br>Main rig: <code>human_armature</code>. Each eye/brow is an independent MeshPart (no merge). Hair may have its own <code>human_female_m001_hair_armature</code> or use its Object Pivot on <code>hair_mount</code>.</p></details>
 <div class="cp-toolbar"><button id="cp-choose" class="primary" type="button">Choose FBX · inspect</button><button id="cp-refresh" type="button">Refresh</button></div>
 <small id="cp-source" class="hint">No FBX selected.</small><div id="cp-status" role="status" aria-live="polite"></div><div id="cp-preview" class="character-inspection-preview" aria-live="polite"></div><p id="cp-sets" class="hint"></p><div class="cp-toolbar" id="cp-publication-step"><strong class="character-phase-label">03 · Публикация компонентов</strong><span id="cp-publish-count">0 выбрано</span><button id="cp-publication-open" class="cp-queue-button" type="button">Queue</button></div>
 <div class="table-wrap"><table id="cp-table"><thead><tr><th aria-label="health"></th><th><button class="cp-sort" type="button" data-cp-sort="id">name</button></th><th><button class="cp-sort" type="button" data-cp-sort="slot">part</button></th><th><span>mesh family</span></th><th>rig</th><th>status</th><th>Model Asset ID</th><th>allowedGenders / assign</th><th class="cp-publish-selection"><input id="cp-publish-select-all" type="checkbox" aria-label="Select all unpublished components"></th><th class="cp-publication-column"><span>publication</span></th></tr></thead><tbody id="cp-rows"></tbody></table></div>
@@ -1346,12 +1346,13 @@
 </div>
 
 <section id="monster-tint-panel" class="panel" aria-labelledby="monster-tint-title">
-  <div class="mtp-heading"><div><span class="eyebrow">monster appearance · shared Studio registry</span><h3 id="monster-tint-title">Monster Tint Lab</h3><p>Origin is the normal monster's color recipe. Rarities are independent; OFF retains the saved recipe. Edit and compare actual atlas pixels in Studio → Tint Lab, then Save profile. Refresh here after saving. Runtime recipe: Rojo Sync, restart Play. Choose a saved rarity in Database → Spawn Zones.</p></div><strong id="monster-tint-count">—</strong></div>
-  <div class="mtp-controls"><label>Monster model<select id="monster-tint-target" aria-label="Tint Lab monster model"></select></label><button id="monster-tint-refresh" type="button">Refresh profiles</button></div>
+  <div class="mtp-heading"><div><span class="eyebrow">monster appearance · shared Studio registry</span><h3 id="monster-tint-title">Monster Tint Lab</h3><p>Choose Atlas or Tint per monster. Atlas uses published rarity textures and falls back to the original when missing. Tint keeps the existing Studio color recipes. Rojo Sync → restart Play.</p></div><strong id="monster-tint-count">—</strong></div>
+  <div class="mtp-controls"><label>Monster model<select id="monster-tint-target" aria-label="Tint Lab monster model"></select></label><div class="mtp-appearance-mode" role="group" aria-label="Monster appearance mode"><span>Atlas</span><button id="monster-atlas-mode" type="button" role="switch" aria-checked="true" aria-label="Toggle Atlas / Tint"><span></span></button><span>Tint</span></div><button id="monster-rarity-atlas-import" type="button" hidden>Choose rarity atlases</button><button id="monster-tint-refresh" type="button">Refresh profiles</button></div>
   <div id="monster-tint-status" role="status" aria-live="polite"></div>
   <div id="monster-tint-sources"></div>
+  <div id="monster-rarity-mesh"></div>
   <div id="monster-tint-profiles"></div>
-  <small class="hint">Saved before/after thumbnails are actual samples from Studio preview (up to 4 distinct source atlases, max 96 px). They are not new Roblox Image IDs. These are authoring drafts: no runtime application or automatic spawn until native acceptance.</small>
+  <small class="hint">Tint thumbnails are samples from Studio; no new Image IDs are created. Atlas imports use physical textures named &lt;monster&gt;_&lt;width&gt;x&lt;height&gt;_atlas_&lt;rarity&gt;.png and require explicit publication.</small>
 </section>
 
 <div class="panel hero monster-animation-hero">
@@ -1745,7 +1746,7 @@
 <script src="fish-species.js?v=2"></script>
 <script src="character-assets.js?v=experience-access-1"></script>
 <script src="hud-controls.js?v=10"></script>
-<script src="interface-icons.js?v=abilities-2"></script>
+<script src="interface-icons.js?v=home-run-1"></script>
 <script src="plot-cameras.js"></script>
 <script src="asset-section-order.js?v=1"></script>
 <script src="section-icon-picker.js?v=1"></script>
@@ -1796,7 +1797,7 @@
 <script src="monster-debuff-editor.js?v=4"></script>
 <script src="equipment-grade.js?v=d-start-1"></script>
 <script src="game-balance.js?v=attack-label-1"></script>
-<script src="skill-editor.js?v=hp-tick-rate-1"></script>
+<script src="skill-editor.js?v=home-run-1"></script>
 <script src="skills-workspace.js?v=1"></script>
 <script src="gameplay-test.js?v=515"></script>
 <script src="atlas-library.js?v=817j"></script>
@@ -1812,9 +1813,9 @@
 <script src="weapon-workflow.js?v=557"></script>
 <script src="arrow-assets.js?v=437"></script>
 <script src="monster-registry-view.js?v=777"></script>
-<script src="monster-mesh-appearance.js?v=817n"></script>
-<script src="monster-tint-profiles.js?v=shared-tier-palette-1"></script>
-<script src="monster-assets.js?v=790"></script>
+<script src="monster-mesh-appearance.js?v=rarity-mesh-1"></script>
+<script src="monster-tint-profiles.js?v=rarity-mesh-1"></script>
+<script src="monster-assets.js?v=rarity-mesh-1"></script>
 <script src="npc-assets.js?v=803"></script>
 <script src="npc-identities.js?v=803"></script>
 <script src="npc-spawns.js?v=803"></script>
@@ -1826,6 +1827,6 @@
 <script src="mechanics-enchant-order.js?v=1"></script>
 <script src="mechanics-enchant.js?v=preset-order-1"></script>
 <script src="mechanics-day-night.js?v=day-night-smooth-1"></script>
-<script src="mechanics.js?v=day-night-1"></script>
+<script src="mechanics.js?v=entrances-1"></script>
 </body>
 </html>

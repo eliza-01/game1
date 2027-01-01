@@ -105,3 +105,14 @@ ITEMS = [{
     ]}],
     'sources': ['gathering-profile', 'gathering-service', 'gathering-state', 'gathering-inventory', 'gathering-impact', 'wood-carry-profile', 'wood-carry-runtime', 'gathering-doc'],
 }]
+
+ITEMS.append({
+    'id': 'crystal-ore', 'title': 'Crystal Ore', 'kind': 'Mining', 'group': 'Ore',
+    'scope': 'asset', 'assetId': 'Game1CrystalOreDeposit',
+    'summary': 'Hands only: one Crystal Ore per accepted hit, whole deposit depletes and respawns.',
+    'sockets': [], 'sections': [{'title': 'Contract', 'lines': [
+        'Tagged authored deposit Model; only queryable rock parts are harvest targets. Existing melee range, arc, height and occlusion apply.',
+        'One authoritative gathering contact per attack; grant before depletion. Crystal particles are local, bounded and do not simulate physics.',
+        'Sounds / Gameplay / Combat contacts / Crystal Ore (Hands). No dedicated uploaded effect asset.',
+    ]}], 'sources': ['ore-profile', 'ore-service', 'ore-impact'],
+})

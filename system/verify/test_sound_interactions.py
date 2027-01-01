@@ -156,7 +156,7 @@ class WorldInteractions(unittest.TestCase):
         meta = self.get()
         self.assertEqual(meta['progression'], {})
         self.assertEqual([row['id'] for section in meta['progressionSections']
-                          for row in section['actions']], ['level_up', 'upgrade_success', 'upgrade_fail'])
+                          for row in section['actions']], ['level_up', 'upgrade_success', 'upgrade_fail', 'portal'])
         profile = dict.fromkeys(EVENTS, '')
         def save_progression(progression):
             payload = dict(mode='events', profile=profile, revision=self.get()['revision'],
@@ -308,11 +308,13 @@ class WorldInteractions(unittest.TestCase):
         self.assertEqual(progressed['progression'], {
             'level_up':'progression|level_up',
             'upgrade_success':'progression|upgrade_success',
-            'upgrade_fail':'progression|upgrade_fail'})
+            'upgrade_fail':'progression|upgrade_fail',
+            'portal':'progression|portal'})
         self.assertEqual([(v['assetId'],v['volume']) for v in
                           progressed['cues']['progression|upgrade_success']['variants']], [('901',.5)])
         self.assertEqual([(v['assetId'],v['volume']) for v in
                           progressed['cues']['progression|upgrade_fail']['variants']], [('902',.8)])
+        self.assertEqual([(v['assetId'],v['volume']) for v in progressed['cues']['progression|portal']['variants']], [('902',.6)])
         selected = progressed['cues']['progression|level_up']
         self.assertEqual((selected['group'], selected['event']), (COMMON,'level_up'))
         self.assertEqual([(v['assetId'],v['volume']) for v in selected['variants']], [('902',.7)])

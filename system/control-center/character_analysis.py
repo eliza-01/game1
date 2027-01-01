@@ -11,7 +11,13 @@ class CharacterAnalysisError(RuntimeError):
     pass
 
 
-from blender_runtime import blender_executable
+from blender_runtime import blender_executable, background_process_options
+
+
+def _run_blender(command, temp_directory, timeout):
+    return subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", timeout=timeout,
+                          **background_process_options(temp_directory))
 
 
 def prepare_character_fbx(project_root: Path, source: Path, output: Path) -> dict:
@@ -52,7 +58,7 @@ def analyze_character_fbx(project_root: Path, source: Path) -> dict:
             str(source),
             str(output),
         ]
-        completed = subprocess.run(command, capture_output=True, text=True, timeout=180)
+        completed = _run_blender(command, tmp, 180)
         if completed.returncode != 0 or not output.is_file():
             detail = (completed.stderr or completed.stdout or "blender analysis failed").strip()
             raise CharacterAnalysisError(detail[-5000:])
@@ -100,7 +106,7 @@ def prepare_character_publication_fbx(project_root: Path, source: Path, output: 
             str(output),
             str(report_path),
         ]
-        completed = subprocess.run(command, capture_output=True, text=True, timeout=240)
+        completed = _run_blender(command, tmp, 240)
         if completed.returncode != 0 or not output.is_file() or not report_path.is_file():
             detail = (completed.stderr or completed.stdout or "blender publication preparation failed").strip()
             raise CharacterAnalysisError(detail[-5000:])

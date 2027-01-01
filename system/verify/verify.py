@@ -60,11 +60,13 @@ try:
     ItemCatalog(ROOT).verify()
     from character_core.armor_equipment_export import verify_catalog
     verify_catalog(ROOT)
-    from mechanics import gathering, wood_carry, fishing, enchant, day_night
+    from mechanics import gathering, wood_carry, fishing, enchant, day_night, ore, entrances
     enchant.verify(ROOT)
     day_night.verify(ROOT)
     fishing.verify(ROOT)
     gathering.verify(ROOT)
+    ore.verify(ROOT)
+    entrances.verify(ROOT)
     wood_carry.verify(ROOT)
     from mechanics import settings as fireplace_settings
     fireplace_settings.verify(ROOT)

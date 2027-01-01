@@ -8,6 +8,7 @@ local icons = {
     table.freeze({effect="haste", name="Haste", grade="D", color=Color3.fromRGB(102,219,126), unit="ASPD", iconMask=table.freeze({"......#..",".....##..","..#..#...",".##.#..#.",".#.#..##.","#.#..##..","##..##...","#..##....","...#....."})}),
     table.freeze({effect="wind", name="Wind", grade="D", color=Color3.fromRGB(95,202,245), unit="Speed", iconMask=table.freeze({".........","..####...","......#..","#######..",".........",".#######.",".......#.","..#####..","........."})}),
 }
+local homeRunIcon = table.freeze({effect="home_run", name="Home Run", grade="Passive", color=Color3.fromRGB(250,193,80), unit="x Speed", iconMask=table.freeze({"#.......#","##..#..##",".#.###.#.",".#######.","..#####..","..##.##..","..##.##..","..#####..","........."})})
 local rows, byEffect, byId, families = {}, {}, {}, {}
 local grades = {"d","c","b","a","s","splus","ss","ssplus","sss","sssplus"}
 for _, icon in ipairs(icons) do
@@ -31,4 +32,10 @@ local function resolve(effect,level)
     if family then for _,row in ipairs(family) do if eligible(row,level) then return row end end end
     return nil
 end
-return table.freeze({Rows=table.freeze(rows), ByEffect=table.freeze(byEffect), ById=table.freeze(byId), Resolve=resolve, Eligible=eligible})
+-- Zone-owned buff cannot be resolved by a casting/purchase adapter.
+local homeRun=table.clone(assert(Balance.Skill("skill_home_run"), "Missing Home Run passive"))
+homeRun.color=homeRunIcon.color; homeRun.unit=homeRunIcon.unit; homeRun.iconMask=homeRunIcon.iconMask; homeRun.passive=true
+homeRun=table.freeze(homeRun)
+local hudRows=table.clone(rows); table.insert(hudRows,homeRun)
+return table.freeze({Rows=table.freeze(rows), HudRows=table.freeze(hudRows), HomeRun=homeRun,
+    ByEffect=table.freeze(byEffect), ById=table.freeze(byId), Resolve=resolve, Eligible=eligible})

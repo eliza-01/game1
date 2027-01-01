@@ -1,0 +1,427 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-29T15:26:08.734017+00:00",
+  "finished": true,
+  "items": {
+    "1hs_d_01": {
+      "name": "Ironbound Sword",
+      "grade": "D",
+      "reviewed": true
+    },
+    "1hs_d_02": {
+      "name": "Bronze Edge Sword",
+      "grade": "D",
+      "reviewed": false
+    },
+    "1hs_c_01": {
+      "name": "Sapphire Guard Sword",
+      "grade": "C",
+      "reviewed": true
+    },
+    "1hs_c_02": {
+      "name": "Ashen Fang Sword",
+      "grade": "C",
+      "reviewed": true
+    },
+    "1hs_b_01": {
+      "name": "Azure Crown Sword",
+      "grade": "B",
+      "reviewed": true
+    },
+    "1hs_b_02": {
+      "name": "Verdant Spire Sword",
+      "grade": "B",
+      "reviewed": true
+    },
+    "1hs_a_01": {
+      "name": "Crimson Guard Sword",
+      "grade": "A",
+      "reviewed": true
+    },
+    "1hs_a_02": {
+      "name": "Bloodthorn Sword",
+      "grade": "S",
+      "reviewed": true
+    },
+    "1hs_s_01": {
+      "name": "Frostflare Sword",
+      "grade": "S",
+      "reviewed": false
+    },
+    "1hs_s_02": {
+      "name": "Void Rune Sword",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "1hs_s_plus_01": {
+      "name": "Dawnwing Sword",
+      "grade": "S",
+      "reviewed": true
+    },
+    "1hs_s_plus_02": {
+      "name": "Infernal Spire Sword",
+      "grade": "S+",
+      "reviewed": false
+    },
+    "1hs_ss_01": {
+      "name": "Venom Drake Sword",
+      "grade": "S",
+      "reviewed": true
+    },
+    "1hs_ss_02": {
+      "name": "Mooncrest Sword",
+      "grade": "A",
+      "reviewed": true
+    },
+    "1hs_ss_plus_01": {
+      "name": "Phoenix Crown Sword",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "1hs_ss_plus_02": {
+      "name": "Amethyst Reaver Sword",
+      "grade": "S",
+      "reviewed": true
+    },
+    "1hs_sss_01": {
+      "name": "Sunburst Sword",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "1hs_sss_02": {
+      "name": "Glacier Crown Sword",
+      "grade": "S",
+      "reviewed": true
+    },
+    "1hs_sss_plus_01": {
+      "name": "Eclipse Sword",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "1hs_sss_plus_02": {
+      "name": "Wyrmheart Sword",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "2hs_d_01": {
+      "name": "Notched Iron Greatsword",
+      "grade": "D",
+      "reviewed": true
+    },
+    "2hs_d_02": {
+      "name": "Bronze Guard Greatsword",
+      "grade": "D",
+      "reviewed": true
+    },
+    "2hs_d_03": {
+      "name": "Stonebreaker Greatsword",
+      "grade": "D",
+      "reviewed": true
+    },
+    "2hs_d_04": {
+      "name": "Amber Cleaver Greatsword",
+      "grade": "D",
+      "reviewed": true
+    },
+    "2hs_c_01": {
+      "name": "Steel Spire Greatsword",
+      "grade": "C",
+      "reviewed": true
+    },
+    "2hs_c_02": {
+      "name": "Cobalt Edge Greatsword",
+      "grade": "C",
+      "reviewed": true
+    },
+    "2hs_c_03": {
+      "name": "Sapphire Warden Greatsword",
+      "grade": "C",
+      "reviewed": true
+    },
+    "2hs_c_04": {
+      "name": "Cinder Edge Greatsword",
+      "grade": "C",
+      "reviewed": true
+    },
+    "2hs_b_01": {
+      "name": "Azure Templar Greatsword",
+      "grade": "B",
+      "reviewed": true
+    },
+    "2hs_b_02": {
+      "name": "Thornwood Greatsword",
+      "grade": "B",
+      "reviewed": true
+    },
+    "2hs_a_01": {
+      "name": "Crimson Lance Greatsword",
+      "grade": "A",
+      "reviewed": true
+    },
+    "2hs_a_02": {
+      "name": "Emerald Bastion Greatsword",
+      "grade": "A",
+      "reviewed": true
+    },
+    "2hs_s_01": {
+      "name": "Icebreaker Greatsword",
+      "grade": "S",
+      "reviewed": true
+    },
+    "2hs_s_02": {
+      "name": "Abyssal Rune Greatsword",
+      "grade": "S",
+      "reviewed": true
+    },
+    "2hs_s_plus_01": {
+      "name": "Dawnshield Greatsword",
+      "grade": "S",
+      "reviewed": true
+    },
+    "2hs_s_plus_02": {
+      "name": "Magma Maw Greatsword",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "2hs_ss_01": {
+      "name": "Jade Reaver Greatsword",
+      "grade": "S",
+      "reviewed": true
+    },
+    "2hs_ss_02": {
+      "name": "Lunar Tide Greatsword",
+      "grade": "A",
+      "reviewed": true
+    },
+    "2hs_ss_plus_01": {
+      "name": "Firestorm Greatsword",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "2hs_ss_plus_02": {
+      "name": "Void Lattice Greatsword",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "2hs_sss_01": {
+      "name": "Helios Greatsword",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "2hs_sss_02": {
+      "name": "Astral Frost Greatsword",
+      "grade": "S",
+      "reviewed": true
+    },
+    "2hs_sss_plus_01": {
+      "name": "Twilight Fang Greatsword",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "2hs_sss_plus_02": {
+      "name": "Dragonfire Greatsword",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "bow_d_01": {
+      "name": "Copperwood Bow",
+      "grade": "D",
+      "reviewed": true
+    },
+    "bow_d_02": {
+      "name": "Thornbark Bow",
+      "grade": "D",
+      "reviewed": true
+    },
+    "bow_c_01": {
+      "name": "Silverwind Bow",
+      "grade": "C",
+      "reviewed": true
+    },
+    "bow_c_02": {
+      "name": "Emberhorn Bow",
+      "grade": "C",
+      "reviewed": true
+    },
+    "bow_b_01": {
+      "name": "Azure Arc Bow",
+      "grade": "B",
+      "reviewed": true
+    },
+    "bow_b_02": {
+      "name": "Vinewhisper Bow",
+      "grade": "B",
+      "reviewed": true
+    },
+    "bow_a_01": {
+      "name": "Crimson Wing Bow",
+      "grade": "A",
+      "reviewed": true
+    },
+    "bow_a_02": {
+      "name": "Bloodmoon Bow",
+      "grade": "S",
+      "reviewed": true
+    },
+    "bow_s_01": {
+      "name": "Frostshard Bow",
+      "grade": "S",
+      "reviewed": true
+    },
+    "bow_s_02": {
+      "name": "Amethyst Crescent Bow",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "bow_s_plus_01": {
+      "name": "Dawnfeather Bow",
+      "grade": "S",
+      "reviewed": true
+    },
+    "bow_s_plus_02": {
+      "name": "Hellfire Bow",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "bow_ss_01": {
+      "name": "Emerald Wyrm Bow",
+      "grade": "S",
+      "reviewed": true
+    },
+    "bow_ss_02": {
+      "name": "Lunar Bow",
+      "grade": "A",
+      "reviewed": true
+    },
+    "bow_ss_plus_01": {
+      "name": "Phoenix Bow",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "bow_ss_plus_02": {
+      "name": "Voidspire Bow",
+      "grade": "S",
+      "reviewed": true
+    },
+    "bow_sss_01": {
+      "name": "Solar Bow",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "bow_sss_02": {
+      "name": "Starlight Bow",
+      "grade": "S",
+      "reviewed": true
+    },
+    "bow_sss_plus_01": {
+      "name": "Eclipse Arc Bow",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "bow_sss_plus_02": {
+      "name": "Dragonflame Bow",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "dagger_d_01": {
+      "name": "Iron Shard Dagger",
+      "grade": "D",
+      "reviewed": true
+    },
+    "dagger_d_02": {
+      "name": "Bronze Fang Dagger",
+      "grade": "D",
+      "reviewed": true
+    },
+    "dagger_c_01": {
+      "name": "Sapphire Shard Dagger",
+      "grade": "C",
+      "reviewed": true
+    },
+    "dagger_c_02": {
+      "name": "Crescent Fang Dagger",
+      "grade": "C",
+      "reviewed": true
+    },
+    "dagger_b_01": {
+      "name": "Azure Diamond Dagger",
+      "grade": "B",
+      "reviewed": true
+    },
+    "dagger_b_02": {
+      "name": "Verdant Leaf Dagger",
+      "grade": "B",
+      "reviewed": true
+    },
+    "dagger_a_01": {
+      "name": "Ruby Crest Dagger",
+      "grade": "A",
+      "reviewed": true
+    },
+    "dagger_a_02": {
+      "name": "Bloodshade Dagger",
+      "grade": "S",
+      "reviewed": true
+    },
+    "dagger_s_01": {
+      "name": "Glacier Shard Dagger",
+      "grade": "S",
+      "reviewed": true
+    },
+    "dagger_s_02": {
+      "name": "Violet Moon Dagger",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "dagger_s_plus_01": {
+      "name": "Sunwing Dagger",
+      "grade": "S",
+      "reviewed": true
+    },
+    "dagger_s_plus_02": {
+      "name": "Hellthorn Dagger",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "dagger_ss_01": {
+      "name": "Emerald Scale Dagger",
+      "grade": "S",
+      "reviewed": true
+    },
+    "dagger_ss_02": {
+      "name": "Lunar Star Dagger",
+      "grade": "A",
+      "reviewed": true
+    },
+    "dagger_ss_plus_01": {
+      "name": "Phoenix Plume Dagger",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "dagger_ss_plus_02": {
+      "name": "Amethyst Lattice Dagger",
+      "grade": "S",
+      "reviewed": true
+    },
+    "dagger_sss_01": {
+      "name": "Suncrest Dagger",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "dagger_sss_02": {
+      "name": "Astral Shard Dagger",
+      "grade": "S",
+      "reviewed": true
+    },
+    "dagger_sss_plus_01": {
+      "name": "Eclipse Claw Dagger",
+      "grade": "S+",
+      "reviewed": true
+    },
+    "dagger_sss_plus_02": {
+      "name": "Dragon Scale Dagger",
+      "grade": "S+",
+      "reviewed": true
+    }
+  }
+}

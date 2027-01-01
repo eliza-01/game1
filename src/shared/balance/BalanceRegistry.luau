@@ -909,6 +909,7 @@ return table.freeze({
         }),
     }),
     ["monsterModels"] = table.freeze({
+        ["monster_0003"] = "wooden_guardian_02",
         ["monster_0011"] = "gremlin",
     }),
     ["monsterStub"] = "monster:gremlin",
@@ -2394,7 +2395,7 @@ return table.freeze({
             ["minLevel"] = 10,
             ["name"] = "Might",
             ["owner"] = "shared",
-            ["power"] = 24.0,
+            ["power"] = 24,
         }),
         table.freeze({
             ["cooldown"] = 601,
@@ -2478,7 +2479,7 @@ return table.freeze({
             ["minLevel"] = 80,
             ["name"] = "Might",
             ["owner"] = "shared",
-            ["power"] = 86.0,
+            ["power"] = 86,
         }),
         table.freeze({
             ["cooldown"] = 601,
@@ -2502,7 +2503,7 @@ return table.freeze({
             ["minLevel"] = 10,
             ["name"] = "Earth",
             ["owner"] = "shared",
-            ["power"] = 36.0,
+            ["power"] = 36,
         }),
         table.freeze({
             ["cooldown"] = 601,
@@ -2718,7 +2719,7 @@ return table.freeze({
             ["minLevel"] = 10,
             ["name"] = "Wind",
             ["owner"] = "shared",
-            ["power"] = 24.0,
+            ["power"] = 24,
         }),
         table.freeze({
             ["cooldown"] = 601,
@@ -2802,7 +2803,7 @@ return table.freeze({
             ["minLevel"] = 80,
             ["name"] = "Wind",
             ["owner"] = "shared",
-            ["power"] = 86.0,
+            ["power"] = 86,
         }),
         table.freeze({
             ["cooldown"] = 601,
@@ -2838,7 +2839,7 @@ return table.freeze({
             ["minLevel"] = 10,
             ["name"] = "Haste",
             ["owner"] = "shared",
-            ["power"] = 24.0,
+            ["power"] = 24,
         }),
         table.freeze({
             ["cooldown"] = 601,
@@ -2922,7 +2923,7 @@ return table.freeze({
             ["minLevel"] = 80,
             ["name"] = "Haste",
             ["owner"] = "shared",
-            ["power"] = 86.0,
+            ["power"] = 86,
         }),
         table.freeze({
             ["cooldown"] = 601,
@@ -2935,6 +2936,13 @@ return table.freeze({
             ["name"] = "Haste",
             ["owner"] = "shared",
             ["power"] = 103.2,
+        }),
+        table.freeze({
+            ["effect"] = "home_run",
+            ["id"] = "skill_home_run",
+            ["name"] = "Home Run",
+            ["owner"] = "shared",
+            ["power"] = 2,
         }),
     }),
     ["test"] = table.freeze({

@@ -7,7 +7,7 @@ local Assets = require(script.Parent:WaitForChild("CharacterSpawnAssets"))
 local Stats = require(script.Parent:WaitForChild("CharacterStatsService"))
 local Skin = require(Shared.rig:WaitForChild("SkinnedMeshConnection"))
 local Armor = {}
-local slots = {upper=true,lower=true,gloves=true,boots=true}
+local slots = {upper=true,lower=true,gloves=true,boots=true,armor=true}
 local busy = setmetatable({}, {__mode="k"})
 
 function Armor.ResolveItem(item)

@@ -11,7 +11,15 @@ from character_core.part_names import TOKEN, rig_family_and_gender
 from character_core.armor_readiness import describe_set
 from sqlite_connection import connect
 
-ARMOR_SLOTS = ('upper', 'lower', 'gloves', 'boots')
+MODULAR_ARMOR_SLOTS = ('upper', 'lower', 'gloves', 'boots')
+WHOLE_ARMOR_SLOT = 'armor'
+ARMOR_SLOTS = (*MODULAR_ARMOR_SLOTS, WHOLE_ARMOR_SLOT)
+
+
+def complete_equipment_slots(slots):
+    # A wearable set is either the complete legacy four pieces or one body mesh.
+    return frozenset(slots) in (frozenset(MODULAR_ARMOR_SLOTS), frozenset((WHOLE_ARMOR_SLOT,)))
+
 ARMOR_TYPES = ('light', 'heavy', 'magic')
 GENDERS = ('male', 'female')
 VARIANTS = ('unisex', *GENDERS)
@@ -180,8 +188,11 @@ class ArmorCatalog:
             db.execute('BEGIN IMMEDIATE')
             if not db.execute('SELECT 1 FROM armor_sets WHERE id=?', (set_id,)).fetchone():
                 raise ValueError('register the armor set first')
-            if db.execute('SELECT 1 FROM armor_pieces WHERE set_id=? AND slot=?', (set_id, slot)).fetchone():
+            existing = {row['slot'] for row in db.execute('SELECT slot FROM armor_pieces WHERE set_id=?', (set_id,))}
+            if slot in existing:
                 raise ValueError('this set already has a piece in that slot')
+            if (slot == WHOLE_ARMOR_SLOT and existing) or (WHOLE_ARMOR_SLOT in existing):
+                raise ValueError('whole armor and modular pieces cannot be combined in one set')
             db.execute('INSERT INTO armor_pieces(id,set_id,slot,display_name,created_at) VALUES(?,?,?,?,?)',
                        (key, set_id, slot, str(payload.get('displayName') or slot)[:120], now))
             db.execute('UPDATE armor_sets SET revision=revision+1,updated_at=? WHERE id=?', (now, set_id))
@@ -215,7 +226,7 @@ class ArmorCatalog:
         if mesh_id:
             if (not mesh or mesh['slot'] not in ARMOR_SLOTS or mesh['role'] != 'part'
                     or not mesh.get('mesh_family_id')):
-                raise ValueError('choose a registered m001 armor MeshPart')
+                raise ValueError('choose a registered armor MeshPart')
         with connect(self.db) as db:
             db.execute('PRAGMA foreign_keys=ON')
             db.execute('BEGIN IMMEDIATE')
@@ -260,6 +271,8 @@ class ArmorCatalog:
                 (set_id,))} if set_row else {}
         if not set_row:
             return {}, ['armor set not registered: ' + str(set_id)]
+        if WHOLE_ARMOR_SLOT in {piece['slot'] for piece in pieces} and len(pieces) != 1:
+            return {}, ['whole armor and modular pieces cannot be combined in one set']
         missing = []
         resolved = {}
         for piece in pieces:

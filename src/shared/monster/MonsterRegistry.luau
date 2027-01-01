@@ -59,10 +59,6 @@ return table.freeze({
 				["CritChance"] = 0,
 			}),
 			textures = table.freeze({
-				["mandragora_01_64x64_atlas"] = table.freeze({
-					assetId = "135100741696746",
-					sha256 = "e3b9d072661cae89870a01cdc3ae6fa3a99ba5ddd3df25c2a24e530105e39c07",
-				}),
 				["shared_atlas_71"] = table.freeze({
 					assetId = "121261299156061",
 					sha256 = "8970f79ddf43502d2b128139b6e254bbb405985f3e3075d079b50a84ab94be1d",
@@ -159,6 +155,37 @@ return table.freeze({
 				["wooden_guardian_01_128x64_atlas"] = table.freeze({
 					assetId = "133512610670109",
 					sha256 = "93f8ea5d7463f62a6f44d629af68ddf87c12fa46a50b5cbb877a6fb19f7c9115",
+				}),
+			}),
+		}),
+		["wooden_guardian_02"] = table.freeze({
+			slug = "wooden_guardian_02",
+			speciesSlug = "wooden_guardian",
+			modelSlug = "wooden_guardian_02",
+			modelVariant = 2,
+			nameEn = "Wooden Guardian",
+			nameRu = "Деревянный страж",
+			status = "PUBLISHED",
+			modelAssetId = "85232270677607",
+			serverStoragePath = "ServerStorage.monsters.wooden_guardian.model.wooden_guardian_02",
+			skeletonSignature = "c0fa250b2c33cf35edf9f0d85bf5759d70bf50f01f7ebe7f17eed032a9d8944d",
+			behavior = table.freeze({
+				aggressive = false,
+				aggroRadiusStuds = 16,
+				riseFromGround = false,
+				attackRadiusStuds = 6,
+			}),
+			stats = table.freeze({
+				["MaxHP"] = 100,
+				["Damage"] = 10,
+				["AttackSpeed"] = 100,
+				["RunSpeed"] = 50,
+				["CritChance"] = 0,
+			}),
+			textures = table.freeze({
+				["wooden_guardian_02_512x512_atlas"] = table.freeze({
+					assetId = "111827541358894",
+					sha256 = "fa710c9e0205edd1e9732c80e196330c92032f6b35fb5481702bbc36ff9c5adc",
 				}),
 			}),
 		}),

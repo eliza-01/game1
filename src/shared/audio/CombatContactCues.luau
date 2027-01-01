@@ -26,6 +26,7 @@ for mode, bank in pairs(banks) do
         return radius
     end
     if bank.actor then collect(bank.actor) end
+    if mode=="blunt" and bank.ore then collect(bank.ore) end
     worldRows[mode]=Surface.Bindings(bank)
     for _,ref in pairs(worldRows[mode]) do
         if (collect(ref) or 0)>0 then worldEnabled[mode]=true end
@@ -33,6 +34,11 @@ for mode, bank in pairs(banks) do
 end
 function Cues.HasWorld(mode)
     return worldEnabled[mode]==true
+end
+function Cues.Ore()
+    local bank=banks.blunt
+    local ref=bank and bank.ore
+    return ref and (radii[ref] or 0)>0 and ref or nil
 end
 function Cues.Actor(mode)
     local bank=banks[mode]
@@ -50,7 +56,7 @@ function Cues.Get(ref)
     return Data.cues[ref]
 end
 function Cues.Radius(ref) return Cues.Get(ref) and radii[ref] or 0 end
-local hasContacts=false
+local hasContacts=Cues.Ore()~=nil
 for mode in pairs(banks) do
     if Cues.Radius(Cues.Actor(mode))>0 or Cues.HasWorld(mode) then
         hasContacts=true

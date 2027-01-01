@@ -20,7 +20,7 @@ class HouseTeleportCameraM431(unittest.TestCase):
         debug = read('src/server/world/HouseSocketService.luau').split('function Service.TeleportDebug', 1)[1].split('function Service.Start', 1)[0]
         self.assertLess(elevator.index('if not targetFrame then'), elevator.index('Transfer.Apply(player, character, root, targetFrame)'))
         for move in (transfer, debug):
-            self.assertEqual(move.count('CameraSync.Align(player, character, targetFrame)'), 1)
+            self.assertEqual(move.count('CameraSync.Align(player, character, targetFrame'), 1)
             self.assertLess(move.index('character:PivotTo(targetFrame)'), move.index('CameraSync.Align'))
             self.assertLess(move.index('controller.FacingDirection = targetFrame.LookVector'), move.index('CameraSync.Align'))
             self.assertLess(move.index('root.AssemblyAngularVelocity = Vector3.zero'), move.index('CameraSync.Align'))
@@ -38,7 +38,7 @@ class HouseTeleportCameraM431(unittest.TestCase):
         self.assertIn('event.OnClientEvent:Connect(alignAfterTeleport)', client)
         self.assertLess(service.index('CharacterCameraSync.Start(remotes)'), service.index('Players.PlayerAdded:Connect'))
         self.assertIn('if player.Character ~= character then return end', server)
-        self.assertIn('event:FireClient(player, character, targetFrame.LookVector)', server)
+        self.assertIn('event:FireClient(player, character, targetFrame.LookVector, reason)', server)
         self.assertNotIn('OnServerEvent', server)
         self.assertNotIn('FireAllClients', server)
         self.assertNotIn('RunService', server)

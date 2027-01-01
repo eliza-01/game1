@@ -51,7 +51,7 @@ class TreeAndDebugM815(unittest.TestCase):
         attack = read('src/server/combat/AttackService.luau')
         apply = attack.split('local function applyMeleeArc', 1)[1].split('local function scheduleMeleeArc', 1)[0]
         self.assertLess(apply.index('AttackDamageResolver.Apply'), apply.index('GatheringService.TryHit'))
-        self.assertIn('if GatheringService and not session.gatheringContact and session.weaponType == "axe"', apply)
+        self.assertIn('if GatheringService and not session.gatheringContact and (session.weaponType == "axe" or session.weaponType == "")', apply)
         self.assertEqual(apply.count('GatheringService.TryHit'), 1)
         self.assertIn('session.gatheringContact = true\n        return false', apply)
         self.assertIn('collectAudio and hitCount == 0', apply)

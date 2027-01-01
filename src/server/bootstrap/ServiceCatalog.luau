@@ -94,6 +94,12 @@ function ServiceCatalog.Build(root: Instance)
         {name = "CharacterService", critical = true, dependsOn = {"EntityHitboxService", "AttackService"}, start = function()
             require(character:WaitForChild("CharacterService")).Start()
         end},
+        {name = "EntranceService", critical = false, dependsOn = {"CharacterService"}, start = function()
+            require(world:WaitForChild("EntranceService")).Start()
+        end},
+        {name = "VillagePortalService", critical = false, dependsOn = {"CharacterService"}, start = function()
+            require(world:WaitForChild("VillagePortalService")).Start()
+        end},
         {name = "FishingService", critical = false, dependsOn = {"CharacterService", "ItemInventoryService"}, start = function()
             if inventoryOwnsEquipment and not owned then require(root:WaitForChild("fishing"):WaitForChild("FishingService")).Start() end
         end},
@@ -102,6 +108,9 @@ function ServiceCatalog.Build(root: Instance)
         end},
         {name = "CharacterRegenerationService", critical = false, dependsOn = {"CharacterService"}, start = function()
             require(character:WaitForChild("CharacterRegenerationService")).Start()
+        end},
+        {name = "HomeRunService", critical = false, dependsOn = {"CharacterService"}, start = function()
+            require(character:WaitForChild("HomeRunService")).Start()
         end},
         {name = "CombatContactEvents", critical = false, start = function()
             require(root:WaitForChild("audio"):WaitForChild("CombatContactEvents")).Start()

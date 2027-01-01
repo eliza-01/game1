@@ -7,9 +7,11 @@
   const state = {catalog: null, domain: 'house', query: '', open: null, mode: new Map(), sources: new Map(), errors: new Map(), fireplaceSettings: null, fireplaceLimits: null, fireplaceBusy: false};
   state.mode.set('chest','settings');
   state.mode.set('woodcutting','settings');
+  state.mode.set('crystal-ore','settings');
   state.mode.set('fishing','settings');
   state.mode.set('enchant','settings');
   state.mode.set('day-night','settings');
+  state.mode.set('zone-entrances','settings');
   state.mode.set('windmill-02','settings');
   state.mode.set('gates-01','settings');
   state.mode.set('grass-02','settings');
@@ -35,7 +37,7 @@
   function setDomain(id) {
     if (!state.catalog?.domains.some(d => d.id === id)) return;
     state.domain = id;
-    state.open = id==='enchant'?'enchant':id==='time'?'day-night':null;
+    state.open = id==='enchant'?'enchant':id==='time'?'day-night':id==='entrances'?'zone-entrances':null;
     state.query = '';
     get('mechanics-search').value = '';
     try {localStorage.setItem(DOMAIN_KEY, id);} catch {}
@@ -303,6 +305,72 @@
       void renderWoodCarry(host);
     } catch(error){host.append(element('p','mx-error',error.message));}
   }
+  async function renderEntrances(host) {
+    host.append(element('p','mx-lead','Zone entrances / server-authoritative level access'));
+    try {
+      const response=await fetch('/api/mechanics/entrances-settings'),data=await response.json();
+      if(!response.ok||!data.settings)throw Error(data.error||`HTTP ${response.status}`);
+      if(!host.isConnected)return;
+      const form=element('form','mx-settings'),fields=new Map();
+      const labels={minimumLevel:'Minimum entry level',openingSpeed:'Opening / closing speed (studs/sec)'};
+      for(const [id,row] of Object.entries(data.settings)){
+        const section=element('section','mx-doc-section');
+        section.append(element('h4','',row.label),element('code','mx-token',id));
+        const grid=element('div','mx-setting-grid'),inputs={};
+        for(const [key,label] of Object.entries(labels)){
+          const field=element('label','mx-setting'),input=element('input');
+          input.type='number'; input.required=true; input.step=key==='minimumLevel'?'1':'any';
+          input.min=String(data.limits[key][0]);input.max=String(data.limits[key][1]);input.value=String(row[key]);
+          field.append(element('span','',label),input); grid.append(field); inputs[key]=input;
+        }
+        fields.set(id,inputs);section.append(grid);form.append(section);
+      }
+      const actions=element('div','mx-actions'),save=element('button','mx-switch active','Save entrances');
+      save.type='submit';actions.append(save,element('p','mx-footnote','Entry requires the minimum level. Exit always allowed. Save, Sync Studio and restart Play.'));
+      form.append(actions);host.append(form);
+      form.onsubmit=async event=>{
+        event.preventDefault();save.disabled=true;
+        try{
+          const settings=Object.fromEntries(Object.entries(data.settings).map(([id,row])=>[id,{label:row.label,minimumLevel:Number(fields.get(id).minimumLevel.value),openingSpeed:Number(fields.get(id).openingSpeed.value)}]));
+          const response=await fetch('/api/mechanics/entrances-settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings,expected:data.settings})});
+          const result=await response.json();if(!response.ok)throw Error(result.error||`HTTP ${response.status}`);
+          data.settings=result.settings;state.sources.delete('zone-entrances:entrances-settings');state.sources.delete('zone-entrances:entrances-registry');
+          status('Entrances saved; Studio Sync required.');
+        }catch(error){status(error.message,true)}finally{save.disabled=false}
+      };
+    }catch(error){host.append(element('p','mx-error',error.message));}
+  }
+  async function renderOre(host) {
+    host.append(element('p','mx-lead','Crystal Ore / Hands only / authored deposits'));
+    try {
+      const response=await fetch('/api/mechanics/ore-settings');const data=await response.json();
+      if(!response.ok||!data.settings)throw new Error(data.error||`HTTP ${response.status}`);
+      if(!host.isConnected)return;
+      const form=element('form','mx-settings'),grid=element('div','mx-setting-grid');
+      const labels={HitsToDeplete:'Hits to deplete',OrePerHit:'Ore per hit',RespawnSeconds:'Respawn seconds',ShardsPerHit:'Crystal shards per hit',NormalOreChance:'Iron ore chance (%)',CrystalOreChance:'Crystal ore chance (%)'};
+      for(const [key,value] of Object.entries(data.settings)){
+        const field=element('label','mx-setting'),input=element('input');input.type='number';input.name=key;input.required=true;input.step='1';
+        const [min,max]=data.limits[key];input.min=String(min);input.max=String(max);input.value=String(value);
+        field.append(element('span','mx-setting-name',labels[key]),input);grid.append(field);
+      }
+      const actions=element('div','mx-settings-actions'),save=element('button','primary','Save');save.type='submit';
+      const chanceNote=element('p','mx-footnote','');
+      const updateChances=()=>{
+        const normal=Number(form.elements.namedItem('NormalOreChance').value),crystal=form.elements.namedItem('CrystalOreChance');
+        const total=normal+Number(crystal.value);
+        crystal.setCustomValidity(total>100?'Total ore chance cannot exceed 100%':'');
+        chanceNote.textContent=total>100?'Total ore chance must be 100% or less.':`No loot: ${100-total}% per hit. One ore type per hit.`;
+      };
+      actions.append(save,element('p','mx-footnote','Whole deposit disappears after depletion. Empty hands only. Save, Sync Studio and restart Play.'));
+      form.append(grid,chanceNote,actions);host.append(form);form.addEventListener('input',updateChances);updateChances();
+      form.onsubmit=async event=>{event.preventDefault();updateChances();if(!form.reportValidity()||save.disabled)return;save.disabled=true;
+        try{const settings=Object.fromEntries(Object.keys(data.settings).map(k=>[k,Number(form.elements.namedItem(k).value)]));
+          const response=await fetch('/api/mechanics/ore-settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings,expected:data.settings})});
+          const result=await response.json();if(!response.ok)throw new Error(result.error||`HTTP ${response.status}`);
+          data.settings=result.settings;state.sources.delete('crystal-ore:ore-profile');status('Ore saved; Studio Sync required.');
+        }catch(error){status(error.message,true)}finally{save.disabled=false}};
+    }catch(error){host.append(element('p','mx-error',error.message));}
+  }
   function fishingCatchTable(data,inputs) {
     const section=element('section','mx-fishing-section mx-fishing-catch');
     section.append(element('h4','','Улов по уровням удочек'),element('p','mx-footnote','Шансы при успешном улове. Веса пересчитываются только среди доступных редкостей; — означает, что уровень удочки не позволяет выловить эту рыбу. Стартовый D (1) и D (10) сохраняют прежние пределы улова.'));
@@ -437,7 +505,7 @@
     const mode = state.mode.get(item.id) || 'brief';
     body.replaceChildren();
     const switcher = element('div', 'mx-switcher');
-    for (const [key, label] of [['brief','Кратко'], ['full','Полная карта'], ['scripts','Скрипты'], ...((item.id === 'fireplace' || item.id === 'woodcutting' || item.id === 'fishing' || item.id === 'enchant' || item.id === 'day-night' || ASSET_SETTINGS[item.id]) ? [['settings','Настройки']] : [])]) {
+    for (const [key, label] of [['brief','Кратко'], ['full','Полная карта'], ['scripts','Скрипты'], ...((item.id === 'fireplace' || item.id === 'woodcutting' || item.id === 'crystal-ore' || item.id === 'fishing' || item.id === 'enchant' || item.id === 'day-night' || item.id === 'zone-entrances' || ASSET_SETTINGS[item.id]) ? [['settings','Настройки']] : [])]) {
       switcher.append(makeButton(label, mode === key, () => selectMode(item, body, key)));
     }
     body.append(switcher);
@@ -469,6 +537,10 @@
       void window.Game1EnchantPresetEditor.render(content);
     } else if (mode === 'settings' && item.id === 'fishing') {
       void renderFishing(content);
+    } else if (mode === 'settings' && item.id === 'zone-entrances') {
+      void renderEntrances(content);
+    } else if (mode === 'settings' && item.id === 'crystal-ore') {
+      void renderOre(content);
     } else if (mode === 'settings' && item.id === 'woodcutting') {
       void renderGathering(content);
     } else if (mode === 'settings' && item.id === 'fireplace') {

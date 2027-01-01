@@ -151,8 +151,8 @@ class TintProfiles(unittest.TestCase):
         static=ROOT/'system/control-center/static'
         html=(static/'index.html').read_text(encoding='utf-8')
         js=(static/'monster-tint-profiles.js').read_text(encoding='utf-8')
-        self.assertIn('monster-tint-profiles.js?v=shared-tier-palette-1',html)
-        self.assertIn('monster-tint-profiles.css?v=shared-tier-palette-1',html)
+        self.assertIn('monster-tint-profiles.js?v=rarity-mesh-1',html)
+        self.assertIn('monster-tint-profiles.css?v=rarity-mesh-1',html)
         self.assertIn('data-mtp-toggle',js)
         self.assertIn('catalog?.profiles',js)
         self.assertIn('expectedRevision:row.revision',js)

@@ -33,7 +33,7 @@ for _,angle in ipairs({0,35,90,-90,135,180}) do
     close((reconstructed-point).Magnitude,0)
     assert(Profile.Near(a,point,0.01))
     assert(not Profile.Near(a,point+ba.normal*10,9))
-    for _,tile in ipairs({p.tileU,p.patternTile}) do
+    for _,tile in ipairs({p.tileU}) do
         local ta,tb=Profile.NativeTransform(ba,p,tile),Profile.NativeTransform(bb,p,tile)
         for _,now in ipairs({0,1.3,1000000000}) do
             local au,av=Profile.NativePhase(ta,now,1.1,0.04)
@@ -45,21 +45,10 @@ for _,angle in ipairs({0,35,90,-90,135,180}) do
     end
     local renderer=Renderer.new(p)
     for _,part in ipairs({a,b,lifted,other}) do renderer:Add(part,0) end
-    renderer.nextSpawn=100
-    renderer.ripples[1]={u=u,v=v,plane=ba,start=0,life=4,diameter=5,circle=false,opacity=0.42}
     renderer:Step(1,nil)
     local left,right=renderer.views[a],renderer.views[b]
-    local l,r=left.labels[1],right.labels[1]
-    assert(l and l.Visible and r and r.Visible)
-    assert(not renderer.views[lifted].labels[1] and not renderer.views[other].labels[1])
-    local function worldPos(bounds,label)
-        local u,v=Profile.ToWorld(bounds,(label.Position.X.Scale-0.5)*bounds.width,(label.Position.Y.Scale-0.5)*bounds.length)
-        return bounds.center+bounds.axisU*(u-bounds.u)+bounds.axisV*(v-bounds.v)
-    end
-    close((worldPos(ba,l)-worldPos(bb,r)).Magnitude,0)
-    assert(left.texture.Face=='Top' and right.gui.Face=='Top')
-    renderer.rng=Random.new(1);renderer:Spawn(2,{{part=a,view=left}},point)
-    assert(renderer.ripples[2] and renderer.ripples[2].plane==left.bounds)
+    assert(left.texture.Face=='Top' and right.texture.Face=='Top')
+    assert(not left.gui and not right.gui and not left.pattern and not right.pattern)
     renderer:Destroy()
 end
 -- Roll around world Z, not only pitch. +Z remains tangent to this vertical face.

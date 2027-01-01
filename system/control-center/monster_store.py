@@ -290,7 +290,10 @@ class MonsterStore:
             result['meshParts'] = mesh_policy.mesh_names(json.loads(result.get('skeleton_json') or '{}'))
         result["stats"] = self._stats(connection, result["slug"])
         result["behavior"] = self._behavior(connection, result["slug"])
-        result["status"] = self._status(result, [] if result.get('atlas_binding') else mesh_policy.active_textures(result))
+        active = [] if result.get('atlas_binding') else mesh_policy.active_textures(result)
+        if self.kind == 'monster':
+            result['activeTextureSlots'] = [t['slot'] for t in active]
+        result["status"] = self._status(result, active)
         if result.get('atlas_binding') and not result['atlas_binding']['current']:
             result['status'] = 'UPDATE_AVAILABLE' if result.get('model_asset_id') else 'LOCAL_ONLY'
         result["publicationUpgradeAvailable"] = bool(

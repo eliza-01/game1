@@ -1,15 +1,13 @@
 -- Versioned authoring contract. No vertex reads, no attack-time work.
 -- Runtime decoder for Studio Edit captures; no session-generated definitions.
 local HttpService = game:GetService("HttpService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local HeadResolver = require(ReplicatedStorage.Game1Shared.combat.SkeletonHeadResolver)
 local registryOk, Registry = pcall(require, script.Parent:WaitForChild("HitboxAssetRegistry"))
 local Definitions = {}
 local VERSION = 2
 local warned, accepted = {}, {}
 local byKey = {}
--- One quantization unit is 0.0001 studs / matrix coefficient. Allow two
--- units for world-coordinate float cancellation, not a different pose.
+-- One quantization unit is 0.0001 studs / matrix coefficient. The
+-- bone-local pose and rotations retain the same strict two-unit tolerance.
 local FRAME_TOLERANCE = 2
 
 local function path(instance, root)
@@ -45,8 +43,37 @@ local function boneMapping(mapping, root)
     return rows
 end
 
+-- Compare the mesh-local hierarchy directly. TransformedWorldCFrame loses
+-- sub-millistud precision when a rig is translated thousands of studs away,
+-- even when its authored Bone.CFrame and Transform are unchanged.
+local function relativePartFrame(basis, part)
+    if basis == part then return CFrame.identity end
+    local a, b = basis.CFrame, part.CFrame
+    return CFrame.new(a:VectorToObjectSpace(b.Position - a.Position))
+        * a.Rotation:ToObjectSpace(b.Rotation)
+end
+
+local function localPose(node, basis, cache)
+    local previous = cache[node]
+    if previous then return previous end
+    local value
+    if node:IsA("Bone") then
+        value = localPose(node.Parent, basis, cache) * node.CFrame * node.Transform
+    elseif node:IsA("Attachment") then
+        value = localPose(node.Parent, basis, cache) * node.CFrame
+    elseif node:IsA("BasePart") then
+        value = relativePartFrame(basis, node)
+    else
+        error("Unsupported bone parent: " .. node.ClassName)
+    end
+    cache[node] = value
+    return value
+end
+
 local function signature(binding, componentNames)
-    local basis = binding.records[1].meshPart.CFrame
+    local basisPart = binding.records[1].meshPart
+    local basis = basisPart.CFrame
+    local poseCache = {}
     local parts, seen = {}, {}
     for _, record in ipairs(binding.records) do
         -- Non-published or ambiguous identities cannot be persisted safely.
@@ -55,7 +82,7 @@ local function signature(binding, componentNames)
         end
         seen[record.path] = true
         table.insert(parts, {path(record.meshPart, binding.visual), record.geometryKey,
-            frame(basis:ToObjectSpace(record.meshPart.CFrame)), frame(CFrame.new(record.scale)),
+            frame(relativePartFrame(basisPart, record.meshPart)), frame(CFrame.new(record.scale)),
             boneMapping(record.bonesByName, binding.visual)})
     end
     local bones, bonePaths = {}, {}
@@ -85,13 +112,13 @@ local function signature(binding, componentNames)
             local encoded = HttpService:JSONEncode(namePath)
             if bonePaths[encoded] then return nil end
             bonePaths[encoded] = true
-            table.insert(bones, {encoded, frame(basis:ToObjectSpace(HeadResolver.TransformedBoneFrame(bone)))})
+            table.insert(bones, {encoded, frame(localPose(bone, basisPart, poseCache))})
         end
     end
     table.sort(bones, function(a, b) return a[1] < b[1] end)
     -- The exact oracle uses the root center (broad radius) and its up axis
     -- (head split), not the root AABB dimensions or horizontal axes.
-    local rootCenter = basis:PointToObjectSpace(binding.root.Position)
+    local rootCenter = basis:VectorToObjectSpace(binding.root.Position - basis.Position)
     local rootUp = basis:VectorToObjectSpace(binding.root.CFrame.UpVector)
     return {parts, bones, binding.headBone and path(binding.headBone, binding.visual) or {},
         binding.headParentBone and path(binding.headParentBone, binding.visual) or {},
@@ -160,15 +187,57 @@ local function same(a, b)
     return true
 end
 
-local function nearFrame(a, b)
+local function nearFrame(a, b, positionalSlack)
     if type(a) ~= "table" or type(b) ~= "table" or #a ~= 12 or #b ~= 12 then return false end
     for i = 1, 12 do
-        if not finite(a[i]) or not finite(b[i]) or math.abs(a[i] - b[i]) > FRAME_TOLERANCE then return false end
+        local tolerance = FRAME_TOLERANCE
+        if i <= 3 then tolerance = tolerance + (positionalSlack or 0) end
+        if not finite(a[i]) or not finite(b[i]) or math.abs(a[i] - b[i]) > tolerance then return false end
     end
     return true
 end
 
-local function compareSignature(a, b)
+-- Only a relative frame between distinct BaseParts still relies on world
+-- translation values. Their stored float32 positions have an unavoidable
+-- one-ULP difference bound per coordinate. Project that bound through the
+-- orthonormal basis; never widen rotation or same-part bone comparisons.
+local function partPositionSlack(basis, part)
+    if basis == part then return 0 end
+    local a, b = basis.Position, part.Position
+    local magnitude = math.max(1, math.abs(a.X), math.abs(a.Y), math.abs(a.Z),
+        math.abs(b.X), math.abs(b.Y), math.abs(b.Z))
+    local ulp = 2 ^ (math.floor(math.log(magnitude, 2)) - 23)
+    return math.ceil(math.sqrt(3) * ulp * 10000)
+end
+
+local function translationSlack(binding)
+    local basis = binding.records[1].meshPart
+    local parts, byPart = {}, {}
+    local bones = nil
+    local function slack(part)
+        if byPart[part] == nil then byPart[part] = partPositionSlack(basis, part) end
+        return byPart[part]
+    end
+    for i, record in ipairs(binding.records) do parts[i] = slack(record.meshPart) end
+    local function boneSlack(encoded)
+        -- The ordinary exact/near comparison needs no second traversal.
+        -- Build this lookup only for a candidate with translation drift.
+        if not bones then
+            bones = {}
+            for _, bone in ipairs(binding.visual:GetDescendants()) do
+                if bone:IsA("Bone") then
+                    local parent = bone.Parent
+                    while parent and not parent:IsA("BasePart") do parent = parent.Parent end
+                    if parent then bones[HttpService:JSONEncode(path(bone, binding.visual))] = slack(parent) end
+                end
+            end
+        end
+        return bones[encoded] or 0
+    end
+    return {parts = parts, bone = boneSlack}
+end
+
+local function compareSignature(a, b, slack)
     if type(a) ~= "table" or #a ~= 6 or type(a[1]) ~= "table" or type(a[2]) ~= "table"
         or type(a[6]) ~= "table" or #a[6] ~= 2 then return nil, "invalid signature" end
     if #a[1] ~= #b[1] then return nil, "mesh count" end
@@ -177,13 +246,13 @@ local function compareSignature(a, b)
         if not same(part[1], live[1]) or part[2] ~= live[2] then return nil, "mesh identity" end
         if not same(part[4], live[4]) then return nil, "mesh scale" end
         if not same(part[5], live[5]) then return nil, "mesh bone mapping" end
-        if not nearFrame(part[3], live[3]) then return nil, "mesh frame " .. i end
+        if not nearFrame(part[3], live[3], slack.parts[i]) then return nil, "mesh frame " .. i end
     end
     if #a[2] ~= #b[2] then return nil, "bone count" end
     for i, bone in ipairs(a[2]) do
         local live = b[2][i]
         if bone[1] ~= live[1] then return nil, "bone path" end
-        if not nearFrame(bone[2], live[2]) then
+        if not nearFrame(bone[2], live[2]) and not nearFrame(bone[2], live[2], slack.bone(bone[1])) then
             return nil, "bone pose " .. tostring(bone[1])
         end
     end
@@ -236,9 +305,10 @@ local function lookup(bucket, binding, sig)
     if exact and exact.ambiguous then return nil, "duplicate signature" end
     if exact then return decode(exact.definition, binding), "invalid bounds" end
     local matched, delta, reason = nil, nil, "signature mismatch"
+    local slack = translationSlack(binding)
     for _, row in pairs(bucket) do
         if row then
-            local distance, why = compareSignature(row.signature, sig)
+            local distance, why = compareSignature(row.signature, sig, slack)
             if distance then
                 if row.ambiguous then return nil, "duplicate nearby signature" end
                 if matched then return nil, "ambiguous nearby signatures" end
@@ -294,12 +364,13 @@ end
 local function lookupComponent(binding, bucket)
     if not bucket then return nil, "uncaptured component" end
     local exact, nearby, reason = nil, {}, nil
+    local slack = translationSlack(binding)
     for _, row in pairs(bucket) do
         local component = row.component
         if type(component) == "table" and type(component.dependencies) == "table" then
             local sig = signature(binding, component.dependencies)
             local delta, why
-            if sig then delta, why = compareSignature(row.signature, sig) end
+            if sig then delta, why = compareSignature(row.signature, sig, slack) end
             if delta then
                 local candidate = {row = row, delta = delta}
                 if same(row.signature, sig) then

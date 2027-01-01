@@ -19,6 +19,10 @@ A set may contain any subset of `upper`, `lower`, `gloves`, `boots`, including n
 
 `allowedGenders` is stored explicitly on each MeshPart. Mesh names suggest its initial selection at import; the catalog does not infer runtime permissions from names. A unisex variant is a *single* geometry/appearance pair eligible for both genders. Male or female variants override the unisex variant for the matching character gender; an explicitly incomplete override remains a draft rather than silently falling back.
 
+## Whole armor (single MeshPart)
+
+A set may instead use the exclusive logical slot `armor`: one complete skinned body/armor MeshPart and one Character atlas per gender variant. For example, `human_male_void_armor_01` (on `human_male_armature`) and `human_male_void_armor_01_1024x1024_atlas.png`. Use `<rig>_<male|female|common>_<style>_armor_<01..99>`, and publish the mesh and atlas through the existing Rig & Parts / Character Atlases workflow. In Armor Catalog, add Whole armor, assign the model and atlas for the intended gender, and save. This slot cannot coexist with upper/lower/gloves/boots in the same set. Head, eyes, brows and hair remain separate. Existing modular sets are unchanged. Starter assembly and equip/unequip both use the same shared carrier and bind contract.
+
 ## Authoring path
 
 1. Create Armor set (name + light/heavy/magic). The stats section is intentionally a stub.
@@ -32,7 +36,7 @@ The authoring database retains partial sets and pieces even when no Roblox asset
 
 ## FBX and face parts
 
-**Canonical geometry names:** `<rig>_<male|female|common>_mNNN_<slot>` for *all* character meshes. Slots: `upper`, `lower`, `gloves`, `boots`, `head`, `eye_l`, `eye_r`, `eyebrow_l`, `eyebrow_r`, `hair`. Examples: `human_male_m001_head`, `human_male_m001_eye_l`, `human_male_m001_eyebrow_r`, `human_female_m001_hair`. `m001` is scoped to the gendered mesh family; it is NOT an armor set, texture or published revision. `human_common_m001_*` suggests unisex compatibility; the saved `allowedGenders` field remains authoritative. **The prefix must match the actual rig profile**, e.g. `human_armature` with `human_*` meshes.
+**Canonical geometry names:** `<rig>_<male|female|common>_mNNN_<slot>` for modular and face character meshes (whole armor uses the separate standard above). Slots: `upper`, `lower`, `gloves`, `boots`, `head`, `eye_l`, `eye_r`, `eyebrow_l`, `eyebrow_r`, `hair`. Examples: `human_male_m001_head`, `human_male_m001_eye_l`, `human_male_m001_eyebrow_r`, `human_female_m001_hair`. `m001` is scoped to the gendered mesh family; it is NOT an armor set, texture or published revision. `human_common_m001_*` suggests unisex compatibility; the saved `allowedGenders` field remains authoritative. **The prefix must match the actual rig profile**, e.g. `human_armature` with `human_*` meshes.
 
 Each eye and eyebrow side is an independent component and published MeshPart. The Blender extractor **does not join** left and right islands, and Character assemblies select each side explicitly using face slots. Missing optional facial components are allowed; Head remains mandatory. Both parts share the canonical `rig_carrier` and Bone contract. The temporary combined-face compatibility presenter is removed. This is an intentional clean cutover; old `head_01_male`, `eyes_01`, `eyebrows_01`, `hair_03_common` cannot be selected in new v2 recipes and must be re-authored/re-registered (and republished if required).
 

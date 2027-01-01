@@ -267,7 +267,7 @@
   const impactKey=(mode,family)=>`${mode}:${impactSource(family)}:${impactFamily(family)}`;
   const impactValue=(mode,family)=>combatValue(mode,impactSource(family),impactFamily(family));
   const impactSuggestion=(mode,family)=>{const id=`:${family}_${mode}:hit`;return env.groups.some(g=>g.id===id&&g.events.includes('hit'))?id:'';};
-  const combatValue=(mode,source,family)=>combatDrafts[`${mode}:${source}:${family||''}`]??(source==='actor'?env.combat?.[mode]?.actor:env.combat?.[mode]?.[source]?.[family])??'';
+  const combatValue=(mode,source,family)=>combatDrafts[`${mode}:${source}:${family||''}`]??(source==='actor'||source==='ore'?env.combat?.[mode]?.[source]:env.combat?.[mode]?.[source]?.[family])??'';
   const dirtyEnvironment=()=>interactionEditor?.dirty()||assetLoopEditor?.dirty()||fishingEditor?.dirty()||progressionEditor?.dirty()||envDrafts.size||Object.keys(eventDrafts).length||Object.keys(materialDrafts).length||Object.keys(categoryDrafts).length||Object.keys(combatDrafts).length;
   const zoneDraft=()=>envDrafts.get(envZone)||{...defaults,...env?.zones[envZone]};
   const interactionPage=()=>page==='gameplay-interactions';
@@ -330,7 +330,7 @@
       el('environment-clear').disabled=!env.zones[envZone];
     }else if(combat){
       const pending=impactRows().reduce((n,f)=>n+combatModes.filter(m=>!impactValue(m,f)&&impactSuggestion(m,f)).length,0);
-      el('environment-fields').innerHTML=`<p class="sound-hint sound-wide">Impact profiles · confirmed contacts only. Blank = silent. Registered assets use Surface Material; native parts use their Material.</p><div class="sound-wide sound-impact-wrap"><table class="sound-impact-matrix"><thead><tr><th scope="col">Material</th>${combatModes.map(m=>`<th scope="col">${impactLabel(m)}<small>${escape((env.impactProfiles[m]||[]).join(' · '))}</small></th>`).join('')}</tr></thead><tbody>${impactRows().map(f=>`<tr><th scope="row">${impactLabel(f)}</th>${combatModes.map(m=>`<td>${groupSelect(impactKey(m,f),`${impactLabel(f)} · ${impactLabel(m)}`,'hit',impactValue(m,f),'None',true)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="sound-wide actions"><button type="button" data-impact-suggest ${pending?'':'disabled'}>Fill matching names · ${pending}</button></div><p class="sound-hint sound-wide">Common WAV: wood_slash_hit_01.wav. Fill matches only empty cells; Save applies the draft.</p>`;
+      el('environment-fields').innerHTML=`<p class="sound-hint sound-wide">Impact profiles · confirmed contacts only. Blank = silent. Registered assets use Surface Material; native parts use their Material.</p><div class="sound-wide sound-impact-wrap"><table class="sound-impact-matrix"><thead><tr><th scope="col">Material</th>${combatModes.map(m=>`<th scope="col">${impactLabel(m)}<small>${escape((env.impactProfiles[m]||[]).join(' · '))}</small></th>`).join('')}</tr></thead><tbody>${impactRows().map(f=>`<tr><th scope="row">${impactLabel(f)}</th>${combatModes.map(m=>`<td>${groupSelect(impactKey(m,f),`${impactLabel(f)} · ${impactLabel(m)}`,'hit',impactValue(m,f),'None',true)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="sound-wide sound-material-bank"><b>Gathering</b>${groupSelect('blunt:ore:','Crystal Ore / Hands','hit',combatValue('blunt','ore'),'None',true)}</div><div class="sound-wide actions"><button type="button" data-impact-suggest ${pending?'':'disabled'}>Fill matching names · ${pending}</button></div><p class="sound-hint sound-wide">Common WAV: wood_slash_hit_01.wav. Fill matches only empty cells; Save applies the draft.</p>`;
       el('environment-save').disabled=false;
     }else if(materials){
       el('environment-fields').innerHTML='<p class="sound-hint sound-wide">Common run-step groups · existing Timeline markers own timing. Blank = keep the Timeline sound. Registered assets use Surface Material; ordinary Roblox Parts use their native Material.</p>'+
@@ -387,7 +387,7 @@
       if(confirmMerge&&!confirm('Merge different Terrain / Assets sound groups? Review the selected groups and warnings.'))return;
       const confirmImpactMigration=env.impactMigration===true;
       if(confirmImpactMigration&&!confirm('Migrate Melee / Bow to Slash / Blunt / Pierce? Review the selected groups; Bow takes priority in Pierce.'))return;
-      const profile=Object.fromEntries(combatModes.map(mode=>[mode,{actor:combatValue(mode,'actor'),...Object.fromEntries(materialSources.map(source=>[source,Object.fromEntries(env.materialFamilies.map(family=>[family,combatValue(mode,source,family)]))]))}]));
+      const profile=Object.fromEntries(combatModes.map(mode=>[mode,{actor:combatValue(mode,'actor'),...(mode==='blunt'?{ore:combatValue(mode,'ore')}:{}),...Object.fromEntries(materialSources.map(source=>[source,Object.fromEntries(env.materialFamilies.map(family=>[family,combatValue(mode,source,family)]))]))}]));
       env=await api('/environment',{mode:'combat',profile,confirmMerge,confirmImpactMigration,revision:env.revision});combatDrafts={};
     }else if(page==='environment-materials'){
       const confirmMerge=Object.keys(env.mergeConflicts?.materials||{}).length>0;

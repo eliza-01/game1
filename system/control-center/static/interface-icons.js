@@ -23,7 +23,7 @@
   const node = id => document.getElementById(`gameplay-atlas-${id}`);
   let gameplayBusy = false, gameplayData = null, library = null, draft = {}, selected = 'Attack', atlasName = '';
   let sectionMode='gameplay', abilityKind='skills', abilityData={skills:[],buffs:[],debuffs:[]}, abilityGeneration=0, fallbackMasks=new Map(),buffFamilyKeys=new Map();
-  const buffEffects=new Set(['might','haste','earth','life','wind']);
+  const buffEffects=new Set(['might','haste','earth','life','wind','home_run']);
   const labels = {Attack:'Attack · mobile',Jump:'Jump · mobile',Aim:'Auto attack · mobile',WeaponMenu:'Weapon menu · desktop',dagger:'Weapon slot · dagger',sword:'Weapon slot · sword',bigsword:'Weapon slot · greatsword',bow:'Weapon slot · bow',DoorClosed:'Door · closed',DoorOpen:'Door · open',LockClosed:'Door lock · closed',LockOpen:'Door lock · open',AppearanceLockClosed:'Appearance · locked',AppearanceLockOpen:'Appearance · unlocked',Settings:'Settings',Save:'Appearance · save',Coins:'Gold · coins',wood:'Resource · wood',carrot:'Resource · carrot',onion:'Resource · onion',potato:'Resource · potato',meal:'Resource · meal',Skill1:'Skill slot 1',Skill2:'Skill slot 2',Skill3:'Skill slot 3',Skill4:'Skill slot 4'};
   Object.assign(labels,{SkillsToggle:'Skills',EmotesToggle:'Emotes',HotbarPage:'Quickbar page',FrameBadge:'Badge frame',
     InventoryToggle:'Inventory',QuestToggle:'Quest journal'});
@@ -238,14 +238,14 @@
     try{
       const [skills,balance,masks]=await Promise.all([request('/api/skills',{cache:'no-store'}),request('/api/balance',{cache:'no-store'}),
         fetch('buff-icons/catalog.json?v=547',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)]);
-      fallbackMasks=new Map((masks?.tiles||[]).map(t=>['status.skill_'+t.effect+'_d',t]));
+      fallbackMasks=new Map((masks?.tiles||[]).map(t=>['status.skill_'+t.effect+(t.grade==='Passive'?'':'_d'),t]));
       if(generation!==abilityGeneration||sectionMode!=='buffs')return;
       abilityData.skills=(skills.skills||[]).filter(r=>r.iconKey).map(r=>({key:r.iconKey,name:r.name?.['en-us']||r.id}));
       const rows=balance.balance?.skills||[];
       abilityData.buffs=rows.filter(r=>buffEffects.has(r.effect)).map(r=>({key:'status.'+r.id,name:r.name+(r.grade?' · '+r.grade:'')}));
       buffFamilyKeys=new Map();
       for(const row of rows.filter(r=>buffEffects.has(r.effect))){
-        const key='status.'+row.id,family='status.skill_'+row.effect+'_d';
+        const key='status.'+row.id,family=row.effect==='home_run'?key:'status.skill_'+row.effect+'_d';
         if(key!==family)buffFamilyKeys.set(key,family);
         if(fallbackMasks.has(family))fallbackMasks.set(key,fallbackMasks.get(family));
       }

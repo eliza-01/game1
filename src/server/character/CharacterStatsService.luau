@@ -71,6 +71,11 @@ local function recompute(character: Model)
         if stat == "RunSpeed" then
             local gain = tonumber((sources["skill-buffs"] or {}).RunSpeed) or 0
             character:SetAttribute("BuffGain_wind", if gain > 0 then gain else nil)
+            -- Location-owned Home Run multiplies the fully resolved run speed,
+            -- including weapon/armor and Wind, rather than snapshotting base speed.
+            local multiplier = tonumber((sources["home-run"] or {}).RunSpeedMultiplier) or 1
+            character:SetAttribute("BuffGain_home_run", if multiplier > 1 then resolved * (multiplier - 1) else nil)
+            resolved *= multiplier
         end
         character:SetAttribute(stat, resolved)
     end
@@ -85,6 +90,8 @@ end
 function Service.Initialize(character: Model, progressionLevel: number?)
 
     modifierSources[character] = {}
+    character:SetAttribute("BuffActive_home_run",nil)
+    character:SetAttribute("BuffGain_home_run",nil)
     local level = Balance.Level(progressionLevel or 1)
     setBase(character, "Level", level.level)
     setBase(character, "MaxHP", level.hp)

@@ -86,8 +86,7 @@ local function topVisual(part,child)
         and (not child.Adornee or child.Adornee==part)
 end
 local function liveVisual(child)
-    return not child.Archivable and (child.Name=="Game1WaterLiveBase" or child.Name=="Game1WaterLivePattern"
-        or child.Name=="Game1WaterLiveRipples")
+    return not child.Archivable and child.Name=="Game1WaterLiveBase"
 end
 local function clearTop(part)
     for _,child in ipairs(part:GetChildren()) do
@@ -142,6 +141,18 @@ local function remove(parts)
     History:SetWaypoint("Water Tuner remove")
 end
 function Tuner.new(plugin,toolbar)
+    local saved=plugin:GetSetting("Game1WaterPresets_v1")
+    if type(saved)=="table" then
+        local changed=false
+        for name,raw in pairs(saved) do
+            if type(raw)=="table" then
+                local normalized=Profile.Normalize(raw)
+                for key in pairs(raw) do if normalized[key]==nil then changed=true;break end end
+                saved[name]=normalized
+            end
+        end
+        if changed then plugin:SetSetting("Game1WaterPresets_v1",saved) end
+    end
     local button=toolbar:CreateButton("Game1WaterTuner","Author water groups in Studio","","Water Tuner")
     button.ClickableWhenViewportHidden=true
     local dock=plugin:CreateDockWidgetPluginGui("Game1WaterTuner_v1",DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,380,660,300,360))

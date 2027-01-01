@@ -2278,7 +2278,7 @@
       "effect": "might",
       "duration": 600,
       "cooldown": 601,
-      "power": 24.0,
+      "power": 24,
       "grade": "C",
       "minLevel": 10,
       "maxLevel": 19
@@ -2362,7 +2362,7 @@
       "effect": "might",
       "duration": 600,
       "cooldown": 601,
-      "power": 86.0,
+      "power": 86,
       "grade": "SSS",
       "minLevel": 80,
       "maxLevel": 89
@@ -2386,7 +2386,7 @@
       "effect": "earth",
       "duration": 600,
       "cooldown": 601,
-      "power": 36.0,
+      "power": 36,
       "grade": "C",
       "minLevel": 10,
       "maxLevel": 19
@@ -2602,7 +2602,7 @@
       "effect": "wind",
       "duration": 600,
       "cooldown": 601,
-      "power": 24.0,
+      "power": 24,
       "grade": "C",
       "minLevel": 10,
       "maxLevel": 19
@@ -2686,7 +2686,7 @@
       "effect": "wind",
       "duration": 600,
       "cooldown": 601,
-      "power": 86.0,
+      "power": 86,
       "grade": "SSS",
       "minLevel": 80,
       "maxLevel": 89
@@ -2722,7 +2722,7 @@
       "effect": "haste",
       "duration": 600,
       "cooldown": 601,
-      "power": 24.0,
+      "power": 24,
       "grade": "C",
       "minLevel": 10,
       "maxLevel": 19
@@ -2806,7 +2806,7 @@
       "effect": "haste",
       "duration": 600,
       "cooldown": 601,
-      "power": 86.0,
+      "power": 86,
       "grade": "SSS",
       "minLevel": 80,
       "maxLevel": 89
@@ -2822,10 +2822,18 @@
       "grade": "SSS+",
       "minLevel": 90,
       "maxLevel": 100
+    },
+    {
+      "id": "skill_home_run",
+      "name": "Home Run",
+      "owner": "shared",
+      "effect": "home_run",
+      "power": 2
     }
   ],
   "monsterModels": {
-    "monster_0011": "gremlin"
+    "monster_0011": "gremlin",
+    "monster_0003": "wooden_guardian_02"
   },
   "monsterStub": "monster:gremlin",
   "monsterLoot": {

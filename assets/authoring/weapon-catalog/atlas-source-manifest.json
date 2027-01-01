@@ -1,0 +1,2302 @@
+[
+  {
+    "file": "1hs/1hs_d_01_64x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_D_C.png",
+    "source_sha256": "3abea8a5ee68e72f90c01c59a60cf45299182a585fe77699171c3d9c18e4c438",
+    "position": 1,
+    "grade": "d",
+    "variant": 1,
+    "crop": [
+      179,
+      28,
+      269,
+      757
+    ],
+    "mirror_axis": 268,
+    "mode": "left_half",
+    "size": [
+      64,
+      512
+    ],
+    "sha256": "cdffc71753304c5e77f6ee8aa033a799d2523252cfa4d662bc332bb5e61a2484",
+    "icon": "item.weapon_1hs_d_01.png",
+    "currentPath": "weapon/1hs/sword/ironbound_sword_01/atlases/ironbound_sword_01_64x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_d_02_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_D_C.png",
+    "source_sha256": "3abea8a5ee68e72f90c01c59a60cf45299182a585fe77699171c3d9c18e4c438",
+    "position": 2,
+    "grade": "d",
+    "variant": 2,
+    "crop": [
+      573,
+      29,
+      674,
+      759
+    ],
+    "mirror_axis": 673,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "377083042943f4a6a65ef52ace7e88f15600d0aeec2b324ba459071c6d40baaa",
+    "icon": "item.weapon_1hs_d_02.png",
+    "currentPath": "weapon/1hs/sword/bronze_edge_sword_01/atlases/bronze_edge_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_c_01_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_D_C.png",
+    "source_sha256": "3abea8a5ee68e72f90c01c59a60cf45299182a585fe77699171c3d9c18e4c438",
+    "position": 3,
+    "grade": "c",
+    "variant": 1,
+    "crop": [
+      963,
+      24,
+      1083,
+      760
+    ],
+    "mirror_axis": 1082,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "62f91e2616d219a1dec565ac44d96da67a9c9524484ff2566dbecce09878464e",
+    "icon": "item.weapon_1hs_c_01.png",
+    "currentPath": "weapon/1hs/sword/sapphire_guard_sword_01/atlases/sapphire_guard_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_c_02_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_D_C.png",
+    "source_sha256": "3abea8a5ee68e72f90c01c59a60cf45299182a585fe77699171c3d9c18e4c438",
+    "position": 4,
+    "grade": "c",
+    "variant": 2,
+    "crop": [
+      1379,
+      24,
+      1500,
+      760
+    ],
+    "mirror_axis": 1499,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "f448e0d463db34a3053a584b623bc3ff9a96ff05d9fe021d18c3705c6606c604",
+    "icon": "item.weapon_1hs_c_02.png",
+    "currentPath": "weapon/1hs/sword/ashen_fang_sword_01/atlases/ashen_fang_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_b_01_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_B_A_02.png",
+    "source_sha256": "ac3cb49ef40d560362d2dc57949058178196af8e744dbb469697017fa839aa0d",
+    "position": 1,
+    "grade": "b",
+    "variant": 1,
+    "crop": [
+      147,
+      26,
+      261,
+      743
+    ],
+    "mirror_axis": 260,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "fb45cc3c08415fb649fdf3eb1bf6e531efc5895ed96aa43f894057ede5f934a2",
+    "icon": "item.weapon_1hs_b_01.png",
+    "currentPath": "weapon/1hs/sword/azure_crown_sword_01/atlases/azure_crown_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_b_02_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_B_A_02.png",
+    "source_sha256": "ac3cb49ef40d560362d2dc57949058178196af8e744dbb469697017fa839aa0d",
+    "position": 2,
+    "grade": "b",
+    "variant": 2,
+    "crop": [
+      553,
+      30,
+      682,
+      752
+    ],
+    "mirror_axis": 681,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "d117b71e52e02d7c5015346048bd86be85de146e19a9aa2db4a8973c0b194873",
+    "icon": "item.weapon_1hs_b_02.png",
+    "currentPath": "weapon/1hs/sword/verdant_spire_sword_01/atlases/verdant_spire_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_a_01_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_B_A_02.png",
+    "source_sha256": "ac3cb49ef40d560362d2dc57949058178196af8e744dbb469697017fa839aa0d",
+    "position": 3,
+    "grade": "a",
+    "variant": 1,
+    "crop": [
+      944,
+      19,
+      1097,
+      757
+    ],
+    "mirror_axis": 1096,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "460d05e0657a1c2e1d1a6a20ee8b8c928ec9b5a0b0077605630542bd14fc2381",
+    "icon": "item.weapon_1hs_a_01.png",
+    "currentPath": "weapon/1hs/sword/crimson_guard_sword_01/atlases/crimson_guard_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_a_02_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_B_A_02.png",
+    "source_sha256": "ac3cb49ef40d560362d2dc57949058178196af8e744dbb469697017fa839aa0d",
+    "position": 4,
+    "grade": "a",
+    "variant": 2,
+    "crop": [
+      1364,
+      21,
+      1521,
+      752
+    ],
+    "mirror_axis": 1520,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "3d20e6ff88a7d7dc83cdfb2bf8ac4c2a575deddd28ea2abf35a2aaa102ae8c0c",
+    "icon": "item.weapon_1hs_a_02.png",
+    "currentPath": "weapon/1hs/sword/bloodthorn_sword_01/atlases/bloodthorn_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_s_01_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_S_Splus_02.png",
+    "source_sha256": "f17a1555e4e767fa0fcaf0040608088b08ac453920378fa06716d49992179e9a",
+    "position": 1,
+    "grade": "s",
+    "variant": 1,
+    "crop": [
+      113,
+      18,
+      253,
+      761
+    ],
+    "mirror_axis": 252,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "702899b90daf208aff692d8b3e5e09933b325f46f3f946bbfd2f272dd4b5c122",
+    "icon": "item.weapon_1hs_s_01.png",
+    "currentPath": "weapon/1hs/sword/frostflare_sword_01/atlases/frostflare_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_s_02_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_S_Splus_02.png",
+    "source_sha256": "f17a1555e4e767fa0fcaf0040608088b08ac453920378fa06716d49992179e9a",
+    "position": 2,
+    "grade": "s",
+    "variant": 2,
+    "crop": [
+      518,
+      13,
+      665,
+      762
+    ],
+    "mirror_axis": 664,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "c2666f0c9a0c42d98a6bcdd9a0f793d143a51001dbad5df7b4882f2b48138ad2",
+    "icon": "item.weapon_1hs_s_02.png",
+    "currentPath": "weapon/1hs/sword/void_rune_sword_01/atlases/void_rune_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_s_plus_01_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_S_Splus_02.png",
+    "source_sha256": "f17a1555e4e767fa0fcaf0040608088b08ac453920378fa06716d49992179e9a",
+    "position": 3,
+    "grade": "s_plus",
+    "variant": 1,
+    "crop": [
+      942,
+      14,
+      1097,
+      763
+    ],
+    "mirror_axis": 1096,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "59bea0af635e846130e874632fb410e7be5a991e9be26d689072ade5e9994905",
+    "icon": "item.weapon_1hs_s_plus_01.png",
+    "currentPath": "weapon/1hs/sword/dawnwing_sword_01/atlases/dawnwing_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_s_plus_02_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_S_Splus_02.png",
+    "source_sha256": "f17a1555e4e767fa0fcaf0040608088b08ac453920378fa06716d49992179e9a",
+    "position": 4,
+    "grade": "s_plus",
+    "variant": 2,
+    "crop": [
+      1357,
+      12,
+      1529,
+      769
+    ],
+    "mirror_axis": 1528,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "b8d2f37848cc5af342243d91c81d617f89ab4e82bf2b599ec8cbd0475a499d87",
+    "icon": "item.weapon_1hs_s_plus_02.png",
+    "currentPath": "weapon/1hs/sword/infernal_spire_sword_01/atlases/infernal_spire_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_ss_01_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_SS_SSplus.png",
+    "source_sha256": "8adc640a9d62a94b6fb936afa0964edf754fac2258afa3dd328694ff667ac50d",
+    "position": 1,
+    "grade": "ss",
+    "variant": 1,
+    "crop": [
+      79,
+      8,
+      258,
+      776
+    ],
+    "mirror_axis": 257,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "715a5f1988a835fa28d36df3cff1497ac68acd96e68e761d880d5bdccf3d6746",
+    "icon": "item.weapon_1hs_ss_01.png",
+    "currentPath": "weapon/1hs/sword/venom_drake_sword_01/atlases/venom_drake_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_ss_02_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_SS_SSplus.png",
+    "source_sha256": "8adc640a9d62a94b6fb936afa0964edf754fac2258afa3dd328694ff667ac50d",
+    "position": 2,
+    "grade": "ss",
+    "variant": 2,
+    "crop": [
+      539,
+      7,
+      685,
+      773
+    ],
+    "mirror_axis": 684,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "b98a71faa1b12c33ff7025ca5bd13795a74c9d86aceac8f1cafde43860beb39a",
+    "icon": "item.weapon_1hs_ss_02.png",
+    "currentPath": "weapon/1hs/sword/mooncrest_sword_01/atlases/mooncrest_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_ss_plus_01_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_SS_SSplus.png",
+    "source_sha256": "8adc640a9d62a94b6fb936afa0964edf754fac2258afa3dd328694ff667ac50d",
+    "position": 3,
+    "grade": "ss_plus",
+    "variant": 1,
+    "crop": [
+      920,
+      10,
+      1097,
+      776
+    ],
+    "mirror_axis": 1096,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "67003012c24eb8b42ea975e63e9bb321be14f76f2724ad8a3c0f3de721293ed5",
+    "icon": "item.weapon_1hs_ss_plus_01.png",
+    "currentPath": "weapon/1hs/sword/phoenix_crown_sword_01/atlases/phoenix_crown_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_ss_plus_02_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_SS_SSplus.png",
+    "source_sha256": "8adc640a9d62a94b6fb936afa0964edf754fac2258afa3dd328694ff667ac50d",
+    "position": 4,
+    "grade": "ss_plus",
+    "variant": 2,
+    "crop": [
+      1345,
+      11,
+      1522,
+      774
+    ],
+    "mirror_axis": 1521,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "4e709921d5a72f4fd5cd254734e4894e50ea6ea3d6005b4492a1d60023b5ab19",
+    "icon": "item.weapon_1hs_ss_plus_02.png",
+    "currentPath": "weapon/1hs/sword/amethyst_reaver_sword_01/atlases/amethyst_reaver_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_sss_01_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_SSS_SSSplus.png",
+    "source_sha256": "97c5866d39d3de28d40a097feacdbf64237f9404ca5716ebaef244d0e0ffdb82",
+    "position": 1,
+    "grade": "sss",
+    "variant": 1,
+    "crop": [
+      74,
+      29,
+      237,
+      779
+    ],
+    "mirror_axis": 236,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "3873f1fcb7646bd85c7e240d986617570a5d39a2330e20c68fb5daf5267cedad",
+    "icon": "item.weapon_1hs_sss_01.png",
+    "currentPath": "weapon/1hs/sword/sunburst_sword_01/atlases/sunburst_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_sss_02_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_SSS_SSSplus.png",
+    "source_sha256": "97c5866d39d3de28d40a097feacdbf64237f9404ca5716ebaef244d0e0ffdb82",
+    "position": 2,
+    "grade": "sss",
+    "variant": 2,
+    "crop": [
+      495,
+      17,
+      661,
+      779
+    ],
+    "mirror_axis": 660,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "b95381b2809bd87028007f641d199e131662aca9b2f0901d48faa2f598cc35fd",
+    "icon": "item.weapon_1hs_sss_02.png",
+    "currentPath": "weapon/1hs/sword/glacier_crown_sword_01/atlases/glacier_crown_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_sss_plus_01_128x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_SSS_SSSplus.png",
+    "source_sha256": "97c5866d39d3de28d40a097feacdbf64237f9404ca5716ebaef244d0e0ffdb82",
+    "position": 3,
+    "grade": "sss_plus",
+    "variant": 1,
+    "crop": [
+      935,
+      15,
+      1093,
+      780
+    ],
+    "mirror_axis": 1092,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "24e3a179ba3d28b1aa5854e9e9c73c230e1a5a8f73a6993a9a623df537485721",
+    "icon": "item.weapon_1hs_sss_plus_01.png",
+    "currentPath": "weapon/1hs/sword/eclipse_sword_01/atlases/eclipse_sword_01_128x512_atlas.png"
+  },
+  {
+    "file": "1hs/1hs_sss_plus_02_256x512_atlas.png",
+    "source": "1_Eyesland_1H_Swords_SSS_SSSplus.png",
+    "source_sha256": "97c5866d39d3de28d40a097feacdbf64237f9404ca5716ebaef244d0e0ffdb82",
+    "position": 4,
+    "grade": "sss_plus",
+    "variant": 2,
+    "crop": [
+      1366,
+      18,
+      1704,
+      780
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "0ecdb45d09d648fe2e1c47971d54c3495a4208cebf9af024c49fe1e34247c5db",
+    "icon": "item.weapon_1hs_sss_plus_02.png",
+    "currentPath": "weapon/1hs/sword/wyrmheart_sword_01/atlases/wyrmheart_sword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_d_01_128x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_D_C_03.png",
+    "source_sha256": "a5240d0be9bbfe67b0c98d1d5e488668f0de87bbbe46520dacc75d2d7ef34844",
+    "position": 1,
+    "grade": "d",
+    "variant": 1,
+    "crop": [
+      134,
+      26,
+      344,
+      915
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "90ddeddd4caaac95298ba7f086348e2d202845d54f36324b77222fa1e26b8eba",
+    "icon": "item.weapon_2hs_d_01.png",
+    "currentPath": "weapon/2hs/notched_iron_greatsword_01/atlases/notched_iron_greatsword_01_128x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_d_02_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_D_C_03.png",
+    "source_sha256": "a5240d0be9bbfe67b0c98d1d5e488668f0de87bbbe46520dacc75d2d7ef34844",
+    "position": 2,
+    "grade": "d",
+    "variant": 2,
+    "crop": [
+      438,
+      27,
+      764,
+      915
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "792d7392f5bb29f4cf1fbcb3c053d84a8d96b51e4956f17920e3acb8ddd99102",
+    "icon": "item.weapon_2hs_d_02.png",
+    "currentPath": "weapon/2hs/bronze_guard_greatsword_01/atlases/bronze_guard_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_d_03_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_D_C.png",
+    "source_sha256": "5cff088336e97a2dd2bcd664f33c9e4395ac4062fc41b8d5478a8714a6ab7067",
+    "position": 1,
+    "grade": "d",
+    "variant": 3,
+    "crop": [
+      148,
+      10,
+      378,
+      780
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "8c464fb1f2f782b4b0bd72276f855211f91bbd0683c0e92dc795a97dbada5f7b",
+    "icon": "item.weapon_2hs_d_03.png",
+    "currentPath": "weapon/2hs/stonebreaker_greatsword_01/atlases/stonebreaker_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_d_04_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_D_C.png",
+    "source_sha256": "5cff088336e97a2dd2bcd664f33c9e4395ac4062fc41b8d5478a8714a6ab7067",
+    "position": 2,
+    "grade": "d",
+    "variant": 4,
+    "crop": [
+      533,
+      11,
+      795,
+      779
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "f177fe5cbcb98355da79caf5982a8ee786fc1f9f17e6cef185418b260f8cd574",
+    "icon": "item.weapon_2hs_d_04.png",
+    "currentPath": "weapon/2hs/amber_cleaver_greatsword_01/atlases/amber_cleaver_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_c_01_128x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_D_C_03.png",
+    "source_sha256": "a5240d0be9bbfe67b0c98d1d5e488668f0de87bbbe46520dacc75d2d7ef34844",
+    "position": 3,
+    "grade": "c",
+    "variant": 1,
+    "crop": [
+      817,
+      15,
+      943,
+      915
+    ],
+    "mirror_axis": 942,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "d7371b80232a15cc9f9928806ea5c6dba6a793503018f49c589db2a62ea6b546",
+    "icon": "item.weapon_2hs_c_01.png",
+    "currentPath": "weapon/2hs/steel_spire_greatsword_01/atlases/steel_spire_greatsword_01_128x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_c_02_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_D_C_03.png",
+    "source_sha256": "a5240d0be9bbfe67b0c98d1d5e488668f0de87bbbe46520dacc75d2d7ef34844",
+    "position": 4,
+    "grade": "c",
+    "variant": 2,
+    "crop": [
+      1192,
+      16,
+      1444,
+      915
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "38a08dbac2e2f097cebe154e4dce3f5a23f0d875305955ed360079015dd3ebc2",
+    "icon": "item.weapon_2hs_c_02.png",
+    "currentPath": "weapon/2hs/cobalt_edge_greatsword_01/atlases/cobalt_edge_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_c_03_128x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_D_C.png",
+    "source_sha256": "5cff088336e97a2dd2bcd664f33c9e4395ac4062fc41b8d5478a8714a6ab7067",
+    "position": 3,
+    "grade": "c",
+    "variant": 3,
+    "crop": [
+      923,
+      9,
+      1071,
+      780
+    ],
+    "mirror_axis": 1070,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "5b69097578519130195d86d443ea0b3cffc2ad41471b227d359d503df99144a8",
+    "icon": "item.weapon_2hs_c_03.png",
+    "currentPath": "weapon/2hs/sapphire_warden_greatsword_01/atlases/sapphire_warden_greatsword_01_128x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_c_04_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_D_C.png",
+    "source_sha256": "5cff088336e97a2dd2bcd664f33c9e4395ac4062fc41b8d5478a8714a6ab7067",
+    "position": 4,
+    "grade": "c",
+    "variant": 4,
+    "crop": [
+      1351,
+      8,
+      1626,
+      779
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "e48050bfdcba35da73a51e0ba0415587a76c88de76f36b476fc9f9ffbb8cf32f",
+    "icon": "item.weapon_2hs_c_04.png",
+    "currentPath": "weapon/2hs/cinder_edge_greatsword_01/atlases/cinder_edge_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_b_01_128x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_B_A_03.png",
+    "source_sha256": "53874fc6a47790b8e9e767cafd06c2b5e4f0b61d7262961aa06d44a40d904d7a",
+    "position": 1,
+    "grade": "b",
+    "variant": 1,
+    "crop": [
+      144,
+      8,
+      334,
+      912
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "89bbb49d927cf6b847381afd03718b8057113aed9bbc335253a841a00f0d1f4d",
+    "icon": "item.weapon_2hs_b_01.png",
+    "currentPath": "weapon/2hs/azure_templar_greatsword_01/atlases/azure_templar_greatsword_01_128x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_b_02_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_B_A_03.png",
+    "source_sha256": "53874fc6a47790b8e9e767cafd06c2b5e4f0b61d7262961aa06d44a40d904d7a",
+    "position": 2,
+    "grade": "b",
+    "variant": 2,
+    "crop": [
+      476,
+      14,
+      708,
+      911
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "9e1aef49acd673ccad1dbda826342cc29d84ddb1351cc92d240d8f0fd2bbd376",
+    "icon": "item.weapon_2hs_b_02.png",
+    "currentPath": "weapon/2hs/thornwood_greatsword_01/atlases/thornwood_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_a_01_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_B_A_03.png",
+    "source_sha256": "53874fc6a47790b8e9e767cafd06c2b5e4f0b61d7262961aa06d44a40d904d7a",
+    "position": 3,
+    "grade": "a",
+    "variant": 1,
+    "crop": [
+      794,
+      9,
+      1131,
+      907
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "2a53dffe02883ed2249acc11d40a86e4ce82b3ac48b3c5900596efa7db961791",
+    "icon": "item.weapon_2hs_a_01.png",
+    "currentPath": "weapon/2hs/crimson_lance_greatsword_01/atlases/crimson_lance_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_a_02_128x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_B_A_03.png",
+    "source_sha256": "53874fc6a47790b8e9e767cafd06c2b5e4f0b61d7262961aa06d44a40d904d7a",
+    "position": 4,
+    "grade": "a",
+    "variant": 2,
+    "crop": [
+      1184,
+      12,
+      1310,
+      907
+    ],
+    "mirror_axis": 1309,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "11a05f28498770ea69bfe269c1622985e8c67a731f38f07cb275216dd103055b",
+    "icon": "item.weapon_2hs_a_02.png",
+    "currentPath": "weapon/2hs/emerald_bastion_greatsword_01/atlases/emerald_bastion_greatsword_01_128x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_s_01_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_S_Splus_03.png",
+    "source_sha256": "79fd5d3b64f5e4739c4ed9b8b75d3118411060ea7094d3cee834e6e0d4a4e9b9",
+    "position": 1,
+    "grade": "s",
+    "variant": 1,
+    "crop": [
+      87,
+      14,
+      320,
+      909
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "e52ffdb90dee4b386abfd51f86d3ed1cd64d94708d14fb4319a3ab0d9fa4f60b",
+    "icon": "item.weapon_2hs_s_01.png",
+    "currentPath": "weapon/2hs/icebreaker_greatsword_01/atlases/icebreaker_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_s_02_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_S_Splus_03.png",
+    "source_sha256": "79fd5d3b64f5e4739c4ed9b8b75d3118411060ea7094d3cee834e6e0d4a4e9b9",
+    "position": 2,
+    "grade": "s",
+    "variant": 2,
+    "crop": [
+      435,
+      18,
+      716,
+      910
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "5652532412a64752842391be2125a8b09956f8c26f58626f9c9ccf863b54dabc",
+    "icon": "item.weapon_2hs_s_02.png",
+    "currentPath": "weapon/2hs/abyssal_rune_greatsword_01/atlases/abyssal_rune_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_s_plus_01_128x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_S_Splus_03.png",
+    "source_sha256": "79fd5d3b64f5e4739c4ed9b8b75d3118411060ea7094d3cee834e6e0d4a4e9b9",
+    "position": 3,
+    "grade": "s_plus",
+    "variant": 1,
+    "crop": [
+      811,
+      11,
+      955,
+      920
+    ],
+    "mirror_axis": 954,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "c6af58820fddaf55aa9c6cd4abba0edd9aefe0cfb7b892f55efc67fb5b0fff23",
+    "icon": "item.weapon_2hs_s_plus_01.png",
+    "currentPath": "weapon/2hs/dawnshield_greatsword_01/atlases/dawnshield_greatsword_01_128x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_s_plus_02_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_S_Splus_03.png",
+    "source_sha256": "79fd5d3b64f5e4739c4ed9b8b75d3118411060ea7094d3cee834e6e0d4a4e9b9",
+    "position": 4,
+    "grade": "s_plus",
+    "variant": 2,
+    "crop": [
+      1198,
+      21,
+      1468,
+      912
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "de7647c227fe014f9a4a6e28615718e528dc039c6a7d919fb07b25e93cc6f605",
+    "icon": "item.weapon_2hs_s_plus_02.png",
+    "currentPath": "weapon/2hs/magma_maw_greatsword_01/atlases/magma_maw_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_ss_01_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_SS_SSplus_03.png",
+    "source_sha256": "dbdf6b5a9491495aba50e977622b4ce01b04585bdc6bf941e9eb0324f26bca0e",
+    "position": 1,
+    "grade": "ss",
+    "variant": 1,
+    "crop": [
+      87,
+      13,
+      324,
+      925
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "6a1e90e310f813d8758543a496fe8a75ac018a246056551873d9f7b14d6045d3",
+    "icon": "item.weapon_2hs_ss_01.png",
+    "currentPath": "weapon/2hs/jade_reaver_greatsword_01/atlases/jade_reaver_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_ss_02_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_SS_SSplus_03.png",
+    "source_sha256": "dbdf6b5a9491495aba50e977622b4ce01b04585bdc6bf941e9eb0324f26bca0e",
+    "position": 2,
+    "grade": "ss",
+    "variant": 2,
+    "crop": [
+      449,
+      17,
+      743,
+      929
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "cf8092ab2bd0a099259ac28d1cae31998e0f861de58b0ac92c478a267dbfbcc5",
+    "icon": "item.weapon_2hs_ss_02.png",
+    "currentPath": "weapon/2hs/lunar_tide_greatsword_01/atlases/lunar_tide_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_ss_plus_01_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_SS_SSplus_03.png",
+    "source_sha256": "dbdf6b5a9491495aba50e977622b4ce01b04585bdc6bf941e9eb0324f26bca0e",
+    "position": 3,
+    "grade": "ss_plus",
+    "variant": 1,
+    "crop": [
+      799,
+      15,
+      1080,
+      930
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "97e461c03a55a61940574b631a3d7a9d7edec71b8d4eb6104b363330d2edd758",
+    "icon": "item.weapon_2hs_ss_plus_01.png",
+    "currentPath": "weapon/2hs/firestorm_greatsword_01/atlases/firestorm_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_ss_plus_02_128x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_SS_SSplus_03.png",
+    "source_sha256": "dbdf6b5a9491495aba50e977622b4ce01b04585bdc6bf941e9eb0324f26bca0e",
+    "position": 4,
+    "grade": "ss_plus",
+    "variant": 2,
+    "crop": [
+      1162,
+      5,
+      1311,
+      931
+    ],
+    "mirror_axis": 1310,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "afc6afef1050106564e7cfb6a74b0f587857a61ea3791158d7bdaa8c20fe5dbd",
+    "icon": "item.weapon_2hs_ss_plus_02.png",
+    "currentPath": "weapon/2hs/void_lattice_greatsword_01/atlases/void_lattice_greatsword_01_128x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_sss_01_64x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_SSS_SSSplus_03.png",
+    "source_sha256": "b41555d1daa2c0e2532fc84272710c73956e151bbe97a176c35f9514229d929f",
+    "position": 1,
+    "grade": "sss",
+    "variant": 1,
+    "crop": [
+      137,
+      6,
+      241,
+      933
+    ],
+    "mirror_axis": 240,
+    "mode": "left_half",
+    "size": [
+      64,
+      512
+    ],
+    "sha256": "d8cf0a02e961c67139427808e0b3326da322dda871db95fa94a82920b22958f1",
+    "icon": "item.weapon_2hs_sss_01.png",
+    "currentPath": "weapon/2hs/helios_greatsword_01/atlases/helios_greatsword_01_64x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_sss_02_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_SSS_SSSplus_03.png",
+    "source_sha256": "b41555d1daa2c0e2532fc84272710c73956e151bbe97a176c35f9514229d929f",
+    "position": 2,
+    "grade": "sss",
+    "variant": 2,
+    "crop": [
+      465,
+      7,
+      718,
+      933
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "8fe4fa20c950c79e6a5643e3a102d0217ef05f6aa37b107a269644d8dc778471",
+    "icon": "item.weapon_2hs_sss_02.png",
+    "currentPath": "weapon/2hs/astral_frost_greatsword_01/atlases/astral_frost_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_sss_plus_01_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_SSS_SSSplus_03.png",
+    "source_sha256": "b41555d1daa2c0e2532fc84272710c73956e151bbe97a176c35f9514229d929f",
+    "position": 3,
+    "grade": "sss_plus",
+    "variant": 1,
+    "crop": [
+      768,
+      17,
+      1106,
+      932
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "77463b3a9f1e93510389ce1eb857d44e22e071fc88a9737ad264522d7f866f15",
+    "icon": "item.weapon_2hs_sss_plus_01.png",
+    "currentPath": "weapon/2hs/twilight_fang_greatsword_01/atlases/twilight_fang_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "2hs/2hs_sss_plus_02_256x512_atlas.png",
+    "source": "2_Eyesland_2H_Greatswords_SSS_SSSplus_03.png",
+    "source_sha256": "b41555d1daa2c0e2532fc84272710c73956e151bbe97a176c35f9514229d929f",
+    "position": 4,
+    "grade": "sss_plus",
+    "variant": 2,
+    "crop": [
+      1154,
+      3,
+      1466,
+      932
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "b87751ee6aae187b68e8ecef950ad88dc5c71af46aa8e97e132752f8c86da0f6",
+    "icon": "item.weapon_2hs_sss_plus_02.png",
+    "currentPath": "weapon/2hs/dragonfire_greatsword_01/atlases/dragonfire_greatsword_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_d_01_128x512_atlas.png",
+    "source": "3_Eyesland_Bows_D_C.png",
+    "source_sha256": "bd2b3575f90a14ed957508cf2e51b3a66c3ba3bd3c83439f2ff23df0069ee6a1",
+    "position": 1,
+    "grade": "d",
+    "variant": 1,
+    "crop": [
+      130,
+      22,
+      327,
+      920
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "9b807d43890654eec61578abd0e8a77dfbfd9830e59f04e45b70e979a5818118",
+    "icon": "item.weapon_bow_d_01.png",
+    "currentPath": "weapon/bows/copperwood_bow_01/atlases/copperwood_bow_01_128x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_d_02_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_D_C.png",
+    "source_sha256": "bd2b3575f90a14ed957508cf2e51b3a66c3ba3bd3c83439f2ff23df0069ee6a1",
+    "position": 2,
+    "grade": "d",
+    "variant": 2,
+    "crop": [
+      456,
+      86,
+      725,
+      856
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "fe7762997c33ea0054644a2d9de66f3c820b7f36c76409c39578b8c1886775b3",
+    "icon": "item.weapon_bow_d_02.png",
+    "currentPath": "weapon/bows/thornbark_bow_01/atlases/thornbark_bow_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_c_01_128x512_atlas.png",
+    "source": "3_Eyesland_Bows_D_C.png",
+    "source_sha256": "bd2b3575f90a14ed957508cf2e51b3a66c3ba3bd3c83439f2ff23df0069ee6a1",
+    "position": 3,
+    "grade": "c",
+    "variant": 1,
+    "crop": [
+      831,
+      18,
+      1059,
+      933
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "ab1dd6309adfbe42f4d77c40ea5156bb782f5d4f374a9bbd151bc683a5d92ea3",
+    "icon": "item.weapon_bow_c_01.png",
+    "currentPath": "weapon/bows/silverwind_bow_01/atlases/silverwind_bow_01_128x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_c_02_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_D_C.png",
+    "source_sha256": "bd2b3575f90a14ed957508cf2e51b3a66c3ba3bd3c83439f2ff23df0069ee6a1",
+    "position": 4,
+    "grade": "c",
+    "variant": 2,
+    "crop": [
+      1153,
+      14,
+      1450,
+      934
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "fb4175a21db3f9da595a126d871850081bc06baf689977c95c88da16f1d761a3",
+    "icon": "item.weapon_bow_c_02.png",
+    "currentPath": "weapon/bows/emberhorn_bow_01/atlases/emberhorn_bow_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_b_01_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_B_A.png",
+    "source_sha256": "84d8b4a4ad1ea75944c72f66151f4de6b6cbebfd6f21746bbf423ec6e77d9de4",
+    "position": 1,
+    "grade": "b",
+    "variant": 1,
+    "crop": [
+      81,
+      13,
+      339,
+      875
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "0a6198991321ca963545709c2b8978f142c1911e4b177acde64fba1ffeba4c6c",
+    "icon": "item.weapon_bow_b_01.png",
+    "currentPath": "weapon/bows/azure_arc_bow_01/atlases/azure_arc_bow_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_b_02_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_B_A.png",
+    "source_sha256": "84d8b4a4ad1ea75944c72f66151f4de6b6cbebfd6f21746bbf423ec6e77d9de4",
+    "position": 2,
+    "grade": "b",
+    "variant": 2,
+    "crop": [
+      419,
+      28,
+      679,
+      853
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "02fa895b5e3ae5002d734ac23774e2306a5ed6c22ae1560a894031249f730bed",
+    "icon": "item.weapon_bow_b_02.png",
+    "currentPath": "weapon/bows/vinewhisper_bow_01/atlases/vinewhisper_bow_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_a_01_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_B_A.png",
+    "source_sha256": "84d8b4a4ad1ea75944c72f66151f4de6b6cbebfd6f21746bbf423ec6e77d9de4",
+    "position": 3,
+    "grade": "a",
+    "variant": 1,
+    "crop": [
+      776,
+      7,
+      1076,
+      879
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "9402ac919209643a282cbbb679b3efa897b8d08d989b511d068e4dfa4442a223",
+    "icon": "item.weapon_bow_a_01.png",
+    "currentPath": "weapon/bows/crimson_wing_bow_01/atlases/crimson_wing_bow_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_a_02_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_B_A.png",
+    "source_sha256": "84d8b4a4ad1ea75944c72f66151f4de6b6cbebfd6f21746bbf423ec6e77d9de4",
+    "position": 4,
+    "grade": "a",
+    "variant": 2,
+    "crop": [
+      1149,
+      6,
+      1451,
+      876
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "9d3f249ba318e910207a0e7d2622fc160f9d02bb9d55b9ca169ae4e15adce5df",
+    "icon": "item.weapon_bow_a_02.png",
+    "currentPath": "weapon/bows/bloodmoon_bow_01/atlases/bloodmoon_bow_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_s_01_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_S_Splus.png",
+    "source_sha256": "f698d39bf0dee292d014fb27d37edd6fbe234815f752b5467fe298c8fd75aa10",
+    "position": 1,
+    "grade": "s",
+    "variant": 1,
+    "crop": [
+      69,
+      18,
+      364,
+      894
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "f20c3db832f56b162482a51d4d8d9375a53dfe5f418f8c5c8b8e97f94e52ccea",
+    "icon": "item.weapon_bow_s_01.png",
+    "currentPath": "weapon/bows/frostshard_bow_01/atlases/frostshard_bow_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_s_02_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_S_Splus.png",
+    "source_sha256": "f698d39bf0dee292d014fb27d37edd6fbe234815f752b5467fe298c8fd75aa10",
+    "position": 2,
+    "grade": "s",
+    "variant": 2,
+    "crop": [
+      424,
+      17,
+      711,
+      885
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "25bdcfe25146d4685bc52b60934e410e3e6015470933b1cd4bbe94eee2679a72",
+    "icon": "item.weapon_bow_s_02.png",
+    "currentPath": "weapon/bows/amethyst_crescent_bow_01/atlases/amethyst_crescent_bow_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_s_plus_01_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_S_Splus.png",
+    "source_sha256": "f698d39bf0dee292d014fb27d37edd6fbe234815f752b5467fe298c8fd75aa10",
+    "position": 3,
+    "grade": "s_plus",
+    "variant": 1,
+    "crop": [
+      777,
+      0,
+      1102,
+      910
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "6382e990d204a94032288ab844dca217c5e4a65f1110302a1d5295d4042c7f7a",
+    "icon": "item.weapon_bow_s_plus_01.png",
+    "currentPath": "weapon/bows/dawnfeather_bow_01/atlases/dawnfeather_bow_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_s_plus_02_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_S_Splus.png",
+    "source_sha256": "f698d39bf0dee292d014fb27d37edd6fbe234815f752b5467fe298c8fd75aa10",
+    "position": 4,
+    "grade": "s_plus",
+    "variant": 2,
+    "crop": [
+      1145,
+      15,
+      1469,
+      892
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "e1303e17e41b88f3d49f01a5550a00959affcd5abdb3aeb92e8fa81fa6a67b50",
+    "icon": "item.weapon_bow_s_plus_02.png",
+    "currentPath": "weapon/bows/hellfire_bow_01/atlases/hellfire_bow_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_ss_01_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_SS_SSplus.png",
+    "source_sha256": "aff499af23bfb0c8be701674e1f7cf28431597939e4edc11af61c30184e45c3f",
+    "position": 1,
+    "grade": "ss",
+    "variant": 1,
+    "crop": [
+      121,
+      8,
+      413,
+      772
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "af65f3e5ac7332836faf8be11e25d78812884af0fdf81f1a9649f5e194472764",
+    "icon": "item.weapon_bow_ss_01.png",
+    "currentPath": ".Image Assets/weapons/archive/был выбор в пользу tripo/bow_ss_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_ss_02_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_SS_SSplus.png",
+    "source_sha256": "aff499af23bfb0c8be701674e1f7cf28431597939e4edc11af61c30184e45c3f",
+    "position": 2,
+    "grade": "ss",
+    "variant": 2,
+    "crop": [
+      527,
+      8,
+      807,
+      779
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "3afbf3d51245cd76a568462210b5be59617366dd965f616fa0d3055d89065669",
+    "icon": "item.weapon_bow_ss_02.png",
+    "currentPath": ".Image Assets/weapons/archive/был выбор в пользу tripo/bow_ss_02_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_ss_plus_01_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_SS_SSplus.png",
+    "source_sha256": "aff499af23bfb0c8be701674e1f7cf28431597939e4edc11af61c30184e45c3f",
+    "position": 3,
+    "grade": "ss_plus",
+    "variant": 1,
+    "crop": [
+      948,
+      7,
+      1249,
+      783
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "bba383c599a766f1cd623a6b03fbf598460b62ff452dd33ebf58678430cb904b",
+    "icon": "item.weapon_bow_ss_plus_01.png",
+    "currentPath": ".Image Assets/weapons/archive/был выбор в пользу tripo/bow_ss_plus_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_ss_plus_02_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_SS_SSplus.png",
+    "source_sha256": "aff499af23bfb0c8be701674e1f7cf28431597939e4edc11af61c30184e45c3f",
+    "position": 4,
+    "grade": "ss_plus",
+    "variant": 2,
+    "crop": [
+      1374,
+      5,
+      1679,
+      780
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "c3ff5a73e31aa235c4079bb16e3beff08a8cbe2c7d084e0bd3d11944f74d7be9",
+    "icon": "item.weapon_bow_ss_plus_02.png",
+    "currentPath": ".Image Assets/weapons/archive/был выбор в пользу tripo/bow_ss_plus_02_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_sss_01_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_SSS_SSSplus.png",
+    "source_sha256": "6121d4f2a1d5c815b3308c706dc2c77ed92b7f814c30e138bc436c565ce07511",
+    "position": 1,
+    "grade": "sss",
+    "variant": 1,
+    "crop": [
+      20,
+      7,
+      368,
+      874
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "ae1203563750e666726b71fd0a141376b034efe5008e2f2233412b5151fbe87e",
+    "icon": "item.weapon_bow_sss_01.png",
+    "currentPath": ".Image Assets/weapons/archive/был выбор в пользу tripo/bow_sss_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_sss_02_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_SSS_SSSplus.png",
+    "source_sha256": "6121d4f2a1d5c815b3308c706dc2c77ed92b7f814c30e138bc436c565ce07511",
+    "position": 2,
+    "grade": "sss",
+    "variant": 2,
+    "crop": [
+      414,
+      6,
+      776,
+      873
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "ebfe1accd5b156d84dbb06efe43440d33ab4e4d933700f4752bb82ca4b619227",
+    "icon": "item.weapon_bow_sss_02.png",
+    "currentPath": ".Image Assets/weapons/archive/был выбор в пользу tripo/bow_sss_02_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_sss_plus_01_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_SSS_SSSplus.png",
+    "source_sha256": "6121d4f2a1d5c815b3308c706dc2c77ed92b7f814c30e138bc436c565ce07511",
+    "position": 3,
+    "grade": "sss_plus",
+    "variant": 1,
+    "crop": [
+      802,
+      13,
+      1179,
+      873
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "4d4cd3e1aad4b84fcf18dcb3b2f5275737343e87da44b1b8a67aef75402e62ec",
+    "icon": "item.weapon_bow_sss_plus_01.png",
+    "currentPath": ".Image Assets/weapons/archive/был выбор в пользу tripo/bow_sss_plus_01_256x512_atlas.png"
+  },
+  {
+    "file": "bow/bow_sss_plus_02_256x512_atlas.png",
+    "source": "3_Eyesland_Bows_SSS_SSSplus.png",
+    "source_sha256": "6121d4f2a1d5c815b3308c706dc2c77ed92b7f814c30e138bc436c565ce07511",
+    "position": 4,
+    "grade": "sss_plus",
+    "variant": 2,
+    "crop": [
+      1236,
+      6,
+      1593,
+      876
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "0297efedc5e970b67f60f6bc4e8924f7b44b89f347ae2fa5df839279aece94fa",
+    "icon": "item.weapon_bow_sss_plus_02.png",
+    "currentPath": ".Image Assets/weapons/archive/был выбор в пользу tripo/bow_sss_plus_02_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_d_01_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_D_C.png",
+    "source_sha256": "67936f92721d2e83f81a7a4edc0c49066affe1606658563cd01cb52d6cbf6517",
+    "position": 1,
+    "grade": "d",
+    "variant": 1,
+    "crop": [
+      152,
+      20,
+      400,
+      755
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "35554a71fffb5a2ecca6b225d7d6422f12e202d90f4ed58837823382ac742042",
+    "icon": "item.weapon_dagger_d_01.png",
+    "currentPath": "weapon/1hs/dagger/iron_shard_dagger_01/atlases/iron_shard_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_d_02_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_D_C.png",
+    "source_sha256": "67936f92721d2e83f81a7a4edc0c49066affe1606658563cd01cb52d6cbf6517",
+    "position": 2,
+    "grade": "d",
+    "variant": 2,
+    "crop": [
+      536,
+      15,
+      815,
+      758
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "045e24b819d5a331911646d5bbee68e47559031aff13c5df262fa480fa78da1f",
+    "icon": "item.weapon_dagger_d_02.png",
+    "currentPath": "weapon/1hs/dagger/bronze_fang_dagger_01/atlases/bronze_fang_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_c_01_128x512_atlas.png",
+    "source": "4_Eyesland_Daggers_D_C.png",
+    "source_sha256": "67936f92721d2e83f81a7a4edc0c49066affe1606658563cd01cb52d6cbf6517",
+    "position": 3,
+    "grade": "c",
+    "variant": 1,
+    "crop": [
+      922,
+      14,
+      1061,
+      758
+    ],
+    "mirror_axis": 1060,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "ae2f74014dbbbbdaa277983e78a077fed8e84bb05c726944361bd9c024e67f6b",
+    "icon": "item.weapon_dagger_c_01.png",
+    "currentPath": "weapon/1hs/dagger/sapphire_shard_dagger_01/atlases/sapphire_shard_dagger_01_128x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_c_02_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_D_C.png",
+    "source_sha256": "67936f92721d2e83f81a7a4edc0c49066affe1606658563cd01cb52d6cbf6517",
+    "position": 4,
+    "grade": "c",
+    "variant": 2,
+    "crop": [
+      1311,
+      26,
+      1596,
+      754
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "774cff6c9fa99ebc3d1f8ff67762764c4883ca3b44f0d22b30834459fbeb1ffc",
+    "icon": "item.weapon_dagger_c_02.png",
+    "currentPath": "weapon/1hs/dagger/crescent_fang_dagger_01/atlases/crescent_fang_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_b_01_128x512_atlas.png",
+    "source": "4_Eyesland_Daggers_B_A.png",
+    "source_sha256": "be02f2d9746f172832d4c141a9d87b93f57b04953b63481a693dd89cea95d6b3",
+    "position": 1,
+    "grade": "b",
+    "variant": 1,
+    "crop": [
+      146,
+      37,
+      293,
+      767
+    ],
+    "mirror_axis": 292,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "6a08b868231b4a31ad2e470f435cca387937da264504c617c51c9f6cd5103270",
+    "icon": "item.weapon_dagger_b_01.png",
+    "currentPath": "weapon/1hs/dagger/azure_diamond_dagger_01/atlases/azure_diamond_dagger_01_128x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_b_02_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_B_A.png",
+    "source_sha256": "be02f2d9746f172832d4c141a9d87b93f57b04953b63481a693dd89cea95d6b3",
+    "position": 2,
+    "grade": "b",
+    "variant": 2,
+    "crop": [
+      551,
+      14,
+      816,
+      767
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "0aab5a29906a7a7a2da2b9ca1ae3b0a86b58a3eec0a59e7cc2468978ca797947",
+    "icon": "item.weapon_dagger_b_02.png",
+    "currentPath": "weapon/1hs/dagger/verdant_leaf_dagger_01/atlases/verdant_leaf_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_a_01_128x512_atlas.png",
+    "source": "4_Eyesland_Daggers_B_A.png",
+    "source_sha256": "be02f2d9746f172832d4c141a9d87b93f57b04953b63481a693dd89cea95d6b3",
+    "position": 3,
+    "grade": "a",
+    "variant": 1,
+    "crop": [
+      934,
+      13,
+      1082,
+      767
+    ],
+    "mirror_axis": 1081,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "aedb4d4b408855e98adc1b963e45e7728cb172336ad2335c217838e5cdbafd09",
+    "icon": "item.weapon_dagger_a_01.png",
+    "currentPath": "weapon/1hs/dagger/ruby_crest_dagger_01/atlases/ruby_crest_dagger_01_128x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_a_02_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_B_A.png",
+    "source_sha256": "be02f2d9746f172832d4c141a9d87b93f57b04953b63481a693dd89cea95d6b3",
+    "position": 4,
+    "grade": "a",
+    "variant": 2,
+    "crop": [
+      1334,
+      13,
+      1612,
+      767
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "599c6743e1ae9b41a033da0ad0b0e38d698bb77c013a19676bb46c8603c65feb",
+    "icon": "item.weapon_dagger_a_02.png",
+    "currentPath": "weapon/1hs/dagger/bloodshade_dagger_01/atlases/bloodshade_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_s_01_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_S_Splus.png",
+    "source_sha256": "31bbffae081f29f0f0f3faaac9ddf035948889d28467651343f3cff15d5ed5be",
+    "position": 1,
+    "grade": "s",
+    "variant": 1,
+    "crop": [
+      138,
+      13,
+      403,
+      779
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "98765f36f95fb3777e04f955c08b258e2751a1cacfc321d348a8f33f43e17db8",
+    "icon": "item.weapon_dagger_s_01.png",
+    "currentPath": "weapon/1hs/dagger/glacier_shard_dagger_01/atlases/glacier_shard_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_s_02_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_S_Splus.png",
+    "source_sha256": "31bbffae081f29f0f0f3faaac9ddf035948889d28467651343f3cff15d5ed5be",
+    "position": 2,
+    "grade": "s",
+    "variant": 2,
+    "crop": [
+      512,
+      30,
+      778,
+      779
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "ae6ea018cd8645076857cd23147ae65053e9cef9686e17c99b7a2433eaaeaaaf",
+    "icon": "item.weapon_dagger_s_02.png",
+    "currentPath": "weapon/1hs/dagger/violet_moon_dagger_01/atlases/violet_moon_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_s_plus_01_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_S_Splus.png",
+    "source_sha256": "31bbffae081f29f0f0f3faaac9ddf035948889d28467651343f3cff15d5ed5be",
+    "position": 3,
+    "grade": "s_plus",
+    "variant": 1,
+    "crop": [
+      854,
+      15,
+      1053,
+      777
+    ],
+    "mirror_axis": 1052,
+    "mode": "left_half",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "718ebddfc9129617aace685f2d709f2d99742e61325291cf1b0bc18e6f9b41b3",
+    "icon": "item.weapon_dagger_s_plus_01.png",
+    "currentPath": "weapon/1hs/dagger/sunwing_dagger_01/atlases/sunwing_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_s_plus_02_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_S_Splus.png",
+    "source_sha256": "31bbffae081f29f0f0f3faaac9ddf035948889d28467651343f3cff15d5ed5be",
+    "position": 4,
+    "grade": "s_plus",
+    "variant": 2,
+    "crop": [
+      1328,
+      17,
+      1588,
+      779
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "eb077e74e5c44e4990c3fb9e14e8911cd1f891ba7b1e4790875dffdbc9bfa5cf",
+    "icon": "item.weapon_dagger_s_plus_02.png",
+    "currentPath": "weapon/1hs/dagger/hellthorn_dagger_01/atlases/hellthorn_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_ss_01_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_SS_SSplus.png",
+    "source_sha256": "e01968e11d9ac0489a1c97c3c50324a06f366df35cc9650331d548a70c0ebef6",
+    "position": 1,
+    "grade": "ss",
+    "variant": 1,
+    "crop": [
+      121,
+      29,
+      412,
+      765
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "db2ee3905366143f5e231b27e7c736231c3ba0975b2a37b93edee23d01624c1b",
+    "icon": "item.weapon_dagger_ss_01.png",
+    "currentPath": "weapon/1hs/dagger/emerald_scale_dagger_01/atlases/emerald_scale_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_ss_02_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_SS_SSplus.png",
+    "source_sha256": "e01968e11d9ac0489a1c97c3c50324a06f366df35cc9650331d548a70c0ebef6",
+    "position": 2,
+    "grade": "ss",
+    "variant": 2,
+    "crop": [
+      544,
+      48,
+      854,
+      765
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "34c867462cbd8ef47193093799524c24c29c3cc626d7a409b2194e6008187263",
+    "icon": "item.weapon_dagger_ss_02.png",
+    "currentPath": "weapon/1hs/dagger/lunar_star_dagger_01/atlases/lunar_star_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_ss_plus_01_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_SS_SSplus.png",
+    "source_sha256": "e01968e11d9ac0489a1c97c3c50324a06f366df35cc9650331d548a70c0ebef6",
+    "position": 3,
+    "grade": "ss_plus",
+    "variant": 1,
+    "crop": [
+      933,
+      14,
+      1226,
+      765
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "93aa04ddbba5fd6f680d973c9d53bdfe2b92af842e487229e702d4244acb5ec2",
+    "icon": "item.weapon_dagger_ss_plus_01.png",
+    "currentPath": "weapon/1hs/dagger/phoenix_plume_dagger_01/atlases/phoenix_plume_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_ss_plus_02_128x512_atlas.png",
+    "source": "4_Eyesland_Daggers_SS_SSplus.png",
+    "source_sha256": "e01968e11d9ac0489a1c97c3c50324a06f366df35cc9650331d548a70c0ebef6",
+    "position": 4,
+    "grade": "ss_plus",
+    "variant": 2,
+    "crop": [
+      1368,
+      19,
+      1520,
+      765
+    ],
+    "mirror_axis": 1519,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "d2c3fab768fc67c9432754a934d190866e6897e30420fa210df383f05f5952d2",
+    "icon": "item.weapon_dagger_ss_plus_02.png",
+    "currentPath": "weapon/1hs/dagger/amethyst_lattice_dagger_01/atlases/amethyst_lattice_dagger_01_128x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_sss_01_128x512_atlas.png",
+    "source": "4_Eyesland_Daggers_SSS_SSSplus.png",
+    "source_sha256": "2f226e841e18ce1c9c14b7df3fd08930586e7bb8903e840cd22fe8ab7c6a55e6",
+    "position": 1,
+    "grade": "sss",
+    "variant": 1,
+    "crop": [
+      33,
+      31,
+      207,
+      863
+    ],
+    "mirror_axis": 206,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "cf57e5d1a91870bb9934d26d7e5e4df101f23e2a2a5303880d5c8e2dcb761162",
+    "icon": "item.weapon_dagger_sss_01.png",
+    "currentPath": "weapon/1hs/dagger/suncrest_dagger_01/atlases/suncrest_dagger_01_128x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_sss_02_128x512_atlas.png",
+    "source": "4_Eyesland_Daggers_SSS_SSSplus.png",
+    "source_sha256": "2f226e841e18ce1c9c14b7df3fd08930586e7bb8903e840cd22fe8ab7c6a55e6",
+    "position": 2,
+    "grade": "sss",
+    "variant": 2,
+    "crop": [
+      426,
+      32,
+      579,
+      862
+    ],
+    "mirror_axis": 578,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "09acb5c8929c888dcbd9077764f875ee437d44d9c06584c3eb1d6ac5b25f2aa6",
+    "icon": "item.weapon_dagger_sss_02.png",
+    "currentPath": "weapon/1hs/dagger/astral_shard_dagger_01/atlases/astral_shard_dagger_01_128x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_sss_plus_01_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_SSS_SSSplus.png",
+    "source_sha256": "2f226e841e18ce1c9c14b7df3fd08930586e7bb8903e840cd22fe8ab7c6a55e6",
+    "position": 3,
+    "grade": "sss_plus",
+    "variant": 1,
+    "crop": [
+      798,
+      18,
+      1087,
+      863
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "910224e48acb74b9c98c35d75b73e7f97c81bd848e417d279c4f5506b0f908b5",
+    "icon": "item.weapon_dagger_sss_plus_01.png",
+    "currentPath": "weapon/1hs/dagger/eclipse_claw_dagger_01/atlases/eclipse_claw_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "dagger/dagger_sss_plus_02_256x512_atlas.png",
+    "source": "4_Eyesland_Daggers_SSS_SSSplus.png",
+    "source_sha256": "2f226e841e18ce1c9c14b7df3fd08930586e7bb8903e840cd22fe8ab7c6a55e6",
+    "position": 4,
+    "grade": "sss_plus",
+    "variant": 2,
+    "crop": [
+      1169,
+      22,
+      1492,
+      865
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "aaafab68224f9eb20a571b8992e579514b0b342b4c4799465914a2895db50156",
+    "icon": "item.weapon_dagger_sss_plus_02.png",
+    "currentPath": "weapon/1hs/dagger/dragon_scale_dagger_01/atlases/dragon_scale_dagger_01_256x512_atlas.png"
+  },
+  {
+    "file": "double/double_b_01_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_B_A_double.png",
+    "source_sha256": "134875cccdf6bfec0b9056b0a81ea296884440e233e65447ed5ef769fd8e4a3b",
+    "position": 1,
+    "grade": "b",
+    "variant": 1,
+    "crop": [
+      134,
+      15,
+      264,
+      783
+    ],
+    "mirror_axis": 263,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "397e443707f6bead298c65c9e43f06477042d97756277cb9d8c4a9fce0e5fb18",
+    "icon": "item.weapon_double_b_01.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_b_01_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_b_02_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_B_A_double.png",
+    "source_sha256": "134875cccdf6bfec0b9056b0a81ea296884440e233e65447ed5ef769fd8e4a3b",
+    "position": 2,
+    "grade": "b",
+    "variant": 2,
+    "crop": [
+      543,
+      14,
+      674,
+      781
+    ],
+    "mirror_axis": 673,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "3c10250208b24cec066493697d03e85e090941d0ee440cbfede7e6a770cfdad6",
+    "icon": "item.weapon_double_b_02.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_b_02_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_a_01_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_B_A_double.png",
+    "source_sha256": "134875cccdf6bfec0b9056b0a81ea296884440e233e65447ed5ef769fd8e4a3b",
+    "position": 3,
+    "grade": "a",
+    "variant": 1,
+    "crop": [
+      931,
+      6,
+      1093,
+      783
+    ],
+    "mirror_axis": 1092,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "628d1266aa4ec0ff5b9b8d4719523219c182612037f2b1e88b598f0ead08744a",
+    "icon": "item.weapon_double_a_01.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_a_01_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_a_02_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_B_A_double.png",
+    "source_sha256": "134875cccdf6bfec0b9056b0a81ea296884440e233e65447ed5ef769fd8e4a3b",
+    "position": 4,
+    "grade": "a",
+    "variant": 2,
+    "crop": [
+      1349,
+      9,
+      1511,
+      783
+    ],
+    "mirror_axis": 1510,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "b0865e60de3b79ba91269e35931475529ce0d01b688747e3267782223a2b6410",
+    "icon": "item.weapon_double_a_02.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_a_02_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_s_01_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_S_Splus_double.png",
+    "source_sha256": "fd860d819525211d12d4109e16cc7ff067d1a4a7c9f71f2367b9f242d4a729cb",
+    "position": 1,
+    "grade": "s",
+    "variant": 1,
+    "crop": [
+      119,
+      9,
+      257,
+      775
+    ],
+    "mirror_axis": 256,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "c09a00f4aa3d4dead94fa4b0ecb98ac2bb1a6b6d2a545885e85c27a8c4489177",
+    "icon": "item.weapon_double_s_01.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_s_01_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_s_02_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_S_Splus_double.png",
+    "source_sha256": "fd860d819525211d12d4109e16cc7ff067d1a4a7c9f71f2367b9f242d4a729cb",
+    "position": 2,
+    "grade": "s",
+    "variant": 2,
+    "crop": [
+      499,
+      7,
+      661,
+      775
+    ],
+    "mirror_axis": 660,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "982a57798374c9062e9524e7a49fb442732434cc873a71d92636f4ff3d3d5daa",
+    "icon": "item.weapon_double_s_02.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_s_02_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_s_plus_01_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_S_Splus_double.png",
+    "source_sha256": "fd860d819525211d12d4109e16cc7ff067d1a4a7c9f71f2367b9f242d4a729cb",
+    "position": 3,
+    "grade": "s_plus",
+    "variant": 1,
+    "crop": [
+      892,
+      5,
+      1079,
+      777
+    ],
+    "mirror_axis": 1078,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "d3f091b8ca5ef665bb606878bd23f874fe6df87b332f1f8aaa4663d106faf751",
+    "icon": "item.weapon_double_s_plus_01.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_s_plus_01_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_s_plus_02_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_S_Splus_double.png",
+    "source_sha256": "fd860d819525211d12d4109e16cc7ff067d1a4a7c9f71f2367b9f242d4a729cb",
+    "position": 4,
+    "grade": "s_plus",
+    "variant": 2,
+    "crop": [
+      1342,
+      4,
+      1509,
+      778
+    ],
+    "mirror_axis": 1508,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "086a9ce0082d254fd43f9e1bbc7eae252b81a11fd3b9dbadac085afcfd8bd337",
+    "icon": "item.weapon_double_s_plus_02.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_s_plus_02_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_ss_01_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_SS_SSplus_double.png",
+    "source_sha256": "a43030955a5ed4bce19227ee2c922dce9f6de6effb86673637167b69064c35a3",
+    "position": 1,
+    "grade": "ss",
+    "variant": 1,
+    "crop": [
+      83,
+      0,
+      260,
+      801
+    ],
+    "mirror_axis": 259,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "6d9fa3f7ebbdf06dad528032ab34921b33e54575b1d1958c4488240d29d5398b",
+    "icon": "item.weapon_double_ss_01.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_ss_01_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_ss_02_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_SS_SSplus_double.png",
+    "source_sha256": "a43030955a5ed4bce19227ee2c922dce9f6de6effb86673637167b69064c35a3",
+    "position": 2,
+    "grade": "ss",
+    "variant": 2,
+    "crop": [
+      487,
+      0,
+      683,
+      801
+    ],
+    "mirror_axis": 682,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "0d5c6950b8435e33d95f56186e94c7028ee7dda0ebf003c647c0ead39732441d",
+    "icon": "item.weapon_double_ss_02.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_ss_02_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_ss_plus_01_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_SS_SSplus_double.png",
+    "source_sha256": "a43030955a5ed4bce19227ee2c922dce9f6de6effb86673637167b69064c35a3",
+    "position": 3,
+    "grade": "ss_plus",
+    "variant": 1,
+    "crop": [
+      900,
+      0,
+      1095,
+      801
+    ],
+    "mirror_axis": 1094,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "a2cb82376cf604e8750d26a0593d884061af7c8191ca401c682f0404b4d3cdc2",
+    "icon": "item.weapon_double_ss_plus_01.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_ss_plus_01_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_ss_plus_02_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_SS_SSplus_double.png",
+    "source_sha256": "a43030955a5ed4bce19227ee2c922dce9f6de6effb86673637167b69064c35a3",
+    "position": 4,
+    "grade": "ss_plus",
+    "variant": 2,
+    "crop": [
+      1323,
+      0,
+      1511,
+      801
+    ],
+    "mirror_axis": 1510,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "abc4c4e1dfb5707a94233ce2aa6c9cff80924d962db3a1f470f60a452bccda93",
+    "icon": "item.weapon_double_ss_plus_02.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_ss_plus_02_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_sss_01_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_SSS_SSSplus_double.png",
+    "source_sha256": "63438f93893dd28fb54782d7a9b1d1562c35c72d4f9843b1fc3205498a37974e",
+    "position": 1,
+    "grade": "sss",
+    "variant": 1,
+    "crop": [
+      68,
+      12,
+      241,
+      790
+    ],
+    "mirror_axis": 240,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "d9d63fbf1db45b6fd6f3e43eab065f9c3b9b8c466d06f5068e52844476cf4cf4",
+    "icon": "item.weapon_double_sss_01.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_sss_01_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_sss_02_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_SSS_SSSplus_double.png",
+    "source_sha256": "63438f93893dd28fb54782d7a9b1d1562c35c72d4f9843b1fc3205498a37974e",
+    "position": 2,
+    "grade": "sss",
+    "variant": 2,
+    "crop": [
+      474,
+      2,
+      658,
+      792
+    ],
+    "mirror_axis": 657,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "37edb4cf51595095f72849044c252df3eacac7e2e47e058c888de12987fbf787",
+    "icon": "item.weapon_double_sss_02.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_sss_02_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_sss_plus_01_128x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_SSS_SSSplus_double.png",
+    "source_sha256": "63438f93893dd28fb54782d7a9b1d1562c35c72d4f9843b1fc3205498a37974e",
+    "position": 3,
+    "grade": "sss_plus",
+    "variant": 1,
+    "crop": [
+      910,
+      6,
+      1086,
+      790
+    ],
+    "mirror_axis": 1085,
+    "mode": "left_half",
+    "size": [
+      128,
+      512
+    ],
+    "sha256": "91e191981695eaa0b8b2e56a30cfdd2ea780ea02bb2f28e9194d0f7cba908eea",
+    "icon": "item.weapon_double_sss_plus_01.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_sss_plus_01_128x512_atlas.png"
+  },
+  {
+    "file": "double/double_sss_plus_02_256x512_atlas.png",
+    "source": "1hs-2hs double/2_Eyesland_2H_Greatswords_SSS_SSSplus_double.png",
+    "source_sha256": "63438f93893dd28fb54782d7a9b1d1562c35c72d4f9843b1fc3205498a37974e",
+    "position": 4,
+    "grade": "sss_plus",
+    "variant": 2,
+    "crop": [
+      1330,
+      3,
+      1695,
+      793
+    ],
+    "mirror_axis": null,
+    "mode": "full",
+    "size": [
+      256,
+      512
+    ],
+    "sha256": "2183962aa0433cea160dc90cf446c8e49829ad0555238cb75521258244041e5c",
+    "icon": "item.weapon_double_sss_plus_02.png",
+    "currentPath": ".Image Assets/weapons/archive/дубликаты с 1hs в 2hs/их атласы/double_sss_plus_02_256x512_atlas.png"
+  }
+]

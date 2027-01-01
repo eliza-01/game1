@@ -79,7 +79,8 @@ end,Build=function(i,slug)return {index=i,slug=slug,Destroy=function() end}end,R
 IsDecoration=function()return false end,Fill=function(i)placed[i]=nil end}
 local profile={
     Ready=function(p)p.profileOps+=1;return p.record~=nil end,
-    Load=function(p)p.profileOps+=1;return p.record,true,true end,
+    Load=function(p)p.profileOps+=1;if p.storageUnavailable then return nil,false,false end;return p.record,true,true end,
+    Create=function(p,archetype,appearance)p.profileOps+=1;p.record={id="auto",archetype=archetype,appearance=appearance};return true,true end,
     Get=function(p)p.profileOps+=1;return p.record end,
     SetValidatedAppearance=function()end,
     SpawnFrame=function()return "saved_position" end,
@@ -103,7 +104,7 @@ registry.characterCreation.enabled=false
 registry.startPlot={selectionEnabled=true,debugEnabled=true,debugPlotIndex=2}
 assert(Shared.StartPlotSettings().selectionEnabled and Shared.StartPlotSettings().debugPlotIndex==2)
 
-local function open(creation,selection,debug,preferred, house)
+local function open(creation,selection,debug,preferred, house, automatic)
     registry.characterCreation.enabled=creation
     registry.startPlot={selectionEnabled=selection,debugEnabled=debug,debugPlotIndex=preferred,debugHouseSlug=house}
     local g=Gateway.new(creation,function()return true end,function(p,archetype,appearance,frame)
@@ -112,7 +113,7 @@ local function open(creation,selection,debug,preferred, house)
         p.spawnRecord={id=archetype,appearance=appearance,frame=frame}
         p.Character={};p.spawned=true
         return p.Character
-    end,function(_,value)return value end,profile,function(p)p.Character=nil end,Shared.StartPlotSettings())
+    end,function(_,value)return value end,profile,function(p)p.Character=nil end,Shared.StartPlotSettings(),if automatic then function()return "human_male" end else nil)
     local remotes={FindFirstChild=function()return nil end}
     local fields={}
     local realNew=Instance.new
@@ -220,6 +221,24 @@ assert(invoke(r,"CharacterCreationEnter",direct,"roster").ok)
 assert(direct.spawned and direct.spawnRecord.id=="human_male" and direct.spawnRecord.frame=="saved_position"
     and direct.keys==0 and direct:GetAttribute("Game1OwnedPlotIndex")==nil)
 assert(not invoke(r,"CharacterArrivalPlot",direct,"claim",1).ok)
+
+-- Published automatic-entry: creation UI disabled, profile still loaded.
+studio=false
+g,r=open(false,false,false,0,nil,true)
+local auto=makePlayer(standard("existing","saved_house"))
+g:Join(auto)
+assert(auto.spawned and auto.profileOps>0 and auto.spawnRecord.id=="human_male" and auto.spawnRecord.frame=="saved_position")
+assert(auto:GetAttribute("CharacterCreationStatus")=="world" and auto:GetAttribute("CharacterProfilePersisted")==true)
+local freshAuto=makePlayer()
+g:Join(freshAuto)
+assert(freshAuto.spawned and freshAuto.record.id=="auto" and freshAuto.spawnRecord.appearance==nil)
+local failedAuto=makePlayer();failedAuto.storageUnavailable=true;g:Join(failedAuto)
+assert(not failedAuto.spawned and failedAuto:GetAttribute("CharacterCreationStatus")=="storage_unavailable")
+g,r=open(false,true,false,0,nil,true)
+local autoPlot=makePlayer(standard("existing","saved_house"));g:Join(autoPlot)
+assert(not autoPlot.spawned and autoPlot:GetAttribute("CharacterCreationStatus")=="plot_selection")
+assert(invoke(r,"CharacterArrivalPlot",autoPlot,"claim",1).ok and autoPlot.spawnRecord.frame=="saved_position")
+g:Leave(autoPlot)
 
 -- Published mode: ignore both debug settings and use the resident's own compatible house.
 studio=false

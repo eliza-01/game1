@@ -187,7 +187,7 @@ local WeaponEquipService=Weapons
 local StudioEconomyMode, RespawnEquipment, SpawnProfile
 local function testEnvironment(which, rows, flags)
     mode,configured=which,rows
-    selectedProfile=if which=="roster" then {id="profile_a",xp=0,gold=7} else nil
+    selectedProfile=if which=="roster" then {id="profile_a",xp=0,gold=7} elseif which=="published" then {id="profile_auto",xp=0,gold=0} else nil
     appliedBuffs={}
     unmounted=flags and flags.noVisual
     rendererFail=flags and flags.gripFailure
@@ -205,7 +205,7 @@ local function testEnvironment(which, rows, flags)
     SpawnProfile=module("CharacterSpawnProfile")
     InventoryApi=module("ItemInventoryService")
     InventoryApi.Start()
-    if which=="roster" then module("NpcQuestRuntime").Start(function()end,function()end);module("NpcBufferService").Start() end
+    if which=="roster" or which=="published" then module("NpcQuestRuntime").Start(function()end,function()end);module("NpcBufferService").Start() end
     InventoryApi.Committed:Connect(function() events+=1 end)
     receipts,notes,warning,events,equipCount,legacyStarts,debugStarts,wood=0,0,"",0,0,0,0,0
     upgradeReceipts={}
@@ -244,14 +244,14 @@ local function enter(p)
     local g=gateway()
     g:Join(p)
     assert(p.Character==nil and p:GetAttribute("CharacterCreationPending")==true)
-    if mode=="roster" then assert(not remotes.GetItemInventory.OnServerInvoke(p).ready)
+    if mode=="roster" or mode=="published" then assert(not remotes.GetItemInventory.OnServerInvoke(p).ready)
     elseif mode~="pg" then
         local before,_,revision=snapshot(p)
         if revision==0 then assert(next(before)==nil) end
     end
     return g:FinishArrival(p,"human_male",nil,nil,7,nil,false).ok
 end
-for _,which in ipairs({"studio","published"}) do
+for _,which in ipairs({"studio"}) do
     local player=testEnvironment(which)
     assert(StudioEconomyMode.SessionOwned and StudioEconomyMode.SessionGoldItemId==61)
     -- Template failure still gets no items; a subsequent successful world entry gets them once.
@@ -343,7 +343,8 @@ assert(quests.Perform(roster,ron,"quest_4","claim_instant"))
 assert(InventoryApi.Count(roster,61)==1005 and not quests.Perform(roster,ron,"quest_4","claim_instant"))
 -- Reconstruct the server-side engines from only the profile checkpoint.
 local restoredProfile=profileA
-local rejoined=testEnvironment("roster")
+local rejoined=testEnvironment("published")
+assert(StudioEconomyMode.RosterOwned and not module("GameOptions").CharacterCreationSettings().enabled)
 selectedProfile=restoredProfile
 assert(enter(rejoined),warning)
 assert(InventoryApi.Count(rejoined,61)==1005 and InventoryApi.Count(rejoined,76)==1)
@@ -356,7 +357,13 @@ assert(fishQuality==3)
 local foundRank
 for _,row in ipairs(got.items) do if row.instanceId==upgradeIds[5] then foundRank=row.upgradeRank end end
 assert(foundRank==1 and rejoined.Character:GetAttribute("EquippedWeaponUpgradeRank")==1, tostring(foundRank).."/"..tostring(rejoined.Character:GetAttribute("EquippedWeaponUpgradeRank")))
-print("profile gameplay: isolated profiles, migrated gold, Ron quests, paid buff, GP return, exact gear and fish quality, checkpoint reload and no double claims PASS")
+print("profile gameplay: isolated profiles, migrated gold, Ron quests, paid buff, GP return, exact gear and fish quality, published reload with creation OFF and no double claims PASS")
+local fresh=testEnvironment("published")
+assert(StudioEconomyMode.RosterOwned and not module("GameOptions").CharacterCreationSettings().enabled)
+assert(enter(fresh),warning)
+assert(selectedProfile.gameplayInventory.schemaVersion==1 and InventoryApi.Count(fresh,61)==2)
+assert(InventoryApi.Count(fresh,5)==1 and fresh.Character:GetAttribute("Game1GameplayProfileId")==selectedProfile.id)
+
 
 local tester=testEnvironment("studio")
 tester:SetAttribute("Game1GameplayTestActive",true)

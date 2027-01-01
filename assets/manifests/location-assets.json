@@ -800,91 +800,6 @@
       ]
     },
     {
-      "atlasKey": "bush_02",
-      "baseKey": "bush",
-      "version": "02",
-      "variants": [
-        {
-          "id": 38,
-          "family_id": 31,
-          "width": 512,
-          "height": 512,
-          "filename": "bush_02_512x512_atlas.png",
-          "original_filename": "bush_02_512x512_atlas.png",
-          "source_path": "assets/source/texture-atlases/bush_02/512x512/bush_02_512x512_atlas.png",
-          "source_sha256": "99d73d546a2dd410a92d990af353bed5e534b65505e6e78e46be58617da650d8",
-          "uses_alpha": true,
-          "published_id": null,
-          "published_sha256": "",
-          "moderation_state": "",
-          "published_at": null,
-          "created_at": 1794029745.0137124,
-          "retired_at": null,
-          "atlas_key": "bush_02",
-          "replacement_sha256": null,
-          "favorite": false,
-          "retired": false,
-          "current": false,
-          "replacementPending": false,
-          "resolution": "512x512",
-          "baseKey": "bush",
-          "version": "02"
-        },
-        {
-          "id": 39,
-          "family_id": 31,
-          "width": 256,
-          "height": 256,
-          "filename": "bush_02_256x256_atlas.png",
-          "original_filename": "bush_02_256x256_atlas.png",
-          "source_path": "assets/source/texture-atlases/bush_02/256x256/bush_02_256x256_atlas.png",
-          "source_sha256": "9add94f2c544f769c9a2dcbb77640963b0816ee7a4bfa7267dab5f984db546fb",
-          "uses_alpha": true,
-          "published_id": "132935707489810",
-          "published_sha256": "9add94f2c544f769c9a2dcbb77640963b0816ee7a4bfa7267dab5f984db546fb",
-          "moderation_state": "Reviewing",
-          "published_at": 1794029796.473871,
-          "created_at": 1794029792.7732327,
-          "retired_at": null,
-          "atlas_key": "bush_02",
-          "replacement_sha256": null,
-          "favorite": false,
-          "retired": false,
-          "current": true,
-          "replacementPending": false,
-          "resolution": "256x256",
-          "baseKey": "bush",
-          "version": "02"
-        },
-        {
-          "id": 73,
-          "family_id": 31,
-          "width": 64,
-          "height": 64,
-          "filename": "bush_02_64x64_atlas.png",
-          "original_filename": "bush_02_64x64_atlas.png",
-          "source_path": "assets/source/texture-atlases/bush_02/64x64/bush_02_64x64_atlas.png",
-          "source_sha256": "2bac5f44c172e59a11d2aaebd35ad24f80abe2ac87985dc96bc821746c8e8399",
-          "uses_alpha": true,
-          "published_id": "138480379245379",
-          "published_sha256": "2bac5f44c172e59a11d2aaebd35ad24f80abe2ac87985dc96bc821746c8e8399",
-          "moderation_state": "Reviewing",
-          "published_at": 1794527144.1648605,
-          "created_at": 1794527140.1733317,
-          "retired_at": null,
-          "atlas_key": "bush_02",
-          "replacement_sha256": null,
-          "favorite": false,
-          "retired": false,
-          "current": true,
-          "replacementPending": false,
-          "resolution": "64x64",
-          "baseKey": "bush",
-          "version": "02"
-        }
-      ]
-    },
-    {
       "atlasKey": "campfire_01",
       "baseKey": "campfire",
       "version": "01",
@@ -2171,6 +2086,39 @@
           "resolution": "64x64",
           "baseKey": "lantern",
           "version": "03"
+        }
+      ]
+    },
+    {
+      "atlasKey": "lantern_post_01",
+      "baseKey": "lantern_post",
+      "version": "01",
+      "variants": [
+        {
+          "id": 101,
+          "family_id": 76,
+          "width": 256,
+          "height": 256,
+          "filename": "lantern_post_01_256x256_atlas.png",
+          "original_filename": "lantern_post_01_256x256_atlas.png",
+          "source_path": "assets/source/texture-atlases/lantern_post_01/256x256/lantern_post_01_256x256_atlas.png",
+          "source_sha256": "d316d2145dd6a6c0724c1fd7595f9680ce19c8b97aab7620213f071f15c397d8",
+          "uses_alpha": false,
+          "published_id": "82041205673919",
+          "published_sha256": "d316d2145dd6a6c0724c1fd7595f9680ce19c8b97aab7620213f071f15c397d8",
+          "moderation_state": "Reviewing",
+          "published_at": 1798558302.3154573,
+          "created_at": 1798558292.8562877,
+          "retired_at": null,
+          "atlas_key": "lantern_post_01",
+          "replacement_sha256": null,
+          "favorite": false,
+          "retired": false,
+          "current": true,
+          "replacementPending": false,
+          "resolution": "256x256",
+          "baseKey": "lantern_post",
+          "version": "01"
         }
       ]
     },
@@ -5131,194 +5079,6 @@
         {
           "meshId": "91790894042591",
           "name": "fabric"
-        }
-      ],
-      "aliases": []
-    },
-    {
-      "slug": "bush_02",
-      "name_en": "bush 02",
-      "category": "bush",
-      "model_path": "assets/source/location-assets/bush/bush_02/model/bush_02.fbx",
-      "model_sha256": "f5f8c1958584c192de61f862ad03b8d657e75c1aeacf1638fbbe6de5f3874c22",
-      "model_asset_id": "71154893928545",
-      "model_published_sha256": "f5f8c1958584c192de61f862ad03b8d657e75c1aeacf1638fbbe6de5f3874c22",
-      "model_moderation_state": "Approved",
-      "destructible": false,
-      "revision": 2,
-      "created_at": 1794029745.7650034,
-      "updated_at": 1795190865.5345366,
-      "published_at": 1794029773.0531905,
-      "surface_material": "default",
-      "alpha_enabled": 0,
-      "appearance_mode": "material_atlas",
-      "visual_material": "Plastic",
-      "visual_color": "#FFFFFF",
-      "lod1": {
-        "kind": "lod1",
-        "revision": 0,
-        "status": "NOT_REGISTERED",
-        "sourcePath": "",
-        "sourceSha256": "",
-        "publishedSha256": "",
-        "modelAssetId": "",
-        "moderationState": "",
-        "reuse": null
-      },
-      "fbxAnalysis": {
-        "schemaVersion": 1,
-        "meshes": [
-          {
-            "name": "bush_02",
-            "armature": "",
-            "vertices": 482,
-            "bones": [],
-            "influencedBones": [],
-            "role": "visual",
-            "physics": {
-              "role": "visual",
-              "canCollide": null,
-              "canQuery": null,
-              "canTouch": false,
-              "doubleSided": false,
-              "collisionFidelity": null,
-              "physicsOnly": false
-            }
-          }
-        ],
-        "hasCollider": false,
-        "armatures": [],
-        "unassignedArmatures": []
-      },
-      "rigManifest": null,
-      "needsFbxInspection": false,
-      "legacyStaticPublication": true,
-      "meshOptions": {
-        "bush_02": {
-          "collisionFidelity": "Box",
-          "doubleSided": false,
-          "glass": false,
-          "noCollide": true
-        }
-      },
-      "collisionBlueprintNeedsCapture": false,
-      "collisionBlueprintRetainedRevision": 0,
-      "collisionBlueprintRevision": 0,
-      "collisionBlueprintPartCount": 0,
-      "collisionBlueprint": null,
-      "collisionBlueprintSha256": "",
-      "surfaceMaterial": "default",
-      "appearanceMode": "material_atlas",
-      "visualMaterial": "Plastic",
-      "visualColor": "#FFFFFF",
-      "alphaEnabled": false,
-      "materialDefinition": {
-        "id": "default",
-        "label": "Default · unchanged",
-        "robloxMaterial": "",
-        "soundFamily": "generic"
-      },
-      "texture_path": "assets/source/texture-atlases/bush_02/64x64/bush_02_64x64_atlas.png",
-      "texture_filename": "bush_02_64x64_atlas.png",
-      "texture_sha256": "2bac5f44c172e59a11d2aaebd35ad24f80abe2ac87985dc96bc821746c8e8399",
-      "texture_asset_id": "138480379245379",
-      "texture_published_sha256": "2bac5f44c172e59a11d2aaebd35ad24f80abe2ac87985dc96bc821746c8e8399",
-      "texture_moderation_state": "Reviewing",
-      "texture_reference_slug": "",
-      "atlasVariantId": 73,
-      "atlasFamily": "bush_02",
-      "atlasResolution": "64x64",
-      "bindingRevision": 3,
-      "studioSyncStatus": "synced",
-      "atlasVariants": [
-        {
-          "id": 38,
-          "family_id": 31,
-          "width": 512,
-          "height": 512,
-          "filename": "bush_02_512x512_atlas.png",
-          "original_filename": "bush_02_512x512_atlas.png",
-          "source_path": "assets/source/texture-atlases/bush_02/512x512/bush_02_512x512_atlas.png",
-          "source_sha256": "99d73d546a2dd410a92d990af353bed5e534b65505e6e78e46be58617da650d8",
-          "uses_alpha": true,
-          "published_id": null,
-          "published_sha256": "",
-          "moderation_state": "",
-          "published_at": null,
-          "created_at": 1794029745.0137124,
-          "retired_at": null,
-          "atlas_key": "bush_02",
-          "replacement_sha256": null,
-          "favorite": false,
-          "retired": false,
-          "current": false,
-          "replacementPending": false,
-          "resolution": "512x512",
-          "baseKey": "bush",
-          "version": "02"
-        },
-        {
-          "id": 39,
-          "family_id": 31,
-          "width": 256,
-          "height": 256,
-          "filename": "bush_02_256x256_atlas.png",
-          "original_filename": "bush_02_256x256_atlas.png",
-          "source_path": "assets/source/texture-atlases/bush_02/256x256/bush_02_256x256_atlas.png",
-          "source_sha256": "9add94f2c544f769c9a2dcbb77640963b0816ee7a4bfa7267dab5f984db546fb",
-          "uses_alpha": true,
-          "published_id": "132935707489810",
-          "published_sha256": "9add94f2c544f769c9a2dcbb77640963b0816ee7a4bfa7267dab5f984db546fb",
-          "moderation_state": "Reviewing",
-          "published_at": 1794029796.473871,
-          "created_at": 1794029792.7732327,
-          "retired_at": null,
-          "atlas_key": "bush_02",
-          "replacement_sha256": null,
-          "favorite": false,
-          "retired": false,
-          "current": true,
-          "replacementPending": false,
-          "resolution": "256x256",
-          "baseKey": "bush",
-          "version": "02"
-        },
-        {
-          "id": 73,
-          "family_id": 31,
-          "width": 64,
-          "height": 64,
-          "filename": "bush_02_64x64_atlas.png",
-          "original_filename": "bush_02_64x64_atlas.png",
-          "source_path": "assets/source/texture-atlases/bush_02/64x64/bush_02_64x64_atlas.png",
-          "source_sha256": "2bac5f44c172e59a11d2aaebd35ad24f80abe2ac87985dc96bc821746c8e8399",
-          "uses_alpha": true,
-          "published_id": "138480379245379",
-          "published_sha256": "2bac5f44c172e59a11d2aaebd35ad24f80abe2ac87985dc96bc821746c8e8399",
-          "moderation_state": "Reviewing",
-          "published_at": 1794527144.1648605,
-          "created_at": 1794527140.1733317,
-          "retired_at": null,
-          "atlas_key": "bush_02",
-          "replacement_sha256": null,
-          "favorite": false,
-          "retired": false,
-          "current": true,
-          "replacementPending": false,
-          "resolution": "64x64",
-          "baseKey": "bush",
-          "version": "02"
-        }
-      ],
-      "textureUsesAlpha": true,
-      "meshAtlasesCurrent": true,
-      "atlasLegacyWarning": false,
-      "status": "PUBLISHED",
-      "category_label": "Bush",
-      "publishedVisualMeshes": [
-        {
-          "meshId": "105119522538538",
-          "name": "bush_02"
         }
       ],
       "aliases": []
@@ -10984,9 +10744,9 @@
       "model_published_sha256": "d1b37fcb15e31c11117058bcb91dbbf6e9cb113c8fb5e8d07aa41cd626d88a07",
       "model_moderation_state": "Approved",
       "destructible": false,
-      "revision": 2,
+      "revision": 3,
       "created_at": 1797097434.5109134,
-      "updated_at": 1797098094.8865237,
+      "updated_at": 1798559802.1413498,
       "published_at": 1797097447.1061637,
       "surface_material": "default",
       "alpha_enabled": 0,
@@ -11089,7 +10849,7 @@
           "glass": false,
           "noCollide": true,
           "visualColor": "#8A3E00",
-          "visualMaterial": "Wood"
+          "visualMaterial": "WoodPlanks"
         }
       },
       "collisionBlueprintNeedsCapture": false,
@@ -11120,7 +10880,7 @@
       "textureUsesAlpha": null,
       "meshAtlasesCurrent": true,
       "atlasVariantId": 0,
-      "bindingRevision": 2,
+      "bindingRevision": 3,
       "atlasLegacyWarning": false,
       "status": "PUBLISHED",
       "category_label": "Gates",
@@ -15609,6 +15369,198 @@
         {
           "meshId": "135910285016894",
           "name": "lantern_03"
+        }
+      ],
+      "aliases": []
+    },
+    {
+      "slug": "lantern_post_01",
+      "name_en": "Lantern Post 01",
+      "category": "light",
+      "model_path": "assets/source/location-assets/light/lantern_post_01/model/lantern_post_01.fbx",
+      "model_sha256": "38389146272581059f84f4bb267e494053b746f4a40a52e5fd6aaf8783bc4eac",
+      "model_asset_id": "88988984184306",
+      "model_published_sha256": "38389146272581059f84f4bb267e494053b746f4a40a52e5fd6aaf8783bc4eac",
+      "model_moderation_state": "Approved",
+      "destructible": false,
+      "revision": 2,
+      "created_at": 1798558292.9554427,
+      "updated_at": 1798558470.2421732,
+      "published_at": 1798558312.3739343,
+      "surface_material": "wood",
+      "alpha_enabled": 0,
+      "appearance_mode": "material_atlas",
+      "visual_material": "Plastic",
+      "visual_color": "#FFFFFF",
+      "lod1": {
+        "kind": "lod1",
+        "revision": 0,
+        "status": "NOT_REGISTERED",
+        "sourcePath": "",
+        "sourceSha256": "",
+        "publishedSha256": "",
+        "modelAssetId": "",
+        "moderationState": "",
+        "reuse": null
+      },
+      "fbxAnalysis": {
+        "schemaVersion": 1,
+        "meshes": [
+          {
+            "name": "lamp_light",
+            "armature": "",
+            "vertices": 8,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          },
+          {
+            "name": "lantern_post_01",
+            "armature": "",
+            "vertices": 803,
+            "bones": [],
+            "influencedBones": [],
+            "role": "visual",
+            "physics": {
+              "role": "visual",
+              "canCollide": null,
+              "canQuery": null,
+              "canTouch": false,
+              "doubleSided": false,
+              "collisionFidelity": null,
+              "physicsOnly": false
+            }
+          }
+        ],
+        "hasCollider": false,
+        "armatures": [],
+        "unassignedArmatures": []
+      },
+      "rigManifest": {
+        "boneHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "bones": [],
+        "carrierName": null,
+        "inventoryHash": "a2f85be6b2e68d79a10bb89898c4e1d4bdbcf933828139412f90ec6e554007fa",
+        "parts": [
+          {
+            "name": "lamp_light",
+            "role": "visual",
+            "vertices": 8
+          },
+          {
+            "name": "lantern_post_01",
+            "role": "visual",
+            "vertices": 803
+          }
+        ],
+        "rigKind": "static",
+        "schemaVersion": 2,
+        "sourceSha256": "",
+        "structuralHash": "92fdc323e6851fab17beecec1fdca7a615cddf1169f559c06ee009cfb859d685"
+      },
+      "needsFbxInspection": false,
+      "legacyStaticPublication": false,
+      "meshOptions": {
+        "lamp_light": {
+          "appearanceMode": "material",
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#FFEC83",
+          "visualMaterial": "Neon"
+        },
+        "lantern_post_01": {
+          "appearanceMode": "material_atlas",
+          "atlasVariantId": 101,
+          "collisionFidelity": "Box",
+          "doubleSided": false,
+          "glass": false,
+          "noCollide": true,
+          "visualColor": "#FFFFFF",
+          "visualMaterial": "Plastic",
+          "texture_asset_id": "82041205673919"
+        }
+      },
+      "collisionBlueprintNeedsCapture": false,
+      "collisionBlueprintRetainedRevision": 0,
+      "collisionBlueprintRevision": 0,
+      "collisionBlueprintPartCount": 0,
+      "collisionBlueprint": null,
+      "collisionBlueprintSha256": "",
+      "surfaceMaterial": "wood",
+      "appearanceMode": "material_atlas",
+      "visualMaterial": "Plastic",
+      "visualColor": "#FFFFFF",
+      "alphaEnabled": false,
+      "materialDefinition": {
+        "id": "wood",
+        "label": "Wood",
+        "robloxMaterial": "Wood",
+        "soundFamily": "wood"
+      },
+      "texture_path": "assets/source/texture-atlases/lantern_post_01/256x256/lantern_post_01_256x256_atlas.png",
+      "texture_filename": "lantern_post_01_256x256_atlas.png",
+      "texture_sha256": "d316d2145dd6a6c0724c1fd7595f9680ce19c8b97aab7620213f071f15c397d8",
+      "texture_asset_id": "82041205673919",
+      "texture_published_sha256": "d316d2145dd6a6c0724c1fd7595f9680ce19c8b97aab7620213f071f15c397d8",
+      "texture_moderation_state": "Reviewing",
+      "texture_reference_slug": "",
+      "atlasVariantId": 101,
+      "atlasFamily": "lantern_post_01",
+      "atlasResolution": "256x256",
+      "bindingRevision": 1,
+      "studioSyncStatus": "synced",
+      "atlasVariants": [
+        {
+          "id": 101,
+          "family_id": 76,
+          "width": 256,
+          "height": 256,
+          "filename": "lantern_post_01_256x256_atlas.png",
+          "original_filename": "lantern_post_01_256x256_atlas.png",
+          "source_path": "assets/source/texture-atlases/lantern_post_01/256x256/lantern_post_01_256x256_atlas.png",
+          "source_sha256": "d316d2145dd6a6c0724c1fd7595f9680ce19c8b97aab7620213f071f15c397d8",
+          "uses_alpha": false,
+          "published_id": "82041205673919",
+          "published_sha256": "d316d2145dd6a6c0724c1fd7595f9680ce19c8b97aab7620213f071f15c397d8",
+          "moderation_state": "Reviewing",
+          "published_at": 1798558302.3154573,
+          "created_at": 1798558292.8562877,
+          "retired_at": null,
+          "atlas_key": "lantern_post_01",
+          "replacement_sha256": null,
+          "favorite": false,
+          "retired": false,
+          "current": true,
+          "replacementPending": false,
+          "resolution": "256x256",
+          "baseKey": "lantern_post",
+          "version": "01"
+        }
+      ],
+      "textureUsesAlpha": false,
+      "meshAtlasesCurrent": true,
+      "atlasLegacyWarning": false,
+      "status": "PUBLISHED",
+      "category_label": "Light",
+      "publishedVisualMeshes": [
+        {
+          "meshId": "128265047398299",
+          "name": "lantern_post_01"
+        },
+        {
+          "meshId": "85368102131960",
+          "name": "lamp_light"
         }
       ],
       "aliases": []
